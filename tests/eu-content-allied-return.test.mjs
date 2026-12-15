@@ -2,7 +2,7 @@
 // owner's common black pool. Peace returns all cubes; Cleanup recalls them.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contentTable, success, reject, answer, beginEvent, finishChoices, plain } from './eu-content-support.mjs';
+import { contentTable, success, reject, answer, beginEvent, finishChoices, plain, finishPeacePhase } from './eu-content-support.mjs';
 
 const infantry = JSON.stringify(['EAST ANGLIA', 'infantry', false, true]);
 const cavalry = JSON.stringify(['WALES & WESSEX', 'cavalry', false, true]);
@@ -176,6 +176,7 @@ test('a missing mandatory former-Ally War is added despite enemy Pass/Truce, wit
 
 test('CtA refusal after Pass/another War still returns troops but waives the printed Prestige/Influence penalties', () => {
     const P = table(), m = P.s.mats[0]; m.hasPassed = true;
+    P.s.wars[1].attacker='france';P.s.wars[1].defender='portugal';P.s.pendingWar={war:'portugal-war',of:'portugal',ally:m.id};
     const prestige = m.prestige, influence = plain(m.influence);
     success(P.run({ t: 'ctaAnswer', from: 'portugal', accept: false, defensive: true }));
     assert.equal(m.prestige, prestige); assert.deepEqual(plain(m.influence), influence);
@@ -315,15 +316,15 @@ test('414-1A Keep Board Peace uses the same all-Allied deactivation, then contin
 
 test('Peace aftermath also runs before leaving the phase, including compatible saves with no remaining Wars', () => {
     const P = table(), m = P.s.mats[0]; P.s.wars = []; P.s.turn.phase = 'peace';
-    success(P.run({ t: 'nextPhase' })); assert.equal(P.s.turn.phase, 'income');
+    finishPeacePhase(P.env,P.s); assert.equal(P.s.turn.phase, 'income');
     assert.equal(black(m), 0); assert.equal(m.manpowerAvailable, 4); assert.equal(m.alliances.length, 2); consistent(m);
 });
 
 test('Cleanup recalls all deployed Allied types into black Available Manpower, never regular/exhausted cubes', () => {
-    const P = table(), m = P.s.mats[0], regulars = nonBlack(m); P.s.turn.phase = 'cleanup';
+    const P = table(), m = P.s.mats[0], regulars = nonBlack(m); P.s.turn.phase = 'cleanup';m.manpowerAvailable-=2;
     success(P.run({ t: 'nextPhase' })); assert.equal(P.s.turn.phase, 'draw');
     assert.equal(m.alliedManpower, 7); assert.equal(black(m), 7); assert.deepEqual(nonBlack(m), regulars);
-    assert.equal(m.manpowerAvailable, 14, '4 regular + 7 Allied + 3 refreshed Regular'); assert.equal(m.manpowerExhausted, 0);
+    assert.equal(m.manpowerAvailable, 12, '2 regular + 7 Allied + 3 refreshed Regular; total regulars = capacity 8'); assert.equal(m.manpowerExhausted, 0);
     assert.equal(m.activeAllies.length, 2); assert.deepEqual(plain(P.s.rounds.at(-1).alliedRecalled), { 0: 5 }); consistent(m);
     P.get('runCleanup')(P.s); assert.equal(m.alliedManpower, 7); assert.equal(black(m), 7); consistent(m);
 });

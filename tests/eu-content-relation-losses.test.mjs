@@ -295,11 +295,13 @@ test('Bot Diplomacy counts Marriage for target thresholds but not as a physical 
 test('Bot Annex uses the server price and target-Marriage discount, releases NPR Vassals and removes all relations to the annexed NPR', () => {
     const P = table(), m = P.s.mats[0], B = P.get('EUBotDiplo'); Object.assign(m, { bot: true, alliances: ['venice'], marriages: ['venice'] });
     P.s.mats[1].marriages = [{ realm: 'venice', disputed: true }];
-    const row = B.row(P.s, m, 'venice'); m.influence = [{ area: 'VENETIA', value: 5 }, { area: 'LOMBARDY', value: 1 }];
+    for(const other of Object.values(P.s.mats))other.influence=[];
+    const row = B.row(P.s, m, 'venice'); m.influence = [{ area: 'VENETIA', value: 5 }, { area: 'LOMBARDY', value: 2 }];
+    const need=row.tax+B.opponentInfluence(P.s,m,row.areas);
     const dependents = P.get('EUNpr').realms().filter(r => P.get('EUNpr').overlord(P.s, r.id) === 'venice').map(r => r.id);
     reject(P, { t: 'botAnnex', realm: 'venice', tax: 1 });
-    const result = success(P.run({ t: 'botAnnex', realm: 'venice', tax: row.tax })).result.log.data;
-    assert.equal(result.spent, row.tax - 1); assert.equal(result.marriageDiscount, 1); assert.equal(m.prestige, 4);
+    const result = success(P.run({ t: 'botAnnex', realm: 'venice', tax: need })).result.log.data;
+    assert.equal(result.spent, need - 1); assert.equal(result.marriageDiscount, 1); assert.equal(m.prestige, 4);
     assert.deepEqual(plain(m.marriages), []); assert.deepEqual(plain(P.s.mats[1].marriages), []); assert.deepEqual(plain(m.alliances), []);
     assert.equal(m.towns.some(t => t.name === 'Naxos'), false); for (const id of dependents) assert.equal(P.s.nprOverlords[id], null);
 });

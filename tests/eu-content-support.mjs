@@ -81,7 +81,31 @@ export function reject(P, command, seat = 0) {
 
 // Existing command/turn tests also need to complete recipient-owned Event
 // decisions; they may not pretend takeEvent is a synchronous resource grant.
-export function settleContent(env, s, onCommand = null) {
+export function settleContent(env, s, onCommand = null, choose = null) {
     const R = env.get('EURules');
-    finishChoices({ s, R, get: n => env.get(n), run: (cmd, seat = 0) => { const r = R.apply(s, cmd, { seat }); if (r.ok && onCommand) onCommand(cmd.t); return r; } });
+    finishChoices({ s, R, get: n => env.get(n), run: (cmd, seat = 0) => { const r = R.apply(s, cmd, { seat }); if (r.ok && onCommand) onCommand(cmd.t); return r; } }, choose);
+}
+
+// Drive the NEW saved phase clock, rather than treating D as the entire Phase 3.
+export function reachPeaceD(P) {
+    for(let i=0; P.s.turn.phase==='peace'&&['A','B','C'].includes(P.s.turn.step)&&i<12; i++) {
+        const stage=P.s.turn.step; success(P.run({t:'peaceStep'}));
+        if(stage!=='C') finishChoices(P);
+    }
+    assert.equal(P.s.turn.step,'D');
+}
+export function finishPeacePhase(env,s,onCommand=null) {
+    const R=env.get('EURules'),P={s,R,get:n=>env.get(n),run:(cmd,seat=0)=>{const r=R.apply(s,cmd,{seat});if(r.ok&&onCommand)onCommand(cmd.t);return r;}};
+    for(let i=0;s.turn.phase==='peace'&&i<150;i++){
+        if(s.contentEvent){finishChoices(P);continue;}
+        const b=s.battles.find(b=>b.open);if(b){success(P.run({t:'fight',where:b.where},b.attacker));continue;}
+        const v=env.get('EUView').build(s,0).peace;
+        if(v.phaseCommand==='nextPhase'){success(P.run({t:'nextPhase'}));continue;}
+        if(!s.turn.step||s.turn.step==='D'){
+            const r=R.peaceResolution(s);
+            if(r.canPass&&!s.mats[r.seat]?.bot){success(P.run({t:'peacePass'},r.seat));continue;}
+        }
+        success(P.run({t:'peaceStep'}));
+    }
+    assert.notEqual(s.turn.phase,'peace','Phase 3 must terminate');
 }

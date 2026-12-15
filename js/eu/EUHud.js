@@ -501,7 +501,7 @@ const EUHud = {
         const newDecision = decisionKey && decisionKey !== this._decisionKey; this._decisionKey = decisionKey;
         const event = this.root.querySelector('[data-content-event]');
         const missions = this.root.querySelector('#eu-missions');
-        event.innerHTML = EUContentUI.event(view) + EUContentUI.trade(view) + EUContentUI.peace(view);
+        event.innerHTML = EUContentUI.battles(view) + EUContentUI.event(view) + EUContentUI.trade(view) + EUContentUI.peace(view);
         missions.innerHTML = EUContentUI.missions(view);
         const diplomacy = this.root.querySelector('#eu-diplo');
         diplomacy.innerHTML = EUContentUI.diplomacy(view);

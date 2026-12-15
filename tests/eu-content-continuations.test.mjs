@@ -126,6 +126,8 @@ test('S1-05: Spain I calls Spain II for zero Influence and cannot refuse its rec
     assert.equal(result.result.log.data.price, 0); assert.equal(m.influence.length, 0);
     assert.ok(m.manpowerAvailable > old); assert.ok(m.activeAllies.includes('aragon'));
     P.s.wars = [{ id: 'spanish-reciprocal', attacker: 'aragon', defender: 'france' }];
+    m.interregnum=false; // a legal Offensive CtA still needs a governing Ruler
+    P.s.pendingWar={war:'spanish-reciprocal',of:'aragon',ally:'castile'};
     assert.match(reject(P, { t: 'ctaAnswer', from: 'aragon', accept: false }, seat).reason, /постоянный союз/);
     success(P.run({ t: 'ctaAnswer', from: 'aragon', accept: true }, seat));
     assert.ok(P.s.wars.some(w => [w.attacker, w.defender].includes('castile')));

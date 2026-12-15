@@ -114,7 +114,7 @@ test('Bot endgame: all Towns in play is sufficient, as Bots do not use Vassal to
     const P = contentTable(), m = allPieces(P, { bot: true, vassals: 0 });
     assert.equal(P.R.endReason(P.s), 'tokens');
     success(P.run({ t: 'say', text: 'still in the Action Phase' })); assert.equal(P.s.phase, 'play');
-    P.s.turn.phase = 'cleanup'; success(P.run({ t: 'nextPhase' }));
+    P.s.turn.phase = 'cleanup'; success(P.run({ t: 'nextPhase' })); finishChoices(P);
     assert.equal(P.s.phase, 'over'); assert.equal(P.s.final.reason, 'tokens');
     assert.equal(m.vassals.length, 0);
 });
@@ -154,13 +154,20 @@ test('MIL-05 Tactics: once each Battle Round, dice persist for the whole Battle 
     m.display = [{ id: 'MIL-05-1', uses: 4, used: 0 }];
     P.s.wars = [{ id: 'tactics', attacker: 'austria', defender: 'france' }];
     const battle = P.get('startBattle')(P.s, 'SEINE', 0, null), turn = plain(P.s.turn);
-    const cmd = { t: 'useDisplay', id: 'MIL-05-1', reward: 'tactics', targets: { pick: ['infantry', 'cavalry', 'artillery', 'artillery'] } };
-    success(P.run(cmd)); reject(P, cmd); reject(P, cmd, 2);
-    assert.equal(m.monarch.mil, 7); assert.deepEqual(plain(P.s.turn), turn, 'a Battle Action does not spend the outer Turn');
-    success(P.run({ t: 'fight', where: 'SEINE' })); assert.equal(battle.dice.attacker.rolls.length, 7);
-    assert.equal(battle.displayDice[0].length, 4, '§6.2: dice remain for the duration of the Battle');
-    success(P.run(cmd)); assert.equal(m.monarch.mil, 6);
-    success(P.run({ t: 'fight', where: 'SEINE' })); assert.equal(battle.dice.attacker.rolls.length, 11);
+    const cmd={t:'useDisplay',id:'MIL-05-1',reward:'tactics',targets:{pick:['infantry','cavalry','artillery','artillery']}};
+    reject(P,cmd); // not before the Appoint/Preparation steps
+    P.env.get("rollDie = () => 'blank'");
+    for(let round=1;round<=2;round++){
+        success(P.run({t:'fight',where:'SEINE'}));
+        while(P.s.contentEvent.question.task.step.stage!=='actions')success(answer(P,'no'));
+        success(answer(P,'display:MIL-05-1'));
+        success(answer(P,'resolve',{pick:['infantry','cavalry','artillery','artillery']}));
+        finishChoices(P,q=>q.choices.some(c=>c.id==='continue')?'continue':null);
+        assert.equal(m.monarch.mil,8-round);assert.deepEqual(plain(P.s.turn),turn);
+        assert.equal(battle.dice.attacker.rolls.length,3+round*4);
+        assert.equal(battle.displayDice[0].length,round*4);
+        reject(P,cmd); // already used this Battle Round; must wait for the next window
+    }
     battle.open = false;
     const next = P.get('startBattle')(P.s, 'SEINE', 0, null); assert.equal(next.displayDice, undefined);
     next.sea = true; reject(P, cmd); next.open = false; reject(P, cmd);
@@ -310,7 +317,7 @@ test('314-1: choose one or both Areas, half casualties for every owner, halved T
     assert.equal(B.budget(m, P.s).plague, 2); assert.equal(B.budget(m, P.s).total, 1);
     assert.equal(B.plagueLoss({ towns: [{ area: 'VENETIA', size: 'small' }] }, P.s), 1, 'later arrivals use the Area marker, not only an old token flag');
     P.s.turn.phase = 'income'; success(P.run({ t: 'collect' })); assert.equal(m.ducats, ducats + 1);
-    P.s.turn.phase = 'cleanup'; success(P.run({ t: 'nextPhase' }));
+    P.s.turn.phase = 'cleanup'; success(P.run({ t: 'nextPhase' })); finishChoices(P);
     assert.equal(P.s.illHealthAreas.length, 0); assert.equal(B.budget(m, P.s).plague, 0);
 });
 

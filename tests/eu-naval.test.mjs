@@ -232,6 +232,10 @@ test('морской мост: отряд переходит на другой �
     });
     assert.ok(zone, 'есть море с двумя берегами, не соседними по суше');
     const [from, to] = [...new Set(areasOf(zone))].slice(0, 2);
+    // Transport capacity is tested between Friendly shores; neutral entry is
+    // a separate paid, at-War procedure, not a free naval-bridge privilege.
+    const row=P.env.get('EUSiege').provinces(state).find(p=>p.area===to);
+    assert.ok(row); P.env.get('scriptGrantProvince')(state,state.mats[0].id,row,{kind:'town',replace:true});
     place(state, 0, from, 'infantry', 4);
     place(state, 0, zone, 'lightShip', 1);
     const load = count => P.R.apply(state, { t: 'move', from, to, type: 'infantry', count }, { seat: 0 });

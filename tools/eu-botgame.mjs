@@ -80,6 +80,13 @@ export function playOne(seed, { scenario = 'S2-01', limit = 20000, realms: given
         if (Date.now() - t0 >= maxMs) return { seed, ok: false, steps, why: `game watchdog: ${maxMs} ms at ${state.turn.age}.${state.turn.round}/${state.turn.phase}/${state.turn.seat}` };
         steps++;
         if (onStep) onStep(steps, state);
+        const battle=state.battles.find(b=>b.open);
+        if(battle){
+            const result=R.apply(state,{t:'fight',where:battle.where},{seat:battle.attacker});
+            if(!result.ok)return {seed,ok:false,why:'battle: '+result.reason,steps};
+            continue;
+        }
+
         if (state.turn.phase === 'action') {
             const seat = state.turn.seat;
             const mat = seat == null ? null : state.mats[seat];

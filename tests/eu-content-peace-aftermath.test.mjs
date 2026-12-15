@@ -2,7 +2,7 @@
 // These are deployed Units and printed board places, not empty-army smoke tests.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contentTable, plain, success, reject, answer, finishChoices } from './eu-content-support.mjs';
+import { contentTable, plain, success, reject, answer, finishChoices, reachPeaceD, finishPeacePhase } from './eu-content-support.mjs';
 
 function table() {
     const P = contentTable();
@@ -38,7 +38,7 @@ function enter(P, pass = false) {
     P.s.turn.phase = 'action'; P.s.turn.step = ''; P.s.turn.seat = 0;
     if (pass) P.s.mats[0].hasPassed = false;
     success(P.run({ t: pass ? 'pass' : 'nextPhase' }));
-    assert.equal(P.s.turn.phase, 'peace'); assert.equal(P.s.turn.step, 'D');
+    assert.equal(P.s.turn.phase, 'peace'); reachPeaceD(P); assert.equal(P.s.turn.step, 'D');
 }
 function command(P, reward) {
     return { t: 'answerEvent', event: P.s.contentEvent.id, decision: P.s.contentEvent.question.token, reward };
@@ -97,7 +97,7 @@ test('equal shortest paths are a private choice by the passed owner, not the hos
     success(P.run(cmd, 1)); success(P.R.apply(saved.state, cmd, { seat: 1 }));
     assert.equal(JSON.stringify(P.s), JSON.stringify(saved.state)); assert.equal(at(P, 1, 'BOHEMIA'), undefined);
     assert.equal(at(P, 1, 'SAXONY').units[0].count, 3); consistent(P.s.mats[1]); reject(P, cmd, 1);
-    success(P.run({ t: 'peaceStep' })); assert.equal(P.s.turn.step, 'G');
+    success(P.run({ t: 'peaceStep' })); assert.equal(P.s.turn.step, 'E');
 });
 
 test('two owners and multiple source Areas resolve in printed seating order, one saved decision at a time', () => {
@@ -298,7 +298,7 @@ test('a Bot still at War retains its miniature when all optional Peace is declin
     const P = table(), m = bot(P, 1); army(P, 1, 'BOHEMIA', undefined, { onMap: true });
     war(P, 'france', 'denmark'); occupy(P, 1, 'København');
     P.s.peace.resolution = { age: P.s.turn.age, round: P.s.turn.round, order: [0, 1, 2], index: 3, stage: 'done', botHandled: [] };
-    success(P.run({ t: 'peaceStep' })); assert.equal(P.s.turn.step, 'G');
+    success(P.run({ t: 'peaceStep' })); assert.equal(P.s.turn.step, 'E');
     assert.equal(m.armies[0].onMap, true); assert.equal(m.armies[0].where, 'BOHEMIA');
 });
 

@@ -238,14 +238,14 @@ test('a stale Victor offer fails atomically, but refusal can always finish the a
 test('a selected retrieval that becomes Active before the other choice is rejected without losing ANY old Ally', () => {
     const P = table(); fullBoth(P); settle(P); offer(P); consent(P); success(answer(P, 'denmark'));
     P.s.mats[0].activeAllies = ['denmark']; const before = board(P);
-    assert.match(reject(P, command(P, 'milan'), 1).reason, /жетон союза больше нельзя вернуть/);
+    assert.match(reject(P, command(P, 'milan'), 1).reason, /жетон отношения больше нельзя вернуть/);
     assert.deepEqual(board(P), before); success(answer(P, 'no')); finished(P, false); assert.deepEqual(board(P), before);
 });
 test('D4 waits for consent and then treats the new Ally\'s Area as Friendly instead of relocating those Units', () => {
     const P = table(); P.s.mats[0].armies[0].where = 'SEINE'; P.s.mats[0].units[0].where = 'SEINE';
     settle(P); reject(P, { t: 'peaceStep' }); offer(P); reject(P, { t: 'nextPhase' }); consent(P); finished(P);
     assert.equal(P.R.peaceResolution(P.s).complete, true); success(P.run({ t: 'peaceStep' }));
-    assert.equal(P.s.turn.step, 'G'); assert.equal(P.s.mats[0].armies[0].where, 'SEINE'); assert.equal(P.s.mats[0].units[0].where, 'SEINE');
+    assert.equal(P.s.turn.step, 'E'); assert.equal(P.s.mats[0].armies[0].where, 'SEINE'); assert.equal(P.s.mats[0].units[0].where, 'SEINE');
 });
 test('NPR Succession retains optional Influence then Alliance, with no fictitious recipient seat', () => {
     const P = table(); P.enemy = 'denmark'; P.s.wars = [{ id: 'npr', attacker: 'austria', defender: 'denmark' }];

@@ -2,6 +2,7 @@
 // rules, because a budget that drifts is worse than no budget at all.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { finishPeacePhase, settleContent } from './eu-content-support.mjs';
 import { loadScripts } from './browser-scripts.mjs';
 
 const LAYER = ['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
@@ -281,7 +282,7 @@ test('партия: 07 Bankruptcy — дефицит сверх пяти зай�
 test('партия: фазы идут по порядку, уборка заканчивает раунд', () => {
     const P = page();
     const state = party(P, 'peace');
-    assert.equal(P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 }).ok, true);
+    finishPeacePhase(P.env,state);
     assert.equal(state.turn.phase, 'income');
 
     const early = P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });
@@ -292,6 +293,7 @@ test('партия: фазы идут по порядку, уборка зака
     assert.equal(P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 }).ok, true);
     assert.equal(state.turn.phase, 'cleanup');
     assert.equal(P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 }).ok, true);
+    settleContent(P.env,state);
     assert.equal(state.turn.round, 2, 'уборка закрывает раунд');
     assert.equal(state.turn.phase, 'draw');
     // The mat resets for the new Round through the one place that owns it.

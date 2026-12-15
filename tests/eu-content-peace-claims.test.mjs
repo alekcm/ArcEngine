@@ -2,7 +2,7 @@
 // finite numbered Bot shields and postwar Core/Unrest/Prestige accounting.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contentTable, plain, success, reject, answer, finishChoices } from './eu-content-support.mjs';
+import { contentTable, plain, success, reject, answer, finishChoices, reachPeaceD, finishPeacePhase } from './eu-content-support.mjs';
 
 function table(realms = ['austria', 'france', 'castile']) {
     const P = contentTable(realms);
@@ -50,7 +50,7 @@ function occupy(P, seat, names) {
 function all(P, seat, id) { occupy(P, seat, P.get('EUSiege').realmProvinces(P.s, id).map(p => p.name)); }
 function view(P, seat = 0) { return P.get('EUView').build(P.s, seat); }
 function cmd(P, picks = []) { return { t: 'answerEvent', event: P.s.contentEvent.id, decision: P.s.contentEvent.question.token, reward: 'resolve', targets: { pick: picks } }; }
-function enter(P) { P.s.turn.phase = 'action'; P.s.turn.step = ''; success(P.run({ t: 'nextPhase' })); assert.equal(P.s.turn.phase, 'peace'); }
+function enter(P) { P.s.turn.phase = 'action'; P.s.turn.step = ''; success(P.run({ t: 'nextPhase' })); assert.equal(P.s.turn.phase, 'peace'); reachPeaceD(P); }
 function settle(P, term = 'board', enemy = 'france', seat = 0) { return P.run({ t: 'peace', realm: enemy, term }, seat); }
 function claim(P, seat, areas, numbers = null) {
     P.s.mats[seat].claims = areas.slice(); P.s.mats[seat].claimNos = numbers || Object.fromEntries(areas.map((a, i) => [a, i + 1]));
@@ -300,7 +300,7 @@ test('Allied return decisions stay ahead of Bot rewards and cannot be overwritte
     const loaded = P.State.fromSave(P.State.toSave(P.s)); success(loaded); const c = cmd(P, picks);
     success(P.run(c)); success(P.R.apply(loaded.state, c, { seat: 0 })); assert.equal(JSON.stringify(P.s), JSON.stringify(loaded.state));
     assert.equal(P.s.contentEvent, null); assert.equal(m.botSpent, 1); assert.equal(m.prestige, prestige + 2);
-    assert.deepEqual(plain(a.activeAllies), []); assert.equal(P.s.turn.phase, 'peace'); assert.equal(P.s.turn.step, 'D');
+    assert.deepEqual(plain(a.activeAllies), []); assert.equal(P.s.turn.phase, 'peace'); reachPeaceD(P); assert.equal(P.s.turn.step, 'D');
 });
 
 

@@ -948,7 +948,7 @@ const EUApp = {
                     Взятие даёт дукаты с карты и кладёт ${e.clue.ADD_PER_LEFT} дуката на каждую оставшуюся открытую.</span>
             </header>
             ${owe && my ? '<p class="eu-lede">Ваше действие события ещё не сделано: без него пасовать нельзя.</p>' : ''}
-            ${EUContentUI.event(v)}
+            ${EUContentUI.battles(v)}${EUContentUI.event(v)}
             <section class="eu-event-row">${e.cards.length ? e.cards.map(card).join('') : '<p class="eu-lede">Стол событий пуст.</p>'}</section>`;
         for (const b of this.all(wrap, '[data-event]')) {
             b.addEventListener('click', () => {

@@ -14,7 +14,7 @@ const EUView = {
      * 'secret' fields (RNG, decks) stay in the process; 'seat' fields are sliced.
      */
     HIDDEN: [
-        'alliedReturnQueue', 'ideaEffectQueue', 'hreElectionQueue', 'scenarioTriggers','v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq', 'tradeSeq', 'eventPicked', 'eventTouched', 'pendingWar'],
+        'procedureQueue', 'alliedReturnQueue', 'ideaEffectQueue', 'hreElectionQueue', 'scenarioTriggers','v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq', 'tradeSeq', 'eventPicked', 'eventTouched', 'pendingWar'],
 
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
@@ -154,13 +154,14 @@ const EUView = {
                 const resolution = inPeace ? EURules.peaceResolution(state) : null;
                 const available = inD && !state.contentEvent && resolution.seat === seat && !mat.bot;
                 const phaseCommand = inPeace && !(state.turn.step === 'I' && state.peace?.I) ? 'peaceStep' : 'nextPhase';
-                const hostCanStep = inPeace && !state.contentEvent && (resolution.complete || ['automatic', 'aftermath'].includes(resolution.stage)
+                const hostCanStep = inPeace && !state.contentEvent && (!inD || resolution.complete || ['automatic', 'aftermath'].includes(resolution.stage)
                     || state.mats[resolution.seat]?.bot || !resolution.initialized);
                 return {
                     available, resolution, step: inPeace ? state.turn.step || 'D' : null,
                     canPass: available && resolution.canPass,
-                    canStep: role === 'host' && hostCanStep && !resolution.blocked, phaseCommand,
+                    canStep: role === 'host' && hostCanStep && (!inD || !resolution.blocked), phaseCommand,
                     stepLabel: inPeace && state.contentEvent ? 'Ожидаем решение'
+                        : inPeace && !inD ? phaseCommand==='nextPhase'?'К доходу':'Шаг '+state.turn.step
                         : resolution?.stage === 'aftermath' ? 'Возврат войск после мира'
                         : resolution?.stage === 'automatic' ? 'Автоматический белый мир'
                         : !resolution?.complete && state.mats[resolution?.seat]?.bot ? 'Мир: шаг бота'
@@ -176,6 +177,7 @@ const EUView = {
                             mandatory: victory.winner === mat.id && (victory.kind === 'total' || !!w.surrendered),
                             victory: victory.winner === mat.id ? victory.kind : victory.winner ? 'loser' : 'inconclusive',
                             winner: victory.winner,
+                            negotiations: available ? EURules.negotiatedPeaceOptions(state,w,seat) : [],
                             terms: Object.entries(EURules.PEACE_TERMS).map(([id, def]) => {
                                 const check = EURules.peaceCheck(state, w, mat.id, id);
                                 const human = Object.values(state.mats).some(m => m.id === enemy && !m.bot);
@@ -568,10 +570,8 @@ const EUView = {
             },
             // The map of the table: the Areas each Realm holds and the battles
             // being fought. Dice and casualties are public, as on a real table.
-            battles: (state.battles || []).filter(b => b.open || b.winner !== undefined).slice(-8).map(b => ({ ...b,
-                canFight: b.open && b.attacker === seat && (!state.contentEvent || !!state.contentEvent.waitingBattle),
-                retreatOptions: b.open ? EURules.retreatOptions(state, b, seat) : [],
-            })),
+            battles: (state.battles || []).filter(b => b.open || b.winner !== undefined).slice(-8).map(b => EURules.battleProjection(state,b,seat)),
+            movement: EURules.moveOptions(state,seat),
             adjacency: state.adjacency || {},
             // The sea: Light Ships on Trade Protection slots, and the Final Scoring once
             // the game has ended (§4.7). Ships themselves are in `mats` armies.
@@ -609,6 +609,7 @@ const EUView = {
                     .map(m => m.realm),
                 alliances: (state.mats[seat] && state.mats[seat].alliances) || [],
                 options: EURules.diplomacyOptions(state, seat),
+                influenceAction: EURules.influenceOptions(state, seat),
                 transactions: EURules.diplomaticTrades(state, seat),
                 relationActions: EURules.relationActions(state, seat),
                 maxMarriages: EURules.relationSupply(state, state.mats[seat] || {}, 'marriage').limit,

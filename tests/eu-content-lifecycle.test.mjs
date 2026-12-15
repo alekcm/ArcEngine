@@ -59,7 +59,7 @@ test('314-1: the private casualty picker distinguishes identical Regular, Mercen
 });
 
 test('typed movement and disbanding preserve Allied identity and the selected Area of the flat unit ledger', () => {
-    const P = contentTable(), m = P.s.mats[0]; m.monarch.mil = 5;
+    const P = contentTable(['france', 'austria', 'castile']), m = P.s.mats[0]; m.monarch.mil = 5;
     units(P, 0, [{ where: 'SEINE', units: [{ type: 'infantry', count: 2, allied: true }, { type: 'infantry', count: 2 }] },
         { where: 'LOIRE', units: [{ type: 'infantry', count: 3 }] }]);
     success(P.run({ t: 'move', from: 'SEINE', to: 'LOIRE', type: 'infantry', count: 1 }));
@@ -197,6 +197,7 @@ test('Bot vs Bot Naval Battle: ties keep both Ships, the reroll is a replayable 
 for (const nprShips of [2, 3]) test('Bot vs NPR navy: ' + nprShips + ' hits compared with 2 + one adjacent Port, not a standard fleet roll', () => {
     const P = navalFixture({ ports: 1 }); const b = P.battle;
     b.defender = -1; b.npr = 'naples'; b.nprUnits = nprShips; b.nprHits = 0;
+    delete b.sides; P.s.mats[1].armies=[]; P.s.mats[1].units=[];
     P.env.get("rollDie = () => 'artillery'"); success(P.run({ t: 'fight' }));
     assert.equal(b.dice.defender.rolls.length, nprShips); assert.equal(b.dice.attacker.rolls.length, 0);
     assert.equal(b.winner, nprShips === 2 ? 0 : null); assert.equal(P.bot.botPower, nprShips === 2 ? 8 : 7);

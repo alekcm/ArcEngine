@@ -8,6 +8,7 @@ export const SOURCES = {
     adjacency: 'EU4/review/adjacency.md',
     hre: 'EU4/review/hre-boundary.md',
     seas: 'EU4/transcription/Моря и океаны.txt',
+    ports: 'EU4/review/ports.md',
 };
 export const YEARS = [1444, 1618];
 const FAITHS = {
@@ -428,7 +429,7 @@ function parseSeas(text, years) {
         aliases: { ...SEA_ALIASES }, tradeNodeAliases: { ...TRADE_NODE_ALIASES } };
 }
 
-/** Read exactly the four approved sources. Text overrides support parser tests. */
+/** Read approved editable sources. Text overrides support parser tests. */
 export function buildGeography(root, overrides = {}) {
     const read = key => overrides[key] ?? fs.readFileSync(path.join(root, SOURCES[key]), 'utf8');
     const areaText = read('areas'), years = parseAreas(areaText), secondaryCores = {};
@@ -440,6 +441,21 @@ export function buildGeography(root, overrides = {}) {
     const { adjacency, edges } = parseAdjacency(read('adjacency'), new Set(years[1444].areas.map(a => a.name)));
     parseHre(read('hre'), years);
     const seas = parseSeas(read('seas'), years);
+    const seenYears=new Set();
+    for(const [line,row] of read('ports').split(/\r?\n/).entries()){
+        if(!row.startsWith('- '))continue;
+        const source=SOURCES.ports+':'+(line+1),match=/^- (1444|1618) — (.+)\.$/.exec(row);
+        insist(match,source,'ожидался год и список неактивных портов');
+        const year=Number(match[1]),snapshot=years[year],seen=new Set();
+        insist(!seenYears.has(year),source,'повтор года');seenYears.add(year);
+        for(const raw of parts(match[2])){
+            const key=resolveProvince(raw,snapshot)||resolveArea(raw,snapshot.areas.map(a=>a.name));
+            insist(key&&snapshot.ports[key],source,'неизвестный порт: '+raw);
+            insist(!seen.has(key),source,'повтор порта: '+raw);seen.add(key);
+            snapshot.ports[key].inactive=true;snapshot.ports[key].inactiveSource=source;
+        }
+    }
+    insist(seenYears.size===2,SOURCES.ports,'нужны обе стороны поля');
     const book = { version: 2, sources: { ...SOURCES }, defaultYear: 1444, years, adjacency, edges, seas, secondaryCores,
         provinceAliases: { ...PROVINCE_ALIASES }, areaAliases: { ...AREA_ALIASES } };
     const errors = validateGeography(book);

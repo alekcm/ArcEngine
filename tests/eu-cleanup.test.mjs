@@ -4,6 +4,7 @@
 // new Idea faces onto the display.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { settleContent } from './eu-content-support.mjs';
 import { loadScripts } from './browser-scripts.mjs';
 
 const LAYER = ['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
@@ -40,7 +41,7 @@ test('уборка: половина уставших возвращается �
     const mat = state.mats[0];
     // Reserve of Castile: 6. Two men stand in Exhausted Manpower.
     mat.manpowerExhausted = 2;
-    mat.manpowerAvailable = P.Budget.reserve(mat).available;
+    mat.manpowerAvailable = Math.max(0,P.Budget.manpower(mat).units-P.Budget.reserve(mat).deployed-2);
     const res = P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
     // ½ of 2 is 1, the printed floor is 3 — but only 2 men are there at all.
@@ -55,6 +56,7 @@ test('уборка: при большом уставшем резерве воз
     const P = page();
     const state = party(P);
     const mat = state.mats[1];
+    mat.towns=Array.from({length:20},(_,i)=>({name:'Reserve test '+i,size:'large'}));mat.armies=[];mat.units=[];
     mat.manpowerExhausted = 20;
     mat.manpowerAvailable = 0;
     P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });
@@ -150,14 +152,12 @@ test('уборка: рука сверх лимита не пускает рау�
     state.hands[0] = Array.from({ length: P.Data.ROUND.HAND_LIMIT + 1 },
         (_, i) => ({ instance: 'c' + i, id: 'ADM-01-1', paid: true }));
     const stuck = P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });
-    assert.equal(stuck.ok, false);
-    assert.match(stuck.reason, /лимит|сброс|5/);
+    assert.equal(stuck.ok,true);assert.equal(state.contentEvent.question.task.step.op,'cleanupHand');
+    assert.equal(state.contentEvent.question.seat,0);
     assert.equal(state.turn.round, 1, 'раунд не закрылся');
     assert.equal(state.rounds.length, 0, 'отчёт уборки не написан');
     // Cut the hand to the limit and the Round closes.
-    state.hands[0] = state.hands[0].slice(0, P.Data.ROUND.HAND_LIMIT);
-    const ok = P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });
-    assert.equal(ok.ok, true, ok.reason);
+    settleContent(P.env,state);assert.equal(state.hands[0].length,P.Data.ROUND.HAND_LIMIT);
     assert.equal(state.turn.round, 2);
     assert.equal(state.rounds.length, 1, 'отчёт уборки написан один раз');
 });
@@ -169,6 +169,7 @@ test('уборка: союз с выросшим DNPR снимается у об
     const dnpr = P.Data0.realms.realms.find(r => !r.setup && r.tax1444 >= P.Data.CLEANUP.DNPR_TAX_DROP);
     assert.ok(dnpr, 'в данных есть такой DNPR');
     assert.equal(state.mats[dnpr.id], undefined, 'его нет за столом');
+    state.dnpr={red:dnpr.id};
     state.mats[0].alliances = [dnpr.id, state.mats[1].id];
     state.mats[1].alliances = [state.mats[0].id];
     P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });
@@ -176,7 +177,7 @@ test('уборка: союз с выросшим DNPR снимается у об
     const line = state.rounds.at(-1);
     assert.equal(line.alliancesDropped.length, 1);
     assert.equal(line.alliancesDropped[0].ally, dnpr.id);
-    assert.equal(line.alliancesDropped[0].tax, dnpr.tax1444);
+    assert.equal(line.alliancesDropped[0].tax, P.env.get('EUNpr').baseTax(state,dnpr.id));
 });
 
 test('уборка: союз с малым DNPR остаётся', () => {

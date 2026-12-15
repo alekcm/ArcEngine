@@ -1,7 +1,7 @@
 // §10.1 Phase D is a saved, server-owned procedure, not a host shortcut.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contentTable, plain, success, reject, answer, finishChoices } from './eu-content-support.mjs';
+import { contentTable, plain, success, reject, answer, finishChoices, reachPeaceD, finishPeacePhase } from './eu-content-support.mjs';
 
 function table() {
     const P = contentTable(['england', 'france', 'castile']);
@@ -40,7 +40,7 @@ function enter(P, byPass = false) {
     for (const m of Object.values(P.s.mats)) { m.hasPassed = true; m.hasTakenTurn = true; m.eventsTaken = 1; }
     if (byPass) P.s.mats[0].hasPassed = false;
     success(P.run({ t: byPass ? 'pass' : 'nextPhase' }));
-    assert.equal(P.s.turn.phase, 'peace'); assert.equal(P.s.turn.step, 'D');
+    assert.equal(P.s.turn.phase, 'peace'); reachPeaceD(P); assert.equal(P.s.turn.step, 'D');
 }
 function humanWar(P) {
     war(P, 'england', 'france'); army(P, 0, 2); army(P, 1, 2);
@@ -59,7 +59,7 @@ test('Automatic White Peace executes at BOTH actual entrances to Phase D and res
         assert.equal(P.s.wars.length, 0); assert.equal(P.s.mats[0].prestige, -1); assert.equal(P.s.mats[1].prestige, -1);
         assert.equal(P.s.truces.length, 2); assert.equal(P.s.peace.G, false); assert.equal(P.s.peace.H, false); assert.equal(P.s.peace.I, false);
         assert.equal(info(P).stage, 'done');
-        const prestige = P.s.mats[0].prestige; success(P.run({ t: 'peaceStep' })); assert.equal(P.s.turn.step, 'G');
+        const prestige = P.s.mats[0].prestige; success(P.run({ t: 'peaceStep' })); assert.equal(P.s.turn.step, 'E');
         assert.equal(P.s.mats[0].prestige, prestige, 'the automatic pass is not repeated');
     }
 });
@@ -89,7 +89,7 @@ test('Occupying an Active Ally dependency prevents Automatic White Peace for the
     assert.equal(view(P).peace.wars.find(w => w.enemy === 'denmark').terms.find(t => t.id === 'white').ok, false);
 });
 test('Unrelated occupations neither stop nor get erased by another pair\'s Automatic White Peace', () => {
-    const P = table(); war(P); war(P, 'castile', 'denmark'); occupy(P, ['København'], 2); enter(P);
+    const P = table(); war(P); war(P, 'castile', 'denmark'); occupy(P, ['København'], 2); P.get('ensurePeaceResolution')(P.s);
     assert.deepEqual(plain(P.s.wars.map(w => w.attacker)), ['castile']); assert.equal(P.s.mats[2].occupied.length, 1);
     assert.equal(P.s.mats[0].prestige, -1); assert.equal(P.s.mats[2].prestige, 0);
 });
@@ -99,7 +99,7 @@ test('Legacy D saves are projected without mutation; host starts their automatic
     assert.equal(v.peace.resolution.stage, 'automatic'); assert.equal(v.peace.phaseCommand, 'peaceStep');
     assert.equal(v.peace.wars[0].terms.some(t => t.ok), false); assert.equal(JSON.stringify(P.s), before);
     reject(P, { t: 'nextPhase' }); reject(P, { t: 'peace', realm: 'denmark', term: 'white' });
-    success(P.run({ t: 'peaceStep' })); assert.equal(P.s.wars.length, 0); assert.equal(P.s.turn.step, 'G');
+    success(P.run({ t: 'peaceStep' })); assert.equal(P.s.wars.length, 0); assert.equal(P.s.turn.step, 'E');
 });
 test('Total Victories are mandatory and precede ALL Remaining Wars in printed First Player order', () => {
     const P = table(); P.s.turn.first = 1;
@@ -109,7 +109,7 @@ test('Total Victories are mandatory and precede ALL Remaining Wars in printed Fi
     assert.equal(info(P).seat, 1); assert.equal(view(P).peace.canPass, false);
     success(P.run({ t: 'peace', realm: 'portugal', term: 'white' }, 1)); assert.equal(info(P).seat, 0);
     reject(P, { t: 'peacePass' }); success(P.run({ t: 'peace', realm: 'denmark', term: 'annexation' })); finishChoices(P);
-    assert.equal(info(P).stage, 'done'); success(P.run({ t: 'nextPhase' })); assert.equal(P.s.turn.phase, 'income');
+    assert.equal(info(P).stage, 'done'); finishPeacePhase(P.env,P.s); assert.equal(P.s.turn.phase, 'income');
 });
 test('One player settles every Total before another player gets their Total window', () => {
     const P = table(); war(P); all(P, 'denmark'); war(P, 'england', 'portugal'); all(P, 'portugal'); war(P, 'france', 'saxony'); all(P, 'saxony', 1);
@@ -125,7 +125,7 @@ test('Remaining Wars: one player may resolve several, then explicitly decline th
     success(P.run({ t: 'peacePass' })); assert.equal(info(P).seat, 1);
     reject(P, { t: 'peace', realm: 'france', term: 'white' });
     success(P.run({ t: 'peacePass' }, 1)); assert.equal(info(P).stage, 'done');
-    assert.equal(P.s.wars.length, 1, 'declining is not a settlement'); success(P.run({ t: 'nextPhase' }));
+    assert.equal(P.s.wars.length, 1, 'declining is not a settlement'); finishPeacePhase(P.env,P.s);
 });
 test('Remaining Wars use scenario clockwise seating rotated around the First Player, not last Action/pass order', () => {
     const P = table(); P.s.turn.seating = [2, 0, 1]; P.s.turn.first = 2; P.s.turn.order = [1, 2, 0];
@@ -250,7 +250,7 @@ test('A Bot\'s optional no-offer route is saved and terminates instead of blocki
     const loaded = P.State.fromSave(P.State.toSave(P.s)); success(loaded);
     success(P.run({ t: 'peaceStep' })); success(P.R.apply(loaded.state, { t: 'peaceStep' }, { seat: 0 }));
     assert.equal(JSON.stringify(P.s), JSON.stringify(loaded.state)); assert.equal(info(P).complete, true); assert.equal(P.s.wars.length, 1);
-    success(P.run({ t: 'nextPhase' })); assert.equal(P.s.turn.phase, 'income');
+    finishPeacePhase(P.env,P.s); assert.equal(P.s.turn.phase, 'income');
 });
 test('A Bot White offer to a human waits for consent and remembers a rejection instead of offering forever', () => {
     const P = table(); humanWar(P); bot(P); army(P, 0, 1); army(P, 1, 2);
@@ -271,7 +271,7 @@ test('3D and shared UI expose server commands and disable Income while another h
     assert.equal(owner.peace.canPass, true); assert.match(P.get('EUContentUI').peace(owner), /data-peace-pass/);
     assert.doesNotMatch(P.get('EUContentUI').peace(host), /data-peace-pass/);
     success(P.run({ t: 'peacePass' }, 1));
-    for (let i = 0; i < 4; i++) success(P.run({ t: view(P).peace.phaseCommand }));
+    for(let i=0;i<12&&view(P).peace.phaseCommand!=='nextPhase';i++){success(P.run({t:view(P).peace.phaseCommand}));finishChoices(P);}
     assert.equal(view(P).peace.phaseCommand, 'nextPhase'); assert.equal(view(P).peace.stepLabel, 'К доходу');
     success(P.run({ t: view(P).peace.phaseCommand })); assert.equal(P.s.turn.phase, 'income');
 });

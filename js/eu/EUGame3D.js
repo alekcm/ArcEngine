@@ -196,7 +196,7 @@ const EUGame3D = {
         });
         this.hud.setYear((view.opts && view.opts.startYear) || this.map.year);
         const turnPhase = view.turn && view.turn.phase || '';
-        const active = !view.eventResolution && !view.trade?.pending?.length && turnPhase === 'action' && Number(view.turn.seat) === Number(this.playerSeat) && !mat.hasPassed;
+        const active = !view.eventResolution && !(view.battles||[]).some(b=>b.open) && !view.trade?.pending?.length && turnPhase === 'action' && Number(view.turn.seat) === Number(this.playerSeat) && !mat.hasPassed;
         if (!active && this.moveMode) {
             this.moveMode = false;
             this.selectedArmy = null;
@@ -207,7 +207,7 @@ const EUGame3D = {
         const drawTaken = mat.drawnFor === mark;
         const isHost = !!(seat && seat.host);
         const battles = view.battles || [];
-        const ownBattle = battles.find(b => b.open && (Number(b.attacker) === Number(this.playerSeat) || Number(b.defender) === Number(this.playerSeat)));
+        const ownBattle = battles.find(b => b.open && b.mine);
         const attackBattle = battles.find(b => b.open && Number(b.attacker) === Number(this.playerSeat));
         const ownArmies = (view.sieges && view.sieges.armies || []).filter(a => a.mine);
         const selectedArea = this.selectedArea || this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;
@@ -248,17 +248,9 @@ const EUGame3D = {
     },
 
     _moveTargetsFor(army) {
-        if (!army || !army.province) return [];
-        const sourceArea = String(army.area || '').toLocaleLowerCase('ru');
-        const byArea = new Map();
-        for (const name of this.map.neighborsOf(army.province)) {
-            const province = this.map.provinceByName[name];
-            if (!province || String(province.area || '').toLocaleLowerCase('ru') === sourceArea) continue;
-            if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) continue;
-            const key = String(province.area || '').toLocaleLowerCase('ru');
-            if (!byArea.has(key)) byArea.set(key, province.name);
-        }
-        return [...byArea.values()];
+        if(!army)return [];
+        const areas=new Set((this.view?.movement||[]).filter(r=>r.from===army.area).map(r=>r.to));
+        return [...areas].map(area=>this.map.provinces.find(p=>p.area===area)?.name).filter(Boolean);
     },
 
     select(meta) {
@@ -292,12 +284,10 @@ const EUGame3D = {
                 return;
             }
             const sourceArea = this.selectedArmy.area;
-            const isNeighbor = this.map.neighborsOf(this.selectedArmy.province).some(n => {
-                const p = this.map.provinceByName[n]; return p && p.area === province.area;
-            });
+            const route=(this.view?.movement||[]).find(r=>r.from===sourceArea&&r.to===province.area);
             if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) return this.hud.toast('Область вне игры по выбранному сценарию');
-            if (isNeighbor && province.area !== sourceArea) {
-                this.client.send({ t: 'move', from: sourceArea, to: province.area });
+            if (route && province.area !== sourceArea) {
+                this.client.send({ t: 'move', from: sourceArea, to: province.area,...(route.via?{via:route.via}:{}) });
                 this.hud.toast('Марш отправлен · войско следует к цели');
                 this.moveMode = false;
                 this.selectedArmy = null;
@@ -383,7 +373,7 @@ const EUGame3D = {
             if (battle) return this.client.send({ t: 'fight', where: battle.where });
         }
         if (action === 'retreat') {
-            const battle = (this.view.battles || []).find(b => b.open && (Number(b.attacker) === Number(this.playerSeat) || Number(b.defender) === Number(this.playerSeat)));
+            const battle = (this.view.battles || []).find(b => b.open && b.mine);
             if (battle) return this.hud.openRetreat(battle);
         }
         if (action === 'siege') {

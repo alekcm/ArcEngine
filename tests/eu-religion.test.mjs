@@ -4,6 +4,7 @@
 // null, and nothing here fills it in by region.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { settleContent } from './eu-content-support.mjs';
 
 import { page as fakePage } from './eu-page.mjs';
 
@@ -75,14 +76,12 @@ test('Шаг G фазы «Мир и повстанцы»: беспокойств
     state.peace = { G: false, H: false, I: false };
     const res = P.R.apply(state, { t: 'peaceStep' }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
-    const data = log(res);
+    settleContent(P.env,state);const data=state.log.findLast(l=>l.kind==='peaceStep').data;
     assert.equal(data.step, 'G');
     assert.equal(data.next, 'H');
-    const row = data.done.find(d => d.realm === 'castile');
+    const row = data.done.find(d => d.who === 'castile');
     assert.ok(row, 'Кастилия должна попасть в шаг G');
-    assert.equal(row.area, 'ANDALUCIA');
-    assert.equal(row.unrest.length, 1);
-    const town = castile.towns.find(t => t.name === row.unrest[0]);
+    const town = castile.towns.find(t => t.name === row.province);assert.equal(town.area,'ANDALUCIA');
     assert.equal(town.unrest, true);
 });
 
@@ -98,7 +97,7 @@ test('Convert Area: 2 админ. силы + 3 дуката, вера облас
     state.mats[0] = lithuania;
     const res = P.R.apply(state, { t: 'convertArea', area: 'Lithuania' }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
-    const data = log(res);
+    settleContent(P.env,state,null,q=>q.choices.some(c=>c.id==='mil')?'mil':null);const data=state.log.findLast(l=>l.kind==='religion').data;
     assert.equal(data.area, 'LITHUANIA');
     assert.equal(data.from, 'catholic');
     assert.equal(data.to, 'protestant');
@@ -159,7 +158,7 @@ test('Change State Religion: с эпохи II, цена и последстви�
     state.turn.age = 2;
     const res = P.R.apply(state, { t: 'stateReligion', religion: 'protestant' }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
-    const data = log(res);
+    settleContent(P.env,state);const data=state.log.findLast(l=>l.kind==='religion').data;
     assert.equal(data.from, 'catholic');
     assert.equal(data.to, 'protestant');
     assert.equal(data.marriage, 'castile');

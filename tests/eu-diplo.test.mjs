@@ -96,7 +96,7 @@ test('дипломатия: влияние можно оплатить дука�
     turnBack(state);
     const res = P.Rules.apply(state, { t: 'influence', area: 'Aragon', count: 2, ducats: true }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
-    assert.equal(mat.ducats, 30 - 2 * P.Data.DIPLO.INFLUENCE_DUCATS);
+    assert.equal(mat.ducats, 30 - P.Data.DIPLO.INFLUENCE_DUCATS);
 });
 
 test('дипломатия: брак — жетон у обоих, не больше трёх', () => {

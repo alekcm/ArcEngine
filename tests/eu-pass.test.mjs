@@ -2,6 +2,7 @@
 // next; this file proves the printed ladder, the event obligation and the token.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { finishPeacePhase } from './eu-content-support.mjs';
 import { settleContent } from './eu-content-support.mjs';
 import { loadScripts } from './browser-scripts.mjs';
 
@@ -159,7 +160,7 @@ test('пас: спасовавшие места пропускаются, фаз
     assert.equal(state.mats[2].ducats, P.Data.SETUP.DUCATS, 'за последний ход дукаты не платят');
     assert.equal(state.turn.phase, 'peace', 'все прошли — фаза действий закрыта');
     assert.equal(state.pending.kind, 'phase');
-    assert.equal(P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 }).ok, true);
+    finishPeacePhase(P.env,state);
     assert.equal(state.turn.phase, 'income');
 });
 
@@ -205,7 +206,7 @@ test('пас: жетон первого игрока переходит по п�
     assert.equal(P.View.build(state, 0).action.nextFirst, 1);
 
     // Round runs to the end: the token really moves.
-    P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });   // income
+    finishPeacePhase(P.env,state);   // all mandatory A-I and Income
     for (const seat of [0, 1, 2]) P.Rules.apply(state, { t: 'collect' }, { seat });
     P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });   // cleanup
     P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });   // round 2, draw

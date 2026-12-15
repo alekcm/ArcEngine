@@ -4,7 +4,8 @@
     "areas": "EU4/review/areas.md",
     "adjacency": "EU4/review/adjacency.md",
     "hre": "EU4/review/hre-boundary.md",
-    "seas": "EU4/transcription/Моря и океаны.txt"
+    "seas": "EU4/transcription/Моря и океаны.txt",
+    "ports": "EU4/review/ports.md"
   },
   "defaultYear": 1444,
   "years": {
@@ -10602,7 +10603,9 @@
           "island": false,
           "seas": [
             "NORTHWESTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "CANADA": {
           "name": "CANADA",
@@ -10611,7 +10614,9 @@
           "island": false,
           "seas": [
             "NORTHWESTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "NEW ENGLAND": {
           "name": "NEW ENGLAND",
@@ -10620,7 +10625,9 @@
           "island": false,
           "seas": [
             "NORTHWESTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "VIRGINIA": {
           "name": "VIRGINIA",
@@ -10629,7 +10636,9 @@
           "island": false,
           "seas": [
             "NORTHWESTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "FLORIDA": {
           "name": "FLORIDA",
@@ -10638,7 +10647,9 @@
           "island": false,
           "seas": [
             "CARIBBEAN SEA"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "MISSISSIPPI": {
           "name": "MISSISSIPPI",
@@ -10647,7 +10658,9 @@
           "island": false,
           "seas": [
             "CARIBBEAN SEA"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "Mexico": {
           "name": "Mexico",
@@ -10656,7 +10669,9 @@
           "island": false,
           "seas": [
             "CARIBBEAN SEA"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "Central America": {
           "name": "Central America",
@@ -10665,7 +10680,9 @@
           "island": false,
           "seas": [
             "CARIBBEAN SEA"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "ANTILLES": {
           "name": "ANTILLES",
@@ -10674,7 +10691,9 @@
           "island": false,
           "seas": [
             "CARIBBEAN SEA"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "NEW GRANADA": {
           "name": "NEW GRANADA",
@@ -10683,7 +10702,9 @@
           "island": false,
           "seas": [
             "CARIBBEAN SEA"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "GUYANA": {
           "name": "GUYANA",
@@ -10692,7 +10713,9 @@
           "island": false,
           "seas": [
             "CARIBBEAN SEA"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "CALIFORNIA": {
           "name": "CALIFORNIA",
@@ -10701,7 +10724,9 @@
           "island": false,
           "seas": [
             "EASTERN PACIFIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "Quito": {
           "name": "Quito",
@@ -10711,7 +10736,9 @@
           "seas": [
             "EASTERN PACIFIC",
             "SOUTHEASTERN PACIFIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "Cuzco": {
           "name": "Cuzco",
@@ -10720,7 +10747,9 @@
           "island": false,
           "seas": [
             "SOUTHEASTERN PACIFIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "Chile": {
           "name": "Chile",
@@ -10729,7 +10758,9 @@
           "island": false,
           "seas": [
             "SOUTHEASTERN PACIFIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "PERNAMBUCO": {
           "name": "PERNAMBUCO",
@@ -10738,7 +10769,9 @@
           "island": false,
           "seas": [
             "SOUTHWESTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "BAHIA": {
           "name": "BAHIA",
@@ -10747,7 +10780,9 @@
           "island": false,
           "seas": [
             "SOUTHWESTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "RIO DE JANEIRO": {
           "name": "RIO DE JANEIRO",
@@ -10756,7 +10791,9 @@
           "island": false,
           "seas": [
             "SOUTHWESTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "LA PLATA": {
           "name": "LA PLATA",
@@ -10765,7 +10802,9 @@
           "island": false,
           "seas": [
             "SOUTHWESTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "Mali": {
           "name": "Mali",
@@ -10774,7 +10813,9 @@
           "island": false,
           "seas": [
             "SOUTHEASTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "GOLD COAST": {
           "name": "GOLD COAST",
@@ -10783,7 +10824,9 @@
           "island": false,
           "seas": [
             "SOUTHEASTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "Benin": {
           "name": "Benin",
@@ -10792,7 +10835,9 @@
           "island": false,
           "seas": [
             "SOUTHEASTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "Kongo": {
           "name": "Kongo",
@@ -10801,7 +10846,9 @@
           "island": false,
           "seas": [
             "SOUTHEASTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "ANGOLA": {
           "name": "ANGOLA",
@@ -10810,7 +10857,9 @@
           "island": false,
           "seas": [
             "SOUTHEASTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "CAPE OF GOOD HOPE": {
           "name": "CAPE OF GOOD HOPE",
@@ -10820,7 +10869,9 @@
           "seas": [
             "SOUTHEASTERN ATLANTIC",
             "EAST AFRICAN COAST"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "Ajuuraan": {
           "name": "Ajuuraan",
@@ -10847,7 +10898,9 @@
           "island": false,
           "seas": [
             "EAST AFRICAN COAST"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "NATAL": {
           "name": "NATAL",
@@ -10856,7 +10909,9 @@
           "island": false,
           "seas": [
             "EAST AFRICAN COAST"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "Upper Egypt": {
           "name": "Upper Egypt",
@@ -11028,7 +11083,9 @@
           "seas": [
             "SEA OF JAPAN",
             "EAST INDIES"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "Siam": {
           "name": "Siam",
@@ -11064,7 +11121,9 @@
           "island": false,
           "seas": [
             "EAST INDIES"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "Java": {
           "name": "Java",
@@ -11082,7 +11141,9 @@
           "island": false,
           "seas": [
             "EAST INDIES"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "Brunei": {
           "name": "Brunei",
@@ -11100,7 +11161,9 @@
           "island": false,
           "seas": [
             "EAST INDIES"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "VOGELKOP": {
           "name": "VOGELKOP",
@@ -11109,7 +11172,9 @@
           "island": false,
           "seas": [
             "EAST INDIES"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "PAPUA": {
           "name": "PAPUA",
@@ -11118,7 +11183,9 @@
           "island": false,
           "seas": [
             "EAST INDIES"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "WESTERN AUSTRALIA": {
           "name": "WESTERN AUSTRALIA",
@@ -11127,7 +11194,9 @@
           "island": false,
           "seas": [
             "GREAT AUSTRALIAN BIGHT"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "SOUTHERN AUSTRALIA": {
           "name": "SOUTHERN AUSTRALIA",
@@ -11136,7 +11205,9 @@
           "island": false,
           "seas": [
             "GREAT AUSTRALIAN BIGHT"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "EASTERN AUSTRALIA": {
           "name": "EASTERN AUSTRALIA",
@@ -11145,7 +11216,9 @@
           "island": false,
           "seas": [
             "GREAT AUSTRALIAN BIGHT"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:9"
         },
         "OKHOTSK": {
           "name": "OKHOTSK",
@@ -21850,7 +21923,9 @@
           "island": false,
           "seas": [
             "NORTHWESTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "CANADA": {
           "name": "CANADA",
@@ -21859,7 +21934,9 @@
           "island": false,
           "seas": [
             "NORTHWESTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "NEW ENGLAND": {
           "name": "NEW ENGLAND",
@@ -21868,7 +21945,9 @@
           "island": false,
           "seas": [
             "NORTHWESTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "VIRGINIA": {
           "name": "VIRGINIA",
@@ -21877,7 +21956,9 @@
           "island": false,
           "seas": [
             "NORTHWESTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "Florida": {
           "name": "Florida",
@@ -21895,7 +21976,9 @@
           "island": false,
           "seas": [
             "CARIBBEAN SEA"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "Mexico": {
           "name": "Mexico",
@@ -21949,7 +22032,9 @@
           "island": false,
           "seas": [
             "EASTERN PACIFIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "Quito": {
           "name": "Quito",
@@ -22022,7 +22107,9 @@
           "island": false,
           "seas": [
             "SOUTHEASTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "Gold Coast": {
           "name": "Gold Coast",
@@ -22040,7 +22127,9 @@
           "island": false,
           "seas": [
             "SOUTHEASTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "Kongo": {
           "name": "Kongo",
@@ -22049,7 +22138,9 @@
           "island": false,
           "seas": [
             "SOUTHEASTERN ATLANTIC"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "Angola": {
           "name": "Angola",
@@ -22068,7 +22159,9 @@
           "seas": [
             "SOUTHEASTERN ATLANTIC",
             "EAST AFRICAN COAST"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "Ajuuraan": {
           "name": "Ajuuraan",
@@ -22095,7 +22188,9 @@
           "island": false,
           "seas": [
             "EAST AFRICAN COAST"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "NATAL": {
           "name": "NATAL",
@@ -22104,7 +22199,9 @@
           "island": false,
           "seas": [
             "EAST AFRICAN COAST"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "Upper Egypt": {
           "name": "Upper Egypt",
@@ -22357,7 +22454,9 @@
           "island": false,
           "seas": [
             "EAST INDIES"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "PAPUA": {
           "name": "PAPUA",
@@ -22366,7 +22465,9 @@
           "island": false,
           "seas": [
             "EAST INDIES"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "WESTERN AUSTRALIA": {
           "name": "WESTERN AUSTRALIA",
@@ -22375,7 +22476,9 @@
           "island": false,
           "seas": [
             "GREAT AUSTRALIAN BIGHT"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "SOUTHERN AUSTRALIA": {
           "name": "SOUTHERN AUSTRALIA",
@@ -22384,7 +22487,9 @@
           "island": false,
           "seas": [
             "GREAT AUSTRALIAN BIGHT"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "EASTERN AUSTRALIA": {
           "name": "EASTERN AUSTRALIA",
@@ -22393,7 +22498,9 @@
           "island": false,
           "seas": [
             "GREAT AUSTRALIAN BIGHT"
-          ]
+          ],
+          "inactive": true,
+          "inactiveSource": "EU4/review/ports.md:10"
         },
         "OKHOTSK": {
           "name": "OKHOTSK",

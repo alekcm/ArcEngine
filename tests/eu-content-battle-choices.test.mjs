@@ -38,6 +38,7 @@ test('Land Battle: owner chooses type inside Mercenary → Regular → Allied ro
         assert.ok(R.s.contentEvent.question.choices.every(c => JSON.parse(c.id)[2]));
         pickLoss(R, r => r[0] === 'cavalry');
     }
+    for(const R of [P,Q])finishChoices(R,q=>q.choices.some(c=>c.id==='continue')?'continue':null);
     assert.equal(JSON.stringify(P.s), JSON.stringify(Q.s)); assert.equal(P.s.rng, rng);
     assert.equal(P.s.contentEvent, null); assert.equal(b.open, true); assert.equal(b.round, 2);
     assert.equal(P.s.mats[1].manpowerExhausted, 1);
@@ -115,7 +116,9 @@ test('Land Retreat refuses teleporting, the wrong attack origin, and destination
     reject(P, { t: 'retreat', where: 'SEINE', to: 'NEW ENGLAND' }); reject(P, { t: 'retreat', where: 'SEINE', to: 'PICARDY' });
     P.s.mats[1].armies.push({ where: 'LOIRE', units: [{ type: 'infantry', count: 1 }] });
     reject(P, { t: 'retreat', where: 'SEINE', to: 'LOIRE' }); P.s.mats[1].armies.pop();
-    success(P.run({ t: 'retreat', where: 'SEINE', to: 'LOIRE' }));
+    P.env.get("rollDie = () => 'blank'"); success(P.run({t:'fight'}));
+    assert.ok(P.s.contentEvent.question.choices.some(c=>c.id==='LOIRE'));
+    success(answer(P,'LOIRE')); finishChoices(P);
     assert.equal(b.open, false); assert.equal(P.s.mats[0].armies[0].where, 'LOIRE'); assert.equal(P.s.mats[0].armies[0].units[0].count, 7);
 });
 
@@ -123,7 +126,10 @@ test('Naval Retreat loses one whole Heavy Ship, not merely one hit point', () =>
     const P = contentTable(['venice', 'france']);
     for (const seat of [0, 1]) units(P, seat, 'WESTERN MEDITERRANEAN', [{ type: 'heavyShip', count: 2 }]);
     const b = battle(P, 'WESTERN MEDITERRANEAN');
-    success(P.run({ t: 'retreat', where: b.where, to: 'GULF OF LION' }));
+    reject(P,{t:'retreat',where:b.where,to:'GULF OF LION'});
+    P.env.get("rollDie = () => 'blank'");success(P.run({t:'fight'}));
+    while(P.s.contentEvent.source==='battle')success(answer(P,P.s.contentEvent.question.choices[0].id));
+    success(answer(P,'GULF OF LION'));finishChoices(P);
     assert.equal(P.s.mats[0].units[0].count, 1); assert.equal(P.s.mats[0].units[0].where, 'GULF OF LION'); assert.equal(b.winner, 1);
 });
 
@@ -133,7 +139,7 @@ test('winning Power is once per Turn, not once per entire game; the server expos
         P.s.turn.seat = 0;
         units(P, 0, 'SEINE', [{ type: 'infantry', count: 8 }]); units(P, 1, 'SEINE', [{ type: 'infantry', count: 1 }]);
         const b = battle(P, 'SEINE', 'LOIRE'), before = P.s.mats[0].monarch.mil;
-        assert.deepEqual(plain(P.View.build(P.s, 0).battles.at(-1).retreatOptions), ['LOIRE']);
+        assert.deepEqual(plain(P.View.build(P.s, 0).battles.at(-1).retreatOptions), [], 'no retreat before the first roll');
         assert.equal(P.View.build(P.s, -1).battles.at(-1).retreatOptions.length, 0);
         success(P.run({ t: 'fight' }));
         assert.equal(b.winner, 0); assert.equal(P.s.mats[0].monarch.mil, before + 1);

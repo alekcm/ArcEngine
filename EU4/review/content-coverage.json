@@ -39,6 +39,15 @@
       ],
       "testReferences": [
         {
+          "file": "tests/eu-content-elections.test.mjs",
+          "lines": [
+            56,
+            70,
+            276,
+            289
+          ]
+        },
+        {
           "file": "tests/eu-content-lifecycle.test.mjs",
           "lines": [
             83,
@@ -145,13 +154,21 @@
           ]
         }
       ],
-      "testReferences": [],
+      "testReferences": [
+        {
+          "file": "tests/eu-content-elections.test.mjs",
+          "lines": [
+            277,
+            290
+          ]
+        }
+      ],
       "smoke": [
         {
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 3,
+          "decisions": 4,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -163,6 +180,10 @@
             {
               "op": "unrest",
               "option": "resolve"
+            },
+            {
+              "op": "choice",
+              "option": "yes"
             },
             {
               "op": "secondaryUnrest",
@@ -174,7 +195,7 @@
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 3,
+          "decisions": 4,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -186,6 +207,10 @@
             {
               "op": "unrest",
               "option": "resolve"
+            },
+            {
+              "op": "choice",
+              "option": "no"
             },
             {
               "op": "secondaryUnrest",
@@ -384,7 +409,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 2,
+          "decisions": 10,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -392,6 +417,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             },
             {
               "op": "secondaryNative",
@@ -403,7 +460,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 2,
+          "decisions": 10,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -411,6 +468,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             },
             {
               "op": "secondaryNative",
@@ -593,7 +682,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -601,6 +690,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         },
@@ -608,7 +729,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -616,6 +737,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         }
@@ -677,7 +830,14 @@
       "age": 1,
       "programVersion": 2,
       "choices": [],
-      "testReferences": [],
+      "testReferences": [
+        {
+          "file": "tests/eu-content-allied-return.test.mjs",
+          "lines": [
+            218
+          ]
+        }
+      ],
       "smoke": [
         {
           "option": null,
@@ -744,9 +904,9 @@
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            287,
-            288,
-            294
+            290,
+            291,
+            297
           ]
         },
         {
@@ -814,7 +974,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 4,
+          "decisions": 5,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -834,6 +994,10 @@
             {
               "op": "secondaryUnrest",
               "option": "Karnten"
+            },
+            {
+              "op": "rebelResult",
+              "option": "adm"
             }
           ]
         },
@@ -841,7 +1005,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 4,
+          "decisions": 5,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -861,6 +1025,10 @@
             {
               "op": "secondaryUnrest",
               "option": "Karnten"
+            },
+            {
+              "op": "rebelResult",
+              "option": "adm"
             }
           ]
         }
@@ -1547,7 +1715,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -1555,6 +1723,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         },
@@ -1562,7 +1762,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -1570,6 +1770,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         }
@@ -1596,21 +1828,87 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 8,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
+            }
+          ]
         },
         {
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 8,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
+            }
+          ]
         },
         {
           "option": "B",
@@ -1859,21 +2157,87 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 8,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
+            }
+          ]
         },
         {
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 8,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
+            }
+          ]
         },
         {
           "option": "B",
@@ -2025,7 +2389,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -2033,6 +2397,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         },
@@ -2040,7 +2436,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -2048,6 +2444,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         }
@@ -2070,10 +2498,39 @@
       ],
       "testReferences": [
         {
+          "file": "tests/eu-content-elections.test.mjs",
+          "lines": [
+            37,
+            38,
+            225,
+            226,
+            276,
+            280,
+            291,
+            292,
+            293,
+            299
+          ]
+        },
+        {
+          "file": "tests/eu-content-event-alliance.test.mjs",
+          "lines": [
+            169,
+            176,
+            210
+          ]
+        },
+        {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            250,
-            251
+            253,
+            254
+          ]
+        },
+        {
+          "file": "tests/eu-content-peace-succession.test.mjs",
+          "lines": [
+            123
           ]
         }
       ],
@@ -2082,25 +2539,20 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 1,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
         },
         {
           "option": "A",
           "policy": "decline",
-          "result": "pass",
-          "decisions": 0,
-          "declinedActions": [],
-          "performedActions": [],
-          "fallbackAnswers": [],
-          "selected": []
-        },
-        {
-          "option": "B",
-          "policy": "first",
           "result": "pass",
           "decisions": 1,
           "declinedActions": [],
@@ -2108,8 +2560,59 @@
           "fallbackAnswers": [],
           "selected": [
             {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
+        },
+        {
+          "option": "B",
+          "policy": "first",
+          "result": "pass",
+          "decisions": 10,
+          "declinedActions": [],
+          "performedActions": [],
+          "fallbackAnswers": [],
+          "selected": [
+            {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         },
@@ -2117,7 +2620,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 10,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -2125,6 +2628,42 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         }
@@ -2181,7 +2720,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 4,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -2189,6 +2728,18 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CYPRUS"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "RUM"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "TRANSCAUCASIA"
             }
           ]
         },
@@ -2196,7 +2747,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 4,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -2204,6 +2755,18 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CYPRUS"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "RUM"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "TRANSCAUCASIA"
             }
           ]
         }
@@ -2331,7 +2894,7 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 2,
+          "decisions": 7,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -2343,6 +2906,26 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "PORTUGAL"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BURGUNDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ARAGON"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ARAGON"
             }
           ]
         },
@@ -2350,7 +2933,7 @@
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 2,
+          "decisions": 7,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -2362,6 +2945,26 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "PORTUGAL"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BURGUNDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ARAGON"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ARAGON"
             }
           ]
         },
@@ -2369,21 +2972,39 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "BURGUNDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
+            }
+          ]
         },
         {
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "BURGUNDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
+            }
+          ]
         }
       ]
     },
@@ -2855,15 +3476,15 @@
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            237,
-            239,
             240,
-            271,
-            273,
-            275,
+            242,
+            243,
+            274,
+            276,
             278,
             281,
-            307
+            284,
+            310
           ]
         }
       ],
@@ -2963,10 +3584,10 @@
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            271,
-            277,
+            274,
             280,
-            282
+            283,
+            285
           ]
         }
       ],
@@ -3005,21 +3626,71 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 6,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "LANGUEDOC"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LANGUEDOC"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "SCOTLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "SCOTLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BURGUNDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            }
+          ]
         },
         {
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 6,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "LANGUEDOC"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LANGUEDOC"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "SCOTLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "SCOTLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BURGUNDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            }
+          ]
         }
       ]
     },
@@ -3334,7 +4005,7 @@
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            300
+            303
           ]
         }
       ],
@@ -3436,7 +4107,17 @@
           ]
         }
       ],
-      "testReferences": [],
+      "testReferences": [
+        {
+          "file": "tests/eu-content-peace-succession.test.mjs",
+          "lines": [
+            123,
+            184,
+            187,
+            188
+          ]
+        }
+      ],
       "smoke": [
         {
           "option": "A",
@@ -3569,7 +4250,14 @@
           ]
         }
       ],
-      "testReferences": [],
+      "testReferences": [
+        {
+          "file": "tests/eu-content-relations.test.mjs",
+          "lines": [
+            295
+          ]
+        }
+      ],
       "smoke": [
         {
           "option": "A",
@@ -3695,14 +4383,14 @@
         {
           "file": "tests/eu-content-lifecycle.test.mjs",
           "lines": [
-            249,
-            254
+            250,
+            255
           ]
         },
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            262
+            265
           ]
         }
       ],
@@ -3876,6 +4564,21 @@
         }
       ],
       "testReferences": [
+        {
+          "file": "tests/eu-content-trade-gold.test.mjs",
+          "lines": [
+            175,
+            178,
+            192
+          ]
+        },
+        {
+          "file": "tests/eu-content-trade-settlement.test.mjs",
+          "lines": [
+            198,
+            199
+          ]
+        },
         {
           "file": "tests/eu-events.test.mjs",
           "lines": [
@@ -4065,7 +4768,7 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 5,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -4073,6 +4776,22 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "RED RUTHENIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "MAZOVIA & MALOPOLSKA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
             }
           ]
         },
@@ -4080,7 +4799,7 @@
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 5,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -4088,6 +4807,22 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "RED RUTHENIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "MAZOVIA & MALOPOLSKA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
             }
           ]
         },
@@ -4153,7 +4888,14 @@
           ]
         }
       ],
-      "testReferences": [],
+      "testReferences": [
+        {
+          "file": "tests/eu-content-relations.test.mjs",
+          "lines": [
+            329
+          ]
+        }
+      ],
       "smoke": [
         {
           "option": "A",
@@ -4412,7 +5154,7 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 7,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -4420,6 +5162,30 @@
             {
               "op": "choice",
               "option": "yes"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "POMERANIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "POMERANIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "JUTLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOWER SAXONY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "WESTPHALIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
             }
           ]
         },
@@ -4901,7 +5667,7 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 5,
+          "decisions": 12,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -4913,6 +5679,34 @@
             {
               "op": "inlandInfluence",
               "option": "krakow"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "SWITZERLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "SWITZERLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "RHINELAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "SAXONY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "WESTPHALIA"
             },
             {
               "op": "choice",
@@ -5585,7 +6379,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -5593,6 +6387,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         },
@@ -5600,7 +6426,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -5608,6 +6434,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         }
@@ -5773,7 +6631,7 @@
           "lines": [
             177,
             179,
-            244
+            247
           ]
         }
       ],
@@ -5901,7 +6759,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 4,
+          "decisions": 12,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -5909,6 +6767,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             },
             {
               "op": "secondarySpread",
@@ -5928,7 +6818,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 4,
+          "decisions": 12,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -5936,6 +6826,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             },
             {
               "op": "secondarySpread",
@@ -5960,7 +6882,21 @@
       "age": 2,
       "programVersion": 2,
       "choices": [],
-      "testReferences": [],
+      "testReferences": [
+        {
+          "file": "tests/eu-content-trade-gold.test.mjs",
+          "lines": [
+            246,
+            247
+          ]
+        },
+        {
+          "file": "tests/eu-content-trade-settlement.test.mjs",
+          "lines": [
+            215
+          ]
+        }
+      ],
       "smoke": [
         {
           "option": null,
@@ -6076,7 +7012,7 @@
         {
           "file": "tests/eu-content-actions.test.mjs",
           "lines": [
-            320
+            327
           ]
         }
       ],
@@ -6601,7 +7537,7 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -6609,6 +7545,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         },
@@ -6616,7 +7584,7 @@
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -6624,6 +7592,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         },
@@ -7156,7 +8156,7 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 2,
+          "decisions": 3,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -7168,11 +8168,49 @@
             {
               "op": "unrest",
               "option": "resolve"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         },
         {
           "option": "A",
+          "policy": "decline",
+          "result": "pass",
+          "decisions": 2,
+          "declinedActions": [],
+          "performedActions": [],
+          "fallbackAnswers": [],
+          "selected": [
+            {
+              "op": "choice",
+              "option": "no"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
+        },
+        {
+          "option": "B",
+          "policy": "first",
+          "result": "pass",
+          "decisions": 1,
+          "declinedActions": [],
+          "performedActions": [],
+          "fallbackAnswers": [],
+          "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
+        },
+        {
+          "option": "B",
           "policy": "decline",
           "result": "pass",
           "decisions": 1,
@@ -7181,30 +8219,10 @@
           "fallbackAnswers": [],
           "selected": [
             {
-              "op": "choice",
-              "option": "no"
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
-        },
-        {
-          "option": "B",
-          "policy": "first",
-          "result": "pass",
-          "decisions": 0,
-          "declinedActions": [],
-          "performedActions": [],
-          "fallbackAnswers": [],
-          "selected": []
-        },
-        {
-          "option": "B",
-          "policy": "decline",
-          "result": "pass",
-          "decisions": 0,
-          "declinedActions": [],
-          "performedActions": [],
-          "fallbackAnswers": [],
-          "selected": []
         }
       ]
     },
@@ -7227,7 +8245,7 @@
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            209
+            212
           ]
         }
       ],
@@ -7236,41 +8254,61 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 1,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
         },
         {
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 1,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
         },
         {
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 1,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
         },
         {
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 1,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
         }
       ]
     },
@@ -7481,7 +8519,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 5,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -7489,6 +8527,22 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ARAGON"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ARAGON"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "PORTUGAL"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BURGUNDY"
             }
           ]
         },
@@ -7496,7 +8550,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 5,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -7504,6 +8558,22 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ARAGON"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ARAGON"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "PORTUGAL"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BURGUNDY"
             }
           ]
         }
@@ -7530,21 +8600,55 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 4,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "ARAGON"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ARAGON"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BURGUNDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
+            }
+          ]
         },
         {
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 4,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "ARAGON"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ARAGON"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BURGUNDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
+            }
+          ]
         },
         {
           "option": "B",
@@ -7673,21 +8777,95 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "GÖTALAND & SKÅNE"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "GÖTALAND & SKÅNE"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ØSTLANDET"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ØSTLANDET"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "VESTLANDET"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "TRØNDELAG"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "SVEALAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "JUTLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "POMERANIA"
+            }
+          ]
         },
         {
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "GÖTALAND & SKÅNE"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "GÖTALAND & SKÅNE"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ØSTLANDET"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ØSTLANDET"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "VESTLANDET"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "TRØNDELAG"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "SVEALAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "JUTLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "POMERANIA"
+            }
+          ]
         },
         {
           "option": "B",
@@ -7784,21 +8962,79 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 7,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "SCOTLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "SCOTLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "PORTUGAL"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "PORTUGAL"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BRITTANY & NORMANDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "SEINE"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "FLANDERS & WALLONIA"
+            }
+          ]
         },
         {
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 7,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "placeInfluence",
+              "option": "SCOTLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "SCOTLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "PORTUGAL"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "PORTUGAL"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BRITTANY & NORMANDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "SEINE"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "FLANDERS & WALLONIA"
+            }
+          ]
         }
       ]
     },
@@ -7945,7 +9181,13 @@
         {
           "file": "tests/eu-content-actions.test.mjs",
           "lines": [
-            286
+            293
+          ]
+        },
+        {
+          "file": "tests/eu-content-bot-cta.test.mjs",
+          "lines": [
+            41
           ]
         },
         {
@@ -7959,7 +9201,7 @@
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            231
+            234
           ]
         }
       ],
@@ -8068,7 +9310,7 @@
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            231
+            234
           ]
         }
       ],
@@ -8482,7 +9724,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 2,
+          "decisions": 3,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -8490,6 +9732,10 @@
             {
               "op": "unrest",
               "option": "resolve"
+            },
+            {
+              "op": "rebelResult",
+              "option": "Vladimir"
             },
             {
               "op": "claim",
@@ -8501,7 +9747,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 2,
+          "decisions": 3,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -8509,6 +9755,10 @@
             {
               "op": "unrest",
               "option": "resolve"
+            },
+            {
+              "op": "rebelResult",
+              "option": "Vladimir"
             },
             {
               "op": "claim",
@@ -8551,6 +9801,12 @@
           "file": "tests/eu-content-continuations.test.mjs",
           "lines": [
             59
+          ]
+        },
+        {
+          "file": "tests/eu-content-event-alliance.test.mjs",
+          "lines": [
+            22
           ]
         }
       ],
@@ -8837,19 +10093,30 @@
           ]
         }
       ],
-      "testReferences": [],
+      "testReferences": [
+        {
+          "file": "tests/eu-content-event-alliance.test.mjs",
+          "lines": [
+            220
+          ]
+        }
+      ],
       "smoke": [
         {
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
           "selected": [
             {
               "op": "claim",
+              "option": "resolve"
+            },
+            {
+              "op": "relation",
               "option": "resolve"
             }
           ]
@@ -8858,13 +10125,17 @@
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
           "selected": [
             {
               "op": "claim",
+              "option": "resolve"
+            },
+            {
+              "op": "relation",
               "option": "resolve"
             }
           ]
@@ -9185,7 +10456,7 @@
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            302
+            305
           ]
         }
       ],
@@ -9384,7 +10655,7 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 3,
+          "decisions": 8,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -9398,8 +10669,28 @@
               "option": "0"
             },
             {
-              "op": "influence",
-              "option": "resolve"
+              "op": "placeInfluence",
+              "option": "POMERANIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "POMERANIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "JUTLAND"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOWER SAXONY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "WESTPHALIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
             }
           ]
         },
@@ -9925,7 +11216,7 @@
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            227
+            230
           ]
         }
       ],
@@ -9998,7 +11289,7 @@
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            227
+            230
           ]
         }
       ],
@@ -10454,7 +11745,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -10462,6 +11753,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         },
@@ -10469,7 +11792,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -10477,6 +11800,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         }
@@ -11154,7 +12509,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -11162,6 +12517,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         },
@@ -11169,7 +12556,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -11177,6 +12564,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             }
           ]
         }
@@ -11924,21 +13343,31 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 1,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
         },
         {
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 1,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
         }
       ]
     },
@@ -12190,7 +13619,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 2,
+          "decisions": 10,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -12198,6 +13627,38 @@
             {
               "op": "select",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             },
             {
               "op": "secondarySymbol",
@@ -12209,7 +13670,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 2,
+          "decisions": 10,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -12217,6 +13678,38 @@
             {
               "op": "select",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             },
             {
               "op": "secondarySymbol",
@@ -12440,7 +13933,7 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -12448,6 +13941,10 @@
             {
               "op": "relation",
               "option": "resolve"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         },
@@ -12455,7 +13952,7 @@
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -12463,6 +13960,10 @@
             {
               "op": "relation",
               "option": "resolve"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         },
@@ -12470,7 +13971,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -12478,6 +13979,10 @@
             {
               "op": "relation",
               "option": "resolve"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         },
@@ -12485,7 +13990,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -12493,6 +13998,10 @@
             {
               "op": "relation",
               "option": "resolve"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         }
@@ -12519,41 +14028,61 @@
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 1,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
         },
         {
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 1,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
         },
         {
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 1,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
         },
         {
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 0,
+          "decisions": 1,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
-          "selected": []
+          "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            }
+          ]
         }
       ]
     },
@@ -14712,7 +16241,22 @@
           ]
         }
       ],
-      "testReferences": [],
+      "testReferences": [
+        {
+          "file": "tests/eu-content-allied-return.test.mjs",
+          "lines": [
+            203,
+            204,
+            211
+          ]
+        },
+        {
+          "file": "tests/eu-content-event-alliance.test.mjs",
+          "lines": [
+            132
+          ]
+        }
+      ],
       "smoke": [
         {
           "option": "A",
@@ -14987,7 +16531,7 @@
         {
           "file": "tests/eu-content-actions.test.mjs",
           "lines": [
-            215
+            222
           ]
         }
       ],
@@ -15108,15 +16652,22 @@
         {
           "file": "tests/eu-content-battle-choices.test.mjs",
           "lines": [
-            90,
-            94,
-            101
+            91,
+            95,
+            102
+          ]
+        },
+        {
+          "file": "tests/eu-content-elections.test.mjs",
+          "lines": [
+            201,
+            205
           ]
         },
         {
           "file": "tests/eu-content-lifecycle.test.mjs",
           "lines": [
-            232
+            233
           ]
         }
       ],
@@ -15414,7 +16965,7 @@
         {
           "file": "tests/eu-content-actions.test.mjs",
           "lines": [
-            303
+            310
           ]
         },
         {
@@ -15938,7 +17489,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 2,
+          "decisions": 10,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -15946,6 +17497,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             },
             {
               "op": "secondarySymbol",
@@ -15957,7 +17540,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 2,
+          "decisions": 10,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -15965,6 +17548,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BAVARIA & SWABIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
             },
             {
               "op": "secondarySymbol",
@@ -16168,7 +17783,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 7,
+          "decisions": 10,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -16200,6 +17815,18 @@
             {
               "op": "secondaryUnrest",
               "option": "Wien"
+            },
+            {
+              "op": "rebelResult",
+              "option": "adm"
+            },
+            {
+              "op": "rebelResult",
+              "option": "adm"
+            },
+            {
+              "op": "rebelResult",
+              "option": "reserve"
             }
           ]
         },
@@ -16207,7 +17834,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 7,
+          "decisions": 10,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -16239,6 +17866,18 @@
             {
               "op": "secondaryUnrest",
               "option": "Wien"
+            },
+            {
+              "op": "rebelResult",
+              "option": "adm"
+            },
+            {
+              "op": "rebelResult",
+              "option": "adm"
+            },
+            {
+              "op": "rebelResult",
+              "option": "reserve"
             }
           ]
         }
@@ -16472,7 +18111,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 6,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -16500,6 +18139,18 @@
             {
               "op": "secondaryUnrest",
               "option": "Karnten"
+            },
+            {
+              "op": "rebelResult",
+              "option": "Berry"
+            },
+            {
+              "op": "rebelResult",
+              "option": "adm"
+            },
+            {
+              "op": "rebelResult",
+              "option": "adm"
             }
           ]
         },
@@ -16507,7 +18158,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 6,
+          "decisions": 9,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -16535,6 +18186,18 @@
             {
               "op": "secondaryUnrest",
               "option": "Karnten"
+            },
+            {
+              "op": "rebelResult",
+              "option": "Berry"
+            },
+            {
+              "op": "rebelResult",
+              "option": "adm"
+            },
+            {
+              "op": "rebelResult",
+              "option": "adm"
             }
           ]
         }
@@ -17201,11 +18864,15 @@
           "option": null,
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
           "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            },
             {
               "op": "action",
               "option": "yes"
@@ -17216,11 +18883,15 @@
           "option": null,
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
           "selected": [
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            },
             {
               "op": "action",
               "option": "no"
@@ -17338,13 +19009,22 @@
           ]
         }
       ],
-      "testReferences": [],
+      "testReferences": [
+        {
+          "file": "tests/eu-content-event-alliance.test.mjs",
+          "lines": [
+            236,
+            250,
+            339
+          ]
+        }
+      ],
       "smoke": [
         {
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 3,
+          "decisions": 11,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -17360,6 +19040,38 @@
             {
               "op": "influence",
               "option": "resolve"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "ROYAL HUNGARY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "BOHEMIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "LOMBARDY"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "DALMATIA"
+            },
+            {
+              "op": "placeInfluence",
+              "option": "CENTRAL ITALY"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         },
@@ -17367,7 +19079,7 @@
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -17375,6 +19087,10 @@
             {
               "op": "choice",
               "option": "no"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         },
@@ -17382,7 +19098,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -17390,6 +19106,10 @@
             {
               "op": "choice",
               "option": "yes"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         },
@@ -17397,7 +19117,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -17405,6 +19125,10 @@
             {
               "op": "choice",
               "option": "no"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         }
@@ -17439,13 +19163,20 @@
           ]
         }
       ],
-      "testReferences": [],
+      "testReferences": [
+        {
+          "file": "tests/eu-content-event-alliance.test.mjs",
+          "lines": [
+            259
+          ]
+        }
+      ],
       "smoke": [
         {
           "option": "A",
           "policy": "first",
           "result": "pass",
-          "decisions": 4,
+          "decisions": 5,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -17465,6 +19196,10 @@
             {
               "op": "choice",
               "option": "yes"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         },
@@ -17472,7 +19207,7 @@
           "option": "A",
           "policy": "decline",
           "result": "pass",
-          "decisions": 1,
+          "decisions": 2,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -17480,6 +19215,10 @@
             {
               "op": "choice",
               "option": "no"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         },
@@ -17487,7 +19226,7 @@
           "option": "B",
           "policy": "first",
           "result": "pass",
-          "decisions": 4,
+          "decisions": 5,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -17507,6 +19246,10 @@
             {
               "op": "choice",
               "option": "yes"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         },
@@ -17514,7 +19257,7 @@
           "option": "B",
           "policy": "decline",
           "result": "pass",
-          "decisions": 4,
+          "decisions": 5,
           "declinedActions": [],
           "performedActions": [],
           "fallbackAnswers": [],
@@ -17534,6 +19277,10 @@
             {
               "op": "choice",
               "option": "no"
+            },
+            {
+              "op": "imperialElection",
+              "option": "austria"
             }
           ]
         }
@@ -20507,7 +22254,14 @@
           ]
         }
       ],
-      "testReferences": [],
+      "testReferences": [
+        {
+          "file": "tests/eu-content-allied-return.test.mjs",
+          "lines": [
+            311
+          ]
+        }
+      ],
       "smoke": [
         {
           "option": "A",
@@ -20605,6 +22359,12 @@
           "file": "tests/eu-content-actions.test.mjs",
           "lines": [
             42
+          ]
+        },
+        {
+          "file": "tests/eu-content-event-alliance.test.mjs",
+          "lines": [
+            269
           ]
         }
       ],
@@ -20710,7 +22470,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            688
+            692
           ]
         }
       ]
@@ -20756,9 +22516,9 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            956,
-            961,
-            963
+            960,
+            965,
+            967
           ]
         },
         {
@@ -20853,7 +22613,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            360
+            364
           ]
         }
       ]
@@ -20898,9 +22658,9 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            337,
-            521,
-            522
+            341,
+            525,
+            526
           ]
         }
       ]
@@ -20926,7 +22686,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            344
+            348
           ]
         }
       ]
@@ -20954,7 +22714,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            728
+            732
           ]
         }
       ]
@@ -21028,7 +22788,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            853
+            857
           ]
         }
       ]
@@ -21055,7 +22815,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            427
+            431
           ]
         }
       ]
@@ -21075,7 +22835,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            376
+            380
           ]
         }
       ]
@@ -21094,7 +22854,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            367
+            371
           ]
         }
       ]
@@ -21111,7 +22871,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            405
+            409
           ]
         }
       ]
@@ -21132,8 +22892,8 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            638,
-            740
+            642,
+            744
           ]
         }
       ]
@@ -21150,7 +22910,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            901
+            905
           ]
         }
       ]
@@ -21178,7 +22938,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            832
+            836
           ]
         }
       ]
@@ -21205,7 +22965,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            780
+            784
           ]
         }
       ]
@@ -21254,7 +23014,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            632
+            636
           ]
         },
         {
@@ -21341,7 +23101,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            544
+            548
           ]
         }
       ]
@@ -21380,7 +23140,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            419
+            423
           ]
         }
       ]
@@ -21418,7 +23178,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            411
+            415
           ]
         }
       ]
@@ -21467,7 +23227,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            887
+            891
           ]
         }
       ]
@@ -21485,7 +23245,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            702
+            706
           ]
         }
       ]
@@ -21562,8 +23322,8 @@
         {
           "file": "tests/eu-walk.test.mjs",
           "lines": [
-            904,
-            905
+            915,
+            916
           ]
         }
       ]
@@ -21605,7 +23365,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            788
+            792
           ]
         }
       ]
@@ -21638,8 +23398,8 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            969,
-            975
+            973,
+            979
           ]
         }
       ]
@@ -21684,7 +23444,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            648
+            652
           ]
         }
       ]
@@ -21757,7 +23517,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            386
+            390
           ]
         }
       ]
@@ -21851,7 +23611,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            393
+            397
           ]
         }
       ]
@@ -21868,7 +23628,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            869
+            873
           ]
         }
       ]
@@ -21991,7 +23751,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            573
+            577
           ]
         }
       ]
@@ -22060,7 +23820,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            555
+            559
           ]
         }
       ]
@@ -22088,7 +23848,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            610
+            614
           ]
         }
       ]
@@ -22125,7 +23885,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            842
+            846
           ]
         }
       ]
@@ -22163,7 +23923,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            590
+            594
           ]
         }
       ]
@@ -22316,7 +24076,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            926
+            930
           ]
         }
       ]
@@ -22353,7 +24113,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            352
+            356
           ]
         }
       ]
@@ -22381,7 +24141,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            752
+            756
           ]
         },
         {
@@ -22417,7 +24177,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            668
+            672
           ]
         }
       ]
@@ -22528,7 +24288,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            809
+            813
           ]
         }
       ]
@@ -22555,7 +24315,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            1019
+            1023
           ]
         }
       ]
@@ -22592,7 +24352,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            1000
+            1004
           ]
         }
       ]
@@ -22643,7 +24403,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            992
+            996
           ]
         }
       ]
@@ -22660,7 +24420,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            1008
+            1012
           ]
         }
       ]
@@ -22864,7 +24624,7 @@
         {
           "file": "tests/eu-naval.test.mjs",
           "lines": [
-            1004
+            1008
           ]
         }
       ]
@@ -22885,6 +24645,24 @@
           "lines": [
             122
           ]
+        },
+        {
+          "file": "tests/eu-content-elections.test.mjs",
+          "lines": [
+            97
+          ]
+        },
+        {
+          "file": "tests/eu-content-npr-peace.test.mjs",
+          "lines": [
+            268
+          ]
+        },
+        {
+          "file": "tests/eu-content-peace-succession.test.mjs",
+          "lines": [
+            255
+          ]
         }
       ]
     },
@@ -22901,9 +24679,9 @@
           "file": "tests/eu-bot.test.mjs",
           "lines": [
             37,
-            873,
-            921,
-            1185
+            875,
+            923,
+            1187
           ]
         },
         {
@@ -22943,7 +24721,7 @@
         {
           "file": "tests/eu-walk.test.mjs",
           "lines": [
-            641
+            642
           ]
         }
       ]
@@ -22966,10 +24744,34 @@
           ]
         },
         {
+          "file": "tests/eu-content-diplomatic-trades.test.mjs",
+          "lines": [
+            269
+          ]
+        },
+        {
+          "file": "tests/eu-content-elections.test.mjs",
+          "lines": [
+            96
+          ]
+        },
+        {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
             117,
             166
+          ]
+        },
+        {
+          "file": "tests/eu-content-peace-succession.test.mjs",
+          "lines": [
+            226
+          ]
+        },
+        {
+          "file": "tests/eu-content-relations.test.mjs",
+          "lines": [
+            355
           ]
         },
         {
@@ -23032,13 +24834,39 @@
           "file": "tests/eu-content-continuations.test.mjs",
           "lines": [
             121,
-            135
+            137
+          ]
+        },
+        {
+          "file": "tests/eu-content-diplomatic-trades.test.mjs",
+          "lines": [
+            267
+          ]
+        },
+        {
+          "file": "tests/eu-content-event-alliance.test.mjs",
+          "lines": [
+            131,
+            200
           ]
         },
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
             184
+          ]
+        },
+        {
+          "file": "tests/eu-content-peace-alliance.test.mjs",
+          "lines": [
+            180,
+            259
+          ]
+        },
+        {
+          "file": "tests/eu-content-relation-losses.test.mjs",
+          "lines": [
+            216
           ]
         },
         {
@@ -23058,7 +24886,7 @@
         {
           "file": "tests/eu-walk.test.mjs",
           "lines": [
-            891
+            902
           ]
         }
       ]
@@ -23136,7 +24964,13 @@
         {
           "file": "tests/eu-content-continuations.test.mjs",
           "lines": [
-            187
+            191
+          ]
+        },
+        {
+          "file": "tests/eu-content-peace-aftermath.test.mjs",
+          "lines": [
+            151
           ]
         },
         {
@@ -23167,12 +25001,12 @@
         {
           "file": "tests/eu-npr.test.mjs",
           "lines": [
-            588,
             589,
-            624,
+            590,
             625,
-            664,
-            665
+            626,
+            665,
+            666
           ]
         },
         {
@@ -23306,14 +25140,14 @@
         {
           "file": "tests/eu-content-continuations.test.mjs",
           "lines": [
-            145,
-            159
+            147,
+            162
           ]
         },
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            208
+            211
           ]
         },
         {
@@ -23348,18 +25182,18 @@
         {
           "file": "tests/eu-content-continuations.test.mjs",
           "lines": [
-            169,
-            183,
-            197,
-            240
+            172,
+            187,
+            201,
+            244
           ]
         },
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            217,
-            225,
-            312
+            220,
+            228,
+            315
           ]
         },
         {
@@ -23398,9 +25232,9 @@
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
             91,
-            217,
-            312,
-            323
+            220,
+            315,
+            326
           ]
         },
         {
@@ -23616,7 +25450,7 @@
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            217
+            220
           ]
         },
         {
@@ -23639,8 +25473,8 @@
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
             105,
-            325,
-            329
+            328,
+            332
           ]
         },
         {
@@ -23838,7 +25672,7 @@
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            217
+            220
           ]
         },
         {
@@ -23860,7 +25694,7 @@
         {
           "file": "tests/eu-content-outcomes.test.mjs",
           "lines": [
-            217
+            220
           ]
         },
         {

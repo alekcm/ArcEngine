@@ -121,6 +121,7 @@ const EUState = {
         ideaEffectQueue: 'secret',
         // Owner decisions when an Active Alliance loses its black Units.
         alliedReturnQueue: 'secret',
+        procedureQueue: 'secret',
         // DEBT-SETUP-1: the Province pair a seat takes from the printed options, `{ seat: index }`.
         provinceChoices: 'secret',
         powerChoices: 'secret',
@@ -253,7 +254,7 @@ const EUState = {
             nprUnrest: {},
             hreElectionQueue: [],
             ideaEffectQueue: [],
-            alliedReturnQueue: [],
+            alliedReturnQueue: [], procedureQueue: [],
             nprEmpire: null, nprHoldings: {}, nprOverlords: {}, dnprLand: {}, nprManpower: {}, nprAllies: [],
             annexed: [], revolution: {}, illHealthAreas: [], hreReligionLog: [], hreSweep: [],
             resolvedEvents: [], eventPicked: null, eventTouched: [], pendingWar: null, rebels: {},

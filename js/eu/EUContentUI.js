@@ -34,7 +34,7 @@ const EUContentUI = {
         if (field.kind === 'optionalObject') return `<div ${attr}><label><input type="checkbox" data-action-enabled>${esc(label)}</label><div data-action-group>${field.columns.map(f => this.actionField(f)).join('')}</div></div>`;
         if (field.kind === 'set') return `<label ${attr}>${esc(label)}<select data-action-value multiple ${field.optional ? '' : 'required'}>${(field.options || []).map(o => `<option value="${esc(o)}">${esc((field.labels || {})[o] || o)}</option>`).join('')}</select></label>`;
         if (field.kind === 'bool') return `<label ${attr}><input type="checkbox" data-action-value>${esc(label)}</label>`;
-        if (field.kind === 'number') return `<label ${attr}>${esc(label)}<input data-action-value type="number" step="1" min="${esc(field.min)}" ${field.max == null ? '' : `max="${esc(field.max)}"`} value="${esc(field.min || 0)}" required></label>`;
+        if (field.kind === 'number') return `<label ${attr}>${esc(label)}<input data-action-value type="number" step="1" min="${esc(field.min)}" ${field.max == null ? '' : `max="${esc(field.max)}"`} value="${esc(field.value ?? field.min ?? 0)}" required></label>`;
         return `<label ${attr}>${esc(label)}<select data-action-value required>${(field.options || []).length > 1 ? '<option value="">Выберите…</option>' : ''}${(field.options || []).map(o => `<option value="${esc(o)}">${esc((field.labels || {})[o] || o)}</option>`).join('')}</select></label>`;
     },
     readAction(group) {
@@ -63,6 +63,12 @@ const EUContentUI = {
                 <button type="submit">Выбрать миссию</button></form>` : ''}
         </section>`;
     },
+    battles(view) {
+        const esc=v=>this.escape(v),name=seat=>view.mats?.[seat]?.name||'NPR / Rebels';
+        return (view.battles||[]).filter(b=>b.open).map(b=>`<section class="content-battle" data-battle-summary="${esc(b.id)}"><h3>Бой · ${esc(b.where)} · раунд ${esc(b.round)}</h3>
+            ${(b.forces||[]).map((side,i)=>`<p><strong>${i?'Оборона':'Атака'}: ${esc(side.units)} · ${esc(name(side.commander))}</strong><small>${side.factions.map(f=>esc(f.realm||f.kind)+' × '+esc(f.units)).join(' / ')}</small></p>`).join('')}
+            <small>${b.mine?'Вы участвуете в этой стороне боя.':'Вы наблюдаете бой.'} Отступления и потери выбирает владелец в сохранённом окне.</small></section>`).join('');
+    },
     event(view) {
         const pending = view && view.eventResolution;
         if (!pending) return '';
@@ -88,6 +94,7 @@ const EUContentUI = {
             <p><strong>Браки · ${d.marriages.length}/${d.maxMarriages}</strong><small>${partners(d.marriages, d.disputed)}</small></p>
             <p><strong>Союзы · ${d.alliances.length}/${d.maxAlliances}</strong><small>${partners(d.alliances)}</small></p>
             <small>Все части соглашения требуют согласия другой стороны. Плата списывается только после принятия. Во время войны разрешена только денежная помощь.</small>
+            ${this.influenceAction(view)}
             ${this.diplomaticTrades(view)}
             ${this.relationActions(view)}
             ${form('royalMarriage', 'Брак с игроком · 1 DIP', opts.marriage.map(id => ({ id, name: name(id), combined: opts.combined.includes(id) })),
@@ -96,6 +103,15 @@ const EUContentUI = {
             ${form('forgeAlliance', 'Forge Alliance · союз с NPR', opts.forge.map(r => ({ id: r.id, name: r.name + ' · ' + r.price + ' DIP' })))}
             <small>Для Forge нужны свободный жетон, минимум 2 влияния и мир; для перехвата — строго больше влияния, чем у прежнего союзника.</small>
         </section>`;
+    },
+    influenceAction(view) {
+        const data=view.diplo?.influenceAction,esc=v=>this.escape(v);if(!data?.areas.length)return '';
+        const rows=(items,kind)=>items.map(r=>`<label class="ties-cubes"><span><input type="checkbox" data-influence-${kind}="${esc(r.area)}"> ${esc(r.area)}</span><input type="number" data-influence-count min="1" max="${r.max}" value="1" step="1" disabled required>${kind==='place'?'<span><input type="checkbox" data-influence-money disabled>3 Ducats/кубик после первого</span>':''}</label>`).join('');
+        return `<details class="relation-maintenance"><summary>Влияние · несколько областей за одно действие</summary><form data-influence-action>
+            <small>Первая единица — 1 DIP; каждая последующая — 1 DIP или 3 Ducats. Достижимость фиксируется на начало хода. Не более 2 кубиков на область за ход, всего 5 в области. Свободных обычных кубиков: ${data.cubes}.</small>
+            ${rows(data.areas,'place')}
+            ${data.cubes<3?`<details><summary>Возврат кубиков при исчерпании Supply</summary>${rows(data.retrieve,'retrieve')}</details>`:''}
+            <button type="submit">Разместить · одно действие</button></form></details>`;
     },
     relationActions(view) {
         const d = view.diplo?.relationActions, esc = v => this.escape(v), costs = view.religion?.steps;
@@ -191,10 +207,18 @@ const EUContentUI = {
                 ${p.canStep ? `<button type="button" data-peace-step="${esc(p.phaseCommand)}">${esc(p.stepLabel)}</button>` : ''}` : ''}
             ${p.wars.map(w => `<details data-peace-realm="${esc(w.enemy)}" ${p.available ? 'open' : ''}><summary>${esc(w.name || name(w.enemy))} · ${esc(labels[w.victory] || w.victory)}${w.mandatory ? ' · обязательный мир' : ''}</summary>
                 ${w.terms.map(t => `<p><button type="button" data-peace-term="${esc(t.id)}" ${t.ok ? '' : 'disabled'} title="${esc(t.why || t.hint)}">${esc(t.title)}</button><small>${esc(t.ok ? t.hint : t.why)}</small></p>`).join('')}
+                ${w.negotiations?.length?`<form data-peace-negotiate><label>Единое предложение мира<select data-peace-option>${w.negotiations.map(n=>`<option value="${esc(JSON.stringify([n.term,n.victor]))}">${esc(n.title)}</option>`).join('')}</select></label><button type="submit">Обсудить условия · без навязывания</button></form>`:''}
                 ${w.canSurrender ? '<p><button type="button" data-peace-surrender>Сдаться · −2 престижа</button><small>Противник обязан закончить войну в этом раунде.</small></p>' : ''}
             </details>`).join('')}</section>`;
     },
     bind(root, send) {
+        for(const form of root.querySelectorAll('[data-influence-action]')){
+            form.addEventListener('change',()=>{for(const row of form.querySelectorAll('.ties-cubes')){const checked=row.querySelector('input[type=checkbox]').checked;row.querySelector('[data-influence-count]').disabled=!checked;const money=row.querySelector('[data-influence-money]');if(money)money.disabled=!checked;}});
+            form.addEventListener('submit',event=>{event.preventDefault();if(!form.checkValidity())return;
+                const get=(selector)=>[...form.querySelectorAll(selector+':checked')].map(i=>({area:i.dataset.influencePlace||i.dataset.influenceRetrieve,count:Number(i.closest('label').querySelector('[data-influence-count]').value),...(i.dataset.influencePlace?{ducats:!!i.closest('label').querySelector('[data-influence-money]').checked}:{})}));
+                send({t:'influence',lines:get('[data-influence-place]'),retrieve:get('[data-influence-retrieve]')});});
+        }
+        for(const form of root.querySelectorAll('[data-peace-negotiate]'))form.addEventListener('submit',event=>{event.preventDefault();const [term,victor]=JSON.parse(form.querySelector('[data-peace-option]').value);send({t:'peace',realm:form.closest('[data-peace-realm]').dataset.peaceRealm,term,victor,negotiated:true,configureExtras:true,...(term==='board'?{configure:true}:{})});});
         for (const form of root.querySelectorAll('[data-state-religion]')) form.addEventListener('submit', event => {
             event.preventDefault(); const religion = form.querySelector('[data-state-faith]').value;
             if (religion) send({ t: 'stateReligion', religion });
@@ -266,7 +290,7 @@ const EUContentUI = {
         for (const button of root.querySelectorAll('[data-peace-step]')) button.addEventListener('click', () => send({ t: button.dataset.peaceStep }));
         for (const button of root.querySelectorAll('[data-peace-surrender]')) button.addEventListener('click', () => send({ t: 'surrender', realm: button.closest('[data-peace-realm]').dataset.peaceRealm }));
         for (const button of root.querySelectorAll('[data-peace-term]')) button.addEventListener('click', () => send({ t: 'peace',
-            realm: button.closest('[data-peace-realm]').dataset.peaceRealm, term: button.dataset.peaceTerm }));
+            realm: button.closest('[data-peace-realm]').dataset.peaceRealm, term: button.dataset.peaceTerm, ...(button.dataset.peaceTerm==='board'?{configure:true}:{}) }));
         for (const button of root.querySelectorAll('[data-trade-start]')) button.addEventListener('click', () => send({ t: 'trade' }));
         for (const button of root.querySelectorAll('[data-trade-decline]')) button.addEventListener('click', () => send({ t: 'tradePay' }));
         for (const button of root.querySelectorAll('[data-trade-pay]')) button.addEventListener('click', () => send({ t: 'tradePay',
@@ -282,7 +306,7 @@ const EUContentUI = {
                         target.hidden = dependency?.value !== target.dataset.contentWhenValue;
                         for (const input of target.querySelectorAll('select, input')) input.disabled = field.hidden || target.hidden;
                     }
-                    for (const object of field.querySelectorAll('[data-action-kind="optionalObject"]')) for (const input of object.querySelector('[data-action-group]').querySelectorAll('select, input')) input.disabled = field.hidden || !object.querySelector('[data-action-enabled]').checked;
+                    for (const object of field.querySelectorAll('[data-action-kind="optionalObject"]')) { const enabled=object.querySelector('[data-action-enabled]'); for (const input of object.querySelector('[data-action-group]').querySelectorAll('select, input')) input.disabled=field.hidden||enabled.disabled||!enabled.checked; }
                 }
             };
             form.querySelector('[data-content-reward]').addEventListener('change', change);

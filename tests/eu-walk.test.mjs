@@ -12,7 +12,7 @@
 // a menu line with no command behind it, fails here.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { settleContent, contentTable } from './eu-content-support.mjs';
+import { settleContent, contentTable, reachPeaceD, finishPeacePhase } from './eu-content-support.mjs';
 import { page } from './eu-page.mjs';
 
 const ROUNDS = 4;
@@ -65,6 +65,8 @@ test('обход: четыре раунда всеми командами, ка�
     const Data = P.env.get('EURulesData');
     const state = P.State.create({ seed: 2024 });
     const used = new Set();
+    const retreatApply=R.INTENTS.retreat.apply;
+    R.INTENTS.retreat.apply=(s,c,x)=>{const r=retreatApply(s,c,x);if(r.ok)used.add('retreat');return r;};
     const refused = [];
 
     /**
@@ -104,7 +106,9 @@ test('обход: четыре раунда всеми командами, ка�
         }
         used.add(cmd.t);
         panels(cmd.t);
-        settleContent(P.env, state, name => used.add(name));
+        settleContent(P.env,state,name=>used.add(name),q=>{
+            if(q.task.step.op==='battleRetreatChoice'&&q.choices.length>1&&q.seat===state.battles.find(b=>b.open)?.defender){return q.choices[1].id;}return null;
+        });
         return r;
     };
 
@@ -326,7 +330,7 @@ test('обход: четыре раунда всеми командами, ка�
             { forSeat: () => { const b = (state.battles || []).find(x => x.open); return b ? b.attacker : null; },
                 done: () => (state.battles || []).some(b => b.round >= 2),
                 possible: () => (state.battles || []).some(b => b.open),
-                cmd: () => ({ t: 'fight', dice: 0 }) },
+                cmd: () => ({ t: 'fight' }) },
             { forSeat: () => { const b = (state.battles || []).find(x => x.open); return b ? b.defender : null; },
                 done: () => (state.battles || []).some(b => (b.retreated || []).length > 0),
                 possible: () => (state.battles || []).some(b => b.open),
@@ -397,7 +401,8 @@ test('обход: четыре раунда всеми командами, ка�
             }
         }
         if (round === 1) {
-            assert.equal(state.turn.phase, 'peace', 'everyone passed before Peace Resolution');
+            assert.equal(state.turn.phase, 'peace', 'everyone passed before Peace Resolution: ' + JSON.stringify({step,turn:state.turn.seat,refused:refused.slice(-6),pending:state.contentEvent?.source,battles:state.battles.filter(b=>b.open).map(b=>({where:b.where,window:b.window,round:b.round,retreated:b.retreated}))}));
+            reachPeaceD({env:P.env,s:state,R,get:n=>P.env.get(n),run:(cmd,seat=0)=>R.apply(state,cmd,{seat})});
             // Resolve the war through the real Phase D command. Complete any
             // mandatory Total Victory first, in server-projected order.
             for (let n = 0; n < 12 && state.wars.some(w => !w.npr); n++) {
@@ -416,31 +421,7 @@ test('обход: четыре раунда всеми командами, ка�
         for (let guard = 0; guard < 8 && state.turn.phase !== 'cleanup' && state.phase === 'play'; guard++) {
             // §14/§4.3: Unrest before the phase, then the three steps of «Peace &
             // Rebels» as the table walks them, then the Rebels sieging.
-            if (state.turn.phase === 'peace') {
-                for (let n = 0; n < 48 && !R.peaceResolution(state).complete; n++) {
-                    const resolution = R.peaceResolution(state);
-                    if (resolution.stage === 'automatic' || state.mats[resolution.seat]?.bot) act(0, { t: 'peaceStep' });
-                    else if (resolution.canPass) act(resolution.seat, { t: 'peacePass' });
-                    else {
-                        const target = P.View.build(state, resolution.seat).peace.wars.find(w => w.terms.some(t => t.id === 'white' && t.ok));
-                        assert.ok(target, 'mandatory settlement must be offered by the server');
-                        act(resolution.seat, { t: 'peace', realm: target.enemy, term: 'white' });
-                    }
-                }
-                assert.equal(R.peaceResolution(state).complete, true);
-                const mat = state.mats[0];
-                const open = (P.env.get('EURebels').provinces(mat) || []).find(p => !p.unrest && !p.rebel && !p.occupied);
-                if (open) act(0, { t: 'unrest', province: open.name }, { must: false });
-                // Rebel Units come from the printed cards; the walk puts one in a
-                // seeded Area so the Siege step of C has somebody to move.
-                const seeded = (state.mats[0].rebelUnits || [])[0];
-                act(0, { t: 'placeRebels', area: seeded ? seeded.where : 'LEON', count: 2 }, { must: false });
-                act(0, { t: 'rollRebels' }, { must: false });
-                act(0, { t: 'rebelSiege' }, { must: false });
-                for (let step = 0; step < 4 && state.turn.phase === 'peace'; step++) {
-                    act(0, { t: 'peaceStep' }, { must: false });
-                }
-            }
+            if(state.turn.phase==='peace')finishPeacePhase(P.env,state,name=>used.add(name));
             if (state.turn.phase === 'income') {
                 for (const seat of seats) act(seat, { t: 'collect' }, { must: false });
                 act(2, { t: 'takeLoan' }, { must: false });
@@ -939,6 +920,7 @@ test('обход: четыре раунда всеми командами, ка�
     m.alliances = ['milan', 'castile']; m.influence = [{ area: 'LOMBARDY', value: 3 }];
     state.pendingWar = { war: 'walk-cta', of: 'austria' };
     act(0, { t: 'callToArms', realm: 'milan' });
+    state.pendingWar = { war: 'walk-cta', of: 'austria', ally: 'castile' };
     state.mats[2].alliances = ['austria']; act(2, { t: 'ctaAnswer', from: 'austria', accept: true });
     state.wars = []; state.turn.seat = 0; state.pendingWar = null;
     m.alliances = ['saxony']; m.influence = [{ area: 'SAXONY', value: 5 }];

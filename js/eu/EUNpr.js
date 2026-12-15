@@ -57,7 +57,7 @@ const EUNpr = {
     /** @returns {Array<any>} */
     realms(state) {
         const printed = (typeof EU_DATA !== 'undefined' && EU_DATA.realms ? EU_DATA.realms.realms : []) || [];
-        return state?.dnpr?.pink === 'dnpr-pink' ? [...printed, this.realmById('dnpr-pink')] : printed;
+        return [...printed, ...[...new Set(Object.values(state?.dnpr || {}))].filter(id => String(id).startsWith('dnpr-')).map(id => this.realmById(id))];
     },
 
     /**
@@ -149,7 +149,7 @@ const EUNpr = {
     /** The Realm record of an NPR, or null. */
     /** @returns {any} */
     realmById(id) {
-        if (id === 'dnpr-pink') return { id, name: 'Independent American DNPR', capitalArea: null, tax1444: null, tax1618: null };
+        if (String(id).startsWith('dnpr-')) return { id, name: 'Independent DNPR · ' + id.slice(5), capitalArea: null, tax1444: null, tax1618: null };
         return this.realms().find(r => r.id === id) || null;
     },
 
@@ -645,18 +645,19 @@ const EUNpr = {
         const blockedAreas = new Set(), blockedSeas = new Set();
         const occupiedNames = new Set();
         for (const m of Object.values(state.mats || {})) {
-            for (const t of [...(m.towns || []), ...(m.vassals || [])]) if (t.occupiedBy || (m.rebelTowns || []).some(r => (r.name || r) === t.name)) occupiedNames.add(upper(t.name));
+            for (const t of [...(m.towns || []), ...(m.vassals || [])]) if (t.occupiedBy || t.rebel || (m.rebelTowns || []).some(r => (r.name || r) === t.name)) occupiedNames.add(upper(t.name));
             for (const o of m.occupied || []) occupiedNames.add(upper(o.name));
             for (const r of m.rebelUnits || []) if (r.count > 0) blockedAreas.add(upper(r.where));
             if (!atWar(m.id)) continue;
             for (const a of m.armies || []) {
+                if (a.onMap === false) continue;
                 if ((a.units || []).some(u => u.count > 0 && EURulesData.ARMY.LAND.includes(u.type))) blockedAreas.add(upper(a.where));
                 if ((a.units || []).some(u => u.count > 0 && EURulesData.ARMY.SEA.includes(u.type))) blockedSeas.add(upper(a.where));
             }
         }
         for (const r of this.realms(state)) if (this.isNpr(state, r.id) && atWar(r.id)) {
             for (const p of this.allProvinces(state, r.id)) if (!occupiedNames.has(upper(p.name))) {
-                for (const z of EUGeography.port(p.name, state)?.seas || []) blockedSeas.add(upper(z));
+                if(this.portActive(state,p.name))for (const z of EUGeography.port(p.name, state)?.seas || []) blockedSeas.add(upper(z));
             }
         }
         const targetSeas = new Set(Object.values(EUGeography.snapshot(state).ports).filter(p => upper(p.area) === key).flatMap(p => p.seas).map(upper));
@@ -723,24 +724,27 @@ const EUNpr = {
      * @param {string} zone
      * @returns {{nc:number, ports:string[]}}
      */
-    nc(state, id, zone) {
-        const key = String(zone).toUpperCase(), npr = this.isNpr(state, id);
-        const occupied = new Set(Object.values(state.mats || {}).flatMap(m => [
-            ...(m.occupied || []).map(t => t.name),
-            ...[...(m.towns || []), ...(m.vassals || [])].filter(t => t.occupiedBy).map(t => t.name),
-            ...(m.rebelTowns || []).map(t => t.name || t),
-        ]).filter(Boolean).map(n => String(n).toUpperCase()));
-        const ports = [];
-        let nc = 0;
-        for (const province of npr ? this.allProvinces(state, id) : this.provinces(state, id)) {
-            if (occupied.has(String(province.name).toUpperCase())) continue;
-            const port = EUGeography.port(province.name, state) || EUGeography.port(province.area, state);
-            if (!port || !(port.seas || []).some(z => String(z).toUpperCase() === key)) continue;
-            ports.push(province.name);
-            nc += npr ? this.defenseTax(state, province) : Number(province.tax) || 0;
-        }
-        if (this._scenario(state)?.id === 'S1-05' && id === 'england') nc *= 2;
-        return { nc, ports };
+    nc(state,id,zone) {
+        const sources=this.ncSources(state,id,zone);
+        return {nc:sources.reduce((n,p)=>n+p.capacity,0),ports:sources.map(p=>p.name)};
+    },
+    portActive(state,province) {
+        const port=EUGeography.port(province,state);if(!port)return false;
+        if(!port.inactive)return true;
+        return !!state.dnprLand?.[province]||Object.values(state.mats||{}).some(m=>
+            [...(m.towns||[]),...(m.vassals||[])].some(t=>t.name===province)
+            ||(m.colonies||[]).some(t=>t.area===province||t.area===port.area));
+    },
+    ncSources(state,id,zone) {
+        const key=String(zone).toUpperCase(),npr=this.isNpr(state,id);
+        const occupied=new Set(Object.values(state.mats||{}).flatMap(m=>[...(m.occupied||[]).map(t=>t.name),
+            ...[...(m.towns||[]),...(m.vassals||[])].filter(t=>t.occupiedBy||t.rebel).map(t=>t.name)]));
+        const atWar=other=>(state.wars||[]).some(w=>!w.ended&&(w.attacker===id&&w.defender===other||w.defender===id&&w.attacker===other));
+        const blocked=new Set((state.turn.startForces||[]).filter(f=>f.sea>0&&(f.enemies||[]).includes(id)).map(f=>f.where));
+        return (npr?this.allProvinces(state,id):this.provinces(state,id)).filter(p=>!occupied.has(p.name)).filter(p=>{
+            const port=EUGeography.port(p.name,state)||EUGeography.port(p.area,state);
+            return port&&(port.seas||[]).includes(key)&&!(npr&&!this.portActive(state,p.name))&&!(npr&&(port.seas||[]).some(z=>blocked.has(z)));
+        }).map(p=>({...p,capacity:(npr?this.defenseTax(state,p):p.tax)*(this._scenario(state)?.id==='S1-05'&&id==='england'?2:1)}));
     },
 
     /** §13.4 doubles Distant Tax for NPR defense only. Ill Health removes the

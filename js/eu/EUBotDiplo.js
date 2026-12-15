@@ -169,6 +169,7 @@ const EUBotDiplo = {
         }
         if (EUBotDiplo.atWar(state, row.id)) return { ok: false, why: 'цель в войне' };
         if (row.ally) return { ok: false, why: 'уже союзник' };
+        const legal=EURules.nprAllianceInfo(state,mat,row.id,0);if(!legal.ok)return {ok:false,why:legal.reason};
         const mine = row.areas.reduce((n, a) => n + EURules.effectiveInfluence(state, mat, a), 0);
         for (const otherId of EUBotDiplo.alliesOf(state, row.id)) {
             if (otherId === mat.id) continue;
@@ -189,7 +190,7 @@ const EUBotDiplo = {
     alliesOf(state, id) {
         const seat = Object.values(state.mats || {}).find(m => m && m.id === id);
         if (seat) return (seat.alliances || []).slice();
-        return [];
+        return Object.values(state.mats||{}).filter(m=>(m.alliances||[]).includes(id)).map(m=>m.id);
     },
 
     /** The Influence of another Realm in these Areas — the bot's own model of it. */
@@ -201,16 +202,16 @@ const EUBotDiplo = {
     },
 
     /**
-     * "Opponent [Influence] in NPR's Areas" (node 4): Influence of every Realm the
-     * Bot is at War with. "Ignore >Papal States and Imperial [Influence]".
+     * "Opponent [Influence] in NPR's Areas" (node 4): Influence of every other PR, not just enemies. "Ignore >Papal States and Imperial [Influence]".
      */
     opponentInfluence(state, mat, areas) {
         const want = new Set((areas || []).map(a => String(a).toUpperCase()));
         let n = 0;
         for (const other of Object.values(state.mats || {})) {
             if (!other || other === mat) continue;
-            if (!EUBotDiplo.atWar(state, mat.id) || !EUBotDiplo.enemies(state, mat).includes(other.id)) continue;
-            n += [...want].reduce((sum, area) => sum + EURules.effectiveInfluence(state, other, area), 0);
+            if (other.id === 'papal-states') continue;
+            n += [...want].reduce((sum, area) => sum + EURules.effectiveInfluence(state, other, area)
+                - (other.influence || []).filter(i => i.imperial && String(i.area).toUpperCase() === area).reduce((n,i) => n + i.value, 0), 0);
         }
         return n;
     },

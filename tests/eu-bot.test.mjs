@@ -425,6 +425,7 @@ test('Дипломатия: аннексия NPR по узлу 4 даёт пре
     const towns = (mat.towns || []).length;
     // An NPR whose Capital Area one Realm prints, so its land is on the map.
     const area = P.Npr.areaNames(state, 'scotland')[0];
+    for(const m of Object.values(state.mats))if(m!==mat){m.influence=[];m.marriages=[];}
     mat.influence = [{ area, value: 4 }];
     const res = P.R.apply(state, { t: 'botAnnex', realm: 'scotland', tax: P.Npr.baseTax(state, 'scotland') }, { seat: 2 });
     assert.equal(res.ok, true, res.reason);
@@ -762,6 +763,7 @@ test('Дипломатия: узел 4 аннексирует за влияни�
     // A Realm whose land the boards print, so there is something to annex.
     const id = 'scotland';
     const area = P.Npr.areaNames(state, id)[0];
+    for(const m of Object.values(state.mats))if(m!==mat){m.influence=[];m.marriages=[];}
     const row = P.Diplo.row(state, mat, id);
     mat.influence = [{ area, value: row.tax + 1 }];
     const prestige = mat.prestige || 0;

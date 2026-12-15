@@ -69,6 +69,7 @@ test('two granted Recruit Actions share a serializable per-Turn MC ledger; refus
 test('Distant NPR defense doubles Province Tax, not +1 Manpower, Strength or recruitment MC; Ill Health removes doubling', () => {
     const P = table(), N = P.get('EUNpr');
     P.s.nprManpower = { Mexico: 1 };
+    P.s.dnprLand = { Mexico: 'aztec' };
     assert.equal(N.baseTax(P.s, 'aztec'), 3); assert.equal(N.strength(P.s, 'aztec'), 3);
     assert.equal(N.mc(P.s, 'aztec', 'MEXICO'), 5);
     assert.equal(N.mcSources(P.s, 'aztec', 'MEXICO').reduce((n, p) => n + p.capacity, 0), 3, 'Allied recruitment uses normal Tax and extra Manpower');

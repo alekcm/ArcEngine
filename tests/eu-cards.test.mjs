@@ -251,17 +251,15 @@ test('карты: сброс в уборке — до лимита руки, и 
         const id = P.Data0.cards.cards[i].id;
         state.hands[0].push({ instance: id + '#t' + i, id, paid: true });
     }
-    const blocked = P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });
-    assert.equal(blocked.ok, false, 'с рукой сверх лимита уборка не закрывается');
-    assert.match(blocked.reason, /больше 5/);
-
-    const inst = state.hands[0][0].instance;
-    state.turn.phase = 'draw';
-    assert.equal(P.Rules.apply(state, { t: 'discardCard', instance: inst }, { seat: 0 }).ok, false,
-        'сброс до лимита — только в уборке');
-    state.turn.phase = 'cleanup';
-    assert.equal(P.Rules.apply(state, { t: 'discardCard', instance: inst }, { seat: 0 }).ok, true);
-    assert.equal(state.hands[0].length, P.Data.ROUND.HAND_LIMIT + 1);
+    const inst=state.hands[0][0].instance;
+    state.turn.phase='draw';assert.equal(P.Rules.apply(state,{t:'discardCard',instance:inst},{seat:0}).ok,false);
+    state.turn.phase='cleanup';assert.equal(P.Rules.apply(state,{t:'discardCard',instance:inst},{seat:0}).ok,true);
+    assert.equal(state.hands[0].length,P.Data.ROUND.HAND_LIMIT+1);
+    const pending=P.Rules.apply(state,{t:'nextPhase'},{seat:0});assert.equal(pending.ok,true);
+    assert.equal(state.turn.phase,'cleanup');assert.equal(state.contentEvent.question.seat,0);
+    const q=state.contentEvent.question;
+    assert.equal(P.Rules.apply(state,{t:'answerEvent',event:state.contentEvent.id,decision:q.token,reward:q.choices[0].id},{seat:0}).ok,true);
+    assert.equal(state.hands[0].length,P.Data.ROUND.HAND_LIMIT);assert.equal(state.turn.phase,'draw');
 });
 
 test('карты: пустая колода перемешивает сброс, оставляя верхние 5 в сбросе', () => {

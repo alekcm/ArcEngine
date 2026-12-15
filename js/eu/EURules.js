@@ -24,6 +24,10 @@ const EURules = {
     checkHreReligion: null,
     convertCheck: null,
     displayDecisions: null,
+    influenceOptions: null,
+    battleProjection: null,
+    moveOptions: null,
+    negotiatedPeaceOptions: null,
     dissolveHreIfRevolutionary: null,
     effectiveClaims: null,
     electEmperor: null,
@@ -349,6 +353,11 @@ const EURules = {
             if (result?.ok && state.contentEvent?.waitingBattle && !battleAt(state)) {
                 if (result.log) EURules.log(state, result.log, seat);
                 delete state.contentEvent.waitingBattle; result = scriptRun(state);
+            }
+            if (result?.ok && state.procedureQueue?.length && !state.contentEvent) {
+                if (result.log) EURules.log(state, result.log, seat);
+                const { log, ...outcome } = result;
+                result = { ...outcome, ...runRuleProcedures(state) };
             }
             if (result?.ok && state.alliedReturnQueue?.length && !state.contentEvent) {
                 if (result.log) EURules.log(state, result.log, seat);
@@ -1283,6 +1292,7 @@ EURules.add('nextPhase', {
             }
         }
         if (state.turn.phase === 'cleanup') {
+            if (!state.turn.cleanupReady) return beginCleanupProcedure(state);
             const over = overLimit(state);
             if (over.length) {
                 return { ok: false, reason: `в руке больше ${EURulesData.ROUND.HAND_LIMIT} карт: сбросьте лишние` };
@@ -1290,6 +1300,7 @@ EURules.add('nextPhase', {
         }
         const next = order[at + 1];
         if (state.turn.phase === 'peace') {
+            if (state.turn.step !== 'I' || !state.peace?.I) return { ok: false, reason: 'сначала завершите обязательные шаги A–I фазы мира и повстанцев' };
             const resolution = peaceResolutionInfo(state);
             if (!resolution.complete) return { ok: false, reason: resolution.why };
             ensurePeaceResolution(state);
@@ -1327,6 +1338,7 @@ EURules.add('nextPhase', {
             return { ok: true, log: { kind: 'over', data: { age: state.turn.age, cleanup: report, final: result } } };
         }
         // Cleanup is the last phase: the Round ends and the next one begins.
+        delete state.turn.cleanupReady;
         state.turn.playedRounds = (state.turn.playedRounds || 0) + 1;
         state.turn.round++;
         if (state.turn.round > ((scenarioOf(state) || {}).rules || {}).roundsPerAge && ((scenarioOf(state) || {}).rules || {}).roundsPerAge
@@ -1340,7 +1352,7 @@ EURules.add('nextPhase', {
         }
         // §4.6 "End of Age Routine": new Milestones and new Ideas for the new Age.
         const ageEnd = state.turn.round === 1 && report && report.endedAge;
-        if (ageEnd) runEndOfAge(state, state.turn.age);
+        if (ageEnd) { runEndOfAge(state, state.turn.age); replacements.unshift(...endAgeDecisionSteps(state)); }
         snapshotMissionRound(state);
         // A new Round starts with the Draw Phase and a clean status mat.
         for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats))) {
@@ -1474,18 +1486,32 @@ function giveBackNpr(state, mat, name) {
  * (§13.4 "If an NPR is the Active Ally of a PR, they defend with only half").
  * @returns {{area:string, mc:number, units:number, ally:boolean, capitalArea:boolean}}
  */
-function nprDefence(state, id, area) {
-    const realm = EUNpr.realmById(id);
-    const ally = Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
-        .some(m => m && (m.activeAllies || []).some(a => (a.realm || a) === id));
-    const units = EUNpr.defenders(state, id, area, { ally, occupied: name => occupiedByAnyone(state, name) });
-    return {
-        area,
-        mc: units.mc,
-        units: units.units,
-        ally: units.ally,
-        capitalArea: !!realm && EUGeography.capitalArea(realm, state) === EUGeography.areaName(area, state),
-    };
+function nprDefence(state,id,area) {
+    const ally=Object.values(state.mats||{}).some(m=>(m.activeAllies||[]).some(a=>(a.realm||a)===id));
+    const sources=nprBlockedAtTurnStart(state,id,area,false)?[]:nprCapacitySources(state,id,area,false),mc=sources.reduce((n,p)=>n+p.capacity,0);
+    return {area,mc,units:ally?Math.ceil(mc/2):mc,ally,capitalArea:electionCapitalArea(state,id)===EUGeography.areaName(area,state)};
+}
+function nprCapacitySources(state,id,where,sea) {
+    const used=state.turn.nprCapacity?.[sea?'nc':'mc']||{},plan=state.turn.nprCapacity?.plan||{};
+    const key=JSON.stringify([id,where,sea]);
+    const list=sea?EUNpr.ncSources(state,id,where):EUNpr.mcSources(state,id,where).map(p=>({...p,capacity:p.capacity+EUNpr.defenseTax(state,p)-p.tax}));
+    return list.filter(p=>!used[p.name] && (!plan[p.name+':'+sea] || plan[p.name+':'+sea]===key));
+}
+function reserveNprCapacity(state,rows) {
+    const data=state.turn.nprCapacity||={mc:{},nc:{},plan:{}};
+    const list=rows.slice().sort((a,b)=>Number(b.capital)-Number(a.capital)||b.enemies-a.enemies||a.index-b.index);
+    for(const row of list) {
+        const key=JSON.stringify([row.id,row.where,row.sea]);
+        for(const p of nprCapacitySources(state,row.id,row.where,row.sea))data.plan[p.name+':'+row.sea]??=key;
+    }
+}
+function consumeNprCapacity(state,id,where,sea) {
+    const sources=nprCapacitySources(state,id,where,sea),d=state.turn.nprCapacity||={mc:{},nc:{},plan:{}};
+    for(const p of sources)d[sea?'nc':'mc'][p.name]=JSON.stringify([id,where]);
+    return sources.reduce((n,p)=>n+p.capacity,0);
+}
+function nprBlockedAtTurnStart(state,id,where,sea) {
+    return (state.turn.startForces||[]).some(f=>f.where===where&&f[sea?'sea':'land']>0&&(f.enemies||[]).includes(id));
 }
 
 /**
@@ -1503,8 +1529,9 @@ function nprSeaDefences(state, zone, seat) {
         if (!EUNpr.isNpr(state, id)) continue;
         const atWar = state.wars.some(w => !w.ended && ((w.attacker === id && w.defender === (mover && mover.id))
             || (w.defender === id && w.attacker === (mover && mover.id))));
-        if (!atWar) continue;
-        const { nc, ports } = EUNpr.nc(state, id, zone);
+        if (!atWar || nprBlockedAtTurnStart(state,id,zone,true)) continue;
+        const sources = nprCapacitySources(state,id,zone,true);
+        const nc=sources.reduce((n,p)=>n+p.capacity,0), ports=sources.map(p=>p.name);
         if (nc > 0) out.push({ npr: id, nc, ports });
     }
     return out.sort((a, b) => b.nc - a.nc);
@@ -1589,7 +1616,7 @@ EURules.add('defendNpr', {
         // card — a Leader on it adds his Battle Dice, and the card is discarded
         // when the Battle ends. The draw is from the shared deck, so it is the
         // same shuffle the seats draw from.
-        const leader = defence.units >= EURulesData.NPR.LEADER_MIN_UNITS ? nprLeader(state) : null;
+        const leader = null; // A combined NPR-only side draws one shared Leader after its factions are assembled.
         // The NPR force is a Battle object like any other, so the same dice and
         // the same Casualty rules apply; `npr` marks whose Units they are.
         const battle = {
@@ -1609,6 +1636,7 @@ EURules.add('defendNpr', {
         };
         state.battles = (state.battles || []).concat([battle]);
         state.battleSeq = (state.battleSeq || 0) + 1;
+        initializeBattleSides(state,battle);
         return { ok: true, log: { kind: 'nprBattle', data: { seat: ctx.seat, npr: cmd.npr,
             where: cmd.where, units: defence.units, mc: defence.mc, ally: defence.ally,
             leader: leader ? { name: leader.name, dice: leader.dice } : null } } };
@@ -1653,7 +1681,7 @@ EURules.add('defendNprSea', {
             nprUnits: pick.nc,
             sea: true,
             nprHits: 0,
-            nprLeader: pick.nc >= EURulesData.NPR.LEADER_MIN_UNITS ? nprLeader(state) : null,
+            nprLeader: null,
             open: true,
             round: 1,
             dice: null,
@@ -1662,6 +1690,7 @@ EURules.add('defendNprSea', {
         };
         state.battles = (state.battles || []).concat([battle]);
         state.battleSeq = (state.battleSeq || 0) + 1;
+        initializeBattleSides(state,battle);
         state.pending = { kind: 'battle', seat: ctx.seat, where: zone };
         return { ok: true, log: { kind: 'nprBattle', data: { seat: ctx.seat, npr: pick.npr,
             where: zone, sea: true, ships: pick.nc, nc: pick.nc, ports: pick.ports } } };
@@ -1677,30 +1706,10 @@ EURules.add('defendNprSea', {
  *   {npr?}  — one NPR, or every NPR at War, in alphabetical order (§13.5)
  */
 EURules.add('nprInvade', {
-    hint: 'вторжение NPR: фаза 3, шаг B (§13.5)',
-    fields: { npr: 'string?' },
-    apply(state, cmd) {
-        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
-        if (state.turn.phase !== 'peace') {
-            return { ok: false, reason: 'вторжение NPR — в фазе «Мир и повстанцы» (§13.5)' };
-        }
-        const atWar = new Set();
-        for (const war of state.wars || []) {
-            if (war.ended) continue;
-            if (EUNpr.isNpr(state, war.defender)) atWar.add(war.defender);
-            if (EUNpr.isNpr(state, war.attacker)) atWar.add(war.attacker);
-        }
-        const list = (cmd.npr ? [cmd.npr] : [...atWar].sort()).filter(id => atWar.has(id));
-        if (!list.length) return { ok: false, reason: 'ни одна держава без игрока не воюет с вами' };
-        const done = [];
-        const refused = [];
-        for (const id of list) {
-            const invasion = nprInvasion(state, id, atWar);
-            if (invasion.ok) done.push(invasion);
-            else refused.push({ npr: id, why: invasion.reason });
-        }
-        if (!done.length) return { ok: false, reason: refused[0] ? refused[0].why : 'вторжения не было' };
-        return { ok: true, log: { kind: 'nprInvasion', data: { invasions: done, refused } } };
+    hint:'вторжения NPR в обязательном шаге B',fields:{npr:'string?'},roles:['host'],
+    apply(state,cmd) {
+        if(state.turn.phase!=='peace'||state.turn.step!=='B'||cmd.npr)return {ok:false,reason:'вторжения всех NPR разрешаются один раз, в шаге B'};
+        return beginPhaseProcedure(state,'B');
     },
 });
 
@@ -1710,91 +1719,31 @@ EURules.add('nprInvade', {
  * @returns {{ok:boolean, reason?:string, npr?:string, area?:string, units?:number,
  *   unrest?:Array<{town:string, area:string}>, why?:string}}
  */
-function nprInvasion(state, id, atWar) {
-    const realm = EUNpr.realmById(id);
-    if (!realm) return { ok: false, reason: 'нет такой державы без игрока: ' + id };
-    const own = EUNpr.areaNames(state, id);
-    if (!own.length) return { ok: false, reason: 'у державы нет провинций на карте' };
-    // Criterion 2: it must hold 1+ Areas where no Provinces are Hostile to it —
-    // that is, where no Realm at War with the NPR Occupies or Summons its land.
-    const hostile = area => EUSiege.provinces(state).some(p => p.seat >= 0
-        && p.area === area && p.occupiedBy && warBetween(state, p.occupiedBy.realm, id));
-    if (own.every(hostile)) return { ok: false, reason: 'во всех его областях стоят вражеские войска' };
-    // Criterion 3: an eligible target Area — adjacent to the NPR's land, holding
-    // a Town of a Realm at War with it, and with no Units of a Realm at peace.
-    const targets = [];
-    const land = new Set(own.flatMap(a => [a].concat(state.adjacency[a] || [])));
-    for (const area of land) {
-        if (!(state.adjacency && state.adjacency[area])) continue;
-        const near = [area].concat(state.adjacency[area] || []);
-        for (const target of near) {
-            if (targets.includes(target)) continue;
-            const towns = EUSiege.provinces(state)
-                .filter(p => p.seat >= 0 && p.area === target && !p.occupiedBy);
-            // Step 1 speaks of "an Area containing a Town of a Realm at War": a Town is
-            // a printed token on a mat, so an NPR's Province is not one of them — it
-            // has no Town token to invade and to put Unrest on.
-            const enemyTowns = towns.filter(p => warBetween(state, p.owner, id));
-            if (!enemyTowns.length) continue;
-            // Units of a Realm at peace with the NPR forbid the Invasion. Seats that
-            // are not even at War with the NPR are not read here: only a War makes
-            // an Area hostile, and a neutral Realm does not block its neighbour.
-            const peaceful = Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
-                .some(m => m && warBetween(state, m.id, id) === null
-                    && (m.armies || []).some(a => a.where === target
-                        && (a.units || []).some(u => EURulesData.ARMY.LAND.includes(u.type) && u.count > 0)));
-            if (peaceful) continue;
-            targets.push(target);
-        }
-    }
-    if (!targets.length) return { ok: false, reason: 'рядом нет области, которую можно вторгнуть' };
-    // Step 1, by the printed priority: its own Capital Area, then the Area with
-    // most of its Core Provinces, then an Area adjacent by land, then any.
-    const mine = EUNpr.provinces(state, id);
-    const count = area => mine.filter(p => String(p.area).toUpperCase() === String(area).toUpperCase()).length;
-    const capital = EUGeography.capitalArea(realm, state);
-    const isCapital = targets.includes(capital);
-    const chosen = (isCapital ? capital : null)
-        || targets.slice().sort((a, b) => (count(b) - count(a)) || a.localeCompare(b))[0];
-    const why = isCapital ? 'вторжение идёт в столичную область'
-        : 'вторжение идёт в область с наибольшим числом его провинций';
-    // Step 2: Unrest on 2 Towns of the players at War with it, alphabetically.
-    const towns = EUSiege.provinces(state)
-        .filter(p => p.seat >= 0 && p.area === chosen && warBetween(state, p.owner, id) && !p.occupiedBy)
-        .sort((a, b) => String(a.name).localeCompare(String(b.name)));
-    const unrest = [];
-    for (const town of towns) {
-        const owner = matOf(state, town.owner);
-        if (!owner) continue;
-        const got = addUnrest(state, owner, town.name, 1);
-        if (got.ok) unrest.push({ town: got.name, area: got.area });
-        if (unrest.length >= EURulesData.NPR.INVASION_UNREST) break;
-    }
-    // Step 3: Units equal to ½ of the NPR Strength, ignoring Areas with Hostile
-    // Units; step 5: they behave as Rebel Units from now on — so they stand on
-    // the mat of the Realm whose land they came into, where a Siege reads them.
-    // "½ of the NPR Strength, ignoring Areas with Hostile Units": the printed
-    // Base Tax is the Strength of a Realm (§13), and the tables of the boards give fewer
-    // Provinces than the aid prints — so a Realm standing unharassed fights with
-    // what the aid says it is worth, not with what the tables happened to list.
-    const held = mine.filter(p => !hostile(p.area)).reduce((n, p) => n + p.tax, 0);
-    const strength = held === mine.reduce((n, p) => n + p.tax, 0)
-        ? EUNpr.strength(state, id) : held;
-    const units = Math.floor(strength * EURulesData.NPR.INVASION_HALF);
-    if (!units) return { ok: false, reason: 'сила державы слишком мала для вторжения' };
-    const invaded = EUSiege.provinces(state)
-        .find(p => p.seat >= 0 && p.area === chosen && warBetween(state, p.owner, id));
-    const holder = invaded ? matOf(state, invaded.owner)
-        : Object.values(/** @type {Record<string, any>} */ (state.mats || {})).find(Boolean);
-    if (holder) applyRebelUnits(holder, chosen, units);
-    return { ok: true, npr: id, area: chosen, units, unrest, why };
+function nprInvasion(state,id,atWar) {
+    const own=EUNpr.allProvinces(state,id), active=Object.values(state.mats).some(m=>(m.activeAllies||[]).some(a=>(a.realm||a)===id));
+    if(active||!own.length)return {ok:false,reason:'Active Ally или отсутствующая NPR не вторгается'};
+    const hostile=area=>Object.values(state.mats).some(m=>warBetween(state,id,m.id)&&unitsIn(state,seatOfRealm(state,m.id),area,false)>0);
+    const controlled=own.filter(p=>!EUSiege.provinces(state).some(r=>r.name===p.name&&r.occupiedBy));
+    const sources=controlled.filter(p=>!hostile(p.area));if(!sources.length)return {ok:false,reason:'нет незаблокированных провинций'};
+    const areas=[...new Set(sources.map(p=>p.area))],land=new Set(areas.flatMap(a=>[a,...(state.adjacency[a]||[])]));
+    const sea=new Set(areas.flatMap(a=>[...EUColonies.seasOfArea(a,state)]).filter(z=>!Object.values(state.mats).some(m=>warBetween(state,id,m.id)&&shipCount(m,z,null)>0)));
+    const adjacent=EUGeography.snapshot(state).areas.filter(a=>land.has(a.name)||[...EUColonies.seasOfArea(a.name,state)].some(z=>sea.has(z))).map(a=>a.name);
+    const rows=EUSiege.provinces(state),capital=electionCapitalArea(state,id);
+    let targets=adjacent.filter(a=>!EURules.isOffLimits(state,a)&&rows.some(r=>r.area===a&&(r.occupiedBy?warBetween(state,id,r.occupiedBy.realm):r.seat>=0&&warBetween(state,id,r.owner)))
+        && !Object.values(state.mats).some(m=>m.bot&&m.invadedRound===state.turn.age+':'+state.turn.round&&scriptAreas(state,m.id).includes(a))
+        &&!Object.values(state.mats).some(m=>!warBetween(state,id,m.id)&&unitsIn(state,seatOfRealm(state,m.id),a,false)>0));
+    if(!targets.length)return {ok:false,reason:'нет допустимой соседней области'};
+    const core=a=>rows.filter(r=>r.area===a&&missionCoreOwner(state,r.name)===id).length;
+    if(targets.includes(capital))targets=[capital];else {const most=Math.max(...targets.map(core));targets=targets.filter(a=>core(a)===most);if(targets.some(a=>land.has(a)))targets=targets.filter(a=>land.has(a));}
+    targets.sort();const chosen=targets.length===1?targets[0]:targets[EUState.pick(state,targets.length)];
+    for(const m of Object.values(state.mats))if(m.bot&&scriptAreas(state,m.id).includes(chosen))m.invadedRound=state.turn.age+':'+state.turn.round;
+    const unrest=[];
+    const tokens=Object.values(state.mats).filter(m=>warBetween(state,id,m.id)).flatMap(m=>phase3Rows(state,m,chosen,null).map(r=>({mat:m,row:r})));
+    for(const item of tokens.sort((a,b)=>a.row.name.localeCompare(b.row.name)).slice(0,2)){item.row.token.unrest=true;unrest.push({town:item.row.name,area:chosen});}
+    const units=Math.ceil(sources.reduce((n,p)=>n+p.tax+EUNpr.extraManpower(state,p.name),0)/2);
+    setRebelCount(state,chosen,rebelCount(state,chosen)+units);
+    return {ok:true,npr:id,area:chosen,units,unrest,why:'столица → Core → сухопутное соседство → случайная ничья'};
 }
-
-// ---------------------------------------------------------------------------
-//  V17 — the Holy Roman Emperor and Imperial Authority (§18.1), and the one
-//  Papal fact an Event prints today: a Cardinal (§19.1). Both are counters on a
-//  Realm's mat, so an Event's "[Imperial Authority]" line lands on the Emperor.
-// ---------------------------------------------------------------------------
 
 /** The Realm that is Holy Roman Emperor now, or null (§18.1, one holder). */
 function emperorMat(state) {
@@ -2652,51 +2601,18 @@ function payRebelResult(state, mat, result) {
  *            removed?:string[], taken?:string[], rebel?:number}}
  */
 function rollRebelArea(state, mat, area, limit = Infinity, province = null) {
-    const rows = EURebels.provinces(mat).filter(p => p.counted && p.area
-        && String(p.area).toUpperCase() === String(area || '').toUpperCase() && (!province || p.name === province)).slice(0, limit);
-    if (!rows.length) return { ok: false, reason: 'в этой области нет беспокойства' };
-    const rebel = EURebels.rebelUnits(mat, area);
-    let units = (mat.armies || []).find(a => String(a.where).toUpperCase() === String(area).toUpperCase());
-    let landLeft = units ? (units.units || [])
-        .filter(u => EURulesData.ARMY.LAND.includes(u.type))
-        .reduce((n, u) => n + (u.count || 0), 0) : 0;
-    const rolls = [];
-    const removed = [];
-    const taken = [];
-    for (const row of rows) {
-        const result = rollRebelDie(state);
-        rolls.push({ province: row.name, result });
-        if (result === 'rebellion') {
-            // §14.2 "Rebellion": Units first — one Casualty for each result.
-            if (landLeft > 0) {
-                landLeft -= 1;
-                removeUnit(units, 1);
-                rolls[rolls.length - 1].lost = 'unit';
-                removed.push(row.name);
-            } else {
-                // No Units: Rebels Siege the Province (a Core Province gets a Rebel
-                // Town on top, a non-Core one or an Occupied one is Liberated).
-                const outcome = rebelTake(state, mat, row.name, 1);
-                rolls[rolls.length - 1].lost = outcome.what;
-                if (outcome.what === 'rebel-town') taken.push(row.name);
-            }
-            continue;
-        }
-        if (result === 'unrest') {
-            const gone = removeUnrest(mat, row.name);
-            if (gone) rolls[rolls.length - 1].removed = gone.name;
-            else {
-                const other = EURebels.provinces(mat).filter(p => p.counted && p.name !== row.name)[0];
-                const back = other ? removeUnrest(mat, other.name) : null;
-                rolls[rolls.length - 1].removed = back ? back.name : null;
-            }
-            continue;
-        }
-        rolls[rolls.length - 1].pay = payRebelResult(state, mat, result);
+    if(mat.bot){
+        if((state.procedureQueue||[]).some(t=>t.who===mat.id&&t.step.op==='rebelRoll'&&t.step.botBatch))return {ok:false,reason:'все Rebel Dice бота уже включены в общий бросок'};
+        const rows=rebelUnrestRows(state,mat).slice(0,Math.min(5,limit));if(!rows.length)return {ok:false,reason:'нет Unrest'};
+        const rolls=rows.map(r=>({province:r.name,result:rollRebelDie(state)})),botBatch='botRebels:'+mat.id+':'+state.rng;
+        (state.procedureQueue||=[]).push({who:mat.id,scope:'root',step:{op:'rebelRoll',area:null,rolls,index:0,botBatch}});
+        return {ok:true,rolls,area:null};
     }
-    return { ok: true, area: rows[0].area, seats: rows.map(r => r.name), rolls,
-        removed: removed.length ? removed : undefined, taken: taken.length ? taken : undefined,
-        rebel: rebel };
+    const rows = rebelUnrestRows(state, mat, area).filter(r => !province || r.name === province).slice(0, limit);
+    if (!rows.length) return { ok: false, reason: 'в этой области нет беспокойства' };
+    const rolls = rows.map(row => ({ province: row.name, result: rollRebelDie(state) }));
+    (state.procedureQueue ||= []).push({ who: mat.id, scope: 'root', step: { op: 'rebelRoll', area: rows[0].area, rolls, index: 0 } });
+    return { ok: true, area: rows[0].area, seats: rows.map(r => r.name), rolls };
 }
 
 /**
@@ -3048,31 +2964,56 @@ function removeUnit(army, count) {
  * Province is Liberated when it is Occupied or is not that Owner's Core Province.
  * Liberation (§14.3 a-c) — the Owner returns the token to its mat and places a CB
  * token on the new Owner's Capital; a Territory becomes a DNPR token.
- * @returns {{what:'rebel-town'|'liberated'|'nothing', province:string, area?:string|null}}
+ * @returns {{what:'rebel-town'|'liberated'|'nothing', province:string, area?:string|null, owner?:string}}
  */
-function rebelTake(state, mat, name, units) {
-    const seat = unrestSeat(mat, name);
-    if (!seat) return { what: 'nothing', province: name };
-    const town = seat.town;
-    // §14.1: NPR Provinces can never have Unrest, and a Realm's own Town not
-    // Occupied and shielded by this Realm is its Core Province — "Core tokens and
-    // DNPR tokens supersede flags" (§02), and the corpus prints no Core tokens on
-    // the setup cards, so the Owner's own Town is taken as Core here, one rule,
-    // stated once.
-    if (town.occupiedBy) {
-        // §14.3 a: an Enemy Occupant's Town goes back to their mat.
-        const other = matOf(state, town.occupiedBy.realm);
-        if (other) other.occupied = (other.occupied || []).filter(o => String(o.name).toLowerCase() !== String(name).toLowerCase());
-        town.occupiedBy = null;
-        town.unrest = false;
-        return { what: 'liberated', province: name, area: town.area || null };
+function rebelTake(state, mat, name, units, colour = null) {
+    const row = EUSiege.provinces(state).find(p => p.name === name);
+    if (!row) return { what: 'nothing', province: name };
+    if (row.occupiedBy?.realm === mat.id || !missionIsCore(state, name, mat.id)) {
+        const released = liberateProvince(state, row, colour);
+        if (released.owner && released.owner !== mat.id) {
+            if(mat.bot)placePeaceClaim(state,mat,row.area);else placeGeneralCB(state, mat, released.owner);
+        }
+        return { what: 'liberated', province: name, area: row.area, owner: released.owner };
     }
-    town.rebel = { size: town.size || 'small', since: state.turn.round, units: Math.max(1, units | 0) };
-    if (!Array.isArray(mat.rebels)) mat.rebels = [];
-    if (!mat.rebels.some(r => String(r.name).toLowerCase() === String(name).toLowerCase())) {
-        mat.rebels.push({ name: town.name, area: town.area || null, size: town.size || 'small' });
+    const tokens = [...(mat.towns || []), ...(mat.vassals || []), ...(mat.colonies || [])].filter(t => (t.name || t.area) === name);
+    for (const t of tokens) t.rebel = { size: row.size, since: state.turn.round, units: Math.max(1, units | 0) };
+    mat.rebels ||= [];
+    if (!mat.rebels.some(r => r.name === name)) mat.rebels.push({ name, area: row.area, size: row.size });
+    return { what: 'rebel-town', province: name, area: row.area };
+}
+
+/** §14.3: occupation first, then the CURRENT Core owner, otherwise a DNPR.
+ * This is also the liberation primitive used by Keep Board, never a conquest. */
+function liberateProvince(state, row, colour = null) {
+    if (row.occupiedBy) {
+        const owner = EUSiege.lawfulRealm(state, row); peaceReturnProvince(state, row);
+        return { owner, area: row.area, name: row.name };
     }
-    return { what: 'rebel-town', province: town.name, area: town.area || null };
+    const core = missionCoreOwner(state, row.name), owner = core || state.dnpr?.[colour] || (colour ? 'dnpr-' + colour : null);
+    if (!owner) throw new Error('выберите цвет DNPR для освобождаемой территории');
+    for (const m of Object.values(state.mats)) {
+        m.towns = (m.towns || []).filter(t => t.name !== row.name);
+        m.vassals = (m.vassals || []).filter(t => t.name !== row.name);
+        m.colonies = (m.colonies || []).filter(t => t.area !== row.name);
+        m.occupied = (m.occupied || []).filter(t => t.name !== row.name);
+        m.rebels = (m.rebels || []).filter(t => t.name !== row.name);
+    }
+    const receiver = matOf(state, owner);
+    if (receiver) scriptGrantProvince(state, owner, row, { kind: 'town', replace: true, unrest: false });
+    else {
+        if (!core) { state.dnpr[colour] = owner; (state.dnprLand ||= {})[row.name] = owner; }
+        if (state.nprHoldings?.[owner] && !state.nprHoldings[owner].includes(row.name)) state.nprHoldings[owner].push(row.name);
+        (state.nprOverlords ||= {})[owner] = null;
+    }
+    scriptReads.delete(state);
+    return { owner, area: row.area, name: row.name };
+}
+function placeGeneralCB(state, mat, target) {
+    if (!mat || mat.id === target) return;
+    const cap = EURulesData.DIPLO.CLAIM_TOKENS;
+    if (!(mat.casusBelli || []).includes(target) && (mat.claims || []).length + (mat.cores || []).length + (mat.casusBelli || []).length < cap) (mat.casusBelli ||= []).push(target);
+    state.truces = (state.truces || []).filter(t => !(t.a === mat.id && t.b === target || t.b === mat.id && t.a === target));
 }
 
 /** Going Bankrupt (§7.4, §14.2): the printed penalties, once. */
@@ -3150,29 +3091,9 @@ EURules.add('unrest', {
  * player's Action, so the command is a Matter of the table like Unrest itself.
  */
 EURules.add('rollRebels', {
-    hint: 'бросить кубики повстанцев за области с беспокойством (§14.2)',
+    hint: 'кубики повстанцев исполняются сохранённой процедурой события или шага I',
     fields: { area: 'string?', realm: 'string?' },
-    apply(state, cmd, ctx) {
-        const gate = myMat(state, ctx.seat);
-        if (!gate.mat) return { ok: false, reason: gate.error };
-        const mine = gate.mat;
-        const target = !cmd.realm || cmd.realm === mine.id ? mine : matOf(state, cmd.realm);
-        if (!target) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
-        if (target.id !== mine.id) return { ok: false, reason: 'кубики повстанцев бросает сама держава' };
-        const areas = EURebels.unrestAreas(mine);
-        if (!areas.length) return { ok: false, reason: 'беспокойства нет: кубики не за что бросать' };
-        const wanted = cmd.area ? areas.filter(a => String(a.area).toUpperCase() === String(cmd.area).toUpperCase()) : areas;
-        if (!wanted.length) return { ok: false, reason: 'в этой области нет беспокойства' };
-        const done = [];
-        const refused = [];
-        for (const row of wanted) {
-            const rolled = rollRebelArea(state, mine, row.area);
-            if (rolled.ok) done.push(rolled);
-            else refused.push({ area: row.area, why: rolled.reason });
-        }
-        if (!done.length) return { ok: false, reason: refused[0] ? refused[0].why : 'кубики не брошены' };
-        return { ok: true, log: { kind: 'rebels', data: { seat: ctx.seat, areas: done, refused } } };
-    },
+    apply() { return { ok: false, reason: 'кубики бросаются только по требованию события или в шаге I, не произвольно' }; },
 });
 
 // ---------------------------------------------------------------------------
@@ -3204,118 +3125,28 @@ function realmsAtWar(state) {
  *   { }
  */
 EURules.add('peaceStep', {
-    hint: 'шаг фазы «Мир и повстанцы» (G — религия, H — беспокойство, I — кубики)',
-    fields: {},
-    roles: ['host'],
+    hint: 'следующий обязательный шаг A–I фазы «Мир и повстанцы»', fields: {}, roles: ['host'],
     apply(state) {
-        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
-        if (state.turn.phase !== 'peace') {
-            return { ok: false, reason: 'это шаг фазы «Мир и повстанцы», а сейчас «' + state.turn.phase + '»' };
-        }
-        if (!state.turn.step || state.turn.step === 'D' || !peaceResolutionInfo(state).complete) {
-            const fresh = !peaceResolutionSaved(state);
-            ensurePeaceResolution(state);
-            const resolution = peaceResolutionInfo(state);
-            state.turn.step = 'D';
+        if (state.phase !== 'play' || state.turn.phase !== 'peace') return { ok: false, reason: 'это шаг фазы «Мир и повстанцы»' };
+        if (battleAt(state)) return { ok: false, reason: 'сначала закончите текущий бой' };
+        const step = state.turn.step || 'D';
+        if (step === 'D') {
+            const fresh = !peaceResolutionSaved(state); ensurePeaceResolution(state);
+            const resolution = peaceResolutionInfo(state); state.turn.step = 'D';
             if (resolution.stage === 'aftermath') {
                 if (resolution.blocked) return { ok: false, reason: resolution.why };
-                const result = beginPeaceAftermath(state);
-                if (!state.contentEvent) state.turn.step = 'G';
-                return result;
+                return beginPeaceAftermath(state);
             }
             if (resolution.complete) {
-                returnAlliedAtPeace(state);
-                state.turn.step = 'G';
-                return { ok: true, log: { kind: 'peaceStep', data: { step: 'D', next: 'G', done: [] } } };
+                returnAlliedAtPeace(state); state.peace.D = true; state.turn.step = 'E';
+                return { ok: true, log: { kind: 'peaceStep', data: { step: 'D', next: 'E', done: [] } } };
             }
             if (state.mats[resolution.seat]?.bot) return resolveBotPeaceTurn(state, resolution);
             if (fresh) return { ok: true, log: { kind: 'peaceStep', data: { step: 'D', stage: resolution.stage, seat: resolution.seat } } };
             return { ok: false, reason: resolution.why };
         }
-        const step = state.turn.step;
-        const served = state.peace || (state.peace = { G: false, H: false, I: false });
-        if (served[step]) {
-            const next = { G: 'H', H: 'I', I: null }[step];
-            if (!next) return { ok: false, reason: 'все шаги фазы уже сделаны' };
-            state.turn.step = next;
-            return { ok: true, log: { kind: 'peaceStep', data: { step: next, done: [] } } };
-        }
-        const done = [];
-        const said = [];
-        if (step === 'G') {
-            // §15.3 Religious Dissent: Unrest in 1 own Town in each Area whose
-            // printed faith is not the Realm's, and either 1 Influence less or
-            // Unrest in 1 Vassal there. Areas whose faith the boards never printed
-            // are counted, not guessed: they are the map this build has not read.
-            let unprinted = 0;
-            for (const [key, mat] of Object.entries(/** @type {Record<string, any>} */ (state.mats || {}))) {
-                if (!mat) continue;
-                const read = EURules.dissent(state, mat.id);
-                unprinted += read.unprinted;
-                if (!read.areas.length) continue;
-                for (const area of read.areas) {
-                    // "must add Unrest to 1 of their own Towns in each Area": the
-                    // Town is in THAT Area, not the first free Town of the Realm.
-                    const unrest = addUnrestSomewhereIn(state, mat, area.area, 1);
-                    done.push({ seat: Number(key), realm: mat.id, area: area.area, faith: area.faith,
-                        unrest: unrest.added });
-                }
-                // "…and either remove 1 Influence, or add Unrest to 1 of their
-                // Vassals in 1 Area with Religious Dissent where they have Vassals":
-                // one such Area, and one of the two prices. The step is the host's,
-                // so the engine takes the Vassal first where there is one and falls
-                // back to the Influence; the player's own choice of Area is not
-                // printed and is not invented.
-                const held = new Set(read.areas.map(a => String(a.area).toUpperCase()));
-                const there = (mat.vassals || []).find(v => held.has(String(v.area || '').toUpperCase()));
-                if (there) {
-                    const vassal = addUnrestSomewhereIn(state, mat, there.area, 1);
-                    const seat = done[done.length - 1];
-                    if (seat) seat.vassal = vassal.added;
-                } else if ((mat.influence || []).length) {
-                    const influence = removeInfluence(state, mat, EURulesData.RELIGION.DISSENT_INFLUENCE);
-                    const seat = done[done.length - 1];
-                    if (seat) seat.influence = influence.removed;
-                }
-            }
-            if (!done.length) said.push('религиозного разномыслия нет: в прочитанных областях вера совпадает с государственной');
-            if (unprinted) said.push('областей с непереданной верой: ' + unprinted + ' — они не считаются разномыслием');
-        }
-        if (step === 'H') {
-            const atWar = realmsAtWar(state);
-            for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
-                if (!mat) continue;
-                let count = 0;
-                if (atWar.has(mat.id)) count += EURulesData.REBELS.H_WAR_UNREST;
-                if ((mat.stability || 0) <= EURulesData.REBELS.H_BAD_STABILITY) count += 1;
-                if (count) {
-                    const got = addUnrestSomewhere(state, mat, count);
-                    done.push({ realm: mat.id, added: got.added, why: got.why });
-                }
-                if ((mat.stability || 0) >= EURulesData.REBELS.H_GOOD_STABILITY) {
-                    const row = EURebels.provinces(mat).find(p => p.counted);
-                    if (row) {
-                        removeUnrest(mat, row.name);
-                        done.push({ realm: mat.id, removed: row.name });
-                    }
-                }
-            }
-            if (!done.length) said.push('беспокойство добавлять некому: войн нет и стабильность в норме');
-        }
-        if (step === 'I') {
-            for (const [key, mat] of Object.entries(/** @type {Record<string, any>} */ (state.mats || {}))) {
-                if (!mat) continue;
-                for (const area of EURebels.unrestAreas(mat)) {
-                    const rolled = rollRebelArea(state, mat, area.area);
-                    if (rolled.ok) done.push({ seat: Number(key), realm: mat.id, ...rolled });
-                }
-            }
-            if (!done.length) said.push('кубики повстанцев бросать не за что: беспокойства нет');
-        }
-        served[step] = true;
-        const next = { G: 'H', H: 'I', I: null }[step];
-        if (next) state.turn.step = next;
-        return { ok: true, log: { kind: 'peaceStep', data: { step, done, said, next } } };
+        if (!'ABCEFGHI'.includes(step) || state.peace?.[step]) return { ok: false, reason: 'этот шаг уже завершён' };
+        return beginPhaseProcedure(state, step);
     },
 });
 
@@ -3384,10 +3215,12 @@ function removeInfluence(state, mat, count, from) {
     // spending so a removed cube cannot be spent a second time.
     const byArea = new Map();
     for (const token of mat.influence || []) {
-        const area = EUGeography.areaName(token.area, state) || String(token.area).toUpperCase();
-        byArea.set(area, (byArea.get(area) || 0) + (Number(token.value) || 0));
+        const area = EUGeography.areaName(token.area, state) || String(token.area).toUpperCase(), key = JSON.stringify([area, !!token.imperial]);
+        byArea.set(key, (byArea.get(key) || 0) + (Number(token.value) || 0));
     }
-    const actual = [...byArea].filter(([, value]) => value > 0).map(([area, value]) => ({ area, value }));
+    const actual = [...byArea].filter(([, value]) => value > 0).map(([key, value]) => {
+        const [area, imperial] = JSON.parse(key); return { area, value, ...(imperial ? { imperial: true } : {}) };
+    });
     const tokens = actual.filter(t => !from || from.has(t.area));
     const keep = actual.filter(t => from && !from.has(t.area));
     while (left > 0 && tokens.length) {
@@ -3434,32 +3267,8 @@ function addUnrestSomewhere(state, mat, count) {
  *   { }
  */
 EURules.add('rebelSiege', {
-    hint: 'повстанцы осаждают провинции с беспокойством (§4.3 C, §14.3)',
-    fields: {},
-    roles: ['host'],
-    apply(state) {
-        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
-        if (state.turn.phase !== 'peace') {
-            return { ok: false, reason: 'повстанцы осаждают в фазе «Мир и повстанцы»' };
-        }
-        const areas = [];
-        for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
-            if (!mat) continue;
-            for (const area of EURebels.unrestAreas(mat)) areas.push({ mat, area });
-        }
-        areas.sort((a, b) => (b.area.rebelUnits - a.area.rebelUnits) || a.area.area.localeCompare(b.area.area));
-        const taken = [];
-        for (const { mat, area } of areas) {
-            if (!area.rebelUnits) continue;
-            const rows = EURebels.provinces(mat).filter(p => p.counted && p.area === area.area);
-            for (const name of EURebels.siegeTargets(rows, area.rebelUnits)) {
-                const outcome = rebelTake(state, mat, name, 1);
-                taken.push({ realm: mat.id, province: name, what: outcome.what });
-            }
-        }
-        if (!taken.length) return { ok: false, reason: 'повстанцам нечего осаждать: в областях с беспокойством их нет' };
-        return { ok: true, log: { kind: 'rebelSiege', data: { taken } } };
-    },
+    hint:'сохранённый шаг C: осады и движение повстанцев', fields:{}, roles:['host'],
+    apply(state){if(state.turn.phase!=='peace'||state.turn.step!=='C'||state.peace?.C)return {ok:false,reason:'осады повстанцев выполняются один раз в шаге C'};return beginPhaseProcedure(state,'C');},
 });
 
 // ---------------------------------------------------------------------------
@@ -3543,7 +3352,7 @@ EURules.add('recruit', {
                 const perTurn = large ? EURulesData.ARMY.SHIPS_PER_LARGE_PORT : EURulesData.ARMY.SHIPS_PER_PORT;
                 const already = planned.filter(p => p.where === where && EURulesData.ARMY.SEA.includes(p.type))
                     .reduce((n, p) => n + p.count, 0);
-                if (count + already > perTurn) {
+                if (count + already + (state.turn.recruitNC?.[port.province] || 0) > perTurn) {
                     return { ok: false, reason: `в каждом порту строят не больше ${perTurn} кораблей за ход` };
                 }
                 if (shipCount(mat, where, null) + count + already > portRoom(mat, port)) {
@@ -3612,6 +3421,10 @@ EURules.add('recruit', {
         if (mat.ducats < total) return { ok: false, reason: `нужно ${total} дукатов` };
 
         state.turn.recruitMC = { ...(state.turn.recruitMC || {}), ...capacity };
+        for (const line of planned) if (EURulesData.ARMY.SEA.includes(line.type)) {
+            const name=portOfKey(state,line.where).province;
+            (state.turn.recruitNC||={})[name]=(state.turn.recruitNC[name]||0)+line.count;
+        }
         mat.monarch.mil -= EURulesData.ARMY.RECRUIT_MP;
         mat.ducats = round1(mat.ducats - total);
         if (men) mat.manpowerAvailable = reserve.available - men;
@@ -4551,8 +4364,8 @@ function scriptScenario(state, task) {
 }
 function beginScenarioDecisions(state, steps) {
     if (!steps.length) return;
-    const seat = Number(Object.keys(state.mats).find(k => !state.mats[k].bot));
-    const card = { id: 'SCENARIO:' + scenarioOf(state).id, program: { script: steps } };
+    const seat = Number(Object.keys(state.mats).find(k => !state.mats[k].bot) ?? Object.keys(state.mats)[0]);
+    const card = { id: 'SCENARIO:' + (scenarioOf(state)?.id || 'BASE'), program: { script: steps } };
     scriptBegin(state, card, null, seat, { source: 'scenario' });
 }
 
@@ -5835,48 +5648,61 @@ function hasToken(mat, list, realm) {
  * Alliances, Marriages or its existing Influence (§11.1).
  */
 EURules.add('influence', {
-    hint: 'влияние: 1 дипломатия за первое, дальше 1 дипломатия или 3 дуката (стоит хода)',
-    fields: { area: 'string', count: 'int?', ducats: 'bool?' },
-    apply(state, cmd, ctx) {
-        const gate = myMat(state, ctx.seat);
-        if (!gate.mat) return { ok: false, reason: gate.error };
-        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
-        const mat = gate.mat;
-        const area = EUGeography.areaName(cmd.area, state);
-        if (!area) return { ok: false, reason: 'нет такой области' };
-        if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
-        const count = Math.max(1, Math.min(cmd.count | 0 || EURulesData.DIPLO.INFLUENCE_PER_TURN, EURulesData.DIPLO.INFLUENCE_PER_TURN));
-        const holds = new Set([...scriptAreas(state, mat.id), ...(mat.influence || []).filter(i => influenceIn(mat, i.area) > 0).map(i => i.area),
-            ...(mat.alliances || []).map(id => electionCapitalArea(state, id)), ...(mat.marriages || []).map(t => electionCapitalArea(state, marriageRealmOf(t)))]
-            .map(a => EUGeography.areaName(a, state)).filter(Boolean));
-        const near = Object.entries(state.adjacency || {}).filter(([key]) => EUGeography.areaName(key, state) === area)
-            .flatMap(([, list]) => list.map(a => EUGeography.areaName(a, state)));
-        if (![...holds].some(h => near.includes(h) || h === area)) return { ok: false, reason: 'область вне досягаемости: рядом нет ваших городов, вассалов, влияния или отношений' };
-        if (EUGeography.area(area, state)?.distant || !EUSiege.provinces(state).some(p => p.area === area && (p.owner === 'npr' || p.kind === 'vassal'))) return { ok: false, reason: 'влияние нельзя размещать в дальней области или области только PR' };
-        const occupied = Object.values(state.mats).reduce((n, m) => n + Math.max(0, influenceIn(m, area)), 0);
-        if (occupied + count > EURulesData.DIPLO.INFLUENCE_MAX) return { ok: false, reason: `в области уже ${occupied} из ${EURulesData.DIPLO.INFLUENCE_MAX} кубиков влияния` };
-        // The first Influence of the Turn is always paid in Diplomacy.
-        const firstFree = !(mat.influencePaidTurn === state.turn.round + ':' + state.turn.age);
-        const power = firstFree ? 1 : 0;
-        const inDucats = cmd.ducats ? count - power : 0;
-        const inPower = count - inDucats;
-        const ducats = inDucats * EURulesData.DIPLO.INFLUENCE_DUCATS;
-        if (mat.monarch.dip < inPower) return { ok: false, reason: `нужно ${inPower} дипломатии` };
-        if (mat.ducats < ducats) return { ok: false, reason: `нужно ${ducats} дукатов` };
-        mat.monarch.dip -= inPower;
-        mat.ducats = round1(mat.ducats - ducats);
-        // One Area is one record, whatever case the caller used: the setup card
-        // prints "Aragon", the map prints "ARAGON", and both are the same token.
-        const same = (mat.influence || []).find(i => String(i.area).toLowerCase() === String(area).toLowerCase());
-        if (same) same.value += count;
-        else mat.influence = (mat.influence || []).concat([{ area, value: count }]);
-        mat.influencePaidTurn = state.turn.round + ':' + state.turn.age;
-        mat.hasTakenTurn = true;
-        const turned = advanceTurn(state, ctx.seat);
-        return { ok: true, log: { kind: 'influence', data: {
-            seat: ctx.seat, area, count, power: inPower, ducats, next: turned.data.seat } } };
+    hint:'разместить влияние в нескольких областях одним действием',
+    fields:{area:'string?',count:'int?',ducats:'bool?',lines:'array?',retrieve:'array?'},
+    apply(state,cmd,ctx) {
+        const mat=state.mats[ctx.seat]; if(!mat||!isActive(state,ctx.seat)||mat.hasPassed) return {ok:false,reason:'нужен ваш незавершённый ход'};
+        if(Object.keys(cmd).some(k=>!['t','area','count','ducats','lines','retrieve'].includes(k)) || cmd.lines && cmd.area) return {ok:false,reason:'лишние параметры влияния'};
+        const lines=cmd.lines || [{area:cmd.area,count:cmd.count??2,ducats:!!cmd.ducats}];
+        if(!lines.length || lines.some(l=>!l||Object.keys(l).some(k=>!['area','count','ducats'].includes(k))||typeof l.area!=='string'||!Number.isInteger(l.count)||l.count<1||l.ducats!=null&&typeof l.ducats!=='boolean')) return {ok:false,reason:'укажите целое положительное число кубиков каждой области'};
+        const reach=state.turn.reach?.[mat.id] || influenceReach(state,mat), placed=state.turn.influencePlaced?.[mat.id]||{}, totals={}, costs={power:0,ducats:0};
+        let first=!(state.turn.influenceActions?.[mat.id]);
+        for(const l of lines){const area=EUGeography.areaName(l.area,state); if(area&&EURules.isOffLimits(state,area))return {ok:false,reason:'область вне игры по сценарию'}; if(!area||!reach.includes(area)||!influenceAreaLegal(state,area)) return {ok:false,reason:'область вне досягаемости на начало хода или не допускает влияние'};
+            totals[area]=(totals[area]||0)+l.count;
+            if(totals[area]+(placed[area]||0)>2) return {ok:false,reason:'не больше 2 кубиков на область за весь ход'};
+            const dip=first?1:0; first=false; costs.power+=l.ducats?dip:l.count;costs.ducats+=l.ducats?(l.count-dip)*3:0;
+        }
+        const returned={};
+        for(const r of cmd.retrieve||[]){const area=EUGeography.areaName(r?.area,state);if(!area||!Number.isInteger(r.count)||r.count<1||Object.keys(r).some(k=>!['area','count'].includes(k))) return {ok:false,reason:'неверный возврат кубиков'};returned[area]=(returned[area]||0)+r.count;}
+        const regular=a=>(mat.influence||[]).filter(i=>!i.imperial&&EUGeography.areaName(i.area,state)===a).reduce((n,i)=>n+i.value,0);
+        if(Object.entries(returned).some(([a,n])=>n>regular(a)))return {ok:false,reason:'можно возвращать только собственные обычные кубики'};
+        const before=supplyCubesUsed(mat), gain=Object.values(totals).reduce((a,b)=>a+b,0), back=Object.values(returned).reduce((a,b)=>a+b,0);
+        if(back>Math.max(0,before+gain-costs.power-30)||before+gain-costs.power-back>30)return {ok:false,reason:'вернуть кубики для размещения можно только при исчерпании запаса 30'};
+        for(const [area,count] of Object.entries(totals)) if(Object.values(state.mats).reduce((n,m)=>n+influenceIn(m,area),0)+count-(returned[area]||0)>5)return {ok:false,reason:'общий лимит 5 кубиков на область'};
+        if(mat.monarch.dip<costs.power||mat.ducats<costs.ducats)return {ok:false,reason:'не хватает DIP или дукатов'};
+        for(const [area,n] of Object.entries(returned)) removeRegularInfluence(mat,area,n);
+        for(const [area,n] of Object.entries(totals)) applyTokenStep(state,mat,{field:'influence',area,amount:n});
+        mat.monarch.dip-=costs.power;mat.ducats-=costs.ducats;
+        (state.turn.influenceActions||={})[mat.id]=true;(state.turn.influencePlaced||={})[mat.id]=Object.fromEntries([...new Set([...Object.keys(placed),...Object.keys(totals)])].map(a=>[a,(placed[a]||0)+(totals[a]||0)]));
+        mat.hasTakenTurn=true;const turned=advanceTurn(state,ctx.seat);
+        return {ok:true,log:{kind:'influence',data:{seat:ctx.seat,lines:totals,area:Object.keys(totals)[0],count:gain,power:costs.power,ducats:costs.ducats,next:turned.data.seat}}};
     },
 });
+function influenceAreaLegal(state,area) {
+    return !EURules.isOffLimits(state,area)&&!EUGeography.area(area,state)?.distant&&EUSiege.provinces(state).some(p=>p.area===area&&(p.owner==='npr'||p.kind==='vassal'));
+}
+function influenceReach(state,mat) {
+    const bases=[...scriptAreas(state,mat.id),...(mat.influence||[]).filter(i=>i.value>0).map(i=>i.area),
+        ...(mat.alliances||[]).map(id=>electionCapitalArea(state,id)),...(mat.marriages||[]).map(t=>electionCapitalArea(state,marriageRealmOf(t)))].map(a=>EUGeography.areaName(a,state)).filter(Boolean);
+    return [...new Set([...bases,...scriptAdjacent(state,bases,true)])];
+}
+function supplyCubesUsed(mat) {
+    return (mat.influence||[]).filter(i=>!i.imperial).reduce((n,i)=>n+Math.max(0,i.value||0),0)
+        +(mat.towns||[]).filter(t=>t.occupiedBy||t.rebel).reduce((n,t)=>n+(t.size==='large'?2:1),0)
+        +(mat.vassals||[]).filter(t=>t.occupiedBy||t.rebel).length
+        +(mat.monarch?Object.values(mat.monarch).reduce((n,v)=>n+(Number(v)||0),0):0)
+        +(mat.display||[]).reduce((n,d)=>n+(d.uses||d.cubes||0),0)+(mat.focusChanged?1:0);
+}
+function regularInfluence(mat,area) { return (mat.influence||[]).filter(i=>!i.imperial&&String(i.area).toUpperCase()===String(area).toUpperCase()).reduce((n,i)=>n+i.value,0); }
+function removeRegularInfluence(mat,area,count) {
+    for(const i of mat.influence||[])if(!i.imperial&&String(i.area).toUpperCase()===area){const n=Math.min(count,i.value);i.value-=n;count-=n;}
+    mat.influence=(mat.influence||[]).filter(i=>i.value>0);
+}
+function snapshotTurnRules(state) {
+    state.turn.reach=Object.fromEntries(Object.values(state.mats||{}).map(m=>[m.id,influenceReach(state,m)]));
+    state.turn.startForces=Object.values(state.mats||{}).flatMap(m=>(m.armies||[]).filter(a=>a.onMap!==false).map(a=>({realm:m.id,where:a.where,
+        enemies:missionEnemies(state,m),land:a.units.filter(u=>EURulesData.ARMY.LAND.includes(u.type)).reduce((n,u)=>n+u.count,0),sea:a.units.filter(u=>EURulesData.ARMY.SEA.includes(u.type)).reduce((n,u)=>n+u.count,0)})));
+}
 
 /**
  * Change National Focus (rules/05 p. 16): a Turn's Action, once a Round.
@@ -6069,11 +5895,7 @@ function scriptCutTies(state, task, selected) {
     const p = state.contentEvent, d = p.realmAction, mat = matOf(state, task.who);
     if (p.source !== 'realmAction' || d.action !== 'cutTies' || d.executed || p.actor !== seatOfRealm(state, task.who) || !isActive(state, p.actor)) throw new Error('разрыв связей больше не доступен');
     if (task.step.stage === 'end') {
-        for (const r of d.ended) {
-            const loss = scriptEndAlliance(state, mat, r.realm); r.units = loss.units; r.removalPending = loss.pending;
-            state.truces = (state.truces || []).filter(t => !(t.a === mat.id && t.b === r.realm || t.b === mat.id && t.a === r.realm));
-            state.truces.push({ a: mat.id, b: r.realm, untilRound: state.turn.round + EURulesData.DIPLO.TRUCE_PHASES });
-        }
+        endCutTiesTokens(state,mat,d.ended);
         d.executed = true; return;
     }
     const plan = cutTiesPlan(state, mat, d.request); if (plan.error) throw new Error(plan.error);
@@ -6089,11 +5911,7 @@ function scriptCutTies(state, task, selected) {
         scriptTargetQuestion(state, { ...task, step: { ...task.step, realm: q.realm, label: 'Разрыв союза с ' + realmTitle(q.realm)
             + ': выберите ' + q.count + ' кубиков. Скидка браков: ' + q.discount + '. До выбора все связи сохраняются.' } }, q.rows, q.count, { repeated: true }); return;
     }
-    for (const r of plan.returned.influence) removeInfluence(state, mat, r.value, new Set([r.area]));
-    for (const area of plan.returned.claims) mat.claims = (mat.claims || []).filter(c => (EUGeography.areaName(c, state) || String(c).toUpperCase()) !== area);
-    for (const r of plan.ended) {
-        for (const one of r.paid) applyTokenStep(state, mat, { field: 'influence', area: one.area, amount: -one.value });
-    }
+    payCutTiesTokens(state,mat,plan);
     d.returned = plan.returned; d.ended = plan.ended; delete d.request;
     const stability = plan.ended.reduce((n, r) => n + r.stability, 0);
     scriptQueue(state, [...(stability ? [{ op: 'gain', values: { stability } }] : []), { op: 'realmCutTies', stage: 'end' }], task);
@@ -6969,76 +6787,97 @@ EURules.add('callToArms', {
  *   {from, accept, war?: id, token?: bool}
  */
 EURules.add('ctaAnswer', {
-    hint: 'ответ на зов в войну: принять или отказаться (реакция, правила §11.3)',
-    fields: { from: 'string', accept: 'bool', token: 'bool?' },
+    hint: 'ответить на действительный призыв союзника; последствия выбирает их владелец',
+    fields: { from: 'string', accept: 'bool', token: 'bool?', defensive: 'bool?', war: 'string?' },
     apply(state, cmd, ctx) {
-        const gate = myMat(state, ctx.seat);
-        if (!gate.mat) return { ok: false, reason: gate.error };
-        const mat = gate.mat;
-        // The sender may be a PR at this table or an NPR the Realm is Allied to;
-        // only a Realm's own Alliance list can carry the token, so the NPR side is
-        // a record with that one list.
-        const caller = matOf(state, cmd.from) || (EUNpr.isNpr(state, cmd.from)
-            ? { id: cmd.from, alliances: [mat.id] } : null);
-        if (!caller) return { ok: false, reason: 'зовущей державы нет' };
-        if (!hasToken(mat, 'alliances', cmd.from)) {
-            return { ok: false, reason: 'с этой державой нет союза' };
-        }
-        const accept = !!cmd.accept;
-        const defensive = !!cmd.defensive || (state.pendingWar && state.pendingWar.of === cmd.from
-            && state.wars.some(w => w.id === state.pendingWar.war && w.defender === cmd.from));
-        if (!accept && (scenarioOf(state)?.rules?.permanentAlliance || []).includes(mat.id) && scenarioOf(state).rules.permanentAlliance.includes(cmd.from)) return { ok: false, reason: 'постоянный союз обязывает принять призыв' };
-        if (!accept) {
-            // "When you refuse a CtA, the Alliance with the sender is terminated."
-            mat.alliances = (mat.alliances || []).filter(a => a !== cmd.from);
-            caller.alliances = (caller.alliances || []).filter(a => a !== mat.id);
-            scriptEndAlliance(state, mat, cmd.from);
-            // "If this is a Defensive CtA, you lose 2 Prestige and must remove 5
-            // Influence from your former Ally's Areas."
-            let prestige = 0;
-            let influence = 0;
-            if (defensive && !mat.hasPassed && !missionRealmAtWar(state, mat.id)) {
-                mat.prestige = (mat.prestige || 0) - EURulesData.DIPLO.CTA_REFUSE_PRESTIGE;
-                prestige = EURulesData.DIPLO.CTA_REFUSE_PRESTIGE;
-                // "remove 5 Influence from your former Ally's Areas" — only there,
-                // so 5 is the most it can take; when the Ally's Areas hold fewer,
-                // the removal stops at what they hold and no other Area is touched.
-                const areas = new Set(EUNpr.areaNames(state, cmd.from).map(a => String(a).toUpperCase()));
-                const paid = removeInfluence(state, mat, EURulesData.DIPLO.CTA_REFUSE_INFLUENCE,
-                    areas.size ? areas : null);
-                influence = paid.removed;
-            }
-            // "If your former Ally is an NPR … you must place a Truce token on their
-            // Capital (and if a PR, they must on yours)."
-            if (EURulesData.DIPLO.CTA_REFUSE_TRUCE) {
-                state.truces = (state.truces || []).concat([{ a: mat.id, b: cmd.from,
-                    untilRound: state.turn.round + EURulesData.DIPLO.TRUCE_PHASES }]);
-            }
-            return { ok: true, log: { kind: 'ctaRefused', data: {
-                seat: ctx.seat, from: cmd.from, defensive, prestige, influence } } };
-        }
-        // Accepting: join the War on the caller's side.
-        const foe = state.wars.find(w => !w.ended && w.id === (cmd.war || (state.pendingWar && state.pendingWar.war)))
-            || state.wars.find(w => !w.ended && w.defender === cmd.from && w.attacker !== mat.id)
-            || state.wars.find(w => !w.ended && w.attacker === cmd.from && w.defender !== mat.id);
-        if (!foe) return { ok: false, reason: 'войны, к которой зовут, нет' };
-        const enemy = foe.attacker === cmd.from ? foe.defender : foe.attacker;
-        if (enemy === mat.id) return { ok: false, reason: 'это ваша собственная война' };
-        if (!warBetween(state, mat.id, enemy)) {
-            state.wars = (state.wars || []).concat([{
-                id: 'war-' + ((state.warSeq || 0) + 1),
-                attacker: mat.id, defender: enemy,
-                since: { age: state.turn.age, round: state.turn.round },
-                casus: true, joined: foe.id,
-            }]);
-            state.warSeq = (state.warSeq || 0) + 1;
-        }
-        // "Return to the appropriate step of the Declare War Action sequence" — no
-        // Turn is spent by answering; the War itself already spent the caller's.
-        return { ok: true, log: { kind: 'ctaAccepted', data: {
-            seat: ctx.seat, from: cmd.from, defensive, war: foe.id, enemy } } };
+        const mat = state.mats[ctx.seat], w = state.pendingWar;
+        if (!mat || !w || w.of !== cmd.from || w.ally !== mat.id || cmd.war && cmd.war !== w.war
+            || Object.keys(cmd).some(k => !['t','from','accept','token','defensive','war'].includes(k))) return {ok:false,reason:'нет адресованного вам текущего призыва'};
+        const c = ctaContext(state,cmd.from,mat.id,w.war);
+        if (!c || cmd.defensive != null && cmd.defensive !== c.defensive) return {ok:false,reason:'призыв не соответствует текущей войне'};
+        if (cmd.accept && !ctaCanAccept(state,mat,c)) return {ok:false,reason:'наступательный призыв нарушает ограничения объявления войны'};
+        const fixed=scenarioOf(state)?.rules?.permanentAlliance||[];
+        if (!cmd.accept && fixed.includes(mat.id)&&fixed.includes(cmd.from)) return {ok:false,reason:'постоянный союз обязывает принять призыв'};
+        (state.procedureQueue ||= []).push({who:mat.id,scope:'root',step:{op:'ctaResolve',from:cmd.from,war:c.war.id,accept:cmd.accept,
+            ...(cmd.token != null ? {activate:cmd.token} : {})}});
+        return {ok:true};
     },
 });
+function ctaContext(state, from, receiver, id) {
+    const war=state.wars.find(w=>!w.ended&&w.id===id), mat=matOf(state,receiver);
+    if (!war||!mat||!hasToken(mat,'alliances',from)) return null;
+    const defensive=war.defender===from || war.defender!==receiver && from!==war.attacker && !!warBetween(state,from,war.attacker);
+    if (!defensive && from!==war.attacker) return null;
+    const enemy=defensive?war.attacker:war.defender;
+    if (enemy===receiver) return null;
+    const enemies=[enemy,...(matOf(state,enemy)?.activeAllies||[]).map(a=>a.realm||a)];
+    return {war,defensive,enemy,enemies:enemies.length?enemies:[enemy]};
+}
+function ctaCanAccept(state,mat,c) {
+    return c.defensive || c.enemies.every(id=>id!==mat.id && !hasToken(mat,'alliances',id)
+        && !truceBetween(state,state.turn.round,mat.id,id) && eventWarRestrictions(state,mat.id,id,{ignoreCB:true}));
+}
+function activateReceivedAlly(state,mat,id) {
+    if ((mat.activeAllies||[]).some(a=>(a.realm||a)===id)) return;
+    const strength=EUNpr.strength(state,id), units=Math.min(5,Math.ceil(strength/2)), reserve=EUBudget.reserve(mat);
+    (mat.activeAllies ||= []).push(id); (mat.alliedStrength ||= {})[id]=strength;
+    if (mat.bot) mat.botPower=(mat.botPower||0)+EURulesData.BOT.CTA_POWER;
+    else {mat.alliedManpower=reserve.alliedAvailable+units;mat.manpowerAvailable=reserve.available+units;syncAlliedUnits(mat);}
+    for (const enemy of missionEnemies(state,mat)) if (enemy!==id && !warBetween(state,id,enemy)) state.wars.push({id:'war-'+(++state.warSeq),
+        attacker:enemy,defender:id,allyOf:mat.id,casus:true,npr:true,since:{age:state.turn.age,round:state.turn.round}});
+}
+function scriptCtaResolution(state,task) {
+    const s=task.step,mat=matOf(state,task.who),p=state.contentEvent;
+    if (s.op!=='ctaResolve') return false;
+    if (s.stage==='cb') {
+        const sender=matOf(state,s.from), receiver=matOf(state,s.receiver);
+        const pick=ruleChoice(state,task,[{id:'yes',label:'Поставить CB на '+realmTitle(s.receiver)},{id:'no',label:'Не ставить CB; перемирие'}], 'Отказ от защитного призыва');
+        if (!pick) return true;
+        if (pick.id==='yes') placeGeneralCB(state,sender,receiver.id);
+        scriptQueue(state,[{...s,stage:'truce',pick:null}],task,s.receiver); return true;
+    }
+    if (s.stage==='truce') {
+        const sender=matOf(state,s.from);
+        if (!sender || !(sender.casusBelli||[]).includes(mat.id)) {
+            if (!(state.truces||[]).some(t=>t.a===mat.id&&t.b===s.from || t.b===mat.id&&t.a===s.from)) state.truces.push({a:mat.id,b:s.from,untilRound:state.turn.round+EURulesData.DIPLO.TRUCE_PHASES});
+        }
+        p.steps.push({op:'ctaRefused',who:mat.id,from:s.from}); return true;
+    }
+    if (s.stage==='activate') {
+        if (s.activate===undefined) {scriptQuestion(state,task,'choice',[{id:'yes',label:'Активировать NPR-союзника',steps:[{...s,activate:true}]},{id:'no',label:'Оставить обычным союзником: полная оборона NPR',steps:[{...s,activate:false}]}]);return true;}
+        if (s.activate) activateReceivedAlly(state,mat,s.from);
+        return true;
+    }
+    const c=ctaContext(state,s.from,mat.id,s.war); if (!c) throw new Error('призыв больше недействителен');
+    if (s.accept && !ctaCanAccept(state,mat,c)) throw new Error('наступательный призыв недопустим');
+    delete state.pendingWar;
+    if (!s.accept) {
+        const exempt=!!mat.hasPassed || missionRealmAtWar(state,mat.id), sender=matOf(state,s.from), areas=scriptAreas(state,s.from);
+        scriptEndAlliance(state,mat,s.from);
+        const steps=[];
+        if (c.defensive && !exempt) {
+            mat.prestige=(mat.prestige||0)-2;
+            if (areas.length) steps.push({op:'influence',amount:-5,selector:{kind:'areas',names:areas}});
+            if (sender) steps.push({op:'each',who:sender.id,steps:[{...s,stage:'cb',receiver:mat.id}]});
+        }
+        if (!sender || !c.defensive || exempt) steps.push({...s,stage:'truce'});
+        scriptQueue(state,steps,task); return true;
+    }
+    for (const enemy of c.enemies) {
+        if (c.defensive && matOf(state,enemy) && hasToken(mat,'alliances',enemy)) scriptEndAlliance(state,mat,enemy);
+        // Joining a defensive War is not a fresh offensive DoW and never
+        // propagates another enemy CtA window or applies Truce/Marriage costs.
+        if (!warBetween(state,mat.id,enemy)) state.wars.push({id:'war-'+(++state.warSeq),
+            attacker:c.defensive?enemy:mat.id,defender:c.defensive?mat.id:enemy,joined:c.war.id,casus:true,
+            since:{age:state.turn.age,round:state.turn.round}});
+    }
+    const steps=[];
+    if (EUNpr.isNpr(state,s.from)) {
+        steps.push({...s,stage:'activate'});
+        if (c.defensive) steps.push({op:'gain',values:{mil:1}},{op:'eventCtAs',war:c.war.id,defensive:true,nprOnly:true});
+    }
+    scriptQueue(state,steps,task);p.steps.push({op:'ctaAccepted',who:mat.id,from:s.from,defensive:c.defensive});return true;
+}
 
 /**
  * Declare War — 05-basic-actions §5.5 "Declare War", 09a §9.1: 1 Military Power,
@@ -7289,7 +7128,7 @@ function peaceIsAutomatic(state, war) {
 }
 function totalPeaceWars(state) {
     return (state.wars || []).filter(w => !w.ended).map(w => ({ war: w, victory: warVictory(state, w) }))
-        .filter(r => r.victory.kind === 'total');
+        .filter(r => r.victory.kind === 'total' && !hreSubjectPeaceReason(state,r.victory.winner,r.war.attacker===r.victory.winner?r.war.defender:r.war.attacker));
 }
 /** Solo p.15 note 1: a Bot's NPR threshold is NOT the human Total
  * threshold. A fully occupied Realm proves Capital occupation even when the
@@ -7628,10 +7467,9 @@ function relocateLandArmy(state, mat, from, to) {
     return count;
 }
 function beginPeacePhase(state) {
-    state.turn.phase = 'peace'; state.turn.step = 'D'; state.turn.seat = null;
-    state.peace = { G: false, H: false, I: false };
+    state.turn.phase = 'peace'; state.turn.step = 'A'; state.turn.seat = null;
+    state.peace = { A: false, B: false, C: false, D: false, E: false, F: false, G: false, H: false, I: false };
     state.pending = { kind: 'phase', seat: null, phase: 'peace' };
-    ensurePeaceResolution(state);
     if (scenarioEmperorEligible(state)) beginScenarioDecisions(state, [{ op: 'scenarioEmperor' }]);
 }
 function peaceOrderReason(state, war, victorId) {
@@ -7669,6 +7507,7 @@ EURules.peaceCheck = function peaceCheck(state, war, victorId, term) {
     const loser = victorId === war.attacker ? war.defender : war.attacker;
     const scenario = scenarioCommandReason(state, { t: 'peace', realm: loser, term }, seatOfRealm(state, victorId));
     if (scenario) return { ok: false, reason: scenario };
+    const protection=hreSubjectPeaceReason(state,victorId,loser);if(protection)return {ok:false,reason:protection};
     const victory = warVictory(state, war), kind = victory.winner === victorId ? victory.kind : null;
     const active = Object.values(state.mats).some(m => (m.activeAllies || []).some(a => (a.realm || a) === loser));
     if (active && term !== 'succession' && kind !== 'total') return { ok: false, reason: 'отдельный мир с Active Ally требует полной победы; иначе мир заключают с его PR' };
@@ -7772,6 +7611,16 @@ function botPeaceExchange(state, bot, enemy, rows = EUSiege.provinces(state)) {
 }
 function peaceOfferLabel(state, offer) {
     let text = 'Принять предложение: ' + PEACE_TERMS[offer.term].title + '?';
+    if(offer.negotiated){text+=offer.noVictor?' Переговоры; без названного победителя.':' Переговоры; победитель: '+realmTitle(offer.victor)+'.';
+        const plan=offer.plan||{};
+        if(plan.exchange?.give.length)text+=' Равный Tax обмен: '+plan.exchange.give.join(', ')+' ↔ '+plan.exchange.receive.join(', ')+'.';
+        if(plan.returns?.length)text+=' Возвраты: '+plan.returns.map(r=>r.province+' за '+r.price+' Ducats').join('; ')+'.';
+        if(plan.liberate?.length)text+=' Освободить без Prestige: '+plan.liberate.map(r=>r.province).join(', ')+'.';
+        if(offer.extrasQuote?.cut){const c=offer.extrasQuote.cut;text+=' Cut Ties ('+realmTitle(offer.extrasQuote.actor)+'): '+c.ended.map(r=>realmTitle(r.realm)+' / '+r.influence+' Influence / '+r.stability+' Stability').join('; ')+'.';
+            if(c.returned.claims.length)text+=' Возврат Claims: '+c.returned.claims.join(', ')+'.';
+            if(c.returned.influence.length)text+=' Возврат кубиков: '+c.returned.influence.map(r=>r.area+' × '+r.value).join(', ')+'.';}
+        if(offer.extrasQuote?.diplomacy)text+=' '+diplomaticDealLabel(state,offer.extrasQuote.diplomacy);
+    }
     if (offer.botPlan && offer.term === 'board' && !offer.botPlan.giveback) {
         // Old v2 offers predate the stored quote. Project the same plan without
         // mutating their question/RNG; acceptance computes it authoritatively.
@@ -7786,8 +7635,8 @@ function peaceNeedsConsent(state, war, actor, term) {
     const enemy = war.attacker === actor ? war.defender : war.attacker, other = matOf(state, enemy);
     return term === 'white' && other && !other.bot && warVictory(state, war).winner !== actor;
 }
-function beginPeaceOffer(state, seat, enemy, term, botPlan = null) {
-    const offer = { from: state.mats[seat].id, enemy, term, accepted: false, botPlan };
+function beginPeaceOffer(state, seat, enemy, term, botPlan = null, options = {}) {
+    /** @type {any} */ const offer = { from: state.mats[seat].id, enemy, term, accepted: false, botPlan, ...options };
     if (botPlan && term === 'board' && !botPlan.giveback) offer.exchange = botPeaceExchange(state, offer.from, enemy);
     state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'peaceOffer', id: 'PEACE-OFFER:' + (state.seq + 1),
         title: 'Предложение мира · ' + realmTitle(state.mats[seat].id), actor: seat, offer,
@@ -7870,7 +7719,7 @@ function peaceParticipantOrder(state, groups, actor) {
     return [actor, ...playOrder(state).map(seat => state.mats[seat]?.id)].filter((id, i, all) => id && participants.has(id) && all.indexOf(id) === i);
 }
 function peaceTerritorySteps(state, groups, before, detail, actor) {
-    const ids = peaceParticipantOrder(state, groups, actor), after = EUSiege.provinces(state), kept = new Set(detail.kept), steps = [];
+    const ids = peaceParticipantOrder(state, groups, actor), after = EUSiege.provinces(state), kept = new Set(detail.kept), lostNames=new Set([...(detail.kept||[]),...(detail.liberated||[])]), steps = [];
     for (const id of ids) {
         const mat = matOf(state, id); if (!mat) continue;
         const gained = after.filter(p => kept.has(p.name) && EUSiege.lawfulRealm(state, p) === id);
@@ -7880,7 +7729,7 @@ function peaceTerritorySteps(state, groups, before, detail, actor) {
     }
     for (const id of ids) {
         const mat = matOf(state, id); if (!mat || !after.some(p => EUSiege.lawfulRealm(state, p) === id)) continue;
-        const lost = before.filter(p => kept.has(p.name) && EUSiege.lawfulRealm(state, p) === id
+        const lost = before.filter(p => lostNames.has(p.name) && EUSiege.lawfulRealm(state, p) === id
             && (!mat.bot || p.kind !== 'vassal') && after.some(now => now.name === p.name && EUSiege.lawfulRealm(state, now) !== id));
         if (lost.length) steps.push({ op: 'each', who: id, steps: [{ op: 'peaceLostClaims', areas: [...new Set(lost.map(p => p.area))],
             label: 'Претензии после мира: выберите утраченные области, где хотите поставить Claim (можно отказаться).' }] });
@@ -8023,7 +7872,7 @@ function beginPeaceChoices(state, seat, detail, steps) {
  * Events with explicit immediate Peace continue to use their printed effect. */
 EURules.add('peace', {
     hint: 'мир в шаге D: белый мир или условие победителя',
-    fields: { realm: 'string', white: 'bool?', term: 'string?', keep: 'array?', giveBack: 'array?' },
+    fields: { realm: 'string', white: 'bool?', term: 'string?', keep: 'array?', giveBack: 'array?', plan:'object?', negotiated:'bool?', victor:'string?', configure:'bool?', configureExtras:'bool?', extras:'object?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -8031,24 +7880,42 @@ EURules.add('peace', {
         const mat = gate.mat, war = warBetween(state, mat.id, cmd.realm), term = cmd.white ? 'white' : cmd.term || 'white';
         if (mat.bot) return { ok: false, reason: 'мир бота разрешается сервером: шаг мира' };
         if (!war) return { ok: false, reason: 'войны с этой державой нет' };
-        const check = EURules.peaceCheck(state, war, mat.id, term); if (!check.ok) return check;
+        if(Object.keys(cmd).some(k=>!['t','realm','white','term','keep','giveBack','plan','negotiated','victor','configure','configureExtras','extras'].includes(k)))return {ok:false,reason:'лишние параметры мира'};
+        const unnamed=cmd.negotiated&&cmd.victor==='none',victor=unnamed?mat.id:cmd.victor||mat.id,loser=victor===mat.id?cmd.realm:mat.id;
+        if(unnamed&&!['white','board'].includes(term))return {ok:false,reason:'этому одностороннему условию нужен названный победитель'};
+        if(![mat.id,cmd.realm].includes(victor)||!cmd.negotiated&&victor!==mat.id)return {ok:false,reason:'неверный победитель'};
+        if(cmd.extras&&!cmd.negotiated)return {ok:false,reason:'дополнительные Actions требуют единого согласованного мира'};
+        if(cmd.negotiated){const order=peaceOrderReason(state,war,mat.id);if(order)return {ok:false,reason:order};}
+        const check=cmd.negotiated?negotiatedPeaceCheck(state,war,victor,loser,term):EURules.peaceCheck(state,war,mat.id,term);if(!check.ok)return check;
+        if((cmd.plan||cmd.configure)&&term!=='board')return {ok:false,reason:'территориальный план относится только к Keep Board'};
+        if(cmd.configureExtras){if(!cmd.negotiated)return {ok:false,reason:'дополнительные действия только по согласованному миру'};return beginPeacePackage(state,ctx.seat,{...cmd,configureExtras:false});}
+        if(cmd.configure)return beginBoardPlanner(state,ctx.seat,cmd.realm,{...cmd,configure:false});
+        const plan=validateBoardPlan(state,war,victor,cmd.plan||{},!!cmd.negotiated);if(!plan.ok)return plan;
         if ((cmd.keep?.length || cmd.giveBack?.length) && term !== 'board') return { ok: false, reason: 'провинции выбирают только для Keep Board' };
         ensurePeaceResolution(state);
+        if(cmd.negotiated){
+            const extras=negotiatedExtrasPlan(state,war,mat.id,victor,loser,term,plan.plan,cmd.extras,unnamed);
+            if(extras.question)return beginPeacePackage(state,ctx.seat,cmd,extras.question);if(!extras.ok)return extras;
+            return beginPeaceOffer(state,ctx.seat,cmd.realm,term,null,{negotiated:true,victor,noVictor:!!unnamed,plan:plan.plan,extras:extras.request,extrasQuote:extras.quote,stamp:boardPeaceStamp(state,war)});
+        }
         if (peaceNeedsConsent(state, war, mat.id, term)) return beginPeaceOffer(state, ctx.seat, cmd.realm, term);
-        return resolvePeaceTerms(state, war, mat, cmd.realm, term, cmd);
+        return resolvePeaceTerms(state, war, mat, cmd.realm, term, {...cmd,plan:plan.plan});
     },
 });
 function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = null) {
         const seat = seatOfRealm(state, mat.id);
         const victory = warVictory(state, war), other = matOf(state, enemy), allRows = EUSiege.provinces(state);
-        const separate = victory.kind === 'total' || term === 'succession';
+        const separate = !cmd.negotiated && (victory.kind === 'total' || !!hreProtectedSubject(state,mat.id,enemy)) || term === 'succession';
         const groups = separate ? [[mat.id], [enemy]] : alliedPeaceSides(state, war);
         const settledGroups = groups.map(group => group.slice());
         const enemyIds = groups.find(g => g.includes(enemy));
         const targetIds = ['vassalization', 'conversion'].includes(term) ? enemyIds.filter(id => !peaceTermReason(state, war, mat.id, id, term)) : [enemy];
         const detail = { seat, realm: enemy, terms: term, untilRound: state.turn.round + EURulesData.DIPLO.TRUCE_PHASES,
             returned: [], kept: [], ducats: 0, prestige: 0, hreAuthority: null, applied: targetIds.slice() };
+        const verified=validateBoardPlan(state,war,mat.id,cmd.plan||{},!!cmd.negotiated);if(!verified.ok)return verified;
+        const boardPlan=verified.plan;
         const steps = [], lawful = new Map(allRows.map(p => [p.name, EUSiege.lawfulRealm(state, p)]));
+        detail.liberated=[];detail.liberatedRealms=[];
         const captured = allRows.filter(p => p.occupiedBy && acrossAlliedPeace(groups, EUSiege.lawfulRealm(state, p), p.occupiedBy.realm));
         const exchange = botPlan && term === 'board' && !botPlan.giveback ? botPeaceExchange(state, mat.id, enemy, captured) : null;
         const quoted = state.contentEvent?.source === 'peaceOffer' ? state.contentEvent.offer.exchange : null;
@@ -8057,10 +7924,10 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
         // before transfer/node 18, including existing Core/DNPR overrides.
         const enemyCores = new Set(botPlan && term === 'board' ? captured.filter(p => missionIsCore(state, p.name, lawful.get(p.name))).map(p => p.name) : []);
         if (cmd.keep?.length) return { ok: false, reason: 'Keep Board сохраняет все невозвращённые провинции; используйте giveBack' };
-        const giveBack = new Set(cmd.giveBack || []);
+        const giveBack = new Set([...(cmd.giveBack || []),...boardPlan.returns.map(r=>r.province)]);
         if ((cmd.keep?.length || giveBack.size) && term !== 'board') return { ok: false, reason: 'провинции выбирают только для Keep Board' };
-        if ([...giveBack].some(name => !captured.some(p => p.name === name && p.occupiedBy.realm === mat.id))
-            || (cmd.giveBack || []).length !== giveBack.size) return { ok: false, reason: 'недопустимая возвращаемая провинция' };
+        if ([...giveBack].some(name => !captured.some(p => p.name === name && (cmd.negotiated || p.occupiedBy.realm === mat.id)))
+            || new Set(cmd.giveBack||[]).size !== (cmd.giveBack||[]).length) return { ok: false, reason: 'недопустимая возвращаемая провинция' };
         // Snapshot lawful land and Allied Strength BEFORE changing ownership.
         closeAlliedPeaceWars(state, groups);
         if (['annexation', 'vassalization'].includes(term)) {
@@ -8139,7 +8006,7 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
                         if (giver?.bot) { giver.prestige = (giver.prestige || 0) + EURulesData.BOT.PEACE_CAPITAL_PRESTIGE; giver.botPower = (giver.botPower || 0) + EURulesData.BOT.PEACE_CAPITAL_POWER; }
                         if (receiver?.bot) receiver.botPower = Math.max(0, (receiver.botPower || 0) - EURulesData.BOT.PEACE_RECEIVE_CAPITAL_POWER);
                     }
-                    ransom.set(key, (ransom.get(key) || 0) + (row.capital ? EURulesData.DIPLO.CAPITAL_RANSOM : EUSiege.taxValue(row) * EURulesData.DIPLO.RETURN_PER_TAX));
+                    ransom.set(key, (ransom.get(key) || 0) + (row.capital ? EURulesData.DIPLO.CAPITAL_RANSOM : boardPlan.returns.find(r=>r.province===row.name)?.price ?? EUSiege.taxValue(row) * EURulesData.DIPLO.RETURN_PER_TAX));
                 }
             }
             // Node 14 has returned Capitals. Node 15 is a mutual return to
@@ -8149,14 +8016,23 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
                 detail.exchange = exchange;
                 for (const name of [...exchange.toBot, ...exchange.toEnemy]) returned(captured.find(p => p.name === name));
             }
-            for (const row of captured) if (!detail.returned.includes(row.name)) {
+            if(boardPlan.exchange)for(const name of [...boardPlan.exchange.give,...boardPlan.exchange.receive])returned(captured.find(r=>r.name===name));
+            for(const release of boardPlan.liberate){
+                const row=captured.find(r=>r.name===release.province),occupier=row.occupiedBy.realm;
+                peaceReturnProvince(state,row);
+                const result=liberateProvince(state,{...row,occupiedBy:null},release.colour);
+                detail.liberated.push(row.name);
+                if(EUNpr.isNpr(state,result.owner)&&!detail.liberatedRealms.includes(result.owner))detail.liberatedRealms.push(result.owner);
+                if(!cmd.negotiated&&occupier===mat.id&&lawful.get(row.name)===enemy){const gain=EUSiege.taxValue(row);mat.prestige+=gain;detail.prestige+=gain;}
+            }
+            for (const row of captured) if (!detail.returned.includes(row.name)&&!detail.liberated.includes(row.name)) {
                 scriptGrantProvince(state, row.occupiedBy.realm, row, { kind: 'town', replace: true, unrest: true }); detail.kept.push(row.name);
             }
             for (const [key, requested] of ransom) {
-                const [payer, recipient] = JSON.parse(key), paid = Math.min(requested, peaceTax(state, payer) * EURulesData.DIPLO.DEMAND_CAP_TAX);
+                const [payer, recipient] = JSON.parse(key), paid = cmd.negotiated?requested:Math.min(requested, peaceTax(state, payer) * EURulesData.DIPLO.DEMAND_CAP_TAX);
                 const paying = matOf(state, payer), receiving = matOf(state, recipient);
-                if (paying && !(botPlan && paying.bot)) paying.ducats = round1(paying.ducats - paid);
-                if (receiving && !(botPlan && receiving.bot)) receiving.ducats = round1(receiving.ducats + paid);
+                if(paying&&!paying.bot)forceDucats(state,paying,paid);
+                if(receiving&&!receiving.bot)receiving.ducats=round1(receiving.ducats+paid);
                 if (recipient === mat.id) detail.ducats += paid;
             }
             if (canKeepEdirne && detail.kept.includes('Edirne') && other) {
@@ -8207,9 +8083,18 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
                 mat.prestige = (mat.prestige || 0) + gain; detail.prestige += gain;
             }
         }
+        if(term==='board'&&detail.liberatedRealms.length&&!cmd.negotiated)steps.push({op:'peaceLiberationBenefit',realms:detail.liberatedRealms});
         steps.push(...peaceTerritorySteps(state, settledGroups, allRows, detail, mat.id));
+        const emperor=emperorMat(state);
+        if(emperor?.emperorDefence&&[mat.id,enemy].includes(emperor.id)&&term!=='white'&&warVictoryBeforeEmperor(state,emperor,mat,enemy,cmd)) {
+            const won=emperor.id===mat.id,after=EUSiege.provinces(state);
+            const ceded=allRows.some(old=>EUGeography.province(old.name,state)?.hre&&!areaLeftHre(state,old.area)
+                &&after.some(now=>now.name===old.name&&EUSiege.lawfulRealm(state,now)!==EUSiege.lawfulRealm(state,old)&&!realmHreMember(state,EUSiege.lawfulRealm(state,now))));
+            moveAuthority(state,won?(ceded?0:1):-1);
+        }
+        if(emperor?.emperorDefence&&!hasExternalAggressor(state,emperor))emperor.emperorDefence=false;
         returnAlliedAtPeace(state);
-        if (state.contentEvent?.source === 'peaceOffer') {
+        if (state.contentEvent) {
             state.contentEvent.peace = detail;
             scriptQueue(state, steps, { who: mat.id, scope: 'root' });
             return { ok: true };
@@ -8437,6 +8322,7 @@ function unitsIn(state, seat, where, sea = !!EUGeography.sea(where) || isPortKey
  * @returns {number}
  */
 function sideUnits(state, battle, seat) {
+    if (battle.sides) { const side=battle.sides.find(x=>x.commander===seat); return side ? side.factions.reduce((n,f)=>n+factionUnits(state,battle,f),0) : 0; }
     if (seat >= 0) return unitsIn(state, seat, battle.where, !!battle.sea || !!EUGeography.sea(battle.where) || isPortKey(battle.where));
     return Math.max(0, (battle.nprUnits || 0) - (battle.nprHits || 0));
 }
@@ -8447,6 +8333,9 @@ function sideUnits(state, battle, seat) {
  * The Turn that began the Battle is spent, so it moves on.
  */
 function finishBattle(state, battle, atk, def, opts = {}) {
+    if(battle.rebel&&battle.sides)setRebelCount(state,battle.where,sideUnits(state,battle,battle.defender));
+    for(const [seat,count] of Object.entries(battle.imperial||{})){const m=state.mats[seat];if(m?.emperorDefence)m.imperialManpower=Math.min(8,(m.imperialManpower||0)+count);}
+    battle.imperial={};
     battle.open = false;
     const atkLeft = sideUnits(state, battle, battle.attacker);
     const defLeft = opts.retreated ? 0 : sideUnits(state, battle, battle.defender);
@@ -8497,59 +8386,22 @@ function finishBattle(state, battle, atk, def, opts = {}) {
  *   {from, to, type, count}  — only some of its units
  */
 EURules.add('move', {
-    hint: 'переместить войско в соседнюю область: 1 военная власть (стоит хода)',
-    fields: { from: 'string', to: 'string', type: 'string?', count: 'int?' },
+    hint: 'сухопутная активация: до двух областей, Military Access и морские мосты',
+    fields: { from: 'string', to: 'string', via: 'string?', type: 'string?', count: 'int?', access: 'string?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
-        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
-        const mat = gate.mat;
-        const from = cmd.from;
-        const to = cmd.to;
-        if (!from || !to) return { ok: false, reason: 'укажите, откуда и куда' };
-        if (from === to) return { ok: false, reason: 'войско уже там' };
-        if (EURules.isOffLimits(state, to)) return { ok: false, reason: 'область вне игры по сценарию' };
-        const army = armyAt(mat, from);
-        if (!army || army.onMap === false) return { ok: false, reason: 'в этой области нет вашего войска' };
-        if (battleAt(state, from)) return { ok: false, reason: 'сначала закончите бой в этой области' };
-        // Land Units may cross the Sea on a Naval Bridge of Friendly Ships (§9b).
-        const bridge = areAdjacent(state, from, to) ? null : navalBridge(state, ctx.seat, mat, from, to);
-        if (!areAdjacent(state, from, to) && !bridge) return { ok: false, reason: 'области не соседние' };
-        if (battleAt(state, to)) return { ok: false, reason: 'в этой области уже идёт бой' };
-        const cost = EURulesData.ARMY.RECRUIT_MP;
-        if (mat.monarch.mil < cost) return { ok: false, reason: `нужна ${cost} военная власть` };
-        if (bridge) {
-            const slotNow = cmd.type ? army.units.find(u => u.type === cmd.type) : null;
-            const load = cmd.type
-                ? Math.min(Math.max(1, (cmd.count | 0) || 1), slotNow ? slotNow.count : 0)
-                : countUnits(army.units);
-            if (load > bridge.capacity) {
-                return { ok: false, reason: `мост через море несёт ${bridge.capacity} отрядов, а не ${load}` };
-            }
-        }
-
-        let moved;
-        if (cmd.type) {
-            const slot = army.units.find(u => u.type === cmd.type);
-            if (!slot) return { ok: false, reason: 'такого отряда там нет' };
-            const count = Math.max(1, Math.min(cmd.count | 0 || 1, slot.count));
-            takeUnits(mat, from, slot.type, count, slot.mercenary, slot.allied);
-            addUnits(mat, to, slot.type, count, slot.mercenary, slot.allied);
-            moved = count;
-        } else {
-            moved = moveArmy(mat, from, to);
-        }
-        mat.monarch.mil -= cost;
-        mat.hasTakenTurn = true;
-
-        const battle = startBattle(state, to, ctx.seat, from);
-        if (battle) {
-            return { ok: true, battle, log: { kind: 'move', data: {
-                seat: ctx.seat, from, to, units: moved, mp: cost, battle: true, strength: battle.strength } } };
-        }
-        const turned = advanceTurn(state, ctx.seat);
-        return { ok: true, log: { kind: 'move', data: {
-            seat: ctx.seat, from, to, units: moved, mp: cost, battle: false, next: turned.data.seat } } };
+        if (!isActive(state, ctx.seat) || gate.mat.hasPassed) return { ok: false, reason: 'сейчас не ваш ход' };
+        if (battleAt(state)) return {ok:false,reason:'сначала закончите открытые бои'};
+        const plan = landMovePlan(state, ctx.seat, cmd); if (!plan.ok) return plan;
+        if (!plan.needsDecision) return executeLandMove(state, ctx.seat, cmd, plan);
+        const parent = state.contentEvent, granted = parent?.executing;
+        const task = { who: gate.mat.id, scope: 'root', step: { op: 'landMove', request: cmd,
+            granted: granted ? { spec: granted.spec, credit: granted.spec.normalCost ? 0 : EURulesData.ARMY.RECRUIT_MP } : null } };
+        if (parent) { scriptQueue(state, [task.step], task); return { ok: true }; }
+        state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'movement', id: 'MOVE:' + (state.seq + 1),
+            title: 'Military Access · перемещение', actor: ctx.seat, tasks: [task], qseq: 0, question: null, memory: { root: {} }, steps: [] };
+        return scriptRun(state);
     },
 });
 
@@ -8563,19 +8415,24 @@ function startBattle(state, where, attackerSeat, from) {
     const rivals = Object.keys(state.mats).map(Number)
         .filter(s => s !== attackerSeat && unitsIn(state, s, where) > 0 && warBetween(state, state.mats[attackerSeat]?.id, state.mats[s]?.id))
         .sort((a, b) => unitsIn(state, b, where) - unitsIn(state, a, where));
-    if (!rivals.length) return null;
+    const sea=!!EUGeography.sea(where),rebels=sea?0:rebelCount(state,where);
+    const nprs=EUNpr.enemiesOf(state,state.mats[attackerSeat].id).filter(id=>sea
+        ?nprSeaDefences(state,where,attackerSeat).some(r=>r.npr===id):EUNpr.areaNames(state,id).includes(where)&&nprDefence(state,id,where).units>0);
+    if (!rivals.length && !rebels && !nprs.length) return null;
     // §9c: Ships in Trade Protection slots must vacate them to fight a Naval Battle.
     if (state.protection) delete state.protection[where];
-    const defenderSeat = rivals[0];
+    const defenderSeat = rivals[0] ?? -1;
     const battle = {
         id: 'battle-' + ((state.battleSeq || 0) + 1),
         where, open: true, round: 1, sea: !!EUGeography.sea(where) || isPortKey(where),
         attacker: attackerSeat, defender: defenderSeat, from: from || null,
+        ...(rebels&&!rivals.length?{rebel:true,nprUnits:rebels,nprHits:0}:nprs.length?{npr:nprs[0]}:{}),
         strength: { [attackerSeat]: unitsIn(state, attackerSeat, where), [defenderSeat]: unitsIn(state, defenderSeat, where) },
         dice: null, wounds: {}, retreated: [],
     };
     state.battleSeq = (state.battleSeq || 0) + 1;
     state.battles = (state.battles || []).concat([battle]);
+    initializeBattleSides(state,battle);
     state.pending = { kind: 'battle', seat: attackerSeat, where };
     return battle;
 }
@@ -8612,7 +8469,7 @@ function fightBotNaval(state, battle) {
         def.rolls = Array.from({ length: paper }, () => rollDie(state, 'artillery'));
         def.total = def.rolls.filter(r => r === 'artillery').length; def.hits.artillery = def.total;
         if (def.total >= B.NAVAL_NPR_THRESHOLD + ports) atkLoss = takeUnits(a, battle.where, B.NAVAL_SHIP, 1, false);
-        else { defLoss = paper; battle.nprHits = battle.nprUnits; }
+        else { defLoss = paper; battle.nprHits = battle.nprUnits;for(const f of battle.sides?.[1]?.factions||[])if(f.seat<0)f.count=0; }
     } else {
         if (a.bot) atk = botNavalRoll(state, battle, battle.attacker, d);
         if (d.bot) def = botNavalRoll(state, battle, battle.defender, a);
@@ -8648,81 +8505,16 @@ function fightBotNaval(state, battle) {
  * The client may not mint Battle Dice by including a number in this command.
  */
 EURules.add('fight', {
-    hint: 'бросить кубики боя: попадания за обе стороны',
-    fields: { where: 'string?', dice: 'int?', dieKind: 'string?' },
-    apply(state, cmd, ctx) {
-        const gate = myMat(state, ctx.seat);
-        if (!gate.mat) return { ok: false, reason: gate.error };
-        const battle = battleAt(state, cmd.where || null);
-        if (!battle) return { ok: false, reason: 'боя здесь нет' };
-        if (battle.attacker !== ctx.seat) return { ok: false, reason: 'кубики бросает нападающий' };
-        if (cmd.dice || cmd.dieKind) return { ok: false, reason: 'число и вид дополнительных кубов определяет сыгранная карта или полководец' };
-        // An NPR's force is Infantry on the Battle itself (§13.4): it is read from
-        // the Battle, every other side from its mat.
-        const nprSide = battle.defender < 0;
-        const atkArmy = armyAt(state.mats[battle.attacker], battle.where);
-        const paper = nprSide ? sideUnits(state, battle, -1) : 0;
-        // A sea Battle (§13.4 "NPRs defending Sea Zones") is fought by Light Ships,
-        // which hit on the Artillery result exactly as any other Ship does (§9.9);
-        // a land Battle keeps the NPR's Infantry.
-        const nprUnit = battle.sea ? 'lightShip' : 'infantry';
-        const defArmy = nprSide
-            ? (paper ? { where: battle.where, units: [{ type: nprUnit, count: paper, mercenary: false }] } : null)
-            : armyAt(state.mats[battle.defender], battle.where);
-        if (!atkArmy || !defArmy) return finishBattle(state, battle, null, null);
-        if (battle.sea && (state.mats[battle.attacker]?.bot || state.mats[battle.defender]?.bot)) return fightBotNaval(state, battle);
-        if (nprSide && !battle.sea && state.mats[battle.attacker]?.bot) {
-            const before = landUnitsIn(state.mats[battle.attacker], battle.where);
-            const rolls = Array.from({ length: paper }, () => rollDie(state, 'infantry'));
-            const hits = rolls.filter(r => r === 'infantry' || r === 'infantry-double').length;
-            const loss = applyCasualties(state, state.mats[battle.attacker], battle.where, hits);
-            const left = landUnitsIn(state.mats[battle.attacker], battle.where);
-            const removed = battle.rebel && !left ? Math.min(paper, Math.floor(before / EURulesData.BOT.LAND_BATTLE_HALF)) : paper;
-            battle.nprHits = (battle.nprHits || 0) + removed;
-            if (battle.rebel) {
-                let remaining = removed;
-                for (const owner of Object.values(state.mats)) for (const row of owner.rebelUnits || []) if (row.where === battle.where) {
-                    const n = Math.min(remaining, row.count); row.count -= n; remaining -= n;
-                }
-                for (const owner of Object.values(state.mats)) owner.rebelUnits = (owner.rebelUnits || []).filter(r => r.count > 0);
-            }
-            battle.dice = { defender: { rolls, total: hits }, atkHits: removed, defHits: hits, sea: false };
-            const result = finishBattle(state, battle, null, null); result.log.data.atkLoss = loss.removed; result.log.data.defLoss = removed;
-            return { ...result, dice: battle.dice };
-        }
-
-        const sea = battle.sea
-            ? true
-            : atkArmy.units.every(u => EURulesData.ARMY.SEA.includes(u.type));
-        // §09a: a General with Battle Dice on its banner adds them, one Leader per
-        // side. A Battle Action's own dice come on top, capped by the printed limit.
-        const atkExtra = extraDieKinds(battle.eventDice || 0, null, battleLeaderMat(state.mats[battle.attacker], battle), sea).concat(battle.eventDiceKinds || [], battle.displayDice?.[battle.attacker] || []);
-        // An NPR's Leader comes from the Military deck (§13.4), not from a mat.
-        const defMat = nprSide ? (battle.nprLeader ? { general: battle.nprLeader } : null) : state.mats[battle.defender];
-        const defExtra = extraDieKinds(0, null, battleLeaderMat(defMat, battle), sea).concat(battle.displayDice?.[battle.defender] || []);
-        const botDice = mat => !sea && mat?.bot ? EURulesData.BOT.LAND_BATTLE_DICE[(mat.ideas || []).some(id => ideaFace(id)?.deck === 'mil') ? 'ideas' : 'none'] : undefined;
-        const attackerMat = state.mats[battle.attacker];
-        const hasIdea = (mat, title) => (mat?.ideas || []).some(id => ideaFace(id)?.title === title);
-        const lineInfantry = hasIdea(attackerMat, 'Line Infantry') || hasIdea(defMat, 'Line Infantry');
-        const doubleInfantry = mat => !sea && (hasIdea(mat, 'Line Infantry') || !lineInfantry && hasIdea(mat, 'Tercios/Janissaries'));
-        const atk = rollSide(state, atkArmy.units, atkExtra, sea, botDice(attackerMat), doubleInfantry(attackerMat));
-        const def = rollSide(state, defArmy.units, defExtra, sea, botDice(defMat), doubleInfantry(defMat));
-        const atkHits = atk.total + (sea ? navalHits(atkArmy.units) : 0);
-        const defHits = def.total + (sea ? navalHits(defArmy.units) : 0);
-        battle.dice = { attacker: atk, defender: def, atkHits, defHits, sea };
-        battle.round += 1;
-        battle.resolution = { stage: 'casualties', sea, nprSide, paper, losses: {}, kind: 'normal' };
-        const tasks = [];
-        for (const [seat, hits] of [[battle.attacker, defHits], [battle.defender, atkHits]]) {
-            battle.resolution.losses[seat] = { removed: 0, exhausted: 0, sunk: 0, types: [] };
-            if (seat < 0) {
-                const gone = Math.min(hits, paper); battle.nprHits = (battle.nprHits || 0) + gone;
-                battle.resolution.losses[seat].removed = gone;
-            } else if (hits) tasks.push({ who: state.mats[seat].id,
-                step: { op: 'battleCasualties', battle: battle.id, hits, cursor: 0 } });
-        }
-        return battleProcedure(state, battle, tasks);
-
+    hint:'продолжить бой: подготовка, действия сторон, бросок, потери и отступления',
+    fields:{where:'string?',dice:'int?',dieKind:'string?'},
+    apply(state,cmd,ctx) {
+        const battle=battleAt(state,cmd.where||null);
+        if(!battle||battle.attacker!==ctx.seat)return {ok:false,reason:'бой продолжает нападающий'};
+        if(cmd.dice||cmd.dieKind)return {ok:false,reason:'вид и число кубов задаются картами и правилами, не клиентом'};
+        initializeBattleSides(state,battle);
+        if(battle.resolution)return {ok:false,reason:'сначала завершите потери и отступления'};
+        if(battle.readyRound!==battle.round)return beginBattleWindows(state,battle);
+        return rollUnifiedBattle(state,battle);
     },
 });
 
@@ -8756,6 +8548,7 @@ function battleProcedure(state, battle, tasks) {
 function battleCasualtyChoices(state, battle, seat, step) {
     const mat = state.mats[seat], sea = battle.resolution.sea;
     let slots = (armyAt(mat, battle.where)?.units || []).filter(u => u.count > 0 && (sea ? EURulesData.ARMY.SEA : EURulesData.ARMY.LAND).includes(u.type));
+    if (!sea && battle.imperial?.[seat]) slots=slots.concat({type:'infantry',count:battle.imperial[seat],allied:true,imperial:true});
     let cursor = step.cursor || 0, usedTypes = step.usedTypes || [];
     if (!sea) {
         const categories = ['mercenary', 'regular', 'allied'];
@@ -8772,15 +8565,16 @@ function battleCasualtyChoices(state, battle, seat, step) {
         const states = sea && u.type === 'heavyShip' && !step.dropShip ? [
             ...(u.count > (u.hurt || 0) ? ['healthy'] : []), ...(u.hurt > 0 ? ['damaged'] : []),
         ] : ['whole'];
-        return states.map(health => ({ id: JSON.stringify([u.type, !!u.mercenary, !!u.allied, health]),
+        return states.map(health => ({ id: JSON.stringify([u.type, !!u.mercenary, !!u.allied, health, ...(u.imperial ? [true] : [])]),
             label: u.type + (u.allied ? ' · союзный' : u.mercenary ? ' · наёмник' : '')
                 + (health === 'healthy' ? ' · целый' : health === 'damaged' ? ' · повреждённый' : ''),
-            type: u.type, mercenary: !!u.mercenary, allied: !!u.allied, health }));
+            type: u.type, mercenary: !!u.mercenary, allied: !!u.allied, imperial: !!u.imperial, health }));
     });
     return { choices, cursor, usedTypes };
 }
 function scriptBattleEffect(state, task) {
     const s = task.step;
+    if (s.op === 'battleAllocate') { allocateBattleHits(state,task); return true; }
     if (!['battleCasualties', 'battleCapture'].includes(s.op)) return false;
     const battle = state.battles.find(b => b.id === s.battle), seat = seatOfRealm(state, task.who), mat = state.mats[seat];
     if (!battle?.open || !battle.resolution || !mat) throw new Error('бой уже закончен');
@@ -8808,7 +8602,8 @@ function scriptBattleEffect(state, task) {
     if (!row) throw new Error('недопустимый тип потери или нарушен порядок категорий');
     const loss = battle.resolution.losses[seat];
     loss.removed++;
-    if (row.health === 'healthy') {
+    if (row.imperial) { battle.imperial[seat]--; }
+    else if (row.health === 'healthy') {
         const slot = armyAt(mat, battle.where).units.find(u => u.type === row.type);
         slot.hurt = (slot.hurt || 0) + 1;
     } else {
@@ -8828,9 +8623,13 @@ function scriptBattleEffect(state, task) {
 function continueBattleRound(state, battle) {
     const r = battle.resolution, dice = battle.dice, tasks = [];
     if (r.kind === 'retreat') {
-        if (armyAt(state.mats[r.seat], battle.where)) moveArmy(state.mats[r.seat], battle.where, r.to);
+        if (armyAt(state.mats[r.seat],battle.where)) {
+            if(r.sea)moveArmy(state.mats[r.seat],battle.where,r.to);else relocateLandArmy(state,state.mats[r.seat],battle.where,r.to);
+        }
         battle.retreated.push(r.seat); delete battle.resolution;
-        return finishBattle(state, battle, dice, dice);
+        if(state.contentEvent?.source==='battleRetreat')return scriptRun(state);
+        if(!sideUnits(state,battle,battle.attacker)||!sideUnits(state,battle,battle.defender))return finishBattle(state,battle,dice,dice);
+        return beginRetreatChoices(state,battle);
     }
     if (r.stage === 'casualties') {
         r.stage = 'aftermath';
@@ -8838,7 +8637,9 @@ function continueBattleRound(state, battle) {
             const mat = state.mats[seat], role = r.sea ? 'admiral' : 'general';
             const leader = seat < 0 ? battle.nprLeader : battleLeaderMat(mat, battle)?.[role];
             const tokens = Math.floor((enemy?.doubles || 0) / EURulesData.WAR.WOUNDS_PER_DOUBLE);
-            if (tokens && leader && r.losses[seat].removed > 0) {
+            const side=battle.sides?.find(s=>s.commander===seat);
+            const sideLoss=side?side.factions.reduce((n,f)=>n+(f.seat>=0?r.losses[f.seat]?.removed||0:r.paperLosses?.[f.id]||0),0):r.losses[seat]?.removed;
+            if (tokens && leader && sideLoss > 0) {
                 if (seat >= 0) {
                     const wounded = woundCharacter(state, mat, role, tokens); battle.wounds[seat] = wounded.health;
                     if (wounded.dead && wounded.role === 'ruler') tasks.push({ who: mat.id, step: { op: 'rulerReaction' } });
@@ -8857,11 +8658,15 @@ function continueBattleRound(state, battle) {
                     addUnits(human, battle.where, 'lightShip', EURulesData.BOT.NAVAL_CAPTURE_SHIPS, false); battle.captured = EURulesData.BOT.NAVAL_CAPTURE_SHIPS;
                 }
             }
-        } else if (r.sea && !r.nprSide) {
-            for (const [winner, loser, roll] of [[battle.attacker, battle.defender, dice.attacker], [battle.defender, battle.attacker, dice.defender]]) {
-                if (sideUnits(state, battle, winner) && !sideUnits(state, battle, loser)) {
-                    const left = Math.min(roll.doubles, r.losses[loser].types.length);
-                    if (left) tasks.push({ who: state.mats[loser].id, step: { op: 'battleCapture', battle: battle.id, winner, left } });
+        } else if (r.sea && battle.sides) {
+            for(const [side,opposite,roll] of [[battle.sides[0],battle.sides[1],dice.attacker],[battle.sides[1],battle.sides[0],dice.defender]]) {
+                if(sideUnits(state,battle,side.commander)>0 && !sideUnits(state,battle,opposite.commander)&&side.commander>=0) {
+                    let left=roll?.doubles||0;
+                    for(const f of opposite.factions)if(f.seat>=0&&left){const count=Math.min(left,r.losses[f.seat]?.types.length||0);left-=count;
+                        if(count)tasks.push({who:f.realm,step:{op:'battleCapture',battle:battle.id,winner:side.commander,left:count}});}
+                    for(const f of opposite.factions)if(f.seat<0&&left){const count=Math.min(left,r.paperLosses?.[f.id]||0);left-=count;
+                        const winner=state.mats[side.commander],room=Math.max(0,15-EURulesData.ARMY.SEA.reduce((n,t)=>n+fleetCount(winner,t),0));
+                        if(room&&count)addUnits(winner,battle.where,'lightShip',Math.min(room,count),false);}
                 }
             }
         }
@@ -8869,22 +8674,26 @@ function continueBattleRound(state, battle) {
     }
     const atkLoss = r.losses[battle.attacker]?.removed || 0, defLoss = r.losses[battle.defender]?.removed || 0;
     const details = { atkHits: dice.atkHits, defHits: dice.defHits, atkLoss, defLoss, ...(r.kind === 'botNaval' ? { botNaval: true } : {}) };
-    const retreat = r.nprSide && battle.npr && sideUnits(state, battle, -1) && sideUnits(state, battle, battle.attacker) ? nprRetreats(state, battle) : null;
-    delete battle.resolution;
-    if (retreat?.retreat || !sideUnits(state, battle, battle.attacker) || !sideUnits(state, battle, battle.defender)) {
-        const end = finishBattle(state, battle, dice.attacker, dice.defender, { retreated: !!retreat?.retreat });
-        Object.assign(end.log.data, details, retreat?.retreat ? { nprRetreat: retreat.why } : {});
-        return { ...end, dice };
+    if(battle.sides)for(const side of battle.sides)for(const f of side.factions) {
+        if(f.seat>=0||f.kind==='rebel'||!f.count)continue;
+        const other=battle.sides.find(x=>x!==side),cap=electionCapitalArea(state,f.realm),held=EUNpr.areaNames(state,f.realm);
+        const stay=battle.sea?[...EUColonies.seasOfArea(cap,state)].includes(battle.where):cap===battle.where||held.length===1&&held[0]===battle.where;
+        if(!stay&&sideUnits(state,battle,side.commander)<sideUnits(state,battle,other.commander))f.count=0;
     }
-    state.pending = { kind: 'battle', seat: battle.attacker, where: battle.where };
-    return { ok: true, dice, log: { kind: 'fight', data: { where: battle.where, round: battle.round - 1,
-        attacker: battle.attacker, atk: dice.atkHits, def: dice.defHits, ...details, next: null } } };
+    delete battle.resolution;
+    if(!sideUnits(state,battle,battle.attacker)||!sideUnits(state,battle,battle.defender)) {
+        const end=finishBattle(state,battle,dice.attacker,dice.defender);Object.assign(end.log.data,details);return {...end,dice};
+    }
+    EURules.log(state,{kind:'fight',data:{where:battle.where,round:battle.round-1,attacker:battle.attacker,atk:dice.atkHits,def:dice.defHits,...details}},battle.attacker);
+    return beginRetreatChoices(state,battle);
+
 }
 
-function retreatReason(state, battle, seat, to) {
+function retreatReason(state, battle, seat, to, allowPermission = false) {
     const mat = state.mats[seat], seaWhere = !!zoneOfKey(battle.where);
-    if (!mat || !battle.open || ![battle.attacker, battle.defender].includes(seat) || !armyAt(mat, battle.where)) return 'вы не в этом бою';
-    if (state.contentEvent && !state.contentEvent.waitingBattle) return 'сначала завершите решение боя';
+    if (!mat || !battle.open || !(battle.sides ? battle.sides.some(x=>x.factions.some(f=>f.seat===seat)) : [battle.attacker,battle.defender].includes(seat)) || !armyAt(mat,battle.where)) return 'вы не в этом бою';
+    if (battle.round < 2 || battle.window !== 'retreat' || battle.retreatSeat !== seat) return 'отступление — после броска, в окно вашей державы';
+    if (state.contentEvent && !state.contentEvent.waitingBattle && state.contentEvent.source !== 'battleRetreat') return 'сначала завершите решение боя';
         if (seaWhere) {
             // §9c step 6: Ships retreat only into an adjacent non-Hostile Sea Zone
             // or an adjacent Friendly Port.
@@ -8893,27 +8702,31 @@ function retreatReason(state, battle, seat, to) {
                 ? friendlyPort(state, mat, port) && spaceNeighbours(state, battle.where).includes(to)
                 : !!to && spaceNeighbours(state, battle.where).includes(to) && !hostileZone(state, seat, to);
             if (!ok) return 'отступить можно в соседнее не враждебное море или в свой порт';
+            if(port && shipCount(mat,to,null)+Math.max(0,unitsIn(state,seat,battle.where,true)-1)>portRoom(mat,port))return 'недостаточно места в порту';
         }
         if (!seaWhere) {
             if (!to || to === battle.where || EURules.isOffLimits(state, to)) return 'нужна допустимая область отступления';
-            if (seat === battle.attacker && battle.from) {
-                if (to !== battle.from) return 'двигавшиеся войска отступают в область, из которой атаковали';
+            const origin=battle.origins?.[seat]||(seat===battle.attacker?battle.from:null);
+            if (origin) {
+                if (to !== origin) return 'двигавшиеся войска отступают в область, из которой атаковали';
             } else if (!areAdjacent(state, battle.where, to) && !navalBridge(state, seat, mat, battle.where, to)) {
                 return 'отступать можно только в соседнюю область или через морской мост';
             }
+            const access=retreatAccess(state,mat,to,allowPermission);if(!access.ok)return access.reason;
+            if(!areAdjacent(state,battle.where,to)){const bridge=navalBridge(state,seat,mat,battle.where,to);if(!bridge||bridge.capacity<Math.max(0,unitsIn(state,seat,battle.where,false)-1))return 'не хватает транспортной вместимости морского моста';}
             if (battleAt(state, to) || Object.entries(state.mats).some(([key, other]) => +key !== seat && warBetween(state, mat.id, other.id) && unitsIn(state, +key, to, false) > 0)
                 || EUNpr.enemiesOf(state, mat.id).some(id => EUNpr.areaNames(state, id).includes(to) && nprDefence(state, id, to).units > 0)
-                || Object.values(state.mats).some(other => EURebels.rebelUnits(other, to) > 0)) {
+                || rebelCount(state,to)>0) {
                 return 'в области отступления начался бы новый бой';
             }
         }
     return null;
 }
-EURules.retreatOptions = (state, battle, seat) => {
+EURules.retreatOptions = (state, battle, seat, allowPermission = false) => {
     const places = zoneOfKey(battle.where) ? spaceNeighbours(state, battle.where)
-        : battle.attacker === seat && battle.from ? [battle.from]
+        : battle.origins?.[seat] ? [battle.origins[seat]] : battle.attacker === seat && battle.from ? [battle.from]
             : EUGeography.snapshot(state).areas.map(a => a.name);
-    return places.filter(to => !retreatReason(state, battle, seat, to));
+    return places.filter(to => !retreatReason(state, battle, seat, to, allowPermission));
 };
 
 /**
@@ -8922,21 +8735,24 @@ EURules.retreatOptions = (state, battle, seat) => {
  */
 EURules.add('retreat', {
     hint: 'отступить из боя: потерять ещё один отряд и уйти в соседнюю область',
-    fields: { where: 'string', to: 'string?' },
+    fields: { where: 'string', to: 'string?', access: 'string?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
         const battle = battleAt(state, cmd.where || null);
         if (!battle) return { ok: false, reason: 'боя здесь нет' };
-        if (battle.attacker !== ctx.seat && battle.defender !== ctx.seat) {
+        if (!(battle.sides ? battle.sides.some(x=>x.factions.some(f=>f.seat===ctx.seat)) : [battle.attacker,battle.defender].includes(ctx.seat))) {
             return { ok: false, reason: 'вы не в этом бою' };
         }
         const mat = gate.mat;
         if (!armyAt(mat, battle.where)) return { ok: false, reason: 'ваших войск в этой области нет' };
         const seaWhere = !!zoneOfKey(battle.where);
-        const to = cmd.to || battle.from;
+        const to = cmd.to || (battle.origins?.[ctx.seat] || (battle.attacker === ctx.seat ? battle.from : null));
         const reason = retreatReason(state, battle, ctx.seat, to);
         if (reason) return { ok: false, reason };
+        if(!seaWhere){const access=retreatAccess(state,mat,to);if(access.cost){const payment=cmd.access||(access.influence?'influence':'ducats');
+            if(payment==='influence'&&access.influence)removeInfluence(state,mat,1,new Set([to]));
+            else if(payment==='ducats'&&mat.ducats>=3)mat.ducats-=3;else return {ok:false,reason:'неверная оплата Military Access'};}}
         battle.resolution = { kind: 'retreat', sea: seaWhere, seat: ctx.seat, to,
             losses: { [ctx.seat]: { removed: 0, exhausted: 0, sunk: 0, types: [] } } };
         return battleProcedure(state, battle, [{ who: mat.id, step: { op: 'battleCasualties', battle: battle.id,
@@ -9290,7 +9106,7 @@ EURules.portsOf = function portsOf(state, mat) {
 function hostileZone(state, seat, zone) {
     for (const [key, mat] of Object.entries(state.mats || {})) {
         if (!mat || Number(key) === seat) continue;
-        if (shipCount(mat, zone, null) > 0) return true;
+        if (warBetween(state,state.mats[seat]?.id,mat.id) && shipCount(mat, zone, null) > 0) return true;
     }
     return nprHostileZone(state, seat, zone);
 }
@@ -9299,10 +9115,7 @@ function hostileZone(state, seat, zone) {
 function nprHostileZone(state, seat, zone) {
     const me = state.mats[seat];
     if (!me) return false;
-    return portsFacing(state, zone).some(port => {
-        const holder = EUNpr.holderOf(port.province);
-        return !!holder && EUNpr.isNpr(state, holder) && !!warBetween(state, me.id, holder);
-    });
+    return EUNpr.enemiesOf(state,me.id).some(id=>EUNpr.ncSources(state,id,zone).length>0);
 }
 
 /** The spaces next to a space: a Port's Sea Zones, or a Sea Zone's neighbours and Ports. */
@@ -9348,28 +9161,29 @@ function navalRoute(state, seat, mat, from, to) {
  * Each Ship in the chain carries BRIDGE_PER_SHIP Land Units. Returns the chain
  * and its capacity (the weakest Zone decides), or null when no chain joins them.
  */
-function navalBridge(state, seat, mat, fromArea, toArea) {
-    const usable = zone => shipCount(mat, zone, null) > 0 && !hostileZone(state, seat, zone);
-    const ports = area => portList(state).filter(p => p.area === area);
+function navalBridge(state, seat, mat, fromArea, toArea, context=null) {
+    const hostile=(context?.status||peaceAreaStatus(state,mat)).hostile.has(toArea);
+    const enemies=[...new Set([...(context?.rows||EUSiege.provinces(state)).filter(p=>p.area===toArea).map(p=>p.occupiedBy?.realm||EUSiege.lawfulRealm(state,p)),
+        ...Object.values(state.mats).filter(m=>unitsIn(state,seatOfRealm(state,m.id),toArea,false)>0).map(m=>m.id)])].filter(id=>warBetween(state,mat.id,id));
+    const capacity=zone=>Object.values(state.mats).filter(m=>m===mat||hasToken(mat,'alliances',m.id)
+        &&(!hostile||enemies.some(id=>warBetween(state,m.id,id)))).reduce((n,m)=>n+shipCount(m,zone,null),0);
+    const usable = zone => capacity(zone)>0 && !(context?.blockedSeas ? context.blockedSeas.has(zone) : hostileZone(state,seat,zone));
+    const ports = area => (context?.ports||portList(state)).filter(p => p.area === area);
     const ends = new Set(ports(toArea).flatMap(p => p.seas || []));
     const starts = [];
     for (const p of ports(fromArea)) {
         for (const z of p.seas || []) if (usable(z) && !starts.some(s => s[0] === z)) starts.push([z]);
     }
-    const seen = new Set();
-    let frontier = starts;
-    while (frontier.length) {
-        const path = frontier.shift();
-        const last = path[path.length - 1];
-        if (ends.has(last)) {
-            const weakest = Math.min(...path.map(z => shipCount(mat, z, null)));
-            return { zones: path, capacity: weakest * EURulesData.NAVAL.BRIDGE_PER_SHIP };
-        }
-        if (seen.has(last)) continue;
-        seen.add(last);
-        for (const n of EUGeography.seaNeighbours(last)) {
-            if (!seen.has(n) && !path.includes(n) && usable(n)) frontier.push(path.concat([n]));
-        }
+    const best = new Map();
+    let frontier=starts.map(path=>({path,ships:capacity(path[0])}));
+    while(frontier.length){
+        frontier.sort((a,b)=>b.ships-a.ships||a.path.length-b.path.length);
+        const {path,ships}=frontier.shift(),last=path.at(-1);
+        if((best.get(last)||0)>=ships)continue;
+        best.set(last,ships);
+        if(ends.has(last))return {zones:path,capacity:ships*EURulesData.NAVAL.BRIDGE_PER_SHIP};
+        for(const next of EUGeography.seaNeighbours(last))if(!path.includes(next)&&usable(next))
+            frontier.push({path:path.concat(next),ships:Math.min(ships,capacity(next))});
     }
     return null;
 }
@@ -10121,7 +9935,7 @@ function dropImperialInfluence(state, area) {
         if (!mat || !Array.isArray(mat.influence)) continue;
         const keep = [];
         for (const cube of mat.influence) {
-            if (cube && String(cube.area || '').toLowerCase() === key) {
+            if (cube?.imperial && String(cube.area || '').toLowerCase() === key) {
                 removed += Number(cube.value) || 0;
             } else {
                 keep.push(cube);
@@ -10285,9 +10099,7 @@ function scriptImperialElection(state, task) {
         winner.emperor = true; winner.imperialAuthority = e.authority;
         state.nprEmpire = null;
         if (current.emperorDefence) {
-            // DEBT-HRE-001: there is not yet a separate Imperial Manpower pool;
-            // clearing an invented counter would not remove the existing units.
-            current.emperorDefence = false;
+            clearImperialManpower(state, current);
             const inHre = id => {
                 const known = realmHreMember(state, id), area = electionCapitalArea(state, id);
                 return known ?? (!!area && EUGeography.area(area, state)?.hre !== 'outside' && !areaLeftHre(state, area));
@@ -10322,8 +10134,8 @@ function nprEmperorRoll(state, roll) {
     let delta = 0;
     if (roll === 1) delta = -1;
     else if (roll === 6) delta = 1;
-    else if (roll <= before - 2) delta = 1;
-    else if (roll >= before + 2) delta = -1;
+    else if (roll <= before - 2) delta = -1;
+    else if (roll >= before + 2) delta = 1;
     const moved = delta ? moveAuthority(state, delta) : null;
     return { roll, before, after: moved ? moved.after : before,
         said: delta > 0 ? 'власть растёт' : (delta < 0 ? 'власть падает' : 'власть не меняется') };
@@ -11057,7 +10869,7 @@ function finalReason(state) {
 function runCleanup(state) {
     navalCleanup(state);
     returnAlliedAtPeace(state);
-    const alliedRecalled = {};
+    const alliedRecalled = state.turn.cleanupAllied || {}; delete state.turn.cleanupAllied;
     for (const [seat, mat] of Object.entries(state.mats || {})) if (mat) {
         const count = recallAlliedAtCleanup(mat); if (count) alliedRecalled[seat] = count;
     }
@@ -11081,6 +10893,10 @@ function runCleanup(state) {
     // has grown out of the Alliance, and its token comes off. A DNPR is any Realm
     // that no seat plays, so the test is "not at this table" plus the printed tax.
     const droppedAlliances = [], botAlliancesEnded = [];
+    const emperor = emperorMat(state);
+    if (emperor && !hasExternalAggressor(state, emperor)) clearImperialManpower(state, emperor);
+    if (emperor?.npr) nprEmperorRoll(state, EUState.pick(state,6)+1);
+    checkHreReligion(state);
     // Solo p.3/4: the EVENT-only Bot-to-PR Alliance expires in Phase 5,
     // without Cut Ties penalties, War changes or an Allied Unit loss. All
     // actual PR pairs are checked once, including two Bots and legacy saves.
@@ -11098,8 +10914,8 @@ function runCleanup(state) {
         const keep = [];
         for (const ally of (mat.alliances || [])) {
             const realm = EUPlayers.realmById(ally);
-            const dnpr = !seatedRealms.has(ally);
-            const tax = realm ? Number(realm.tax1444) : null;
+            const dnpr = !seatedRealms.has(ally) && Object.values(state.dnpr || {}).includes(ally);
+            const tax = realm ? EUNpr.baseTax(state, ally) : null;
             if (dnpr && Number.isFinite(tax) && tax >= EURulesData.CLEANUP.DNPR_TAX_DROP) {
                 droppedAlliances.push({ realm: mat.id, ally, tax });
                 scriptEndAlliance(state, mat, ally);
@@ -11124,6 +10940,7 @@ function runCleanup(state) {
         if (!mat) continue;
         const gain = EUColonies.colonistGain(state, mat);
         mat.colonists = (mat.colonists || 0) + gain;
+        mat.focusChanged = false;
         if (gain) colonistsAdded[mat.id] = gain;
     }
     const report = {
@@ -11206,6 +11023,7 @@ function beginActionPhase(state) {
     }
     state.turn.final = false;
     state.turn.seat = state.turn.first;
+    snapshotTurnRules(state);
     state.pending = { kind: 'turn', seat: state.turn.seat };
 }
 
@@ -11218,6 +11036,10 @@ function beginActionPhase(state) {
  */
 function advanceTurn(state, fromSeat) {
     if (state.contentEvent?.waitingBattle) return { kind: 'eventBattle', data: { seat: fromSeat } };
+    if (!state.contentEvent && state.procedureQueue?.length) {
+        state.procedureQueue.push({who:state.mats[fromSeat].id,scope:'root',step:{op:'finishRuleTurn',seat:fromSeat}});
+        return {kind:'ruleProcedure',data:{seat:fromSeat}};
+    }
     const eventAction = state.contentEvent?.executing;
     if (eventAction) { eventAction.advanced = true; return { kind: 'eventAction', data: { seat: fromSeat } }; }
     if (!state.contentEvent && state.alliedReturnQueue?.length) {
@@ -11227,6 +11049,9 @@ function advanceTurn(state, fromSeat) {
     const done = state.mats[fromSeat];
     if (done && done.extraTurns > 0) done.extraTurns -= 1;
     delete state.turn.diplo; delete state.turn.naval; delete state.turn.charts; delete state.turn.recruitMC;
+    delete state.turn.influenceActions; delete state.turn.influencePlaced; delete state.turn.recruitNC; delete state.turn.nprCapacity;
+    if(done)done.lastTurn = state.seq;
+    snapshotTurnRules(state);
     if (done) { done.exploreRoll = null; done.ideaRoll = null; done.tookWinPower = false; }
     if (allPassed(state)) {
         beginPeacePhase(state);
@@ -12913,7 +12738,7 @@ function subjugation(state, mat, id, mode = 'vassalize') {
     const areas = [...new Set(provinces.map(p => p.area))];
     const opponents = Object.values(state.mats).filter(m => m !== mat).reduce((n, m) => n + areas.reduce((v, a) => v + effectiveInfluence(state, m, a), 0), 0);
     const discount = subjugationDiscount(state, mat, areas), price = Math.max(0, tax + opponents - discount);
-    if (areas.reduce((n, a) => n + influenceIn(mat, a), 0) < price) return { error: `нужно ${price} влияния в областях цели` };
+    if (areas.reduce((n, a) => n + regularInfluence(mat, a), 0) < price) return { error: `нужно ${price} влияния в областях цели` };
     return { provinces, dependents, price, tax, discount, opponents, areas, mine };
 }
 EURules.add('subjugate', {
@@ -12934,11 +12759,12 @@ EURules.add('subjugate', {
             if (selected != null) {
                 if (!Array.isArray(selected) || selected.length !== price || selected.some(a => !areas.includes(a))) return false;
                 const counts = Object.fromEntries(areas.map(a => [a, selected.filter(p => p === a).length]));
-                if (areas.some(a => counts[a] > influenceIn(mat, a))) return false;
-                for (const area of areas) if (counts[area]) applyTokenStep(state, mat, { field: 'influence', area, amount: -counts[area] });
+                if (areas.some(a => counts[a] > regularInfluence(mat, a))) return false;
+                for (const area of areas) if (counts[area]) removeRegularInfluence(mat, area, counts[area]);
                 return true;
             }
-            return removeInfluence(state, mat, price, new Set(areas)).removed === price;
+            if(areas.reduce((n,a)=>n+regularInfluence(mat,a),0)<price)return false;
+            for(const a of areas){const n=Math.min(price,regularInfluence(mat,a));removeRegularInfluence(mat,a,n);price-=n;}return true;
         };
         if (!pay(plan.price, plan.areas, targets.pay)) return { ok: false, reason: 'не хватает выбранного влияния' };
         const inherited = [], released = [];
@@ -13905,14 +13731,15 @@ function applyTokenStep(state, mat, step) {
                 printed: step.printed, clamped: false, refused: 'на карте нет области «' + step.area + '»' };
         }
         if (step.field === 'influence') {
-            const before = influenceIn(mat, area);
-            const after = Math.max(0, Math.min(EURulesData.DIPLO.INFLUENCE_MAX, before + step.amount));
-            // Store actual cubes, not signed journal deltas: every spender and
-            // selector reads these rows as pieces on the map (§11.1).
-            mat.influence = (mat.influence || []).filter(i => (EUGeography.areaName(i.area, state) || String(i.area).toUpperCase()) !== area);
-            if (after > 0) mat.influence.push({ area, value: after });
-            return { field: 'influence', who: mat.id, area, amount: step.amount, before, after,
-                printed: step.printed, clamped: after !== before + step.amount };
+            const before = influenceIn(mat, area), amount=Number(step.amount)||0;
+            if (amount<0) removeInfluence(state,mat,-amount,new Set([area]));
+            else if (amount>0) {
+                const gain=Math.min(amount,Math.max(0,EURulesData.DIPLO.INFLUENCE_MAX-before));
+                const token=(mat.influence||[]).find(i=>!i.imperial&&(EUGeography.areaName(i.area,state)||String(i.area).toUpperCase())===area);
+                if(token)token.value+=gain;else if(gain)(mat.influence||=[]).push({area,value:gain});
+            }
+            const after=influenceIn(mat,area);
+            return {field:'influence',who:mat.id,area,amount,before,after,printed:step.printed,clamped:after!==before+amount};
         }
         // "You can only have 1 Claim in each Area" (§16.3).
         mat.claims = mat.claims || [];
@@ -15121,6 +14948,7 @@ function scriptRun(state) {
     while (state.contentEvent?.version === EURulesData.EVENT.SCRIPT_VERSION) {
         if (++iterations > EURulesData.EVENT.SCRIPT_LIMIT) throw new Error('превышен предел шагов события');
         const p = state.contentEvent;
+        if (!p.question && !p.waitingBattle && state.procedureQueue?.length) p.tasks.unshift(...state.procedureQueue.splice(0));
         if (!p.question && !p.waitingBattle && state.hreElectionQueue?.length) p.tasks.unshift(...takeImperialElectionTasks(state));
         if (!p.question && !p.waitingBattle && state.alliedReturnQueue?.length) p.tasks.unshift(...state.alliedReturnQueue.splice(0));
         if (p.question) {
@@ -15182,6 +15010,13 @@ function scriptRun(state) {
             scriptTargetQuestion(state, task, rows, count, { repeated, optional: !!s.upTo, minimum: s.minimum || 0 }); continue;
         }
         if (s.op === 'botExploreChart') { scriptBotExplore(state, task); continue; }
+        if (scriptPeacePackage(state, task)) continue;
+        if (scriptMilitaryAccess(state, task)) continue;
+        if (scriptBoardPlanner(state, task)) continue;
+        if (scriptBattleWindow(state, task)) continue;
+        if (scriptHreProcedure(state, task)) continue;
+        if (scriptCtaResolution(state, task)) continue;
+        if (scriptPhaseProcedure(state, task)) continue;
         if (scriptImperialElection(state, task)) continue;
         if (scriptTradeSettlement(state, task)) continue;
         if (scriptBattleEffect(state, task)) continue;
@@ -15256,6 +15091,22 @@ function diplomaticDealLog(offer) {
 }
 function scriptFinish(state) {
     const p = state.contentEvent, card = eventById(p.id);
+    if(['boardPlanner','peacePackage'].includes(p.source)){state.contentEvent=null;return {ok:true};}
+    if(p.source==='movement'){
+        state.contentEvent=null;
+        if(p.moved)advanceTurn(state,p.actor);
+        return {ok:true,log:{kind:'movementResolution',data:{seat:p.actor,moved:!!p.moved,steps:p.steps}}};
+    }
+    if (p.source === 'cleanup') { state.contentEvent = null; state.turn.cleanupReady = true; return EURules.INTENTS.nextPhase.apply(state,{},{}); }
+    if (p.source === 'procedure') { state.contentEvent = null; if(p.finishTurn!=null)advanceTurn(state,p.finishTurn); return { ok: true, log: { kind: 'ruleProcedure', data: { steps: p.steps } } }; }
+    if (p.source === 'phase3') {
+        state.contentEvent = null;
+        state.peace[p.phaseStep] = true;
+        const next = { A: 'B', B: 'C', C: 'D', E: 'F', F: 'G', G: 'H', H: 'I' }[p.phaseStep] || 'I';
+        state.turn.step = next;
+        if (next === 'D') ensurePeaceResolution(state);
+        return { ok: true, log: { kind: 'peaceStep', data: { step: p.phaseStep, next, done: p.steps } } };
+    }
     if (p.source === 'realmAction') {
         state.contentEvent = null;
         const d = p.realmAction, mat = state.mats[p.actor]; let next = null;
@@ -15289,13 +15140,25 @@ function scriptFinish(state) {
     if (p.source === 'peace') { state.contentEvent = null; return { ok: true, log: { kind: 'peace', data: { ...p.peace, steps: p.steps } } }; }
     if (p.source === 'peaceOffer') {
         state.contentEvent = null;
-        return { ok: true, log: { kind: p.offer.accepted ? 'peace' : 'peaceDeclined', data: p.offer.accepted ? { ...p.peace, steps: p.steps } : p.offer } };
+        return { ok: true, log: { kind: p.offer.accepted ? 'peace' : 'peaceDeclined', data: p.offer.accepted ? { ...p.peace, steps: p.steps } : {from:p.offer.from,enemy:p.offer.enemy,term:p.offer.term,negotiated:!!p.offer.negotiated} } };
     }
     if (p.source === 'alliedReturn') {
         state.contentEvent = null;
         return { ok: true, log: { kind: 'alliedReturn', data: { steps: p.steps } } };
     }
     if (['election', 'trade', 'ideaEffect'].includes(p.source)) { state.contentEvent = null; return { ok: true }; }
+    if (p.source === 'battleWindow') {
+        state.contentEvent=p.parent||null;
+        const battle=state.battles.find(b=>b.id===p.battle);
+        battle.prepared=true;battle.readyRound=battle.round;battle.window='roll';
+        return rollUnifiedBattle(state,battle);
+    }
+    if (p.source === 'battleRetreat') {
+        state.contentEvent=p.parent||null;
+        const b=state.battles.find(b=>b.id===p.battle);b.window=null;b.retreatSeat=null;
+        if(!sideUnits(state,b,b.attacker)||!sideUnits(state,b,b.defender))return finishBattle(state,b,b.dice,b.dice);
+        return {ok:true};
+    }
     if (p.source === 'battle') {
         state.contentEvent = p.parent || null;
         return continueBattleRound(state, state.battles.find(b => b.id === p.battle));
@@ -15341,6 +15204,12 @@ function scriptFinish(state) {
 }
 
 function scriptExecuteSelection(state, task, selected) {
+    if(task.step.op==='peaceCutPayment'){
+        const s=task.step,request=JSON.parse(JSON.stringify(s.request)),cut=request.extras.cutTies;
+        cut.payments={...(cut.payments||{}),[s.realm]:selected};
+        resumePeaceRequest(state,request,state.contentEvent.actor);return;
+    }
+    if (task.step.op === 'battleWindowChoice') { scriptBattleWindow(state,{...task,step:{...task.step,selected}}); return; }
     if (task.step.op === 'realmReligion') { scriptReligion(state, task, selected); return; }
     if (task.step.op === 'realmCutTies') { scriptCutTies(state, task, selected); return; }
     if (task.step.op === 'newAlliance') { selectNewAllianceCubes(state, task, selected); return; }
@@ -15480,13 +15349,31 @@ function queueDiplomaticCards(state, task, deal) {
     ] }], task, who);
 }
 function scriptSimpleEffect(state, task) {
+    if(task.step.op==='peaceLiberationBenefit') {
+        const rows=task.step.realms.filter(id=>peaceAllianceEligible(state,matOf(state,task.who),id));
+        if(!rows.length)return true;
+        scriptQuestion(state,task,'choice',[{id:'no',label:'Не заключать союз после освобождения',steps:[]},...rows.map(id=>({id,label:'Союз и 2 Influence · '+realmTitle(id),steps:[
+            {op:'relation',type:'alliance',selector:{kind:'realms',ids:[id]}},
+            {op:'influence',amount:2,selector:{kind:'areas',names:scriptAreas(state,id)}}]}))]);return true;
+    }
+    if (task.step.op === 'finishRuleTurn') { state.contentEvent.finishTurn=task.step.seat; return true; }
     if (task.step.op === 'realmReligion') { scriptReligion(state, task); return true; }
     if (task.step.op === 'realmCutTies') { scriptCutTies(state, task); return true; }
     if (task.step.op === 'acceptPeace') {
         const p = state.contentEvent, offer = p.offer, mat = matOf(state, offer.from), war = warBetween(state, offer.from, offer.enemy);
         if (!war || task.who !== offer.enemy) throw new Error('предложение мира устарело');
-        const result = resolvePeaceTerms(state, war, mat, offer.enemy, offer.term, {}, offer.botPlan);
+        let victor=mat,loser=offer.enemy;
+        if(offer.negotiated){victor=matOf(state,offer.victor);loser=offer.victor===offer.from?offer.enemy:offer.from;
+            const check=negotiatedPeaceCheck(state,war,victor.id,loser,offer.term);if(!check.ok)throw new Error(check.reason);
+            if(boardPeaceStamp(state,war)!==offer.stamp)throw new Error('положение провинций изменилось; требуется новое предложение');}
+        if(offer.negotiated){
+            const extra=negotiatedExtrasPlan(state,war,offer.from,victor.id,loser,offer.term,offer.plan||{},offer.extras,offer.noVictor);
+            if(!extra.ok)throw new Error(extra.reason);
+            if(JSON.stringify(extra.quote)!==JSON.stringify(offer.extrasQuote??null))throw new Error('дополнительные условия изменились; требуется новое предложение');
+        }
+        const result = resolvePeaceTerms(state, war, victor, loser, offer.term, {plan:offer.plan||{},negotiated:!!offer.negotiated,victor:offer.noVictor?'none':offer.victor}, offer.botPlan);
         if (!result.ok) throw new Error(result.reason);
+        if(offer.extrasQuote)commitNegotiatedExtras(state,offer.extrasQuote,task);
         p.offer.accepted = true;
         return true;
     }
@@ -15500,16 +15387,7 @@ function scriptSimpleEffect(state, task) {
         const quote = planned.quote;
         const { contract, request, accepted, ...savedQuote } = offer;
         if (JSON.stringify(quote) !== JSON.stringify(savedQuote)) throw new Error('условия провинций или цена изменились: требуется новое предложение');
-        const other = matOf(state, quote.target);
-        from.monarch.dip -= quote.dip;
-        for (const owner of [from, other]) { owner.monarch.adm -= quote.adm; owner.ducats += quote.ducats[owner.id]; owner.prestige = (owner.prestige || 0) + quote.prestige[owner.id]; }
-        // Relations first, before the agreed ownership changes. The entire
-        // command rolls back if any shared token lifecycle unexpectedly refuses.
-        for (const type of quote.types) {
-            const placed = applyTokenStep(state, from, { field: type, realm: other.id, amount: 1 });
-            if (placed.refused) throw new Error(placed.refused);
-        }
-        transferDiplomaticProvinces(state, quote.provinces);
+        commitDiplomaticDeal(state,quote);
         offer.accepted = true;
         p.steps.push({ op: 'diplomaticDeal', from: quote.from, target: quote.target, dip: quote.dip, adm: quote.adm, ducats: quote.ducats, prestige: quote.prestige,
             provinces: quote.provinces.map(({ stamp, ...row }) => row) });
@@ -15549,7 +15427,16 @@ function scriptSimpleEffect(state, task) {
         return true;
     }
     if (s.op === 'finishAlliedTurn') { advanceTurn(state, s.seat); return true; }
+    if(s.op==='retrieveInfluenceCube') {
+        if(regularInfluence(mat,s.area)<1)throw new Error('нет обычного кубика для возврата');
+        removeRegularInfluence(mat,s.area,1);scriptQueue(state,[{op:'placeInfluence',area:s.target}],task);return true;
+    }
     if (s.op === 'placeInfluence') {
+        if(mat&&!mat.bot&&supplyCubesUsed(mat)>=30){
+            const areas=[...new Set((mat.influence||[]).filter(i=>!i.imperial&&i.value>0).map(i=>String(i.area).toUpperCase()))].filter(a=>a!==s.area);
+            if(areas.length)scriptQuestion(state,task,'choice',areas.map(area=>({id:area,label:'Вернуть обычный кубик из '+area,steps:[{op:'retrieveInfluenceCube',area,target:s.area}]})));
+            return true;
+        }
         if (!mat || influenceIn(mat, s.area) >= EURulesData.DIPLO.INFLUENCE_MAX) return true;
         const total = matsAtTable(state).reduce((n, x) => n + influenceIn(x.mat, s.area), 0);
         if (total < EURulesData.DIPLO.INFLUENCE_MAX) applyTokenStep(state, mat, { field: 'influence', area: s.area, amount: 1 });
@@ -16356,7 +16243,7 @@ function scriptComplexEffect(state, task) {
         } return true;
     }
     if (s.op === 'defendHre') {
-        if (mat && EUBudget.imperialPowers(mat).defend && mat.imperialAuthority > 0) { moveAuthority(state, -1); mat.manpowerAvailable += n.manpower; mat.emperorDefence = true; } return true;
+        if (mat && EUBudget.imperialPowers(mat).defend && mat.imperialAuthority > 0) activateHreDefence(state, mat, null); return true;
     }
     if (s.op === 'covert') {
         const affected = scriptValues(state, task, s.area);
@@ -16642,11 +16529,13 @@ function scriptWarFlow(state, task) {
     }
     if (s.op === 'eventCtA') {
         const ally = matOf(state, s.ally), caller = matOf(state, s.from);
-        state.pendingWar = { war: war.id, of: s.from, attacker: war.attacker, defender: war.defender };
+        state.pendingWar = { war: war.id, of: s.from, ally: s.ally, attacker: war.attacker, defender: war.defender };
         if (ally) {
             const fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
             const yes = fx('eventCtAAnswer', { ...s, op: 'eventCtAAnswer', accept: true });
             const no = fx('eventCtAAnswer', { ...s, op: 'eventCtAAnswer', accept: false });
+            const context = ctaContext(state, s.from, ally.id, war.id);
+            if (!context || !ctaCanAccept(state, ally, context)) { q(who(ally.id, no)); return true; }
             q(who(ally.id, ask([{ id: 'yes', label: 'Принять призыв · ' + realmTitle(s.from), steps: [yes] },
                 ...(!(fixed.includes(ally.id) && fixed.includes(s.from)) ? [{ id: 'no', label: 'Отклонить призыв', steps: [no] }] : [])])));
         } else if (caller) {
@@ -16657,27 +16546,23 @@ function scriptWarFlow(state, task) {
         return true;
     }
     if (s.op === 'eventCtAAnswer') {
-        state.pendingWar = { war: war.id, of: s.from, attacker: war.attacker, defender: war.defender };
-        const mat = matOf(state, s.ally), enemy = s.from === war.attacker ? war.defender : war.attacker;
-        const already = !!warBetween(state, s.ally, enemy);
-        const result = EURules.INTENTS.ctaAnswer.apply(state, { from: s.from, accept: s.accept, defensive: s.defensive }, { seat: seatOfRealm(state, s.ally) });
-        if (!result.ok) throw new Error(result.reason);
-        p.steps.push({ op: 'ctaAnswer', ...result.log?.data });
-        if (s.accept && s.defensive && EUNpr.isNpr(state, s.from) && !already) {
-            q(who(mat.id, fx('gain', { values: { mil: 1 } }), fx('eventCtAs', { war: war.id, defensive: true, nprOnly: true })));
-        }
-        return true;
+        state.pendingWar = { war: war.id, of: s.from, ally: s.ally, attacker: war.attacker, defender: war.defender };
+        q(who(s.ally, { op: 'ctaResolve', from: s.from, war: war.id, accept: s.accept })); return true;
     }
     if (s.op === 'eventHRE') {
         const emperor = emperorMat(state);
-        if (!emperor || emperor.id === war.attacker || emperor.id === war.defender || emperor.imperialAuthority < 1
-            || realmHreMember(state, war.attacker) || !realmHreMember(state, war.defender) || warBetween(state, emperor.id, war.defender) || warBetween(state, emperor.id, war.attacker)) return true;
-        if (s.accept === undefined) q(who(emperor.id, ask([{ id: 'yes', label: 'Защитить СРИ', steps: [{ ...s, accept: true }] },
-            { id: 'no', label: 'Не защищать СРИ · −1 имперской власти', steps: [{ ...s, accept: false }] }])));
-        else if (!s.accept) moveAuthority(state, -1);
+        if (!emperor || emperor.npr || emperor.id === war.attacker || emperor.imperialAuthority < 1
+            || realmHreMember(state,war.attacker) || !realmHreMember(state,war.defender)
+            || emperor.id!==war.defender && warBetween(state,emperor.id,war.defender)) return true;
+        const direct=emperor.id===war.defender;
+        if (s.accept===undefined) q(who(emperor.id,ask([{id:'yes',label:'Защитить СРИ',steps:[{...s,accept:true}]},
+            {id:'no',label:direct?'Не активировать Defending the HRE':'Не защищать СРИ · −1 имперской власти',steps:[{...s,accept:false}]}])));
+        else if (!s.accept) {if(!direct)moveAuthority(state,-1);}
         else {
-            state.wars.push({ id: 'war-' + (++state.warSeq), attacker: emperor.id, defender: war.attacker, joined: war.id, npr: !matOf(state, emperor.id), casus: true, since: { age: state.turn.age, round: state.turn.round } });
-            if (matOf(state, emperor.id)) q(who(emperor.id, fx('gain', { values: { mil: 1 } })));
+            if (!warBetween(state,emperor.id,war.attacker)) state.wars.push({id:'war-'+(++state.warSeq),attacker:war.attacker,defender:emperor.id,joined:war.id,casus:true,since:{age:state.turn.age,round:state.turn.round}});
+            for(const enemy of [war.attacker,...(actor?.activeAllies||[]).map(a=>a.realm||a)]) if(matOf(state,enemy)&&hasToken(emperor,'alliances',enemy))scriptEndAlliance(state,emperor,enemy);
+            activateHreDefence(state,emperor,war.attacker);
+            if (!direct) q(who(emperor.id,fx('gain',{values:{mil:1}})));
         } return true;
     }
     if (s.op === 'eventWarAfter') {
@@ -16702,6 +16587,13 @@ function scriptWarFlow(state, task) {
                 if (!(s.done || []).includes(key)) rows.push({ key, where: army.where, sea, npr, enemy, id, seat: seatOfRealm(state, id) });
             }
         }
+        const locations=[...new Set(rows.map(r=>r.where))];
+        reserveNprCapacity(state,locations.flatMap((where,index)=>EUNpr.realms(state).filter(r=>EUNpr.isNpr(state,r.id)).flatMap(r=>{
+            const sea=!!EUGeography.sea(where),enemies=Object.values(state.mats).filter(m=>warBetween(state,m.id,r.id)).reduce((n,m)=>n+unitsIn(state,seatOfRealm(state,m.id),where,sea),0);
+            if(!enemies || nprBlockedAtTurnStart(state,r.id,where,sea))return [];
+            const cap=electionCapitalArea(state,r.id),capital=sea?[...EUColonies.seasOfArea(cap,state)].includes(where):cap===where;
+            return [{id:r.id,where,sea,enemies,capital,index}];
+        })));
         rows.sort((a, b) => Number(b.sea) - Number(a.sea));
         if (!rows.length) return true;
         const available = [...new Map(rows.filter(r => r.sea === rows[0].sea).map(r => [r.key, r])).keys()]
@@ -16713,7 +16605,7 @@ function scriptWarFlow(state, task) {
         }
         const row = s.chosen ? available.find(r => r.key === s.chosen) : available[0];
         if (!row) throw new Error('выбранный бой больше не доступен');
-        q({ ...s, chosen: null, done: [...(s.done || []), row.key] });
+        q({ ...s, chosen: null, done: [...(s.done || []), ...rows.filter(r=>r.where===row.where&&r.sea===row.sea).map(r=>r.key)] });
         let battle;
         if (row.npr) {
             const result = EURules.INTENTS[row.sea ? 'defendNprSea' : 'defendNpr'].apply(state, { where: row.where, npr: row.enemy }, { seat: row.seat });
@@ -16927,6 +16819,21 @@ function scriptCommand(state, task, cmd) {
     return result;
 }
 function scriptSpecialAnswer(state, q, cmd) {
+    if(q.task?.step?.op==='peacePackage'&&q.kind==='action'){
+        if(cmd.reward==='cancel')return true;
+        const a=cmd.action,s=q.task.step;
+        if(cmd.reward!=='submit'||!a||a.t!=='peaceExtras'||Object.keys(a).some(k=>!['t','cutTies','diplomacy'].includes(k)))throw new Error('неверный пакет дополнительных Actions');
+        const extras={actor:s.actor};
+        if(a.cutTies){extras.cutTies={...a.cutTies,influence:(a.cutTies.influence||[]).filter(r=>r.count!==0)};}
+        if(a.diplomacy){const {sales,...deal}=a.diplomacy;extras.diplomacy={...deal,...(sales?{provinces:sales.provinces}:{})};}
+        const request={...s.request,configureExtras:false,extras};
+        return resumePeaceRequest(state,request,state.contentEvent.actor);
+    }
+    if(q.task?.step?.op==='boardPlanner'&&q.kind==='action'){
+        const a=cmd.action;
+        if(cmd.reward!=='price'||a?.t!=='peaceReturnPrice'||Object.keys(a).some(k=>!['t','price'].includes(k))||!Number.isSafeInteger(a.price)||a.price<0)throw new Error('нужна неотрицательная целая цена возврата');
+        scriptQueue(state,[{...q.task.step,price:a.price}],q.task);return true;
+    }
     if (q.kind === 'botOrder') {
         const values = cmd.targets?.pick || (q.optional ? [] : null);
         if (!Array.isArray(values) || values.length !== q.count || new Set(values).size !== values.length || values.some(id => !q.choices.some(c => c.id === id))) throw new Error('укажите перестановку всех показанных карт');
@@ -17183,7 +17090,17 @@ function scriptNodeAreas(state, id) {
         || !node?.maritime && ((node?.provinces || []).some(t => EUGeography.province(t.name, state)?.area === a.name))).map(a => a.name);
 }
 function alliedPeaceSides(state, war) {
-    return [war.attacker, war.defender].map(id => [id, ...(matOf(state, id)?.activeAllies || []).map(a => a.realm || a)]);
+    const emperor=emperorMat(state);
+    return [war.attacker,war.defender].map((id,i)=>{
+        const enemy=i?war.attacker:war.defender;
+        const principal=hreProtectedSubject(state,enemy,id)?emperor.id:id;
+        const group=[principal,...(matOf(state,principal)?.activeAllies||[]).map(a=>a.realm||a)];
+        if(principal===emperor?.id&&emperor.emperorDefence)for(const w of state.wars||[]){
+            const subject=w.attacker===enemy?w.defender:w.defender===enemy?w.attacker:null;
+            if(subject&&hreProtectedSubject(state,enemy,subject))group.push(subject);
+        }
+        return [...new Set(group)];
+    });
 }
 function acrossAlliedPeace(sides, a, b) {
     return sides[0].includes(a) && sides[1].includes(b) || sides[1].includes(a) && sides[0].includes(b);
@@ -17192,16 +17109,13 @@ function closeAlliedPeaceWars(state, sides) {
     state.wars = (state.wars || []).filter(w => !acrossAlliedPeace(sides, w.attacker, w.defender));
 }
 function scriptKeepBoardPeace(state, war) {
-    const groups = alliedPeaceSides(state, war), sides = [war.attacker, war.defender];
-    for (const row of scriptProvinceRows(state).filter(r => r.occupiedBy && acrossAlliedPeace(groups, r.owner === 'npr' ? r.npr : r.owner, r.occupiedBy.realm))) {
-        const owner = matOf(state, row.owner), occupier = matOf(state, row.occupiedBy.realm);
-        if (!row.capital) scriptGrantProvince(state, row.occupiedBy.realm, row, { kind: 'town', replace: true, unrest: true });
-        else if (owner) { const token = owner.towns.concat(owner.vassals).find(t => t.name === row.name); if (token) { token.occupiedBy = null; token.unrest = false; } }
-        if (occupier) occupier.occupied = occupier.occupied.filter(t => t.name !== row.name);
-    }
-    closeAlliedPeaceWars(state, groups);
-    state.truces = state.truces.filter(t => !(sides.includes(t.a) && sides.includes(t.b))).concat([{ a: war.attacker, b: war.defender, untilRound: state.turn.round + EURulesData.DIPLO.TRUCE_PHASES }]);
-    returnAlliedAtPeace(state, groups.flat());
+    const victory=warVictory(state,war),actor=matOf(state,victory.winner)||matOf(state,war.attacker)||matOf(state,war.defender);
+    if(!actor){closeAlliedPeaceWars(state,alliedPeaceSides(state,war));return;}
+    const enemy=war.attacker===actor.id?war.defender:war.attacker;
+    // Events waive the normal timing/victory gate, not the printed return,
+    // ransom, Town/Claim lifecycle or private follow-up choices.
+    const result=resolvePeaceTerms(state,war,actor,enemy,'board',{plan:{}});
+    if(!result.ok)throw new Error(result.reason);
 }
 
 function scriptMaritimeEffect(state, task) {
@@ -18412,7 +18326,7 @@ function displayDecisions(state, seat) {
         }
         if (face?.group === 'MIL-05' && left >= 1) {
             const battle = battleAt(state);
-            if (battle && !battle.sea && [battle.attacker, battle.defender].includes(seat) && !(battle.displayActionRound?.[seat] === battle.round)
+            if (battle && battle.window==='actions' && battle.windowSeat===seat && !battle.sea && [battle.attacker, battle.defender].includes(seat) && !(battle.displayActionRound?.[seat] === battle.round)
                 && mat.monarch.mil >= EURulesData.DISPLAY.TACTICS_POWER) variants.push({ id: 'tactics', label: 'Innovatory Tactics · 1 MIL / 1 использование', choices: [target('4 дополнительных боевых кубика', EURulesData.ARMY.LAND, EURulesData.DISPLAY.TACTICS_DICE, true)] });
             if (active && mat.monarch.mil >= EURulesData.DISPLAY.MANPOWER_POWER) variants.push({ id: 'manpower', label: 'Increase Manpower · 1 MIL / 1 использование', choices: [] });
             if (active && left >= EURulesData.DISPLAY.RESEARCH_USES && mat.monarch.mil >= EURulesData.DISPLAY.RESEARCH_POWER) {
@@ -19327,9 +19241,11 @@ EURules.add('appoint', {
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
-        if (state.turn.phase !== 'action') return { ok: false, reason: 'назначают в фазе действий' };
-        const mat = gate.mat;
-        if (mat.hasPassed) return { ok: false, reason: 'после паса малое действие — только реакцией' };
+        const battle=battleAt(state), reaction=battle?.window==='appoint'&&battle.windowSeat===ctx.seat;
+        if(state.turn.phase!=='action'&&!reaction)return {ok:false,reason:'назначают в фазе действий или при подготовке боя'};
+        const mat=gate.mat;
+        if (mat.hasPassed&&!reaction) return {ok:false,reason:'после паса малое действие — только реакцией'};
+        if(battle&&!reaction)return {ok:false,reason:'полководца назначают только при подготовке этого боя'};
         const face = characterFace(state, ctx.seat, cmd.instance);
         if (!face) return { ok: false, reason: 'такой карты нет в руке' };
         /** @type {any} */
@@ -19608,6 +19524,860 @@ EURules.navalTargets = function navalTargets(state, seat) {
             }
             frontier = next;
         }
+    }
+    return out;
+};
+
+
+// ---------------------------------------------------------------------------
+// Saved Phase 3 and Rebel Die decisions (§4.3 / §14). No host chooses for a PR.
+// ---------------------------------------------------------------------------
+function runRuleProcedures(state) {
+    const tasks = (state.procedureQueue || []).splice(0);
+    if (!tasks.length) return { ok: true };
+    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'procedure', id: 'RULE:' + (state.seq + 1),
+        title: 'Обязательные последствия', actor: seatOfRealm(state, tasks[0].who) ?? state.turn.first ?? 0,
+        tasks, qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [] };
+    return scriptRun(state);
+}
+function rebelUnrestRows(state, mat, area = null) {
+    const rows = scriptTownRows(state).filter(r => r.owner === mat.id && (!area || r.area === area)
+        && r.token.unrest && !r.token.rebel && !r.token.occupiedBy);
+    // The occupying Town is the Unrest token, not the underlying lawful Town.
+    for (const p of EUSiege.provinces(state)) if (p.occupiedBy?.realm === mat.id && (!area || p.area === area)) {
+        const t = (mat.occupied || []).find(t => t.name === p.name);
+        if (t && t.unrest !== false) rows.push({ id: 'occupied:' + p.name, name: p.name, area: p.area, owner: mat.id, token: t, kind: 'occupied' });
+    }
+    return [...new Map(rows.map(r => [r.name, r])).values()];
+}
+function rebelCount(state, area) {
+    return (state.rebels?.[area] || 0) + Object.values(state.mats).reduce((n, m) => n + EURebels.rebelUnits(m, area), 0);
+}
+function setRebelCount(state, area, count) {
+    const mats=Object.values(state.mats),holder=mats.find(m=>EURebels.rebelUnits(m,area)>0)||mats.find(m=>scriptAreas(state,m.id).includes(area))||mats[0];
+    for(const m of mats)m.rebelUnits=(m.rebelUnits||[]).filter(r=>String(r.where).toUpperCase()!==area);
+    if(state.rebels)delete state.rebels[area];
+    if(count>0&&holder)(holder.rebelUnits||=[]).push({where:area,count});
+}
+
+function phase3Rows(state, mat, area, kind, remove = false) {
+    return [...new Map(scriptTownRows(state).filter(r => r.owner === mat.id && (!area || r.area === area)
+        && (!kind || kind === 'town' ? kind ? r.kind !== 'vassal' : true : r.kind === kind)
+        && !r.token.rebel && !r.token.occupiedBy && (remove ? !!r.token.unrest : !r.token.unrest)).map(r => [r.name, r])).values()];
+}
+function beginPhaseProcedure(state, step) {
+    state.peace ||= {};
+    const order = playOrder(state), actor = state.turn.first ?? order[0] ?? 0;
+    const tasks = [{ who: state.mats[actor]?.id || state.mats[order[0]].id, scope: 'root', step: { op: 'phase3', stage: step } }];
+    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'phase3', id: 'PHASE3:' + state.turn.age + ':' + state.turn.round + ':' + step,
+        title: 'Мир и повстанцы · ' + step, actor, phaseStep: step, tasks, qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [] };
+    return scriptRun(state);
+}
+function ruleChoice(state, task, rows, label) {
+    if (!rows.length) return null;
+    const pick = task.step.pick || (rows.length === 1 && !task.step.optional ? rows[0].id : null);
+    if (pick) {
+        const row = rows.find(r => r.id === pick); if (!row) throw new Error('этот исход больше недоступен'); return row;
+    }
+    scriptQuestion(state, { ...task, step: { ...task.step, label } }, 'choice', rows.map(r => ({ id: r.id, label: r.label || r.id,
+        steps: [{ ...task.step, pick: r.id }] })));
+    return null;
+}
+function scriptPhaseProcedure(state, task) {
+    const s = task.step, mat = matOf(state, task.who), p = state.contentEvent;
+    if (!['phase3', 'phaseUnrest', 'rebelRoll', 'rebelResult', 'rebelSiegeArea', 'rebelMoveArea', 'nprInvasionFlow', 'phaseBattle'].includes(s.op)) return false;
+    const q = steps => scriptQueue(state, steps, task);
+    if (s.op === 'phaseUnrest') {
+        const rows = phase3Rows(state, mat, s.area, s.kind, s.remove).map(r => ({ id: r.name, label: r.name + ' · ' + r.area, row: r }));
+        if (!s.left || !rows.length) return true;
+        if (s.optional) rows.push({ id: 'decline', label: 'Не снимать беспокойство', row: null });
+        const selected = ruleChoice(state, task, rows, s.remove ? 'Снять беспокойство' : 'Добавить беспокойство' + (s.area ? ' · ' + s.area : '')); if (!selected) return true;
+        if (selected.id === 'decline') return true;
+        for (const r of scriptTownRows(state).filter(r => r.owner === mat.id && r.name === selected.id)) r.token.unrest = !s.remove;
+        p.steps.push({ op: s.op, who: mat.id, province: selected.id, remove: !!s.remove });
+        q([{ ...s, pick: null, left: s.left - 1 }]); return true;
+    }
+    if (s.op === 'rebelRoll') {
+        if(!s.index)p.steps.push({op:'rebelDice',who:task.who,area:s.area,rolls:s.rolls});
+        if (s.index >= s.rolls.length) return true;
+        q([{ op: 'rebelResult', area: s.area, result: s.rolls[s.index].result,botBatch:s.botBatch }, { ...s, index: s.index + 1 }]); return true;
+    }
+    if (s.op === 'rebelResult') {
+        if (mat.bot) {
+            // Solo p.3: Rebellion loses 1 Deployed Unit first; other costs use
+            // Bot Power, never a fabricated human Treasury or Monarch pool.
+            if (['power','manpower','ducats'].includes(s.result)) {
+                const key=s.botBatch||'single:'+p.qseq,mem=p.memory.botRebels||={};
+                if(!mem[key]){mat.botPower=Math.max(mat.botSpent||0,(mat.botPower||0)-1);mem[key]=true;}return true;
+            }
+            if(s.result==='rebellion'||s.result==='unrest') {
+                const rows=rebelUnrestRows(state,mat),army=(mat.armies||[]).find(a=>a.onMap!==false&&a.units.some(u=>EURulesData.ARMY.LAND.includes(u.type)&&u.count));
+                const preferred=s.result==='rebellion'&&army&&rows.some(r=>r.area===army.where)?rows.filter(r=>r.area===army.where):rows;
+                if(!preferred.length)return true;s.area=preferred[0].area;
+            }
+        }
+        let choices = [];
+        if (s.result === 'power') choices = ['adm', 'dip', 'mil'].filter(t => mat.monarch[t] > 0).map(id => ({ id }));
+        if (s.result === 'manpower') {
+            if (EUBudget.reserve(mat).regularAvailable > 0) choices.push({ id: 'reserve', label: 'Доступный регулярный резерв' });
+            for (const a of mat.armies || []) for (const u of a.units || []) if (u.count && !u.mercenary && !u.allied && EURulesData.ARMY.LAND.includes(u.type)) choices.push({ id: JSON.stringify([a.where, u.type]), label: a.where + ' · ' + u.type });
+        }
+        if (s.result === 'rebellion') {
+            const army = armyAt(mat, s.area), categories = ['mercenary', 'regular', 'allied'];
+            let slots = (army?.units || []).filter(u => u.count && EURulesData.ARMY.LAND.includes(u.type));
+            const kind = u => u.allied ? 'allied' : u.mercenary ? 'mercenary' : 'regular';
+            const category = categories.find(c => slots.some(u => kind(u) === c)); slots = slots.filter(u => kind(u) === category);
+            choices = slots.map(u => ({ id: JSON.stringify([u.type, !!u.mercenary, !!u.allied]), label: u.type + ' · ' + category, unit: u }));
+            if (!choices.length) choices = rebelUnrestRows(state, mat, s.area).map(r => ({ id: r.name, label: r.name, row: r }));
+        }
+        if (s.result === 'unrest') choices = rebelUnrestRows(state, mat, s.area).map(r => ({ id: r.name, label: r.name, row: r }));
+        if (!choices.length) {
+            if (['power', 'manpower', 'ducats'].includes(s.result)) payRebelResult(state, mat, 'ducats');
+            return true;
+        }
+        const selected = ruleChoice(state, task, choices, 'Повстанцы · ' + s.area + ' · ' + ({ power: 'потерять 1 власть', manpower: 'истощить регулярный отряд', rebellion: 'восстание', unrest: 'снять 1 беспокойство' }[s.result] || s.result));
+        if (!selected) return true;
+        if (s.result === 'power') mat.monarch[selected.id]--;
+        if (s.result === 'manpower') {
+            if (selected.id === 'reserve') mat.manpowerAvailable = EUBudget.reserve(mat).available - 1;
+            else { const [where, type] = JSON.parse(selected.id); takeUnits(mat, where, type, 1, false, false); }
+            mat.manpowerExhausted = (mat.manpowerExhausted || 0) + 1;
+        }
+        if (s.result === 'unrest') selected.row.token.unrest = false;
+        if (s.result === 'rebellion') {
+            if (selected.unit) {
+                const u = selected.unit; takeUnits(mat, s.area, u.type, 1, !!u.mercenary, !!u.allied);
+                if (!u.mercenary && !u.allied) mat.manpowerExhausted = (mat.manpowerExhausted || 0) + 1;
+            } else {
+                const row = EUSiege.provinces(state).find(r => r.name === selected.id);
+                if (!row.occupiedBy && !missionCoreOwner(state, row.name) && !s.colour) {
+                    scriptQuestion(state, task, 'choice', ['red', 'blue', 'green', 'yellow', 'pink'].map(colour => ({ id: colour, label: 'DNPR · ' + colour,
+                        steps: [{ ...s, pick: selected.id, colour }] }))); return true;
+                }
+                rebelTake(state, mat, selected.id, 1, s.colour);
+            }
+        }
+        p.steps.push({ op: s.op, who: mat.id, area: s.area, result: s.result, choice: selected.id }); return true;
+    }
+    if (s.op === 'phase3') {
+        const order = clockwiseFrom(state, state.turn.first ?? 0), stages = [];
+        if (s.stage === 'A') {
+            state.truces = [];
+            for (const m of Object.values(state.mats)) {
+                const lost = (m.casusBelli || []).filter(id => !warBetween(state, m.id, id)).length * 2;
+                m.prestige = (m.prestige || 0) - lost; m.casusBelli = [];
+                p.steps.push({ op: 'expiredCB', who: m.id, prestige: -lost });
+            }
+        }
+        if (s.stage === 'B') {
+            const ids = [...new Set((state.wars || []).filter(w => !w.ended).flatMap(w => [w.attacker, w.defender]))].filter(id => EUNpr.isNpr(state, id)).sort();
+            q(ids.map(npr => ({ op: 'nprInvasionFlow', npr })));
+        }
+        if (s.stage === 'C') {
+            const areas = [...new Set([...Object.keys(state.rebels || {}), ...Object.values(state.mats).flatMap(m => (m.rebelUnits || []).map(r => r.where))])]
+                .filter(a => rebelCount(state, a) > 0).sort((a,b) => rebelCount(state,b) - rebelCount(state,a) || a.localeCompare(b));
+            // Movement eligibility is fixed at the start of C, not after a siege.
+            const withUnrest = a => Object.values(state.mats).some(m => rebelUnrestRows(state,m,a).length);
+            q([...areas.filter(withUnrest).map(area => ({ op: 'rebelSiegeArea', area, strength: rebelCount(state,area) })),
+                ...areas.filter(a => !withUnrest(a)).map(area => ({ op: 'rebelMoveArea', area }))]);
+        }
+        for (const seat of order) {
+            const m = state.mats[seat], who = steps => stages.push({ op: 'each', who: m.id, steps });
+            if (s.stage === 'E') {
+                for (const t of m.marriages || []) if (typeof t === 'object' && t.disputed) {
+                    const id = marriageRealmOf(t), owners = Object.values(state.mats).filter(x => hasToken(x,'alliances',id)
+                        || (x.vassals || []).some(v => (v.realm || missionCoreOwner(state,v.name,true)) === id));
+                    const influence = x => scriptAreas(state,id).reduce((n,a) => n + effectiveInfluence(state,x,a),0);
+                    const safe = owners.length === 1 && owners[0] === m && (!EUNpr.isNpr(state,id)
+                        || influence(m) >= 2 && Object.values(state.mats).every(x => x === m || influence(x) < influence(m)));
+                    t.disputed = false; if (!safe) m.prestige = (m.prestige || 0) - 3;
+                }
+                const occupied = (m.towns || []).filter(t => t.occupiedBy || t.rebel).reduce((n,t) => n + (t.size === 'large' ? 2 : 1),0);
+                m.prestige = (m.prestige || 0) - Math.min(5, occupied);
+            }
+            if (s.stage === 'F' && !m.bot && (m.interregnum || !m.ruler)) { who([{ op: 'gain', values: { stability: -1 } }]); flipMarriagesOn(state,m.id); }
+            if (s.stage === 'G') {
+                const faith = missionRealmFaith(state,m.id), rows = scriptTownRows(state).filter(r => r.owner === m.id && !r.token.occupiedBy);
+                const dissent = area => { const f=EURules.faithOf(area,state); return !!f && !scriptFaithMatches(f,faith); };
+                for (const area of [...new Set(rows.filter(r => r.kind !== 'vassal' && dissent(r.area)).map(r=>r.area))].slice(0,m.bot?1:Infinity)) who([{ op:'phaseUnrest',kind:'town',area,left:1 }]);
+                const areas = [...new Set(rows.filter(r=>r.kind==='vassal' && dissent(r.area)).map(r=>r.area))];
+                const choices = areas.flatMap(area => [
+                    ...(influenceIn(m,area)>0 ? [{id:'influence:'+area,label:'Снять 1 влияние · '+area,steps:[{op:'influence',amount:-1,selector:{kind:'areas',names:[area]}}]}] : []),
+                    ...(phase3Rows(state,m,area,'vassal').length ? [{id:'unrest:'+area,label:'Беспокойство вассала · '+area,steps:[{op:'phaseUnrest',kind:'vassal',area,left:1}]}] : [])]);
+                if (choices.length) who([{op:'choice',label:'Религиозное разномыслие вассалов: одна область',choices}]);
+            }
+            if (s.stage === 'H') {
+                if (!realmAtPeace(state,m)) who([{op:'phaseUnrest',kind:'town',left:2}]);
+                if (!m.bot && m.stability<=-2) who([{op:'phaseUnrest',kind:'town',left:1}]);
+                if (!m.bot && m.stability>=2) who([{op:'phaseUnrest',remove:true,optional:true,left:1}]);
+                if(m.bot){const n=(m.ideas||[]).filter(id=>ideaFace(id)?.deck==='adm').length;if(n)who([{op:'phaseUnrest',remove:true,left:Math.min(2,n)}]);}
+            }
+            if (s.stage === 'I') for (const area of [...new Set(rebelUnrestRows(state,m).map(r=>r.area))].sort()) rollRebelArea(state,m,area);
+        }
+        q(stages); return true;
+    }
+    if (s.op === 'rebelSiegeArea') {
+        let rows = Object.values(state.mats).flatMap(m=>rebelUnrestRows(state,m,s.area)).filter(r=>(r.token.size==='large'?2:1)<=s.strength);
+        if (!rows.length) return true;
+        const owners=[...new Set(rows.map(r=>r.owner))];
+        const max = Math.max(...rows.map(r=>r.token.size==='large'?2:1)); rows=rows.filter(r=>(r.token.size==='large'?2:1)===max).sort((a,b)=>a.name.localeCompare(b.name));
+        const tax=id=>scriptTownRows(state).filter(r=>r.owner===id && r.area===s.area).reduce((n,r)=>n+(r.token.size==='large'?2:1),0);
+        const least=Math.min(...owners.map(tax)), choosers=owners.filter(id=>tax(id)===least);
+        if (!s.pick && choosers.length===1 && rows.length>1 && task.who!==choosers[0]) { scriptQueue(state,[s],task,choosers[0]); return true; }
+        const selected=owners.length===1||choosers.length>1 ? rows[0] : ruleChoice(state,task,rows.map(row=>({id:row.name,row})), 'Повстанческая осада · '+s.area)?.row;
+        if (!selected) return true;
+        const owner=matOf(state,selected.owner), row=EUSiege.provinces(state).find(r=>r.name===selected.name);
+        if (!row.occupiedBy && !missionCoreOwner(state,row.name) && !s.colour) { scriptQuestion(state,task,'choice',['red','blue','green','yellow','pink'].map(colour=>({id:colour,label:'DNPR · '+colour,steps:[{...s,pick:selected.name,colour}]}))); return true; }
+        rebelTake(state,owner,selected.name,max,s.colour);
+        q([{...s,pick:null,colour:null,strength:s.strength-max}]); return true;
+    }
+    if (s.op === 'rebelMoveArea') {
+        const count=rebelCount(state,s.area); if (!count) return true;
+        const targets=(state.adjacency[s.area]||[]).filter(a=>!EURules.isOffLimits(state,a))
+            .map(area=>({area,unrest:Object.values(state.mats).reduce((n,m)=>n+rebelUnrestRows(state,m,area).length,0),
+                towns:scriptTownRows(state).filter(r=>r.area===area&&r.kind!=='vassal').length,
+                troops:Object.keys(state.mats).reduce((n,seat)=>n+unitsIn(state,+seat,area,false),0)}))
+            .filter(r=>r.unrest && r.troops<=count-1).sort((a,b)=>b.unrest-a.unrest||b.towns-a.towns||a.area.localeCompare(b.area));
+        if (!targets.length) { setRebelCount(state,s.area,count-1); return true; }
+        const to=targets[0].area; setRebelCount(state,s.area,1); setRebelCount(state,to,rebelCount(state,to)+count-1);
+        q([{op:'phaseBattle',area:to}]); return true;
+    }
+    if (s.op === 'nprInvasionFlow') {
+        const r=nprInvasion(state,s.npr,new Set([s.npr])); if (r.ok) {p.steps.push({op:s.op,...r}); q([{op:'phaseBattle',area:r.area,invasion:s.npr}]);} return true;
+    }
+    if (s.op === 'phaseBattle') {
+        const seats=playOrder(state).filter(seat=>unitsIn(state,seat,s.area,false)>0); if (!seats.length||!rebelCount(state,s.area)) return true;
+        const b={id:'battle-'+(++state.battleSeq),where:s.area,attacker:seats[0],defender:-1,rebel:true,nprUnits:rebelCount(state,s.area),nprHits:0,
+            open:true,round:1,dice:null,wounds:{},retreated:[],sea:false,invasion:s.invasion};
+        state.battles.push(b); initializeBattleSides(state,b); p.waitingBattle={task,seat:seats[0]}; state.pending={kind:'battle',seat:seats[0],where:s.area}; return true;
+    }
+    return true;
+}
+
+
+// §18: gray cubes and Imperial Manpower are separate physical supplies.
+function hasExternalAggressor(state,mat) {
+    return (mat.imperialAggressors||[]).some(id=>!!warBetween(state,mat.id,id));
+}
+function clearImperialManpower(state,mat) {
+    mat.imperialManpower=0;mat.emperorDefence=false;mat.imperialAggressors=[];
+    for(const b of state.battles||[])for(const side of b.sides||[])for(const f of side.factions||[])if(f.kind==='imperial'&&f.realm===mat.id)f.count=0;
+}
+function activateHreDefence(state,mat,aggressor) {
+    if(!mat?.emperor||mat.imperialAuthority<1||state.hreReligion==='dissolved')return;
+    if(aggressor)mat.imperialAggressors=[...new Set([...(mat.imperialAggressors||[]),aggressor])];
+    mat.emperorDefence=true;
+    const influence=imperialElectors(state).reduce((n,e)=>n+effectiveInfluence(state,mat,e.area),0);
+    mat.imperialManpower=Math.min(8,(mat.imperialManpower||0)+influence);
+    for(const other of Object.values(state.mats)) if(other!==mat&&capitalInHre(state,other))
+        (state.procedureQueue||=[]).push({who:other.id,scope:'root',step:{op:'imperialSubject',aggressor}});
+}
+function imperialPlacementAreas(state) {
+    const rows=EUSiege.provinces(state);
+    return EUGeography.snapshot(state).areas.filter(a=>!EURules.isOffLimits(state,a.name)&&!areaLeftHre(state,a.name)
+        && rows.some(p=>p.area===a.name&&p.owner==='npr'&&!p.occupiedBy&&EUGeography.province(p.name,state)?.hre&&realmHreMember(state,p.npr))).map(a=>a.name);
+}
+function beginCleanupProcedure(state) {
+    // Phase 5 A1 precedes adjusting regular Manpower; black cubes are not regulars.
+    navalCleanup(state); returnAlliedAtPeace(state);
+    state.turn.cleanupAllied={};
+    for(const [seat,m] of Object.entries(state.mats)){const n=recallAlliedAtCleanup(m);if(n)state.turn.cleanupAllied[seat]=n;}
+    const tasks=playOrder(state).map(seat=>({who:state.mats[seat].id,scope:'root',step:{op:'cleanupManpower'}}));
+    const emperor=emperorMat(state);
+    if(emperor&&!emperor.npr&&state.hreReligion!=='dissolved') tasks.push({who:emperor.id,scope:'root',step:{op:'imperialRedistribute'}});
+    tasks.push(...playOrder(state).map(seat=>({who:state.mats[seat].id,scope:'root',step:{op:'cleanupHand'}})));
+    state.contentEvent={version:EURulesData.EVENT.SCRIPT_VERSION,source:'cleanup',id:'CLEANUP:'+state.turn.age+':'+state.turn.round,title:'Уборка · резерв и имперское влияние',
+        actor:state.turn.first??0,tasks,qseq:0,question:null,memory:{root:{}},rejected:{},affected:[],steps:[]};
+    return scriptRun(state);
+}
+function endAgeDecisionSteps(state) {
+    const mats=Object.values(state.mats),low=Math.min(...mats.map(m=>m.prestige)),last=mats.filter(m=>m.prestige===low),steps=[];
+    if(last.length===1&&!last[0].bot)steps.push({op:'each',who:last[0].id,steps:[{op:'endAgeDisplay'}]});
+    for(const seat of playOrder(state)) {const m=state.mats[seat]; if(!(m.marriages||[]).length)continue;
+        m.prestige=(m.prestige||0)+1;
+        if(!m.bot)steps.push({op:'each',who:m.id,steps:[{op:'endAgeMarriage'}]});
+    }
+    return steps;
+}
+function scriptHreProcedure(state,task) {
+    const s=task.step,mat=matOf(state,task.who);
+    if(s.op==='imperialSubject') {
+        const reserve=EUBudget.reserve(mat),n=Math.min(2,Math.ceil(EUBudget.manpower(mat).units/2)),price=Math.min(6,Math.ceil(scenarioTaxIncome(mat)/2));
+        /** @type {any[]} */ const choices=[{id:'prestige',label:'Потерять 1 Prestige',steps:[{op:'gain',values:{prestige:-1}}]}];
+        if(reserve.regularAvailable+reserve.deployed>=n)choices.push({id:'manpower',label:'Истощить '+n+' регулярных отрядов',steps:Array.from({length:n},()=>({op:'rebelResult',result:'manpower'}))});
+        if(mat.bot||mat.ducats>=price)choices.push({id:'ducats',label:'Заплатить '+price+' Ducats',steps:[{op:'pay',values:{ducats:price}}]});
+        if(s.aggressor)choices.push({id:'cb',label:'Поставить CB на агрессора',steps:[{op:'cb',target:s.aggressor}]});
+        scriptQuestion(state,{...task,step:{...s,label:'Взнос имперского подданного · Defending the HRE'}},'choice',choices);return true;
+    }
+    if(s.op==='cleanupHand') {
+        const seat=seatOfRealm(state,task.who),hand=state.hands[seat]||[];if(hand.length<=EURulesData.ROUND.HAND_LIMIT)return true;
+        const rows=hand.map(c=>({id:c.instance,label:(cardById(c.id)?.title||c.id)}));
+        const pick=ruleChoice(state,task,rows,'Уборка · сбросить до 5 Action Cards');if(!pick)return true;
+        const i=hand.findIndex(c=>c.instance===pick.id),face=cardById(hand[i].id);if(face&&state.decks[face.deck])state.decks[face.deck].discard.push(face.id);hand.splice(i,1);
+        scriptQueue(state,[{...s,pick:null}],task);return true;
+    }
+    if(s.op==='cleanupManpower') {
+        if(mat.bot)return true;
+        const r=EUBudget.reserve(mat),target=EUBudget.manpower(mat).units,total=r.regularAvailable+r.exhausted+r.deployed;
+        if(total<target){mat.manpowerAvailable=r.available+target-total;return true;}
+        if(total===target)return true;
+        const rows=[];
+        if(r.exhausted)rows.push({id:'exhausted',label:'Усталый резерв'});
+        if(r.regularAvailable)rows.push({id:'available',label:'Доступный резерв'});
+        for(const a of mat.armies||[])for(const u of a.units||[])if(u.count&&!u.mercenary&&!u.allied&&EURulesData.ARMY.LAND.includes(u.type))rows.push({id:JSON.stringify([a.where,u.type]),label:a.where+' · '+u.type});
+        const pick=ruleChoice(state,task,rows,'Сокращение Manpower: вернуть в Supply '+(total-target));if(!pick)return true;
+        if(pick.id==='exhausted')mat.manpowerExhausted=r.exhausted-1;
+        else if(pick.id==='available')mat.manpowerAvailable=r.available-1;
+        else{const [where,type]=JSON.parse(pick.id);takeUnits(mat,where,type,1,false,false);}
+        scriptQueue(state,[{...s,pick:null}],task);return true;
+    }
+    if(s.op==='imperialRedistribute') {
+        if(!mat.emperor)return true;
+        if(!s.started){mat.influence=(mat.influence||[]).filter(i=>!i.imperial);scriptQueue(state,[{...s,started:true,left:Math.min(6,mat.imperialAuthority||0)}],task);return true;}
+        if(!s.left)return true;
+        const rows=imperialPlacementAreas(state).filter(a=>Object.values(state.mats).reduce((n,m)=>n+influenceIn(m,a),0)<5).map(id=>({id}));
+        if(mat.bot) {
+            const electors=new Set(imperialElectors(state).map(e=>e.area)),need=a=>Math.max(0,1+Math.max(0,...Object.values(state.mats).filter(m=>m!==mat).map(m=>effectiveInfluence(state,m,a)))-effectiveInfluence(state,mat,a));
+            const allies=a=>(mat.alliances||[]).some(id=>scriptAreas(state,id).includes(a)),rank=a=>electors.has(a)?need(a)>0&&need(a)<=s.left?0:1:2;
+            rows.sort((a,b)=>rank(a.id)-rank(b.id)||(rank(a.id)===0?need(a.id)-need(b.id):0)||Number(allies(b.id))-Number(allies(a.id))||a.id.localeCompare(b.id));
+            if(rows.length)s.pick=rows[0].id;
+        }
+        const pick=ruleChoice(state,task,rows,'Разместить имперское влияние · осталось '+s.left);if(!pick)return true;
+        const token=mat.influence.find(i=>i.imperial&&i.area===pick.id);if(token)token.value++;else mat.influence.push({area:pick.id,value:1,imperial:true});
+        scriptQueue(state,[{...s,pick:null,left:s.left-1}],task);return true;
+    }
+    if(s.op==='endAgeMarriage') {
+        const tokens=(mat.marriages||[]).map(marriageRealmOf);if(!tokens.length)return true;
+        const nprs=tokens.filter(id=>!matOf(state,id)),rows=(nprs.length?nprs:tokens).map(id=>({id,label:'Снять брак · '+realmTitle(id)}));
+        if(mat.monarch.dip>=2)rows.unshift({id:'pay',label:'Заплатить 2 DIP и сохранить браки'});
+        const pick=ruleChoice(state,task,rows,'Конец эпохи · брак');if(!pick)return true;
+        if(pick.id==='pay')mat.monarch.dip-=2;else applyTokenStep(state,mat,{field:'marriage',realm:pick.id,amount:-1});return true;
+    }
+    if(s.op==='endAgeDisplay') {
+        const book=ideaDisplay(state),ideas=Object.values(book.display).flat().filter(id=>!ideaFace(id)?.basic),milestones=(state.milestones||[]).map(m=>m.id);
+        if(!s.old){scriptQuestion(state,task,'choice',[{id:'decline',label:'Оставить новый дисплей',steps:[]},...ideas.concat(milestones).map(id=>({id,label:'Заменить '+(ideaFace(id)?.title||state.milestones.find(m=>m.id===id)?.title||id),steps:[{...s,old:id}]}))]);return true;}
+        const idea=ideaFace(s.old),rows=idea?ideaFaces().filter(f=>f.deck===idea.deck&&(!f.age||f.age<=state.turn.age)&&!Object.values(book.display).flat().includes(f.id)&&!(book.researched[f.id]||[]).length)
+            :milestoneFaces().filter(f=>f.age===state.turn.age&&f.category===state.milestones.find(m=>m.id===s.old)?.category&&!milestones.includes(f.id));
+        const pick=ruleChoice(state,task,rows.map(f=>({id:f.id,label:f.title})),'Выбрать карту из соответствующей колоды');if(!pick)return true;
+        if(idea)book.display[idea.deck]=book.display[idea.deck].map(id=>id===s.old?pick.id:id);
+        else {const at=state.milestones.findIndex(m=>m.id===s.old);if(at>=0)state.milestones[at]={...rows.find(f=>f.id===pick.id),scored:[]};}
+        return true;
+    }
+    return false;
+}
+
+
+// §9.6–9.9: one roll per SIDE, separate physical factions, private owner losses.
+function factionUnits(state,b,f) {
+    if(f.seat>=0)return (b.retreated||[]).includes(f.seat)?0:unitsIn(state,f.seat,b.where,!!b.sea)+(b.imperial?.[f.seat]||0);
+    return Math.max(0,f.count||0);
+}
+function factionArmy(state,b,f) {
+    if(f.seat<0)return [{type:b.sea?'lightShip':'infantry',count:f.count||0}];
+    const types=b.sea?EURulesData.ARMY.SEA:EURulesData.ARMY.LAND;
+    const rows=(armyAt(state.mats[f.seat],b.where)?.units||[]).filter(u=>types.includes(u.type));
+    return rows.concat(b.imperial?.[f.seat]?[{type:'infantry',count:b.imperial[f.seat],allied:true,imperial:true}]:[]);
+}
+function initializeBattleSides(state,b) {
+    if(b.sides)return;
+    b.sea=!!b.sea||!!EUGeography.sea(b.where);b.imperial||={};b.origins||={};if(b.from)b.origins[b.attacker]=b.from;
+    const seats=Object.keys(state.mats).map(Number).filter(seat=>unitsIn(state,seat,b.where,b.sea)>0);
+    const atk=state.mats[b.attacker],enemy=seat=>!!warBetween(state,atk.id,state.mats[seat].id);
+    const defenders=b.rebel?[]:seats.filter(seat=>seat!==b.attacker&&enemy(seat));
+    const attackers=b.rebel?seats:seats.filter(seat=>seat===b.attacker||!enemy(seat)&&defenders.some(d=>warBetween(state,state.mats[seat].id,state.mats[d].id)));
+    const faction=seat=>({id:'pr:'+seat,realm:state.mats[seat].id,seat});
+    b.sides=[{commander:b.attacker,factions:attackers.map(faction)},{commander:b.defender,factions:defenders.map(faction)}];
+    if(b.rebel)b.sides[1].factions.push({id:'rebel',realm:b.invasion||null,seat:-1,kind:b.invasion?'invasion':'rebel',count:Math.max(0,b.nprUnits-(b.nprHits||0))});
+    else for(const r of EUNpr.realms(state))if(EUNpr.isNpr(state,r.id)) {
+        const own=EUNpr.allProvinces(state,r.id);
+        if(!b.sea&&!own.some(p=>p.area===b.where))continue;
+        let side=warBetween(state,atk.id,r.id)?1: defenders.some(d=>warBetween(state,state.mats[d].id,r.id))?0:-1;
+        if(side<0||nprBlockedAtTurnStart(state,r.id,b.where,b.sea))continue;
+        const raw=consumeNprCapacity(state,r.id,b.where,b.sea),active=Object.values(state.mats).some(m=>(m.activeAllies||[]).some(a=>(a.realm||a)===r.id));
+        const count=!b.sea&&active?Math.ceil(raw/2):raw;
+        if(count)b.sides[side].factions.push({id:'npr:'+r.id,realm:r.id,seat:-1,kind:'npr',count});
+    }
+    // A legacy saved NPR Battle has already committed its printed force.
+    if(!b.sides[1].factions.length&&b.defender<0&&b.nprUnits)b.sides[1].factions.push({id:'npr:'+b.npr,realm:b.npr,seat:-1,kind:b.rebel?'rebel':'npr',count:b.nprUnits-(b.nprHits||0)});
+    const pr=b.sides[1].factions.filter(f=>f.seat>=0),max=Math.max(0,...pr.map(f=>factionUnits(state,b,f))),ties=pr.filter(f=>factionUnits(state,b,f)===max);
+    b.defender=ties[0]?.seat??-1;b.sides[1].commander=b.defender;
+    if(ties.length>1)b.mainDefenderTie=ties.map(f=>f.seat);
+    if(b.defender<0&&!b.nprLeader&&sideUnits(state,b,-1)>=3)b.nprLeader=nprLeader(state);
+    b.nprUnits=b.sides[1].factions.filter(f=>f.seat<0).reduce((n,f)=>n+f.count,0);b.nprHits=0;
+    b.strength=Object.fromEntries(b.sides.map(side=>[side.commander,sideUnits(state,b,side.commander)]));
+}
+function beginBattleWindows(state,b) {
+    const parent=state.contentEvent||null,task=(stage,extra={})=>({who:state.mats[b.attacker].id,scope:'root',step:{op:'battleWindowChoice',battle:b.id,stage,...extra}});
+    const tasks=b.prepared?[]:[task('main'),task('appoint',{side:0}),task('appoint',{side:1}),task('imperial',{side:0}),task('imperial',{side:1}),task('ideas',{side:0}),task('ideas',{side:1})];
+    tasks.push(task('actions',{side:0}),task('actions',{side:1}));
+    state.contentEvent={version:EURulesData.EVENT.SCRIPT_VERSION,source:'battleWindow',id:'BATTLE-WINDOW:'+b.id+':'+b.round,title:'Бой · '+b.where,
+        actor:b.attacker,battle:b.id,parent,tasks,qseq:0,question:null,memory:{root:{}},rejected:{},affected:[],steps:[]};
+    return scriptRun(state);
+}
+function battleAvailableCards(state,b,seat) {
+    return (state.hands[seat]||[]).filter(c=>c.paid&&payAbility(state.mats[seat],cardById(c.id)).ok).filter(c=>{
+        const g=cardById(c.id)?.group;return g==='MIL-10'||g==='MIL-02'&&!b.sea||g==='MIL-07'&&b.sea;
+    });
+}
+function scriptBattleWindow(state,task) {
+    const s=task.step;if(!['battleWindowChoice','battleRetreatChoice'].includes(s.op))return false;
+    const b=state.battles.find(x=>x.id===s.battle);if(!b?.open)return true;
+    const q=steps=>scriptQueue(state,steps,task),side=b.sides[s.side||0],seat=side.commander,mat=state.mats[seat];
+    if(s.op==='battleRetreatChoice') {
+        const seat=s.seat,mat=state.mats[seat];b.window='retreat';b.retreatSeat=seat;
+        if(!sideUnits(state,b,b.attacker)||!sideUnits(state,b,b.defender)||!unitsIn(state,seat,b.where,b.sea))return true;
+        const options=EURules.retreatOptions(state,b,seat,true);if(!options.length||mat.bot)return true;
+        if(!s.pick){scriptQuestion(state,{...task,who:mat.id,step:{...s,label:'Отступление · '+mat.name+' · '+b.where}},'choice',[
+            {id:'continue',label:'Продолжить бой',steps:[]},...options.map(to=>({id:to,label:'Отступить в '+to,steps:[{...s,pick:to}]}))]);return true;}
+        if(!options.includes(s.pick))throw new Error('направление отступления больше недоступно');
+        const access=b.sea?{cost:false,influence:false,owners:[]}:retreatAccess(state,mat,s.pick,true);
+        if(access.owners?.length&&!access.owners.includes(s.permittedBy)){
+            queueMilitaryPermission(state,task,mat,s.pick,access.owners,{...s,permittedBy:null},{...s,pick:null,permittedBy:null});return true;
+        }
+        if(access.cost&&!s.access&&access.influence&&mat.ducats>=3){scriptQuestion(state,{...task,who:mat.id},'choice',[
+            {id:'influence',label:'Military Access · 1 Influence',steps:[{...s,access:'influence'}]},
+            {id:'ducats',label:'Military Access · 3 Ducats',steps:[{...s,access:'ducats'}]}]);return true;}
+        const previous=state.turn.access;
+        if(s.permittedBy)state.turn.access={...(previous||{}),[mat.id]:[...(previous?.[mat.id]||[]),s.pick]};
+        const r=EURules.INTENTS.retreat.apply(state,{where:b.where,to:s.pick,access:s.access},{seat});
+        if(previous===undefined)delete state.turn.access;else state.turn.access=previous;
+        if(!r.ok)throw new Error(r.reason);return true;
+    }
+    if(s.stage==='main') {
+        const tied=b.mainDefenderTie||[];if(tied.length<2)return true;
+        const chooser=tied.slice().sort((a,c)=>(state.mats[c].lastTurn||0)-(state.mats[a].lastTurn||0)||playOrder(state).indexOf(c)-playOrder(state).indexOf(a))[0];
+        const selected=ruleChoice(state,{...task,who:state.mats[chooser].id},tied.map(seat=>({id:String(seat),label:realmTitle(state.mats[seat].id)})),'Ничья по силам: выберите Main Defender');
+        if(!selected)return true;b.defender=Number(selected.id);b.sides[1].commander=b.defender;delete b.mainDefenderTie;return true;
+    }
+    if(seat<0)return true;
+    if(task.who!==mat.id){scriptQueue(state,[s],task,mat.id);return true;}
+    if(s.stage==='appoint') {
+        b.window='appoint';b.windowSeat=seat;
+        if(mat.bot||s.side===1&&(b.sea||!scriptAreas(state,mat.id).includes(b.where)))return true;
+        const role=b.sea?'admiral':'general';if(mat[role])return true;
+        const cards=(state.hands[seat]||[]).filter(c=>c.paid&&cardById(c.id)?.character?.kind==='leader'&&cardById(c.id).character.appoint!=null&&mat.monarch.mil>=cardById(c.id).character.appoint);
+        const rows=[{id:'no',label:'Не назначать полководца'},...cards.map(c=>({id:c.instance,label:cardById(c.id).character.name}))];
+        if(!b.sea&&mat.ruler?.dice)rows.push({id:'ruler',label:'Правитель командует бесплатно'});
+        if(rows.length===1)return true;
+        const pick=ruleChoice(state,task,rows,'Последнее назначение полководца в этом бою');if(!pick)return true;
+        if(pick.id==='ruler')mat.general={...mat.ruler,ruler:true,where:b.where};
+        else if(pick.id!=='no'){const r=EURules.INTENTS.appoint.apply(state,{instance:pick.id,as:role,where:b.where},{seat});if(!r.ok)throw new Error(r.reason);}
+        return true;
+    }
+    if(s.stage==='imperial') {
+        const emperor=emperorMat(state),f=side.factions.find(f=>f.realm===emperor?.id),enemy=b.sides[1-s.side];
+        if(!f||b.sea||!emperor.emperorDefence||!emperor.imperialManpower)return true;
+        const hre=!areaLeftHre(state,b.where)&&EUGeography.area(b.where,state)?.hre!=='outside';
+        const adjacent=scriptAreas(state,emperor.id).includes(b.where)&&(state.adjacency[b.where]||[]).some(a=>!areaLeftHre(state,a)&&EUGeography.area(a,state)?.hre!=='outside');
+        if(!hre&&!adjacent||enemy.factions.every(f=>f.seat<0&&f.realm&&realmHreMember(state,f.realm)))return true;
+        const pick=ruleChoice(state,{...task,who:emperor.id},[{id:'no',label:'Не использовать имперский резерв'},{id:'yes',label:'Добавить '+emperor.imperialManpower+' Imperial Infantry'}],'Имперские войска');if(!pick)return true;
+        if(pick.id==='yes'){b.imperial[f.seat]=emperor.imperialManpower;emperor.imperialManpower=0;}return true;
+    }
+    if(s.stage==='ideas') {
+        if(b.sea)return true;
+        if(hasContentIdea(mat,'Military Drill')&&!s.drilled){q([{...s,stage:'drill'},{...s,drilled:true}]);return true;}
+        if(hasContentIdea(mat,'Noble Knights')) {
+            const cavalry=side.factions.flatMap(f=>factionArmy(state,b,f)).filter(u=>u.type==='cavalry').reduce((n,u)=>n+u.count,0);
+            const enemy=b.sides[1-s.side],infantry=enemy.factions.flatMap(f=>factionArmy(state,b,f)).filter(u=>u.type==='infantry').reduce((n,u)=>n+u.count,0),ideas=(state.mats[enemy.commander]?.ideas||[]).filter(id=>ideaFace(id)?.deck==='mil').length;
+            const hits=Array.from({length:Math.max(0,Math.min(cavalry,infantry,6-ideas))},()=>rollDie(state,'cavalry')).filter(r=>r==='cavalry').length;
+            if(hits){b.resolution={stage:'preparation',sea:false,losses:{},paperLosses:{}};for(const f of b.sides.flatMap(x=>x.factions))if(f.seat>=0)b.resolution.losses[f.seat]={removed:0,exhausted:0,types:[]};
+                q([{op:'battleAllocate',battle:b.id,side:1-s.side,hits,order:[]},{...s,stage:'afterKnights'}]);}
+        }return true;
+    }
+    if(s.stage==='drill') {
+        const enemy=b.sides[1-s.side],leader=state.mats[enemy.commander]||{general:b.nprLeader},types=['infantry',...extraDieKinds(0,null,battleLeaderMat(leader,b),false)];
+        const pick=ruleChoice(state,task,[...new Set(types)].map(id=>({id,label:'Убрать '+id+' Die'})),'Military Drill');if(!pick)return true;
+        (b.drill||={})[enemy.commander]=pick.id;return true;
+    }
+    if(s.stage==='afterKnights'){delete b.resolution;return true;}
+    if(s.stage==='actions') {
+        b.window='actions';b.windowSeat=seat;
+        if(mat.bot)return true;
+        const cards=battleAvailableCards(state,b,seat),display=displayDecisions(state,seat).find(d=>d.decision.variants.some(v=>v.id==='tactics'));
+        const rows=[{id:'no',label:'Завершить боевые действия'},...cards.map(c=>({id:c.instance,label:cardById(c.id).title})),...(display?[{id:'display:'+display.id,label:'Innovatory Tactics'}]:[])];
+        if(rows.length===1)return true;
+        const pick=ruleChoice(state,task,rows,(s.side?'Защитник':'Нападающий')+': сыграть Battle Action');if(!pick)return true;if(pick.id==='no')return true;
+        const fromDisplay=pick.id.startsWith('display:'),c=cards.find(c=>c.instance===pick.id),face=c?cardById(c.id):null;
+        const count=fromDisplay?4:face.group==='MIL-10'?3:0;
+        if(count&&!s.selected){scriptTargetQuestion(state,{...task,step:{...s,pick:pick.id}},EURulesData.ARMY.LAND.map(id=>({id,label:id})),count,{repeated:true});return true;}
+        if(count&&(s.selected.length!==count||s.selected.some(t=>!EURulesData.ARMY.LAND.includes(t))))throw new Error('неверные дополнительные кубики');
+        const dice=count?s.selected:face.group==='MIL-02'?['infantry','infantry','cavalry']:['artillery','artillery'];
+        if(fromDisplay){const r=EURules.INTENTS.useDisplay.apply(state,{id:pick.id.slice(8),reward:'tactics',targets:{pick:dice}},{seat});if(!r.ok)throw new Error(r.reason);}
+        else{EUBudget.spendCard(mat,face);state.hands[seat]=state.hands[seat].filter(x=>x!==c);state.decks.MIL.discard.push(c.id);(b.displayDice||={})[seat]=(b.displayDice[seat]||[]).concat(dice);}
+        q([{...s,pick:null,selected:null}]);return true;
+    }
+    return true;
+}
+function rollUnifiedBattle(state,b) {
+    const sides=b.sides, armies=sides.map(side=>side.factions.filter(f=>factionUnits(state,b,f)>0).flatMap(f=>factionArmy(state,b,f)));
+    if(!armies[0].some(u=>u.count)||!armies[1].some(u=>u.count))return finishBattle(state,b,null,null);
+    const mats=sides.map(side=>state.mats[side.commander]||{general:b.nprLeader,admiral:b.nprLeader});
+    // Preserve the Solo single-token Naval chart. It is not a PR Fleet.
+    if(b.sea&&sides.every(side=>side.factions.length===1)&&mats.some(m=>m.bot)) {
+        return fightBotNaval(state,b);
+    }
+    if(!b.sea&&mats[0].bot&&sides[0].factions.length===1&&sides[1].factions.every(f=>f.seat<0)) {
+        const paper=sideUnits(state,b,b.defender),before=sideUnits(state,b,b.attacker),rolls=Array.from({length:paper},()=>rollDie(state,'infantry'));
+        const hits=rolls.filter(r=>r==='infantry'||r==='infantry-double').length,loss=applyCasualties(state,mats[0],b.where,hits);
+        let gone=b.rebel&&!sideUnits(state,b,b.attacker)?Math.min(paper,Math.floor(before/2)):paper;
+        for(const f of sides[1].factions){const n=Math.min(gone,f.count);f.count-=n;gone-=n;}
+        if(b.rebel)setRebelCount(state,b.where,sideUnits(state,b,b.defender));
+        b.dice={attacker:{rolls:[],doubles:0,total:paper-gone},defender:{rolls,doubles:0,total:hits},atkHits:paper-gone,defHits:hits,sea:false};b.round++;
+        const result=finishBattle(state,b,null,null);result.log.data.atkLoss=loss.removed;return result;
+    }
+    const line=mats.some(m=>hasContentIdea(m,'Line Infantry'));
+    const rolls=sides.map((side,i)=>{
+        const mat=mats[i],leader=battleLeaderMat(mat,b),extra=extraDieKinds(i===0?b.eventDice||0:0,null,leader,b.sea)
+            .concat(i===0?b.eventDiceKinds||[]:[],b.displayDice?.[side.commander]||[]);
+        let base;const drill=b.drill?.[side.commander];if(drill){const at=extra.indexOf(drill);if(at>=0)extra.splice(at,1);else if(drill==='infantry')base=2;}
+        const bot=!b.sea&&mat.bot?EURulesData.BOT.LAND_BATTLE_DICE[(mat.ideas||[]).some(id=>ideaFace(id)?.deck==='mil')?'ideas':'none']:undefined;
+        return rollSide(state,armies[i],extra,b.sea,bot??base,!b.sea&&(hasContentIdea(mat,'Line Infantry')||!line&&hasContentIdea(mat,'Tercios/Janissaries')));
+    });
+    const hits=rolls.map((r,i)=>r.total+(b.sea?navalHits(armies[i]):0));
+    b.dice={attacker:rolls[0],defender:rolls[1],atkHits:hits[0],defHits:hits[1],sea:b.sea};b.round++;b.window='casualties';
+    b.resolution={stage:'casualties',sea:b.sea,nprSide:b.defender<0,losses:{},paperLosses:{},kind:'normal'};
+    for(const f of sides.flatMap(x=>x.factions))if(f.seat>=0)b.resolution.losses[f.seat]={removed:0,exhausted:0,sunk:0,types:[]};
+    b.resolution.losses[-1]={removed:0,types:[]};
+    return battleProcedure(state,b,[0,1].map(i=>({who:state.mats[b.attacker].id,step:{op:'battleAllocate',battle:b.id,side:i,hits:hits[1-i],order:[]}})));
+}
+function allocateBattleHits(state,task) {
+    const s=task.step,b=state.battles.find(x=>x.id===s.battle),side=b.sides?.[s.side];if(!b?.open||!side||!s.hits)return;
+    const factions=side.factions.filter(f=>factionUnits(state,b,f)>0),order=s.order||[],remaining=factions.filter(f=>!order.includes(f.id));
+    if(remaining.length) {
+        const high=Math.max(...remaining.map(f=>factionUnits(state,b,f))),tied=remaining.filter(f=>factionUnits(state,b,f)===high);
+        const choice=ruleChoice(state,{...task,who:state.mats[b.attacker].id},tied.map(f=>({id:f.id,label:realmTitle(f.realm)||'Повстанцы'})),'Порядок потерь фракций: ничья по числу отрядов');if(!choice)return;
+        scriptQueue(state,[{...s,pick:null,order:order.concat(choice.id)}],task);return;
+    }
+    let left=s.hits;const allocations={},capacity=f=>f.seat>=0&&b.sea?factionArmy(state,b,f).reduce((n,u)=>n+u.count*(u.type==='heavyShip'?2:1)-(u.hurt||0),0):factionUnits(state,b,f);
+    while(left>0){let changed=false;for(const id of order){const f=factions.find(f=>f.id===id);if(!f||(allocations[id]||0)>=capacity(f))continue;allocations[id]=(allocations[id]||0)+1;left--;changed=true;if(!left)break;}if(!changed)break;}
+    const tasks=[];
+    for(const id of order){const f=factions.find(f=>f.id===id),count=allocations[id]||0;if(!count)continue;
+        if(f.seat>=0)tasks.push({op:'each',who:f.realm,steps:[{op:'battleCasualties',battle:b.id,hits:count,cursor:0}]});
+        else {f.count=Math.max(0,f.count-count);b.resolution.paperLosses[id]=(b.resolution.paperLosses[id]||0)+count;
+            b.resolution.losses[-1]||={removed:0,types:[]};b.resolution.losses[-1].removed+=count;if(['rebel','invasion'].includes(f.kind))setRebelCount(state,b.where,f.count);}
+    }
+    b.nprHits=b.nprUnits-b.sides[1].factions.filter(f=>f.seat<0).reduce((n,f)=>n+f.count,0);
+    scriptQueue(state,tasks,task);
+}
+function beginRetreatChoices(state,b) {
+    const parent=state.contentEvent||null;
+    const tasks=b.sides.flatMap(side=>side.factions.filter(f=>f.seat>=0&&factionUnits(state,b,f)>0).map(f=>({who:f.realm,scope:'root',step:{op:'battleRetreatChoice',battle:b.id,seat:f.seat}})));
+    state.contentEvent={version:EURulesData.EVENT.SCRIPT_VERSION,source:'battleRetreat',id:'BATTLE-RETREAT:'+b.id+':'+b.round,title:'Бой · отступления',actor:b.attacker,
+        battle:b.id,parent,tasks,qseq:0,question:null,memory:{root:{}},rejected:{},affected:[],steps:[]};
+    return scriptRun(state);
+}
+function retreatAccess(state,mat,area,allowPermission=false,provinceRows=null) {
+    const rows=(provinceRows||EUSiege.provinces(state)).filter(p=>p.area===area),emperor=emperorMat(state);
+    const friendly=id=>id===mat.id||hasToken(mat,'alliances',id)||EUNpr.overlord(state,id)===mat.id;
+    if(emperor?.emperorDefence&&!areaLeftHre(state,area)&&EUGeography.area(area,state)?.hre!=='outside'&&(mat===emperor||warBetween(state,mat.id,emperor.id)))return {ok:true,cost:false};
+    if(rows.some(p=>{const id=EUSiege.lawfulRealm(state,p),control=p.occupiedBy?.realm||id;return friendly(id)||friendly(control)||warBetween(state,mat.id,id)||warBetween(state,mat.id,control);} ))return {ok:true,cost:false};
+    if(!missionRealmAtWar(state,mat.id)||effectiveClaims(mat).includes(area))return {ok:false,reason:'Military Access в этой нейтральной области недоступен'};
+    const owners=rows.length&&rows.every(p=>p.seat>=0&&p.kind!=='vassal'&&!p.occupiedBy)
+        ? [...new Set(rows.map(p=>p.owner))] : [];
+    if(owners.length&&!allowPermission&&!state.turn.access?.[mat.id]?.includes(area))return {ok:false,reason:'нужно сохранённое согласие владельца нейтральной PR'};
+    const influence=influenceIn(mat,area)>0;
+    return influence||mat.ducats>=3?{ok:true,cost:true,influence,owners}:{ok:false,reason:'нужны 1 Influence или 3 Ducats за Military Access'};
+}
+
+function clockwiseFrom(state,seat){const order=playOrder(state),at=Math.max(0,order.indexOf(seat));return order.slice(at).concat(order.slice(0,at));}
+
+
+function boardPeaceStamp(state,war) {
+    const groups=alliedPeaceSides(state,war);
+    return JSON.stringify(EUSiege.provinces(state).filter(r=>r.occupiedBy&&acrossAlliedPeace(groups,EUSiege.lawfulRealm(state,r),r.occupiedBy.realm))
+        .map(r=>[r.name,r.size,EUSiege.lawfulRealm(state,r),r.occupiedBy.realm,missionCoreOwner(state,r.name)]).sort((a,b)=>a[0].localeCompare(b[0])));
+}
+function negotiatedPeaceCheck(state,war,victor,loser,term) {
+    if(!PEACE_TERMS[term]||['annexation','vassalization'].includes(term))return {ok:false,reason:'это условие не допускает переговоров'};
+    if([victor,loser].some(id=>!matOf(state,id)||matOf(state,id).bot))return {ok:false,reason:'переговоры возможны только между двумя людьми'};
+    const reason=peaceTermReason(state,war,victor,loser,term);return reason?{ok:false,reason}:{ok:true};
+}
+function validateBoardPlan(state,war,victor,plan={},negotiated=false) {
+    const bad=reason=>({ok:false,reason}),groups=alliedPeaceSides(state,war),enemy=war.attacker===victor?war.defender:war.attacker;
+    if(!plan||Array.isArray(plan)||Object.keys(plan).some(k=>!['exchange','returns','liberate'].includes(k)))return bad('неверный план Keep Board');
+    const rows=EUSiege.provinces(state).filter(p=>p.occupiedBy&&acrossAlliedPeace(groups,EUSiege.lawfulRealm(state,p),p.occupiedBy.realm));
+    const normalized={exchange:null,returns:[],liberate:[]},seen=new Set();
+    const take=(name,by=null)=>{const row=rows.find(r=>r.name===name&&!r.capital&&(!by||r.occupiedBy.realm===by));if(!row||seen.has(name))return null;seen.add(name);return row;};
+    if(plan.exchange){const e=plan.exchange;
+        if(Object.keys(e).some(k=>!['give','receive'].includes(k))||!Array.isArray(e.give)||!Array.isArray(e.receive))return bad('обмену нужны два списка провинций');
+        const give=e.give.map(n=>take(n,victor)),receive=e.receive.map(n=>take(n,enemy));
+        if(give.some(r=>!r)||receive.some(r=>!r)||give.reduce((n,r)=>n+EUSiege.taxValue(r),0)!==receive.reduce((n,r)=>n+EUSiege.taxValue(r),0))return bad('обмен только неповторяющихся оккупированных провинций равного общего Tax');
+        normalized.exchange={give:e.give.slice(),receive:e.receive.slice()};
+    }
+    if(!Array.isArray(plan.returns||[])||!Array.isArray(plan.liberate||[]))return bad('возвраты и освобождения должны быть списками');
+    for(const r of plan.returns||[]){if(!r||Object.keys(r).some(k=>!['province','price'].includes(k)))return bad('неверный возврат');
+        const row=take(r.province,negotiated?null:victor);if(!row)return bad('недопустимая возвращаемая провинция');
+        const fixed=EUSiege.taxValue(row)*3,price=r.price??fixed;
+        if(!Number.isSafeInteger(price)||price<0||!negotiated&&price!==fixed)return bad('навязанный возврат стоит ровно 3 Ducats/Tax');
+        normalized.returns.push({province:r.province,price});
+    }
+    for(const r of plan.liberate||[]){if(!r||Object.keys(r).some(k=>!['province','colour'].includes(k)))return bad('неверное освобождение');
+        const row=take(r.province,negotiated?null:victor);if(!row||missionIsCore(state,row.name,EUSiege.lawfulRealm(state,row)))return bad('нельзя освобождать Core законного владельца');
+        const colours=['red','blue','green','yellow','pink'];if(!missionCoreOwner(state,row.name)&&!colours.includes(r.colour))return bad('для территории нужен цвет DNPR');
+        normalized.liberate.push({province:r.province,...(r.colour?{colour:r.colour}:{})});
+    }
+    return {ok:true,plan:normalized};
+}
+function beginBoardPlanner(state,seat,enemy,request) {
+    const task={who:state.mats[seat].id,scope:'root',step:{op:'boardPlanner',enemy,request,plan:{exchange:{give:[],receive:[]},returns:[],liberate:[],...(request.plan||{})}}};
+    state.contentEvent={version:EURulesData.EVENT.SCRIPT_VERSION,source:'boardPlanner',id:'BOARD-PLAN:'+(state.seq+1),title:'Keep Board · план мира',actor:seat,
+        tasks:[task],qseq:0,question:null,memory:{root:{}},rejected:{},affected:[],steps:[]};return scriptRun(state);
+}
+function scriptBoardPlanner(state,task) {
+    const s=task.step;if(s.op!=='boardPlanner')return false;
+    const mat=matOf(state,task.who),war=warBetween(state,mat.id,s.enemy);if(!war)throw new Error('война завершилась');
+    const plan=s.plan,groups=alliedPeaceSides(state,war),used=new Set([...plan.exchange.give,...plan.exchange.receive,...plan.returns.map(r=>r.province),...plan.liberate.map(r=>r.province)]);
+    const rows=EUSiege.provinces(state).filter(r=>r.occupiedBy&&!r.capital&&acrossAlliedPeace(groups,EUSiege.lawfulRealm(state,r),r.occupiedBy.realm));
+    const actor=s.request.victor&&s.request.victor!=='none'?s.request.victor:mat.id,enemy=actor===mat.id?s.enemy:mat.id;
+    const difference=plan.exchange.give.reduce((n,id)=>n+EUSiege.taxValue(rows.find(r=>r.name===id)),0)-plan.exchange.receive.reduce((n,id)=>n+EUSiege.taxValue(rows.find(r=>r.name===id)),0);
+    if(s.pick==='done'){
+        const request={...s.request,t:'peace',realm:s.enemy,configure:false,plan};
+        const p=state.contentEvent;state.contentEvent=null;
+        const result=EURules.INTENTS.peace.apply(state,request,{seat:seatOfRealm(state,mat.id)});if(!result.ok){state.contentEvent=p;throw new Error(result.reason);}return true;
+    }
+    if(s.pick==='cancel'){state.contentEvent.tasks=[];return true;}
+    if(s.pick){const [action,name]=JSON.parse(s.pick),row=rows.find(r=>r.name===name);if(!row||used.has(name))throw new Error('провинция больше не доступна');
+        if(action==='exchange')plan.exchange[row.occupiedBy.realm===actor?'give':'receive'].push(name);
+        else if(action==='return'){
+            if(s.request.negotiated&&s.price==null){scriptQuestion(state,{...task,step:{...s,label:'Возврат '+name+' · согласованная цена'}},'action',[
+                {id:'price',label:'Записать цену в общее предложение',form:{command:'peaceReturnPrice',fields:[{name:'price',label:'Ducats',kind:'number',min:0,value:EUSiege.taxValue(row)*3}]}}
+            ]);return true;}
+            plan.returns.push({province:name,price:s.request.negotiated?s.price:EUSiege.taxValue(row)*3});
+        }
+        else if(action==='liberate'){
+            if(!missionCoreOwner(state,name)&&!s.colour){scriptQuestion(state,task,'choice',['red','blue','green','yellow','pink'].map(colour=>({id:colour,label:'DNPR · '+colour,steps:[{...s,colour}]})));return true;}
+            plan.liberate.push({province:name,...(s.colour?{colour:s.colour}:{})});
+        }else throw new Error('неизвестный пункт плана');
+        scriptQueue(state,[{...s,pick:null,colour:null,price:null}],task);return true;
+    }
+    const options=[{id:'cancel',label:'Отменить план без изменений'}];
+    if(!difference)options.push({id:'done',label:s.request.negotiated?'Отправить весь план на согласие':'Применить план; остальные провинции оставить оккупантам'});
+    for(const row of rows.filter(r=>!used.has(r.name))){const mine=row.occupiedBy.realm===actor;
+        if(mine||s.request.negotiated){options.push({id:JSON.stringify(['return',row.name]),label:'Вернуть '+row.name+' · '+EUSiege.taxValue(row)*3+' Ducats'});
+            if(!missionIsCore(state,row.name,EUSiege.lawfulRealm(state,row)))options.push({id:JSON.stringify(['liberate',row.name]),label:'Освободить '+row.name+(s.request.negotiated?' без Prestige':' · '+EUSiege.taxValue(row)+' Prestige')});}
+        if(row.occupiedBy.realm===actor||row.occupiedBy.realm===enemy)options.push({id:JSON.stringify(['exchange',row.name]),label:'В обмен: '+row.name+' · '+EUSiege.taxValue(row)+' Tax'});
+    }
+    ruleChoice(state,task,options,'План без немедленных изменений · дисбаланс обмена '+difference+' Tax');return true;
+}
+function warVictoryBeforeEmperor(state,emperor,mat,enemy,cmd){return cmd.victor!=='none'&&[mat.id,enemy].some(id=>(emperor.imperialAggressors||[]).includes(id));}
+
+EURules.influenceOptions=(state,seat)=>{
+    const mat=state.mats[seat];if(!mat||!isActive(state,seat)||mat.hasPassed||mat.bot||state.contentEvent||battleAt(state))return {areas:[],retrieve:[]};
+    const reach=state.turn.reach?.[mat.id]||influenceReach(state,mat);
+    const areas=reach.filter(a=>influenceAreaLegal(state,a)).map(area=>({area,max:Math.max(0,Math.min(2-(state.turn.influencePlaced?.[mat.id]?.[area]||0),5-Object.values(state.mats).reduce((n,m)=>n+influenceIn(m,area),0)))})).filter(r=>r.max>0);
+    return {areas,cubes:30-supplyCubesUsed(mat),retrieve:[...new Set((mat.influence||[]).filter(i=>!i.imperial&&i.value>0).map(i=>String(i.area).toUpperCase()))].map(area=>({area,max:regularInfluence(mat,area)}))};
+};
+EURules.negotiatedPeaceOptions=(state,war,seat)=>{
+    const mat=state.mats[seat],enemy=war.attacker===mat?.id?war.defender:war.attacker;if(!mat||!matOf(state,enemy)||mat.bot||matOf(state,enemy).bot)return [];
+    return ['white','board','humiliation','conversion','succession'].flatMap(term=>[mat.id,enemy,...(['white','board'].includes(term)?['none']:[])].filter(victor=>term!=='white'||victor!==enemy).flatMap(victor=>{
+        const id=victor==='none'?mat.id:victor,loser=id===mat.id?enemy:mat.id;return negotiatedPeaceCheck(state,war,id,loser,term).ok?[{term,victor,title:PEACE_TERMS[term].title+' · '+(victor==='none'?'без победителя':realmTitle(victor))}]:[];
+    }));
+};
+
+// §10: one immediate Cut Ties and/or PR Diplomacy Action, by ONE agreed actor.
+// These helpers are also used by their normal, non-Peace Actions.
+function payCutTiesTokens(state,mat,plan){
+    for(const r of plan.returned.influence)removeInfluence(state,mat,r.value,new Set([r.area]));
+    for(const area of plan.returned.claims)mat.claims=(mat.claims||[]).filter(c=>(EUGeography.areaName(c,state)||String(c).toUpperCase())!==area);
+    for(const r of plan.ended)for(const one of r.paid)applyTokenStep(state,mat,{field:'influence',area:one.area,amount:-one.value});
+}
+function endCutTiesTokens(state,mat,ended){
+    for(const r of ended){const loss=scriptEndAlliance(state,mat,r.realm);r.units=loss.units;r.removalPending=loss.pending;
+        state.truces=(state.truces||[]).filter(t=>!(t.a===mat.id&&t.b===r.realm||t.b===mat.id&&t.a===r.realm));
+        state.truces.push({a:mat.id,b:r.realm,untilRound:state.turn.round+EURulesData.DIPLO.TRUCE_PHASES});}
+}
+function commitDiplomaticDeal(state,quote){
+    const from=matOf(state,quote.from),other=matOf(state,quote.target);from.monarch.dip-=quote.dip;
+    for(const m of [from,other]){m.monarch.adm-=quote.adm;m.ducats+=quote.ducats[m.id];m.prestige=(m.prestige||0)+quote.prestige[m.id];}
+    for(const type of quote.types){const r=applyTokenStep(state,from,{field:type,realm:other.id,amount:1});if(r.refused)throw new Error(r.refused);}
+    transferDiplomaticProvinces(state,quote.provinces);
+}
+function negotiatedExtrasPlan(state,war,from,victor,loser,term,plan,extras,noVictor=false){
+    const bad=reason=>({ok:false,reason});if(extras==null)return {ok:true,request:null,quote:null};
+    if(!extras||Array.isArray(extras)||Object.keys(extras).some(k=>!['actor','cutTies','diplomacy'].includes(k))||!extras.cutTies&&!extras.diplomacy)return bad('укажите дополнительное действие согласованного мира');
+    const actor=extras.actor||from;if(![victor,loser].includes(actor))return bad('дополнительное действие может выполнить только один из участников');
+    const draft=EUState.clone(state);draft.contentEvent={source:'peaceOffer',offer:{},tasks:[],steps:[],memory:{root:{}}};
+    const w=draft.wars.find(w=>w.id===war.id);const resolved=resolvePeaceTerms(draft,w,matOf(draft,victor),loser,term,{plan,negotiated:true,victor:noVictor?'none':victor});if(!resolved.ok)return bad(resolved.reason);
+    const m=matOf(draft,actor);let cut=null,diplomacy=null,request={actor};
+    if(extras.cutTies){
+        cut=cutTiesPlan(draft,m,extras.cutTies);if(cut.error)return bad(cut.error);
+        if(cut.question)return {ok:false,question:cut.question,actor};
+        request.cutTies=JSON.parse(JSON.stringify(extras.cutTies));
+        payCutTiesTokens(draft,m,cut);endCutTiesTokens(draft,m,JSON.parse(JSON.stringify(cut.ended)));
+    }
+    if(extras.diplomacy){
+        const target=actor===victor?loser:victor;
+        if(Object.hasOwn(extras.diplomacy,'realm')&&extras.diplomacy.realm!==target)return bad('дополнительная дипломатия только с участником этого мира');
+        // Negotiated Peace explicitly disregards being at War, including other
+        // Wars. All costs, Claims, ownership and physical supply remain checked.
+        draft.wars=[];
+        const planned=diplomaticDealPlan(draft,m,{...extras.diplomacy,realm:target});if(!planned.ok)return bad(planned.reason);
+        diplomacy=planned.quote;request.diplomacy=planned.request;
+    }
+    return {ok:true,request,quote:{actor,cut,diplomacy}};
+}
+function commitNegotiatedExtras(state,quote,task){
+    const mat=matOf(state,quote.actor),p=state.contentEvent;
+    if(quote.cut){payCutTiesTokens(state,mat,quote.cut);endCutTiesTokens(state,mat,quote.cut.ended);
+        const stability=quote.cut.ended.reduce((n,r)=>n+r.stability,0);if(stability)scriptQueue(state,[{op:'gain',values:{stability}}],task,quote.actor);}
+    if(quote.diplomacy){commitDiplomaticDeal(state,quote.diplomacy);queueDiplomaticCards(state,task,quote.diplomacy);}
+    p.steps.push({op:'negotiatedActions',actor:quote.actor,cut:quote.cut,diplomacy:quote.diplomacy?diplomaticDealLog({...quote.diplomacy,contract:1}):null});
+}
+
+
+/** Pure §9b quote, shared by ordinary and Event-granted Land Activations. */
+function landMovePlan(state,seat,cmd,permittedBy=null,payment=null,context=null) {
+    const bad=reason=>({ok:false,reason}),mat=state.mats[seat];
+    if(!mat||Object.keys(cmd).some(k=>!['t','from','to','via','type','count','access','battleDice'].includes(k)))return bad('неверные параметры перемещения');
+    if(cmd.access!==undefined&&!['influence','ducats'].includes(cmd.access))return bad('выберите оплату Military Access');
+    if(cmd.count!==undefined&&(!Number.isSafeInteger(cmd.count)||cmd.count<1||!cmd.type))return bad('укажите тип и положительное число отрядов');
+    const path=[cmd.from,...(cmd.via?[cmd.via]:[]),cmd.to];
+    if(path.some(a=>!EUGeography.area(a,state))||new Set(path).size!==path.length)return bad('нужен путь без повторов по известным областям');
+    const army=armyAt(mat,cmd.from);
+    if(!army||army.onMap===false||battleAt(state,cmd.from))return bad('нужна свободная от боя армия в исходной области');
+    const slots=army.units.filter(u=>EURulesData.ARMY.LAND.includes(u.type)&&u.count>0),slot=cmd.type?slots.find(u=>u.type===cmd.type):null;
+    if(!slots.length||cmd.type&&!slot||cmd.type&&!EURulesData.ARMY.LAND.includes(cmd.type))return bad('нет выбранных сухопутных отрядов');
+    const load=cmd.type?(cmd.count??1):slots.reduce((n,u)=>n+u.count,0);
+    if(slot&&load>slot.count)return bad('нельзя переместить больше имеющихся отрядов');
+    const status=context?.status||peaceAreaStatus(state,mat);
+    let cost=EURulesData.ARMY.RECRUIT_MP,access=null;
+    for(let i=1;i<path.length;i++){
+        const from=path[i-1],to=path[i];
+        if(EURules.isOffLimits(state,to)||battleAt(state,to))return bad('целевая область вне сценария или уже содержит бой');
+        const land=areAdjacent(state,from,to),bridge=land?null:navalBridge(state,seat,mat,from,to,context);
+        if(!land&&!bridge)return bad('нет сухопутной границы или допустимого морского моста');
+        if(bridge&&bridge.capacity<load)return bad('недостаточно вместимости морского моста: '+bridge.capacity);
+        if(i<path.length-1&&(!status.friendly.has(to)||EUGeography.area(to,state).distant))return bad('движение заканчивается в первой Hostile, Neutral или Distant Area');
+        if(EUGeography.border(from,to)?.kind==='mountain'&&!status.friendly.has(to))cost+=Math.max(0,Math.ceil(load/EURulesData.WAR.MOUNTAIN_UNITS)-1);
+        const check=retreatAccess(state,mat,to,true,context?.rows);if(!check.ok)return bad(check.reason);
+        if(check.cost)access={...check,area:to};
+    }
+    if(mat.monarch.mil<cost)return bad('нужно '+cost+' MIL, включая горную границу');
+    const pay=payment||cmd.access||(access?.influence?(mat.ducats>=3?null:'influence'):'ducats');
+    if(access&&pay==='influence'&&!access.influence||access&&pay==='ducats'&&mat.ducats<3)return bad('недостаточно средств для Military Access');
+    const permission=access?.owners?.length&&!access.owners.includes(permittedBy);
+    return {ok:true,path,load,cost,slot:slot?{type:slot.type,mercenary:!!slot.mercenary,allied:slot.allied||false}:null,access,pay,
+        needsDecision:!!(permission||access&&!pay),permission:!!permission};
+}
+function executeLandMove(state,seat,cmd,plan,granted=null) {
+    const mat=state.mats[seat],parent=state.contentEvent;
+    if(plan.access){if(plan.pay==='influence')removeInfluence(state,mat,1,new Set([plan.access.area]));else mat.ducats-=3;}
+    const slot=plan.slot;
+    if(slot){takeUnits(mat,cmd.from,slot.type,plan.load,slot.mercenary,slot.allied);addUnits(mat,cmd.to,slot.type,plan.load,slot.mercenary,slot.allied);}
+    else moveArmy(mat,cmd.from,cmd.to);
+    mat.monarch.mil-=plan.cost;
+    if(!granted)mat.hasTakenTurn=true;
+    const battle=startBattle(state,cmd.to,seat,cmd.from);
+    const data={seat,from:cmd.from,to:cmd.to,path:plan.path,units:plan.load,mp:plan.cost,access:plan.access?plan.pay:null,battle:!!battle};
+    if(battle&&granted?.spec?.extraDice)Object.assign(battle,{eventDiceKinds:Object.values(cmd.battleDice||{})});
+    if(parent?.source==='movement'){parent.moved=true;if(battle)parent.waitingBattle={seat};parent.steps.push({op:'move',...data});}
+    else if(granted){parent.steps.push({op:'move',...data});if(battle)parent.waitingBattle={seat};}
+    else if(!battle)advanceTurn(state,seat);
+    return {ok:true,battle,log:{kind:'move',data}};
+}
+function queueMilitaryPermission(state,task,mover,area,owners,next,declined) {
+    const rows=owners.map(id=>({id,label:'Попросить разрешение · '+realmTitle(id)}));
+    const chosen=task.step.accessOwner||null;
+    if(!chosen&&rows.length>1){scriptQuestion(state,{...task,who:mover.id},'choice',rows.map(r=>({id:r.id,label:r.label,steps:[{...next,accessOwner:r.id}]})));return;}
+    const owner=chosen||owners[0];if(!owners.includes(owner))throw new Error('владелец нейтральной области изменился');
+    scriptQueue(state,[{op:'accessConsent',area,mover:mover.id,next,declined}],task,owner);
+}
+function scriptMilitaryAccess(state,task) {
+    const s=task.step,p=state.contentEvent;
+    if(s.op==='accessConsent'){
+        const mat=matOf(state,task.who);
+        const resume=(yes)=>[{op:'each',who:s.mover,steps:[{...(yes?s.next:s.declined),...(yes?{permittedBy:task.who}:{}),accessOwner:null}]}];
+        if(mat.bot){scriptQueue(state,resume(false),task);return true;}
+        scriptQuestion(state,{...task,step:{...s,label:'Разрешить '+realmTitle(s.mover)+' войти в '+s.area+'? Военный доступ оплачивает входящий игрок.'}},'choice',[
+            {id:'no',label:'Не разрешать',steps:resume(false)},{id:'yes',label:'Разрешить эту операцию',steps:resume(true)}]);return true;
+    }
+    if(s.op!=='landMove')return false;
+    const seat=seatOfRealm(state,task.who),mat=state.mats[seat];
+    if(s.declined){if(s.granted?.credit)mat.monarch.mil-=s.granted.credit;return true;}
+    const plan=landMovePlan(state,seat,s.request,s.permittedBy,s.payment);if(!plan.ok)throw new Error(plan.reason);
+    if(plan.permission){queueMilitaryPermission(state,task,mat,plan.access.area,plan.access.owners,s,{...s,declined:true});return true;}
+    if(plan.access&&!plan.pay){scriptQuestion(state,{...task,step:{...s,label:'Military Access · '+plan.access.area}},'choice',[
+        {id:'influence',label:'Снять 1 Influence',steps:[{...s,payment:'influence'}]},
+        {id:'ducats',label:'Заплатить 3 Ducats',steps:[{...s,payment:'ducats'}]}]);return true;}
+    const r=executeLandMove(state,seat,s.request,plan,s.granted);if(!r.ok)throw new Error(r.reason);return true;
+}
+
+function hreProtectedSubject(state,aggressor,subject) {
+    const e=emperorMat(state);
+    return !!(e?.emperorDefence&&e.id!==subject&&EUNpr.isNpr(state,subject)&&realmHreMember(state,subject)
+        &&!realmHreMember(state,aggressor)&&warBetween(state,e.id,aggressor)&&!warBetween(state,e.id,subject));
+}
+function hreSubjectPeaceReason(state,aggressor,subject) {
+    if(!hreProtectedSubject(state,aggressor,subject))return null;
+    const e=emperorMat(state),v=warVictory(state,warBetween(state,aggressor,e.id));
+    return v.winner===aggressor&&['partial','total','surrender'].includes(v.kind)?null:'отдельный мир с NPR Imperial Subject требует Partial/Total Victory над императором';
+}
+
+function resumePeaceRequest(state,request,seat) {
+    const old=state.contentEvent;state.contentEvent=null;
+    const r=EURules.INTENTS.peace.apply(state,request,{seat});
+    if(!r.ok){state.contentEvent=old;throw new Error(r.reason);}
+    if(r.log)EURules.log(state,r.log,seat);
+    return true;
+}
+function beginPeacePackage(state,seat,request,payment=null){
+    const who=payment?(request.extras?.actor||state.mats[seat].id):state.mats[seat].id;
+    const step=payment?{op:'peaceCutPayment',request,...payment}:{op:'peacePackage',request};
+    state.contentEvent={version:EURulesData.EVENT.SCRIPT_VERSION,source:'peacePackage',id:'PEACE-PACKAGE:'+(state.seq+1),title:'Единое мирное соглашение',actor:seat,
+        tasks:[{who,scope:'root',step}],qseq:0,question:null,memory:{root:{}},steps:[]};return scriptRun(state);
+}
+function scriptPeacePackage(state,task){
+    const s=task.step;if(s.op==='peaceCutPayment'){scriptTargetQuestion(state,task,s.rows,s.count,{repeated:true});return true;}
+    if(s.op!=='peacePackage')return false;
+    const p=state.contentEvent,from=state.mats[p.actor],other=matOf(state,s.request.realm);
+    if(s.pick==='cancel')return true;
+    if(s.pick==='none'){resumePeaceRequest(state,{...s.request,configureExtras:false},p.actor);return true;}
+    if(!s.actor){
+        scriptQuestion(state,{...task,step:{...s,label:'Мир и дополнительные действия принимаются или отклоняются одним пакетом. До согласия ничего не списывается.'}},'choice',[
+            {id:'cancel',label:'Отменить предложение',steps:[]},{id:'none',label:'Только мир, без дополнительных Actions',steps:[{...s,pick:'none'}]},
+            ...[from,other].map(m=>({id:m.id,label:'Добавить Cut Ties / Diplomacy · '+m.name,steps:[{...s,actor:m.id}]}))]);return true;
+    }
+    const m=matOf(state,s.actor),target=m===from?other:from;
+    const number=(name,label,min=0,max=null)=>({name,label,kind:'number',min,...(max==null?{}:{max})});
+    const set=(name,label,options)=>({name,label,kind:'set',options,optional:true});
+    const sales=EUSiege.provinces(state).filter(r=>[m.id,target.id].includes(r.owner)&&!r.capital&&r.kind!=='vassal').map(r=>r.name);
+    const areas=[...new Set((m.influence||[]).map(i=>i.area))];
+    const fields=[{name:'cutTies',label:'Cut Ties (штрафы по обычным правилам)',kind:'optionalObject',columns:[
+        set('alliances','Расторгнуть союзы',m.alliances||[]),set('claims','Вернуть Claims',m.claims||[]),
+        ...(areas.length?[{name:'influence',label:'Добровольно вернуть Influence (0 — не возвращать)',kind:'rows',columns:[{name:'area',options:areas},number('count','Кубиков',0,5)]}]:[])]},
+        {name:'diplomacy',label:'Player-to-Player Diplomacy с '+target.name,kind:'optionalObject',columns:[
+            {name:'marriage',label:'Брак · 1 DIP',kind:'bool'},{name:'alliance',label:'Союз · 1 DIP',kind:'bool'},{name:'deck',label:'Колода за брак',options:['ADM','DIP','MIL']},
+            {name:'support',label:'Monetary Support',kind:'optionalObject',columns:[{name:'from',label:'Кто передаёт деньги',options:[m.id,target.id]},number('amount','Ducats',1)]},
+            ...(sales.length?[{name:'sales',label:'Buy/Sell (нельзя вместе с Support)',kind:'optionalObject',columns:[{name:'provinces',kind:'rows',columns:[{name:'province',options:sales},
+                {name:'seller',label:'Продавец',options:[m.id,target.id]},number('price','Цена',3,15)]}]}]:[])
+        ]}];
+    scriptQuestion(state,{...task,step:{...s,label:'Действие '+m.name+' после мира. Цели, ресурсы, штрафы и запас перепроверяются на принятии.'}},'action',[
+        {id:'submit',label:'Добавить к предложению',form:{command:'peaceExtras',fields}},{id:'cancel',label:'Отменить предложение'}]);return true;
+}
+
+
+EURules.battleProjection=(state,b,seat)=>({
+    ...b,
+    mine:b.sides?b.sides.some(s=>s.factions.some(f=>f.seat===seat)):[b.attacker,b.defender].includes(seat),
+    canFight:b.open&&b.attacker===seat&&(!state.contentEvent||!!state.contentEvent.waitingBattle),
+    retreatOptions:b.open&&!state.contentEvent?EURules.retreatOptions(state,b,seat):[],
+    forces:(b.sides||[]).map(side=>({commander:side.commander,units:side.factions.reduce((n,f)=>n+factionUnits(state,b,f),0),
+        factions:side.factions.map(f=>({realm:f.realm,seat:f.seat,kind:f.kind||'pr',units:factionUnits(state,b,f)}))}))
+});
+EURules.moveOptions=(state,seat)=>{
+    const mat=state.mats[seat];
+    if(!mat||mat.bot||!isActive(state,seat)||mat.hasPassed||state.contentEvent||battleAt(state))return [];
+    const rows=EUSiege.provinces(state),status=peaceAreaStatus(state,mat,rows),out=[],ports=portList(state);
+    const blockedSeas=new Set(EUGeography.book().seas.zones.filter(z=>Object.values(state.mats).some(m=>(m===mat||hasToken(mat,'alliances',m.id))&&shipCount(m,z.name,null)>0)&&hostileZone(state,seat,z.name)).map(z=>z.name));
+    const context={rows,status,ports,blockedSeas};
+    const bridgePossible=Object.values(state.mats).some(m=>(m===mat||hasToken(mat,'alliances',m.id))&&(m.armies||[]).some(a=>EUGeography.sea(a.where)&&a.units.some(u=>EURulesData.ARMY.SEA.includes(u.type))));
+    const coasts=bridgePossible?[...new Set(portList(state).map(p=>p.area))]:[];
+    for(const army of mat.armies||[]){
+        if(army.onMap===false||!EUGeography.area(army.where,state)||!army.units.some(u=>EURulesData.ARMY.LAND.includes(u.type)))continue;
+        const from=army.where,near=state.adjacency[from]||[];
+        /** @type {Map<string,any>} */ const paths=new Map([...near,...coasts].filter(to=>to!==from).map(to=>[to,{t:'move',from,to}]));
+        for(const via of near)if(status.friendly.has(via)&&!EUGeography.area(via,state)?.distant)for(const to of state.adjacency[via]||[])if(to!==from&&!paths.has(to))paths.set(to,{t:'move',from,via,to});
+        for(const request of paths.values()){const plan=landMovePlan(state,seat,request,null,null,context);if(plan.ok)out.push({...request,mil:plan.cost,access:!!plan.access,permission:plan.permission});}
     }
     return out;
 };

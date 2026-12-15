@@ -1393,7 +1393,7 @@ try {
             for (const [i, value] of values.entries()) await form.locator('[data-content-target=pick]').nth(i).selectOption(value);
             await intent(p, () => form.locator('button[type=submit]').click());
         }
-        async function drawer(p) { await p.locator('[data-tab=diplo]').click(); await p.locator('.relation-maintenance > summary').click(); }
+        async function drawer(p) { await p.locator('[data-tab=diplo]').click(); for (const s of await p.locator('.relation-maintenance > summary').all()) await s.click(); }
         async function forged(p, cmd) {
             const n = await p.evaluate(() => rejections.length); await p.evaluate(c => EUNet.send(c), cmd); await p.waitForFunction(n => rejections.length > n, n);
         }
