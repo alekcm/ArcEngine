@@ -77,6 +77,7 @@
   const DEFAULT_SELECTION = ['atreides', 'harkonnen', 'emperor', 'fremen'];
   const STORAGE_KEY = 'arcengine.dune.table.v1';
   const $ = (id) => document.getElementById(id);
+  const HUD_COLORS = { gold: '#ffd66e', ink: '#14181f' };
   const state = {
     roster: DEFAULT_SELECTION.slice(),
     count: 4,
@@ -652,6 +653,7 @@
     savedExists = true;
   }
 
+  // ── screen rendering (HUD overlay, modeled on the EU client) ──────────────
   function renderLobby() {
     $('playerCount').textContent = state.count;
     if ($('roundLimit')) $('roundLimit').value = String(state.maxRounds);
@@ -663,8 +665,8 @@
     $('factionGrid').innerHTML = FACTIONS.map((f) => {
       const order = state.roster.indexOf(f.id);
       const selected = order !== -1;
-      const slot = selected ? `<small>МЕСТО ${order + 1}</small>` : `<small>${safeText(f.epithet)}</small>`;
-      return `<button class="faction-option${selected ? ' selected' : ''}" style="--faction-color:${f.color}" data-faction="${f.id}" aria-pressed="${selected}"><span class="faction-sigil">${f.short}</span><span><strong>${safeText(f.name)}</strong>${slot}</span></button>`;
+      const slot = selected ? `<small>место ${order + 1}</small>` : `<small>${safeText(f.epithet)}</small>`;
+      return `<button class="faction-option${selected ? ' on' : ''}" style="--faction-color:${f.color}" data-faction="${f.id}" aria-pressed="${selected}"><span class="faction-sigil">${f.short}</span><span><strong>${safeText(f.name)}</strong>${slot}</span></button>`;
     }).join('');
     $('factionGrid').querySelectorAll('[data-faction]').forEach((el) => el.addEventListener('click', () => {
       const id = el.dataset.faction;
@@ -682,14 +684,16 @@
     $('startGame').title = state.roster.length === state.count ? '' : `Выберите фракции для всех ${state.count} мест`;
     const canResume = savedExists && state.players.length > 0;
     $('resumeGame').classList.toggle('hidden', !canResume);
-    $('startGame').innerHTML = canResume ? 'Новая партия <b>→</b>' : 'Открыть стол <b>→</b>';
+    $('startGame').innerHTML = canResume ? 'Новая партия →' : 'Открыть стол →';
   }
+
   function renderPhases() {
     $('phaseTrack').innerHTML = PHASES.map((phase, i) => `<button class="phase-step${i === state.phase ? ' active' : ''}${i < state.phase ? ' done' : ''}" data-phase="${i}" aria-current="${i === state.phase ? 'step' : 'false'}">${phase.name}</button>`).join('');
     $('phaseTrack').querySelectorAll('[data-phase]').forEach((button) => button.addEventListener('click', () => {
       if (Number(button.dataset.phase) !== state.phase) showToast('Фазы идут строго по порядку; переходите кнопкой «Завершить фазу».');
     }));
   }
+
   function renderPlayers() {
     $('seatList').innerHTML = state.players.map((p, i) => {
       const f = faction(p.faction);
@@ -697,9 +701,10 @@
       const stormRank = state.stormOrder.indexOf(p.faction);
       const seatStatus = [4, 5].includes(state.phase) ? (phaseDone ? 'ГОТОВО' : i === state.active ? 'ВАШ ХОД' : 'ОЖИДАНИЕ') : i === state.active ? 'ВАШ ХОД' : `МЕСТО ${String(i + 1).padStart(2, '0')}`;
       const fedaykinOnMap = p.faction === 'fremen' ? Object.values(state.armies).flat().filter((army) => army.faction === 'fremen').reduce((sum, army) => sum + (Number(army.fedaykinCount) || 0), 0) : 0;
-      const special = `${p.faction === 'fremen' ? ` · Федайкины ${fedaykinOnMap}/${p.fedaykinReserve || 0}/${p.fedaykinTanks || 0}` : ''}${p.faction === 'ecaz' && p.ecazLoyaltyTraitor ? ` · открытая лояльность: «${safeText(p.ecazLoyaltyTraitor.name)}»` : ''}`;
+      const special = `${p.faction === 'fremen' ? ` · Федайкины ${fedaykinOnMap}/${p.fedaykinReserve || 0}/${p.fedaykinTanks || 0}` : ''}${p.faction === 'ecaz' && p.ecazLoyaltyTraitor ? ` · лояльность: «${safeText(p.ecazLoyaltyTraitor.name)}»` : ''}`;
       const techTokens = DuneModel.TECH_TOKEN_IDS.filter((token) => state.techTokens?.[token] === p.faction).map((token) => ({ axlotlTanks: 'Баки', heighliners: 'Хайлайнеры', spiceProduction: 'Производство пряности' })[token]).join(', ');
-      return `<button class="seat-card${i === state.active ? ' active' : ''}${phaseDone ? ' completed' : ''}" style="--faction-color:${f.color}" data-seat="${i}" aria-pressed="${i === state.active}"><span class="seat-crest">${f.short}</span><span class="seat-copy"><b>${safeText(f.name)}</b><small>${seatStatus}${stormRank >= 0 ? ` · БУРЯ ${stormRank + 1}` : ''} · карты ${p.hand?.length ?? 0}/${DuneModel.handLimitFor(state, p)} · резерв ${p.reserve ?? 0}${special}${techTokens ? ` · Техжетоны: ${safeText(techTokens)}` : ''}${state.tupileOccupantFaction && (p.faction === state.tupileOccupantFaction || DuneModel.allied(p.faction, state.tupileOccupantFaction, state.alliances)) ? ' · бонус руки Тупиле' : ''}</small></span><span class="seat-spice">${p.spice}</span></button>`;
+      const detail = `${seatStatus}${stormRank >= 0 ? ` · БУРЯ ${stormRank + 1}` : ''} · карты ${p.hand?.length ?? 0}/${DuneModel.handLimitFor(state, p)} · резерв ${p.reserve ?? 0}${special}${techTokens ? ` · Техжетоны: ${safeText(techTokens)}` : ''}${state.tupileOccupantFaction && (p.faction === state.tupileOccupantFaction || DuneModel.allied(p.faction, state.tupileOccupantFaction, state.alliances)) ? ' · бонус руки Тупиле' : ''}`;
+      return `<button class="seat${i === state.active ? ' active' : ''}${phaseDone ? ' done' : ''}" style="--faction-color:${f.color}" data-seat="${i}" aria-pressed="${i === state.active}" title="${safeText(f.name)} · ${safeText(detail)}"><span class="seat-mark">${f.short}</span><span class="seat-info"><b>${safeText(f.name)}</b><small>${safeText(detail)}</small></span><span class="seat-spice">${p.spice}</span></button>`;
     }).join('');
     $('seatList').querySelectorAll('[data-seat]').forEach((el) => el.addEventListener('click', () => {
       if (state.phase === 5 || state.phase === 6 || (state.phase === 4 && state.revivalKaramaWindow) || state.pendingChoamDuplicateSale || state.pendingChoamWorthlessCancellation || state.pendingChoamAllianceTrade) { showToast(state.phase === 5 ? 'В фазе движения порядок фракций фиксирован. Используйте «Передать ход».' : state.phase === 6 ? 'Во время сражения ход задаётся очередью закрытых боевых планов.' : state.pendingChoamDuplicateSale ? 'Сначала завершите выбор дубликатов CHOAM.' : state.pendingChoamWorthlessCancellation ? 'Сначала ответьте на эффект CHOAM Worthless.' : state.pendingChoamAllianceTrade ? 'Сначала завершите или отклоните обмен картами CHOAM.' : 'Сначала завершите окно ответа Karama в фазе возрождения.'); return; }
@@ -710,159 +715,118 @@
     const active = player();
     const f = active ? faction(active.faction) : FACTIONS[0];
     $('activeSeatNote').innerHTML = active ? `Активный игрок: <strong>${safeText(f.name)}</strong>. Нажмите на другую фракцию, чтобы выбрать её.` : 'Откройте стол и добавьте игроков.';
-    const activeFedaykin = active?.faction === 'fremen' ? Object.values(state.armies).flat().filter((army) => army.faction === 'fremen').reduce((sum, army) => sum + (Number(army.fedaykinCount) || 0), 0) : 0;
-    $('activePlayerCard').innerHTML = active ? `<span class="seat-crest" style="--faction-color:${f.color}">${f.short}</span><span><strong>${safeText(f.name)}</strong><small>${safeText(f.epithet)} · резерв ${active.reserve} · Баки ${active.tanks}${active.faction === 'fremen' ? ` · Федайкины: ${activeFedaykin} на карте / ${active.fedaykinReserve || 0} в резерве / ${active.fedaykinTanks || 0} в Баках` : ''}</small></span>` : '';
   }
+
   function syncHiddenMobileStrongholdSite() {
     const marker = SITES.find((site) => site.id === 'hidden-mobile-stronghold');
     const territory = SITES.find((site) => site.id === state.hiddenMobileStrongholdSiteId);
-    if (marker) {
-      marker.x = territory?.x ?? 68;
-      marker.y = territory?.y ?? 83;
-    }
+    if (marker) { marker.x = territory?.x ?? 68; marker.y = territory?.y ?? 83; }
   }
-  function renderSites() {
-    syncHiddenMobileStrongholdSite();
-    const stormAngle = ((state.stormSector * 20 - 90) * Math.PI) / 180;
-    const stormX = 50 + 47 * Math.cos(stormAngle);
-    const stormY = 50 + 47 * Math.sin(stormAngle);
-    $('mapSites').innerHTML = SITES.map((site) => {
-      const terror = state.moritaniTerrorTokens?.some((token) => token.siteId === site.id);
-      const ambassador = state.ecazAmbassadors?.find((token) => token.siteId === site.id);
-      const aftermath = state.moritaniAftermathSites?.includes(site.id);
-      const noField = (state.noFieldTokens || []).find((token) => token.siteId === site.id);
-      const discovery = (state.discoveryOnMap || []).find((entry) => entry.siteId === site.id);
-      const discoveryLabel = discovery ? (discovery.revealed ? `${discovery.token.name}` : 'жетон открытия лицом вниз') : '';
-      return `<button class="map-site${site.city ? ' city' : ''}${site.id === state.selectedSite ? ' selected' : ''}" style="--x:${site.x}%;--y:${site.y}%" data-site="${site.id}" data-map-x="${site.x}" data-map-y="${site.y}" title="${safeText(site.name)} · ${safeText(site.sub)}${terror ? ' · жетон террора лицом вниз' : ''}${ambassador ? ` · посол фракции ${safeText(faction(ambassador.tokenFaction).name)}` : ''}${aftermath ? ' · атомика: высадка запрещена' : ''}${noField ? ' · жетон No-Field Ричез' : ''}${discovery ? ` · ${safeText(discoveryLabel)}` : ''}" aria-label="Выбрать: ${safeText(site.name)}">${safeText(site.name)}${terror ? '<span class="terror-pin" aria-label="Скрытый жетон террора">◉</span>' : ''}${ambassador ? `<span class="terror-pin" aria-label="Посол фракции ${safeText(faction(ambassador.tokenFaction).name)}">♟</span>` : ''}${aftermath ? '<span class="aftermath-pin" aria-label="Последствия атомики">☢</span>' : ''}${noField ? '<span class="nofield-pin" aria-label="Жетон No-Field Ричез">◈</span>' : ''}${discovery ? `<span class="discovery-pin${discovery.revealed ? ' revealed' : ''}" aria-label="${safeText(discoveryLabel)}">⌘</span>` : ''}</button>`;
-    }).join('') + (state.stormStarted ? `<span class="storm-marker" style="--x:${stormX}%;--y:${stormY}%" data-map-x="${stormX}" data-map-y="${stormY}" title="Сектор бури ${state.stormSector + 1}">✦</span>` : '');
-    $('mapSites').querySelectorAll('[data-site]').forEach((el) => el.addEventListener('click', (event) => {
-      event.stopPropagation();
-      const site = SITES.find((s) => s.id === el.dataset.site);
-      state.selectedSite = site.id;
-      state.selectedHomeworld = null;
-      $('selectedPlaceLabel').textContent = site.name;
-      addLog(`Выбрана область «${site.name}».`);
-      render();
-    }));
-    const pins = [];
-    for (const [siteId, entries] of Object.entries(state.armies)) {
-      const site = SITES.find((s) => s.id === siteId);
-      if (!site || !Array.isArray(entries)) continue;
-      entries.forEach((entry, index) => {
-        if (!entry || entry.count <= 0) return;
-        const f = faction(entry.faction);
-        const offset = (index - (entries.length - 1) / 2) * 2.3;
-        pins.push(`<div class="army-pin" style="--x:calc(${site.x}% + ${offset}px);--y:calc(${site.y}% + ${12 + offset}px);--faction-color:${f.color}" data-map-x="${site.x}" data-map-y="${site.y}" data-offset-x="${offset}" data-offset-y="${12 + offset}" title="${safeText(f.name)} · ${entry.count} войск"><b>${f.short}</b><span>${entry.count}</span></div>`);
-      });
-    }
-    if (state.hiddenMobileStrongholdAdvisors > 0) {
-      const marker = SITES.find((site) => site.id === 'hidden-mobile-stronghold');
-      if (marker) pins.push(`<div class="army-pin advisor-pin" style="--x:calc(${marker.x}% + 18px);--y:calc(${marker.y}% + 14px);--faction-color:${faction('bene-gesserit').color}" data-map-x="${marker.x}" data-map-y="${marker.y}" data-offset-x="18" data-offset-y="14" title="Бене Гессерит · ${state.hiddenMobileStrongholdAdvisors} советник(ов), не участвуют в бою или контроле"><b>B</b><span>${state.hiddenMobileStrongholdAdvisors} сов.</span></div>`);
-    }
-    for (const [siteId, amount] of Object.entries(state.spiceOnMap)) {
-      const site = SITES.find((item) => item.id === siteId);
-      if (site && amount > 0) pins.push(`<div class="spice-pin" style="--x:${site.x}%;--y:${site.y}%" data-map-x="${site.x}" data-map-y="${site.y}" title="${safeText(site.name)} · ${amount} пряности">✳<b>${amount}</b></div>`);
-    }
-    for (const token of state.noFieldTokens || []) {
-      const site = SITES.find((item) => item.id === token.siteId);
-      if (site) pins.push(`<div class="army-pin nofield-pin" style="--x:calc(${site.x}% - 20px);--y:calc(${site.y}% + 6px);--faction-color:${faction('richese').color}" data-map-x="${site.x}" data-map-y="${site.y}" data-offset-x="-20" data-offset-y="6" title="Ричез · жетон No-Field ${token.revealed ? token.value : ''} лицом вниз"><b>R</b><span>${token.revealed ? token.value : '?'}</span></div>`);
-    }
-    for (const entry of state.discoveryOnMap || []) {
-      const site = SITES.find((item) => item.id === entry.siteId);
-      if (site) pins.push(`<div class="army-pin discovery-pin" style="--x:calc(${site.x}% + 22px);--y:calc(${site.y}% - 10px);--faction-color:${entry.type === 'smuggler' ? '#7fd3c8' : '#f3d98f'}" data-map-x="${site.x}" data-map-y="${site.y}" data-offset-x="22" data-offset-y="-10" title="${safeText(entry.revealed ? entry.token.name : 'Жетон открытия лицом вниз')} · ${safeText(entry.token.text || '')}"><b>${entry.type === 'smuggler' ? 'S' : 'H'}</b><span>${entry.revealed ? 'откр.' : '?'}</span></div>`);
-    }
-    $('armyMarkers').innerHTML = pins.join('');
+
+  // The 3D scene listens for clicks; game.js only names the picked territory or homeworld.
+  function selectSite(site) {
+    if (!site) return;
+    if (state.selectedSite === site.id && !state.selectedHomeworld) { render(); return; }
+    state.selectedSite = site.id;
+    state.selectedHomeworld = null;
+    addLog(`Выбрана область «${site.name}».`);
+    render();
   }
-  // Homeworld fields sit on the map ring around Arrakis. Clicking one selects that
-  // world, so the side panel shows its threshold, its Occupier and every force
-  // parked there — the same information the Homeworld cards carry.
-  function renderHomeworldsOnMap() {
-    const host = $('homeworldSites');
-    if (!host) return;
-    const fields = DuneModel.homeworldMapFields(state, SITES);
-    host.innerHTML = fields.map((field) => {
-      const f = faction(field.faction);
-      const active = state.selectedHomeworld === field.id;
-      const intruders = field.forces.filter((group) => group.faction !== field.faction);
-      const natives = field.forces.filter((group) => group.faction === field.faction);
-      const pins = [...natives, ...intruders].map((group, index) => {
-        const color = faction(group.faction).color;
-        const offset = (index - (field.forces.length - 1) / 2) * 18;
-        return `<span class="homeworld-pin" style="--faction-color:${color};--px:calc(50% + ${offset}px)" title="${safeText(faction(group.faction).name)} · ${group.count} сил">${safeText(faction(group.faction).short)}<b>${group.count}</b></span>`;
-      }).join('');
-      const reserveTitle = field.reserveType === 'sardaukar' ? 'Резерв сардаукаров' : 'Резерв фракции';
-      return `<button class="homeworld-field${field.threshold === 'low' ? ' low' : ''}${field.occupier ? ' occupied' : ''}${active ? ' selected' : ''}" style="--x:${field.x}%;--y:${field.y}%;--faction-color:${f.color}" data-homeworld="${safeText(field.id)}" data-map-x="${field.x}" data-map-y="${field.y}" title="${safeText(field.name)} · ${safeText(f.name)} · ${field.threshold === 'low' ? 'низкий порог' : 'высокий порог'} · ${reserveTitle.toLowerCase()} ${field.reserve}${field.occupier ? ` · занят «${safeText(faction(field.occupier).name)}»` : ''}"><span class="homeworld-crest">${safeText(f.short)}</span><span class="homeworld-label">${safeText(field.name)}</span>${field.threshold === 'low' ? '<span class="homeworld-low" aria-label="Низкий порог">▼</span>' : ''}${field.occupier ? `<span class="homeworld-flag" aria-label="Занят">⚑</span>` : ''}<span class="homeworld-reserve" title="${reserveTitle}">${field.reserve}</span>${pins ? `<span class="homeworld-pins">${pins}</span>` : ''}</button>`;
-    }).join('');
-    host.querySelectorAll('[data-homeworld]').forEach((el) => el.addEventListener('click', (event) => {
-      event.stopPropagation();
-      state.selectedHomeworld = el.dataset.homeworld;
-      state.selectedSite = null;
-      addLog(`Выбран родной мир «${safeText(DuneModel.homeworldById(el.dataset.homeworld, state)?.name || el.dataset.homeworld)}».`);
-      render();
-    }));
+  function selectHomeworld(id) {
+    const field = DuneModel.homeworldMapFields(state, SITES).find((entry) => entry.id === id);
+    if (!field) return;
+    state.selectedHomeworld = id;
+    state.selectedSite = null;
+    addLog(`Выбран родной мир «${field.name}».`);
+    render();
   }
+
   function renderTerritory() {
     const site = SITES.find((s) => s.id === state.selectedSite);
     const world = state.selectedHomeworld ? DuneModel.homeworldById(state.selectedHomeworld, state) : null;
     const worldFaction = world ? DuneModel.homeworldOwner(world.id, state) : null;
     const worldStatus = world ? DuneModel.homeworldStatus(state, worldFaction, world.id) : null;
-    if (world) {
-      $('selectedPlaceLabel').textContent = world.name;
-      $('territoryName').textContent = world.name;
-      $('territoryMeta').textContent = `Родной мир «${faction(worldFaction).name}» · вне Арракиса`;
-    } else {
-      $('selectedPlaceLabel').textContent = site ? site.name : 'Выберите сектор';
-      $('territoryName').textContent = site ? site.name : 'Ничего не выбрано';
-      $('territoryMeta').textContent = site ? `${site.sub} · Арракис` : 'Укажите область на карте';
-    }
-    const f = player() ? faction(player().faction) : null;
+    const label = world ? world.name : site ? site.name : 'Ничего не выбрано';
+    $('territoryName').textContent = label;
+    $('territoryMeta').textContent = world
+      ? `Родной мир «${faction(worldFaction).name}» · вне Арракиса`
+      : site ? `${site.sub} · Арракис` : 'Укажите область на карте';
+    const active = player();
+    const f = active ? faction(active.faction) : null;
     const army = site && f ? (state.armies[site.id] || []).find((x) => x.faction === f.id) : null;
-    $('spiceValue').textContent = player() ? player().spice : '—';
-    $('troopValue').textContent = player() ? player().troops : '—';
-    $('reserveValue').textContent = player() ? player().reserve : '—';
-    $('tankValue').textContent = player() ? `${player().tanks} в Баках` : '';
+    $('spiceValue').textContent = active ? active.spice : '—';
+    $('troopValue').textContent = active ? active.troops : '—';
+    $('reserveValue').textContent = active ? active.reserve : '—';
+    $('tankValue').textContent = active ? active.tanks : '—';
     $('bankValue').textContent = state.spiceBank;
-    $('activePlayerCard').style.setProperty('--faction-color', f ? f.color : FACTIONS[0].color);
+    if (typeof DuneHud !== 'undefined') {
+      if (active) DuneHud.setRealm(f.name, `${f.epithet} · ${active.hand?.length ?? 0} карт`, f.color);
+      else DuneHud.setRealm('Стол Арракиса', 'Военный совет не собран', HUD_COLORS.gold);
+    }
+    const rows = [];
+    const tags = [];
     if (world && worldStatus) {
       const groups = worldStatus.forces.map((group) => `${faction(group.faction).name} — ${group.count}`).join(', ');
-      $('selectionNote').textContent = [
-        `Родной мир ${world.name}: порог ${worldStatus.threshold === 'low'
-          ? `низкий (${worldStatus.bandLow}) — ${world.low}`
-          : `высокий (${worldStatus.bandHigh}) — ${world.high}`}`,
-        worldStatus.reserveType === 'sardaukar'
-          ? `резерв сардаукаров ${worldStatus.reserve}`
-          : `резерв ${worldStatus.reserve}`,
-        `в бою здесь +${DuneModel.homeworldCombat(world, worldStatus.threshold).dial} к колесу, взрыв снимает ${DuneModel.homeworldCombat(world, worldStatus.threshold).explosionLoss}`,
-        `силы: ${groups || 'нет'}`,
-        worldStatus.occupier ? `оккупант — ${faction(worldStatus.occupier).name}: ${worldStatus.occupied}` : 'не занят',
-      ].join(' · ');
-    } else {
-      $('selectionNote').textContent = site && player()
-        ? `Отряды «${f.name}» в области: ${army ? army.count : 0} · пряность на земле: ${state.spiceOnMap[site.id] || 0}.`
+      const combat = DuneModel.homeworldCombat(world, worldStatus.threshold);
+      rows.push(['Хозяин', faction(worldFaction).name]);
+      rows.push(['Порог', worldStatus.threshold === 'low' ? `низкий (${worldStatus.bandLow})` : `высокий (${worldStatus.bandHigh})`]);
+      rows.push([worldStatus.reserveType === 'sardaukar' ? 'Резерв сардаукаров' : 'Резерв', worldStatus.reserve]);
+      rows.push(['Бой здесь', `+${combat.dial} к колесу · взрыв −${combat.explosionLoss}`]);
+      rows.push(['Силы', groups || 'нет']);
+      if (worldStatus.occupier) tags.push(`оккупант: ${faction(worldStatus.occupier).name}`);
+      rows.push([worldStatus.threshold === 'low' ? 'Низкий порог' : 'Высокий порог', worldStatus.threshold === 'low' ? world.low : world.high]);
+      if (worldStatus.occupier) rows.push(['Оккупант', worldStatus.occupied]);
+      $('selectionNote').textContent = worldStatus.activeText || '';
+    } else if (site) {
+      const spiceAmount = state.spiceOnMap[site.id] || 0;
+      const entries = state.armies[site.id] || [];
+      rows.push(['Тип', site.sub]);
+      if (Number.isInteger(site.sector)) rows.push(['Сектор', String(site.sector + 1)]);
+      rows.push(['Пряность на земле', String(spiceAmount)]);
+      rows.push([f ? `Отряды «${f.name}»` : 'Отряды', String(army ? army.count : 0)]);
+      for (const entry of entries) {
+        if (Number(entry.count) > 0) tags.push(`${faction(entry.faction).name}: ${entry.count}${entry.fedaykinCount ? ` (федайкины ${entry.fedaykinCount})` : ''}`);
+      }
+      const terror = state.moritaniTerrorTokens?.some((token) => token.siteId === site.id);
+      const ambassador = state.ecazAmbassadors?.find((token) => token.siteId === site.id);
+      const aftermath = state.moritaniAftermathSites?.includes(site.id);
+      const noField = (state.noFieldTokens || []).find((token) => token.siteId === site.id);
+      const discovery = (state.discoveryOnMap || []).find((entry) => entry.siteId === site.id);
+      if (terror) tags.push('жетон террора');
+      if (ambassador) tags.push(`посол: ${faction(ambassador.tokenFaction).name}`);
+      if (aftermath) tags.push('последствия атомики');
+      if (noField) tags.push(`No-Field Ричез: ${noField.revealed ? noField.value : 'скрыт'}`);
+      if (discovery) tags.push(discovery.revealed ? discovery.token.name : 'жетон открытия лицом вниз');
+      if (state.stormStarted && site.sector === state.stormSector) tags.push('под бурей');
+      $('selectionNote').textContent = site && active
+        ? `Отряды «${f.name}» в области: ${army ? army.count : 0} · пряность на земле: ${spiceAmount}.`
         : 'Выберите территорию, чтобы увидеть состояние поля и доступные действия.';
+    } else {
+      $('selectionNote').textContent = 'Выберите территорию на карте, чтобы увидеть её состояние и доступные действия.';
     }
+    if (typeof DuneHud !== 'undefined') DuneHud.showInfo(rows, tags);
   }
+
+  // Homeworld cards of the table. Clicking one selects that world (also on the map).
   function renderHomeworlds() {
     const list = $('homeworldList');
     if (!list) return;
-    if (!state.players.length) { list.innerHTML = '<small class="action-status">Откройте стол, чтобы увидеть родные миры.</small>'; return; }
-    if (!DuneModel.homeworldsEnabled(state)) { list.innerHTML = '<small class="action-status">Модуль родных миров выключен: играем по базовым правилам, без карт родных миров.</small>'; return; }
+    if (!state.players.length) { list.innerHTML = '<small class="act-hint">Откройте стол, чтобы увидеть родные миры.</small>'; return; }
+    if (!DuneModel.homeworldsEnabled(state)) { list.innerHTML = '<small class="act-hint">Модуль родных миров выключен: играем по базовым правилам.</small>'; return; }
     list.innerHTML = state.players.flatMap((entry) => DuneModel.homeworldsFor(entry.faction, state).map((world) => {
       const status = DuneModel.homeworldStatus(state, entry.faction, world.id);
       if (!status) return [];
       const f = faction(entry.faction);
-      const otherGroups = status.forces.filter((group) => group.faction !== entry.faction);
-      const lost = otherGroups.reduce((sum, group) => sum + group.count, 0);
-      const occupierName = status.occupier ? faction(status.occupier).name : null;
       const combat = DuneModel.homeworldCombat(world, status.threshold);
-      return `<div class="homeworld-card${status.threshold === 'low' ? ' low' : ''}${status.occupier ? ' occupied' : ''}" style="--faction-color:${f.color}">
-        <div class="homeworld-head"><b>${safeText(status.name)}</b><span>${safeText(f.name)}</span></div>
-        <div class="homeworld-meta">Порог ${status.threshold === 'low' ? `низкий (${status.bandLow})` : `высокий (${status.bandHigh})`} · ${status.reserveType === 'sardaukar' ? 'резерв сардукаров' : 'резерв'} ${status.reserve} · в бою здесь +${combat.dial} к колесу · взрыв снимает ${combat.explosionLoss}</div>
-        <div class="homeworld-text">${safeText(status.activeText)}</div>
-        ${status.occupier ? `<div class="homeworld-occupied">Занят: <b>${safeText(occupierName)}</b> · преимущество оккупанта — ${safeText(status.occupied)}${lost ? ` · чужих сил здесь ${lost}` : ''}</div>` : ''}
-      </div>`;
+      const sub = `${status.threshold === 'low' ? 'низкий' : 'высокий'} порог · резерв ${status.reserve} · +${combat.dial} к колесу${status.occupier ? ` · занят: ${faction(status.occupier).name}` : ''}`;
+      return `<button class="hw-card${status.occupier ? ' occupied' : ''}${state.selectedHomeworld === world.id ? ' on' : ''}" style="--faction-color:${f.color}" data-homeworld="${safeText(world.id)}" title="${safeText(status.activeText)}"><i></i><b>${safeText(status.name)}</b><span>${safeText(f.name)} · ${safeText(sub)}</span></button>`;
     })).join('');
+    list.querySelectorAll('[data-homeworld]').forEach((el) => el.addEventListener('click', (event) => {
+      event.stopPropagation();
+      selectHomeworld(el.dataset.homeworld);
+    }));
   }
+
   // Shipping and fighting on a homeworld happens in the Shipment & Movement phase:
   // no faction but the Guild may send its own forces from Arrakis to its own
   // homeworld, and nobody may ship to an ally's homeworld.
@@ -880,7 +844,7 @@
         .some((group) => group.faction === active.faction && group.count > 0)));
     const sourceOptions = sourceWorlds
       .map((world) => `<option value="${safeText(world.id)}">${safeText(world.name)}</option>`).join('');
-    if (!others.length) return '<small class="action-status">Нет родного мира, куда можно высадиться: чужие родные миры союзников недоступны.</small>';
+    if (!others.length) return '<small class="act-hint">Нет родного мира, куда можно высадиться: чужие родные миры союзников недоступны.</small>';
     const targets = others.flatMap((entry) => DuneModel.homeworldsFor(entry.faction, state)
       .map((world) => `<option value="${safeText(world.id)}" data-owner="${safeText(entry.faction)}"${state.selectedHomeworld === world.id ? ' selected' : ''}>${safeText(world.name)} · ${safeText(faction(entry.faction).name)}</option>`)).join('');
     // The Emperor moves between his two homeworlds with the Movement phase; the form
@@ -889,9 +853,9 @@
       ? `У вас два родных мира (${ownWorlds.map((world) => safeText(world.name)).join(' и ')}): переносить между ними силы можно перемещением в фазе высадки. `
       : '';
     const note = fromArrakis
-      ? `<small class="action-status">Гильдия может отправить силы с Арракиса (резерв ${active.reserve}) — это межпланетная перевозка по половине тарифа.</small>`
-      : `<small class="action-status">${ownNote}С Арракиса на собственный родной мир высаживаться нельзя${ownWorlds.length ? ' — только возрождение или межпланетная перевозка Гильдии' : ''}.</small>`;
-    return `<form class="phase-action-form" id="homeworldShipForm"><b>Перевозка на родной мир</b><small class="action-status">1 пряность за силу (Гильдия — половина с округлением вверх). Между родными мирами могут высаживаться любые силы; на чужой родной мир — только враждебная фракция, не союзник.</small><label>Куда<select name="target">${targets}</select></label>${sourceOptions ? `<label>Откуда<select name="fromHomeworld"><option value="">С Арракиса (резерв)</option>${sourceOptions}</select></label>` : ''}<label>Сил<input name="count" type="number" min="1" value="1" required></label>${note}<button class="context-action" type="submit">Отправить силы</button></form>`;
+      ? `<small class="act-hint">Гильдия может отправить силы с Арракиса (резерв ${active.reserve}) — это межпланетная перевозка по половине тарифа.</small>`
+      : `<small class="act-hint">${ownNote}С Арракиса на собственный родной мир высаживаться нельзя${ownWorlds.length ? ' — только возрождение или межпланетная перевозка Гильдии' : ''}.</small>`;
+    return `<form class="act-form" id="homeworldShipForm"><b>Перевозка на родной мир</b><small class="act-hint">1 пряность за силу (Гильдия — половина с округлением вверх). Между родными мирами могут высаживаться любые силы; на чужой родной мир — только враждебная фракция, не союзник.</small><label>Куда<select name="target">${targets}</select></label>${sourceOptions ? `<label>Откуда<select name="fromHomeworld"><option value="">С Арракиса (резерв)</option>${sourceOptions}</select></label>` : ''}<label>Сил<input name="count" type="number" min="1" value="1" required></label>${note}<button class="btn-gold" type="submit">Отправить силы</button></form>`;
   }
   function homeworldBattlePanel() {
     if (!DuneModel.homeworldsEnabled(state)) return '';
@@ -903,14 +867,14 @@
       return `<option value="${safeText(world.id)}">${safeText(world.name)}: ${safeText(faction(entry.faction).name)} против ${safeText(faction(intruder).name)} (${groups[0].count})</option>`;
     })).filter(Boolean).join('');
     if (!targets) return '';
-    return `<form class="phase-action-form" id="homeworldBattleForm"><b>Бой на родном мире</b><small class="action-status">Силы на карте родного мира сражаются: хозяин добавляет к колесу бонус своей стороны карты, оккупант — только своё колесо. Взрыв Lasgun/Shield снимает не больше напечатанного числа сил хозяина.</small><label>Где<select name="target">${targets}</select></label><label>Колесо хозяина<input name="nativeDial" type="number" min="0" value="0"></label><label>Колесо оккупанта<input name="intruderDial" type="number" min="0" value="0"></label><label class="check-row"><input type="checkbox" name="lasgun"> У хозяина Lasgun</label><label class="check-row"><input type="checkbox" name="intruderShield"> У оккупанта Shield</label><button class="context-action" type="submit">Провести бой</button></form>`;
+    return `<form class="act-form" id="homeworldBattleForm"><b>Бой на родном мире</b><small class="act-hint">Силы на карте родного мира сражаются: хозяин добавляет к колесу бонус своей стороны карты, оккупант — только своё колесо. Взрыв Lasgun/Shield снимает не больше напечатанного числа сил хозяина.</small><label>Где<select name="target">${targets}</select></label><label>Колесо хозяина<input name="nativeDial" type="number" min="0" value="0"></label><label>Колесо оккупанта<input name="intruderDial" type="number" min="0" value="0"></label><label class="check"><input type="checkbox" name="lasgun"> У хозяина Lasgun</label><label class="check"><input type="checkbox" name="intruderShield"> У оккупанта Shield</label><button class="btn-gold" type="submit">Провести бой</button></form>`;
   }
   // Emperor only: move forces between Kaitain and Salusa Secundus with the
   // Movement phase (advanced Homeworlds rule). Sardaukar stay typed to Salusa.
   function homeworldTransferPanel(active) {
     const worlds = DuneModel.homeworldsFor(active.faction, state);
     if (worlds.length < 2) return '';
-    if (active.movementUsed && !active.harjMovementReady) return '<small class="action-status">Перемещение между родными мирами уже выполнено в этом ходу.</small>';
+    if (active.movementUsed && !active.harjMovementReady) return '<small class="act-hint">Перемещение между родными мирами уже выполнено в этом ходу.</small>';
     const options = worlds.map((world) => {
       const key = DuneModel.homeworldStateKey(world.id, active.faction);
       const own = (state.homeworldForces?.[key] || []).find((group) => group.faction === active.faction);
@@ -918,7 +882,7 @@
     });
     const from = options.filter((entry) => entry.count > 0);
     if (!from.length) return '';
-    return `<form class="phase-action-form" id="homeworldTransferForm"><b>Перемещение между родными мирами</b><small class="action-status">Император держит обычные резервы на Кайтане, а сардаукаров — на Салусе Секундус. Перемещение в фазе высадки переносит силы между картами без платы.</small><label>Откуда<select name="from">${from.map((entry) => `<option value="${safeText(entry.world.id)}">${safeText(entry.world.name)} · ${entry.count}</option>`).join('')}</select></label><label>Куда<select name="to">${options.map((entry) => `<option value="${safeText(entry.world.id)}">${safeText(entry.world.name)}</option>`).join('')}</select></label><label>Сил<input name="count" type="number" min="1" value="1" required></label><button class="context-action" type="submit">Перенести силы</button></form>`;
+    return `<form class="act-form" id="homeworldTransferForm"><b>Перемещение между родными мирами</b><small class="act-hint">Император держит обычные резервы на Кайтане, а сардаукаров — на Салусе Секундус. Перемещение в фазе высадки переносит силы между картами без платы.</small><label>Откуда<select name="from">${from.map((entry) => `<option value="${safeText(entry.world.id)}">${safeText(entry.world.name)} · ${entry.count}</option>`).join('')}</select></label><label>Куда<select name="to">${options.map((entry) => `<option value="${safeText(entry.world.id)}">${safeText(entry.world.name)}</option>`).join('')}</select></label><label>Сил<input name="count" type="number" min="1" value="1" required></label><button class="btn-gold" type="submit">Перенести силы</button></form>`;
   }
   function passAuctionTurn() {
     const auction = state.auction;
@@ -948,7 +912,7 @@
           : 'Бене Гессерит отказались сопровождать высадку Иксиан в скрытую крепость.');
         render();
       };
-      panel.innerHTML = `<div class="phase-action-form"><b>Бене Гессерит · советник сопровождает высадку</b><small class="action-status">Иксиане высадились в скрытую мобильную крепость. Вы можете бесплатно разместить одного советника там: он не участвует в боях, сборе пряности и контроле крепости. В резерве: ${Math.max(0, Number(bene?.reserve) || 0)}.</small><button class="context-action" id="deployIxianStrongholdAdvisor" ${bene?.reserve > 0 ? '' : 'disabled'}>Отправить советника</button><button class="text-action" id="declineIxianStrongholdAdvisor">Не сопровождать</button></div>`;
+      panel.innerHTML = `<div class="act-form"><b>Бене Гессерит · советник сопровождает высадку</b><small class="act-hint">Иксиане высадились в скрытую мобильную крепость. Вы можете бесплатно разместить одного советника там: он не участвует в боях, сборе пряности и контроле крепости. В резерве: ${Math.max(0, Number(bene?.reserve) || 0)}.</small><button class="btn-gold" id="deployIxianStrongholdAdvisor" ${bene?.reserve > 0 ? '' : 'disabled'}>Отправить советника</button><button class="btn-quiet" id="declineIxianStrongholdAdvisor">Не сопровождать</button></div>`;
       $('deployIxianStrongholdAdvisor').addEventListener('click', () => resolveAdvisor(true));
       $('declineIxianStrongholdAdvisor').addEventListener('click', () => resolveAdvisor(false));
       return;
@@ -957,7 +921,7 @@
     const mobileRouteChoices = SITES.filter((site) => site.id !== 'hidden-mobile-stronghold');
     if (state.hiddenMobileStrongholdSetupPending) {
       const choices = SITES.filter((site) => !site.city && site.id !== 'hidden-mobile-stronghold');
-      panel.innerHTML = `<form class="phase-action-form" id="ixianStrongholdSetupForm"><b>Иксиане · размещение скрытой крепости</b><small class="action-status">После первой бури укажите несильную территорию: скрытая крепость размещается в выбранном секторе и защищена от бури и червей.</small><label>Территория<select name="siteId">${choices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Разместить крепость</button></form>`;
+      panel.innerHTML = `<form class="act-form" id="ixianStrongholdSetupForm"><b>Иксиане · размещение скрытой крепости</b><small class="act-hint">После первой бури укажите несильную территорию: скрытая крепость размещается в выбранном секторе и защищена от бури и червей.</small><label>Территория<select name="siteId">${choices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Разместить крепость</button></form>`;
       $('ixianStrongholdSetupForm').addEventListener('submit', (event) => {
         event.preventDefault();
         const siteId = String(new FormData(event.currentTarget).get('siteId') || '');
@@ -974,7 +938,7 @@
       const offer = state.pendingEcazAllianceOffer;
       const target = state.players.find((entry) => entry.faction === offer.targetFaction);
       if (offer.stage === 'response') {
-        panel.innerHTML = `<div class="phase-action-form"><b>Посол Эказ · предложение союза</b><small class="action-status">Эказ предлагают союз фракции «${safeText(faction(offer.targetFaction).name)}». Решение за вошедшей фракцией.</small><button class="context-action" id="acceptEcazAmbassadorAlliance">Принять союз</button><button class="text-action" id="declineEcazAmbassadorAlliance">Отказаться</button></div>`;
+        panel.innerHTML = `<div class="act-form"><b>Посол Эказ · предложение союза</b><small class="act-hint">Эказ предлагают союз фракции «${safeText(faction(offer.targetFaction).name)}». Решение за вошедшей фракцией.</small><button class="btn-gold" id="acceptEcazAmbassadorAlliance">Принять союз</button><button class="btn-quiet" id="declineEcazAmbassadorAlliance">Отказаться</button></div>`;
         const respond = (accept) => {
           const result = DuneModel.resolveEcazAllianceOffer(state, accept);
           if (!result.ok) { showToast('Не удалось разрешить предложение союза.'); return; }
@@ -986,7 +950,7 @@
         $('acceptEcazAmbassadorAlliance').addEventListener('click', () => respond(true));
         $('declineEcazAmbassadorAlliance').addEventListener('click', () => respond(false));
       } else {
-        panel.innerHTML = `<div class="phase-action-form"><b>Эказ · передача Дюка Видаля</b><small class="action-status">Союз заключён. Эказ могут оставить Видаля у себя или передать союзнику на этот ход.</small><button class="context-action" id="lendEcazVidal">Передать Видаля ${safeText(faction(offer.targetFaction).name)}</button><button class="text-action" id="keepEcazVidal">Оставить Видаля у Эказ</button></div>`;
+        panel.innerHTML = `<div class="act-form"><b>Эказ · передача Дюка Видаля</b><small class="act-hint">Союз заключён. Эказ могут оставить Видаля у себя или передать союзнику на этот ход.</small><button class="btn-gold" id="lendEcazVidal">Передать Видаля ${safeText(faction(offer.targetFaction).name)}</button><button class="btn-quiet" id="keepEcazVidal">Оставить Видаля у Эказ</button></div>`;
         const resolve = (lend) => {
           const result = DuneModel.resolveEcazAllianceOffer(state, true, lend);
           if (!result.ok) { showToast('Не удалось изменить владельца Дюка Видаля.'); return; }
@@ -1005,7 +969,7 @@
       if (pending) {
         const ecazMode = pending.tokenFaction === 'ecaz' ? `<label>Эффект<select name="ecazMode"><option value="claim">Эказ получают Дюка Видаля (если доступен)</option><option value="ally">Предложить союз вошедшей фракции</option></select></label>` : '';
         const beneChoice = pending.tokenFaction === 'bene-gesserit' ? `<label>Выбрать эффект посла<select name="effectFaction">${DuneModel.AMBASSADOR_FACTIONS.filter((id) => id !== 'bene-gesserit' && !state.ecazAmbassadorSupply.includes(id)).map((id) => `<option value="${safeText(id)}">${safeText(labels[id])}</option>`).join('')}</select></label>` : '';
-        panel.innerHTML = `<form class="phase-action-form" id="ecazAmbassadorTriggerForm"><b>Посол Эказ · ${safeText(SITES.find((site) => site.id === pending.siteId)?.name || pending.siteId)}</b><small class="action-status">${safeText(faction(pending.enteringFaction).name)} вошли в крепость с жетоном посла «${safeText(labels[pending.tokenFaction] || pending.tokenFaction)}». Эказ могут сработать жетоном сейчас или оставить его на месте.</small>${ecazMode}${beneChoice}<button class="context-action" type="submit" name="trigger" value="yes">Сработать послом</button><button class="text-action" type="submit" name="trigger" value="no">Не срабатывать</button></form>`;
+        panel.innerHTML = `<form class="act-form" id="ecazAmbassadorTriggerForm"><b>Посол Эказ · ${safeText(SITES.find((site) => site.id === pending.siteId)?.name || pending.siteId)}</b><small class="act-hint">${safeText(faction(pending.enteringFaction).name)} вошли в крепость с жетоном посла «${safeText(labels[pending.tokenFaction] || pending.tokenFaction)}». Эказ могут сработать жетоном сейчас или оставить его на месте.</small>${ecazMode}${beneChoice}<button class="btn-gold" type="submit" name="trigger" value="yes">Сработать послом</button><button class="btn-quiet" type="submit" name="trigger" value="no">Не срабатывать</button></form>`;
         $('ecazAmbassadorTriggerForm').addEventListener('submit', (event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -1024,21 +988,21 @@
       const beneficiaryField = beneficiaryOptions.length > 1 ? `<label>Получатель эффекта<select name="beneficiaryFaction">${beneficiaryOptions.map((id) => `<option value="${safeText(id)}">${safeText(faction(id).name)}</option>`).join('')}</select></label>` : '';
       const beneficiary = state.players.find((entry) => entry.faction === effect.enteringFaction);
       const effectFaction = effect.effectFaction;
-      let body = '<button class="context-action" type="submit">Разрешить эффект</button>';
+      let body = '<button class="btn-gold" type="submit">Разрешить эффект</button>';
       if (effectFaction === 'choam' || effectFaction === 'ixians') {
         body = effectFaction === 'choam'
-          ? `${(beneficiary?.hand || []).map((card) => `<label class="check-row"><input type="checkbox" name="cardIds" value="${safeText(card.id)}"> Сбросить ${safeText(card.name)}</label>`).join('')}<button class="context-action" type="submit">Сбросить выбранные карты · +3 пряности за карту</button>`
-          : `<label>Сбросить карту<select name="cardId">${(beneficiary?.hand || []).map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Сбросить и взять карту</button>`;
+          ? `${(beneficiary?.hand || []).map((card) => `<label class="check"><input type="checkbox" name="cardIds" value="${safeText(card.id)}"> Сбросить ${safeText(card.name)}</label>`).join('')}<button class="btn-gold" type="submit">Сбросить выбранные карты · +3 пряности за карту</button>`
+          : `<label>Сбросить карту<select name="cardId">${(beneficiary?.hand || []).map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Сбросить и взять карту</button>`;
       } else if (effectFaction === 'fremen') {
         const sources = SITES.filter((site) => (state.armies[site.id] || []).some((army) => army.faction === effect.enteringFaction && army.count > 0));
-        body = `<label>Откуда<select name="from">${sources.map((site) => `<option value="${site.id}">${safeText(site.name)}</option>`).join('')}</select></label><label>Куда<select name="to">${SITES.filter((site) => site.sector !== state.stormSector).map((site) => `<option value="${site.id}">${safeText(site.name)}</option>`).join('')}</select></label><label>Войск<input name="count" type="number" min="1" value="1"></label>${effect.enteringFaction === 'fremen' ? '<label>Федайкинов<input name="fedaykinCount" type="number" min="0" value="0"></label>' : ''}<button class="context-action" type="submit">Переместить группу сил</button>`;
+        body = `<label>Откуда<select name="from">${sources.map((site) => `<option value="${site.id}">${safeText(site.name)}</option>`).join('')}</select></label><label>Куда<select name="to">${SITES.filter((site) => site.sector !== state.stormSector).map((site) => `<option value="${site.id}">${safeText(site.name)}</option>`).join('')}</select></label><label>Войск<input name="count" type="number" min="1" value="1"></label>${effect.enteringFaction === 'fremen' ? '<label>Федайкинов<input name="fedaykinCount" type="number" min="0" value="0"></label>' : ''}<button class="btn-gold" type="submit">Переместить группу сил</button>`;
       } else if (effectFaction === 'guild') {
-        body = `<label>Область<select name="siteId">${SITES.filter((site) => site.sector !== state.stormSector).map((site) => `<option value="${site.id}">${safeText(site.name)}</option>`).join('')}</select></label><label>Войск<input name="count" type="number" min="0" max="${Math.min(4, beneficiary?.reserve || 0)}" value="${Math.min(4, beneficiary?.reserve || 0)}"></label><button class="context-action" type="submit">Бесплатно высадить до 4 войск</button>`;
+        body = `<label>Область<select name="siteId">${SITES.filter((site) => site.sector !== state.stormSector).map((site) => `<option value="${site.id}">${safeText(site.name)}</option>`).join('')}</select></label><label>Войск<input name="count" type="number" min="0" max="${Math.min(4, beneficiary?.reserve || 0)}" value="${Math.min(4, beneficiary?.reserve || 0)}"></label><button class="btn-gold" type="submit">Бесплатно высадить до 4 войск</button>`;
       } else if (effectFaction === 'tleilaxu') {
         const deadLeaders = (state.leadersInTanks || []).filter((leader) => leader.faction === effect.enteringFaction);
-        body = `<label>Что возродить<select name="kind"><option value="forces">До 4 войск из Баков</option>${deadLeaders.length ? '<option value="leader">Лидера из Баков</option>' : ''}</select></label><label>Лидер<select name="leaderId">${deadLeaders.map((leader) => `<option value="${safeText(leader.leaderId)}">${safeText(leader.name)}</option>`).join('')}</select></label><label>Войск<input name="count" type="number" min="1" max="${Math.min(4, beneficiary?.tanks || 0)}" value="${Math.min(4, beneficiary?.tanks || 0)}"></label><button class="context-action" type="submit">Бесплатно возродить</button>`;
+        body = `<label>Что возродить<select name="kind"><option value="forces">До 4 войск из Баков</option>${deadLeaders.length ? '<option value="leader">Лидера из Баков</option>' : ''}</select></label><label>Лидер<select name="leaderId">${deadLeaders.map((leader) => `<option value="${safeText(leader.leaderId)}">${safeText(leader.name)}</option>`).join('')}</select></label><label>Войск<input name="count" type="number" min="1" max="${Math.min(4, beneficiary?.tanks || 0)}" value="${Math.min(4, beneficiary?.tanks || 0)}"></label><button class="btn-gold" type="submit">Бесплатно возродить</button>`;
       }
-      panel.innerHTML = `<form class="phase-action-form" id="ecazAmbassadorEffectForm"><b>Эффект посла · ${safeText(labels[effect.effectFaction] || effect.effectFaction)}</b><small class="action-status">Выберите получателя, если Эказ состоят с ним в союзе, и разрешите эффект.</small>${beneficiaryField}${body}</form>`;
+      panel.innerHTML = `<form class="act-form" id="ecazAmbassadorEffectForm"><b>Эффект посла · ${safeText(labels[effect.effectFaction] || effect.effectFaction)}</b><small class="act-hint">Выберите получателя, если Эказ состоят с ним в союзе, и разрешите эффект.</small>${beneficiaryField}${body}</form>`;
       $('ecazAmbassadorEffectForm').addEventListener('submit', (event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -1056,7 +1020,7 @@
       const pending = state.pendingMoritaniExtortion;
       const expectedFaction = pending.order[pending.index];
       const expectedPlayer = state.players.find((entry) => entry.faction === expectedFaction);
-      panel.innerHTML = `<div class="phase-action-form"><b>Моретани · вымогательство</b><small class="action-status">Моретани собрали отложенную пряность. Сейчас ход фракции ${safeText(faction(expectedFaction).name)} по порядку игроков: можно заплатить Моретани 3 пряности, чтобы жетон Вымогательства не вернулся в запас, или отказаться.</small>${Number(expectedPlayer?.spice) >= 3 ? '<button class="context-action" id="payMoritaniExtortion">Заплатить 3 пряности</button>' : '<small class="action-status">Недостаточно пряности для платежа.</small>'}<button class="text-action" id="passMoritaniExtortion">Отказаться</button></div>`;
+      panel.innerHTML = `<div class="act-form"><b>Моретани · вымогательство</b><small class="act-hint">Моретани собрали отложенную пряность. Сейчас ход фракции ${safeText(faction(expectedFaction).name)} по порядку игроков: можно заплатить Моретани 3 пряности, чтобы жетон Вымогательства не вернулся в запас, или отказаться.</small>${Number(expectedPlayer?.spice) >= 3 ? '<button class="btn-gold" id="payMoritaniExtortion">Заплатить 3 пряности</button>' : '<small class="act-hint">Недостаточно пряности для платежа.</small>'}<button class="btn-quiet" id="passMoritaniExtortion">Отказаться</button></div>`;
       const respond = (pay) => {
         const result = DuneModel.respondMoritaniExtortion(state, expectedFaction, pay);
         if (!result.ok) { showToast(result.reason === 'spice' ? 'Для платежа нужно 3 пряности.' : 'Сейчас ход не этой фракции.'); return; }
@@ -1072,7 +1036,7 @@
     }
     if (state.moritaniSetupPending) {
       const freeSites = SITES.filter((site) => site.id !== 'polar-sink' && site.id !== 'hidden-mobile-stronghold' && !(state.armies[site.id] || []).some((army) => army.count > 0));
-      panel.innerHTML = `<div class="phase-action-form"><b>Начальная расстановка Моретани</b><small class="action-status">Разместите 6 войск в любой незанятой территории после стартовой расстановки остальных фракций. Остальные 14 остаются в резерве.</small><label>Территория<select id="moritaniSetupSite">${freeSites.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}${site.city ? ' · крепость' : ''}</option>`).join('')}</select></label><button class="context-action" id="placeMoritaniSetup" type="button" ${freeSites.length ? '' : 'disabled'}>Разместить 6 войск</button></div>`;
+      panel.innerHTML = `<div class="act-form"><b>Начальная расстановка Моретани</b><small class="act-hint">Разместите 6 войск в любой незанятой территории после стартовой расстановки остальных фракций. Остальные 14 остаются в резерве.</small><label>Территория<select id="moritaniSetupSite">${freeSites.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}${site.city ? ' · крепость' : ''}</option>`).join('')}</select></label><button class="btn-gold" id="placeMoritaniSetup" type="button" ${freeSites.length ? '' : 'disabled'}>Разместить 6 войск</button></div>`;
       $('placeMoritaniSetup').addEventListener('click', () => {
         const siteId = String($('moritaniSetupSite').value || '');
         const result = DuneModel.placeMoritaniStartingForces(state, siteId, SITES);
@@ -1088,7 +1052,7 @@
       if (pending.stage === 'offer') {
         const intruder = state.players.find((entry) => entry.faction === pending.faction);
         const karama = intruder?.hand?.find((card) => card.type === 'action' && card.id.startsWith('karama'));
-        panel.innerHTML = `<div class="phase-action-form"><b>Террор Моретани · ${safeText(siteName)}</b><small class="action-status">${safeText(faction(pending.faction).name)} вошли в область с жетоном ${safeText(pending.type)}. Моретани могут предложить союз до раскрытия жетона; жетон уязвим для Karama.</small><button class="context-action" id="moritaniAcceptTerrorAlliance">Принять союз · вернуть жетон</button><button class="text-action" id="moritaniDeclineTerrorAlliance">Отказаться · раскрыть жетон</button>${karama ? `<button class="text-action" id="moritaniTerrorKarama">Сыграть Karama · предотвратить раскрытие</button>` : ''}</div>`;
+        panel.innerHTML = `<div class="act-form"><b>Террор Моретани · ${safeText(siteName)}</b><small class="act-hint">${safeText(faction(pending.faction).name)} вошли в область с жетоном ${safeText(pending.type)}. Моретани могут предложить союз до раскрытия жетона; жетон уязвим для Karama.</small><button class="btn-gold" id="moritaniAcceptTerrorAlliance">Принять союз · вернуть жетон</button><button class="btn-quiet" id="moritaniDeclineTerrorAlliance">Отказаться · раскрыть жетон</button>${karama ? `<button class="btn-quiet" id="moritaniTerrorKarama">Сыграть Karama · предотвратить раскрытие</button>` : ''}</div>`;
         const terrorKaramaButton = $('moritaniTerrorKarama');
         if (terrorKaramaButton) terrorKaramaButton.addEventListener('click', () => {
           const result = DuneModel.resolveMoritaniTerrorKarama(state, karama.id);
@@ -1114,7 +1078,7 @@
         const robbery = pending.type === 'robbery' ? `<label>Ограбление<select name="mode"><option value="spice">Украсть половину пряности (округляя вверх)</option><option value="card">Забрать верхнюю карту предательства</option></select></label>` : '';
         const sabotage = pending.type === 'sabotage' && moritani?.hand?.length ? `<label>Передать карту (необязательно)<select name="giveCardId"><option value="">Не передавать</option>${moritani.hand.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label>` : '';
         const discard = pending.type === 'robbery' && moritani?.hand?.length >= DuneModel.handLimitFor(state, moritani) ? `<label>Сбросить при превышении лимита<select name="discardCardId">${moritani.hand.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label>` : '';
-        panel.innerHTML = `<form class="phase-action-form" id="moritaniTerrorResolveForm"><b>Раскрыт жетон «${safeText(labels[pending.type] || pending.type)}» · ${safeText(siteName)}</b><small class="action-status">Разрешите эффект. Результат применяется к вошедшей фракции и затем жетон удаляется из игры.</small>${robbery}${sabotage}${discard}<button class="context-action" type="submit">Разрешить террор</button></form>`;
+        panel.innerHTML = `<form class="act-form" id="moritaniTerrorResolveForm"><b>Раскрыт жетон «${safeText(labels[pending.type] || pending.type)}» · ${safeText(siteName)}</b><small class="act-hint">Разрешите эффект. Результат применяется к вошедшей фракции и затем жетон удаляется из игры.</small>${robbery}${sabotage}${discard}<button class="btn-gold" type="submit">Разрешить террор</button></form>`;
         $('moritaniTerrorResolveForm').addEventListener('submit', (event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -1129,27 +1093,27 @@
     if (state.phase === 0) {
       const stormPreview = DuneModel.previewStormMovement(state);
       const predictionFormHtml = active.faction === 'bene-gesserit' && state.round === 1 && !active.prediction
-        ? `<form class="phase-action-form" id="predictionForm"><b>Тайное предсказание Бене Гессерит</b><small class="action-status">Выберите другую фракцию и раунд 1–10. Если она победит обычным способом в указанном раунде, Бене Гессерит победят в одиночку.</small><label>Предсказанная фракция<select name="faction">${state.players.filter((entry) => entry.faction !== 'bene-gesserit').map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><label>Раунд<input name="round" type="number" min="1" max="10" value="5" required></label><button class="context-action" type="submit">Запечатать предсказание</button></form>` : '';
+        ? `<form class="act-form" id="predictionForm"><b>Тайное предсказание Бене Гессерит</b><small class="act-hint">Выберите другую фракцию и раунд 1–10. Если она победит обычным способом в указанном раунде, Бене Гессерит победят в одиночку.</small><label>Предсказанная фракция<select name="faction">${state.players.filter((entry) => entry.faction !== 'bene-gesserit').map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><label>Раунд<input name="round" type="number" min="1" max="10" value="5" required></label><button class="btn-gold" type="submit">Запечатать предсказание</button></form>` : '';
       const weather = (active.hand || []).find((card) => card.type === 'action' && card.id.startsWith('weather-control'));
       const atomics = (active.hand || []).find((card) => card.type === 'action' && card.id.startsWith('family-atomics'));
-      const previewText = `<div class="auction-summary">Ход бури на этот раунд: ${stormPreview.dice ? `${stormPreview.dice.join(' + ')} = ` : ''}${stormPreview.movement} секторов${stormPreview.kind === 'weather-control' ? ' (Weather Control)' : ''}. Буря ещё не перемещена.</div>`
-        + (stormPreview.card ? `<div class="auction-summary">Карта бури: <b>${safeText(stormPreview.card.name)}</b>${stormPreview.card.note ? ` · ${safeText(stormPreview.card.note)}` : ''}. В колоде ${state.stormDeck.length}, в сбросе ${state.stormDiscard.length}.</div>` : '')
-        + (state.stormDeckMode && stormPreview.card?.wheel ? `<form class="phase-action-form" id="stormWheelForm"><b>Колесо бури</b><small class="action-status">Две последние фракции порядка бури скрыто выбирают 1–3; сумма задаёт ход.</small>${[0, 1].map((slot) => { const index = DuneModel.stormOrderIndices(state).slice(-2)[slot]; const entry = Number.isInteger(index) ? state.players[index] : null; return `<label>${entry ? safeText(faction(entry.faction).name) : `Ставка ${slot + 1}`}<input name="dial${slot}" type="number" min="1" max="3" value="${state.stormWheelDials?.[slot] || 1}" required></label>`; }).join('')}<button class="context-action" type="submit">Применить колесо бури</button></form>` : '');
-      const weatherFormHtml = weather ? `<form class="phase-action-form" id="weatherControlForm"><b>Weather Control</b><small class="action-status">До перемещения бури задайте её ход от 0 до 10 секторов. В первом раунде карта недоступна.</small><label>Перемещение<input name="movement" type="number" min="0" max="10" value="${stormPreview.movement}" required></label><button class="context-action" type="submit" ${state.round <= 1 ? 'disabled' : ''}>Сыграть Weather Control</button></form>` : '';
+      const previewText = `<div class="act-note">Ход бури на этот раунд: ${stormPreview.dice ? `${stormPreview.dice.join(' + ')} = ` : ''}${stormPreview.movement} секторов${stormPreview.kind === 'weather-control' ? ' (Weather Control)' : ''}. Буря ещё не перемещена.</div>`
+        + (stormPreview.card ? `<div class="act-note">Карта бури: <b>${safeText(stormPreview.card.name)}</b>${stormPreview.card.note ? ` · ${safeText(stormPreview.card.note)}` : ''}. В колоде ${state.stormDeck.length}, в сбросе ${state.stormDiscard.length}.</div>` : '')
+        + (state.stormDeckMode && stormPreview.card?.wheel ? `<form class="act-form" id="stormWheelForm"><b>Колесо бури</b><small class="act-hint">Две последние фракции порядка бури скрыто выбирают 1–3; сумма задаёт ход.</small>${[0, 1].map((slot) => { const index = DuneModel.stormOrderIndices(state).slice(-2)[slot]; const entry = Number.isInteger(index) ? state.players[index] : null; return `<label>${entry ? safeText(faction(entry.faction).name) : `Ставка ${slot + 1}`}<input name="dial${slot}" type="number" min="1" max="3" value="${state.stormWheelDials?.[slot] || 1}" required></label>`; }).join('')}<button class="btn-gold" type="submit">Применить колесо бури</button></form>` : '');
+      const weatherFormHtml = weather ? `<form class="act-form" id="weatherControlForm"><b>Weather Control</b><small class="act-hint">До перемещения бури задайте её ход от 0 до 10 секторов. В первом раунде карта недоступна.</small><label>Перемещение<input name="movement" type="number" min="0" max="10" value="${stormPreview.movement}" required></label><button class="btn-gold" type="submit" ${state.round <= 1 ? 'disabled' : ''}>Сыграть Weather Control</button></form>` : '';
       const atomicsFormHtml = atomics && state.round > 1 && !state.shieldWallDestroyed
-        ? `<div class="phase-action-form"><b>Family Atomics</b><small class="action-status">Сыграйте до движения бури, если ваши войска стоят у Shield Wall. Все силы в Shield Wall будут уничтожены; далее буря действует на Арракин, Кархаг и Имперский бассейн.</small><button class="context-action" id="playFamilyAtomics" type="button">Сыграть Family Atomics</button></div>` : '';
+        ? `<div class="act-form"><b>Family Atomics</b><small class="act-hint">Сыграйте до движения бури, если ваши войска стоят у Shield Wall. Все силы в Shield Wall будут уничтожены; далее буря действует на Арракин, Кархаг и Имперский бассейн.</small><button class="btn-gold" id="playFamilyAtomics" type="button">Сыграть Family Atomics</button></div>` : '';
       const ixians = state.players.find((entry) => entry.faction === 'ixians');
       const mobileArmy = (state.armies['hidden-mobile-stronghold'] || []).find((army) => army.faction === 'ixians' && army.count > 0);
       const mobileChoices = SITES.filter((site) => site.id !== 'hidden-mobile-stronghold');
       const ixianStrongholdMoveHtml = ixians && mobileArmy && state.hiddenMobileStrongholdSiteId && state.round >= 2 && state.ixianStrongholdMovedRound !== state.round
-        ? `<form class="phase-action-form" id="ixianStrongholdMoveForm"><b>Иксиане · скрытая крепость</b><small class="action-status">До раскрытия хода бури переместите крепость на 1–3 соседние территории без повторов. В каждой территории с пряностью соберите до 2 за силу в крепости.</small><label>Шаг 1<select name="step1" required><option value="">Остановиться</option>${mobileChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Шаг 2 · необязательно<select name="step2"><option value="">Не идти дальше</option>${mobileChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Шаг 3 · необязательно<select name="step3"><option value="">Не идти дальше</option>${mobileChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Переместить крепость</button></form>` : '';
+        ? `<form class="act-form" id="ixianStrongholdMoveForm"><b>Иксиане · скрытая крепость</b><small class="act-hint">До раскрытия хода бури переместите крепость на 1–3 соседние территории без повторов. В каждой территории с пряностью соберите до 2 за силу в крепости.</small><label>Шаг 1<select name="step1" required><option value="">Остановиться</option>${mobileChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Шаг 2 · необязательно<select name="step2"><option value="">Не идти дальше</option>${mobileChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Шаг 3 · необязательно<select name="step3"><option value="">Не идти дальше</option>${mobileChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Переместить крепость</button></form>` : '';
       // Ecological station owner (no rule assigns it automatically in the base game, so the
       // table pins the owner here) and the Wind Pass / discovery-weather storm shift.
-      const ecoStationFormHtml = `<form class="phase-action-form" id="ecoStationOwnerForm"><b>Экологическая станция</b><small class="action-status">Отметьте, кто владеет станцией: при карте «Буря стоит» он сможет сдвинуть бурю на один сектор.</small><label>Владелец<select name="faction"><option value="">Нет владельца</option>${state.players.map((entry) => `<option value="${safeText(entry.faction)}"${state.ecologicalStationFaction === entry.faction ? ' selected' : ''}>${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Сохранить владельца</button></form>`;
+      const ecoStationFormHtml = `<form class="act-form" id="ecoStationOwnerForm"><b>Экологическая станция</b><small class="act-hint">Отметьте, кто владеет станцией: при карте «Буря стоит» он сможет сдвинуть бурю на один сектор.</small><label>Владелец<select name="faction"><option value="">Нет владельца</option>${state.players.map((entry) => `<option value="${safeText(entry.faction)}"${state.ecologicalStationFaction === entry.faction ? ' selected' : ''}>${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Сохранить владельца</button></form>`;
       const weatherLocation = (state.discoveryOnMap || []).find((entry) => entry.revealed && entry.token.id === 'discovery-weather'
         && (state.armies[entry.siteId] || []).some((army) => army.faction === active.faction && army.count > 0));
-      const stormAdjustFormHtml = weatherLocation ? `<form class="phase-action-form" id="stormAdjustForm"><b>Ветровой проход</b><small class="action-status">Открытая локация «Ветровой проход» с вашими силами может сдвинуть бурю на один сектор вперёд или назад в этом раунде.</small><label>Сдвиг<select name="adjust"><option value="0"${(state.discoveryStormAdjust || 0) === 0 ? ' selected' : ''}>Без сдвига</option><option value="1"${state.discoveryStormAdjust === 1 ? ' selected' : ''}>На 1 вперёд</option><option value="-1"${state.discoveryStormAdjust === -1 ? ' selected' : ''}>На 1 назад</option></select></label><button class="context-action" type="submit">Применить сдвиг бури</button></form>` : '';
-      panel.innerHTML = `${predictionFormHtml}${previewText}${weatherFormHtml}${ecoStationFormHtml}${stormAdjustFormHtml}${atomicsFormHtml}${ixianStrongholdMoveHtml}${state.shieldWallDestroyed ? '<div class="auction-summary">Shield Wall разрушена: буря затрагивает Арракин, Кархаг и Имперский бассейн.</div>' : ''}`;
+      const stormAdjustFormHtml = weatherLocation ? `<form class="act-form" id="stormAdjustForm"><b>Ветровой проход</b><small class="act-hint">Открытая локация «Ветровой проход» с вашими силами может сдвинуть бурю на один сектор вперёд или назад в этом раунде.</small><label>Сдвиг<select name="adjust"><option value="0"${(state.discoveryStormAdjust || 0) === 0 ? ' selected' : ''}>Без сдвига</option><option value="1"${state.discoveryStormAdjust === 1 ? ' selected' : ''}>На 1 вперёд</option><option value="-1"${state.discoveryStormAdjust === -1 ? ' selected' : ''}>На 1 назад</option></select></label><button class="btn-gold" type="submit">Применить сдвиг бури</button></form>` : '';
+      panel.innerHTML = `${predictionFormHtml}${previewText}${weatherFormHtml}${ecoStationFormHtml}${stormAdjustFormHtml}${atomicsFormHtml}${ixianStrongholdMoveHtml}${state.shieldWallDestroyed ? '<div class="act-note">Shield Wall разрушена: буря затрагивает Арракин, Кархаг и Имперский бассейн.</div>' : ''}`;
       const ecoStationOwnerForm = $('ecoStationOwnerForm');
       if (ecoStationOwnerForm) ecoStationOwnerForm.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -1194,7 +1158,7 @@
       const stationHolder = state.ecologicalStationFaction
         ? state.players.find((entry) => entry.faction === state.ecologicalStationFaction) : null;
       if (stationHolder && state.stormDeckMode && state.stormPauseThisRound && state.ecologicalStationUsedRound !== state.round) {
-        const html = `<form class="phase-action-form" id="ecoStationForm"><b>Экологическая станция · ${safeText(faction(stationHolder.faction).name)}</b><small class="action-status">Карта «Буря стоит» позволяет сдвинуть бурю на 1 сектор вперёд или назад.</small><label>Направление<select name="direction"><option value="1">Вперёд, по часовой</option><option value="-1">Назад, против часовой</option></select></label><button class="context-action" type="submit">Сдвинуть бурю</button></form>`;
+        const html = `<form class="act-form" id="ecoStationForm"><b>Экологическая станция · ${safeText(faction(stationHolder.faction).name)}</b><small class="act-hint">Карта «Буря стоит» позволяет сдвинуть бурю на 1 сектор вперёд или назад.</small><label>Направление<select name="direction"><option value="1">Вперёд, по часовой</option><option value="-1">Назад, против часовой</option></select></label><button class="btn-gold" type="submit">Сдвинуть бурю</button></form>`;
         panel.innerHTML = html + panel.innerHTML;
         const form = $('ecoStationForm');
         if (form) form.addEventListener('submit', (event) => {
@@ -1241,7 +1205,7 @@
         const pendingVote = state.pendingGreatMakerVote;
         const voterFaction = pendingVote.voters[pendingVote.index];
         const voteName = voterFaction ? faction(voterFaction).name : 'Неизвестная фракция';
-        panel.innerHTML = `<div class="action-player-title">Great Maker · голосование о Nexus</div><div class="auction-summary">В порядке бури каждая фракция голосует, произойдёт ли Nexus. Для Nexus нужно большинство голосов «за»; при равенстве он не открывается. Решение о поездке на черве Фримены смогут использовать на фазе движения.</div><form class="phase-action-form" id="greatMakerVoteForm"><b>Голос фракции «${safeText(voteName)}»</b><label>Открыть Nexus?<select name="vote"><option value="yes">За</option><option value="no">Против</option></select></label><button class="context-action" type="submit">Подать голос</button></form>`;
+        panel.innerHTML = `<div class="act-title">Great Maker · голосование о Nexus</div><div class="act-note">В порядке бури каждая фракция голосует, произойдёт ли Nexus. Для Nexus нужно большинство голосов «за»; при равенстве он не открывается. Решение о поездке на черве Фримены смогут использовать на фазе движения.</div><form class="act-form" id="greatMakerVoteForm"><b>Голос фракции «${safeText(voteName)}»</b><label>Открыть Nexus?<select name="vote"><option value="yes">За</option><option value="no">Против</option></select></label><button class="btn-gold" type="submit">Подать голос</button></form>`;
         $('greatMakerVoteForm').addEventListener('submit', (event) => {
           event.preventDefault();
           const vote = new FormData(event.currentTarget).get('vote') === 'yes';
@@ -1265,29 +1229,29 @@
           : `карта «${state.stormForecast.name || 'буря'}»; сектор остановки ${Number(state.stormForecast.sector || 0) + 1}`)
         : null;
       const forecast = fremenPresent && forecastText
-        ? `<div class="auction-summary">Прогноз бури по Storm Insight: ${forecastText}.</div>` : '';
+        ? `<div class="act-note">Прогноз бури по Storm Insight: ${forecastText}.</div>` : '';
       const sandSites = SITES.filter((site) => site.terrain === 'sand');
       const callSandworms = fremenPresent && (!state.spiceBlowResolved || state.advancedSpiceBlows && state.advancedSpiceBlowCount === 1)
-        ? `<form class="phase-action-form" id="fremenWormForm"><b>Call Sandworms</b><small class="action-status">Выберите территорию для каждого последующего червя, если он появится в этом Nexus. Выбранная цель действует на все последующие карты червя этого раунда; сами черви приходят в конце Nexus, поэтому союз, заключённый в Nexus, уже защищает союзника.</small><label>Цель<select name="target"><option value="">Не использовать</option>${sandSites.map((site) => `<option value="${site.id}"${state.fremenWormTarget === site.id ? ' selected' : ''}>${safeText(site.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Задать цель для червя</button></form>` : '';
+        ? `<form class="act-form" id="fremenWormForm"><b>Call Sandworms</b><small class="act-hint">Выберите территорию для каждого последующего червя, если он появится в этом Nexus. Выбранная цель действует на все последующие карты червя этого раунда; сами черви приходят в конце Nexus, поэтому союз, заключённый в Nexus, уже защищает союзника.</small><label>Цель<select name="target"><option value="">Не использовать</option>${sandSites.map((site) => `<option value="${site.id}"${state.fremenWormTarget === site.id ? ' selected' : ''}>${safeText(site.name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Задать цель для червя</button></form>` : '';
       const fremenPermissionForms = fremenPresent && nexusOpen ? state.alliances.flatMap((alliance) => {
         const members = Array.isArray(alliance) ? alliance : alliance.members;
         if (!Array.isArray(members) || !members.includes('fremen')) return [];
-        return members.filter((id) => id !== 'fremen' && state.players.some((entry) => entry.faction === id)).map((id) => `<form class="phase-action-form" data-fremen-permissions="${safeText(id)}"><b>Права союзника: ${safeText(faction(id).name)}</b>${[['wormProtection', 'Защита от червей'], ['wormRide', 'Поездка на черве'], ['freeRevival', 'До 3 бесплатных возрождений']].map(([key, label]) => `<label class="check-row"><input type="checkbox" name="${key}"${DuneModel.fremenAlliancePermits(id, key, state.alliances) ? ' checked' : ''}> ${label}</label>`).join('')}<button class="context-action" type="submit">Сохранить права</button></form>`);
+        return members.filter((id) => id !== 'fremen' && state.players.some((entry) => entry.faction === id)).map((id) => `<form class="act-form" data-fremen-permissions="${safeText(id)}"><b>Права союзника: ${safeText(faction(id).name)}</b>${[['wormProtection', 'Защита от червей'], ['wormRide', 'Поездка на черве'], ['freeRevival', 'До 3 бесплатных возрождений']].map(([key, label]) => `<label class="check"><input type="checkbox" name="${key}"${DuneModel.fremenAlliancePermits(id, key, state.alliances) ? ' checked' : ''}> ${label}</label>`).join('')}<button class="btn-gold" type="submit">Сохранить права</button></form>`);
       }) : '';
       const blessMakerCard = active.faction === 'fremen' && !active.blessMakerUsed && nexusOpen
         ? (active.hand || []).find((card) => card.type === 'action' && card.id.startsWith('karama')) : null;
       const blessMakerForm = blessMakerCard
-        ? `<form class="phase-action-form" id="blessMakerForm"><b>Karama · Bless the Maker</b><small class="action-status">Один раз за игру вызовите Шай-Хулуда в любую песчаную область во время Nexus.</small><label>Территория<select name="site">${sandSites.map((site) => `<option value="${site.id}">${safeText(site.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Вызвать Шай-Хулуда</button></form>` : '';
+        ? `<form class="act-form" id="blessMakerForm"><b>Karama · Bless the Maker</b><small class="act-hint">Один раз за игру вызовите Шай-Хулуда в любую песчаную область во время Nexus.</small><label>Территория<select name="site">${sandSites.map((site) => `<option value="${site.id}">${safeText(site.name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Вызвать Шай-Хулуда</button></form>` : '';
       // Treachery expansion: Thumper (before the reveal) and Harvester (after a blow).
       const spiceBlowExtras = [];
       if (active.hand?.some((card) => card.id === 'thumper') && !state.spiceBlowResolved) {
-        spiceBlowExtras.push(`<form class="phase-action-form" id="thumperForm"><b>Трампетер</b><small class="action-status">Вместо открытия карты пряности вызовите Шай-Хулуда: червь поглотит пряность и силы в последней области вспышки, затем откроется Nexus.</small><button class="context-action" type="submit">Сыграть Трампетер</button></form>`);
+        spiceBlowExtras.push(`<form class="act-form" id="thumperForm"><b>Трампетер</b><small class="act-hint">Вместо открытия карты пряности вызовите Шай-Хулуда: червь поглотит пряность и силы в последней области вспышки, затем откроется Nexus.</small><button class="btn-gold" type="submit">Сыграть Трампетер</button></form>`);
       }
       if (active.hand?.some((card) => card.id === 'harvester') && state.lastSpiceSite && state.harvesterPlayedRound !== state.round) {
-        spiceBlowExtras.push(`<form class="phase-action-form" id="harvesterForm"><b>Комбайн</b><small class="action-status">Удвойте пряность вспышки в «${safeText(SITES.find((site) => site.id === state.lastSpiceSite)?.name || state.lastSpiceSite)}» из банка.</small><button class="context-action" type="submit">Сыграть Комбайн</button></form>`);
+        spiceBlowExtras.push(`<form class="act-form" id="harvesterForm"><b>Комбайн</b><small class="act-hint">Удвойте пряность вспышки в «${safeText(SITES.find((site) => site.id === state.lastSpiceSite)?.name || state.lastSpiceSite)}» из банка.</small><button class="btn-gold" type="submit">Сыграть Комбайн</button></form>`);
       }
       const nexusAllianceForm = nexusOpen
-        ? `<form class="phase-action-form" id="nexusAllianceForm"><b>Альянсы Nexus</b><small class="action-status">На этом локальном столе отметьте достигнутые договорённости. У фракции может быть только один союзник; сначала разорвите старый союз.</small><label>Фракция<select name="faction">${state.players.map((entry, index) => `<option value="${entry.faction}"${entry.faction === active.faction ? ' selected' : ''}>${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><label>Союзник<select name="ally"><option value="">Разорвать союз выбранной фракции</option>${state.players.map((entry) => `<option value="${entry.faction}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Записать договорённость</button>${state.alliances.length ? `<small class="action-status">Сейчас: ${state.alliances.map((alliance) => (Array.isArray(alliance) ? alliance : alliance.members || []).map((id) => safeText(faction(id).name)).join(' + ')).join(' · ')}</small>` : ''}</form>` : '';
+        ? `<form class="act-form" id="nexusAllianceForm"><b>Альянсы Nexus</b><small class="act-hint">На этом локальном столе отметьте достигнутые договорённости. У фракции может быть только один союзник; сначала разорвите старый союз.</small><label>Фракция<select name="faction">${state.players.map((entry, index) => `<option value="${entry.faction}"${entry.faction === active.faction ? ' selected' : ''}>${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><label>Союзник<select name="ally"><option value="">Разорвать союз выбранной фракции</option>${state.players.map((entry) => `<option value="${entry.faction}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Записать договорённость</button>${state.alliances.length ? `<small class="act-hint">Сейчас: ${state.alliances.map((alliance) => (Array.isArray(alliance) ? alliance : alliance.members || []).map((id) => safeText(faction(id).name)).join(' + ')).join(' · ')}</small>` : ''}</form>` : '';
       panel.innerHTML = `${forecast}${spiceBlowExtras.join('')}${callSandworms}${blessMakerForm}${nexusAllianceForm}${fremenPermissionForms}`;
       const thumperForm = $('thumperForm');
       if (thumperForm) thumperForm.addEventListener('submit', (event) => {
@@ -1366,7 +1330,7 @@
         const responderIndex = auction.karamaResponders[auction.karamaResponseIndex];
         const responder = state.players[responderIndex];
         const cancelCard = (responder?.hand || []).find((card) => (card.type === 'action' && card.id.startsWith('karama')) || (responder.faction === 'bene-gesserit' && card.type === 'worthless'));
-        panel.innerHTML = `<div class="action-player-title">Закрытый ответ · ${safeText(faction(responder.faction).name)}</div><div class="auction-summary">Перед началом аукциона можно разыграть Karama, чтобы отменить Market Manipulation Иксиан и заблокировать их Technology на этот раунд.</div>${cancelCard ? `<button class="context-action" type="button" id="cancelIxianAdvantages">${responder.faction === 'bene-gesserit' && cancelCard.type === 'worthless' ? 'Трансмутировать карту и отменить' : 'Сыграть Karama и отменить'} способности Иксиан</button>` : ''}<button class="text-action" type="button" id="passIxianKarama">${cancelCard ? 'Не играть Karama' : 'Продолжить'}</button>`;
+        panel.innerHTML = `<div class="act-title">Закрытый ответ · ${safeText(faction(responder.faction).name)}</div><div class="act-note">Перед началом аукциона можно разыграть Karama, чтобы отменить Market Manipulation Иксиан и заблокировать их Technology на этот раунд.</div>${cancelCard ? `<button class="btn-gold" type="button" id="cancelIxianAdvantages">${responder.faction === 'bene-gesserit' && cancelCard.type === 'worthless' ? 'Трансмутировать карту и отменить' : 'Сыграть Karama и отменить'} способности Иксиан</button>` : ''}<button class="btn-quiet" type="button" id="passIxianKarama">${cancelCard ? 'Не играть Karama' : 'Продолжить'}</button>`;
         const resolveWindow = (cardId = null) => {
           const result = DuneModel.resolveIxianKaramaWindow(state, responderIndex, cardId);
           if (handleChoamKullBlocked(result)) return;
@@ -1383,7 +1347,7 @@
       }
       if (auction.marketManipulationPending) {
         const cardOptions = auction.offers.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('');
-        panel.innerHTML = `<div class="action-player-title">Закрытая информация · Иксиане</div><div class="auction-summary">Иксиане просмотрели ${auction.offers.length} карт для ${auction.playersToBid} возможных лотов. Выберите одну карту, которую вернуть в колоду; остальные будут перемешаны и выставлены на торги.</div><form class="phase-action-form" id="ixianMarketForm"><label>Вернуть в колоду<select name="returnCardId">${cardOptions}</select></label><button class="context-action" type="submit">Перемешать рынок и начать торги</button></form>`;
+        panel.innerHTML = `<div class="act-title">Закрытая информация · Иксиане</div><div class="act-note">Иксиане просмотрели ${auction.offers.length} карт для ${auction.playersToBid} возможных лотов. Выберите одну карту, которую вернуть в колоду; остальные будут перемешаны и выставлены на торги.</div><form class="act-form" id="ixianMarketForm"><label>Вернуть в колоду<select name="returnCardId">${cardOptions}</select></label><button class="btn-gold" type="submit">Перемешать рынок и начать торги</button></form>`;
         $('ixianMarketForm').addEventListener('submit', (event) => {
           event.preventDefault();
           const returnCardId = String(new FormData(event.currentTarget).get('returnCardId'));
@@ -1395,7 +1359,7 @@
         return;
       }
       if (auction.completed || auction.currentPlayer === null) {
-        panel.innerHTML = '<div class="action-status">Все торги завершены. Можно перейти к возрождению.</div>';
+        panel.innerHTML = '<div class="act-hint">Все торги завершены. Можно перейти к возрождению.</div>';
         return;
       }
       // Richese trade privileges (CHOAM & Richese): shown above the normal bidding
@@ -1416,11 +1380,11 @@
         const methodOptions = [['', 'Обычный аукцион'], ['once-around', 'Once Around'], ['silent', 'Silent']]
           .map(([value, label]) => `<option value="${value}"${(auction.auctionMethod || '') === value ? ' selected' : ''}>${label}</option>`).join('');
         const forms = [];
-        if (canLiquidate) forms.push('<button class="context-action" type="button" id="richeseLiquidate">Liquidate · выставить карту из тайника</button>');
-        if (hiddenCard) forms.push(`<div class="selection-note">Black Market: скрытая карта «${safeText(hiddenCard.name)}» добавлена к текущему лоту; победитель получит обе карты.</div>`);
-        else if (canBlackMarket && cards) forms.push(`<form class="phase-action-form" id="richeseBlackMarketForm"><label>Black Market · карта из руки<select name="cardId">${cards}</select></label><button class="context-action" type="submit">Добавить скрытую карту к лоту</button></form>`);
-        forms.push(`<form class="phase-action-form" id="richeseMethodForm"><label>Метод торгов<select name="method">${methodOptions}</select></label><label>Направление Once Around<select name="direction"><option value="counter-clockwise">Против часовой</option><option value="clockwise">По часовой</option></select></label><button class="context-action" type="submit">Применить метод</button></form>`);
-        return `<div class="richese-strip"><div class="auction-summary"><b>Ричез · торговые привилегии</b> · ${(richese.liquidationCache || []).length} карт в тайнике</div>${forms.join('')}<button class="text-action" type="button" id="richeseSkipUi">Скрыть панель Ричез</button></div>`;
+        if (canLiquidate) forms.push('<button class="btn-gold" type="button" id="richeseLiquidate">Liquidate · выставить карту из тайника</button>');
+        if (hiddenCard) forms.push(`<div class="act-line">Black Market: скрытая карта «${safeText(hiddenCard.name)}» добавлена к текущему лоту; победитель получит обе карты.</div>`);
+        else if (canBlackMarket && cards) forms.push(`<form class="act-form" id="richeseBlackMarketForm"><label>Black Market · карта из руки<select name="cardId">${cards}</select></label><button class="btn-gold" type="submit">Добавить скрытую карту к лоту</button></form>`);
+        forms.push(`<form class="act-form" id="richeseMethodForm"><label>Метод торгов<select name="method">${methodOptions}</select></label><label>Направление Once Around<select name="direction"><option value="counter-clockwise">Против часовой</option><option value="clockwise">По часовой</option></select></label><button class="btn-gold" type="submit">Применить метод</button></form>`);
+        return `<div class="strip"><div class="act-note"><b>Ричез · торговые привилегии</b> · ${(richese.liquidationCache || []).length} карт в тайнике</div>${forms.join('')}<button class="btn-quiet" type="button" id="richeseSkipUi">Скрыть панель Ричез</button></div>`;
       };
       const bindRichesePanel = () => {
         const liquidate = $('richeseLiquidate');
@@ -1457,7 +1421,7 @@
         const richese = state.players.find((entry) => entry.faction === 'richese');
         if (!richese || auction.auctionMethod !== 'silent') return null;
         const rows = state.players.map((entry) => `<label>${safeText(faction(entry.faction).name)}<input name="bid_${safeText(entry.faction)}" type="number" min="0" max="${Number(entry.spice) || 0}" value="0"></label>`).join('');
-        return `<div class="auction-summary">Silent Auction: каждая фракция тайно вносит ставку; забирает карту высшая, при равенстве — по порядку бури.</div><form class="phase-action-form" id="richSilentForm">${rows}<button class="context-action" type="submit">Раскрыть ставки</button><button class="text-action" type="button" id="richSilentCancel">Вернуться к обычному аукциону</button></form>`;
+        return `<div class="act-note">Silent Auction: каждая фракция тайно вносит ставку; забирает карту высшая, при равенстве — по порядку бури.</div><form class="act-form" id="richSilentForm">${rows}<button class="btn-gold" type="submit">Раскрыть ставки</button><button class="btn-quiet" type="button" id="richSilentCancel">Вернуться к обычному аукциону</button></form>`;
       };
       const bindSilentPanel = () => {
         const silentForm = $('richSilentForm');
@@ -1480,14 +1444,14 @@
       };
       const silentPanel = richeseSilentPanel();
       if (silentPanel) {
-        panel.innerHTML = `<div class="action-player-title">Аукцион: тихие ставки</div>${silentPanel}`;
+        panel.innerHTML = `<div class="act-title">Аукцион: тихие ставки</div>${silentPanel}`;
         bindSilentPanel();
         return;
       }
       const richeseHtml = richesePanel();
       const atreidesIndex = state.players.findIndex((entry) => entry.faction === 'atreides');
       if (auction.highestBidder === null && atreidesIndex >= 0 && !auction.atreidesLookedAtCurrentCard) {
-        panel.innerHTML = `${richeseHtml}<div class="action-player-title">Закрытая информация · только Атрейдесы</div><div class="auction-summary">Перед торгами Атрейдесы могут тайно посмотреть карту. Передайте устройство игроку Атрейдесов; после просмотра начнётся обычный аукцион.</div><button class="context-action" type="button" id="atreidesBiddingInsight">Посмотреть карту до торгов</button>`;
+        panel.innerHTML = `${richeseHtml}<div class="act-title">Закрытая информация · только Атрейдесы</div><div class="act-note">Перед торгами Атрейдесы могут тайно посмотреть карту. Передайте устройство игроку Атрейдесов; после просмотра начнётся обычный аукцион.</div><button class="btn-gold" type="button" id="atreidesBiddingInsight">Посмотреть карту до торгов</button>`;
         bindRichesePanel();
         $('atreidesBiddingInsight').addEventListener('click', () => {
           const result = DuneModel.peekAuctionCard(state, 'atreides');
@@ -1503,7 +1467,7 @@
       const ixians = state.players.find((entry) => entry.faction === 'ixians');
       if (auction.technologyWindow && ixians) {
         const cardOptions = (ixians.hand || []).map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('');
-        panel.innerHTML = `<div class="action-player-title">Закрытая информация · Иксиане</div><div class="auction-summary">Перед началом торгов Иксиане могут заменить выставляемую карту «${safeText(auction.card.name)}» одной картой из своей руки. Взамен заберите карту с рынка. Способность действует один раз за раунд.</div>${cardOptions ? `<form class="phase-action-form" id="ixianTechnologyForm"><label>Карта из руки<select name="cardId">${cardOptions}</select></label><button class="context-action" type="submit">Обменять карты</button></form>` : '<div class="selection-note">В руке Иксиан нет карт для обмена.</div>'}<button class="text-action" type="button" id="skipIxianTechnology">Продолжить без обмена</button>`;
+        panel.innerHTML = `<div class="act-title">Закрытая информация · Иксиане</div><div class="act-note">Перед началом торгов Иксиане могут заменить выставляемую карту «${safeText(auction.card.name)}» одной картой из своей руки. Взамен заберите карту с рынка. Способность действует один раз за раунд.</div>${cardOptions ? `<form class="act-form" id="ixianTechnologyForm"><label>Карта из руки<select name="cardId">${cardOptions}</select></label><button class="btn-gold" type="submit">Обменять карты</button></form>` : '<div class="act-line">В руке Иксиан нет карт для обмена.</div>'}<button class="btn-quiet" type="button" id="skipIxianTechnology">Продолжить без обмена</button>`;
         const technologyForm = $('ixianTechnologyForm');
         if (technologyForm) technologyForm.addEventListener('submit', (event) => {
           event.preventDefault();
@@ -1525,8 +1489,8 @@
       const bidder = state.players[auction.currentPlayer];
       const minBid = auction.highestBid + 1;
       const solarisCard = (bidder.hand || []).find((card) => (card.type === 'action' && card.id.startsWith('solaris')) || (bidder.faction === 'bene-gesserit' && card.type === 'worthless'));
-      const solarisButton = solarisCard && auction.highestBidder === null ? `<button class="context-action" type="button" id="playSolarisBid">${bidder.faction === 'bene-gesserit' && solarisCard.type === 'worthless' ? 'Трансмутировать бесполезную карту' : 'Solaris'} · получить карту бесплатно</button>` : '';
-      panel.innerHTML = `${richeseHtml}<div class="action-player-title">Аукцион: <b>${safeText(faction(bidder.faction).name)} · карта ${auction.cardIndex + 1} из ${auction.offers.length}</b></div><div class="auction-summary">${auction.highestBidder === null ? 'Ставок ещё нет' : `Текущая ставка: ${auction.highestBid} пряности`}${auction.highestBidder === auction.currentPlayer ? ' · вы лидируете' : ''}</div>${solarisButton}<form class="phase-action-form" id="bidForm"><b>Сделайте новую ставку</b><label>Пряность<input name="bid" type="number" min="${minBid}" max="${bidder.spice}" value="${Math.min(bidder.spice, Math.max(minBid, 1))}" required></label><button class="context-action" type="submit" ${bidder.spice < minBid ? 'disabled' : ''}>Сделать ставку</button><button class="text-action" type="button" id="passBid">Пас</button></form>`;
+      const solarisButton = solarisCard && auction.highestBidder === null ? `<button class="btn-gold" type="button" id="playSolarisBid">${bidder.faction === 'bene-gesserit' && solarisCard.type === 'worthless' ? 'Трансмутировать бесполезную карту' : 'Solaris'} · получить карту бесплатно</button>` : '';
+      panel.innerHTML = `${richeseHtml}<div class="act-title">Аукцион: <b>${safeText(faction(bidder.faction).name)} · карта ${auction.cardIndex + 1} из ${auction.offers.length}</b></div><div class="act-note">${auction.highestBidder === null ? 'Ставок ещё нет' : `Текущая ставка: ${auction.highestBid} пряности`}${auction.highestBidder === auction.currentPlayer ? ' · вы лидируете' : ''}</div>${solarisButton}<form class="act-form" id="bidForm"><b>Сделайте новую ставку</b><label>Пряность<input name="bid" type="number" min="${minBid}" max="${bidder.spice}" value="${Math.min(bidder.spice, Math.max(minBid, 1))}" required></label><button class="btn-gold" type="submit" ${bidder.spice < minBid ? 'disabled' : ''}>Сделать ставку</button><button class="btn-quiet" type="button" id="passBid">Пас</button></form>`;
       $('bidForm').addEventListener('submit', (event) => {
         event.preventDefault();
         const amount = Number(new FormData(event.currentTarget).get('bid'));
@@ -1552,7 +1516,7 @@
     if (state.phase === 6) {
       if (state.pendingAtreidesGoldenPathReveal) {
         const reveal = state.pendingAtreidesGoldenPathReveal;
-        panel.innerHTML = `<div class="action-player-title">Закрытое раскрытие Golden Path · только Атрейдесы</div><div class="auction-summary">План фракции «${safeText(faction(reveal.faction).name)}»: боец ${safeText(reveal.leader || 'не выбран')}; колесо ${reveal.dial}; пряная сила +${reveal.spiceStrength}; оружие ${safeText(reveal.weapon || 'нет')}; защита ${safeText(reveal.defense || 'нет')}.</div><button class="context-action" id="dismissGoldenPathReveal">Закрыть просмотр</button>`;
+        panel.innerHTML = `<div class="act-title">Закрытое раскрытие Golden Path · только Атрейдесы</div><div class="act-note">План фракции «${safeText(faction(reveal.faction).name)}»: боец ${safeText(reveal.leader || 'не выбран')}; колесо ${reveal.dial}; пряная сила +${reveal.spiceStrength}; оружие ${safeText(reveal.weapon || 'нет')}; защита ${safeText(reveal.defense || 'нет')}.</div><button class="btn-gold" id="dismissGoldenPathReveal">Закрыть просмотр</button>`;
         $('dismissGoldenPathReveal').addEventListener('click', () => { state.pendingAtreidesGoldenPathReveal = null; render(); });
         return;
       }
@@ -1566,7 +1530,7 @@
         const enemyCards = plannedCards(enemy, enemyPlan);
         const ownCards = plannedCards(state.players.find((entry) => entry.faction === 'moritani'), ownPlan);
         const options = (cards) => cards.length ? cards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('') : '<option disabled>Нет карт в плане</option>';
-        panel.innerHTML = `<div class="action-player-title">Моретани · разовая Karama-сила</div><div class="auction-summary">Боевые планы раскрыты. Выберите, какие карты соперник обязан сохранить или сбросить; остальные подчинятся обычному исходу боя. Вы также можете сохранить любые выбранные карты из собственного плана.</div><form class="phase-action-form" id="moritaniKaramaBattleForm"><label>Соперник оставляет<select name="opponentKeep" multiple size="${Math.max(1, Math.min(3, enemyCards.length))}">${options(enemyCards)}</select></label><label>Соперник сбрасывает<select name="opponentDiscard" multiple size="${Math.max(1, Math.min(3, enemyCards.length))}">${options(enemyCards)}</select></label><label>Моретани сохраняют<select name="ownKeep" multiple size="${Math.max(1, Math.min(3, ownCards.length))}">${options(ownCards)}</select></label><button class="context-action" type="submit">Сыграть Karama и завершить бой</button><button class="text-action" type="button" id="skipMoritaniKarama">Не применять силу</button></form>`;
+        panel.innerHTML = `<div class="act-title">Моретани · разовая Karama-сила</div><div class="act-note">Боевые планы раскрыты. Выберите, какие карты соперник обязан сохранить или сбросить; остальные подчинятся обычному исходу боя. Вы также можете сохранить любые выбранные карты из собственного плана.</div><form class="act-form" id="moritaniKaramaBattleForm"><label>Соперник оставляет<select name="opponentKeep" multiple size="${Math.max(1, Math.min(3, enemyCards.length))}">${options(enemyCards)}</select></label><label>Соперник сбрасывает<select name="opponentDiscard" multiple size="${Math.max(1, Math.min(3, enemyCards.length))}">${options(enemyCards)}</select></label><label>Моретани сохраняют<select name="ownKeep" multiple size="${Math.max(1, Math.min(3, ownCards.length))}">${options(ownCards)}</select></label><button class="btn-gold" type="submit">Сыграть Karama и завершить бой</button><button class="btn-quiet" type="button" id="skipMoritaniKarama">Не применять силу</button></form>`;
         $('moritaniKaramaBattleForm').addEventListener('submit', (event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -1588,7 +1552,7 @@
         const target = state.players.find((entry) => entry.faction === pendingAudit.targetFaction);
         const auditor = state.players.find((entry) => entry.faction === 'choam');
         const canCancel = (Number(target?.spice) || 0) >= pendingAudit.count;
-        panel.innerHTML = `<div class="action-player-title">Аудит CHOAM · ответ ${safeText(faction(target.faction).name)}</div><div class="auction-summary">${pendingAudit.auditorKilled ? 'Аудитор погиб в бою' : 'Аудитор выжил в бою'}: CHOAM могут раскрыть ${pendingAudit.count} случайных карт из вашей руки, не считая карт, сыгранных в этом бою. Заплатите ${pendingAudit.count} пряности CHOAM, чтобы отменить аудит.</div>${canCancel ? '<button class="context-action" id="payChoamAudit">Заплатить и отменить</button>' : `<small class="action-status">Для отмены требуется ${pendingAudit.count} пряности; у вас ${Number(target?.spice) || 0}.</small>`}<button class="text-action" id="acceptChoamAudit">Не отменять аудит</button>`;
+        panel.innerHTML = `<div class="act-title">Аудит CHOAM · ответ ${safeText(faction(target.faction).name)}</div><div class="act-note">${pendingAudit.auditorKilled ? 'Аудитор погиб в бою' : 'Аудитор выжил в бою'}: CHOAM могут раскрыть ${pendingAudit.count} случайных карт из вашей руки, не считая карт, сыгранных в этом бою. Заплатите ${pendingAudit.count} пряности CHOAM, чтобы отменить аудит.</div>${canCancel ? '<button class="btn-gold" id="payChoamAudit">Заплатить и отменить</button>' : `<small class="act-hint">Для отмены требуется ${pendingAudit.count} пряности; у вас ${Number(target?.spice) || 0}.</small>`}<button class="btn-quiet" id="acceptChoamAudit">Не отменять аудит</button>`;
         const answer = (pay) => {
           const result = DuneModel.resolveChoamAudit(state, target.faction, pay);
           if (!result.ok) { showToast(result.reason === 'spice' ? `Нужно ${result.cost} пряности, чтобы отменить аудит.` : 'Окно аудита уже закрыто.'); return; }
@@ -1607,7 +1571,7 @@
       }
       if (pendingAudit?.stage === 'reveal') {
         const revealed = pendingAudit.revealedCards || [];
-        panel.innerHTML = `<div class="action-player-title">Закрытый аудит · только CHOAM</div><div class="auction-summary">Случайные карты фракции «${safeText(faction(pendingAudit.targetFaction).name)}»:</div>${revealed.map((card) => `<div class="auction-summary">${safeText(card.name)} · ${safeText(card.type)}</div>`).join('')}<button class="context-action" id="dismissChoamAudit">Закрыть аудит</button>`;
+        panel.innerHTML = `<div class="act-title">Закрытый аудит · только CHOAM</div><div class="act-note">Случайные карты фракции «${safeText(faction(pendingAudit.targetFaction).name)}»:</div>${revealed.map((card) => `<div class="act-note">${safeText(card.name)} · ${safeText(card.type)}</div>`).join('')}<button class="btn-gold" id="dismissChoamAudit">Закрыть аудит</button>`;
         $('dismissChoamAudit').addEventListener('click', () => {
           const result = DuneModel.dismissChoamAudit(state, 'choam');
           if (!result.ok) { showToast('Аудит больше не ожидается.'); return; }
@@ -1622,7 +1586,7 @@
         const mapForces = Object.entries(state.armies).filter(([siteId]) => siteId !== pendingFaceDancer.siteId)
           .reduce((sum, [, armies]) => sum + (armies || []).filter((army) => army.faction === 'tleilaxu').reduce((total, army) => total + (Number(army.count) || 0), 0), 0);
         const maxReplace = Math.min(pendingFaceDancer.forceCount, reserve + mapForces);
-        panel.innerHTML = `<div class="action-player-title">Закрытый выбор · Тлейлаксу</div><div class="auction-summary">Победа «${safeText(faction(pendingFaceDancer.winnerFaction).name)}» с лидером ${safeText(pendingFaceDancer.leaderName)}. Если раскрыть соответствующего Face Dancer, победа останется за соперником, но его лидер попадёт в Баки, оставшиеся силы вернутся в резерв, а Тлейлаксу смогут заменить до ${pendingFaceDancer.forceCount} сил из своего резерва или с карты.</div><form class="phase-action-form" id="battleFaceDancerForm"><label>Сил Тлейлаксу для замены<input name="count" type="number" min="0" max="${maxReplace}" value="${maxReplace}" required></label><button class="context-action" type="submit">Раскрыть Face Dancer</button></form><button class="text-action" type="button" id="declineBattleFaceDancer">Не раскрывать</button>`;
+        panel.innerHTML = `<div class="act-title">Закрытый выбор · Тлейлаксу</div><div class="act-note">Победа «${safeText(faction(pendingFaceDancer.winnerFaction).name)}» с лидером ${safeText(pendingFaceDancer.leaderName)}. Если раскрыть соответствующего Face Dancer, победа останется за соперником, но его лидер попадёт в Баки, оставшиеся силы вернутся в резерв, а Тлейлаксу смогут заменить до ${pendingFaceDancer.forceCount} сил из своего резерва или с карты.</div><form class="act-form" id="battleFaceDancerForm"><label>Сил Тлейлаксу для замены<input name="count" type="number" min="0" max="${maxReplace}" value="${maxReplace}" required></label><button class="btn-gold" type="submit">Раскрыть Face Dancer</button></form><button class="btn-quiet" type="button" id="declineBattleFaceDancer">Не раскрывать</button>`;
         $('battleFaceDancerForm').addEventListener('submit', (event) => {
           event.preventDefault();
           const count = Number(new FormData(event.currentTarget).get('count'));
@@ -1640,7 +1604,7 @@
       }
       const pendingCapture = state.battleState?.pendingCapture;
       if (pendingCapture) {
-        panel.innerHTML = `<div class="action-player-title">Харконнены захватили лидера</div><div class="auction-summary">${safeText(faction(pendingCapture.loserFaction).name)}: ${safeText(pendingCapture.leader.name)}. Выберите: отправить лидера в Баки и получить до 2 пряности либо временно присоединить его к своим силам.</div><div class="phase-action-form"><button class="context-action" id="captureForSpice">Получить 2 пряности</button><button class="context-action" id="borrowCapturedLeader">Взять лидера для одного боя</button></div>`;
+        panel.innerHTML = `<div class="act-title">Харконнены захватили лидера</div><div class="act-note">${safeText(faction(pendingCapture.loserFaction).name)}: ${safeText(pendingCapture.leader.name)}. Выберите: отправить лидера в Баки и получить до 2 пряности либо временно присоединить его к своим силам.</div><div class="act-form"><button class="btn-gold" id="captureForSpice">Получить 2 пряности</button><button class="btn-gold" id="borrowCapturedLeader">Взять лидера для одного боя</button></div>`;
         $('captureForSpice').addEventListener('click', () => {
           const result = DuneModel.resolveHarkonnenCapture(state, 'bank');
           if (!result.ok) { showToast('Невозможно завершить захват лидера.'); return; }
@@ -1659,7 +1623,7 @@
       const pendingAllyKeep = state.pendingMoritaniAllyKeep;
       if (pendingAllyKeep) {
         const choices = pendingAllyKeep.cardIds.map((id) => state.treacheryDiscard.find((card) => card.id === id)).filter(Boolean);
-        panel.innerHTML = `<div class="action-player-title">Союзник Моретани · карта после боя</div><div class="auction-summary">Фракция «${safeText(faction(pendingAllyKeep.faction).name)}» проиграла бой с победителем и может оставить одну сыгранную карту предательства.</div>${choices.length ? `<form class="phase-action-form" id="moritaniAllyKeepForm"><label>Оставить карту<select name="cardId">${choices.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Сохранить карту</button></form>` : ''}<button class="text-action" id="declineMoritaniAllyKeep">Не сохранять карту</button>`;
+        panel.innerHTML = `<div class="act-title">Союзник Моретани · карта после боя</div><div class="act-note">Фракция «${safeText(faction(pendingAllyKeep.faction).name)}» проиграла бой с победителем и может оставить одну сыгранную карту предательства.</div>${choices.length ? `<form class="act-form" id="moritaniAllyKeepForm"><label>Оставить карту<select name="cardId">${choices.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Сохранить карту</button></form>` : ''}<button class="btn-quiet" id="declineMoritaniAllyKeep">Не сохранять карту</button>`;
         const form = $('moritaniAllyKeepForm');
         if (form) form.addEventListener('submit', (event) => {
           event.preventDefault();
@@ -1681,7 +1645,7 @@
           const owner = state.players.find((entry) => entry.faction === pendingExecution.targetFaction);
           return owner?.leaders?.find((leader) => leader.id === id) || state.capturedLeaders?.find((leader) => leader.faction === pendingExecution.targetFaction && leader.leaderId === id);
         }).filter(Boolean);
-        panel.innerHTML = `<div class="action-player-title">Моретани · казнь предателя</div><div class="auction-summary">После поражения в крепости раскройте предателя фракции ${safeText(faction(pendingExecution.targetFaction).name)} (кроме лидера, против которого сражались). Убейте выбранного лидера и получите за него пряность. Это преимущество можно применить один раз против каждой фракции.</div><form class="phase-action-form" id="moritaniExecutionForm"><label>Предатель<select name="leaderId" required>${candidates.map((leader) => `<option value="${safeText(leader.id)}">${safeText(leader.name)} · сила ${leader.strength}</option>`).join('')}</select></label><button class="context-action" type="submit">Раскрыть предателя и казнить</button></form>`;
+        panel.innerHTML = `<div class="act-title">Моретани · казнь предателя</div><div class="act-note">После поражения в крепости раскройте предателя фракции ${safeText(faction(pendingExecution.targetFaction).name)} (кроме лидера, против которого сражались). Убейте выбранного лидера и получите за него пряность. Это преимущество можно применить один раз против каждой фракции.</div><form class="act-form" id="moritaniExecutionForm"><label>Предатель<select name="leaderId" required>${candidates.map((leader) => `<option value="${safeText(leader.id)}">${safeText(leader.name)} · сила ${leader.strength}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Раскрыть предателя и казнить</button></form>`;
         $('moritaniExecutionForm').addEventListener('submit', (event) => {
           event.preventDefault();
           const leaderId = String(new FormData(event.currentTarget).get('leaderId'));
@@ -1694,7 +1658,7 @@
       }
       const current = DuneModel.currentBattle(state);
       if (!current || state.battleState.completed) {
-        panel.innerHTML = '<div class="action-status">Все обнаруженные сражения разрешены. Можно перейти к сбору пряности.</div>';
+        panel.innerHTML = '<div class="act-hint">Все обнаруженные сражения разрешены. Можно перейти к сбору пряности.</div>';
         return;
       }
       const encounter = state.battleState.encounters[state.battleState.index];
@@ -1747,10 +1711,10 @@
       })[declaredAdvantage] || '';
       const dealtStrongholdCard = state.strongholdCards?.[declaredAdvantage];
       const strongholdCardLine = dealtStrongholdCard && DuneModel.strongholdCardName
-        ? `<div class="auction-summary">Карта крепостей: «${safeText(DuneModel.strongholdCardName(dealtStrongholdCard))}» — ${safeText(DuneModel.STRONGHOLD_CARDS.find((card) => card.advantage === dealtStrongholdCard)?.text || 'когда вы платите пряность за силу в бою здесь, 2 пряности платит банк.')}</div>`
+        ? `<div class="act-note">Карта крепостей: «${safeText(DuneModel.strongholdCardName(dealtStrongholdCard))}» — ${safeText(DuneModel.STRONGHOLD_CARDS.find((card) => card.advantage === dealtStrongholdCard)?.text || 'когда вы платите пряность за силу в бою здесь, 2 пряности платит банк.')}</div>`
         : '';
       if (current.needsIxianCunningChoice) {
-        panel.innerHTML = `<div class="action-player-title">Иксиане · Хитрость</div><div class="auction-summary">До первого боевого плана Иксиане решают, использовать ли Хитрость. При использовании все субоиды Иксиан во всех сражениях этого хода будут считаться полной силой на колесе; решение действует до конца фазы боёв.</div><form class="phase-action-form" id="ixianCunningForm"><label>Хитрость<select name="useCunning"><option value="yes">Использовать во всех боях этого хода</option><option value="no">Не использовать</option></select></label><button class="context-action" type="submit">Подтвердить решение</button></form>`;
+        panel.innerHTML = `<div class="act-title">Иксиане · Хитрость</div><div class="act-note">До первого боевого плана Иксиане решают, использовать ли Хитрость. При использовании все субоиды Иксиан во всех сражениях этого хода будут считаться полной силой на колесе; решение действует до конца фазы боёв.</div><form class="act-form" id="ixianCunningForm"><label>Хитрость<select name="useCunning"><option value="yes">Использовать во всех боях этого хода</option><option value="no">Не использовать</option></select></label><button class="btn-gold" type="submit">Подтвердить решение</button></form>`;
         $('ixianCunningForm').addEventListener('submit', (event) => {
           event.preventDefault();
           const useCunning = new FormData(event.currentTarget).get('useCunning') === 'yes';
@@ -1766,7 +1730,7 @@
           && ['arrakeen', 'carthag', 'habbanya-erg', 'sietch-tabr', 'tueks-sietch'].includes(site.id)
           && DuneModel.ixianControlsStronghold(state, site.id));
         const labels = { arrakeen: 'Арракин · бесплатная боевая сила при оплате пряностью', carthag: 'Кархаг · защита от яда', 'habbanya-erg': 'Ситч Хаббанья · преимущество в равных боях', 'sietch-tabr': 'Ситч Табр · пряность за колесо противника', 'tueks-sietch': 'Ситч Туэка · защита считается Сниффером' };
-        panel.innerHTML = `<div class="action-player-title">Иксиане · преимущество скрытой крепости</div><div class="auction-summary">До составления боевых планов выберите преимущество другой крепости, контролируемой Иксианами или их союзом. Выбранная особенность будет применена в этом бою.</div>${sources.length ? `<form class="phase-action-form" id="ixianAdvantageForm"><label>Крепость<select name="siteId" required>${sources.map((site) => `<option value="${safeText(site.id)}">${safeText(labels[site.id] || site.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Объявить преимущество</button></form>` : '<div class="selection-note">Нет другой контролируемой Иксианами крепости с доступным преимуществом; планы боя пока не могут быть поданы.</div>'}`;
+        panel.innerHTML = `<div class="act-title">Иксиане · преимущество скрытой крепости</div><div class="act-note">До составления боевых планов выберите преимущество другой крепости, контролируемой Иксианами или их союзом. Выбранная особенность будет применена в этом бою.</div>${sources.length ? `<form class="act-form" id="ixianAdvantageForm"><label>Крепость<select name="siteId" required>${sources.map((site) => `<option value="${safeText(site.id)}">${safeText(labels[site.id] || site.name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Объявить преимущество</button></form>` : '<div class="act-line">Нет другой контролируемой Иксианами крепости с доступным преимуществом; планы боя пока не могут быть поданы.</div>'}`;
         const form = $('ixianAdvantageForm');
         if (form) form.addEventListener('submit', (event) => {
           event.preventDefault();
@@ -1779,11 +1743,11 @@
         return;
       }
       if (encounter.pendingAdvantageResponse && !encounter.pendingAdvantageResponse.resolved && encounter.pendingAdvantageResponse.faction === sideFaction) {
-        panel.innerHTML = `<div class="action-player-title">Ответ на преимущество</div><div class="auction-summary">${safeText(faction(encounter.pendingAdvantageResponse.usedBy).name)} применили ${encounter.pendingAdvantageResponse.kind === 'voice' ? 'Голос Бене Гессерит' : 'Пресвидение Атрейдесов'}. Вы можете отменить его картой Karama либо продолжить.</div>`;
+        panel.innerHTML = `<div class="act-title">Ответ на преимущество</div><div class="act-note">${safeText(faction(encounter.pendingAdvantageResponse.usedBy).name)} применили ${encounter.pendingAdvantageResponse.kind === 'voice' ? 'Голос Бене Гессерит' : 'Пресвидение Атрейдесов'}. Вы можете отменить его картой Karama либо продолжить.</div>`;
         return;
       }
       if (current.needsDefenderChoice) {
-        panel.innerHTML = `<div class="action-player-title">Выбор соперника в «${safeText(siteName)}»</div><div class="auction-summary">Фракция «${safeText(faction(current.aggressor).name)}» выбирает, с кем сражаться первой.</div><form class="phase-action-form" id="opponentChoiceForm"><label>Противник<select name="opponent" required>${current.defenderChoices.map((id) => `<option value="${safeText(id)}">${safeText(faction(id).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Выбрать противника</button></form>`;
+        panel.innerHTML = `<div class="act-title">Выбор соперника в «${safeText(siteName)}»</div><div class="act-note">Фракция «${safeText(faction(current.aggressor).name)}» выбирает, с кем сражаться первой.</div><form class="act-form" id="opponentChoiceForm"><label>Противник<select name="opponent" required>${current.defenderChoices.map((id) => `<option value="${safeText(id)}">${safeText(faction(id).name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Выбрать противника</button></form>`;
         $('opponentChoiceForm').addEventListener('submit', (event) => {
           event.preventDefault();
           const opponent = new FormData(event.currentTarget).get('opponent');
@@ -1798,7 +1762,7 @@
         const beneIsCombatant = [current.aggressor, current.defender].includes('bene-gesserit');
         const alliedVoiceTargets = [current.aggressor, current.defender].filter((participant) => DuneModel.allied('bene-gesserit', participant, state.alliances));
         const targetSelect = beneIsCombatant ? '' : `<label>Союзник<select name="targetFaction" required>${alliedVoiceTargets.map((id) => `<option value="${id}">${safeText(faction(id).name)}</option>`).join('')}</select></label>`;
-        panel.innerHTML = `<div class="action-player-title">Сражение в «${safeText(siteName)}»</div><div class="auction-summary">Бене Гессерит могут приказать сопернику сыграть или не играть один элемент боевого плана.${beneIsCombatant ? '' : ' Можно направить Голос на противника союзной фракции.'}</div><form class="phase-action-form" id="voiceForm"><b>Голос Бене Гессерит</b>${targetSelect}<label>Элемент<select name="element"><option value="weapon">Оружие</option><option value="defense">Защиту</option><option value="cheap-hero">Дешёвого героя</option></select></label><label>Приказ<select name="mode"><option value="play">Сыграть</option><option value="avoid">Не играть</option></select></label><button class="context-action" type="submit">Применить Голос</button><button class="text-action" type="button" id="skipVoice">Пропустить</button></form>`;
+        panel.innerHTML = `<div class="act-title">Сражение в «${safeText(siteName)}»</div><div class="act-note">Бене Гессерит могут приказать сопернику сыграть или не играть один элемент боевого плана.${beneIsCombatant ? '' : ' Можно направить Голос на противника союзной фракции.'}</div><form class="act-form" id="voiceForm"><b>Голос Бене Гессерит</b>${targetSelect}<label>Элемент<select name="element"><option value="weapon">Оружие</option><option value="defense">Защиту</option><option value="cheap-hero">Дешёвого героя</option></select></label><label>Приказ<select name="mode"><option value="play">Сыграть</option><option value="avoid">Не играть</option></select></label><button class="btn-gold" type="submit">Применить Голос</button><button class="btn-quiet" type="button" id="skipVoice">Пропустить</button></form>`;
         $('voiceForm').addEventListener('submit', (event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -1822,7 +1786,7 @@
         && !encounter.allyPrescienceUsedBy;
       if (atreidesAllyPrescience) {
         const allyReveal = encounter.allyPrescienceReveal;
-        panel.innerHTML = `<div class="action-player-title">Сражение в «${safeText(siteName)}»</div><div class="auction-summary">План соперника записан. Атрейдесы — союзники «${safeText(faction(sideFaction).name)}» — могут применить Пресвидение за этот бой.</div>${allyReveal ? `<div class="auction-summary">Раскрыто: ${safeText(allyReveal.value?.name || 'ничего не используется')}.</div>` : `<form class="phase-action-form" id="allyPrescienceForm"><b>Пресвидение Атрейдесов за союзника</b><label>Что раскрыть<select name="element"><option value="leader">Лидера или дешёвого героя</option><option value="weapon">Оружие</option><option value="defense">Защиту</option><option value="dial">Число на колесе</option></select></label><button class="context-action" type="submit">Раскрыть элемент</button></form>`}<button class="text-action" type="button" id="continueAllyBattle">Продолжить план боя</button>`;
+        panel.innerHTML = `<div class="act-title">Сражение в «${safeText(siteName)}»</div><div class="act-note">План соперника записан. Атрейдесы — союзники «${safeText(faction(sideFaction).name)}» — могут применить Пресвидение за этот бой.</div>${allyReveal ? `<div class="act-note">Раскрыто: ${safeText(allyReveal.value?.name || 'ничего не используется')}.</div>` : `<form class="act-form" id="allyPrescienceForm"><b>Пресвидение Атрейдесов за союзника</b><label>Что раскрыть<select name="element"><option value="leader">Лидера или дешёвого героя</option><option value="weapon">Оружие</option><option value="defense">Защиту</option><option value="dial">Число на колесе</option></select></label><button class="btn-gold" type="submit">Раскрыть элемент</button></form>`}<button class="btn-quiet" type="button" id="continueAllyBattle">Продолжить план боя</button>`;
         const allyForm = $('allyPrescienceForm');
         if (allyForm) allyForm.addEventListener('submit', (event) => {
           event.preventDefault();
@@ -1838,7 +1802,7 @@
         return;
       }
       if (sideFaction === 'atreides' && submitted.length && !encounter.prescienceUsedBy) {
-        panel.innerHTML = `<div class="action-player-title">Сражение в «${safeText(siteName)}»</div><div class="auction-summary">План соперника записан скрыто. Атрейдесы могут раскрыть один элемент перед составлением собственного плана.</div><form class="phase-action-form" id="prescienceForm"><b>Пресвидение Атрейдесов</b><label>Что раскрыть<select name="element"><option value="leader">Лидера или дешёвого героя</option><option value="weapon">Оружие</option><option value="defense">Защиту</option><option value="dial">Число на колесе</option></select></label><button class="context-action" type="submit">Раскрыть элемент</button><button class="text-action" type="button" id="skipPrescience">Пропустить</button></form>`;
+        panel.innerHTML = `<div class="act-title">Сражение в «${safeText(siteName)}»</div><div class="act-note">План соперника записан скрыто. Атрейдесы могут раскрыть один элемент перед составлением собственного плана.</div><form class="act-form" id="prescienceForm"><b>Пресвидение Атрейдесов</b><label>Что раскрыть<select name="element"><option value="leader">Лидера или дешёвого героя</option><option value="weapon">Оружие</option><option value="defense">Защиту</option><option value="dial">Число на колесе</option></select></label><button class="btn-gold" type="submit">Раскрыть элемент</button><button class="btn-quiet" type="button" id="skipPrescience">Пропустить</button></form>`;
         $('prescienceForm').addEventListener('submit', (event) => {
           event.preventDefault();
           const element = new FormData(event.currentTarget).get('element');
@@ -1859,7 +1823,7 @@
         ? `Голос Бене Гессерит: ${voiceDirective.mode === 'play' ? 'разыграть' : 'не разыгрывать'} ${({ weapon: 'оружие', defense: 'защиту', 'cheap-hero': 'дешёвого героя' })[voiceDirective.element]}.`
         : 'Голос не ограничивает план: подходящей карты нет.' : '';
       const submittedName = submitted[0] ? faction(submitted[0]).name : null;
-      panel.innerHTML = `<div class="action-player-title">Сражение в «${safeText(siteName)}»</div>${submitted.length ? `<div class="auction-summary">План фракции «${safeText(submittedName)}» записан скрыто. Передайте устройство сопернику.</div>` : `<div class="auction-summary">${safeText(faction(current.aggressor).name)} (агрессор) против ${safeText(faction(current.defender).name)}</div>`}${strongholdAdvantageText ? `<div class="auction-summary">${safeText(strongholdAdvantageText)}</div>` : ''}${strongholdCardLine}${ecazSupportText ? `<div class="auction-summary">${safeText(ecazSupportText)}</div>` : ''}${revealText ? `<div class="auction-summary">${revealText}</div>` : ''}${voiceText ? `<div class="auction-summary">${voiceText}</div>` : ''}<form class="phase-action-form" id="battlePlanForm"><b>Скрытый план: ${safeText(faction(sideFaction).name)}</b>${sideFaction === 'ixians' ? `<label>Киборги на колесе (каждый = 2 силы; до ${ixianCyborgsAvailable})<input name="ixianCyborgDial" type="number" min="0" max="${ixianCyborgsAvailable}" value="0" required></label><label>Субоиды на колесе (${state.battleState.ixianCunningActive ? 'каждый = 1 сила' : 'каждые 2 = 1 сила'}; до ${ixianSuboidsAvailable})<input name="ixianSuboidDial" type="number" min="0" max="${ixianSuboidsAvailable}" step="${state.battleState.ixianCunningActive ? 1 : 2}" value="0" required></label><small class="action-status">${state.battleState.ixianCunningActive ? 'Хитрость действует во всех боях этого хода: 2 силы за киборга и 1 за каждого субоида.' : 'В боевой силе учитывается 2 за киборга и 1 за пару субоидов.'}</small>` : `<label>Обычные силы на колесе (0–${regularForces})<input name="dial" type="number" min="0" max="${regularForces}" value="0" required></label>${sideFaction === 'emperor' ? '<small class="action-status">Сардаукары считаются за две силы (против Фрименов — за одну). Император может отменить это Карамой.</small>' : ''}`}${fedaykinAvailable ? `<label>Федайкины (каждый = 2 силы)<input name="fedaykinDial" type="number" min="0" max="${fedaykinAvailable}" value="0" required></label>` : ''}${sideFaction === 'fremen' ? '<small class="action-status">Боевая грань Фрименов: бесплатная пряная сила рассчитывается автоматически по выбранным войскам.</small>' : `<label>Бонус боевой силы от пряности (0–${maxSpiceStrength})<input name="spiceStrength" type="number" min="0" max="${maxSpiceStrength}" value="0" required></label><small class="action-status">Цена +1 силы: ${battleSpiceRate} пряности${battleSpiceRate === 1 ? ' (союзная скидка Императора)' : ''}; оплата поступит в банк.</small>`}<label>Лидер или дешёвый герой<select name="fighter" ${readyLeaders.length || heroes.length ? 'required' : ''}>${fighterOptions.join('')}</select></label>${canUseKwisatz ? '<label class="check-row"><input name="kwisatzHaderach" type="checkbox"> Квизац Хадерах: +2 к силе (одна область за раунд)</label>' : ''}<label>Оружие<select name="weapon"${voiceMustPlay === 'weapon' ? ' required' : ''}>${weaponOptions}</select></label><label>Защита<select name="defense"${voiceMustPlay === 'defense' ? ' required' : ''}>${defenseOptions}</select></label>${extraBattleCards.length ? `<label>Особая карта в бою<select name="battleCard"><option value="">Не играть</option>${extraBattleCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.note || '')}</option>`).join('')}</select></label>` : ''}${worthlessBattleCards.length ? `<label>Worthless-карты (каждая даст 2 пряности из банка)<select name="worthlessCards" multiple size="${Math.min(4, worthlessBattleCards.length)}">${worthlessBattleCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label>` : ''}<button class="context-action" type="submit">Зафиксировать план</button></form>`;
+      panel.innerHTML = `<div class="act-title">Сражение в «${safeText(siteName)}»</div>${submitted.length ? `<div class="act-note">План фракции «${safeText(submittedName)}» записан скрыто. Передайте устройство сопернику.</div>` : `<div class="act-note">${safeText(faction(current.aggressor).name)} (агрессор) против ${safeText(faction(current.defender).name)}</div>`}${strongholdAdvantageText ? `<div class="act-note">${safeText(strongholdAdvantageText)}</div>` : ''}${strongholdCardLine}${ecazSupportText ? `<div class="act-note">${safeText(ecazSupportText)}</div>` : ''}${revealText ? `<div class="act-note">${revealText}</div>` : ''}${voiceText ? `<div class="act-note">${voiceText}</div>` : ''}<form class="act-form" id="battlePlanForm"><b>Скрытый план: ${safeText(faction(sideFaction).name)}</b>${sideFaction === 'ixians' ? `<label>Киборги на колесе (каждый = 2 силы; до ${ixianCyborgsAvailable})<input name="ixianCyborgDial" type="number" min="0" max="${ixianCyborgsAvailable}" value="0" required></label><label>Субоиды на колесе (${state.battleState.ixianCunningActive ? 'каждый = 1 сила' : 'каждые 2 = 1 сила'}; до ${ixianSuboidsAvailable})<input name="ixianSuboidDial" type="number" min="0" max="${ixianSuboidsAvailable}" step="${state.battleState.ixianCunningActive ? 1 : 2}" value="0" required></label><small class="act-hint">${state.battleState.ixianCunningActive ? 'Хитрость действует во всех боях этого хода: 2 силы за киборга и 1 за каждого субоида.' : 'В боевой силе учитывается 2 за киборга и 1 за пару субоидов.'}</small>` : `<label>Обычные силы на колесе (0–${regularForces})<input name="dial" type="number" min="0" max="${regularForces}" value="0" required></label>${sideFaction === 'emperor' ? '<small class="act-hint">Сардаукары считаются за две силы (против Фрименов — за одну). Император может отменить это Карамой.</small>' : ''}`}${fedaykinAvailable ? `<label>Федайкины (каждый = 2 силы)<input name="fedaykinDial" type="number" min="0" max="${fedaykinAvailable}" value="0" required></label>` : ''}${sideFaction === 'fremen' ? '<small class="act-hint">Боевая грань Фрименов: бесплатная пряная сила рассчитывается автоматически по выбранным войскам.</small>' : `<label>Бонус боевой силы от пряности (0–${maxSpiceStrength})<input name="spiceStrength" type="number" min="0" max="${maxSpiceStrength}" value="0" required></label><small class="act-hint">Цена +1 силы: ${battleSpiceRate} пряности${battleSpiceRate === 1 ? ' (союзная скидка Императора)' : ''}; оплата поступит в банк.</small>`}<label>Лидер или дешёвый герой<select name="fighter" ${readyLeaders.length || heroes.length ? 'required' : ''}>${fighterOptions.join('')}</select></label>${canUseKwisatz ? '<label class="check"><input name="kwisatzHaderach" type="checkbox"> Квизац Хадерах: +2 к силе (одна область за раунд)</label>' : ''}<label>Оружие<select name="weapon"${voiceMustPlay === 'weapon' ? ' required' : ''}>${weaponOptions}</select></label><label>Защита<select name="defense"${voiceMustPlay === 'defense' ? ' required' : ''}>${defenseOptions}</select></label>${extraBattleCards.length ? `<label>Особая карта в бою<select name="battleCard"><option value="">Не играть</option>${extraBattleCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.note || '')}</option>`).join('')}</select></label>` : ''}${worthlessBattleCards.length ? `<label>Worthless-карты (каждая даст 2 пряности из банка)<select name="worthlessCards" multiple size="${Math.min(4, worthlessBattleCards.length)}">${worthlessBattleCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label>` : ''}<button class="btn-gold" type="submit">Зафиксировать план</button></form>`;
       $('battlePlanForm').addEventListener('submit', (event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -1918,12 +1882,12 @@
       return;
     }
     if (state.phase === 4) {
-      if (state.pendingChoamWorthlessCancellation) { panel.innerHTML = '<div class="selection-note">Ожидается ответ на эффект CHOAM Worthless; возрождение пока приостановлено.</div>'; return; }
+      if (state.pendingChoamWorthlessCancellation) { panel.innerHTML = '<div class="act-line">Ожидается ответ на эффект CHOAM Worthless; возрождение пока приостановлено.</div>'; return; }
       if (state.revivalKaramaWindow) {
         const responderIndex = state.revivalKaramaResponders[state.revivalKaramaResponseIndex];
         const responder = state.players[responderIndex];
         const cancelCard = (responder?.hand || []).find((card) => (card.type === 'action' && card.id.startsWith('karama')) || (responder.faction === 'bene-gesserit' && card.type === 'worthless'));
-        panel.innerHTML = `<div class="action-player-title">Закрытый ответ · ${safeText(faction(responder.faction).name)}</div><div class="auction-summary">Перед началом возрождения можно разыграть Karama, чтобы запретить Тлейлаксу получать платежи и доход от возрождения в этом раунде.</div>${cancelCard ? `<button class="context-action" id="cancelTleilaxuRevivalIncome">${responder.faction === 'bene-gesserit' && cancelCard.type === 'worthless' ? 'Трансмутировать карту и отменить' : 'Сыграть Karama и отменить'} доход Тлейлаксу</button>` : ''}<button class="text-action" id="passTleilaxuRevivalKarama">${cancelCard ? 'Не играть Karama' : 'Продолжить'}</button>`;
+        panel.innerHTML = `<div class="act-title">Закрытый ответ · ${safeText(faction(responder.faction).name)}</div><div class="act-note">Перед началом возрождения можно разыграть Karama, чтобы запретить Тлейлаксу получать платежи и доход от возрождения в этом раунде.</div>${cancelCard ? `<button class="btn-gold" id="cancelTleilaxuRevivalIncome">${responder.faction === 'bene-gesserit' && cancelCard.type === 'worthless' ? 'Трансмутировать карту и отменить' : 'Сыграть Karama и отменить'} доход Тлейлаксу</button>` : ''}<button class="btn-quiet" id="passTleilaxuRevivalKarama">${cancelCard ? 'Не играть Karama' : 'Продолжить'}</button>`;
         const resolve = (cardId = null) => {
           const result = DuneModel.resolveTleilaxuRevivalKaramaWindow(state, responderIndex, cardId);
           if (handleChoamKullBlocked(result)) return;
@@ -1940,7 +1904,7 @@
       if (state.pendingEcazAmbassadorPlacement) {
         const ecaz = state.players.find((entry) => entry.faction === 'ecaz');
         const sites = SITES.filter((site) => site.city && site.sector !== state.stormSector && !(state.ecazAmbassadors || []).some((marker) => marker.siteId === site.id));
-        panel.innerHTML = `<div class="action-player-title">Размещение послов · Эказ</div>${sites.length && state.ecazAmbassadorSupply.length ? `<form class="phase-action-form" id="ecazAmbassadorPlacementForm"><small class="action-status">После завершения возрождения Эказ могут разместить послов в свободных крепостях вне бури. Цена за каждый маркер растёт: 1, 2, 3… пряности.</small><label>Маркер<select name="tokenFaction">${state.ecazAmbassadorSupply.map((id) => `<option value="${safeText(id)}">${safeText(faction(id).name)}</option>`).join('')}</select></label><label>Крепость<select name="siteId">${sites.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Разместить за ${Number(state.ecazAmbassadorsPlacedThisRound || 0) + 1} пряности</button></form>` : '<div class="selection-note">Нет доступных маркеров или свободных крепостей для размещения.</div>'}<button class="context-action turn-done" id="finishEcazAmbassadorPlacement">Завершить размещение <b>→</b></button>`;
+        panel.innerHTML = `<div class="act-title">Размещение послов · Эказ</div>${sites.length && state.ecazAmbassadorSupply.length ? `<form class="act-form" id="ecazAmbassadorPlacementForm"><small class="act-hint">После завершения возрождения Эказ могут разместить послов в свободных крепостях вне бури. Цена за каждый маркер растёт: 1, 2, 3… пряности.</small><label>Маркер<select name="tokenFaction">${state.ecazAmbassadorSupply.map((id) => `<option value="${safeText(id)}">${safeText(faction(id).name)}</option>`).join('')}</select></label><label>Крепость<select name="siteId">${sites.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Разместить за ${Number(state.ecazAmbassadorsPlacedThisRound || 0) + 1} пряности</button></form>` : '<div class="act-line">Нет доступных маркеров или свободных крепостей для размещения.</div>'}<button class="btn-gold btn-wide" id="finishEcazAmbassadorPlacement">Завершить размещение <b>→</b></button>`;
         const placementForm = $('ecazAmbassadorPlacementForm');
         if (placementForm) placementForm.addEventListener('submit', (event) => {
           event.preventDefault();
@@ -1959,7 +1923,7 @@
         });
         return;
       }
-      if (active.revivalDone) { panel.innerHTML = '<div class="selection-note">Возрождение фракции завершено. Передайте ход.</div>'; return; }
+      if (active.revivalDone) { panel.innerHTML = '<div class="act-line">Возрождение фракции завершено. Передайте ход.</div>'; return; }
       const isTleilaxu = active.faction === 'tleilaxu';
       const isUnlimitedRevival = isTleilaxu || active.faction === 'choam';
       const revivalCost = isUnlimitedRevival ? 1 : 2;
@@ -1981,28 +1945,28 @@
       const canReviveFedaykin = active.faction === 'fremen' && (Number(active.fedaykinTanks) || 0) > 0 && !active.fedaykinRevivedThisTurn;
       const revivalBoostTargets = state.players.filter((entry) => entry.faction !== 'tleilaxu' && !entry.revivalDone);
       const revivalBoostFormHtml = isTleilaxu && !active.revivalDone && !state.tleilaxuRevivalBoostSetThisRound && revivalBoostTargets.length
-        ? `<form class="phase-action-form" id="tleilaxuRevivalBoostForm"><b>Tleilaxu · Force Revival</b><small class="action-status">Выберите любую группу других фракций, для которой в этом раунде лимит возрождения сил увеличится с 3 до 5.</small>${revivalBoostTargets.map((entry) => `<label class="check-row"><input type="checkbox" name="factions" value="${safeText(entry.faction)}"> ${safeText(faction(entry.faction).name)}</label>`).join('')}<button class="context-action" type="submit">Установить лимиты</button></form>` : '';
+        ? `<form class="act-form" id="tleilaxuRevivalBoostForm"><b>Tleilaxu · Force Revival</b><small class="act-hint">Выберите любую группу других фракций, для которой в этом раунде лимит возрождения сил увеличится с 3 до 5.</small>${revivalBoostTargets.map((entry) => `<label class="check"><input type="checkbox" name="factions" value="${safeText(entry.faction)}"> ${safeText(faction(entry.faction).name)}</label>`).join('')}<button class="btn-gold" type="submit">Установить лимиты</button></form>` : '';
       const recruitsForm = active.hand?.some((card) => card.id === 'recruits') && state.recruitsRound !== state.round
-        ? `<form class="phase-action-form" id="recruitsForm"><b>Новобранцы</b><small class="action-status">Удвойте бесплатное возрождение всех фракций и поднимите лимит до 7 до конца раунда.</small><button class="context-action" type="submit">Сыграть Новобранцев</button></form>` : '';
+        ? `<form class="act-form" id="recruitsForm"><b>Новобранцы</b><small class="act-hint">Удвойте бесплатное возрождение всех фракций и поднимите лимит до 7 до конца раунда.</small><button class="btn-gold" type="submit">Сыграть Новобранцев</button></form>` : '';
       const leaderCandidates = DuneModel.leaderRevivalCandidates(state, active.faction);
       const infiltrationCards = isTleilaxu && !active.revivalDone ? (active.faceDancers || []).filter((card) => card.faction !== 'tleilaxu' && !(active.revealedFaceDancerFactions || []).includes(card.faction)) : [];
       const infiltrationTargets = infiltrationCards.flatMap((card) => SITES.filter((site) => (state.armies[site.id] || []).some((army) => army.faction === card.faction && army.count > 0)).map((site) => ({ site, faction: card.faction })));
       const infiltrationFormHtml = infiltrationCards.length && infiltrationTargets.length && active.reserve > 0
-        ? `<form class="phase-action-form" id="faceDancerInfiltrationForm"><b>Face Dancer · Infiltration</b><small class="action-status">Откройте карту лидера другой фракции и бесплатно разместите в занятой ею области силы Тлейлаксу числом до силы лидера.</small><label>Face Dancer<select name="cardId">${infiltrationCards.map((card) => `<option value="${safeText(card.id)}" data-faction="${safeText(card.faction)}" data-strength="${Number(card.strength) || 0}">${safeText(card.name)} · ${safeText(faction(card.faction).name)} · сила ${Number(card.strength) || 0}</option>`).join('')}</select></label><label>Область<select name="siteId">${infiltrationTargets.map(({ site, faction: factionId }) => `<option value="${safeText(site.id)}" data-faction="${safeText(factionId)}">${safeText(site.name)} · ${safeText(faction(factionId).name)}</option>`).join('')}</select></label><label>Войск<input name="count" type="number" min="1" max="${Math.min(active.reserve, Number(infiltrationCards[0].strength) || 0)}" value="${Math.min(active.reserve, Number(infiltrationCards[0].strength) || 0)}" required></label><button class="context-action" type="submit">Открыть Face Dancer и внедриться</button></form>` : '';
+        ? `<form class="act-form" id="faceDancerInfiltrationForm"><b>Face Dancer · Infiltration</b><small class="act-hint">Откройте карту лидера другой фракции и бесплатно разместите в занятой ею области силы Тлейлаксу числом до силы лидера.</small><label>Face Dancer<select name="cardId">${infiltrationCards.map((card) => `<option value="${safeText(card.id)}" data-faction="${safeText(card.faction)}" data-strength="${Number(card.strength) || 0}">${safeText(card.name)} · ${safeText(faction(card.faction).name)} · сила ${Number(card.strength) || 0}</option>`).join('')}</select></label><label>Область<select name="siteId">${infiltrationTargets.map(({ site, faction: factionId }) => `<option value="${safeText(site.id)}" data-faction="${safeText(factionId)}">${safeText(site.name)} · ${safeText(faction(factionId).name)}</option>`).join('')}</select></label><label>Войск<input name="count" type="number" min="1" max="${Math.min(active.reserve, Number(infiltrationCards[0].strength) || 0)}" value="${Math.min(active.reserve, Number(infiltrationCards[0].strength) || 0)}" required></label><button class="btn-gold" type="submit">Открыть Face Dancer и внедриться</button></form>` : '';
       // Tleilax High Threshold: revived forces may be deployed for free to one
       // territory per round, subject to storm and occupancy.
       const tleilaxuPlacement = isTleilaxu && !active.revivalDone && !DuneModel.lowThresholdActive(state, 'tleilaxu')
         && (active.revivalsPlacedThisRound || 0) < 1 && active.reserve > 0
-        ? `<form class="phase-action-form" id="tleilaxuPlacementForm"><b>Tleilax · бесплатное размещение</b><small class="action-status">Высокий порог Тлейлакса: возрождённые силы можно бесплатно отправить в одну территорию или родной мир, учитывая бурю и правила занятия.</small><label>Куда<select name="site">${SITES.filter((site) => site.sector !== state.stormSector).map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Сил<input name="count" type="number" min="1" max="${active.reserve}" value="${Math.min(2, active.reserve)}" required></label><button class="context-action" type="submit">Разместить бесплатно</button></form>`
+        ? `<form class="act-form" id="tleilaxuPlacementForm"><b>Tleilax · бесплатное размещение</b><small class="act-hint">Высокий порог Тлейлакса: возрождённые силы можно бесплатно отправить в одну территорию или родной мир, учитывая бурю и правила занятия.</small><label>Куда<select name="site">${SITES.filter((site) => site.sector !== state.stormSector).map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Сил<input name="count" type="number" min="1" max="${active.reserve}" value="${Math.min(2, active.reserve)}" required></label><button class="btn-gold" type="submit">Разместить бесплатно</button></form>`
         : '';
       const faceDancerStatus = isTleilaxu && (active.revealedFaceDancers || []).length
-        ? `<div class="auction-summary">Раскрытые Face Dancers: ${active.revealedFaceDancers.map((card) => `${safeText(card.name)} · ${safeText(faction(card.faction).name)}`).join(' · ')}.</div>` : '';
+        ? `<div class="act-note">Раскрытые Face Dancers: ${active.revealedFaceDancers.map((card) => `${safeText(card.name)} · ${safeText(faction(card.faction).name)}`).join(' · ')}.</div>` : '';
       const leaderRevival = leaderCandidates.length && !active.leaderRevivedThisTurn
-        ? `<form class="phase-action-form" id="leaderRevivalForm"><b>Возродить лидера</b><label>Лидер<select name="leader" required>${leaderCandidates.map((leader) => `<option value="${safeText(leader.leaderId)}">${safeText(leader.name)} · ${leader.strength} пряности</option>`).join('')}</select></label><small class="action-status">Лидер возвращается в игру только если все лидеры фракции находятся в Баках.</small><button class="context-action" type="submit">Заплатить и вернуть лидера</button></form>`
-        : active.leaderRevivedThisTurn ? '<small class="action-status">Лидер уже возрождён в этом раунде.</small>' : '';
+        ? `<form class="act-form" id="leaderRevivalForm"><b>Возродить лидера</b><label>Лидер<select name="leader" required>${leaderCandidates.map((leader) => `<option value="${safeText(leader.leaderId)}">${safeText(leader.name)} · ${leader.strength} пряности</option>`).join('')}</select></label><small class="act-hint">Лидер возвращается в игру только если все лидеры фракции находятся в Баках.</small><button class="btn-gold" type="submit">Заплатить и вернуть лидера</button></form>`
+        : active.leaderRevivedThisTurn ? '<small class="act-hint">Лидер уже возрождён в этом раунде.</small>' : '';
       const kwisatzRevival = DuneModel.canReviveKwisatzHaderach(state, active.faction) && !active.leaderRevivedThisTurn
-        ? '<button class="context-action" id="reviveKwisatz">Возродить Квизац Хадерах · 2 пряности</button>' : '';
-      panel.innerHTML = `<div class="action-player-title">Возрождение: <b>${safeText(faction(active.faction).name)}</b></div>${faceDancerStatus}${revivalBoostFormHtml}${recruitsForm}${infiltrationFormHtml}${maxCanRevive ? `<form class="phase-action-form" id="revivalForm"><b>Войска из Баков → резерв</b>${active.faction === 'ixians' ? `<label>Тип сил<select id="ixianRevivalType" name="ixianForceType">${active.suboidTanks > 0 ? '<option value="suboid" selected>Субоиды</option>' : ''}${active.cyborgTanks > 0 ? `<option value="cyborg"${active.suboidTanks > 0 ? '' : ' selected'}>Киборги</option>` : ''}</select></label>` : ''}<label>Количество<input id="ixianRevivalCount" name="count" type="number" min="0" max="${maxCanRevive}" value="${defaultCount}" required></label>${canReviveFedaykin && maxCanRevive ? '<label class="check-row"><input name="reviveFedaykin" type="checkbox"> Включить одно войско Федайкинов</label>' : ''}<small class="action-status">${active.faction === 'ixians' ? `Лимит ${forceLimit} · субоиды: бесплатно в пределах ${freeLeft}, затем ${revivalCost} пряности; киборги: 3 пряности каждый, без бесплатного возрождения` : isUnlimitedRevival ? 'Без лимита; 1 пряность за войско' : `Лимит ${forceLimit} · бесплатно: до ${freeLeft} · платно: 2 пряности за войско`} · осталось ${active.tanks} в Баках${active.faction === 'fremen' ? ` · Федайкинов в Баках: ${active.fedaykinTanks || 0}` : ''}</small><button class="context-action" type="submit">Возродить войска</button></form>` : '<small class="action-status">Сейчас нельзя возродить войска по лимиту или запасу.</small>'}${leaderRevival}${kwisatzRevival}${tleilaxuPlacement}<button class="context-action turn-done" id="finishRevivalTurn">Завершить возрождение фракции <b>→</b></button>`;
+        ? '<button class="btn-gold" id="reviveKwisatz">Возродить Квизац Хадерах · 2 пряности</button>' : '';
+      panel.innerHTML = `<div class="act-title">Возрождение: <b>${safeText(faction(active.faction).name)}</b></div>${faceDancerStatus}${revivalBoostFormHtml}${recruitsForm}${infiltrationFormHtml}${maxCanRevive ? `<form class="act-form" id="revivalForm"><b>Войска из Баков → резерв</b>${active.faction === 'ixians' ? `<label>Тип сил<select id="ixianRevivalType" name="ixianForceType">${active.suboidTanks > 0 ? '<option value="suboid" selected>Субоиды</option>' : ''}${active.cyborgTanks > 0 ? `<option value="cyborg"${active.suboidTanks > 0 ? '' : ' selected'}>Киборги</option>` : ''}</select></label>` : ''}<label>Количество<input id="ixianRevivalCount" name="count" type="number" min="0" max="${maxCanRevive}" value="${defaultCount}" required></label>${canReviveFedaykin && maxCanRevive ? '<label class="check"><input name="reviveFedaykin" type="checkbox"> Включить одно войско Федайкинов</label>' : ''}<small class="act-hint">${active.faction === 'ixians' ? `Лимит ${forceLimit} · субоиды: бесплатно в пределах ${freeLeft}, затем ${revivalCost} пряности; киборги: 3 пряности каждый, без бесплатного возрождения` : isUnlimitedRevival ? 'Без лимита; 1 пряность за войско' : `Лимит ${forceLimit} · бесплатно: до ${freeLeft} · платно: 2 пряности за войско`} · осталось ${active.tanks} в Баках${active.faction === 'fremen' ? ` · Федайкинов в Баках: ${active.fedaykinTanks || 0}` : ''}</small><button class="btn-gold" type="submit">Возродить войска</button></form>` : '<small class="act-hint">Сейчас нельзя возродить войска по лимиту или запасу.</small>'}${leaderRevival}${kwisatzRevival}${tleilaxuPlacement}<button class="btn-gold btn-wide" id="finishRevivalTurn">Завершить возрождение фракции <b>→</b></button>`;
       const revivalBoostForm = $('tleilaxuRevivalBoostForm');
       if (revivalBoostForm) revivalBoostForm.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -2116,8 +2080,8 @@
       const availableTokenTypes = DuneModel.MORITANI_TERROR_TYPES.filter((type) => !state.moritaniTerrorTokens.some((token) => token.type === type) && !state.moritaniSpentTerrorTypes.includes(type));
       const canUseGrumman = moritani && Number(active.reserve) >= 8 && Number(active.reserve) <= 20 && state.moritaniGrummanUsedRound !== state.round;
       panel.innerHTML = canUseGrumman
-        ? `<form class="phase-action-form" id="moritaniGrummanForm"><b>Грумман · высокий порог</b><small class="action-status">Один раз за фазу сбора пряности: добавьте жетон террора в крепость, где уже лежит жетон, или снимите жетон с поля; затем получите до 4 пряности из банка.</small><label>Действие<select name="action"><option value="add">Добавить жетон</option><option value="remove">Убрать жетон</option></select></label><label>Крепость<select name="site">${occupiedTokenSites.map((id) => `<option value="${safeText(id)}">${safeText(SITES.find((site) => site.id === id)?.name || id)}</option>`).join('')}</select></label>${availableTokenTypes.length ? `<label>Тип добавляемого жетона<select name="type">${availableTokenTypes.map((type) => `<option value="${safeText(type)}">${safeText(type)}</option>`).join('')}</select></label>` : ''}<button class="context-action" type="submit">Применить преимущество Груммана</button></form>`
-        : '<div class="selection-note">Сбор пряности: действия Моретани по Грумману доступны при 8–20 войсках в резерве.</div>';
+        ? `<form class="act-form" id="moritaniGrummanForm"><b>Грумман · высокий порог</b><small class="act-hint">Один раз за фазу сбора пряности: добавьте жетон террора в крепость, где уже лежит жетон, или снимите жетон с поля; затем получите до 4 пряности из банка.</small><label>Действие<select name="action"><option value="add">Добавить жетон</option><option value="remove">Убрать жетон</option></select></label><label>Крепость<select name="site">${occupiedTokenSites.map((id) => `<option value="${safeText(id)}">${safeText(SITES.find((site) => site.id === id)?.name || id)}</option>`).join('')}</select></label>${availableTokenTypes.length ? `<label>Тип добавляемого жетона<select name="type">${availableTokenTypes.map((type) => `<option value="${safeText(type)}">${safeText(type)}</option>`).join('')}</select></label>` : ''}<button class="btn-gold" type="submit">Применить преимущество Груммана</button></form>`
+        : '<div class="act-line">Сбор пряности: действия Моретани по Грумману доступны при 8–20 войсках в резерве.</div>';
       const grummanForm = $('moritaniGrummanForm');
       if (grummanForm) grummanForm.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -2138,7 +2102,7 @@
         && ((entry.type === 'hiereg' && active.faction === 'fremen') || (entry.type === 'smuggler' && active.faction === 'guild')));
       if (candidates.length || inspectable.length) {
         const options = candidates.map((entry) => `<option value="${safeText(entry.siteId)}">${safeText(SITES.find((site) => site.id === entry.siteId)?.name || entry.siteId)}</option>`).join('');
-        panel.innerHTML = `<div class="action-player-title">Открытия · ${safeText(faction(active.faction).name)}</div><div class="auction-summary">Жетоны открытий лежат лицом вниз. Фракция с силами в области может посмотреть жетон и открыть его — локации остаются на карте, награды срабатывают сразу.</div>${options ? `<form class="phase-action-form" id="discoveryRevealForm"><label>Область<select name="site">${options}</select></label><button class="context-action" type="submit">Открыть жетон</button></form>` : '<div class="selection-note">Открывать нечего — жетонов в ваших областях нет.</div>'}${inspectable.length ? `<div class="auction-summary">Доступно тайное знание жетонов: ${inspectable.map((entry) => safeText(SITES.find((site) => site.id === entry.siteId)?.name || entry.siteId)).join(' · ')}</div><form class="phase-action-form" id="discoveryPeekForm"><b>Тайный осмотр</b><small class="action-status">Фримены могут тайно осмотреть жетон Хиерега, Гильдия — жетон контрабандиста, не открывая его.</small><label>Жетон<select name="site">${inspectable.map((entry) => `<option value="${safeText(entry.siteId)}">${safeText(SITES.find((site) => site.id === entry.siteId)?.name || entry.siteId)}</option>`).join('')}</select></label><button class="context-action" type="submit">Посмотреть тайно</button></form>` : ''}`;
+        panel.innerHTML = `<div class="act-title">Открытия · ${safeText(faction(active.faction).name)}</div><div class="act-note">Жетоны открытий лежат лицом вниз. Фракция с силами в области может посмотреть жетон и открыть его — локации остаются на карте, награды срабатывают сразу.</div>${options ? `<form class="act-form" id="discoveryRevealForm"><label>Область<select name="site">${options}</select></label><button class="btn-gold" type="submit">Открыть жетон</button></form>` : '<div class="act-line">Открывать нечего — жетонов в ваших областях нет.</div>'}${inspectable.length ? `<div class="act-note">Доступно тайное знание жетонов: ${inspectable.map((entry) => safeText(SITES.find((site) => site.id === entry.siteId)?.name || entry.siteId)).join(' · ')}</div><form class="act-form" id="discoveryPeekForm"><b>Тайный осмотр</b><small class="act-hint">Фримены могут тайно осмотреть жетон Хиерега, Гильдия — жетон контрабандиста, не открывая его.</small><label>Жетон<select name="site">${inspectable.map((entry) => `<option value="${safeText(entry.siteId)}">${safeText(SITES.find((site) => site.id === entry.siteId)?.name || entry.siteId)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Посмотреть тайно</button></form>` : ''}`;
         const peekForm = $('discoveryPeekForm');
         if (peekForm) peekForm.addEventListener('submit', (event) => {
           event.preventDefault();
@@ -2164,18 +2128,18 @@
       const tleilaxu = active.faction === 'tleilaxu' ? active : null;
       const dancers = tleilaxu && !tleilaxu.faceDancerRedrawUsedThisRound ? (tleilaxu.faceDancers || []) : [];
       const dancerFormHtml = dancers.length && !state.winner
-        ? `<form class="phase-action-form" id="faceDancerRedrawForm"><b>Пауза Ментата · Face Dancer</b><small class="action-status">Один раз за эту паузу верните одну нераскрытую карту Face Dancer в колоду предателей, перемешайте и возьмите верхнюю карту.</small><label>Вернуть в колоду<select name="cardId">${dancers.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(faction(card.faction).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Обновить Face Dancer</button></form>` : '';
+        ? `<form class="act-form" id="faceDancerRedrawForm"><b>Пауза Ментата · Face Dancer</b><small class="act-hint">Один раз за эту паузу верните одну нераскрытую карту Face Dancer в колоду предателей, перемешайте и возьмите верхнюю карту.</small><label>Вернуть в колоду<select name="cardId">${dancers.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(faction(card.faction).name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Обновить Face Dancer</button></form>` : '';
       const inflationFormHtml = active.faction === 'choam' && !state.choamInflationUsed && !state.winner
-        ? `<form class="phase-action-form" id="choamInflationForm"><b>CHOAM · Inflation</b><small class="action-status">Установите токен на следующий раунд: Charity будет удвоена или отменена. На стороне Double запрещены взятки.</small><label>Режим<select name="mode"><option value="double">Удвоить Charity</option><option value="cancel">Отменить Charity</option></select></label><button class="context-action" type="submit">Установить Inflation на следующий раунд</button></form>` : '';
+        ? `<form class="act-form" id="choamInflationForm"><b>CHOAM · Inflation</b><small class="act-hint">Установите токен на следующий раунд: Charity будет удвоена или отменена. На стороне Double запрещены взятки.</small><label>Режим<select name="mode"><option value="double">Удвоить Charity</option><option value="cancel">Отменить Charity</option></select></label><button class="btn-gold" type="submit">Установить Inflation на следующий раунд</button></form>` : '';
       const inflationStatus = active.faction === 'choam' && state.choamInflation
-        ? `<div class="auction-summary">Токен Inflation: ${state.choamInflation.mode === 'double' ? 'Double' : 'Cancel'}${state.choamInflation.flipped ? ' · уже перевёрнут' : ''}.</div>` : '';
+        ? `<div class="act-note">Токен Inflation: ${state.choamInflation.mode === 'double' ? 'Double' : 'Cancel'}${state.choamInflation.flipped ? ' · уже перевёрнут' : ''}.</div>` : '';
       const moritani = active.faction === 'moritani' ? active : null;
       const terrorSites = SITES.filter((site) => site.city && site.id !== 'hidden-mobile-stronghold' && !state.moritaniAftermathSites.includes(site.id) && !state.moritaniTerrorTokens.some((token) => token.siteId === site.id));
       const availableTerrorTypes = DuneModel.MORITANI_TERROR_TYPES.filter((type) => !state.moritaniTerrorTokens.some((token) => token.type === type) && !state.moritaniSpentTerrorTypes.includes(type));
-      const moritaniTraitorMarkers = state.moritaniRevealedTraitors?.length ? `<div class="auction-summary">Предатели, раскрытые Моретани: ${state.moritaniRevealedTraitors.map((marker) => `${safeText(marker.name)} · ${safeText(faction(marker.faction).name)}`).join(' / ')}.</div>` : '';
+      const moritaniTraitorMarkers = state.moritaniRevealedTraitors?.length ? `<div class="act-note">Предатели, раскрытые Моретани: ${state.moritaniRevealedTraitors.map((marker) => `${safeText(marker.name)} · ${safeText(faction(marker.faction).name)}`).join(' / ')}.</div>` : '';
       const terrorPlacementHtml = moritani && !state.winner && state.moritaniTerrorUsedRound !== state.round
-        ? `<form class="phase-action-form" id="moritaniTerrorPlacementForm"><b>Моретани · террор</b><small class="action-status">Один раз за Паузы Ментата: тайно поставьте жетон в свободную крепость либо переместите уже размещённый. Террорные жетоны не уничтожаются бурей или атомикой.</small><label>Крепость<select name="site">${terrorSites.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label>${availableTerrorTypes.length ? `<label>Новый жетон<select name="type">${availableTerrorTypes.map((type) => `<option value="${safeText(type)}">${safeText(({ ambush: 'Засада', assassination: 'Убийство', atomics: 'Атомика', extortion: 'Вымогательство', robbery: 'Ограбление', sabotage: 'Саботаж', 'sneak-attack': 'Скрытая атака' })[type])}</option>`).join('')}</select></label><button class="context-action" type="submit" name="mode" value="place">Поставить жетон</button>` : ''}${state.moritaniTerrorTokens.length ? `<label>Переместить жетон<select name="source">${state.moritaniTerrorTokens.map((token) => `<option value="${safeText(token.siteId)}">${safeText(({ ambush: 'Засада', assassination: 'Убийство', atomics: 'Атомика', extortion: 'Вымогательство', robbery: 'Ограбление', sabotage: 'Саботаж', 'sneak-attack': 'Скрытая атака' })[token.type])} · ${safeText(SITES.find((site) => site.id === token.siteId)?.name || token.siteId)}</option>`).join('')}</select></label><button class="text-action" type="submit" name="mode" value="move">Переместить выбранный жетон</button>` : ''}</form>` : '';
-      panel.innerHTML = `${moritaniTraitorMarkers}${inflationFormHtml}${inflationStatus}${dancerFormHtml}${terrorPlacementHtml}${moritaniTraitorMarkers || inflationFormHtml || inflationStatus || dancerFormHtml || terrorPlacementHtml ? '' : '<div class="selection-note">Пауза Ментата: проверьте исход партии и завершите раунд.</div>'}`;
+        ? `<form class="act-form" id="moritaniTerrorPlacementForm"><b>Моретани · террор</b><small class="act-hint">Один раз за Паузы Ментата: тайно поставьте жетон в свободную крепость либо переместите уже размещённый. Террорные жетоны не уничтожаются бурей или атомикой.</small><label>Крепость<select name="site">${terrorSites.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label>${availableTerrorTypes.length ? `<label>Новый жетон<select name="type">${availableTerrorTypes.map((type) => `<option value="${safeText(type)}">${safeText(({ ambush: 'Засада', assassination: 'Убийство', atomics: 'Атомика', extortion: 'Вымогательство', robbery: 'Ограбление', sabotage: 'Саботаж', 'sneak-attack': 'Скрытая атака' })[type])}</option>`).join('')}</select></label><button class="btn-gold" type="submit" name="mode" value="place">Поставить жетон</button>` : ''}${state.moritaniTerrorTokens.length ? `<label>Переместить жетон<select name="source">${state.moritaniTerrorTokens.map((token) => `<option value="${safeText(token.siteId)}">${safeText(({ ambush: 'Засада', assassination: 'Убийство', atomics: 'Атомика', extortion: 'Вымогательство', robbery: 'Ограбление', sabotage: 'Саботаж', 'sneak-attack': 'Скрытая атака' })[token.type])} · ${safeText(SITES.find((site) => site.id === token.siteId)?.name || token.siteId)}</option>`).join('')}</select></label><button class="btn-quiet" type="submit" name="mode" value="move">Переместить выбранный жетон</button>` : ''}</form>` : '';
+      panel.innerHTML = `${moritaniTraitorMarkers}${inflationFormHtml}${inflationStatus}${dancerFormHtml}${terrorPlacementHtml}${moritaniTraitorMarkers || inflationFormHtml || inflationStatus || dancerFormHtml || terrorPlacementHtml ? '' : '<div class="act-line">Пауза Ментата: проверьте исход партии и завершите раунд.</div>'}`;
       const terrorPlacementForm = $('moritaniTerrorPlacementForm');
       if (terrorPlacementForm) terrorPlacementForm.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -2211,46 +2175,46 @@
       return;
     }
     if (active.movementDone) {
-      panel.innerHTML = '<div class="selection-note">Ход в фазе движения завершён. Передайте ход следующей фракции.</div>';
+      panel.innerHTML = '<div class="act-line">Ход в фазе движения завершён. Передайте ход следующей фракции.</div>';
       return;
     }
     const options = SITES.map((site) => `<option value="${site.id}">${safeText(site.name)}${site.city ? ' · крепость' : ''}</option>`).join('');
-    const spiceVisionButton = active.faction === 'atreides' ? '<button class="text-action" type="button" id="atreidesSpiceVision">Посмотреть верхнюю карту пряности</button>' : '';
+    const spiceVisionButton = active.faction === 'atreides' ? '<button class="btn-quiet" type="button" id="atreidesSpiceVision">Посмотреть верхнюю карту пряности</button>' : '';
     const sources = SITES.filter((site) => (state.armies[site.id] || []).some((army) => army.faction === active.faction && army.count > 0));
     const sourceOptions = sources.map((site) => `<option value="${site.id}">${safeText(site.name)}</option>`).join('');
     const solarisForShip = active.faction !== 'guild' ? (active.hand || []).find((card) => (card.type === 'action' && card.id.startsWith('solaris')) || (active.faction === 'bene-gesserit' && card.type === 'worthless')) : null;
-    const solarisShipmentOption = solarisForShip ? `<label class="check-row"><input type="checkbox" name="solarisCardId" value="${safeText(solarisForShip.id)}"> ${active.faction === 'bene-gesserit' && solarisForShip.type === 'worthless' ? 'Трансмутировать карту: тарифы Гильдии, платёж в банк' : 'Сыграть Solaris: тарифы Гильдии, платёж в банк'}</label>` : '';
-    const ship = active.shipmentUsed ? '<small class="action-status">Высадка выполнена</small>' : `<form class="phase-action-form" id="shipForm"><b>Высадка из резерва</b><label>Область<select name="site">${options}</select></label>${active.faction === 'ixians' ? `<label>Тип войск<select name="ixianForceType"><option value="suboid"${active.suboidReserve > 0 ? ' selected' : ''} ${active.suboidReserve > 0 ? '' : 'disabled'}>Субоид · в резерве ${active.suboidReserve}</option><option value="cyborg"${active.suboidReserve <= 0 && active.cyborgReserve > 0 ? ' selected' : ''} ${active.cyborgReserve > 0 ? '' : 'disabled'}>Киборг · в резерве ${active.cyborgReserve}</option></select></label>` : ''}<label>Войск<input name="count" type="number" min="1" max="${active.faction === 'ixians' ? Math.max(active.cyborgReserve, active.suboidReserve) : active.reserve}" value="${Math.min(3, active.faction === 'ixians' ? Math.max(active.cyborgReserve, active.suboidReserve) : active.reserve)}" required></label>${active.faction === 'fremen' && active.fedaykinReserve ? `<label>Федайкинов (из ${active.fedaykinReserve} в резерве)<input name="fedaykinCount" type="number" min="0" max="${Math.min(active.reserve, active.fedaykinReserve)}" value="0" required></label>` : ''}${solarisShipmentOption}${active.faction === 'fremen' ? '<small class="action-status">Фримены могут высаживаться бесплатно в пределах двух территорий от Великой равнины; при высадке в бурю половина отряда (округляя вверх) попадёт в Баки.</small>' : ''}<button class="context-action" type="submit">Высадить войска</button><button class="text-action" type="button" data-skip="shipment">Пропустить высадку</button></form>`;
+    const solarisShipmentOption = solarisForShip ? `<label class="check"><input type="checkbox" name="solarisCardId" value="${safeText(solarisForShip.id)}"> ${active.faction === 'bene-gesserit' && solarisForShip.type === 'worthless' ? 'Трансмутировать карту: тарифы Гильдии, платёж в банк' : 'Сыграть Solaris: тарифы Гильдии, платёж в банк'}</label>` : '';
+    const ship = active.shipmentUsed ? '<small class="act-hint">Высадка выполнена</small>' : `<form class="act-form" id="shipForm"><b>Высадка из резерва</b><label>Область<select name="site">${options}</select></label>${active.faction === 'ixians' ? `<label>Тип войск<select name="ixianForceType"><option value="suboid"${active.suboidReserve > 0 ? ' selected' : ''} ${active.suboidReserve > 0 ? '' : 'disabled'}>Субоид · в резерве ${active.suboidReserve}</option><option value="cyborg"${active.suboidReserve <= 0 && active.cyborgReserve > 0 ? ' selected' : ''} ${active.cyborgReserve > 0 ? '' : 'disabled'}>Киборг · в резерве ${active.cyborgReserve}</option></select></label>` : ''}<label>Войск<input name="count" type="number" min="1" max="${active.faction === 'ixians' ? Math.max(active.cyborgReserve, active.suboidReserve) : active.reserve}" value="${Math.min(3, active.faction === 'ixians' ? Math.max(active.cyborgReserve, active.suboidReserve) : active.reserve)}" required></label>${active.faction === 'fremen' && active.fedaykinReserve ? `<label>Федайкинов (из ${active.fedaykinReserve} в резерве)<input name="fedaykinCount" type="number" min="0" max="${Math.min(active.reserve, active.fedaykinReserve)}" value="0" required></label>` : ''}${solarisShipmentOption}${active.faction === 'fremen' ? '<small class="act-hint">Фримены могут высаживаться бесплатно в пределах двух территорий от Великой равнины; при высадке в бурю половина отряда (округляя вверх) попадёт в Баки.</small>' : ''}<button class="btn-gold" type="submit">Высадить войска</button><button class="btn-quiet" type="button" data-skip="shipment">Пропустить высадку</button></form>`;
     const noFieldForm = (() => {
       if (active.faction !== 'richese' || active.shipmentUsed) return '';
       const values = DuneModel.richeseNoFieldAvailable(state);
       if (!values || !values.length) return '';
-      if (state.richeseNoFieldBlockedRound === state.round) return '<div class="auction-summary">Karama заблокировала No-Field жетоны в этом раунде.</div>';
-      if ((state.noFieldTokens || []).length) return '<div class="auction-summary">Жетон No-Field уже лежит на карте: до раскрытия он считается одной силой.</div>';
+      if (state.richeseNoFieldBlockedRound === state.round) return '<div class="act-note">Karama заблокировала No-Field жетоны в этом раунде.</div>';
+      if ((state.noFieldTokens || []).length) return '<div class="act-note">Жетон No-Field уже лежит на карте: до раскрытия он считается одной силой.</div>';
       const allies = state.players.filter((entry) => entry.faction !== 'richese' && DuneModel.allied('richese', entry.faction, state.alliances));
-      return `<form class="phase-action-form" id="noFieldForm"><b>Ричез · No-Field</b><small class="action-status">Высадка одним жетоном лицом вниз вместо обычных войск: до раскрытия он считается одной силой, а при раскрытии даёт 0, 3 или 5 сил из резерва.</small><label>Область<select name="site">${options}</select></label><label>Жетон<select name="value">${values.map((value) => `<option value="${value}">No-Field ${value}</option>`).join('')}</select></label>${allies.length ? `<label>Оплату вносит<select name="alliedFaction"><option value="">Ричез</option>${allies.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)} · союзник</option>`).join('')}</select></label>` : ''}<button class="context-action" type="submit">Высадить жетон No-Field</button></form>`;
+      return `<form class="act-form" id="noFieldForm"><b>Ричез · No-Field</b><small class="act-hint">Высадка одним жетоном лицом вниз вместо обычных войск: до раскрытия он считается одной силой, а при раскрытии даёт 0, 3 или 5 сил из резерва.</small><label>Область<select name="site">${options}</select></label><label>Жетон<select name="value">${values.map((value) => `<option value="${value}">No-Field ${value}</option>`).join('')}</select></label>${allies.length ? `<label>Оплату вносит<select name="alliedFaction"><option value="">Ричез</option>${allies.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)} · союзник</option>`).join('')}</select></label>` : ''}<button class="btn-gold" type="submit">Высадить жетон No-Field</button></form>`;
     })();
     const harjCard = (active.hand || []).find((card) => card.type === 'action' && card.id.startsWith('harj'));
-    const harjButton = harjCard && active.movementExecutedThisTurn && !active.harjUsedThisTurn && !active.harjMovementReady ? '<button class="context-action" type="button" id="playHarj">Сыграть Harj · дополнительное перемещение</button>' : '';
+    const harjButton = harjCard && active.movementExecutedThisTurn && !active.harjUsedThisTurn && !active.harjMovementReady ? '<button class="btn-gold" type="button" id="playHarj">Сыграть Harj · дополнительное перемещение</button>' : '';
     const movementAvailable = !active.movementUsed || active.harjMovementReady;
     const maxIxianCyborgs = sources.length ? Math.max(...sources.map((site) => Number((state.armies[site.id] || []).find((army) => army.faction === 'ixians')?.cyborgCount) || 0)) : 0;
     const maxIxianSuboids = sources.length ? Math.max(...sources.map((site) => Number((state.armies[site.id] || []).find((army) => army.faction === 'ixians')?.suboidCount) || 0)) : 0;
-    const move = !movementAvailable ? '<small class="action-status">Перемещение выполнено</small>' : sources.length ? `<form class="phase-action-form" id="moveForm"><b>${active.harjMovementReady ? 'Дополнительное перемещение Harj' : 'Перемещение отряда'}</b><label>Откуда<select name="from">${sourceOptions}</select></label><label>Куда<select name="to">${options}</select></label>${active.faction === 'ixians' ? `<label>Киборгов переместить<input name="ixianCyborgCount" type="number" min="0" max="${maxIxianCyborgs}" value="0" required></label><label>Субоидов переместить<input name="ixianSuboidCount" type="number" min="0" max="${maxIxianSuboids}" value="0" required></label><small class="action-status">Киборги движутся на 2 области; субоиды — на 2 только вместе с киборгами, иначе на 1.</small>` : `<label>Войск<input name="count" type="number" min="1" max="${Math.max(...sources.map((site) => (state.armies[site.id] || []).find((army) => army.faction === active.faction).count))}" value="1" required></label>`}${active.faction === 'fremen' && sources.some((site) => ((state.armies[site.id] || []).find((army) => army.faction === active.faction)?.fedaykinCount || 0) > 0) ? `<label>Федайкинов (до ${Math.max(...sources.map((site) => Number((state.armies[site.id] || []).find((army) => army.faction === active.faction)?.fedaykinCount) || 0))})<input name="fedaykinCount" type="number" min="0" max="${Math.max(...sources.map((site) => Number((state.armies[site.id] || []).find((army) => army.faction === active.faction)?.fedaykinCount) || 0))}" value="0" required></label>` : ''}${active.faction === 'fremen' ? '<small class="action-status">Фримены могут пройти 2 территории; в бурю — на 1 территорию с половинными потерями. После Nexus на черве едут только силы, пережившие его появление; союзнику Фрименов нужно разрешение на поездку.</small>' : ''}<button class="context-action" type="submit">Переместить силы</button><button class="text-action" type="button" data-skip="movement">Пропустить перемещение</button></form>` : '<small class="action-status">На карте нет войск для перемещения.</small>';
+    const move = !movementAvailable ? '<small class="act-hint">Перемещение выполнено</small>' : sources.length ? `<form class="act-form" id="moveForm"><b>${active.harjMovementReady ? 'Дополнительное перемещение Harj' : 'Перемещение отряда'}</b><label>Откуда<select name="from">${sourceOptions}</select></label><label>Куда<select name="to">${options}</select></label>${active.faction === 'ixians' ? `<label>Киборгов переместить<input name="ixianCyborgCount" type="number" min="0" max="${maxIxianCyborgs}" value="0" required></label><label>Субоидов переместить<input name="ixianSuboidCount" type="number" min="0" max="${maxIxianSuboids}" value="0" required></label><small class="act-hint">Киборги движутся на 2 области; субоиды — на 2 только вместе с киборгами, иначе на 1.</small>` : `<label>Войск<input name="count" type="number" min="1" max="${Math.max(...sources.map((site) => (state.armies[site.id] || []).find((army) => army.faction === active.faction).count))}" value="1" required></label>`}${active.faction === 'fremen' && sources.some((site) => ((state.armies[site.id] || []).find((army) => army.faction === active.faction)?.fedaykinCount || 0) > 0) ? `<label>Федайкинов (до ${Math.max(...sources.map((site) => Number((state.armies[site.id] || []).find((army) => army.faction === active.faction)?.fedaykinCount) || 0))})<input name="fedaykinCount" type="number" min="0" max="${Math.max(...sources.map((site) => Number((state.armies[site.id] || []).find((army) => army.faction === active.faction)?.fedaykinCount) || 0))}" value="0" required></label>` : ''}${active.faction === 'fremen' ? '<small class="act-hint">Фримены могут пройти 2 территории; в бурю — на 1 территорию с половинными потерями. После Nexus на черве едут только силы, пережившие его появление; союзнику Фрименов нужно разрешение на поездку.</small>' : ''}<button class="btn-gold" type="submit">Переместить силы</button><button class="btn-quiet" type="button" data-skip="movement">Пропустить перемещение</button></form>` : '<small class="act-hint">На карте нет войск для перемещения.</small>';
     const greatMakerReserveRideForm = active.faction === 'fremen' && state.greatMakerWormRideRound === state.round
       && active.reserve > 0 && active.greatMakerReservesRiddenRound !== state.round
-      ? `<form class="phase-action-form" id="greatMakerReserveRideForm"><b>Great Maker · резервы Фрименов</b><small class="action-status">Карта позволяет Фрименам отправить любое число резервов верхом на черве. В буре половина отряда (округляя вверх) потеряется.</small><label>Куда ехать<select name="site">${options}</select></label><label>Резервы (до ${active.reserve})<input name="count" type="number" min="1" max="${active.reserve}" value="${Math.min(3, active.reserve)}" required></label><button class="context-action" type="submit">Отправить резервы на черве</button></form>` : '';
+      ? `<form class="act-form" id="greatMakerReserveRideForm"><b>Great Maker · резервы Фрименов</b><small class="act-hint">Карта позволяет Фрименам отправить любое число резервов верхом на черве. В буре половина отряда (округляя вверх) потеряется.</small><label>Куда ехать<select name="site">${options}</select></label><label>Резервы (до ${active.reserve})<input name="count" type="number" min="1" max="${active.reserve}" value="${Math.min(3, active.reserve)}" required></label><button class="btn-gold" type="submit">Отправить резервы на черве</button></form>` : '';
     const ixianStrongholdArmy = active.faction === 'ixians' && (state.armies['hidden-mobile-stronghold'] || []).find((army) => army.faction === 'ixians' && army.count > 0);
     const ixianKaramaCard = active.faction === 'ixians' && !state.ixianStrongholdKaramaUsed
       ? (active.hand || []).find((card) => card.id.startsWith('karama') && card.type === 'action') : null;
     const ixianKaramaMoveHtml = ixianStrongholdArmy && ixianKaramaCard && state.hiddenMobileStrongholdSiteId && !state.ixianStrongholdKaramaUsed
-      ? `<form class="phase-action-form" id="ixianStrongholdKaramaForm"><b>Иксиане · сила Karama</b><small class="action-status">Один раз за игру сыграйте Karama, чтобы переместить скрытую крепость на 1–2 территории в свой ход; пряность собирается обычным образом. Это не расходует обычное перемещение.</small><label>Шаг 1<select name="step1" required><option value="">Остановиться</option>${mobileRouteChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Шаг 2 · необязательно<select name="step2"><option value="">Не идти дальше</option>${mobileRouteChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Сыграть Karama и переместить</button></form>` : '';
+      ? `<form class="act-form" id="ixianStrongholdKaramaForm"><b>Иксиане · сила Karama</b><small class="act-hint">Один раз за игру сыграйте Karama, чтобы переместить скрытую крепость на 1–2 территории в свой ход; пряность собирается обычным образом. Это не расходует обычное перемещение.</small><label>Шаг 1<select name="step1" required><option value="">Остановиться</option>${mobileRouteChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Шаг 2 · необязательно<select name="step2"><option value="">Не идти дальше</option>${mobileRouteChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Сыграть Karama и переместить</button></form>` : '';
     const choamSpyTargets = active.faction === 'choam'
       ? state.players.filter((entry) => entry.faction !== 'choam' && !(state.choamTupileSpiedFactions || []).includes(entry.faction))
       : [];
     const choamSpyHtml = active.faction === 'choam' && choamSpyTargets.length
       && DuneModel.lowThresholdActive(state, 'choam')
       && (DuneModel.homeworldOccupier(state, 'choam') || Object.keys(DuneModel.HOMEWORLDS).some((id) => id !== 'choam' && DuneModel.homeworldsFor(id, state).some((world) => (state.homeworldForces?.[DuneModel.homeworldStateKey(world.id, id)] || []).some((group) => group.faction === 'choam' && group.count > 0))))
-      ? `<form class="phase-action-form" id="choamTupileSpyForm"><b>CHOAM · Тупиле, низкий порог</b><small class="action-status">Раз за фракцию CHOAM может узнать её запас пряности и число оружий/защит в руке.</small><label>Фракция<select name="target">${choamSpyTargets.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Узнать сведения</button></form>`
+      ? `<form class="act-form" id="choamTupileSpyForm"><b>CHOAM · Тупиле, низкий порог</b><small class="act-hint">Раз за фракцию CHOAM может узнать её запас пряности и число оружий/защит в руке.</small><label>Фракция<select name="target">${choamSpyTargets.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Узнать сведения</button></form>`
       : '';
     const homeworldShip = homeworldPhasePanel(active);
     const homeworldBattle = homeworldBattlePanel();
@@ -2259,17 +2223,17 @@
     // pre-movement flip of advisors already on the board back into fighters.
     const bgAdvisorSites = active.faction === 'bene-gesserit'
       ? [...new Set((state.bgAdvisorOpportunities || []).filter((entry) => entry.round === state.round).map((entry) => entry.siteId))] : [];
-    const bgAdvisorHtml = bgAdvisorSites.length ? `<form class="phase-action-form" id="bgAdvisorForm"><b>Бене Гессерит · Духовные советники</b><small class="action-status">Другая фракция высадилась на Дюну: можно бесплатно развернуть одного советника из резерва в той же области или обратить там своих бойцов в советников.</small><label>Область<select name="site">${bgAdvisorSites.map((siteId) => `<option value="${safeText(siteId)}">${safeText(SITES.find((site) => site.id === siteId)?.name || siteId)}</option>`).join('')}</select></label><label class="check-row"><input type="checkbox" name="flip"> Обратить одного бойца в советника (вместо резерва)</label><button class="context-action" type="submit">Развернуть советника</button></form>` : '';
+    const bgAdvisorHtml = bgAdvisorSites.length ? `<form class="act-form" id="bgAdvisorForm"><b>Бене Гессерит · Духовные советники</b><small class="act-hint">Другая фракция высадилась на Дюну: можно бесплатно развернуть одного советника из резерва в той же области или обратить там своих бойцов в советников.</small><label>Область<select name="site">${bgAdvisorSites.map((siteId) => `<option value="${safeText(siteId)}">${safeText(SITES.find((site) => site.id === siteId)?.name || siteId)}</option>`).join('')}</select></label><label class="check"><input type="checkbox" name="flip"> Обратить одного бойца в советника (вместо резерва)</label><button class="btn-gold" type="submit">Развернуть советника</button></form>` : '';
     // Guild Troop Carrier: cross-ship between territories or fly forces back to the
     // reserves instead of shipping from off-planet.
     const guildArmies = (state.armies && Object.entries(state.armies)) || [];
     const guildSources = active.faction === 'guild' && !active.shipmentUsed
       ? guildArmies.filter(([, list]) => list.some((army) => army.faction === 'guild' && army.count > 0)) : [];
-    const troopCarrierHtml = guildSources.length ? `<form class="phase-action-form" id="troopCarrierForm"><b>Гильдия · Troop Carrier</b><small class="action-status">Вместо высадки из резерва перебросьте силы между территориями или верните их в резерв. Цена — половина обычного тарифа с округлением вверх.</small><label>Откуда<select name="from">${guildSources.map(([siteId, list]) => `<option value="${safeText(siteId)}">${safeText(SITES.find((site) => site.id === siteId)?.name || siteId)} · ${list.find((army) => army.faction === 'guild').count}</option>`).join('')}</select></label><label>Куда<select name="to"><option value="__reserves">В резерв (вне Дюны)</option>${SITES.filter((site) => site.sector !== state.stormSector && site.id !== 'hidden-mobile-stronghold').map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Войск<input name="count" type="number" min="1" value="1" required></label><button class="context-action" type="submit">Перебросить</button></form>` : '';
+    const troopCarrierHtml = guildSources.length ? `<form class="act-form" id="troopCarrierForm"><b>Гильдия · Troop Carrier</b><small class="act-hint">Вместо высадки из резерва перебросьте силы между территориями или верните их в резерв. Цена — половина обычного тарифа с округлением вверх.</small><label>Откуда<select name="from">${guildSources.map(([siteId, list]) => `<option value="${safeText(siteId)}">${safeText(SITES.find((site) => site.id === siteId)?.name || siteId)} · ${list.find((army) => army.faction === 'guild').count}</option>`).join('')}</select></label><label>Куда<select name="to"><option value="__reserves">В резерв (вне Дюны)</option>${SITES.filter((site) => site.sector !== state.stormSector && site.id !== 'hidden-mobile-stronghold').map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Войск<input name="count" type="number" min="1" value="1" required></label><button class="btn-gold" type="submit">Перебросить</button></form>` : '';
     const guildFoldSpaceAvailable = state.phase === 5 && active.faction !== 'guild'
       && state.players.some((entry) => entry.faction === 'guild' && !entry.movementDone)
       && state.guildFoldSpaceBlockedRound !== state.round && state.guildFoldSpaceTakenRound !== state.round;
-    panel.innerHTML = `<div class="action-player-title">Ход фракции <b>${safeText(faction(active.faction).name)}</b></div>${bgAdvisorHtml}${spiceVisionButton}${ship}${noFieldForm}${harjButton}${move}${troopCarrierHtml}${guildFoldSpaceAvailable ? '<button class="text-action" id="guildFoldSpaceButton">Гильдия · Fold Space: сыграть вне очереди</button>' : ''}${greatMakerReserveRideForm}${ixianKaramaMoveHtml}${homeworldTransfer}${homeworldShip}${homeworldBattle}${choamSpyHtml}<button class="context-action turn-done" id="finishMovementTurn">Завершить ход фракции <b>→</b></button>`;
+    panel.innerHTML = `<div class="act-title">Ход фракции <b>${safeText(faction(active.faction).name)}</b></div>${bgAdvisorHtml}${spiceVisionButton}${ship}${noFieldForm}${harjButton}${move}${troopCarrierHtml}${guildFoldSpaceAvailable ? '<button class="btn-quiet" id="guildFoldSpaceButton">Гильдия · Fold Space: сыграть вне очереди</button>' : ''}${greatMakerReserveRideForm}${ixianKaramaMoveHtml}${homeworldTransfer}${homeworldShip}${homeworldBattle}${choamSpyHtml}<button class="btn-gold btn-wide" id="finishMovementTurn">Завершить ход фракции <b>→</b></button>`;
     const bgAdvisorForm = $('bgAdvisorForm');
     if (bgAdvisorForm) bgAdvisorForm.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -2477,7 +2441,7 @@
     if (state.pendingChoamDuplicateSale) {
       const choam = state.players.find((entry) => entry.faction === 'choam');
       const candidates = DuneModel.choamDuplicateCandidates(choam?.hand || []);
-      panel.innerHTML = `<div class="action-player-title">Закрытие фазы · CHOAM</div><div class="auction-summary">Сбросьте одну или несколько лишних копий одинаковых карт. Оставьте хотя бы одну копию каждого вида; оплата — 3 пряности за карту.</div>${candidates.length ? `<form class="phase-action-form" id="choamDuplicateSaleForm"><label>Лишние дубликаты<select name="cardIds" multiple size="${Math.min(5, candidates.length)}">${candidates.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('')}</select></label><button class="context-action" type="submit">Сбросить выбранные</button></form>` : ''}<button class="text-action" id="skipChoamDuplicateSale">Продолжить без сброса</button>`;
+      panel.innerHTML = `<div class="act-title">Закрытие фазы · CHOAM</div><div class="act-note">Сбросьте одну или несколько лишних копий одинаковых карт. Оставьте хотя бы одну копию каждого вида; оплата — 3 пряности за карту.</div>${candidates.length ? `<form class="act-form" id="choamDuplicateSaleForm"><label>Лишние дубликаты<select name="cardIds" multiple size="${Math.min(5, candidates.length)}">${candidates.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Сбросить выбранные</button></form>` : ''}<button class="btn-quiet" id="skipChoamDuplicateSale">Продолжить без сброса</button>`;
       const finishPrompt = () => {
         const pending = state.pendingChoamDuplicateSale;
         state.choamDuplicatePromptSeen = `${pending.round}:${pending.phase}`;
@@ -2503,7 +2467,7 @@
       const effectSummary = pending.effect === 'la-la-la'
         ? 'CHOAM сыграли La La La: ваша фракция не получит бесплатное возрождение в этой фазе.'
         : `CHOAM сыграли ${safeText(pending.cardName || 'Baliset / Jubba Cloak')}: ваша фракция не сможет перемещаться в «${safeText(SITES.find((site) => site.id === pending.site)?.name || pending.site)}» в этой фазе (высадка не блокируется).`;
-      panel.innerHTML = `<div class="action-player-title">Ответ на CHOAM Worthless · ${safeText(faction(active.faction).name)}</div><div class="auction-summary">${effectSummary} Karama отменит эффект, но карта CHOAM останется сброшенной.</div>${karama ? '<button class="context-action" id="cancelChoamWorthless">Сыграть Karama и отменить эффект</button>' : ''}<button class="text-action" id="acceptChoamWorthless">${karama ? 'Не играть Karama' : 'Продолжить'}</button>`;
+      panel.innerHTML = `<div class="act-title">Ответ на CHOAM Worthless · ${safeText(faction(active.faction).name)}</div><div class="act-note">${effectSummary} Karama отменит эффект, но карта CHOAM останется сброшенной.</div>${karama ? '<button class="btn-gold" id="cancelChoamWorthless">Сыграть Karama и отменить эффект</button>' : ''}<button class="btn-quiet" id="acceptChoamWorthless">${karama ? 'Не играть Karama' : 'Продолжить'}</button>`;
       const respond = (cardId = null) => {
         const result = DuneModel.resolveChoamWorthlessCancellation(state, active.faction, cardId);
         if (handleChoamKullBlocked(result)) return;
@@ -2525,7 +2489,7 @@
       const choam = state.players.find((entry) => entry.faction === 'choam');
       const ally = state.players.find((entry) => entry.faction === pending.ally);
       if (pending.stage === 'choam') {
-        panel.innerHTML = `<div class="action-player-title">Обмен CHOAM · выбор карты</div><div class="auction-summary">CHOAM могут обменять одну карту с союзником «${safeText(faction(pending.ally).name)}». Обмен добровольный, обе фракции должны передать по одной карте.</div><form class="phase-action-form" id="choamAllianceOfferForm"><label>Карта CHOAM<select name="cardId">${(choam?.hand || []).map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('')}</select></label><button class="context-action" type="submit">Предложить карту</button></form><button class="text-action" id="declineChoamAllianceTrade">Пропустить обмен</button>`;
+        panel.innerHTML = `<div class="act-title">Обмен CHOAM · выбор карты</div><div class="act-note">CHOAM могут обменять одну карту с союзником «${safeText(faction(pending.ally).name)}». Обмен добровольный, обе фракции должны передать по одной карте.</div><form class="act-form" id="choamAllianceOfferForm"><label>Карта CHOAM<select name="cardId">${(choam?.hand || []).map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Предложить карту</button></form><button class="btn-quiet" id="declineChoamAllianceTrade">Пропустить обмен</button>`;
         const offerForm = $('choamAllianceOfferForm');
         offerForm.addEventListener('submit', (event) => {
           event.preventDefault();
@@ -2541,7 +2505,7 @@
         });
       } else {
         const offered = choam?.hand?.find((card) => card.id === pending.choamCardId);
-        panel.innerHTML = `<div class="action-player-title">Обмен CHOAM · ответ союзника</div><div class="auction-summary">Выберите одну Treachery-карту для обмена с CHOAM. Предложена карта: ${safeText(offered?.name || 'карта')}</div><form class="phase-action-form" id="choamAllianceAcceptForm"><label>Ваша карта<select name="cardId">${(ally?.hand || []).map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('')}</select></label><button class="context-action" type="submit">Обменять карты</button></form><button class="text-action" id="declineChoamAllianceTrade">Отклонить предложение</button>`;
+        panel.innerHTML = `<div class="act-title">Обмен CHOAM · ответ союзника</div><div class="act-note">Выберите одну Treachery-карту для обмена с CHOAM. Предложена карта: ${safeText(offered?.name || 'карта')}</div><form class="act-form" id="choamAllianceAcceptForm"><label>Ваша карта<select name="cardId">${(ally?.hand || []).map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Обменять карты</button></form><button class="btn-quiet" id="declineChoamAllianceTrade">Отклонить предложение</button>`;
         const acceptForm = $('choamAllianceAcceptForm');
         acceptForm.addEventListener('submit', (event) => {
           event.preventDefault();
@@ -2590,14 +2554,14 @@
     const choamTupileOwner = state.players.find((entry) => entry.faction === 'choam');
     const choamTupileLow = DuneModel.choamTupileLowThreshold(state);
     if (active.faction === 'choam') {
-      forms.push(`<form class="phase-action-form" id="tupileOccupantForm"><b>CHOAM · Тупиле</b><small class="action-status">Запасы КООАМ: ${Number(choamTupileOwner?.reserve) || 0}. ${choamTupileLow ? 'Низкий порог: +1 бесплатное возрождение и +1 к выплате CHOAM Charity; разрешена продажа Worthless.' : state.tupileOccupantFaction ? 'Тупиле занято: низкопороговые преимущества КООАМ отключены.' : 'Высокий порог: нельзя продавать Worthless за пряность, кроме способности Advanced Karama.'}</small><label>Занимающая фракция<select name="occupant"><option value="">Тупиле не занято</option>${state.players.filter((entry) => entry.faction !== 'choam').map((entry) => `<option value="${safeText(entry.faction)}"${state.tupileOccupantFaction === entry.faction ? ' selected' : ''}>${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Обновить контроль Тупиле</button></form>`);
+      forms.push(`<form class="act-form" id="tupileOccupantForm"><b>CHOAM · Тупиле</b><small class="act-hint">Запасы КООАМ: ${Number(choamTupileOwner?.reserve) || 0}. ${choamTupileLow ? 'Низкий порог: +1 бесплатное возрождение и +1 к выплате CHOAM Charity; разрешена продажа Worthless.' : state.tupileOccupantFaction ? 'Тупиле занято: низкопороговые преимущества КООАМ отключены.' : 'Высокий порог: нельзя продавать Worthless за пряность, кроме способности Advanced Karama.'}</small><label>Занимающая фракция<select name="occupant"><option value="">Тупиле не занято</option>${state.players.filter((entry) => entry.faction !== 'choam').map((entry) => `<option value="${safeText(entry.faction)}"${state.tupileOccupantFaction === entry.faction ? ' selected' : ''}>${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Обновить контроль Тупиле</button></form>`);
     }
     if (state.choamKullBlocked) {
-      forms.push(`<div class="phase-action-form"><b>CHOAM · Karama заблокирована</b><small class="action-status">Фракция «${safeText(faction(state.choamKullBlocked.target).name)}» не может разыгрывать Karama до конца этой фазы.</small></div>`);
+      forms.push(`<div class="act-form"><b>CHOAM · Karama заблокирована</b><small class="act-hint">Фракция «${safeText(faction(state.choamKullBlocked.target).name)}» не может разыгрывать Karama до конца этой фазы.</small></div>`);
     } else if (state.choamKullArmed) {
-      forms.push(`<div class="phase-action-form"><b>CHOAM · Кулл-Вахад активен</b><small class="action-status">Karama фракции «${safeText(faction(state.choamKullArmed.target).name)}» будет остановлена при попытке розыгрыша в этой фазе. Карта Кулл-Вахад сбросится только при срабатывании.</small><button class="text-action" id="disarmChoamKull">Снять блокировку</button></div>`);
+      forms.push(`<div class="act-form"><b>CHOAM · Кулл-Вахад активен</b><small class="act-hint">Karama фракции «${safeText(faction(state.choamKullArmed.target).name)}» будет остановлена при попытке розыгрыша в этой фазе. Карта Кулл-Вахад сбросится только при срабатывании.</small><button class="btn-quiet" id="disarmChoamKull">Снять блокировку</button></div>`);
     } else if (active.faction === 'choam' && choamKullCard && state.players.length > 1) {
-      forms.push(`<form class="phase-action-form" id="choamKullForm"><b>CHOAM · Кулл-Вахад</b><small class="action-status">Назначьте фракцию: если она попытается разыграть Karama в этой фазе, Karama не сработает. Кулл-Вахад будет сброшен, а Karama останется в руке.</small><label>Цель<select name="target">${state.players.filter((entry) => entry.faction !== 'choam').map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Вооружить Кулл-Вахад</button></form>`);
+      forms.push(`<form class="act-form" id="choamKullForm"><b>CHOAM · Кулл-Вахад</b><small class="act-hint">Назначьте фракцию: если она попытается разыграть Karama в этой фазе, Karama не сработает. Кулл-Вахад будет сброшен, а Karama останется в руке.</small><label>Цель<select name="target">${state.players.filter((entry) => entry.faction !== 'choam').map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Вооружить Кулл-Вахад</button></form>`);
     }
     const karamaCard = (active.hand || []).find((entry) => (entry.type === 'action' && entry.id.startsWith('karama')) || (active.faction === 'bene-gesserit' && entry.type === 'worthless'));
     const currentBattle = state.phase === 6 ? DuneModel.currentBattle(state) : null;
@@ -2606,8 +2570,8 @@
     const pendingResponse = currentEncounter?.pendingAdvantageResponse;
     const karamaCanCancel = !!karamaCard && !!currentBattle && pendingResponse && !pendingResponse.resolved && pendingResponse.faction === active.faction;
     if (pendingResponse && !pendingResponse.resolved && pendingResponse.faction === active.faction) {
-      if (karamaCanCancel) forms.push('<button class="context-action" type="button" id="cancelBattleAdvantage">Karama · отменить преимущество противника</button>');
-      forms.push('<button class="text-action" type="button" id="passBattleAdvantage">Принять эффект и продолжить</button>');
+      if (karamaCanCancel) forms.push('<button class="btn-gold" type="button" id="cancelBattleAdvantage">Karama · отменить преимущество противника</button>');
+      forms.push('<button class="btn-quiet" type="button" id="passBattleAdvantage">Принять эффект и продолжить</button>');
     }
     if (ghola) {
       const fedaykinTanks = active.faction === 'fremen' ? Math.max(0, Number(active.fedaykinTanks) || 0) : 0;
@@ -2615,66 +2579,66 @@
       const deadLeaders = (state.leadersInTanks || []).filter((leader) => leader.faction === active.faction);
       const canReviveForces = revivalLimit > 0;
       const canReviveLeader = deadLeaders.length > 0;
-      forms.push(`<div class="phase-action-form"><b>Tleilaxu Ghola · внеочередное возрождение</b><small class="action-status">Карта даёт до 5 войск или одного лидера бесплатно; это не расходует обычный лимит возрождения.</small>${canReviveForces ? `<form id="gholaForcesForm"><label>Войск из Баков<input name="count" type="number" min="1" max="${revivalLimit}" value="${Math.min(5, revivalLimit)}" required></label>${fedaykinTanks ? `<label>Из них Федайкинов<input name="fedaykinCount" type="number" min="0" max="${Math.min(fedaykinTanks, revivalLimit)}" value="0" required></label>` : ''}<button class="context-action" type="submit">Вернуть войска</button></form>` : ''}${canReviveLeader ? `<form id="gholaLeaderForm"><label>Лидер<select name="leaderId">${deadLeaders.map((leader) => `<option value="${safeText(leader.leaderId)}">${safeText(leader.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Вернуть лидера</button></form>` : ''}${!canReviveForces && !canReviveLeader ? '<small class="action-status">В Баках нет доступных целей для этой карты.</small>' : ''}</div>`);
+      forms.push(`<div class="act-form"><b>Tleilaxu Ghola · внеочередное возрождение</b><small class="act-hint">Карта даёт до 5 войск или одного лидера бесплатно; это не расходует обычный лимит возрождения.</small>${canReviveForces ? `<form id="gholaForcesForm"><label>Войск из Баков<input name="count" type="number" min="1" max="${revivalLimit}" value="${Math.min(5, revivalLimit)}" required></label>${fedaykinTanks ? `<label>Из них Федайкинов<input name="fedaykinCount" type="number" min="0" max="${Math.min(fedaykinTanks, revivalLimit)}" value="0" required></label>` : ''}<button class="btn-gold" type="submit">Вернуть войска</button></form>` : ''}${canReviveLeader ? `<form id="gholaLeaderForm"><label>Лидер<select name="leaderId">${deadLeaders.map((leader) => `<option value="${safeText(leader.leaderId)}">${safeText(leader.name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Вернуть лидера</button></form>` : ''}${!canReviveForces && !canReviveLeader ? '<small class="act-hint">В Баках нет доступных целей для этой карты.</small>' : ''}</div>`);
     }
     if (guildBlockadeCard) {
       const targets = state.players.filter((entry) => entry.faction !== 'guild' && !entry.shipmentUsed && !entry.movementDone);
-      forms.push(targets.length ? `<form class="phase-action-form" id="guildBlockadeForm"><b>Karama · Guild Blockade</b><small class="action-status">Один раз за игру остановите одну ещё не выполненную высадку.</small><label>Цель<select name="target">${targets.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Остановить высадку</button></form>` : '<div class="selection-note">Blockade: нет доступной высадки для блокировки.</div>');
+      forms.push(targets.length ? `<form class="act-form" id="guildBlockadeForm"><b>Karama · Guild Blockade</b><small class="act-hint">Один раз за игру остановите одну ещё не выполненную высадку.</small><label>Цель<select name="target">${targets.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Остановить высадку</button></form>` : '<div class="act-line">Blockade: нет доступной высадки для блокировки.</div>');
     }
     if (warMachineCard) {
       const dead = (state.leadersInTanks || []).filter((entry) => entry.faction === 'emperor');
       const maxForces = Math.min(4, Math.max(0, Number(active.tanks) || 0));
-      forms.push(maxForces || dead.length ? `<form class="phase-action-form" id="warMachineForm"><b>Karama · War Machine</b><small class="action-status">Один раз за игру бесплатно верните до четырёх сил и одного лидера из Баков, сверх обычного лимита.</small><label>Силы<input name="forceCount" type="number" min="0" max="${maxForces}" value="${maxForces}" required></label><label>Лидер<select name="leaderId"><option value="">Не возвращать лидера</option>${dead.map((entry) => `<option value="${safeText(entry.leaderId)}">${safeText(entry.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Применить War Machine</button></form>` : '');
+      forms.push(maxForces || dead.length ? `<form class="act-form" id="warMachineForm"><b>Karama · War Machine</b><small class="act-hint">Один раз за игру бесплатно верните до четырёх сил и одного лидера из Баков, сверх обычного лимита.</small><label>Силы<input name="forceCount" type="number" min="0" max="${maxForces}" value="${maxForces}" required></label><label>Лидер<select name="leaderId"><option value="">Не возвращать лидера</option>${dead.map((entry) => `<option value="${safeText(entry.leaderId)}">${safeText(entry.name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Применить War Machine</button></form>` : '');
     }
     if (vendettaCard && !state.pendingHarkonnenVendetta) {
-      forms.push('<button class="context-action" type="button" id="beginVendetta">Karama · активировать Vendetta</button>');
+      forms.push('<button class="btn-gold" type="button" id="beginVendetta">Karama · активировать Vendetta</button>');
     }
     if (goldenPathCard && planTargets.length) {
-      forms.push(`<form class="phase-action-form" id="goldenPathForm"><b>Karama · Golden Path</b><small class="action-status">Один раз за игру Атрейдесы могут тайно посмотреть весь боевой план любой фракции. Эффект нельзя отменить Karama.</small><label>План фракции<select name="target">${planTargets.map((id) => `<option value="${safeText(id)}">${safeText(faction(id).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Посмотреть весь план</button></form>`);
+      forms.push(`<form class="act-form" id="goldenPathForm"><b>Karama · Golden Path</b><small class="act-hint">Один раз за игру Атрейдесы могут тайно посмотреть весь боевой план любой фракции. Эффект нельзя отменить Karama.</small><label>План фракции<select name="target">${planTargets.map((id) => `<option value="${safeText(id)}">${safeText(faction(id).name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Посмотреть весь план</button></form>`);
     }
     if (choamKaramaCard) {
       const discardable = (active.hand || []).filter((entry) => entry.id !== choamKaramaCard.id);
-      if (discardable.length) forms.push(`<form class="phase-action-form" id="choamKaramaForm"><b>Karama · CHOAM</b><small class="action-status">Один раз за игру сбросьте любые карты из руки (включая Worthless) и получите 3 пряности за каждую. Karama-триггер также сбрасывается.</small><label>Сбросить карты<select name="cardIds" multiple size="${Math.min(5, discardable.length)}" required>${discardable.map((entry) => `<option value="${safeText(entry.id)}">${safeText(entry.name)} · ${safeText(entry.type)}</option>`).join('')}</select></label><button class="context-action" type="submit">Сбросить и получить пряность</button></form>`);
+      if (discardable.length) forms.push(`<form class="act-form" id="choamKaramaForm"><b>Karama · CHOAM</b><small class="act-hint">Один раз за игру сбросьте любые карты из руки (включая Worthless) и получите 3 пряности за каждую. Karama-триггер также сбрасывается.</small><label>Сбросить карты<select name="cardIds" multiple size="${Math.min(5, discardable.length)}" required>${discardable.map((entry) => `<option value="${safeText(entry.id)}">${safeText(entry.name)} · ${safeText(entry.type)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Сбросить и получить пряность</button></form>`);
     }
     if (choamWorthlessCards.length) {
-      forms.push(`<form class="phase-action-form" id="choamWorthlessSaleForm"><b>CHOAM · продажа Worthless</b><small class="action-status">Сбросьте любые Worthless карты и получите 2 пряности за каждую.</small><label>Сбросить<select name="cardIds" multiple size="${Math.min(4, choamWorthlessCards.length)}" required>${choamWorthlessCards.map((entry) => `<option value="${safeText(entry.id)}">${safeText(entry.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Сбросить и продать</button></form>`);
+      forms.push(`<form class="act-form" id="choamWorthlessSaleForm"><b>CHOAM · продажа Worthless</b><small class="act-hint">Сбросьте любые Worthless карты и получите 2 пряности за каждую.</small><label>Сбросить<select name="cardIds" multiple size="${Math.min(4, choamWorthlessCards.length)}" required>${choamWorthlessCards.map((entry) => `<option value="${safeText(entry.id)}">${safeText(entry.name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Сбросить и продать</button></form>`);
     } else if (choamHasWorthlessCards) {
-      forms.push('<div class="auction-summary">При текущем пороге Тупиле нельзя сбрасывать Worthless ради пряности. Доступна только способность Advanced Karama.</div>');
+      forms.push('<div class="act-note">При текущем пороге Тупиле нельзя сбрасывать Worthless ради пряности. Доступна только способность Advanced Karama.</div>');
     }
     if (choamKulonCard) {
-      forms.push(`<div class="phase-action-form"><b>CHOAM · Kulon</b><small class="action-status">Сбросьте карту, чтобы один раз увеличить дальность движения на одну область в этой фазе. Бонус используется только если вы перемещаетесь дальше обычного предела.</small><button class="context-action" id="playChoamKulon" type="button">Активировать Kulon</button></div>`);
+      forms.push(`<div class="act-form"><b>CHOAM · Kulon</b><small class="act-hint">Сбросьте карту, чтобы один раз увеличить дальность движения на одну область в этой фазе. Бонус используется только если вы перемещаетесь дальше обычного предела.</small><button class="btn-gold" id="playChoamKulon" type="button">Активировать Kulon</button></div>`);
     }
     if (choamMoveBlockCards.length && choamMoveBlockTargets.length && !state.choamMovementBlock) {
-      forms.push(`<form class="phase-action-form" id="choamMovementBlockForm"><b>CHOAM · Baliset / Jubba Cloak</b><small class="action-status">Запретите одной фракции перемещаться в область, которую занимает CHOAM. Высадка в область остаётся разрешена; адресат может отменить эффект Karama.</small><label>Карта<select name="cardId">${choamMoveBlockCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label><label>Цель<select name="target">${choamMoveBlockTargets.map((target) => `<option value="${safeText(target.faction)}|${safeText(target.siteId)}">${safeText(faction(target.faction).name)} · ${safeText(SITES.find((site) => site.id === target.siteId)?.name || target.siteId)}</option>`).join('')}</select></label><button class="context-action" type="submit">Заблокировать движение</button></form>`);
+      forms.push(`<form class="act-form" id="choamMovementBlockForm"><b>CHOAM · Baliset / Jubba Cloak</b><small class="act-hint">Запретите одной фракции перемещаться в область, которую занимает CHOAM. Высадка в область остаётся разрешена; адресат может отменить эффект Karama.</small><label>Карта<select name="cardId">${choamMoveBlockCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label><label>Цель<select name="target">${choamMoveBlockTargets.map((target) => `<option value="${safeText(target.faction)}|${safeText(target.siteId)}">${safeText(faction(target.faction).name)} · ${safeText(SITES.find((site) => site.id === target.siteId)?.name || target.siteId)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Заблокировать движение</button></form>`);
     }
     if (choamLaLaLaCards.length && laLaLaTargets.length) {
-      forms.push(`<form class="phase-action-form" id="choamLaLaLaForm"><b>CHOAM · La La La</b><small class="action-status">Сбросьте карту, чтобы запретить фракции получать бесплатное возрождение в этой фазе.</small><label>Карта<select name="cardId">${choamLaLaLaCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label><label>Цель<select name="target">${laLaLaTargets.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Запретить бесплатное возрождение</button></form>`);
+      forms.push(`<form class="act-form" id="choamLaLaLaForm"><b>CHOAM · La La La</b><small class="act-hint">Сбросьте карту, чтобы запретить фракции получать бесплатное возрождение в этой фазе.</small><label>Карта<select name="cardId">${choamLaLaLaCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label><label>Цель<select name="target">${laLaLaTargets.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Запретить бесплатное возрождение</button></form>`);
     }
     if (choamTripCards.length && gamontTargets.length) {
-      forms.push(`<form class="phase-action-form" id="choamTripToGamontForm"><b>CHOAM · Trip to Gamont</b><small class="action-status">Во время Паузы Ментата отправьте одну силу любой другой фракции с карты в её резерв.</small><label>Карта<select name="cardId">${choamTripCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label><label>Сила<select name="target">${gamontTargets.map((target) => `<option value="${safeText(target.faction)}|${safeText(target.siteId)}">${safeText(faction(target.faction).name)} · ${safeText(SITES.find((site) => site.id === target.siteId)?.name || target.siteId)} · ${target.count} сил</option>`).join('')}</select></label><button class="context-action" type="submit">Вернуть силу в резерв</button></form>`);
+      forms.push(`<form class="act-form" id="choamTripToGamontForm"><b>CHOAM · Trip to Gamont</b><small class="act-hint">Во время Паузы Ментата отправьте одну силу любой другой фракции с карты в её резерв.</small><label>Карта<select name="cardId">${choamTripCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label><label>Сила<select name="target">${gamontTargets.map((target) => `<option value="${safeText(target.faction)}|${safeText(target.siteId)}">${safeText(faction(target.faction).name)} · ${safeText(SITES.find((site) => site.id === target.siteId)?.name || target.siteId)} · ${target.count} сил</option>`).join('')}</select></label><button class="btn-gold" type="submit">Вернуть силу в резерв</button></form>`);
     }
     if (tleilaxuBlockCard) {
       const targets = state.players.filter((entry) => entry.faction !== 'tleilaxu' && !entry.revivalDone);
-      if (targets.length) forms.push(`<form class="phase-action-form" id="tleilaxuBlockForm"><b>Karama · Tleilaxu</b><small class="action-status">Один раз за игру отмените фазу возрождения одной ещё не ходившей фракции; её силы и лидеры останутся в Баках.</small><label>Цель<select name="target">${targets.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Заблокировать возрождение</button></form>`);
+      if (targets.length) forms.push(`<form class="act-form" id="tleilaxuBlockForm"><b>Karama · Tleilaxu</b><small class="act-hint">Один раз за игру отмените фазу возрождения одной ещё не ходившей фракции; её силы и лидеры останутся в Баках.</small><label>Цель<select name="target">${targets.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Заблокировать возрождение</button></form>`);
     }
     if (active.faction === 'harkonnen' && state.pendingHarkonnenVendetta) {
       const giftOptions = (active.hand || []).map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('');
       const recipients = state.pendingHarkonnenVendetta.recipients;
       const needsDiscard = active.hand.length - recipients.length > 8;
-      forms.push(`<form class="phase-action-form" id="vendettaForm"><b>Vendetta · раздайте украденные карты</b>${recipients.map((id) => `<label>Карта для ${safeText(faction(id).name)}<select name="gift_${safeText(id)}" required>${giftOptions}</select></label>`).join('')}${needsDiscard ? `<label>Сбросить одну карту<select name="discardCardId" required>${giftOptions}</select></label>` : ''}<small class="action-status">Выберите отдельную карту каждому сопернику. Ваш лимит руки не прерывает обмен.</small><button class="context-action" type="submit">Завершить Vendetta</button></form>`);
+      forms.push(`<form class="act-form" id="vendettaForm"><b>Vendetta · раздайте украденные карты</b>${recipients.map((id) => `<label>Карта для ${safeText(faction(id).name)}<select name="gift_${safeText(id)}" required>${giftOptions}</select></label>`).join('')}${needsDiscard ? `<label>Сбросить одну карту<select name="discardCardId" required>${giftOptions}</select></label>` : ''}<small class="act-hint">Выберите отдельную карту каждому сопернику. Ваш лимит руки не прерывает обмен.</small><button class="btn-gold" type="submit">Завершить Vendetta</button></form>`);
     }
     if (canStartTruthtrance) {
-      forms.push(`<form class="phase-action-form" id="truthtranceForm"><b>Truthtrance · публичный вопрос</b><label>Кому задать вопрос<select name="target" required>${state.players.filter((entry) => entry.faction !== active.faction).map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><label>Вопрос «да / нет»<input name="question" maxlength="300" minlength="3" required></label><small class="action-status">Ответ должен быть правдивым и публичным. Карту нельзя использовать, прерывая незавершённое действие.</small><button class="context-action" type="submit">Спросить</button></form>`);
+      forms.push(`<form class="act-form" id="truthtranceForm"><b>Truthtrance · публичный вопрос</b><label>Кому задать вопрос<select name="target" required>${state.players.filter((entry) => entry.faction !== active.faction).map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><label>Вопрос «да / нет»<input name="question" maxlength="300" minlength="3" required></label><small class="act-hint">Ответ должен быть правдивым и публичным. Карту нельзя использовать, прерывая незавершённое действие.</small><button class="btn-gold" type="submit">Спросить</button></form>`);
     }
     if (prompt && isPromptTarget) {
-      forms.push(`<div class="phase-action-form"><b>Truthtrance · публичный ответ</b><div class="auction-summary">${safeText(faction(prompt.asker).name)} спрашивает: «${safeText(prompt.question)}»</div><small class="action-status">Ответьте честно: он будет добавлен в общий журнал.</small><button class="context-action" type="button" id="truthtranceYes">Да</button><button class="context-action" type="button" id="truthtranceNo">Нет</button></div>`);
+      forms.push(`<div class="act-form"><b>Truthtrance · публичный ответ</b><div class="act-note">${safeText(faction(prompt.asker).name)} спрашивает: «${safeText(prompt.question)}»</div><small class="act-hint">Ответьте честно: он будет добавлен в общий журнал.</small><button class="btn-gold" type="button" id="truthtranceYes">Да</button><button class="btn-gold" type="button" id="truthtranceNo">Нет</button></div>`);
     } else if (prompt) {
-      forms.push(`<div class="auction-summary">Ожидается публичный ответ фракции «${safeText(faction(prompt.target).name)}» на вопрос: «${safeText(prompt.question)}».</div>`);
+      forms.push(`<div class="act-note">Ожидается публичный ответ фракции «${safeText(faction(prompt.target).name)}» на вопрос: «${safeText(prompt.question)}».</div>`);
     }
     // Treachery expansion "Amal": at the beginning of any phase every faction sends
     // half of its spice (rounded up) to the Spice Bank.
     if ((active.hand || []).some((card) => card.id === 'amal')) {
-      forms.push(`<form class="phase-action-form" id="amalForm"><b>Амаль</b><small class="action-status">В начале любой фазы все фракции отдают в банк половину своей пряности (округляя вверх).</small><button class="context-action" type="submit">Сыграть Амаль</button></form>`);
+      forms.push(`<form class="act-form" id="amalForm"><b>Амаль</b><small class="act-hint">В начале любой фазы все фракции отдают в банк половину своей пряности (округляя вверх).</small><button class="btn-gold" type="submit">Сыграть Амаль</button></form>`);
     }
     // Karama against Richese advantages (CHOAM sheet: "how does Karama stop these").
     const richeseInPlay = state.players.some((entry) => entry.faction === 'richese');
@@ -2687,38 +2651,38 @@
       };
       const choices = [['bidding', 'Ликвидация (цена карт Ричез)'], ['black-market', 'Black Market'], ['no-field', 'No-Field']]
         .filter(([id]) => !blocked[id]);
-      if (choices.length) forms.push(`<form class="phase-action-form" id="richeseKaramaBlockForm"><b>Karama · против Ричез</b><small class="action-status">Отмените одно преимущество Ричез до конца раунда: оплату ликвидации, Black Market или жетоны No-Field.</small><label>Преимущество<select name="advantage">${choices.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select></label><button class="context-action" type="submit">Отменить преимущество</button></form>`);
+      if (choices.length) forms.push(`<form class="act-form" id="richeseKaramaBlockForm"><b>Karama · против Ричез</b><small class="act-hint">Отмените одно преимущество Ричез до конца раунда: оплату ликвидации, Black Market или жетоны No-Field.</small><label>Преимущество<select name="advantage">${choices.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Отменить преимущество</button></form>`);
     }
     // Bene Gesserit: advisors may flip to fighters any time before the shipping phase.
     if (active.faction === 'bene-gesserit' && DuneModel.beneGesseritAdvisorCount(state) > 0 && state.phase < 5) {
-      forms.push(`<form class="phase-action-form" id="bgFlipForm"><b>Бене Гессерит · советники → бойцы</b><small class="action-status">До начала фазы высадки и движения можно обратить всех советников в области в бойцов.</small><label>Область<select name="site">${Object.entries(state.bgAdvisors || {}).filter(([, count]) => Number(count) > 0).map(([siteId, count]) => `<option value="${safeText(siteId)}">${safeText(SITES.find((site) => site.id === siteId)?.name || siteId)} · ${count}</option>`).join('')}</select></label><button class="context-action" type="submit">Обратить в бойцов</button></form>`);
+      forms.push(`<form class="act-form" id="bgFlipForm"><b>Бене Гессерит · советники → бойцы</b><small class="act-hint">До начала фазы высадки и движения можно обратить всех советников в области в бойцов.</small><label>Область<select name="site">${Object.entries(state.bgAdvisors || {}).filter(([, count]) => Number(count) > 0).map(([siteId, count]) => `<option value="${safeText(siteId)}">${safeText(SITES.find((site) => site.id === siteId)?.name || siteId)} · ${count}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Обратить в бойцов</button></form>`);
     }
     // Rihani Decipherer: after a won battle the faction may take Traitor cards.
     if (state.rihaniDeciphererFaction === active.faction && (state.traitorDeck || []).length) {
-      forms.push(`<form class="phase-action-form" id="rihaniDeciphererForm"><b>Риханская дешифровщица</b><small class="action-status">После победы можно взять карты предателей из колоды. Действует один раз за победу.</small><label>Карт взять<input name="count" type="number" min="1" max="${Math.min(3, state.traitorDeck.length)}" value="1" required></label><button class="context-action" type="submit">Взять карты предателей</button></form>`);
+      forms.push(`<form class="act-form" id="rihaniDeciphererForm"><b>Риханская дешифровщица</b><small class="act-hint">После победы можно взять карты предателей из колоды. Действует один раз за победу.</small><label>Карт взять<input name="count" type="number" min="1" max="${Math.min(3, state.traitorDeck.length)}" value="1" required></label><button class="btn-gold" type="submit">Взять карты предателей</button></form>`);
     }
     // Ixian start-of-game card peek: keep one of the cards looked at.
     if (active.faction === 'ixians' && active.ixianCardPeekPending && (active.ixianCardChoices || []).length) {
-      forms.push(`<form class="phase-action-form" id="ixianCardPeekForm"><b>Иксиане · стартовая раздача</b><small class="action-status">Посмотрите карты, которые иначе ушли бы в стартовые руки, и оставьте одну. Остальные вернутся в колоду, и все получат стартовые карты обычным порядком.</small><label>Оставить карту<select name="cardId">${active.ixianCardChoices.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('')}</select></label><button class="context-action" type="submit">Оставить карту</button></form>`);
+      forms.push(`<form class="act-form" id="ixianCardPeekForm"><b>Иксиане · стартовая раздача</b><small class="act-hint">Посмотрите карты, которые иначе ушли бы в стартовые руки, и оставьте одну. Остальные вернутся в колоду, и все получат стартовые карты обычным порядком.</small><label>Оставить карту<select name="cardId">${active.ixianCardChoices.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Оставить карту</button></form>`);
     }
     // Spice transfer (Emperor: "give any amount of spice to your ally at the end of any
     // phase"); the same form covers agreed table deals.
     if (state.players.length > 1 && (Number(active.spice) || 0) > 0) {
-      forms.push(`<form class="phase-action-form" id="spiceTransferForm"><b>Передача пряности</b><small class="action-status">Передайте пряность другой фракции. Император может делать это для союзника в конце любой фазы; договорённости за столом также оформляются здесь.</small><label>Получатель<select name="target">${state.players.filter((entry) => entry.faction !== active.faction).map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}${entry.faction === 'emperor' || active.faction === 'emperor' ? ' · Император' : ''}</option>`).join('')}</select></label><label>Сколько пряности<input name="amount" type="number" min="1" max="${Number(active.spice) || 0}" value="1" required></label><button class="context-action" type="submit">Передать</button></form>`);
+      forms.push(`<form class="act-form" id="spiceTransferForm"><b>Передача пряности</b><small class="act-hint">Передайте пряность другой фракции. Император может делать это для союзника в конце любой фазы; договорённости за столом также оформляются здесь.</small><label>Получатель<select name="target">${state.players.filter((entry) => entry.faction !== active.faction).map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}${entry.faction === 'emperor' || active.faction === 'emperor' ? ' · Император' : ''}</option>`).join('')}</select></label><label>Сколько пряности<input name="amount" type="number" min="1" max="${Number(active.spice) || 0}" value="1" required></label><button class="btn-gold" type="submit">Передать</button></form>`);
     }
     // Richese Karama: pull a Liquidation card out of the cache for 2 spice (once a game).
     if (active.faction === 'richese' && !active.richeseKaramaUsed && (active.liquidationCache || []).length
       && (active.hand || []).some((card) => card.type === 'action' && card.id.startsWith('karama'))) {
-      forms.push(`<form class="phase-action-form" id="richeseKaramaForm"><b>Karama · ликвидация Ричез</b><small class="action-status">Один раз за игру заплатите 2 пряности и тайно возьмите любую карту «Ликвидации» из своего тайника. Карта Karama сбрасывается.</small><label>Карта тайника<select name="cardId">${active.liquidationCache.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('')}</select></label><button class="context-action" type="submit">Взять карту за 2 пряности</button></form>`);
+      forms.push(`<form class="act-form" id="richeseKaramaForm"><b>Karama · ликвидация Ричез</b><small class="act-hint">Один раз за игру заплатите 2 пряности и тайно возьмите любую карту «Ликвидации» из своего тайника. Карта Karama сбрасывается.</small><label>Карта тайника<select name="cardId">${active.liquidationCache.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Взять карту за 2 пряности</button></form>`);
     }
     // Ecaz Karama: add the leader-disc difference to the battle total (once a game).
     if (active.faction === 'ecaz' && !active.ecazDiscKaramaUsed && currentBattle
       && (active.hand || []).some((card) => card.type === 'action' && card.id.startsWith('karama'))) {
-      forms.push(`<form class="phase-action-form" id="ecazKaramaForm"><b>Karama · разница дисков Эказ</b><small class="action-status">Один раз за игру после вскрытия планов добавьте к своему итогу разницу дисков вашего и чужого лидера — даже если один из них погибнет.</small><button class="context-action" type="submit">Прибавить разницу</button></form>`);
+      forms.push(`<form class="act-form" id="ecazKaramaForm"><b>Karama · разница дисков Эказ</b><small class="act-hint">Один раз за игру после вскрытия планов добавьте к своему итогу разницу дисков вашего и чужого лидера — даже если один из них погибнет.</small><button class="btn-gold" type="submit">Прибавить разницу</button></form>`);
     }
     // Nexus cards (Ecaz & Moritani): own faction card = Cunning, foreign card = Betrayal.
     if ((active.nexusCards || []).length) {
-      forms.push(`<form class="phase-action-form" id="nexusCardForm"><b>Карты Nexus</b><small class="action-status">Карта своей фракции играется как Хитрость, чужая — как Предательство. Эффект объявляется за столом; механические последствия применяются автоматически.</small><label>Карта<select name="index">${active.nexusCards.map((card, index) => `<option value="${index}">${safeText(DuneModel.nexusCardLabel ? DuneModel.nexusCardLabel(card, active.faction) : `${faction(card.faction)?.name || card.faction} · ${card.faction === active.faction ? 'Хитрость' : 'Предательство'}`)}</option>`).join('')}</select></label><button class="context-action" type="submit">Сыграть карту Nexus</button></form>`);
+      forms.push(`<form class="act-form" id="nexusCardForm"><b>Карты Nexus</b><small class="act-hint">Карта своей фракции играется как Хитрость, чужая — как Предательство. Эффект объявляется за столом; механические последствия применяются автоматически.</small><label>Карта<select name="index">${active.nexusCards.map((card, index) => `<option value="${index}">${safeText(DuneModel.nexusCardLabel ? DuneModel.nexusCardLabel(card, active.faction) : `${faction(card.faction)?.name || card.faction} · ${card.faction === active.faction ? 'Хитрость' : 'Предательство'}`)}</option>`).join('')}</select></label><button class="btn-gold" type="submit">Сыграть карту Nexus</button></form>`);
     }
     if (!forms.length) return;
     panel.insertAdjacentHTML('beforeend', forms.join(''));
@@ -3015,7 +2979,7 @@
     if (!active || active.faction !== 'bene-gesserit' || state.phase >= 5 || state.hiddenMobileStrongholdAdvisors < 1
       || state.pendingIxianStrongholdAdvisor || !state.hiddenMobileStrongholdSiteId) return;
     const panel = $('phaseActionPanel');
-    panel.insertAdjacentHTML('beforeend', '<div class="phase-action-form"><b>Бене Гессерит · духовные советники</b><small class="action-status">До начала фазы высадки и перемещения можно превратить всех ваших советников в скрытой мобильной крепости в бойцов.</small><button class="context-action" id="convertIxianStrongholdAdvisors">Превратить советников в бойцов</button></div>');
+    panel.insertAdjacentHTML('beforeend', '<div class="act-form"><b>Бене Гессерит · духовные советники</b><small class="act-hint">До начала фазы высадки и перемещения можно превратить всех ваших советников в скрытой мобильной крепости в бойцов.</small><button class="btn-gold" id="convertIxianStrongholdAdvisors">Превратить советников в бойцов</button></div>');
     $('convertIxianStrongholdAdvisors').addEventListener('click', () => {
       const result = DuneModel.convertIxianStrongholdAdvisorsToFighters(state);
       if (!result.ok) { showToast('Советников можно превратить в бойцов только до фазы высадки и перемещения.'); return; }
@@ -3027,7 +2991,9 @@
   function renderDock() {
     $('logCount').textContent = state.log.length;
     const content = $('dockContent');
-    content.classList.toggle('open', state.dock !== 'closed');
+    const logBox = $('dune-log');
+    if (logBox) logBox.classList.toggle('closed', state.dock === 'closed');
+    if (state.dock === 'closed') return;
     content.innerHTML = state.dock === 'reference'
       ? `<div class="reference-copy"><b>Фазы стола</b><br>${PHASES.map((p, i) => `${String(i + 1).padStart(2, '0')} · ${safeText(p.name)}`).join('<br>')}<br><br><b>Родные миры</b><br>${DuneModel.homeworldsEnabled(state) ? '' : 'модуль выключен — базовые правила без карт родных миров<br>'}${state.players.flatMap((entry) => DuneModel.homeworldsFor(entry.faction, state).map((world) => { const status = DuneModel.homeworldStatus(state, entry.faction, world.id); if (!status) return []; const combat = DuneModel.homeworldCombat(world, status.threshold); return `${safeText(world.name)} (${safeText(faction(entry.faction).name)}): ${status.threshold === 'low' ? `низкий порог ${status.bandLow}` : `высокий порог ${status.bandHigh}`}, +${combat.dial} к колесу, взрыв снимает ${combat.explosionLoss}${status.occupier ? ` · занят «${safeText(faction(status.occupier).name)}»` : ''}`; })).filter(Boolean).join('<br>')}<br><br>Состояние сохраняется локально. Буря, вспышка, благотворительность, аукцион, сбор, возрождение, движение и победа обрабатываются движком правил.</div>`
       : state.log.length ? state.log.map((entry) => `<div class="log-entry"><time>${safeText(entry.time)}</time>${safeText(entry.text)}</div>`).join('') : '<div class="log-entry">Хроника пуста. Первые действия появятся здесь.</div>';
@@ -3089,20 +3055,27 @@
         state.active = Math.max(0, state.players.findIndex((entry) => entry.faction === factionToPlan));
       }
     }
+
     renderPhases();
     renderPlayers();
-    renderSites();
-    renderHomeworldsOnMap();
-    if (typeof DuneWorld3D !== 'undefined') {
-      DuneWorld3D.update({ sites: SITES, factions: FACTIONS, selectedSite: state.selectedSite, armies: state.armies, spiceOnMap: state.spiceOnMap, stormStarted: state.stormStarted, stormSector: state.stormSector, homeworlds: DuneModel.homeworldMapFields(state, SITES) });
-      DuneWorld3D.syncMarkers();
-    }
     renderTerritory();
     renderHomeworlds();
     renderPhaseActions();
     renderAnytimeCards();
     renderIxianAdvisorControls();
     renderDock();
+    const promptPanel = $('phaseActionPanel')?.parentElement;
+    if (promptPanel) promptPanel.classList.toggle('empty', !$('phaseActionPanel').childElementCount);
+    if (typeof DuneTable3D !== 'undefined') {
+      DuneTable3D.update({
+        sites: SITES, factions: FACTIONS,
+        selectedSite: state.selectedSite, selectedHomeworld: state.selectedHomeworld,
+        armies: state.armies, spiceOnMap: state.spiceOnMap,
+        stormStarted: state.stormStarted, stormSector: state.stormSector,
+        homeworlds: DuneModel.homeworldMapFields(state, SITES),
+        armyOverlay: state.hiddenMobileStrongholdAdvisors > 0 ? { siteId: 'hidden-mobile-stronghold', count: state.hiddenMobileStrongholdAdvisors } : null,
+      });
+    }
     const phase = PHASES[state.phase];
     $('roundValue').textContent = `${String(state.round).padStart(2, '0')} / ${String(state.maxRounds).padStart(2, '0')}`;
     $('phaseTitle').textContent = phase.title;
@@ -3121,13 +3094,12 @@
       else advanceLabel.textContent = state.nexusWindowOpen && state.nexusRound === state.round ? 'Завершить Nexus' : 'Продолжить';
     }
     else if (advanceLabel) advanceLabel.textContent = 'Завершить фазу';
-    $('zoomLabel').textContent = `${Math.round(state.zoom * 100)}%`;
-    document.documentElement.style.setProperty('--map-scale', state.zoom);
-    $('mapSurface').style.setProperty('--pan-x', `${state.panX}px`);
-    $('mapSurface').style.setProperty('--pan-y', `${state.panY}px`);
-    $('statusText').textContent = state.players.length ? `Локальная партия · ${state.players.length} фракции · состояние сохраняется на этом устройстве` : 'Локальный стол · выберите фракции, чтобы начать';
+    document.title = state.players.length
+      ? `Dune · ${faction(player().faction).name} · раунд ${state.round}`
+      : 'Dune — стол битвы за Арракис';
     persist();
   }
+
   function advanceResolvedPhase() {
     if (state.phase === 5) for (const event of DuneModel.resolveTechTokenShipmentIncome(state)) addLog(event);
     const transition = DuneModel.advancePhase(state, PHASES.length);
@@ -3349,32 +3321,22 @@
     const a = document.createElement('a'); a.href = url; a.download = `dune-table-round-${state.round}.json`; a.click(); URL.revokeObjectURL(url);
     showToast('Состояние стола сохранено в файл.');
   }
-  function setZoom(value) {
-    state.zoom = Math.max(.8, Math.min(1.5, value));
-    render();
-  }
-  function centerMap() { state.zoom = 1; state.panX = 0; state.panY = 0; if (typeof DuneWorld3D !== 'undefined') DuneWorld3D.resetCamera(); render(); }
+  function centerMap() { if (typeof DuneTable3D !== 'undefined') DuneTable3D.resetCamera(); render(); }
 
+  // Advance-phase flow functions live above; the screen wiring lives here, at
+  // the end, so every element of the HUD exists before the listeners are bound.
   $('advancedRulesToggle')?.addEventListener('change', () => { state.advancedCollection = $('advancedRulesToggle').checked; persist(); });
   $('advancedSpiceBlowsToggle')?.addEventListener('change', () => { state.advancedSpiceBlows = $('advancedSpiceBlowsToggle').checked; persist(); });
   $('homeworldsToggle')?.addEventListener('change', () => {
     state.homeworldsEnabled = $('homeworldsToggle').checked !== false;
-    // The switch belongs to the module as a whole, so it also clears a selection
-    // that pointed at a card which is no longer in play.
     if (!state.homeworldsEnabled) state.selectedHomeworld = null;
     persist();
     render();
   });
   $('countMinus').addEventListener('click', () => {
-    if (state.count > 2) {
-      state.count--;
-      while (state.roster.length > state.count) state.roster.pop();
-      renderLobby();
-    }
+    if (state.count > 2) { state.count--; while (state.roster.length > state.count) state.roster.pop(); renderLobby(); }
   });
-  $('countPlus').addEventListener('click', () => {
-    if (state.count < 6) { state.count++; renderLobby(); }
-  });
+  $('countPlus').addEventListener('click', () => { if (state.count < 6) { state.count++; renderLobby(); } });
   $('startGame').addEventListener('click', startGame);
   $('resumeGame').addEventListener('click', () => { $('lobbyOverlay').classList.add('hidden'); render(); showToast('Партия продолжена.'); });
   $('advancePhase').addEventListener('click', nextPhase);
@@ -3384,55 +3346,13 @@
   $('helpOpen').addEventListener('click', () => $('helpOverlay').classList.remove('hidden'));
   document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => $(button.dataset.close).classList.add('hidden')));
   $('helpOverlay').addEventListener('click', (event) => { if (event.target === $('helpOverlay')) $('helpOverlay').classList.add('hidden'); });
-  $('zoomIn').addEventListener('click', () => setZoom(state.zoom + .1));
-  $('zoomOut').addEventListener('click', () => setZoom(state.zoom - .1));
-  $('zoomLabel').addEventListener('click', centerMap);
   $('centerMap').addEventListener('click', centerMap);
-  $('toggle3d')?.addEventListener('click', () => { if (typeof DuneWorld3D !== 'undefined') DuneWorld3D.toggle(); });
-  $('playersToggle').addEventListener('click', () => {
-    $('playersPanel').classList.toggle('collapsed');
-    $('playersToggle').textContent = $('playersPanel').classList.contains('collapsed') ? '+' : '−';
-  });
   document.querySelectorAll('[data-dock]').forEach((button) => button.addEventListener('click', () => {
     const tab = button.dataset.dock;
     state.dock = state.dock === tab ? 'closed' : tab;
     document.querySelectorAll('[data-dock]').forEach((b) => b.classList.toggle('active', b.dataset.dock === state.dock));
     renderDock();
   }));
-
-  const viewport = $('mapViewport');
-  viewport.addEventListener('pointerdown', (event) => {
-    if (event.target.closest('.map-site') || event.target.closest('.homeworld-field')) return;
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pointers.size === 1) {
-      dragStart = { x: event.clientX, y: event.clientY, panX: state.panX, panY: state.panY, rotating: event.shiftKey && typeof DuneWorld3D !== 'undefined' && DuneWorld3D.status().enabled };
-      viewport.classList.add('dragging');
-      viewport.setPointerCapture(event.pointerId);
-    }
-  });
-  viewport.addEventListener('pointermove', (event) => {
-    if (!pointers.has(event.pointerId) || pointers.size !== 1 || !dragStart) return;
-    if (dragStart.rotating) {
-      DuneWorld3D.rotate(event.clientX - dragStart.x, event.clientY - dragStart.y);
-      dragStart.x = event.clientX; dragStart.y = event.clientY;
-      return;
-    }
-    state.panX = dragStart.panX + event.clientX - dragStart.x;
-    state.panY = dragStart.panY + event.clientY - dragStart.y;
-    $('mapSurface').style.setProperty('--pan-x', `${state.panX}px`);
-    $('mapSurface').style.setProperty('--pan-y', `${state.panY}px`);
-  });
-  function endPointer(event) {
-    pointers.delete(event.pointerId);
-    if (!pointers.size) { dragStart = null; viewport.classList.remove('dragging'); persist(); }
-  }
-  viewport.addEventListener('pointerup', endPointer);
-  viewport.addEventListener('pointercancel', endPointer);
-  viewport.addEventListener('wheel', (event) => {
-    event.preventDefault();
-    state.zoom = Math.max(.8, Math.min(1.5, state.zoom + (event.deltaY < 0 ? .06 : -.06)));
-    render();
-  }, { passive: false });
 
   document.addEventListener('keydown', (event) => {
     if (event.target.matches('input,textarea,select')) return;
@@ -3446,14 +3366,26 @@
     else if (event.key === 'Tab') { event.preventDefault(); if (state.phase === 3) passAuctionTurn(); else passTurn(); }
   });
 
-  if (typeof DuneWorld3D !== 'undefined') DuneWorld3D.init();
+  // A click on the 3D table selects the territory or the homeworld under the cursor.
+  if (typeof DuneTable3D !== 'undefined') {
+    DuneTable3D.onSelect((meta) => {
+      if (meta.kind === 'site') selectSite(SITES.find((site) => site.id === meta.id));
+      else if (meta.kind === 'homeworld') selectHomeworld(meta.id);
+      else if (meta.kind === 'board' && (state.selectedSite || state.selectedHomeworld)) {
+        state.selectedSite = null; state.selectedHomeworld = null; render();
+      }
+    });
+  }
   restore();
   renderLobby();
   render();
   if (state.players.length) {
     $('lobbyOverlay').classList.remove('hidden');
-    $('startGame').innerHTML = 'Начать новую <b>→</b>';
+    $('startGame').innerHTML = 'Начать новую →';
     $('startGame').disabled = state.roster.length !== state.count;
     showToast('Сохранённый стол загружен. Откройте новую партию или нажмите Esc для продолжения.');
   }
 })();
+
+if (typeof module !== 'undefined') module.exports = { SITES };
+

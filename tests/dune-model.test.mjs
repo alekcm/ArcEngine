@@ -4026,8 +4026,8 @@ test('тумблер родных миров выключает весь мод�
 
 test('флаг модуля родных миров сохраняется в UI и переживает восстановление', () => {
   const source = fs.readFileSync(new URL('../dune/game.js', import.meta.url), 'utf8');
-  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /id="homeworldsToggle"/);
+  const hud = fs.readFileSync(new URL('../dune/hud.js', import.meta.url), 'utf8');
+  assert.match(hud, /id="homeworldsToggle"/);
   assert.match(source, /homeworldsEnabled: state\.homeworldsEnabled/);
   assert.match(source, /state\.homeworldsEnabled = raw\.homeworldsEnabled !== false/);
   assert.match(source, /homeworlds: state\.homeworldsEnabled/);

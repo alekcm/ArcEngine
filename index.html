@@ -3,124 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a1118">
+  <meta name="theme-color" content="#11151c">
   <title>Dune — стол битвы за Арракис</title>
-  <link rel="stylesheet" href="dune/game.css">
+  <link rel="stylesheet" href="dune/table.css">
+</head>
+<body>
+  <canvas id="world3d" aria-label="3D-карта Арракиса"></canvas>
+  <div id="dune-loading">
+    <div class="title">DUNE</div>
+    <div class="sub">Загрузка 3D-стола Арракиса…</div>
+    <div class="bar"><div></div></div>
+  </div>
+
   <script src="libs/babylon.js"></script>
   <script src="js/Constants.js"></script>
   <script src="dune/model.js"></script>
-  <script src="dune/world3d.js" defer></script>
-  <script src="dune/game.js" defer></script>
-</head>
-<body>
-  <div class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="#" aria-label="Dune — на стол">
-        <span class="brand-mark">D</span>
-        <span class="brand-copy"><strong>DUNE</strong><small>THE DESERT WAR</small></span>
-      </a>
-      <div class="round-display"><span class="eyebrow">РАУНД</span><b id="roundValue">01</b></div>
-      <nav class="phase-track" id="phaseTrack" aria-label="Фазы раунда"></nav>
-      <div class="top-actions">
-        <button class="icon-button" id="helpOpen" title="Подсказка и клавиши" aria-label="Помощь">?</button>
-        <button class="icon-button" id="saveGame" title="Сохранить состояние" aria-label="Сохранить">↥</button>
-      </div>
-    </header>
-
-    <main class="play-area">
-      <section class="board-column" aria-label="Карта Арракиса">
-        <div class="board-toolbar">
-          <div class="map-title"><span class="eyebrow">ПЛАНЕТА АРРАКИС</span><strong id="selectedPlaceLabel">Выберите сектор</strong></div>
-          <div class="map-controls">
-            <button class="map-control" id="zoomOut" title="Уменьшить карту">−</button>
-            <button class="map-control zoom-readout" id="zoomLabel" title="Сбросить масштаб">100%</button>
-            <button class="map-control" id="zoomIn" title="Увеличить карту">+</button>
-            <button class="map-control compass" id="centerMap" title="Вернуть карту в центр">⌖</button>
-            <button class="map-control view-toggle" id="toggle3d" title="Переключить 3D / 2D" aria-label="Переключить 3D и 2D" aria-pressed="true">3D</button>
-          </div>
-        </div>
-        <div class="map-viewport" id="mapViewport">
-          <div class="map-surface" id="mapSurface">
-            <canvas id="dune3d" class="dune-3d" aria-label="3D-карта Арракиса"></canvas>
-            <img class="arrakis-map" src="assets/dune-board.png" alt="Карта Арракиса с территориями и крепостями" draggable="false">
-            <div class="map-vignette"></div>
-            <div class="homeworld-sites" id="homeworldSites"></div>
-            <div class="map-sites" id="mapSites"></div>
-            <div class="army-markers" id="armyMarkers" aria-live="polite"></div>
-          </div>
-          <div class="map-edge-hint">Перетаскивайте стол · Колесо — масштаб · Shift + перетаскивание — поворот 3D · Клик по сектору — выбор</div>
-        </div>
-      </section>
-
-      <aside class="players-panel glass-panel" id="playersPanel">
-        <div class="panel-heading"><div><span class="eyebrow">ВОЕННЫЙ СОВЕТ</span><h2>Фракции</h2></div><button class="quiet-button" id="playersToggle" title="Свернуть список игроков">−</button></div>
-        <div class="seat-list" id="seatList"></div>
-        <div class="active-seat-note" id="activeSeatNote"></div>
-      </aside>
-
-      <aside class="command-panel glass-panel">
-        <div class="panel-heading command-heading"><div><span class="eyebrow">ТЕКУЩИЙ ХОД</span><h2 id="phaseTitle">Подготовка</h2></div><span class="phase-index" id="phaseIndex">01 / 07</span></div>
-        <p class="phase-description" id="phaseDescription"></p>
-        <div class="selected-territory" id="territoryCard">
-          <div class="territory-art"><span class="sun-glyph">✳</span><span class="territory-tag">ТЕРРИТОРИЯ</span></div>
-          <div class="territory-copy"><strong id="territoryName">Ничего не выбрано</strong><small id="territoryMeta">Укажите область на карте</small></div>
-        </div>
-        <div class="command-section">
-          <div class="section-label"><span>АКТИВНЫЙ ИГРОК</span><button class="link-button" id="handoff">Передать ход <b>↗</b></button></div>
-          <div class="active-player-card" id="activePlayerCard"></div>
-        </div>
-        <div class="command-section resource-section">
-          <div class="section-label"><span>РЕСУРСЫ</span><small>АВТОМАТИЧЕСКИЙ УЧЁТ</small></div>
-          <div class="resource-row"><span class="spice-icon">✳</span><span class="resource-name">Пряность</span><b id="spiceValue">0</b></div>
-          <div class="resource-row"><span class="troop-icon">Ⅱ</span><span class="resource-name">Войска на карте</span><b id="troopValue">0</b></div>
-          <div class="resource-row"><span class="reserve-icon">⌂</span><span class="resource-name">Резерв / Баки</span><b id="reserveValue">0</b><small id="tankValue">0</small></div>
-          <div class="resource-row"><span class="spice-icon">✧</span><span class="resource-name">Пряность в банке</span><b id="bankValue">564</b></div>
-        </div>
-        <div class="command-section homeworld-section">
-          <div class="section-label"><span>РОДНЫЕ МИРЫ</span><small>ПОРОГ · ЗАНЯТИЕ</small></div>
-          <div class="homeworld-list" id="homeworldList"></div>
-        </div>
-        <div class="selection-note" id="selectionNote">Выберите территорию, чтобы увидеть состояние поля.</div>
-        <div class="phase-action-panel" id="phaseActionPanel"></div>
-        <button class="advance-button" id="advancePhase"><span>Завершить фазу</span><b>→</b></button>
-        <button class="reset-button" id="newGame">Новая партия</button>
-      </aside>
-    </main>
-
-    <footer class="bottom-dock">
-      <div class="dock-status"><span class="live-dot"></span><span id="statusText">Локальная партия · состояние сохраняется на этом устройстве</span></div>
-      <button class="dock-tab active" data-dock="log">ХРОНИКА <span id="logCount">0</span></button>
-      <button class="dock-tab" data-dock="reference">ПАМЯТКА</button>
-      <div class="dock-content" id="dockContent"></div>
-    </footer>
-  </div>
-
-  <div class="overlay" id="lobbyOverlay" role="dialog" aria-modal="true" aria-labelledby="lobbyTitle">
-    <section class="lobby-card">
-      <div class="lobby-art"><div class="lobby-kicker"><i></i> ВЕЛИКАЯ ПУСТЫНЯ ЖДЁТ</div><div class="lobby-title"><span>THE</span><h1 id="lobbyTitle">DUNE</h1><b>DESERT WAR</b></div><p>Соберите военный совет и откройте карту Арракиса.</p><div class="lobby-coordinates">ARRAKIS <span>·</span> IMPERIAL YEAR 10,191</div></div>
-      <div class="lobby-setup">
-        <div class="setup-heading"><span class="eyebrow">НАСТРОЙКА СТОЛА</span><h2>Кто сядет за стол?</h2><p>Выберите фракции и число участников. Порядок выбора задаёт места вокруг карты и порядок бури; играть можно за одним устройством.</p></div>
-        <div class="player-count"><span>Игроков</span><div><button id="countMinus" aria-label="Меньше игроков">−</button><b id="playerCount">4</b><button id="countPlus" aria-label="Больше игроков">+</button></div><small>2–6 мест</small></div>
-        <div class="faction-grid" id="factionGrid"></div>
-        <label class="round-limit-row" for="roundLimit"><span>Длительность партии</span><select id="roundLimit" aria-label="Количество раундов"><option value="10">10 раундов · стандартная</option><option value="9">9 раундов</option><option value="8">8 раундов</option><option value="7">7 раундов</option><option value="6">6 раундов</option><option value="5">5 раундов</option><option value="4">4 раунда</option><option value="3">3 раунда</option><option value="2">2 раунда</option><option value="1">1 раунд</option></select></label>
-        <div class="rules-block">
-          <div class="section-label"><span>МОДУЛИ ПРАВИЛ</span><small>НЕОБЯЗАТЕЛЬНО</small></div>
-          <label class="check-row advanced-rules-toggle"><input id="advancedRulesToggle" type="checkbox"> Расширенный сбор: занятые Арракин и Кархаг дают по 2 пряности, Ситч Туэка — 1 из банка</label>
-          <label class="check-row advanced-rules-toggle"><input id="advancedSpiceBlowsToggle" type="checkbox"> Продвинутая вспышка: два розыгрыша карт пряности за ход с отдельными стопками сброса</label>
-          <label class="check-row advanced-rules-toggle"><input id="stormDeckToggle" type="checkbox"> Колода бури: ход бури по картам вместо двух кубиков</label>
-          <label class="check-row advanced-rules-toggle"><input id="homeworldsToggle" type="checkbox" checked> Родные миры: карты родных миров, поля на карте, пороги, оккупанты и второй мир Императора (Кайтайн + Салуса Секундус)</label>
-          <label class="check-row advanced-rules-toggle"><input id="discoveryToggle" type="checkbox" checked> Жетоны открытий: шесть карт-открытий в колоде пряности (Хиерег и Контрабандисты)</label>
-          <label class="check-row advanced-rules-toggle"><input id="leaderSkillsToggle" type="checkbox"> Карты навыков лидеров: у каждого лидера свой навык и бонус к диску</label>
-          <label class="check-row advanced-rules-toggle"><input id="treacheryExpansionToggle" type="checkbox"> Расширение предательства: карты Базилии, Артиллерийского удара, Наёмников и Амаля вместо базовой колоды</label>
-        </div>
-        <div class="lobby-bottom"><div class="lobby-footnote"><span class="tiny-mark">✳</span><span>Стол рассчитывает ресурсы, события карты, сбор пряности и победу по игровому состоянию.</span></div><div class="lobby-buttons"><button class="resume-button hidden" id="resumeGame">Продолжить</button><button class="start-button" id="startGame">Открыть стол <b>→</b></button></div></div>
-      </div>
-    </section>
-  </div>
-
-  <div class="overlay modal-overlay hidden" id="helpOverlay" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
-    <section class="modal-card"><button class="modal-close" data-close="helpOverlay" aria-label="Закрыть">×</button><span class="eyebrow">ПАМЯТКА СТОЛА</span><h2 id="helpTitle">Управление</h2><div class="help-grid"><p><kbd>Enter</kbd><span>Завершить текущую фазу</span></p><p><kbd>Tab</kbd><span>Передать ход следующей фракции</span></p><p><kbd>Клик</kbd><span>Просмотреть область, войска и лежащую пряность</span></p><p><kbd>Shift + мышь</kbd><span>Повернуть 3D-карту; кнопка 3D / 2D переключает вид</span></p><p><kbd>Esc</kbd><span>Закрыть окно или вернуться к карте</span></p></div><p class="modal-disclaimer">События стола автоматически обновляют войска, запасы, лежащую пряность, Баки и условие победы. Выбор тактики и действий остаётся за игроками.</p><button class="start-button modal-ok" data-close="helpOverlay">Понятно <b>→</b></button></section>
-  </div>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="dune/hud.js"></script>
+  <script src="dune/table3d.js"></script>
+  <script>
+    (function () {
+      function setProgress(p) {
+        var b = document.querySelector('#dune-loading .bar > div');
+        if (b) b.style.width = p + '%';
+      }
+      function fail(text) {
+        var s = document.querySelector('#dune-loading .sub');
+        if (s) s.textContent = text;
+      }
+      if (typeof BABYLON === 'undefined') { fail('Нет libs/babylon.js'); return; }
+      if (typeof DuneModel === 'undefined' || typeof DuneHud === 'undefined' || typeof DuneTable3D === 'undefined') {
+        fail('Нет модулей стола (dune/model.js, hud.js, table3d.js)');
+        return;
+      }
+      setProgress(20);
+      DuneHud.init();
+      var canvas = document.getElementById('world3d');
+      if (DuneTable3D.init(canvas)) {
+        DuneTable3D.setLabels(DuneHud.labels);
+        DuneTable3D.buildBoard();
+      } else {
+        fail('WebGL недоступен в этом браузере — стол останется без 3D-карты');
+      }
+      setProgress(70);
+      DuneTable3D.resize();
+      window.addEventListener('resize', function () { DuneTable3D.resize(); });
+      document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      setProgress(100);
+      var bar = document.getElementById('dune-loading');
+      setTimeout(function () { if (bar) bar.style.display = 'none'; }, 250);
+    })();
+  </script>
+  <script src="dune/game.js"></script>
 </body>
 </html>
