@@ -256,6 +256,32 @@ const EUGame3D = {
 
     select(meta) {
         if (!meta) return;
+        if (meta.kind === 'tradeNode') {
+            const info = this.world.tradeNodeInfo ? this.world.tradeNodeInfo(meta.id) : meta;
+            if (!info) return;
+            const T = (key, fb) => (typeof EUI18n !== 'undefined' && EUI18n.t && EUI18n.t(key) !== key) ? EUI18n.t(key) : fb;
+            this.selected = null; this.selectedArea = null;
+            this.world.select(null);
+            if (!this._worldMode && Number.isFinite(info.x) && Number.isFinite(info.z)) this.world.focus(info.x, info.z);
+            const rows = [
+                [T('trade.type', 'Тип'), T(info.maritime ? 'trade.maritime' : 'trade.inland', info.maritime ? 'Морской торговый узел' : 'Сухопутный торговый узел')],
+            ];
+            if (info.expanded) rows.push([T('trade.status', 'Статус'), T('trade.expanded', 'Расширенный')]);
+            const mText = (info.merchants || []).length
+                ? info.merchants.map(m => `${EUPresentation.realm(m.realm)} (${T(m.used ? 'trade.used' : 'trade.ready', m.used ? 'использован' : 'готов')})`).join(', ')
+                : T('trade.none', 'Нет');
+            rows.push([T('trade.merchants', 'Купцы'), mText]);
+            if (info.zones && info.zones.length) {
+                rows.push([T('trade.zones', 'Морские зоны'),
+                    info.zones.map(z => z.slots ? `${z.label} (${z.ships}/${z.slots})` : z.label).join(', ')]);
+            }
+            if (info.pirates > 0) rows.push([T('trade.pirates', 'Пираты'), String(info.pirates)]);
+            if (info.provinces && info.provinces.length) {
+                rows.push([T('trade.provinces', 'Провинции'), info.provinces.slice(0, 6).join(', ')]);
+            }
+            this.hud.showInfo(info.name, rows, []);
+            return;
+        }
         const token = meta.kind === 'token' ? meta.token : null;
         if (token && token.type === 'navy' && !token.province) {
             this.selected = null; this.selectedArea = null;

@@ -155,17 +155,34 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 #eu-map-labels button { transition: background .15s, border-color .15s, color .15s; }
 .atlas-label { position: absolute; top: 0; left: 0; white-space: nowrap; transform-origin: center; will-change: transform; user-select: none; }
 .realm-label { color: #263b3ad6; font: 600 12px var(--serif); letter-spacing: .12em; text-shadow: 0 1px 2px #f2e3af90; }
-.sea-label { color: #b0beb18c; font: 600 11px var(--serif); letter-spacing: .16em; }
+.continent-label { color: #1d312fd4; font: 700 14px var(--serif); letter-spacing: .22em; text-shadow: 0 1px 3px #f0ead4b8; }
+.sea-label { color: #c7dde2a6; font: 600 9px var(--serif); letter-spacing: .15em; text-shadow: 0 1px 2px #0b1b2088; }
+.sea-label.ocean { color: #d0e4e9b8; font-size: 10px; letter-spacing: .18em; }
 .inset-label { color: #b9bfa8; font: 600 9px var(--sans); letter-spacing: .13em; }
 .compass-label { color: #bdb28c; font: 600 14px var(--serif); }
+.sea-link-label { display: inline-flex; align-items: center; justify-content: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: #142f38eb; border: 1px solid #d8bc7b; color: #f2e4bd; font: 700 9px var(--sans); letter-spacing: .04em; box-shadow: 0 1px 4px #06141980; }
+.sea-link-label.extra { border-color: #f0ca62; color: #ffe7a3; }
+.territory-label { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: #e6dec6eb; border: 1px solid #3f4d45; color: #1e2924; font: 700 9px var(--sans); box-shadow: 0 1px 3px #09161a70; }
+.territory-label.gold { background: #efd790f0; border-color: #9e741c; color: #2d2007; }
 .city-label { color: #f0e6c8; background: #18302fe6; padding: 3px 6px; border: 1px solid #c6c5a64d; font: 400 10px var(--sans); border-radius: 2px; text-shadow: 0 1px 2px #0006; pointer-events: auto; }
 .city-label::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; background: var(--city-owner); border: 1px solid #ede1b9; border-radius: 50%; }
 .city-label:hover { border-color: #ead49a; color: #fff3ce; }
 .area-label { max-width: 180px; white-space: normal; text-align: center; color: #253c32; font: 600 11px/1.2 var(--serif); letter-spacing: .13em; text-shadow: 0 1px 2px #eee5bbce, 0 -1px 2px #eee5bb99; }
+.area-label.distant { font-size: 9px; letter-spacing: .1em; color: #23362ee0; }
 .area-label.selected { color: #2a3421; text-shadow: 0 0 3px #ffedaf, 0 1px 1px #ffedaf; }
 .atlas-label.off-limits { opacity: .55; }
-.trade-label { color: #f4e7c6; background: #12292fe8; border: 1px solid #b9a26a80; border-radius: 2px; padding: 2px 5px; font: 600 9px var(--sans); letter-spacing: .03em; pointer-events: none; }
-.trade-label.maritime { color: #d8eef4; border-color: #6fb6cf80; }
+.trade-label { display: inline-flex; align-items: center; gap: 4px; color: #f6ebd0; background: #11272ef0; border: 1px solid #cbb276b8; border-radius: 999px; padding: 2px 7px 2px 5px; font: 600 9px var(--sans); letter-spacing: .03em; box-shadow: 0 2px 6px #0614198c; pointer-events: auto; cursor: pointer; }
+.trade-label.maritime { color: #e2f4f9; border-color: #6fb6cfd6; background: #102b36f2; }
+.trade-label.has-merchants { border-width: 1.5px; }
+.trade-label.expanded { border-color: #f0ca62; box-shadow: 0 0 0 1px #f0ca6255, 0 2px 6px #06141999; }
+.trade-label:hover { filter: brightness(1.12); }
+.trade-label .node-kind-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; background: #cbb276; border: 1px solid #f7ecd0; }
+.trade-label.maritime .node-kind-dot { background: #5a9cb5; border-color: #daf2f8; }
+.trade-label .merchant-chip { display: inline-block; width: 8px; height: 10px; border-radius: 50% 50% 25% 25%; background: var(--faction); border: 1px solid #f3e8cb; flex: 0 0 auto; }
+.trade-label .merchant-chip.mine { border-color: #ffe285; box-shadow: 0 0 3px #f0ca6299; }
+.trade-label .merchant-chip.used { opacity: .62; transform: rotate(78deg); }
+.trade-label .pirate-chip { padding: 0 4px; border-radius: 999px; background: #7f221c; border: 1px solid #e0766c; color: #ffe6e3; font-size: 8px; font-weight: 700; }
+.trade-label .expanded-chip { color: #f4d26b; font-size: 9px; line-height: 1; }
 .island-label { color: #d9ecef; background: #12292fe8; border: 1px solid #8fc0c980; border-radius: 2px; padding: 2px 5px; font: 600 9px var(--sans); letter-spacing: .16em; pointer-events: none; }
 .atlas-label.schematic { display: none; }
 .city-label.capital-label { color: #eee1b8; font-weight: 600; font-size: 10px; text-decoration: underline; text-underline-offset: 3px; }

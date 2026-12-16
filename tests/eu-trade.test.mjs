@@ -296,3 +296,22 @@ test('торговля: узлы со стартовых карт находят
         }
     }
 });
+
+test('торговля: снимок EUView.trade.allMerchants включает купцов всех держав с каноническими nodeId', () => {
+    const P = page();
+    const state = party(P);
+    stack(state, ['T08-1', 'T02-3', 'T11-1']);
+    const before = P.View.build(state, 1);
+    assert.ok(before.trade.allMerchants.length >= 2, 'все стартовые купцы партии публичны на поле');
+    assert.ok(before.trade.allMerchants.some(m => m.seat === 0 && m.nodeId === 'sevilla' && !m.used && !m.mine));
+    assert.ok(before.trade.allMerchants.some(m => m.seat === 1 && m.mine));
+    assert.ok(before.trade.allMerchants.every(m => m.nodeId && !m.nodeId.includes('.')), 'сокращения разрешены в id');
+    // Activating Castile's Sevilla merchant marks it used for every viewer while keeping seat-local merchants untouched.
+    assert.equal(P.Rules.apply(state, { t: 'trade' }, { seat: 0 }).ok, true);
+    assert.equal(P.Rules.apply(state, { t: 'tradePay', card: 'T08-1', node: 'sevilla' }, { seat: 0 }).ok, true);
+    const after = P.View.build(state, 1);
+    assert.equal(after.trade.allMerchants.find(m => m.seat === 0 && m.nodeId === 'sevilla').used, true);
+    assert.equal(after.trade.merchants.every(m => !m.usedRound), true);
+    assert.equal(Object.keys(after.trade.pirates).length, 0);
+    assert.equal(after.trade.expanded.length, 0);
+});

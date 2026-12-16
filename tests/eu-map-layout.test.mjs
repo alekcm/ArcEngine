@@ -21,7 +21,7 @@ test('atlas has an explicit city anchor and pickable triangulated surface for ev
     assert.equal(Object.keys(atlas.provinces).length, map.provinces.length);
     for (const p of map.provinces) {
         assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z), p.name);
-        assert.ok(Math.abs(p.x) <= 3400 && Math.abs(p.z) <= 2052, p.name);
+        assert.ok(Math.abs(p.x) <= 12600 && Math.abs(p.z) <= 8100, p.name);
         const tile = atlas.provinces[p.name];
         assert.equal(p.x, tile.x); assert.equal(p.z, tile.z);
         assert.ok(tile.v.length >= 6 && tile.i.length >= 3, p.name);
@@ -43,11 +43,15 @@ test('north-up geography uses actual city anchors, not random province scatter',
     assert.equal(p.Beijing.board, 'asia');
     assert.equal(p.Delhi.board, 'india');
     assert.equal(p.Perm.board, 'europe');
+    // Unified full-world projection: Americas west, Europe centered, Asia east (no inset boxes).
+    assert.ok(p.Mexico.x < p.London.x && p.London.x < p.Delhi.x && p.Delhi.x < p.Beijing.x);
+    assert.equal(map.atlas.insets.length, 0, 'distant regions are on the unified globe, not inset panels');
+    assert.equal(map.atlas.land.length, 2, 'world continents plus Antarctica');
     const rebuilt = build().map;
     assert.deepEqual(JSON.parse(JSON.stringify(map.provinceByName)), JSON.parse(JSON.stringify(rebuilt.provinceByName)));
 });
 
-test('sea positions use the same projection and all remote seas belong to a displayed inset', () => {
+test('sea positions use the unified globe projection for all European and distant seas', () => {
     const { map, get } = build();
     const north = map.seaPositionOf('NORTH SEA'), projected = get('EUMap.project(4, 57)');
     assert.equal(north.x, projected.x); assert.equal(north.z, projected.z);
@@ -55,9 +59,14 @@ test('sea positions use the same projection and all remote seas belong to a disp
     for (const name of [...Object.keys(get('EUMap.SEA_COORDS')), ...Object.keys(get('EUMap.DISTANT_SEAS'))]) {
         const sea = map.seaPositionOf(name);
         assert.ok(sea && Number.isFinite(sea.x) && Number.isFinite(sea.z), name);
-        assert.ok(Math.abs(sea.x) <= 3400 && Math.abs(sea.z) <= 2052, name);
+        assert.ok(Math.abs(sea.x) <= 12600 && Math.abs(sea.z) <= 8100, name);
     }
+    assert.ok(map.seaPositionOf('EASTERN PACIFIC').x < map.seaPositionOf('NORTH SEA').x);
+    assert.ok(map.seaPositionOf('SEA OF JAPAN').x > map.seaPositionOf('NORTH SEA').x);
     assert.equal(map.seaPositionOf('not a sea'), null);
+    const map1618 = get('EUMap.build(1618)');
+    assert.equal(map1618.atlas.land.length, 2, '1618 inherits shared physical globe land');
+    assert.ok(map1618.atlas.seaBorders.length > 0, '1618 inherits shared sea boundaries');
 });
 
 test('atlas geometry never supplies rules adjacency or invents an army in the lobby', () => {

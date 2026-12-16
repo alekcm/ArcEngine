@@ -343,11 +343,56 @@ test('the trade layer marks land and sea nodes and toggles with its mode', () =>
             for (const node of [entry, entry.secondary].filter(Boolean)) if (node.id) ids.add(node.id);
         assert.equal(names.filter(name => name.startsWith('trade:')).length, ids.size,
             'every printed trade node is marked, even when its first face prints no provinces');
-        assert.ok(names.some(name => name.startsWith('tradeGuard:')), 'sea zones can be guarded');
+        const guards = env.scene.meshes.filter(m => m.name && m.name.startsWith('tradeGuard:'));
+        assert.ok(guards.length >= 28, 'all slotted sea zones have guard enclosures');
+        assert.ok(guards.every(m => m.parent === world._tradeRoot), 'guard enclosures toggle with the trade root');
+        assert.ok(names.some(name => name.startsWith('tradeLink:')), 'maritime nodes connect to their sea zones');
+        assert.ok(names.some(name => name.startsWith('tradeSlot:')), 'individual protection ship slots are drawn');
+
+        // Merchants from all seated realms (ready vs used) and protection ships render cleanly.
+        world._view = {
+            seats: [{ seat: 0, realm: 'france', you: true }, { seat: 1, realm: 'ottomans' }],
+            protection: { 'NORTH SEA': { '0': 2, '1': 1 }, 'ENGLISH CHANNEL': { '0': 2, '1': 1 } },
+            trade: {
+                allMerchants: [
+                    { id: 'm1', seat: 0, realm: 'france', node: 'Champ.', nodeId: 'champagne', used: false, mine: true },
+                    { id: 'm2', seat: 1, realm: 'ottomans', node: 'Alexandria', nodeId: 'alexandria', used: true, mine: false },
+                ],
+                pirates: { sevilla: 2 },
+                expanded: ['champagne'],
+            },
+        };
+        world._refreshTradeTokens();
+        const readyPawn = env.scene.transformNodes.find(n => n.name === 'tradeMerchant:m1');
+        const usedPawn = env.scene.transformNodes.find(n => n.name === 'tradeMerchant:m2');
+        assert.ok(readyPawn && usedPawn, 'merchants for every seated realm are rendered');
+        assert.equal(readyPawn.rotation.z, 0, 'ready merchant stands upright');
+        assert.ok(usedPawn.rotation.z > 0.5, 'used merchant is laid on its side');
+        assert.equal(env.scene.transformNodes.filter(n => n.name.startsWith('tradeShip:NORTH SEA:')).length, 2,
+            'North Sea has 2 printed protection slots, capping rendered light ships');
+        assert.equal(env.scene.transformNodes.filter(n => n.name.startsWith('tradeShip:ENGLISH CHANNEL:')).length, 3,
+            'English Channel fills all 3 printed protection slots with light ships');
+        assert.ok(env.scene.transformNodes.some(n => n.name === 'tradePirate:sevilla:0'), 'pirates render on raided nodes');
+        assert.equal(world._tradeNodes.get('champagne').expandedRing.isEnabled(), false, 'expanded ring stays hidden outside trade mode');
+
         assert.equal(world.setLayer('trade'), true);
         assert.equal(world._tradeRoot.isEnabled(), true);
+        assert.equal(world._tradeNodes.get('champagne').expandedRing.isEnabled(), true, 'expanded node glows gold in trade mode');
+        assert.equal(world._tradeNodes.get('sevilla').expandedRing.isEnabled(), false, 'non-expanded node stays unlit');
         world.setLayer('political');
         assert.equal(world._tradeRoot.isEnabled(), false);
+    } finally { env.engine.dispose(); }
+});
+
+test('sea boundaries draw curated ocean dividers, island borders and A-I sea links', () => {
+    const env = scene(), map = prepareMap();
+    try {
+        world._buildSeaBoundaries();
+        const names = env.scene.meshes.map(m => m.name).filter(Boolean);
+        assert.ok(names.includes('seaBoundaries'), 'sea dividing lines exist');
+        assert.ok(names.some(n => n.startsWith('islandBorders:')), 'island area dashed rings exist');
+        assert.ok(names.some(n => n.startsWith('seaLink:A:')), 'Atlantic link A exists');
+        assert.ok(names.some(n => n.startsWith('seaLink:G:')), 'Pacific wrap link G exists');
     } finally { env.engine.dispose(); }
 });
 
@@ -358,7 +403,8 @@ test('overseas Areas are land without subdivision borders', () => {
         constructor(w, h) { this.width = w; this.height = h; }
         getContext() {
             return { fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1,
-                fillRect() {}, stroke() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {},
+                fillRect() {}, strokeRect() {}, stroke() {}, fill() {}, beginPath() {}, arc() {},
+                moveTo() {}, lineTo() {}, closePath() {},
                 createImageData(w, h) { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; },
                 getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h }; },
                 putImageData() {} };
@@ -367,9 +413,12 @@ test('overseas Areas are land without subdivision borders', () => {
     try {
         world.buildMap(map);
         const names = env.scene.meshes.map(mesh => mesh.name).filter(Boolean);
-        assert.ok(names.includes('area:MEXICO'), 'overseas land is drawn');
-        const mexico = env.scene.meshes.find(mesh => mesh.name === 'area:MEXICO');
-        assert.equal(mexico.isPickable, false, 'overseas land is not a selectable subdivision');
+        assert.ok(names.includes('landRelief0') && names.includes('landRelief1'), 'continents and Antarctica are built');
+        assert.ok(!names.some(name => name.startsWith('inset:')), 'no inset panel frames are drawn');
+        assert.ok(names.includes('area:MEXICO') && names.includes('area:BEIJING'), 'west and east overseas land is drawn');
+        assert.equal(env.scene.meshes.find(mesh => mesh.name === 'area:MEXICO').isPickable, false, 'overseas land is not a selectable subdivision');
+        assert.equal(env.scene.meshes.find(mesh => mesh.name === 'area:BEIJING').isPickable, false, 'eastern distant land is also non-pickable');
+        assert.ok(names.some(name => name.startsWith('territory:')), 'empty distant territories have disc markers');
         assert.ok(names.includes('colonialRoads') || names.some(name => name.startsWith('road:')),
             'overseas Areas are linked by roads');
     } finally {

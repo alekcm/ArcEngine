@@ -732,9 +732,32 @@ const EUView = {
                 }))),
             };
         }).filter(Boolean);
+        const mark = state.turn ? state.turn.age + '.' + state.turn.round : '';
+        // §12.4: every realm's Merchants on the board are public pawns (upright = ready,
+        // laid on side = used this round). Only the active seat's revealed `pending` cards
+        // remain private. Resolve abbreviated setup-card names (e.g. "Champ.") to canonical ids.
+        const allMerchants = [];
+        for (const [seatKey, list] of Object.entries(table)) {
+            const ownerSeat = Number(seatKey);
+            const realm = (state.mats && state.mats[seatKey] && state.mats[seatKey].id)
+                || (state.seats && state.seats.find(s => s.seat === ownerSeat)?.realm) || '';
+            for (const m of list || []) {
+                if (!m || !m.node) continue;
+                const nodeId = EUTrade.nodeId(state, m.node);
+                if (!nodeId) continue;
+                allMerchants.push({
+                    id: m.id, seat: ownerSeat, realm, node: m.node, nodeId,
+                    used: !!mark && m.usedRound === mark,
+                    mine: ownerSeat === seat,
+                });
+            }
+        }
         return {
             pending: faces,
             merchants: mine.map(m => ({ id: m.id, node: m.node || '', usedRound: m.usedRound || '' })),
+            allMerchants,
+            pirates: { ...((state.trade && state.trade.pirates) || {}) },
+            expanded: ((state.trade && state.trade.expanded) || []).slice(),
             canDecline: !!pending.length && !state.contentEvent,
             canStart: state.phase === 'play' && state.turn.phase === 'action' && state.turn.seat === seat
                 && !state.mats[seat]?.hasPassed && !state.mats[seat]?.bot && !state.contentEvent && !(state.battles || []).some(b => b.open)

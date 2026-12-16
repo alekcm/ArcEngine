@@ -74,10 +74,19 @@ test('low-relief mountain footprints stay on land and clear of city markers', ()
     }
 });
 
-test('reviewed anchors and one shared projection fix shifted western cities and the clipped eastern board', () => {
+test('reviewed anchors and one unified Miller projection span the full globe without insets', () => {
     const p = coords.projection;
+    const millerY = lat => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * lat * Math.PI / 180));
+    const ms = millerY(p.south), mn = millerY(p.north);
+    assert.equal(p.id, 'miller');
     assert.deepEqual(atlas.projection.bounds, [p.west, p.east, p.south, p.north]);
-    assert.equal(p.east, 58, 'Perm must not be compressed to longitude 52 to fit the frame');
+    assert.deepEqual([p.west, p.east], [-180, 180], 'the atlas spans the full 360-degree globe');
+    assert.equal(atlas.insets.length, 0, 'no separate inset boxes remain');
+    assert.equal(atlas.land.length, 2, 'non-Antarctic continents plus Antarctica');
+    assert.equal(atlas.territories.length, 35, 'all 35 uncolonised 1444 distant territories are anchored');
+    assert.ok(atlas.seaBorders.length >= 40, 'sea and ocean dividing lines are exported');
+    assert.equal(Object.keys(atlas.tradeNodes).length, 26, 'all 26 printed trade nodes are anchored');
+    assert.equal(Object.keys(atlas.seaSlots).length, 28, 'all 28 slotted sea zones have trade protection clusters');
     for (const [name, expected] of Object.entries({
         Wessex: [-3.2, 50.7], Lancashire: [-2.72, 53.76], Savoie: [5.92, 45.56],
         'Kyzyl-Yar': [32.62, 46.64], 'Yedi Shkul': [35.37, 46.85], Perm: [56.25, 58.01],
@@ -85,7 +94,7 @@ test('reviewed anchors and one shared projection fix shifted western cities and 
         assert.deepEqual(coords.provinces[name], expected, name);
         const anchor = atlas.provinces[name];
         const x = p.left + (expected[0] - p.west) / (p.east - p.west) * (p.right - p.left);
-        const z = p.bottom + (expected[1] - p.south) / (p.north - p.south) * (p.top - p.bottom);
+        const z = p.bottom + (millerY(expected[1]) - ms) / (mn - ms) * (p.top - p.bottom);
         assert.ok(Math.hypot(anchor.x - x, anchor.z - z) < 32.2, `${name}: only a small coastal snap is permitted`);
     }
     // Board guide sites preserve these narrow regions without moving towns.

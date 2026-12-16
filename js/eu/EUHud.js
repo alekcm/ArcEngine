@@ -204,6 +204,10 @@ const EUHud = {
             if (d.viewAct === 'help') return this.showHelp();
             if (d.viewAct === 'tilt' || d.viewAct === 'world') { b.classList.toggle('on'); b.setAttribute('aria-pressed', String(b.classList.contains('on'))); }
             if (d.viewAct === 'home') {
+                const wb = this.root.querySelector('[data-view-act="world"]');
+                if (wb) { wb.classList.remove('on'); wb.setAttribute('aria-pressed', 'false'); }
+            }
+            if (d.viewAct === 'home') {
                 const worldButton = this.root.querySelector('[data-view-act="world"]');
                 if (worldButton) { worldButton.classList.remove('on'); worldButton.setAttribute('aria-pressed', 'false'); }
             }
@@ -479,9 +483,17 @@ const EUHud = {
             note = L('layer.religionNote');
         } else if (layer === 'trade') {
             title = L('layer.tradeTitle');
-            entries.push({ label: L('layer.tradeLand'), color: '#c9a227' }, { label: L('layer.tradeSea'), color: '#3f8fa8' });
+            entries.push(
+                { label: L('layer.tradeLand'), color: '#cbb276' },
+                { label: L('layer.tradeSea'), color: '#5a9cb5' },
+                { label: L('layer.tradeGuard'), color: '#8fc3d4' },
+                { label: L('layer.tradeMerchants'), color: '#f0d27a' },
+            );
+            const piratesOn = Object.values(view?.trade?.pirates || {}).some(n => Number(n) > 0);
+            if (piratesOn) entries.push({ label: L('layer.tradePirates'), color: '#b93b32' });
             if (view?.scenarioLobby?.offLimitsAreas?.length) entries.push({ label: L('layer.offLimits'), color: P.empireColors.closed });
-            note = L('layer.tradeGuardNote');
+            const totalMerchants = (view?.trade?.allMerchants || []).length;
+            note = L('layer.tradeGuardNote') + (totalMerchants ? ' ' + L('layer.tradeActiveCount', { n: totalMerchants }) : '');
         } else {
             title = L('layer.hreTitle') + ' · ' + (this._layerMap?.year || 1444);
             entries.push({ label: L('layer.hreInside'), color: P.empireColors.inside },
@@ -710,6 +722,27 @@ const EUHud = {
         const el = this._els.hover;
         if (!province || !position || this._lobbyVisible || this._els.dialog.open) { el.hidden = true; return; }
         const P = EUPresentation, L = key => t(key);
+        if (province.kind === 'tradeNode') {
+            const kindText = L(province.maritime ? 'trade.maritime' : 'trade.inland');
+            const parts = [`<small>${P.esc(kindText)}${province.expanded ? ' · ' + P.esc(L('trade.expanded')) : ''}</small><b>${P.esc(province.name)}</b>`];
+            if (province.merchants && province.merchants.length) {
+                const who = province.merchants.map(m => `${P.realm(m.realm)} (${L(m.used ? 'trade.used' : 'trade.ready')})`).join(', ');
+                parts.push(`<span>${P.esc(L('trade.merchants'))}: ${P.esc(who)}</span>`);
+            } else {
+                parts.push(`<span>${P.esc(L('trade.noMerchants'))}</span>`);
+            }
+            if (province.zones && province.zones.length) {
+                const zText = province.zones.map(z => z.slots ? `${z.label} (${z.ships}/${z.slots})` : z.label).join(' · ');
+                parts.push(`<span>${P.esc(L('trade.zones'))}: ${P.esc(zText)}</span>`);
+            }
+            if (province.pirates > 0) parts.push(`<span>${P.esc(L('trade.pirates'))}: ${province.pirates}</span>`);
+            el.innerHTML = parts.join('');
+            el.hidden = false;
+            const x = Math.min(window.innerWidth - 270, Math.max(8, position.x + 18));
+            const y = Math.min(window.innerHeight - 160, Math.max(80, position.y + 18));
+            el.style.transform = `translate(${x}px,${y}px)`;
+            return;
+        }
         el.innerHTML = province.kind === 'area'
             ? `<small>${P.esc(L('hover.area'))}</small><b>${P.esc(province.name)}</b><span>${P.esc(this._countLabel(province.cities.length, 'hover.areaCities', 'hover.areaCitiesOne'))}${province.offLimits ? ' · ' + P.esc(L('hover.offLimits')) : ''}${province.offLimits ? '' : ' · ' + P.esc(L('hover.enter'))}</span>`
             : `<small>${P.esc(L('hover.city'))}${province.capital ? P.esc(L('hover.capital')) : ''}</small><b>${P.esc(P.city(province.name))}</b><span>${P.esc(P.realm(row ? P.owner(row) : province.owner))} · ${P.esc(province.area)}</span>`;

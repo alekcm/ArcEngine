@@ -92,7 +92,7 @@ const CAMERA_ORBIT = 1;                 // camera rotation by the player (RMB: l
 const CAMERA_ORBIT_DEG_PER_PX = 0.3;    // degrees of rotation per screen px of drag
 const CAMERA_ORBIT_PITCH_MIN_DEG = 35;  // with limits: won't go lower toward the ground (the limit also rises on its own — ground edge stays out of the frame)
 const CAMERA_ORBIT_PITCH_MAX_DEG = 88;  // with limits: higher — almost straight from above
-const CAMERA_WORLD_RADIUS = 7000;       // px: the full-world framing (all land at once, colonies included)
+const CAMERA_WORLD_RADIUS = 24000;      // px: the full-world framing (entire globe, Antarctica and all distant lands at once)
 const CAMERA_SCHEMATIC_RADIUS = 6000;   // px: above this radius individual cities drop out; Areas and armies stay
 
 // --- RENDER (World3D.js): light, shadows, sky, materials, toon and ink edges. Read by
@@ -145,10 +145,10 @@ const WORLD3D_TOON_OUTLINE_ACTOR_WIDTH = 1;   // screen px: main objects outline
 const WORLD3D_TOON_OUTLINE_PROP_WIDTH = 1;  // screen px: environment outline (there is a lot of it in the frame — thinner)
 
 // --- ATLAS (EUWorld3D.js): colonial rendering, sea boundaries, trade layer. ---
-const ATLAS_COLONIAL_X = -2400;        // px: Areas left of this are overseas — roads between their centres, never enclosed subdivisions
-const ATLAS_ROAD_WIDTH = 1.15;         // px: thickness of the road-like connectors between Areas
+const ATLAS_COLONIAL_X = -2400;        // px: legacy fallback threshold; the unified atlas marks overseas Areas by board !== 'europe'
+const ATLAS_ROAD_WIDTH = 3.6;          // px: thickness of the road-like connectors between distant Areas
 const ATLAS_ISLAND_RADIUS = 26;        // px: the lagoon ring drawn around an island city (Venice)
-const ATLAS_SEA_BOUNDARY_WIDTH = .55;  // px: width of the dashed line between two adjacent Sea Zones
-const ATLAS_TRADE_MARKER = 13;         // px: radius of a Trade Node marker
-const ATLAS_TRADE_GUARD = 15;          // px: radius of the ring drawn where a Sea Zone can be guarded
+const ATLAS_SEA_BOUNDARY_WIDTH = .72;  // alpha of the engraved dividing lines between adjacent Sea Zones
+const ATLAS_TRADE_MARKER = 46;         // px: base radius of a circular Trade Node medallion
+const ATLAS_TRADE_GUARD = 22;          // px: half-size of a Trade Protection light-ship slot marker
 const ATLAS_SCHEMATIC_Y = 34.5;        // px: height of the world-view label plate

@@ -1,47 +1,69 @@
-// EUMap.js — immutable display geography. City anchors and coastline tiles are
-// authored in EUAtlasData.js, never force-scattered over an unrelated scan.
+// EUMap.js — immutable display geography. City anchors, sea dividing lines,
+// trade nodes and coastline tiles live in EUAtlasData.js on one unified Miller
+// cylindrical world projection (no separate inset boxes).
 // All movement adjacency still comes from EUGeography, not the atlas polygons.
 /** @satisfies {Record<string, any>} */
 const EUMap = {
-    WORLD_X: 3400,
-    WORLD_Z: 2052,
+    WORLD_X: 12600,
+    WORLD_Z: 8100,
     // Longitude / latitude. North is +Z, matching the north-up camera.
     SEA_COORDS: {
-        'northeastern atlantic': [-9, 57], 'north sea': [4, 57], 'doggerbank': [2, 55],
-        'norwegian sea': [2, 66], 'skagerrak': [9.5, 58.1], 'baltic sea': [20, 57],
-        'gulf of bothnia': [20.5, 63.2], 'english channel': [-1.6, 50], 'bay of biscay': [-5, 45],
-        'eastern atlantic': [-11, 42], 'central atlantic': [-11, 37],
-        'western mediterranean': [4, 38], 'gulf of lion': [5, 42], 'central mediterranean': [16, 36],
-        'adriatic sea': [16, 43], 'eastern mediterranean': [29, 34], 'aegean sea': [25, 38],
-        'black sea': [33.5, 43],
+        'northeastern atlantic': [-11.5, 56.5], 'north sea': [4, 57], 'doggerbank': [-0.2, 55.2],
+        'norwegian sea': [1.5, 64.5], 'skagerrak': [10.6, 57.6], 'baltic sea': [19.4, 56.8],
+        'gulf of bothnia': [19.8, 62.6], 'english channel': [-2.2, 49.9], 'bay of biscay': [-5.5, 45.2],
+        'eastern atlantic': [-17.0, 47.0], 'central atlantic': [-16.0, 37.5],
+        'western mediterranean': [3.0, 38.0], 'gulf of lion': [5.2, 42.1], 'central mediterranean': [15.8, 35.6],
+        'adriatic sea': [15.8, 42.9], 'eastern mediterranean': [27.5, 32.8], 'aegean sea': [25.3, 38.6],
+        'black sea': [34.5, 43.1],
     },
+    // Distant sea zones share the exact same unified world projection; the first
+    // tuple element keeps the board region tag for callers that inspect it.
     DISTANT_SEAS: {
-        'northwestern atlantic': ['america', -55, 28], 'caribbean sea': ['america', -74, 19],
-        'eastern pacific': ['america', -98, 0], 'southeastern pacific': ['america', -85, -25],
-        'southwestern atlantic': ['america', -48, -25], 'southeastern atlantic': ['africa', 3, -20],
-        'east african coast': ['africa', 47, -9], 'indian ocean': ['india', 70, 10],
-        'sea of japan': ['asia', 135, 42], 'east indies': ['asia', 124, 0],
-        'great australian bight': ['asia', 138, -10], 'sea of okhotsk': ['asia', 143, 46],
+        'northwestern atlantic': ['america', -56, 40], 'caribbean sea': ['america', -70, 20],
+        'eastern pacific': ['america', -112, 16], 'southeastern pacific': ['america', -92, -26],
+        'southwestern atlantic': ['america', -34, -28], 'southeastern atlantic': ['africa', -2, -16],
+        'east african coast': ['africa', 46, -12], 'indian ocean': ['india', 72, 6],
+        'sea of japan': ['asia', 135, 39], 'east indies': ['asia', 115, -10],
+        'great australian bight': ['asia', 132, -37], 'sea of okhotsk': ['steppe', 148, 54],
     },
     _colorFor(id) {
         return { hex: typeof EUPresentation !== 'undefined' ? EUPresentation.color(id) : '#9ca18b' };
     },
+    _millerY(lat) {
+        return 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * lat * Math.PI / 180));
+    },
     project(lon, lat) {
-        const [west, east, south, north] = EU_ATLAS.projection.bounds;
-        const [left, bottom, right, top] = EU_ATLAS.projection.frame;
-        return { x: left + (lon - west) / (east - west) * (right - left),
-            z: bottom + (lat - south) / (north - south) * (top - bottom) };
+        const proj = EU_ATLAS.projection;
+        const [west, east, south, north] = proj.bounds;
+        const [left, bottom, right, top] = proj.frame;
+        const x = left + (lon - west) / (east - west) * (right - left);
+        if (proj.id === 'miller') {
+            const clamped = Math.max(south, Math.min(north, lat));
+            const ms = this._millerY(south), mn = this._millerY(north);
+            return { x, z: bottom + (this._millerY(clamped) - ms) / (mn - ms) * (top - bottom) };
+        }
+        return { x, z: bottom + (lat - south) / (north - south) * (top - bottom) };
     },
     build(stateOrYear) {
         if (typeof EU_ATLAS === 'undefined') throw new Error('EUAtlasData.js must load before EUMap.js');
         const year = EUGeography.year(stateOrYear), snap = EUGeography.snapshot(year);
-        const atlas = year === 1444 ? EU_ATLAS : EU_ATLAS.sides[String(year)];
+        const side = year === 1444 ? EU_ATLAS : EU_ATLAS.sides[String(year)];
+        // Alternate board sides (1618) share the immutable physical globe layers.
+        const atlas = year === 1444 ? EU_ATLAS : {
+            ...side,
+            land: side.land || EU_ATLAS.land,
+            coast: side.coast || EU_ATLAS.coast,
+            europeFrame: side.europeFrame || EU_ATLAS.europeFrame,
+            seaBorders: side.seaBorders || EU_ATLAS.seaBorders,
+            seaLinks: side.seaLinks || EU_ATLAS.seaLinks,
+            islandBorders: side.islandBorders || EU_ATLAS.islandBorders,
+            tradeNodes: side.tradeNodes || EU_ATLAS.tradeNodes,
+            seaSlots: side.seaSlots || EU_ATLAS.seaSlots,
+        };
         const areas = snap.areas || [];
         const provs = snap.provinces || {};
         const edges = (EUGeography.book().edges || []).filter(e => e && e.from && e.to);
         const realms = {};
-        // The public setup ledger includes NPR realms too. Player setup cards
-        // alone omit most of Europe and create false ownership-change markers.
         const ownerOf = { ...(EU_DATA['holdings' + year] && EU_DATA['holdings' + year].provinces || {}) };
         for (const r of EU_DATA.realms.realms || []) {
             realms[r.id] = {
@@ -56,6 +78,7 @@ const EUMap = {
         const provinceList = [], provinceByName = {}, areaByName = {}, areaPositionByName = {}, regionAnchors = {};
         for (const a of areas) {
             areaByName[a.name] = { name: a.name, provinces: a.provinces.slice(), region: a.region,
+                distant: !!a.distant, territory: a.territory || null, gold: !!a.gold,
                 religion: a.religion || null, hre: a.hre || 'outside', elector: !!a.elector };
             const list = [];
             for (const name of a.provinces || []) {
@@ -71,7 +94,6 @@ const EUMap = {
                 provinceList.push(rec); provinceByName[name] = rec; list.push(rec);
             }
             if (list.length) {
-                // Put an army on a real city anchor, never an average in the sea.
                 const p = list.find(item => item.capital) || list.find(item => item.size) || list[0];
                 areaPositionByName[a.name] = { x: p.x, z: p.z };
             }
@@ -97,10 +119,7 @@ const EUMap = {
             if (this.SEA_COORDS[key]) return this.project(...this.SEA_COORDS[key]);
             const other = this.DISTANT_SEAS[key];
             if (!other) return null;
-            const inset = EU_ATLAS.insets.find(item => item.id === other[0]);
-            if (!inset) return null;
-            const [w, e, s, n] = inset.bounds, [l, b, r, t] = inset.frame;
-            return { x: l + (Number(other[1]) - w) / (e - w) * (r - l), z: b + (Number(other[2]) - s) / (n - s) * (t - b) };
+            return this.project(Number(other[1]), Number(other[2]));
         };
         return { year, atlas, provinces: provinceList, provinceByName, areaByName, areaPositionByName, neighborsOf, seaPositionOf,
             realms, ownerOf, tokens: [], regionAnchors, bounds: { x: this.WORLD_X, z: this.WORLD_Z } };
