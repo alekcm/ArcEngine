@@ -551,7 +551,152 @@
       "character": "",
       "ruler": null,
       "source": "cards/dd-events-age-1-general.md",
-      "program": null
+      "program": {
+        "version": 2,
+        "script": [
+          {
+            "op": "choice",
+            "main": true,
+            "choices": [
+              {
+                "id": "A",
+                "steps": [
+                  {
+                    "op": "pay",
+                    "values": {
+                      "ducats": 3
+                    }
+                  },
+                  {
+                    "op": "develop",
+                    "selector": {
+                      "kind": "towns",
+                      "owner": "self",
+                      "small": true,
+                      "capital": true
+                    },
+                    "count": 1
+                  },
+                  {
+                    "op": "gain",
+                    "values": {
+                      "adm": 2
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "B",
+                "steps": [
+                  {
+                    "op": "pay",
+                    "values": {
+                      "mil": 2
+                    }
+                  },
+                  {
+                    "op": "unrest",
+                    "count": 1,
+                    "selector": {
+                      "kind": "towns",
+                      "owner": "self"
+                    }
+                  },
+                  {
+                    "op": "research",
+                    "idea": "Serfdom",
+                    "values": {}
+                  },
+                  {
+                    "op": "each",
+                    "who": "opponents",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "adm": 2
+                                }
+                              },
+                              {
+                                "op": "choice",
+                                "main": true,
+                                "choices": [
+                                  {
+                                    "id": "A",
+                                    "steps": [
+                                      {
+                                        "op": "pay",
+                                        "values": {
+                                          "ducats": 3
+                                        }
+                                      },
+                                      {
+                                        "op": "develop",
+                                        "selector": {
+                                          "kind": "towns",
+                                          "owner": "self",
+                                          "small": true,
+                                          "capital": true
+                                        },
+                                        "count": 1
+                                      },
+                                      {
+                                        "op": "gain",
+                                        "values": {
+                                          "adm": 2
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "B",
+                                    "steps": [
+                                      {
+                                        "op": "pay",
+                                        "values": {
+                                          "mil": 2
+                                        }
+                                      },
+                                      {
+                                        "op": "unrest",
+                                        "count": 1,
+                                        "selector": {
+                                          "kind": "towns",
+                                          "owner": "self"
+                                        }
+                                      },
+                                      {
+                                        "op": "research",
+                                        "idea": "Serfdom",
+                                        "values": {}
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "12A-3",
@@ -647,17 +792,122 @@
       ],
       "misprint": false,
       "text": "",
-      "secondary": "",
+      "secondary": "P в лавровом венке; красный круг с чёрными следами; Unrest/Rebellion; Character Mortality — треугольник.",
       "effects": {
-        "keys": [],
-        "mortality": "",
+        "keys": [
+          "unrest"
+        ],
+        "order": [
+          "unrest",
+          "mortality"
+        ],
+        "mortality": "треугольник",
         "colours": []
       },
       "bottom": "P в лавровом венке; красный круг с чёрными следами; Unrest/Rebellion; Character Mortality — треугольник.",
       "character": "",
       "ruler": null,
       "source": "cards/dd-events-age-1-general.md",
-      "program": null
+      "program": {
+        "version": 2,
+        "script": [
+          {
+            "op": "choice",
+            "main": true,
+            "choices": [
+              {
+                "id": "A",
+                "steps": [
+                  {
+                    "op": "influence",
+                    "amount": 2,
+                    "selector": {
+                      "kind": "areas",
+                      "owner": "hungary"
+                    }
+                  },
+                  {
+                    "op": "relation",
+                    "type": "marriage",
+                    "selector": {
+                      "kind": "realms",
+                      "ids": [
+                        "hungary"
+                      ]
+                    },
+                    "count": 1
+                  },
+                  {
+                    "op": "relation",
+                    "type": "alliance",
+                    "selector": {
+                      "kind": "realms",
+                      "ids": [
+                        "hungary"
+                      ]
+                    },
+                    "count": 1
+                  }
+                ]
+              },
+              {
+                "id": "B",
+                "steps": [
+                  {
+                    "op": "action",
+                    "action": "war",
+                    "target": "hungary"
+                  },
+                  {
+                    "op": "each",
+                    "who": "all",
+                    "steps": [
+                      {
+                        "op": "if",
+                        "condition": {
+                          "any": [
+                            {
+                              "near": "hungary"
+                            },
+                            {
+                              "married": "hungary"
+                            }
+                          ]
+                        },
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "owner": "hungary"
+                            },
+                            "count": 1
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "succession",
+                    "selector": {
+                      "kind": "realms",
+                      "ids": [
+                        "hungary"
+                      ]
+                    }
+                  },
+                  {
+                    "op": "gain",
+                    "values": {
+                      "mil": 1
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "163B",
@@ -3832,7 +4082,14 @@
       "character": "",
       "ruler": null,
       "source": "cards/dd-events-age-3-a-events.md",
-      "program": null
+      "program": {
+        "version": 2,
+        "script": [
+          {
+            "op": "patriotismDnpr"
+          }
+        ]
+      }
     },
     {
       "id": "32A-3",

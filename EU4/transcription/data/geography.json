@@ -27377,12 +27377,18 @@
     "lisbon": "Lisboa",
     "messina": "Mesina",
     "cusco": "Cuzco",
-    "smeredevo": "Smederevo"
+    "smeredevo": "Smederevo",
+    "cordoba": "Córdoba",
+    "franche comte": "Franche-Comté",
+    "valencia": "València",
+    "poznan": "Poznań",
+    "luxemburg": "Luxembourg"
   },
   "areaAliases": {
     "lombardi": "LOMBARDY",
     "yarkand": "CHAGATAI",
     "c russia": "CENTRAL RUSSIA",
-    "moscov ryazan": "MOSCOW & RYAZAN"
+    "moscov ryazan": "MOSCOW & RYAZAN",
+    "pussia": "PRUSSIA"
   }
 }

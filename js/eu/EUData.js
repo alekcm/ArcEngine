@@ -240,7 +240,7 @@ const EU_DATA = {
             "cores": [],
             "provinces": [
               {
-                "name": "Vàlencia",
+                "name": "València",
                 "large": true
               },
               {
@@ -332,9 +332,16 @@ const EU_DATA = {
             ],
             "colonists": 0,
             "ruler": {
-              "interregnum": true,
-              "name": null,
-              "abilities": null
+              "name": "Louis",
+              "interregnum": false,
+              "abilities": {
+                "adm": 1,
+                "dip": 2,
+                "mil": 3
+              },
+              "mortality": "крест",
+              "battleDice": "3 cavalry",
+              "card": "MIL-06-1"
             },
             "religion": "Catholic",
             "areas": [],
@@ -358,7 +365,7 @@ const EU_DATA = {
                 "large": false
               },
               {
-                "name": "Franche-Comte",
+                "name": "Franche-Comté",
                 "large": false
               },
               {
@@ -375,15 +382,18 @@ const EU_DATA = {
               },
               {
                 "name": "Brugge",
-                "large": false
+                "large": false,
+                "unrest": true
               },
               {
                 "name": "Gent",
-                "large": false
+                "large": false,
+                "unrest": true
               },
               {
                 "name": "Antwerpen",
-                "large": false
+                "large": false,
+                "unrest": true
               }
             ],
             "distantProvinces": [],
@@ -1532,7 +1542,7 @@ const EU_DATA = {
                 "large": true
               },
               {
-                "name": "Franche-Comte",
+                "name": "Franche-Comté",
                 "large": false
               },
               {
@@ -1628,9 +1638,16 @@ const EU_DATA = {
             ],
             "colonists": 0,
             "ruler": {
-              "interregnum": true,
-              "name": null,
-              "abilities": null
+              "name": "Francisco",
+              "interregnum": false,
+              "abilities": {
+                "adm": 3,
+                "dip": 1,
+                "mil": 2
+              },
+              "mortality": "круг",
+              "battleDice": "2 cavalry",
+              "card": "ADM-01-1"
             },
             "religion": "Catholic",
             "areas": [],
@@ -3657,9 +3674,16 @@ const EU_DATA = {
             ],
             "colonists": 1,
             "ruler": {
-              "interregnum": true,
-              "name": null,
-              "abilities": null
+              "name": "John",
+              "interregnum": false,
+              "abilities": {
+                "adm": 2,
+                "dip": 1,
+                "mil": 3
+              },
+              "mortality": "круг",
+              "battleDice": "3 infantry",
+              "card": "MIL-01-1"
             },
             "religion": "Inti",
             "areas": [],
@@ -6155,7 +6179,7 @@ const EU_DATA = {
                 "unrest": false
               },
               {
-                "name": "Poznan",
+                "name": "Poznań",
                 "large": false,
                 "unrest": false
               },
@@ -6202,8 +6226,7 @@ const EU_DATA = {
               "LITHUANIA",
               "WHITE RUTHENIA",
               "WESTERN UKRAINE",
-              "EASTERN UKRAINE",
-              "KAZAN"
+              "EASTERN UKRAINE"
             ],
             "provinceChoice": false,
             "vassals": [],
@@ -58121,13 +58144,19 @@ const EU_DATA = {
         "lisbon": "Lisboa",
         "messina": "Mesina",
         "cusco": "Cuzco",
-        "smeredevo": "Smederevo"
+        "smeredevo": "Smederevo",
+        "cordoba": "Córdoba",
+        "franche comte": "Franche-Comté",
+        "valencia": "València",
+        "poznan": "Poznań",
+        "luxemburg": "Luxembourg"
       },
       "areaAliases": {
         "lombardi": "LOMBARDY",
         "yarkand": "CHAGATAI",
         "c russia": "CENTRAL RUSSIA",
-        "moscov ryazan": "MOSCOW & RYAZAN"
+        "moscov ryazan": "MOSCOW & RYAZAN",
+        "pussia": "PRUSSIA"
       }
     },
     events: {
@@ -58683,7 +58712,152 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "pay",
+                        "values": {
+                          "ducats": 3
+                        }
+                      },
+                      {
+                        "op": "develop",
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self",
+                          "small": true,
+                          "capital": true
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 2
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "pay",
+                        "values": {
+                          "mil": 2
+                        }
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self"
+                        }
+                      },
+                      {
+                        "op": "research",
+                        "idea": "Serfdom",
+                        "values": {}
+                      },
+                      {
+                        "op": "each",
+                        "who": "opponents",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "choice",
+                                    "main": true,
+                                    "choices": [
+                                      {
+                                        "id": "A",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "ducats": 3
+                                            }
+                                          },
+                                          {
+                                            "op": "develop",
+                                            "selector": {
+                                              "kind": "towns",
+                                              "owner": "self",
+                                              "small": true,
+                                              "capital": true
+                                            },
+                                            "count": 1
+                                          },
+                                          {
+                                            "op": "gain",
+                                            "values": {
+                                              "adm": 2
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "B",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "mil": 2
+                                            }
+                                          },
+                                          {
+                                            "op": "unrest",
+                                            "count": 1,
+                                            "selector": {
+                                              "kind": "towns",
+                                              "owner": "self"
+                                            }
+                                          },
+                                          {
+                                            "op": "research",
+                                            "idea": "Serfdom",
+                                            "values": {}
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "12A-3",
@@ -58779,17 +58953,122 @@ const EU_DATA = {
           ],
           "misprint": false,
           "text": "",
-          "secondary": "",
+          "secondary": "P в лавровом венке; красный круг с чёрными следами; Unrest/Rebellion; Character Mortality — треугольник.",
           "effects": {
-            "keys": [],
-            "mortality": "",
+            "keys": [
+              "unrest"
+            ],
+            "order": [
+              "unrest",
+              "mortality"
+            ],
+            "mortality": "треугольник",
             "colours": []
           },
           "bottom": "P в лавровом венке; красный круг с чёрными следами; Unrest/Rebellion; Character Mortality — треугольник.",
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "influence",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "hungary"
+                        }
+                      },
+                      {
+                        "op": "relation",
+                        "type": "marriage",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "hungary"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "hungary"
+                          ]
+                        },
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "action",
+                        "action": "war",
+                        "target": "hungary"
+                      },
+                      {
+                        "op": "each",
+                        "who": "all",
+                        "steps": [
+                          {
+                            "op": "if",
+                            "condition": {
+                              "any": [
+                                {
+                                  "near": "hungary"
+                                },
+                                {
+                                  "married": "hungary"
+                                }
+                              ]
+                            },
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "owner": "hungary"
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "succession",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "hungary"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "163B",
@@ -61964,7 +62243,14 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-3-a-events.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "patriotismDnpr"
+              }
+            ]
+          }
         },
         {
           "id": "32A-3",
@@ -92895,16 +93181,11 @@ const EU_DATA = {
               "realm": "venice",
               "printed": "Venice",
               "slot": 3
-            },
-            {
-              "realm": "austria",
-              "printed": "Austria",
-              "slot": 4
             }
           ],
           "roma": "papal-states",
           "romaPrinted": "Papal States",
-          "inPlay": 5
+          "inPlay": 4
         },
         {
           "id": "S3-03",
@@ -93005,16 +93286,11 @@ const EU_DATA = {
               "realm": "sweden",
               "printed": "Sweden",
               "slot": 2
-            },
-            {
-              "realm": "sweden",
-              "printed": "Sweden",
-              "slot": 3
             }
           ],
           "roma": "",
           "romaPrinted": "",
-          "inPlay": 3
+          "inPlay": 2
         },
         {
           "id": "S3-07",
@@ -94537,7 +94813,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Kärnten",
+                  "name": "Karnten",
                   "large": false
                 },
                 {
@@ -94611,7 +94887,7 @@ const EU_DATA = {
                   "what": "Army 1: 2 Infantry"
                 },
                 {
-                  "where": "ADRIATIC SEA:",
+                  "where": "ADRIATIC SEA",
                   "what": "L. Ship"
                 }
               ],
@@ -95355,7 +95631,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Kärnten",
+                  "name": "Karnten",
                   "large": false
                 },
                 {
@@ -96314,7 +96590,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Nantes",
+                  "name": "Nante",
                   "large": false
                 }
               ],
@@ -96866,7 +97142,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Kärnten",
+                  "name": "Karnten",
                   "large": false
                 },
                 {
@@ -97109,7 +97385,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Nantes",
+                  "name": "Nante",
                   "large": false
                 }
               ],
@@ -98085,7 +98361,7 @@ const EU_DATA = {
                   "what": "L. Ship"
                 },
                 {
-                  "where": "EAST INDIES:",
+                  "where": "EAST INDIES",
                   "what": "L. Ship"
                 }
               ],
@@ -98768,7 +99044,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Kärnten",
+                  "name": "Karnten",
                   "large": false
                 },
                 {
@@ -100895,15 +101171,15 @@ const EU_DATA = {
               ],
               "military": [
                 {
-                  "where": "Brandenburg:",
+                  "where": "Brandenburg",
                   "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
                 },
                 {
-                  "where": "Baltic Sea:",
+                  "where": "Baltic Sea",
                   "what": "L. Ship"
                 },
                 {
-                  "where": "Skagerrak:",
+                  "where": "Skagerrak",
                   "what": "L. Ship"
                 }
               ],
@@ -100955,7 +101231,8 @@ const EU_DATA = {
                 },
                 {
                   "name": "Polockas",
-                  "large": false
+                  "large": false,
+                  "unrest": true
                 },
                 {
                   "name": "Smolenskas",
@@ -100987,11 +101264,13 @@ const EU_DATA = {
               "vassals": [
                 {
                   "name": "Edisanas",
-                  "large": false
+                  "large": false,
+                  "unrest": true
                 },
                 {
                   "name": "Majar",
-                  "large": false
+                  "large": false,
+                  "unrest": true
                 }
               ],
               "influence": [
@@ -101020,11 +101299,11 @@ const EU_DATA = {
               ],
               "military": [
                 {
-                  "where": "Moscov & Ryazan:",
+                  "where": "Moscov & Ryazan",
                   "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
                 },
                 {
-                  "where": "Gulf of Bothnia:",
+                  "where": "Gulf of Bothnia",
                   "what": "L. Ship"
                 }
               ],
@@ -101133,19 +101412,19 @@ const EU_DATA = {
               ],
               "military": [
                 {
-                  "where": "Seine:",
+                  "where": "Seine",
                   "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
                 },
                 {
-                  "where": "Gulf of Lion:",
+                  "where": "Gulf of Lion",
                   "what": "L. Ship"
                 },
                 {
-                  "where": "C. Mediterranean:",
+                  "where": "C. Mediterranean",
                   "what": "L. Ship"
                 },
                 {
-                  "where": "Bay of Biscay:",
+                  "where": "Bay of Biscay",
                   "what": "L. Ship, Fleet: 1 H. Ship"
                 }
               ],
@@ -101497,7 +101776,8 @@ const EU_DATA = {
                 },
                 {
                   "name": "Lwów",
-                  "large": false
+                  "large": false,
+                  "unrest": true
                 }
               ],
               "distantProvinces": [],
@@ -101942,7 +102222,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Nantes",
+                  "name": "Nante",
                   "large": false
                 },
                 {
@@ -103164,7 +103444,7 @@ const EU_DATA = {
               "provinceChoice": false,
               "vassals": [
                 {
-                  "name": "Athína",
+                  "name": "Athina",
                   "large": false
                 }
               ],
@@ -104156,7 +104436,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Kärnten",
+                  "name": "Karnten",
                   "large": false
                 },
                 {
@@ -104483,10 +104763,46 @@ const EU_DATA = {
           ],
           "unresolved": [],
           "edition": "1444",
-          "tradeDeck": null,
+          "tradeDeck": {
+            "dagger": true,
+            "star": false
+          },
           "offLimitsAreas": [],
           "offLimitsSeas": [],
-          "rules": {},
+          "rules": {
+            "allowDdEvents": true,
+            "specialRulers": {
+              "netherlands": "Estates-General",
+              "sweden": "Privy Council"
+            },
+            "dnprNeverAlly": true,
+            "dnprDistantRolls": {
+              "castile": [
+                "ANTILLES",
+                "NEW GRANADA",
+                "LA PLATA",
+                "CALIFORNIA",
+                "FLORIDA",
+                "PHILIPPINES"
+              ],
+              "france": [
+                "CANADA",
+                "MISSISSIPPI",
+                "FLORIDA",
+                "GUYANA",
+                "GOLD COAST",
+                "MADAGASCAR"
+              ],
+              "england": [
+                "NEW ENGLAND",
+                "VIRGINIA",
+                "HUDSON BAY",
+                "CAPE OF GOOD HOPE",
+                "COROMANDEL",
+                "EASTERN AUSTRALIA"
+              ]
+            }
+          },
           "opening": {
             "emperor": {
               "realm": "austria",
@@ -104501,7 +104817,20 @@ const EU_DATA = {
           "tierMissions": [],
           "rounds": 16,
           "requiredBots": [],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "england",
+              "colour": "pink"
+            },
+            {
+              "realm": "france",
+              "colour": "blue"
+            },
+            {
+              "realm": "castile",
+              "colour": "orange"
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
@@ -105268,7 +105597,7 @@ const EU_DATA = {
                 "41A-2",
                 "42A-2",
                 "43A-2",
-                "44-2",
+                "44A-2",
                 "457B",
                 "458B",
                 "409-2",
@@ -105301,9 +105630,343 @@ const EU_DATA = {
           "unresolved": [],
           "edition": "1444",
           "tradeDeck": null,
-          "offLimitsAreas": [],
-          "offLimitsSeas": [],
-          "rules": {},
+          "offLimitsAreas": [
+            "FINLAND",
+            "OSTROBOTHNIA",
+            "ESTONIA & LIVONIA",
+            "LITHUANIA",
+            "MAZOVIA & MALOPOLSKA",
+            "AEGEAN ARCHIPELAGO",
+            "GREECE",
+            "MACEDONIA & THRACE",
+            "MOLDAVIA",
+            "SERBIA & ALBANIA",
+            "TRANSYLVANIA",
+            "WALLACHIA & BULGARIA",
+            "CYRENAICA",
+            "AQUITAINE",
+            "BRITTANY & NORMANDY",
+            "FLANDERS & WALLONIA",
+            "LOIRE",
+            "NETHERLANDS",
+            "SEINE",
+            "BAVARIA & SWABIA",
+            "BOHEMIA",
+            "BRANDENBURG",
+            "LOWER SAXONY",
+            "POMERANIA",
+            "RHINELAND",
+            "SAXONY",
+            "WESTPHALIA",
+            "ROYAL HUNGARY",
+            "HUNGARIAN PLAIN",
+            "EAST ANGLIA",
+            "IRELAND",
+            "NORTHUMBRIA",
+            "SCOTLAND",
+            "WALES & WESSEX",
+            "GÖTALAND & SKÅNE",
+            "JUTLAND",
+            "NORRLAND",
+            "SJÆLLAND & FYN",
+            "SVEALAND",
+            "TRØNDELAG",
+            "VESTLANDET",
+            "ØSTLANDET",
+            "ANDALUCIA",
+            "ARAGON",
+            "CASTILE",
+            "LEON",
+            "MACARONESIA",
+            "PORTUGAL",
+            "PRUSSIA",
+            "WIELKOPOLSKA",
+            "ASTRAKHAN",
+            "CENTRAL RUSSIA",
+            "CRIMEA",
+            "EASTERN UKRAINE",
+            "KARELIA",
+            "KAZAN",
+            "MOSCOW & RYAZAN",
+            "NOVGOROD",
+            "PERM",
+            "POMORYE",
+            "RED RUTHENIA",
+            "SARATOV",
+            "VOLOGDA",
+            "WESTERN UKRAINE",
+            "WHITE RUTHENIA",
+            "CAUCASUS",
+            "CIRCASSIA",
+            "TRANSCAUCASIA",
+            "KURDISTAN",
+            "AYDIN",
+            "CYPRUS",
+            "EGYPT",
+            "IRAQ",
+            "KARAMAN",
+            "NORTHERN ANATOLIA",
+            "PALESTINE",
+            "RUM",
+            "SYRIA",
+            "ALGIERS",
+            "NORTH SAHARA",
+            "NORTHERN MOROCCO",
+            "SOUTHERN MOROCCO",
+            "TRIPOLITANIA",
+            "TUNISIA",
+            "AMAZONAS",
+            "ANTILLES",
+            "BAHIA",
+            "CALIFORNIA",
+            "CANADA",
+            "CENTRAL AMERICA",
+            "CHARCAS",
+            "CHILE",
+            "CUZCO",
+            "FLORIDA",
+            "GREAT LAKES",
+            "GREAT PLAINS",
+            "GUYANA",
+            "HUDSON BAY",
+            "LA PLATA",
+            "MEXICO",
+            "MINAS GERAIS",
+            "MISSISSIPPI",
+            "NEW ENGLAND",
+            "NEW GRANADA",
+            "PERNAMBUCO",
+            "QUITO",
+            "RIO DE JANEIRO",
+            "VIRGINIA",
+            "ADAL",
+            "AJUURAAN",
+            "ANGOLA",
+            "BENIN",
+            "CAPE OF GOOD HOPE",
+            "CENTRAL AFRICA",
+            "ETHIOPIA",
+            "GOLD COAST",
+            "KATSINA",
+            "KILWA",
+            "KONGO",
+            "MADAGASCAR",
+            "MALI",
+            "MUTAPA",
+            "NATAL",
+            "SONGHAI",
+            "TIMBUKTU",
+            "UPPER EGYPT",
+            "BALKH",
+            "BALUCHISTAN",
+            "BASRA",
+            "BENGAL",
+            "COROMANDEL",
+            "DECCAN",
+            "DELHI",
+            "DOAB",
+            "FARS",
+            "GOA",
+            "GUJARAT",
+            "HEJAZ",
+            "HERAT",
+            "HORMUZ",
+            "ISFAHAN",
+            "KHIVA",
+            "NAJD",
+            "SAMARKAND",
+            "YEMEN",
+            "ACEH",
+            "BEIJING",
+            "BRUNEI",
+            "BURMA",
+            "CANTON",
+            "CHENGDU",
+            "EASTERN AUSTRALIA",
+            "HANGZHOU",
+            "HONSHU",
+            "JAVA",
+            "KOREA",
+            "KYUSHU",
+            "MALACCA",
+            "MOLUCCAS",
+            "PAPUA",
+            "PHILIPPINES",
+            "SIAM",
+            "SOUTH SUMATRA",
+            "SOUTHERN AUSTRALIA",
+            "TIMOR",
+            "VOGELKOP",
+            "WESTERN AUSTRALIA",
+            "XI'AN",
+            "CHAGATAI",
+            "EAST SIBERIA",
+            "FURDAN",
+            "KAZAKHSTAN",
+            "MANCHU",
+            "MONGOLIA",
+            "NOGAI",
+            "OIRAT",
+            "OKHOTSK",
+            "TYUMEN",
+            "URAL",
+            "VOLGA",
+            "WEST SIBERIA"
+          ],
+          "offLimitsSeas": [
+            "GULF OF BOTHNIA",
+            "AEGEAN SEA",
+            "BLACK SEA",
+            "EASTERN MEDITERRANEAN",
+            "CASPIAN SEA",
+            "NORTHEASTERN ATLANTIC",
+            "NORTH SEA",
+            "DOGGERBANK",
+            "NORWEGIAN SEA",
+            "SKAGERRAK",
+            "BALTIC SEA",
+            "ENGLISH CHANNEL",
+            "BAY OF BISCAY",
+            "EASTERN ATLANTIC",
+            "CENTRAL ATLANTIC",
+            "WESTERN MEDITERRANEAN"
+          ],
+          "rules": {
+            "closedRegions": [
+              "Восточная Европа и Поволжье",
+              "Кавказ",
+              "Анатолия, Левант и Египет",
+              "Северная и Центральная Азия",
+              "Британия и Ирландия",
+              "Скандинавия и Финляндия",
+              "Иберия и Атлантические острова",
+              "Северная Африка",
+              "Польша, Литва и Прибалтика"
+            ],
+            "closedAreas": [
+              "FINLAND",
+              "OSTROBOTHNIA",
+              "ESTONIA & LIVONIA",
+              "LITHUANIA",
+              "MAZOVIA & MALOPOLSKA",
+              "AEGEAN ARCHIPELAGO",
+              "GREECE",
+              "MACEDONIA & THRACE",
+              "MOLDAVIA",
+              "SERBIA & ALBANIA",
+              "TRANSYLVANIA",
+              "WALLACHIA & BULGARIA",
+              "CYRENAICA",
+              "AQUITAINE",
+              "BRITTANY & NORMANDY",
+              "FLANDERS & WALLONIA",
+              "LOIRE",
+              "NETHERLANDS",
+              "SEINE",
+              "BAVARIA & SWABIA",
+              "BOHEMIA",
+              "BRANDENBURG",
+              "LOWER SAXONY",
+              "POMERANIA",
+              "RHINELAND",
+              "SAXONY",
+              "WESTPHALIA",
+              "ROYAL HUNGARY",
+              "HUNGARIAN PLAIN"
+            ],
+            "closedSeas": [
+              "GULF OF BOTHNIA",
+              "AEGEAN SEA",
+              "BLACK SEA",
+              "EASTERN MEDITERRANEAN",
+              "CASPIAN SEA",
+              "NORTHEASTERN ATLANTIC",
+              "NORTH SEA",
+              "DOGGERBANK",
+              "NORWEGIAN SEA",
+              "SKAGERRAK",
+              "BALTIC SEA",
+              "ENGLISH CHANNEL",
+              "BAY OF BISCAY",
+              "EASTERN ATLANTIC",
+              "CENTRAL ATLANTIC",
+              "WESTERN MEDITERRANEAN"
+            ],
+            "features": {
+              "distant": false
+            },
+            "requiredBots": [
+              "france",
+              "spain"
+            ],
+            "firstRound": 4,
+            "eventDeckSingleHalf": true,
+            "tradeInclude": [
+              "T02-1",
+              "T02-2",
+              "T02-3",
+              "T02-4",
+              "T05-1",
+              "T08-2",
+              "T08-3",
+              "T10-1",
+              "T12-1",
+              "T12-2",
+              "T13-1",
+              "T15-1",
+              "T17-1",
+              "T18-1",
+              "T21-1",
+              "T25-1",
+              "T25-2",
+              "T26-2"
+            ],
+            "milestonesRemove": [
+              "High Income",
+              "Discover New Continents",
+              "Crusader King",
+              "Global Trade Network",
+              "Circumnavigation",
+              "Expand Overseas",
+              "Colonial Tension"
+            ],
+            "curiaSlots": 3,
+            "manpowerBonus": {
+              "france": 10,
+              "spain": 10
+            },
+            "botPowerIncomeBonus": {
+              "france": 1,
+              "spain": 1
+            },
+            "ripeForConquest": true,
+            "doubleTaxIncome": true,
+            "maxMerchants": 1,
+            "noStartingVassals": true,
+            "reformationCount": 1,
+            "finalBattleRound": 3,
+            "ignoreEventPowerStruggle": true,
+            "powerStruggleSchedule": [
+              {
+                "card": "The Italian Wars",
+                "upcomingRound": 2,
+                "scoreRound": 3
+              }
+            ],
+            "botAllies": {
+              "dip": 3,
+              "maxPr": 1,
+              "ctaDip": 2
+            },
+            "missionOverrides": {
+              "1D": {
+                "tradeNodes": 2
+              },
+              "3A": {
+                "taxValue": 4
+              }
+            }
+          },
           "opening": {
             "emperor": {
               "realm": "austria",
@@ -105314,14 +105977,72 @@ const EU_DATA = {
               "LOMBARDY"
             ],
             "faiths": {},
-            "ideas": [],
+            "ideas": [
+              {
+                "title": "Inquisition",
+                "owners": [],
+                "except": null
+              },
+              {
+                "title": "Church Attendance Duty",
+                "owners": [],
+                "except": null
+              },
+              {
+                "title": "Tolerance",
+                "owners": [],
+                "except": null
+              },
+              {
+                "title": "Benign Diplomas",
+                "owners": [],
+                "except": null
+              },
+              {
+                "title": "Shrewd Trade Practices",
+                "owners": [],
+                "except": null
+              },
+              {
+                "title": "Efficient Spies",
+                "owners": [],
+                "except": null
+              },
+              {
+                "title": "Tercios/Janissaries",
+                "owners": [
+                  "spain"
+                ],
+                "except": null
+              },
+              {
+                "title": "Defensive Mentality",
+                "owners": [],
+                "except": null
+              },
+              {
+                "title": "Cannons",
+                "owners": [
+                  "france"
+                ],
+                "except": null
+              }
+            ],
             "rows": 3,
             "extraNpr": []
           },
           "tierMissions": [],
           "rounds": 3,
-          "requiredBots": [],
-          "dynamicNprs": [],
+          "requiredBots": [
+            "france",
+            "spain"
+          ],
+          "dynamicNprs": [
+            {
+              "realm": "austria",
+              "colour": "pink"
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
@@ -105542,7 +106263,7 @@ const EU_DATA = {
               ],
               "military": [
                 {
-                  "where": "Central Italy:",
+                  "where": "Central Italy",
                   "what": "Army 1: 2 Mercenary Infantry"
                 },
                 {
@@ -105617,7 +106338,7 @@ const EU_DATA = {
               ],
               "military": [
                 {
-                  "where": "Venetia:",
+                  "where": "Venetia",
                   "what": "Army 1: 2 Mercenary Infantry"
                 },
                 {
@@ -105705,7 +106426,37 @@ const EU_DATA = {
           "startAge": 1,
           "startYear": 1494,
           "eventDisplay": null,
-          "eventDecks": null,
+          "eventDecks": [
+            {
+              "age": 1,
+              "first": [
+                "12A-2",
+                "14A-2",
+                "155B",
+                "159B",
+                "112-2"
+              ],
+              "second": [],
+              "optional": false
+            },
+            {
+              "age": 2,
+              "first": [
+                "21A-1",
+                "22A-1",
+                "23A-1",
+                "24A-3",
+                "255B",
+                "259B",
+                "202-1",
+                "204-1",
+                "212-1",
+                "214-1"
+              ],
+              "second": [],
+              "optional": false
+            }
+          ],
           "roundEvents": []
         },
         {
@@ -105727,32 +106478,340 @@ const EU_DATA = {
           ],
           "unresolved": [],
           "edition": "1618",
-          "tradeDeck": null,
-          "offLimitsAreas": [],
-          "offLimitsSeas": [],
-          "rules": {},
+          "tradeDeck": {
+            "dagger": true,
+            "star": false
+          },
+          "offLimitsAreas": [
+            "VESTLANDET",
+            "WESTPHALIA",
+            "RHINELAND",
+            "SWITZERLAND",
+            "LOMBARDY",
+            "CENTRAL ITALY",
+            "NAPLES",
+            "SICILY",
+            "CORSICA & SARDINIA",
+            "CYPRUS",
+            "EGYPT",
+            "PALESTINE",
+            "SYRIA",
+            "IRAQ",
+            "KURDISTAN",
+            "KARAMAN",
+            "EAST ANGLIA",
+            "IRELAND",
+            "NORTHUMBRIA",
+            "SCOTLAND",
+            "WALES & WESSEX",
+            "AQUITAINE",
+            "BRITTANY & NORMANDY",
+            "BURGUNDY",
+            "FLANDERS & WALLONIA",
+            "LANGUEDOC",
+            "LOIRE",
+            "NETHERLANDS",
+            "SEINE",
+            "ANDALUCIA",
+            "ARAGON",
+            "CASTILE",
+            "LEON",
+            "MACARONESIA",
+            "PORTUGAL",
+            "ALGIERS",
+            "CYRENAICA",
+            "NORTH SAHARA",
+            "NORTHERN MOROCCO",
+            "SOUTHERN MOROCCO",
+            "TRIPOLITANIA",
+            "TUNISIA",
+            "AMAZONAS",
+            "ANTILLES",
+            "BAHIA",
+            "CALIFORNIA",
+            "CANADA",
+            "CENTRAL AMERICA",
+            "CHARCAS",
+            "CHILE",
+            "CUZCO",
+            "FLORIDA",
+            "GREAT LAKES",
+            "GREAT PLAINS",
+            "GUYANA",
+            "HUDSON BAY",
+            "LA PLATA",
+            "MEXICO",
+            "MINAS GERAIS",
+            "MISSISSIPPI",
+            "NEW ENGLAND",
+            "NEW GRANADA",
+            "PERNAMBUCO",
+            "QUITO",
+            "RIO DE JANEIRO",
+            "VIRGINIA",
+            "ADAL",
+            "AJUURAAN",
+            "ANGOLA",
+            "BENIN",
+            "CAPE OF GOOD HOPE",
+            "CENTRAL AFRICA",
+            "ETHIOPIA",
+            "GOLD COAST",
+            "KATSINA",
+            "KILWA",
+            "KONGO",
+            "MADAGASCAR",
+            "MALI",
+            "MUTAPA",
+            "NATAL",
+            "SONGHAI",
+            "TIMBUKTU",
+            "UPPER EGYPT",
+            "BALKH",
+            "BALUCHISTAN",
+            "BASRA",
+            "BENGAL",
+            "COROMANDEL",
+            "DECCAN",
+            "DELHI",
+            "DOAB",
+            "FARS",
+            "GOA",
+            "GUJARAT",
+            "HEJAZ",
+            "HERAT",
+            "HORMUZ",
+            "ISFAHAN",
+            "KHIVA",
+            "NAJD",
+            "SAMARKAND",
+            "YEMEN",
+            "ACEH",
+            "BEIJING",
+            "BRUNEI",
+            "BURMA",
+            "CANTON",
+            "CHENGDU",
+            "EASTERN AUSTRALIA",
+            "HANGZHOU",
+            "HONSHU",
+            "JAVA",
+            "KOREA",
+            "KYUSHU",
+            "MALACCA",
+            "MOLUCCAS",
+            "PAPUA",
+            "PHILIPPINES",
+            "SIAM",
+            "SOUTH SUMATRA",
+            "SOUTHERN AUSTRALIA",
+            "TIMOR",
+            "VOGELKOP",
+            "WESTERN AUSTRALIA",
+            "XI'AN",
+            "CHAGATAI",
+            "EAST SIBERIA",
+            "FURDAN",
+            "KAZAKHSTAN",
+            "MANCHU",
+            "MONGOLIA",
+            "NOGAI",
+            "OIRAT",
+            "OKHOTSK",
+            "TYUMEN",
+            "URAL",
+            "VOLGA",
+            "WEST SIBERIA"
+          ],
+          "offLimitsSeas": [
+            "NORTHEASTERN ATLANTIC",
+            "NORTH SEA",
+            "DOGGERBANK",
+            "NORWEGIAN SEA",
+            "ENGLISH CHANNEL",
+            "BAY OF BISCAY",
+            "EASTERN ATLANTIC",
+            "CENTRAL ATLANTIC",
+            "WESTERN MEDITERRANEAN",
+            "GULF OF LION",
+            "CENTRAL MEDITERRANEAN",
+            "EASTERN MEDITERRANEAN"
+          ],
+          "rules": {
+            "closedRegions": [
+              "Британия и Ирландия",
+              "Франция и Нидерланды",
+              "Иберия и Атлантические острова",
+              "Северная Африка"
+            ],
+            "closedAreas": [
+              "VESTLANDET",
+              "WESTPHALIA",
+              "RHINELAND",
+              "SWITZERLAND",
+              "LOMBARDY",
+              "CENTRAL ITALY",
+              "NAPLES",
+              "SICILY",
+              "CORSICA & SARDINIA",
+              "CYPRUS",
+              "EGYPT",
+              "PALESTINE",
+              "SYRIA",
+              "IRAQ",
+              "KURDISTAN",
+              "KARAMAN"
+            ],
+            "closedSeas": [
+              "NORTHEASTERN ATLANTIC",
+              "NORTH SEA",
+              "DOGGERBANK",
+              "NORWEGIAN SEA",
+              "ENGLISH CHANNEL",
+              "BAY OF BISCAY",
+              "EASTERN ATLANTIC",
+              "CENTRAL ATLANTIC",
+              "WESTERN MEDITERRANEAN",
+              "GULF OF LION",
+              "CENTRAL MEDITERRANEAN",
+              "EASTERN MEDITERRANEAN"
+            ],
+            "features": {
+              "hre": false,
+              "distant": false
+            },
+            "requiredBots": [
+              "polish-lithuania"
+            ],
+            "tradeRemove": [
+              "T08-2",
+              "T22-1"
+            ],
+            "noMissions": true,
+            "noMilestones": true,
+            "manpowerBonus": {
+              "brandenburg-prussia": 2
+            },
+            "extraDucats": {
+              "brandenburg-prussia": 10
+            },
+            "extraPower": 3,
+            "powerCap": 5,
+            "botFixedPowerIncome": {
+              "polish-lithuania": 10
+            },
+            "botNoPrestige": true,
+            "sejm": true,
+            "battlegroundAreas": [
+              "PRUSSIA",
+              "WIELKOPOLSKA",
+              "MAZOVIA & MALOPOLSKA",
+              "LITHUANIA",
+              "ESTONIA & LIVONIA",
+              "RED RUTHENIA",
+              "WHITE RUTHENIA",
+              "WESTERN UKRAINE",
+              "EASTERN UKRAINE"
+            ],
+            "battlegroundScoreRounds": [
+              4,
+              8
+            ],
+            "battlegroundNonAdjPenalty": {
+              "realms": [
+                "austria",
+                "russia"
+              ],
+              "prestige": 2
+            },
+            "ignoreEventPowerStruggle": true,
+            "onlySejmAndBgPrestige": true,
+            "noFinalScoring": true,
+            "startingTruces": [
+              [
+                "russia",
+                "sweden"
+              ]
+            ]
+          },
           "opening": {
             "emperor": null,
             "notHre": [],
             "faiths": {},
-            "ideas": [],
+            "ideas": [
+              {
+                "title": "Tolerance",
+                "owners": [
+                  "polish-lithuania"
+                ],
+                "except": null
+              },
+              {
+                "title": "Deus Vult",
+                "owners": [
+                  "austria"
+                ],
+                "except": null
+              },
+              {
+                "title": "Cabinet",
+                "owners": [
+                  "austria"
+                ],
+                "except": null
+              },
+              {
+                "title": "Cannons",
+                "owners": [
+                  "all"
+                ],
+                "except": null
+              },
+              {
+                "title": "Line Infantry",
+                "owners": [
+                  "brandenburg-prussia"
+                ],
+                "except": null
+              },
+              {
+                "title": "Noble Knights",
+                "owners": [
+                  "polish-lithuania",
+                  "russia"
+                ],
+                "except": null
+              }
+            ],
             "rows": 4,
             "extraNpr": []
           },
           "tierMissions": [],
           "rounds": 8,
-          "requiredBots": [],
+          "requiredBots": [
+            "polish-lithuania"
+          ],
           "dynamicNprs": [],
           "powerStruggles": [],
           "variant": null,
           "missions": {
-            "picks": null,
+            "picks": 0,
             "noReplace": false,
             "completed": {},
             "fixed": {},
             "substitutions": [],
-            "decks": {},
-            "printed": {}
+            "decks": {
+              "austria": [],
+              "brandenburg-prussia": [],
+              "russia": [],
+              "polish-lithuania": []
+            },
+            "printed": {
+              "austria": [],
+              "brandenburg-prussia": [],
+              "russia": [],
+              "polish-lithuania": []
+            }
           },
           "setups": {
             "austria": {
@@ -105974,8 +107033,8 @@ const EU_DATA = {
               },
               "source": "scenarios/scenarios-iii-s3-03.md › 005-2"
             },
-            "poland": {
-              "id": "poland",
+            "polish-lithuania": {
+              "id": "polish-lithuania",
               "name": "PolandBot",
               "card": "007-2",
               "capital": null,
@@ -105992,7 +107051,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Poznan",
+                  "name": "Poznań",
                   "large": false
                 },
                 {
@@ -106031,8 +107090,7 @@ const EU_DATA = {
                 "LITHUANIA",
                 "WHITE RUTHENIA",
                 "WESTERN UKRAINE",
-                "EASTERN UKRAINE",
-                "KAZAN"
+                "EASTERN UKRAINE"
               ],
               "provinceChoice": false,
               "vassals": [],
@@ -106157,10 +107215,78 @@ const EU_DATA = {
           ],
           "unresolved": [],
           "edition": "1444",
-          "tradeDeck": null,
-          "offLimitsAreas": [],
+          "tradeDeck": {
+            "dagger": true,
+            "star": false
+          },
+          "offLimitsAreas": [
+            "KARELIA",
+            "POMORYE",
+            "NOVGOROD",
+            "MOSCOW & RYAZAN",
+            "CENTRAL RUSSIA",
+            "VOLOGDA",
+            "PERM",
+            "KAZAN",
+            "SARATOV",
+            "ASTRAKHAN",
+            "URAL",
+            "WEST SIBERIA",
+            "EAST SIBERIA",
+            "OKHOTSK",
+            "VOLGA",
+            "TYUMEN",
+            "OIRAT",
+            "NOGAI",
+            "KAZAKHSTAN",
+            "CHAGATAI",
+            "MONGOLIA",
+            "MANCHU",
+            "FURDAN"
+          ],
           "offLimitsSeas": [],
-          "rules": {},
+          "rules": {
+            "firstRound": 3,
+            "tradeReturn": [
+              2
+            ],
+            "noMissions": true,
+            "eventDisplay": 6,
+            "capitals": {
+              "france": "Orléans"
+            },
+            "rulerIllHealth": [
+              "ottomans"
+            ],
+            "startingTruces": [
+              [
+                "england",
+                "france"
+              ]
+            ],
+            "dnprProvinces": {
+              "austria": [
+                "Wien",
+                "Franche-Comté",
+                "Luxembourg",
+                "Namur",
+                "Milano",
+                "Cremona",
+                "Parma",
+                "Praha",
+                "Rudohori",
+                "Budejovice",
+                "Olomouc",
+                "Silesia"
+              ],
+              "lithuania": [
+                "Vilnius"
+              ]
+            },
+            "shufflePowerStruggles": true,
+            "whitePowerStruggleOnly": true,
+            "imperialFavors": true
+          },
           "opening": {
             "emperor": {
               "realm": "austria",
@@ -106171,92 +107297,88 @@ const EU_DATA = {
               "JUTLAND"
             ],
             "faiths": {},
-            "ideas": [],
+            "ideas": [
+              {
+                "title": "Tolerance",
+                "owners": [
+                  "poland",
+                  "ottomans"
+                ],
+                "except": null
+              },
+              {
+                "title": "Quest for the New World",
+                "owners": [
+                  "portugal"
+                ],
+                "except": null
+              },
+              {
+                "title": "Benign Diplomas",
+                "owners": [
+                  "denmark"
+                ],
+                "except": null
+              },
+              {
+                "title": "Tercios/Janissaries",
+                "owners": [
+                  "ottomans"
+                ],
+                "except": null
+              },
+              {
+                "title": "Cannons",
+                "owners": [
+                  "england",
+                  "france"
+                ],
+                "except": null
+              }
+            ],
             "rows": 3,
             "extraNpr": []
           },
           "tierMissions": [],
           "rounds": 10,
           "requiredBots": [],
-          "dynamicNprs": [],
-          "powerStruggles": [],
+          "dynamicNprs": [
+            {
+              "realm": "austria",
+              "colour": "green"
+            },
+            {
+              "realm": "lithuania",
+              "colour": "pink"
+            }
+          ],
+          "powerStruggles": [
+            "Thirty Years’ War",
+            "War of Spanish Succession",
+            "Seven Years’ War"
+          ],
           "variant": null,
           "missions": {
-            "picks": 2,
+            "picks": 0,
             "noReplace": false,
             "completed": {},
             "fixed": {},
             "substitutions": [],
             "decks": {
-              "portugal": [
-                {
-                  "deck": "native",
-                  "label": "1F",
-                  "start": true
-                },
-                {
-                  "deck": "native",
-                  "label": "2B",
-                  "start": false
-                },
-                {
-                  "deck": "native",
-                  "label": "2D",
-                  "start": false
-                },
-                {
-                  "deck": "native",
-                  "label": "3B",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "1B",
-                  "start": true
-                },
-                {
-                  "deck": "generic",
-                  "label": "1C",
-                  "start": true
-                },
-                {
-                  "deck": "generic",
-                  "label": "2F",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "2G",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "2H",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "3A",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "3G",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "3J",
-                  "start": false
-                }
-              ]
+              "portugal": [],
+              "england": [],
+              "denmark": [],
+              "poland": [],
+              "ottomans": [],
+              "france": []
             },
             "printed": {
-              "portugal": [
-                "1F",
-                "1B",
-                "1C"
-              ]
+              "portugal": [],
+              "england": [],
+              "denmark": [],
+              "poland": [],
+              "ottomans": [],
+              "france": []
             }
           },
           "setups": {
@@ -106367,7 +107489,7 @@ const EU_DATA = {
               ],
               "military": [
                 {
-                  "where": "East Anglia:",
+                  "where": "East Anglia",
                   "what": "Army 1: 2 Infantry, 1 Cavalry"
                 },
                 {
@@ -106457,7 +107579,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Berslagen",
+                  "name": "Bergslagen",
                   "large": false
                 },
                 {
@@ -106512,7 +107634,7 @@ const EU_DATA = {
               ],
               "military": [
                 {
-                  "where": "Jutland:",
+                  "where": "Jutland",
                   "what": "Army 1: 2 Infantry, 1 Cavalry"
                 },
                 {
@@ -106777,7 +107899,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Tripoli",
+                  "name": "Tripolis",
                   "large": false
                 },
                 {
@@ -106838,9 +107960,19 @@ const EU_DATA = {
               ],
               "colonists": 0,
               "ruler": {
-                "interregnum": true,
-                "name": null,
-                "abilities": null
+                "interregnum": false,
+                "council": null,
+                "name": "Mehmed II Osmanlı",
+                "years": "1444–46 and 1451–81",
+                "mortality": "круг",
+                "abilities": {
+                  "adm": 3,
+                  "dip": 2,
+                  "mil": 4
+                },
+                "illHealth": true,
+                "noDiceMentioned": false,
+                "battleDice": "три Artillery Dice"
               },
               "religion": "Muslim",
               "areas": [],
@@ -107025,7 +108157,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Cordoba",
+                  "name": "Córdoba",
                   "large": false
                 }
               ],
@@ -107080,16 +108212,16 @@ const EU_DATA = {
               ],
               "colonists": 0,
               "ruler": {
-                "name": "Xystus IV",
+                "name": "Afonso V",
                 "interregnum": false,
                 "abilities": {
-                  "adm": 3,
-                  "dip": 3,
+                  "adm": 2,
+                  "dip": 1,
                   "mil": 2
                 },
-                "mortality": "круг",
-                "battleDice": null,
-                "event": "112-1"
+                "mortality": "треугольник",
+                "battleDice": "2 Infantry Dice",
+                "event": "110-1"
               },
               "religion": "Catholic",
               "areas": [],
@@ -107099,7 +108231,7 @@ const EU_DATA = {
           "firstPlayer": "england",
           "startAge": 1,
           "startYear": 1490,
-          "eventDisplay": null,
+          "eventDisplay": 6,
           "eventDecks": [
             {
               "age": 1,
@@ -107206,10 +108338,167 @@ const EU_DATA = {
           ],
           "unresolved": [],
           "edition": "1444",
-          "tradeDeck": null,
-          "offLimitsAreas": [],
-          "offLimitsSeas": [],
-          "rules": {},
+          "tradeDeck": {
+            "dagger": true,
+            "star": true
+          },
+          "offLimitsAreas": [
+            "FINLAND",
+            "OSTROBOTHNIA",
+            "ESTONIA & LIVONIA",
+            "LITHUANIA",
+            "MAZOVIA & MALOPOLSKA",
+            "AEGEAN ARCHIPELAGO",
+            "GREECE",
+            "MACEDONIA & THRACE",
+            "MOLDAVIA",
+            "SERBIA & ALBANIA",
+            "TRANSYLVANIA",
+            "WALLACHIA & BULGARIA",
+            "CYRENAICA",
+            "VENETIA",
+            "DALMATIA",
+            "NORRLAND",
+            "SVEALAND",
+            "PRUSSIA",
+            "WIELKOPOLSKA",
+            "ROYAL HUNGARY",
+            "HUNGARIAN PLAIN",
+            "CROATIA & BOSNIA",
+            "TRIPOLITANIA",
+            "ASTRAKHAN",
+            "CENTRAL RUSSIA",
+            "CRIMEA",
+            "EASTERN UKRAINE",
+            "KARELIA",
+            "KAZAN",
+            "MOSCOW & RYAZAN",
+            "NOVGOROD",
+            "PERM",
+            "POMORYE",
+            "RED RUTHENIA",
+            "SARATOV",
+            "VOLOGDA",
+            "WESTERN UKRAINE",
+            "WHITE RUTHENIA",
+            "CAUCASUS",
+            "CIRCASSIA",
+            "TRANSCAUCASIA",
+            "KURDISTAN",
+            "AYDIN",
+            "CYPRUS",
+            "EGYPT",
+            "IRAQ",
+            "KARAMAN",
+            "NORTHERN ANATOLIA",
+            "PALESTINE",
+            "RUM",
+            "SYRIA",
+            "CHAGATAI",
+            "EAST SIBERIA",
+            "FURDAN",
+            "KAZAKHSTAN",
+            "MANCHU",
+            "MONGOLIA",
+            "NOGAI",
+            "OIRAT",
+            "OKHOTSK",
+            "TYUMEN",
+            "URAL",
+            "VOLGA",
+            "WEST SIBERIA"
+          ],
+          "offLimitsSeas": [
+            "GULF OF BOTHNIA",
+            "AEGEAN SEA",
+            "BLACK SEA",
+            "EASTERN MEDITERRANEAN",
+            "CASPIAN SEA",
+            "ADRIATIC SEA"
+          ],
+          "rules": {
+            "closedRegions": [
+              "Восточная Европа и Поволжье",
+              "Кавказ",
+              "Анатолия, Левант и Египет",
+              "Северная и Центральная Азия"
+            ],
+            "closedAreas": [
+              "FINLAND",
+              "OSTROBOTHNIA",
+              "ESTONIA & LIVONIA",
+              "LITHUANIA",
+              "MAZOVIA & MALOPOLSKA",
+              "AEGEAN ARCHIPELAGO",
+              "GREECE",
+              "MACEDONIA & THRACE",
+              "MOLDAVIA",
+              "SERBIA & ALBANIA",
+              "TRANSYLVANIA",
+              "WALLACHIA & BULGARIA",
+              "CYRENAICA",
+              "VENETIA",
+              "DALMATIA",
+              "NORRLAND",
+              "SVEALAND",
+              "PRUSSIA",
+              "WIELKOPOLSKA",
+              "ROYAL HUNGARY",
+              "HUNGARIAN PLAIN",
+              "CROATIA & BOSNIA",
+              "TRIPOLITANIA"
+            ],
+            "closedProvinces": [
+              "Königsberg",
+              "Marienburg",
+              "Osterode",
+              "Szepes",
+              "Szabolcs"
+            ],
+            "closedSeas": [
+              "GULF OF BOTHNIA",
+              "AEGEAN SEA",
+              "BLACK SEA",
+              "EASTERN MEDITERRANEAN",
+              "CASPIAN SEA",
+              "ADRIATIC SEA"
+            ],
+            "tradeRemove": [
+              "T12-2",
+              "T18-1",
+              "T26-2"
+            ],
+            "ignoreAmericaTradeOpen": true,
+            "tierMissionRealm": "inca",
+            "capitals": {
+              "inca": "Cuzco"
+            },
+            "intiReligion": true,
+            "incaRules": true,
+            "europeanDnprExpansion": true,
+            "ageNotHre": {
+              "2": [
+                "BURGUNDY",
+                "LOMBARDY",
+                "CENTRAL ITALY"
+              ]
+            },
+            "dnprProvinces": {
+              "quillacos": [
+                "Quito"
+              ],
+              "charcas": [
+                "Charcas"
+              ],
+              "mapuche": [
+                "Chile"
+              ]
+            },
+            "invalidTargets": {
+              "hre": true,
+              "muslim": true
+            }
+          },
           "opening": {
             "emperor": null,
             "notHre": [],
@@ -107218,10 +108507,460 @@ const EU_DATA = {
             "rows": null,
             "extraNpr": []
           },
-          "tierMissions": [],
+          "tierMissions": [
+            {
+              "id": "S3-05-1A",
+              "realm": "inca",
+              "tier": 1,
+              "mark": "1A",
+              "title": "Form Inca Empire",
+              "prestige": 3,
+              "requirement": "›Quillacos, ›Charcas and ›Mapuche no longer exist.",
+              "condition": {
+                "realmsEliminated": [
+                  "quillacos",
+                  "charcas",
+                  "mapuche"
+                ]
+              },
+              "reward": {
+                "text": "Remove all [DNPR tokens] from Provinces you now Own. For each Province that becomes an ›Inca Core Province this way, gain +1 [Manpower].",
+                "script": [
+                  {
+                    "op": "incaFormEmpire"
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-2A",
+              "realm": "inca",
+              "tier": 2,
+              "mark": "2A",
+              "title": "March into the jungle",
+              "prestige": 2,
+              "requirement": "Own Amazonas or Minais Gerais.",
+              "condition": {
+                "ownsAny": [
+                  "Amazonas",
+                  "Minas Gerais"
+                ]
+              },
+              "reward": {
+                "text": "Gain a [Claim] in Amazonas or Minais Gerais.",
+                "script": [
+                  {
+                    "op": "claim",
+                    "selector": {
+                      "kind": "areas",
+                      "names": [
+                        "AMAZONAS",
+                        "MINAS GERAIS"
+                      ]
+                    },
+                    "count": 1,
+                    "upTo": false
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-2B",
+              "realm": "inca",
+              "tier": 2,
+              "mark": "2B",
+              "title": "March beyond the jungle",
+              "prestige": 2,
+              "requirement": "Own Mexico.",
+              "condition": {
+                "owns": [
+                  "Mexico"
+                ]
+              },
+              "reward": {
+                "text": "Gain a [Claim] in a vacant Territory adjacent to Mexico.",
+                "script": [
+                  {
+                    "op": "claim",
+                    "selector": {
+                      "kind": "areas",
+                      "near": [
+                        "MEXICO"
+                      ],
+                      "vacant": true
+                    },
+                    "count": 1,
+                    "upTo": false
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-2C",
+              "realm": "inca",
+              "tier": 2,
+              "mark": "2C",
+              "title": "Adopt Western religion",
+              "prestige": -1,
+              "requirement": "Your PR is adjacent to 1+ Realms with its Capital on the main map.",
+              "condition": {
+                "adjacentMainMapRealm": true
+              },
+              "reward": {
+                "text": "Adopt the State Religion of one of those Realms. Add [Religion token] to all your [Town]/[Vassal] that are not adjacent to a Realm of that Religion. Lose 1 [Stability] and all [Royal Marriages]. The Followers of Ancient Ways rule is now lifted. (Глиф религиозного токена в буклете безымянный — обозначен Religion token.)",
+                "script": [
+                  {
+                    "op": "incaAdoptWestern"
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-3A",
+              "realm": "inca",
+              "tier": 3,
+              "mark": "3A",
+              "title": "Improve administration",
+              "prestige": 1,
+              "requirement": "Have Researched 1+ Administrative Ideas.",
+              "condition": {
+                "ideasByDeck": {
+                  "adm": 1
+                }
+              },
+              "reward": {
+                "text": "The Limited Administration rule no longer applies. You may Appoint an Advisor for free from any of the discard piles.",
+                "script": [
+                  {
+                    "op": "incaLiftLimit",
+                    "limit": "admin"
+                  },
+                  {
+                    "op": "appoint",
+                    "role": "advisor",
+                    "source": "discard",
+                    "free": true
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-3B",
+              "realm": "inca",
+              "tier": 3,
+              "mark": "3B",
+              "title": "Improve diplomacy",
+              "prestige": 1,
+              "requirement": "Have Researched 1+ Diplomatic Ideas.",
+              "condition": {
+                "ideasByDeck": {
+                  "dip": 1
+                }
+              },
+              "reward": {
+                "text": "The Limited Diplomacy rule no longer applies. Place [Merchants] in South and North America [Trade Nodes], and then take a free Trade Action.",
+                "script": [
+                  {
+                    "op": "incaLiftLimit",
+                    "limit": "diplo"
+                  },
+                  {
+                    "op": "incaPlaceMerchants"
+                  },
+                  {
+                    "op": "action",
+                    "action": "trade"
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-3C",
+              "realm": "inca",
+              "tier": 3,
+              "mark": "3C",
+              "title": "Improve military",
+              "prestige": 1,
+              "requirement": "Have Researched 1+ Military Ideas.",
+              "condition": {
+                "ideasByDeck": {
+                  "mil": 1
+                }
+              },
+              "reward": {
+                "text": "The Limited Military rule no longer applies. You may pay 1 [Military Power] to gain 1 Light Ship in each non-Hostile Sea Zone adjacent to your Realm, and/or pay 1 [Military Power] to gain 3 Mercenary Infantry in an existing Army.",
+                "script": [
+                  {
+                    "op": "incaLiftLimit",
+                    "limit": "military"
+                  },
+                  {
+                    "op": "incaMilitaryBonus"
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-4A",
+              "realm": "inca",
+              "tier": 4,
+              "mark": "4A",
+              "title": "Reform government",
+              "prestige": 1,
+              "requirement": "Have Researched 1+ Ideas of each type.",
+              "condition": {
+                "ideasByDeck": {
+                  "adm": 1,
+                  "dip": 1,
+                  "mil": 1
+                }
+              },
+              "reward": {
+                "text": "Gain 1 [Administrative Power], 1 [Diplomatic Power], and 1 [Military Power].",
+                "script": [
+                  {
+                    "op": "gain",
+                    "values": {
+                      "adm": 1,
+                      "dip": 1,
+                      "mil": 1
+                    }
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-5A",
+              "realm": "inca",
+              "tier": 5,
+              "mark": "5A",
+              "title": "Sail across the Pacific",
+              "prestige": 3,
+              "requirement": "Own a Province on the Far East Distant Continent.",
+              "condition": {
+                "ownsContinent": "Дальний Восток и Австралия"
+              },
+              "reward": {
+                "text": "Gain 2 [Colonists] and 5 [Ducats].",
+                "script": [
+                  {
+                    "op": "gain",
+                    "values": {
+                      "colonists": 2,
+                      "ducats": 5
+                    }
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-5B",
+              "realm": "inca",
+              "tier": 5,
+              "mark": "5B",
+              "title": "Sail across the Atlantic",
+              "prestige": 3,
+              "requirement": "Own or Vassalize 1+ Provinces on the main map.",
+              "condition": {
+                "ownsMainMap": true,
+                "vassals": true
+              },
+              "reward": {
+                "text": "Gain a [Claim] in an Area adjacent to one of these Provinces.",
+                "script": [
+                  {
+                    "op": "claim",
+                    "selector": {
+                      "kind": "areas",
+                      "near": "self",
+                      "mainMap": true
+                    },
+                    "count": 1,
+                    "upTo": false
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-6A",
+              "realm": "inca",
+              "tier": 6,
+              "mark": "6A",
+              "title": "Control spice trade routes",
+              "prestige": 4,
+              "requirement": "Perform a Trade Action with 4+ [Trade Power] in the Indian Ocean [Trade Node].",
+              "condition": {
+                "trade": {
+                  "power": 4,
+                  "nodes": [
+                    "Indian Ocean"
+                  ]
+                }
+              },
+              "reward": {
+                "text": "Expand a [Trade Node] on the America Distant Continent.",
+                "script": [
+                  {
+                    "op": "expand",
+                    "selector": {
+                      "kind": "nodes",
+                      "names": [
+                        "North America",
+                        "South America"
+                      ]
+                    },
+                    "count": 1
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-6B",
+              "realm": "inca",
+              "tier": 6,
+              "mark": "6B",
+              "title": "Establish European protectorates",
+              "prestige": 4,
+              "requirement": "Own or Vassalize the Capital of a DNPR on the main map.",
+              "condition": {
+                "ownsMainMapDnprCapital": true,
+                "vassals": true
+              },
+              "reward": {
+                "text": "Draw 2 Action Cards of different types.",
+                "script": [
+                  {
+                    "op": "incaDrawTwoCards"
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-7A",
+              "realm": "inca",
+              "tier": 7,
+              "mark": "7A",
+              "title": "The Sun never sets on the Inca Empire",
+              "prestige": 6,
+              "requirement": "Have a continous [sic; как напечатано] line of Ships across all the Distant Continents.",
+              "condition": {
+                "shipsAcrossContinents": true
+              },
+              "reward": {
+                "text": "Expand a [Trade Node] adjacent to this line of Ships. Perform a Naval Activation or Trade Action for free.",
+                "script": [
+                  {
+                    "op": "expand",
+                    "selector": {
+                      "kind": "nodes"
+                    },
+                    "count": 1
+                  },
+                  {
+                    "op": "choice",
+                    "choices": [
+                      {
+                        "id": "0",
+                        "steps": [
+                          {
+                            "op": "action",
+                            "action": "naval"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1",
+                        "steps": [
+                          {
+                            "op": "action",
+                            "action": "trade"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-7B",
+              "realm": "inca",
+              "tier": 7,
+              "mark": "7B",
+              "title": "The Sun shines upon its children",
+              "prestige": 6,
+              "requirement": "No other PRs or NPRs Own Provinces in America.",
+              "condition": {
+                "soleOwnerContinent": "Америка"
+              },
+              "reward": {
+                "text": "Research \"Absolute Monarchy\" or \"Constitutional Monarchy\" with a discount of 3 [Monarch Power]. If you already have one of these, gain +1 [Stability] instead.",
+                "script": [
+                  {
+                    "op": "incaMonarchyReward"
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            },
+            {
+              "id": "S3-05-8C",
+              "realm": "inca",
+              "tier": 8,
+              "mark": "8C",
+              "title": "The Sun God awakens",
+              "prestige": 8,
+              "requirement": "Own 1+ starting Provinces of each of the other PRs.",
+              "condition": {
+                "ownsStartOfEachOtherPr": true
+              },
+              "reward": {
+                "text": "Change the Religion of any 3 Areas with your [Town] to match your State Religion. Gain 6 [Prestige] extra if your State Religion is still Inti.",
+                "script": [
+                  {
+                    "op": "incaAwakenReward"
+                  }
+                ]
+              },
+              "source": "scenarios/scenarios-iii-s3-05.md"
+            }
+          ],
           "rounds": 12,
           "requiredBots": [],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "quillacos",
+              "colour": "pink",
+              "area": "QUITO"
+            },
+            {
+              "realm": "charcas",
+              "colour": "orange",
+              "area": "CHARCAS"
+            },
+            {
+              "realm": "mapuche",
+              "colour": "blue",
+              "area": "CHILE"
+            },
+            {
+              "realm": "portugal",
+              "colour": "green"
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
@@ -107230,8 +108969,12 @@ const EU_DATA = {
             "completed": {},
             "fixed": {},
             "substitutions": [],
-            "decks": {},
-            "printed": {}
+            "decks": {
+              "inca": []
+            },
+            "printed": {
+              "inca": []
+            }
           },
           "setups": {
             "inca": {
@@ -107259,9 +109002,16 @@ const EU_DATA = {
               ],
               "colonists": 1,
               "ruler": {
-                "interregnum": true,
-                "name": null,
-                "abilities": null
+                "name": "John",
+                "interregnum": false,
+                "abilities": {
+                  "adm": 2,
+                  "dip": 1,
+                  "mil": 3
+                },
+                "mortality": "круг",
+                "battleDice": "3 infantry",
+                "card": "MIL-01-1"
               },
               "religion": "Inti",
               "areas": [],
@@ -107377,10 +109127,233 @@ const EU_DATA = {
           ],
           "unresolved": [],
           "edition": "1444",
-          "tradeDeck": null,
-          "offLimitsAreas": [],
-          "offLimitsSeas": [],
-          "rules": {},
+          "tradeDeck": {
+            "dagger": true,
+            "star": false
+          },
+          "offLimitsAreas": [
+            "DALMATIA",
+            "GREECE",
+            "AEGEAN ARCHIPELAGO",
+            "TRANSCAUCASIA",
+            "AYDIN",
+            "KARAMAN",
+            "RUM",
+            "KURDISTAN",
+            "SYRIA",
+            "IRAQ",
+            "PALESTINE",
+            "EGYPT",
+            "CYPRUS",
+            "EAST ANGLIA",
+            "IRELAND",
+            "NORTHUMBRIA",
+            "SCOTLAND",
+            "WALES & WESSEX",
+            "AQUITAINE",
+            "BRITTANY & NORMANDY",
+            "BURGUNDY",
+            "FLANDERS & WALLONIA",
+            "LANGUEDOC",
+            "LOIRE",
+            "NETHERLANDS",
+            "SEINE",
+            "ANDALUCIA",
+            "ARAGON",
+            "CASTILE",
+            "LEON",
+            "MACARONESIA",
+            "PORTUGAL",
+            "CENTRAL ITALY",
+            "CORSICA & SARDINIA",
+            "LOMBARDY",
+            "NAPLES",
+            "SICILY",
+            "VENETIA",
+            "ALGIERS",
+            "CYRENAICA",
+            "NORTH SAHARA",
+            "NORTHERN MOROCCO",
+            "SOUTHERN MOROCCO",
+            "TRIPOLITANIA",
+            "TUNISIA",
+            "AMAZONAS",
+            "ANTILLES",
+            "BAHIA",
+            "CALIFORNIA",
+            "CANADA",
+            "CENTRAL AMERICA",
+            "CHARCAS",
+            "CHILE",
+            "CUZCO",
+            "FLORIDA",
+            "GREAT LAKES",
+            "GREAT PLAINS",
+            "GUYANA",
+            "HUDSON BAY",
+            "LA PLATA",
+            "MEXICO",
+            "MINAS GERAIS",
+            "MISSISSIPPI",
+            "NEW ENGLAND",
+            "NEW GRANADA",
+            "PERNAMBUCO",
+            "QUITO",
+            "RIO DE JANEIRO",
+            "VIRGINIA",
+            "ADAL",
+            "AJUURAAN",
+            "ANGOLA",
+            "BENIN",
+            "CAPE OF GOOD HOPE",
+            "CENTRAL AFRICA",
+            "ETHIOPIA",
+            "GOLD COAST",
+            "KATSINA",
+            "KILWA",
+            "KONGO",
+            "MADAGASCAR",
+            "MALI",
+            "MUTAPA",
+            "NATAL",
+            "SONGHAI",
+            "TIMBUKTU",
+            "UPPER EGYPT",
+            "BALKH",
+            "BALUCHISTAN",
+            "BASRA",
+            "BENGAL",
+            "COROMANDEL",
+            "DECCAN",
+            "DELHI",
+            "DOAB",
+            "FARS",
+            "GOA",
+            "GUJARAT",
+            "HEJAZ",
+            "HERAT",
+            "HORMUZ",
+            "ISFAHAN",
+            "KHIVA",
+            "NAJD",
+            "SAMARKAND",
+            "YEMEN",
+            "ACEH",
+            "BEIJING",
+            "BRUNEI",
+            "BURMA",
+            "CANTON",
+            "CHENGDU",
+            "EASTERN AUSTRALIA",
+            "HANGZHOU",
+            "HONSHU",
+            "JAVA",
+            "KOREA",
+            "KYUSHU",
+            "MALACCA",
+            "MOLUCCAS",
+            "PAPUA",
+            "PHILIPPINES",
+            "SIAM",
+            "SOUTH SUMATRA",
+            "SOUTHERN AUSTRALIA",
+            "TIMOR",
+            "VOGELKOP",
+            "WESTERN AUSTRALIA",
+            "XI'AN"
+          ],
+          "offLimitsSeas": [
+            "NORTHEASTERN ATLANTIC",
+            "DOGGERBANK",
+            "NORWEGIAN SEA",
+            "ENGLISH CHANNEL",
+            "BAY OF BISCAY",
+            "EASTERN ATLANTIC",
+            "CENTRAL ATLANTIC",
+            "WESTERN MEDITERRANEAN",
+            "GULF OF LION",
+            "CENTRAL MEDITERRANEAN",
+            "ADRIATIC SEA",
+            "EASTERN MEDITERRANEAN",
+            "AEGEAN SEA"
+          ],
+          "rules": {
+            "closedRegions": [
+              "Британия и Ирландия",
+              "Франция и Нидерланды",
+              "Иберия и Атлантические острова",
+              "Италия и острова",
+              "Северная Африка",
+              "Америка",
+              "Африка — дальняя карта",
+              "Индия и Аравия",
+              "Дальний Восток и Австралия"
+            ],
+            "closedAreas": [
+              "DALMATIA",
+              "GREECE",
+              "AEGEAN ARCHIPELAGO",
+              "TRANSCAUCASIA",
+              "AYDIN",
+              "KARAMAN",
+              "RUM",
+              "KURDISTAN",
+              "SYRIA",
+              "IRAQ",
+              "PALESTINE",
+              "EGYPT",
+              "CYPRUS"
+            ],
+            "closedSeas": [
+              "NORTHEASTERN ATLANTIC",
+              "DOGGERBANK",
+              "NORWEGIAN SEA",
+              "ENGLISH CHANNEL",
+              "BAY OF BISCAY",
+              "EASTERN ATLANTIC",
+              "CENTRAL ATLANTIC",
+              "WESTERN MEDITERRANEAN",
+              "GULF OF LION",
+              "CENTRAL MEDITERRANEAN",
+              "ADRIATIC SEA",
+              "EASTERN MEDITERRANEAN",
+              "AEGEAN SEA"
+            ],
+            "tradeRemove": [
+              "T19-1",
+              "T19-2",
+              "T21-1",
+              "T22-1"
+            ],
+            "noDistantIdeas": true,
+            "noDistantMilestones": true,
+            "milestonesRemove": [
+              "Italian Friends",
+              "Mare Nostrum"
+            ],
+            "balticScoring": true,
+            "balticFocus": true,
+            "scandinavianRivalry": true,
+            "soloBotReplacement": "austria",
+            "botEventReplacements": {
+              "muscovy": {
+                "105-1": "101-1",
+                "105-2": "101-2",
+                "205-1": "201-1",
+                "205-2": "201-2",
+                "305-1": "301-1",
+                "305-2": "301-2"
+              },
+              "poland": {
+                "107-1": "101-1",
+                "107-2": "101-2",
+                "207-1": "201-1",
+                "207-2": "201-2",
+                "307-1": "301-1",
+                "307-2": "301-2"
+              }
+            }
+          },
           "opening": {
             "emperor": {
               "realm": "austria",
@@ -107395,15 +109368,35 @@ const EU_DATA = {
           "tierMissions": [],
           "rounds": 12,
           "requiredBots": [],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "austria",
+              "colour": "blue"
+            },
+            {
+              "realm": "ottomans",
+              "colour": "green"
+            },
+            {
+              "realm": "denmark",
+              "colour": "pink",
+              "includeVassals": true
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
-            "picks": null,
+            "picks": 2,
             "noReplace": false,
             "completed": {},
             "fixed": {},
-            "substitutions": [],
+            "substitutions": [
+              {
+                "realm": "sweden",
+                "remove": "KALMAR-UNION-r01c10",
+                "add": "GENERIC-r04c01"
+              }
+            ],
             "decks": {},
             "printed": {}
           },
@@ -107511,10 +109504,117 @@ const EU_DATA = {
           ],
           "unresolved": [],
           "edition": "1444",
-          "tradeDeck": null,
-          "offLimitsAreas": [],
-          "offLimitsSeas": [],
-          "rules": {},
+          "tradeDeck": {
+            "dagger": true,
+            "star": true
+          },
+          "offLimitsAreas": [
+            "FINLAND",
+            "OSTROBOTHNIA",
+            "ESTONIA & LIVONIA",
+            "LITHUANIA",
+            "MAZOVIA & MALOPOLSKA",
+            "AEGEAN ARCHIPELAGO",
+            "GREECE",
+            "MACEDONIA & THRACE",
+            "MOLDAVIA",
+            "SERBIA & ALBANIA",
+            "TRANSYLVANIA",
+            "WALLACHIA & BULGARIA",
+            "CYRENAICA",
+            "ASTRAKHAN",
+            "CENTRAL RUSSIA",
+            "CRIMEA",
+            "EASTERN UKRAINE",
+            "KARELIA",
+            "KAZAN",
+            "MOSCOW & RYAZAN",
+            "NOVGOROD",
+            "PERM",
+            "POMORYE",
+            "RED RUTHENIA",
+            "SARATOV",
+            "VOLOGDA",
+            "WESTERN UKRAINE",
+            "WHITE RUTHENIA",
+            "CAUCASUS",
+            "CIRCASSIA",
+            "TRANSCAUCASIA",
+            "KURDISTAN",
+            "AYDIN",
+            "CYPRUS",
+            "EGYPT",
+            "IRAQ",
+            "KARAMAN",
+            "NORTHERN ANATOLIA",
+            "PALESTINE",
+            "RUM",
+            "SYRIA",
+            "CHAGATAI",
+            "EAST SIBERIA",
+            "FURDAN",
+            "KAZAKHSTAN",
+            "MANCHU",
+            "MONGOLIA",
+            "NOGAI",
+            "OIRAT",
+            "OKHOTSK",
+            "TYUMEN",
+            "URAL",
+            "VOLGA",
+            "WEST SIBERIA"
+          ],
+          "offLimitsSeas": [
+            "GULF OF BOTHNIA",
+            "AEGEAN SEA",
+            "BLACK SEA",
+            "EASTERN MEDITERRANEAN",
+            "CASPIAN SEA"
+          ],
+          "rules": {
+            "closedRegions": [
+              "Восточная Европа и Поволжье",
+              "Кавказ",
+              "Анатолия, Левант и Египет",
+              "Северная и Центральная Азия"
+            ],
+            "closedAreas": [
+              "FINLAND",
+              "OSTROBOTHNIA",
+              "ESTONIA & LIVONIA",
+              "LITHUANIA",
+              "MAZOVIA & MALOPOLSKA",
+              "AEGEAN ARCHIPELAGO",
+              "GREECE",
+              "MACEDONIA & THRACE",
+              "MOLDAVIA",
+              "SERBIA & ALBANIA",
+              "TRANSYLVANIA",
+              "WALLACHIA & BULGARIA",
+              "CYRENAICA"
+            ],
+            "closedProvinces": [
+              "Königsberg",
+              "Marienburg",
+              "Osterode",
+              "Szepes",
+              "Szabolcs"
+            ],
+            "closedSeas": [
+              "GULF OF BOTHNIA",
+              "AEGEAN SEA",
+              "BLACK SEA",
+              "EASTERN MEDITERRANEAN",
+              "CASPIAN SEA"
+            ],
+            "eventDisplay": 6,
+            "extraDraw": {
+              "aragon": 4,
+              "burgundy": 4
+            },
+            "allowCapitalCapture": true,
+            "optionalIberianAlliances": true
+          },
           "opening": {
             "emperor": {
               "realm": "austria",
@@ -107529,7 +109629,12 @@ const EU_DATA = {
           "tierMissions": [],
           "rounds": 8,
           "requiredBots": [],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "austria",
+              "colour": "blue"
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
@@ -108136,7 +110241,7 @@ const EU_DATA = {
                   "large": true
                 },
                 {
-                  "name": "Franche-Comte",
+                  "name": "Franche-Comté",
                   "large": false
                 },
                 {
@@ -108232,9 +110337,16 @@ const EU_DATA = {
               ],
               "colonists": 0,
               "ruler": {
-                "interregnum": true,
-                "name": null,
-                "abilities": null
+                "name": "Francisco",
+                "interregnum": false,
+                "abilities": {
+                  "adm": 3,
+                  "dip": 1,
+                  "mil": 2
+                },
+                "mortality": "круг",
+                "battleDice": "2 cavalry",
+                "card": "ADM-01-1"
               },
               "religion": "Catholic",
               "areas": [],
@@ -108246,7 +110358,7 @@ const EU_DATA = {
               "cores": [],
               "provinces": [
                 {
-                  "name": "Vàlencia",
+                  "name": "València",
                   "large": true
                 },
                 {
@@ -108338,9 +110450,16 @@ const EU_DATA = {
               ],
               "colonists": 0,
               "ruler": {
-                "interregnum": true,
-                "name": null,
-                "abilities": null
+                "name": "Louis",
+                "interregnum": false,
+                "abilities": {
+                  "adm": 1,
+                  "dip": 2,
+                  "mil": 3
+                },
+                "mortality": "крест",
+                "battleDice": "3 cavalry",
+                "card": "MIL-06-1"
               },
               "religion": "Catholic",
               "areas": [],
@@ -108350,7 +110469,7 @@ const EU_DATA = {
           "firstPlayer": "portugal",
           "startAge": 1,
           "startYear": 1444,
-          "eventDisplay": null,
+          "eventDisplay": 6,
           "eventDecks": [
             {
               "age": 1,
@@ -108442,10 +110561,364 @@ const EU_DATA = {
           ],
           "unresolved": [],
           "edition": "1618",
-          "tradeDeck": null,
-          "offLimitsAreas": [],
-          "offLimitsSeas": [],
-          "rules": {},
+          "tradeDeck": {
+            "dagger": true,
+            "star": true
+          },
+          "offLimitsAreas": [
+            "FINLAND",
+            "OSTROBOTHNIA",
+            "ESTONIA & LIVONIA",
+            "LITHUANIA",
+            "MAZOVIA & MALOPOLSKA",
+            "AEGEAN ARCHIPELAGO",
+            "GREECE",
+            "MACEDONIA & THRACE",
+            "MOLDAVIA",
+            "SERBIA & ALBANIA",
+            "TRANSYLVANIA",
+            "WALLACHIA & BULGARIA",
+            "CYRENAICA",
+            "AQUITAINE",
+            "BRITTANY & NORMANDY",
+            "LOIRE",
+            "ANDALUCIA",
+            "CASTILE",
+            "LEON",
+            "MACARONESIA",
+            "PORTUGAL",
+            "VENETIA",
+            "CENTRAL ITALY",
+            "NAPLES",
+            "SICILY",
+            "CORSICA & SARDINIA",
+            "CROATIA & BOSNIA",
+            "DALMATIA",
+            "EAST ANGLIA",
+            "IRELAND",
+            "NORTHUMBRIA",
+            "SCOTLAND",
+            "WALES & WESSEX",
+            "ASTRAKHAN",
+            "CENTRAL RUSSIA",
+            "CRIMEA",
+            "EASTERN UKRAINE",
+            "KARELIA",
+            "KAZAN",
+            "MOSCOW & RYAZAN",
+            "NOVGOROD",
+            "PERM",
+            "POMORYE",
+            "RED RUTHENIA",
+            "SARATOV",
+            "VOLOGDA",
+            "WESTERN UKRAINE",
+            "WHITE RUTHENIA",
+            "CAUCASUS",
+            "CIRCASSIA",
+            "TRANSCAUCASIA",
+            "KURDISTAN",
+            "AYDIN",
+            "CYPRUS",
+            "EGYPT",
+            "IRAQ",
+            "KARAMAN",
+            "NORTHERN ANATOLIA",
+            "PALESTINE",
+            "RUM",
+            "SYRIA",
+            "ALGIERS",
+            "NORTH SAHARA",
+            "NORTHERN MOROCCO",
+            "SOUTHERN MOROCCO",
+            "TRIPOLITANIA",
+            "TUNISIA",
+            "AMAZONAS",
+            "ANTILLES",
+            "BAHIA",
+            "CALIFORNIA",
+            "CANADA",
+            "CENTRAL AMERICA",
+            "CHARCAS",
+            "CHILE",
+            "CUZCO",
+            "FLORIDA",
+            "GREAT LAKES",
+            "GREAT PLAINS",
+            "GUYANA",
+            "HUDSON BAY",
+            "LA PLATA",
+            "MEXICO",
+            "MINAS GERAIS",
+            "MISSISSIPPI",
+            "NEW ENGLAND",
+            "NEW GRANADA",
+            "PERNAMBUCO",
+            "QUITO",
+            "RIO DE JANEIRO",
+            "VIRGINIA",
+            "ADAL",
+            "AJUURAAN",
+            "ANGOLA",
+            "BENIN",
+            "CAPE OF GOOD HOPE",
+            "CENTRAL AFRICA",
+            "ETHIOPIA",
+            "GOLD COAST",
+            "KATSINA",
+            "KILWA",
+            "KONGO",
+            "MADAGASCAR",
+            "MALI",
+            "MUTAPA",
+            "NATAL",
+            "SONGHAI",
+            "TIMBUKTU",
+            "UPPER EGYPT",
+            "BALKH",
+            "BALUCHISTAN",
+            "BASRA",
+            "BENGAL",
+            "COROMANDEL",
+            "DECCAN",
+            "DELHI",
+            "DOAB",
+            "FARS",
+            "GOA",
+            "GUJARAT",
+            "HEJAZ",
+            "HERAT",
+            "HORMUZ",
+            "ISFAHAN",
+            "KHIVA",
+            "NAJD",
+            "SAMARKAND",
+            "YEMEN",
+            "ACEH",
+            "BEIJING",
+            "BRUNEI",
+            "BURMA",
+            "CANTON",
+            "CHENGDU",
+            "EASTERN AUSTRALIA",
+            "HANGZHOU",
+            "HONSHU",
+            "JAVA",
+            "KOREA",
+            "KYUSHU",
+            "MALACCA",
+            "MOLUCCAS",
+            "PAPUA",
+            "PHILIPPINES",
+            "SIAM",
+            "SOUTH SUMATRA",
+            "SOUTHERN AUSTRALIA",
+            "TIMOR",
+            "VOGELKOP",
+            "WESTERN AUSTRALIA",
+            "XI'AN",
+            "CHAGATAI",
+            "EAST SIBERIA",
+            "FURDAN",
+            "KAZAKHSTAN",
+            "MANCHU",
+            "MONGOLIA",
+            "NOGAI",
+            "OIRAT",
+            "OKHOTSK",
+            "TYUMEN",
+            "URAL",
+            "VOLGA",
+            "WEST SIBERIA"
+          ],
+          "offLimitsSeas": [
+            "GULF OF BOTHNIA",
+            "AEGEAN SEA",
+            "BLACK SEA",
+            "EASTERN MEDITERRANEAN",
+            "CASPIAN SEA",
+            "NORTHEASTERN ATLANTIC",
+            "DOGGERBANK",
+            "BAY OF BISCAY",
+            "EASTERN ATLANTIC",
+            "CENTRAL ATLANTIC",
+            "WESTERN MEDITERRANEAN",
+            "CENTRAL MEDITERRANEAN",
+            "ADRIATIC SEA"
+          ],
+          "rules": {
+            "closedRegions": [
+              "Восточная Европа и Поволжье",
+              "Кавказ",
+              "Анатолия, Левант и Египет",
+              "Северная и Центральная Азия",
+              "Британия и Ирландия",
+              "Северная Африка"
+            ],
+            "closedAreas": [
+              "FINLAND",
+              "OSTROBOTHNIA",
+              "ESTONIA & LIVONIA",
+              "LITHUANIA",
+              "MAZOVIA & MALOPOLSKA",
+              "AEGEAN ARCHIPELAGO",
+              "GREECE",
+              "MACEDONIA & THRACE",
+              "MOLDAVIA",
+              "SERBIA & ALBANIA",
+              "TRANSYLVANIA",
+              "WALLACHIA & BULGARIA",
+              "CYRENAICA",
+              "AQUITAINE",
+              "BRITTANY & NORMANDY",
+              "LOIRE",
+              "ANDALUCIA",
+              "CASTILE",
+              "LEON",
+              "MACARONESIA",
+              "PORTUGAL",
+              "VENETIA",
+              "CENTRAL ITALY",
+              "NAPLES",
+              "SICILY",
+              "CORSICA & SARDINIA",
+              "CROATIA & BOSNIA",
+              "DALMATIA"
+            ],
+            "closedSeas": [
+              "GULF OF BOTHNIA",
+              "AEGEAN SEA",
+              "BLACK SEA",
+              "EASTERN MEDITERRANEAN",
+              "CASPIAN SEA",
+              "NORTHEASTERN ATLANTIC",
+              "DOGGERBANK",
+              "BAY OF BISCAY",
+              "EASTERN ATLANTIC",
+              "CENTRAL ATLANTIC",
+              "WESTERN MEDITERRANEAN",
+              "CENTRAL MEDITERRANEAN",
+              "ADRIATIC SEA"
+            ],
+            "closedProvinces": [
+              "Königsberg",
+              "Marienburg",
+              "Osterode",
+              "Szepes",
+              "Szabolcs"
+            ],
+            "features": {
+              "distant": false
+            },
+            "tradeRemove": [
+              "T07-1",
+              "T12-1",
+              "T15-1",
+              "T20-1",
+              "T21-1",
+              "T22-1",
+              "T26-2"
+            ],
+            "startingDiscards": [
+              "ADM-01-1",
+              "ADM-02-3",
+              "ADM-05-1",
+              "ADM-06-1",
+              "ADM-07-5",
+              "DIP-01-1",
+              "DIP-03-4",
+              "DIP-04-3",
+              "DIP-05-1",
+              "DIP-05-3",
+              "MIL-04-1",
+              "MIL-05-2",
+              "MIL-06-2",
+              "MIL-08-3",
+              "MIL-09-2"
+            ],
+            "noMissions": true,
+            "noExpansionMilestones": true,
+            "milestonesRemove": [
+              "Gold Fever",
+              "Religious Diversity",
+              "Seize Colonies"
+            ],
+            "realmNames": {
+              "aragon": "Spain II"
+            },
+            "eventRealms": {
+              "castile": "aragon",
+              "spain": "aragon"
+            },
+            "startWithRulerPower": true,
+            "extraPower": 3,
+            "powerCap": 5,
+            "manpowerBonus": {
+              "netherlands": 2,
+              "sweden": 3,
+              "france": 2
+            },
+            "extraDucats": {
+              "netherlands": 10,
+              "sweden": 5,
+              "denmark": 5
+            },
+            "startingDisplayEvents": [
+              "353B",
+              "301-1",
+              "309-1"
+            ],
+            "ignoreEventPowerStruggle": true,
+            "powerStruggleSchedule": [
+              {
+                "card": "Thirty Years’ War",
+                "upcomingRound": 1,
+                "scoreRound": 2,
+                "areas": [
+                  "FLANDERS & WALLONIA",
+                  "WESTPHALIA",
+                  "RHINELAND",
+                  "SAXONY",
+                  "BRANDENBURG",
+                  "BOHEMIA",
+                  "BAVARIA & SWABIA",
+                  "POMERANIA"
+                ]
+              },
+              {
+                "card": "Great Northern War",
+                "upcomingRound": 2,
+                "scoreRound": 4,
+                "areas": [
+                  "JUTLAND",
+                  "GÖTALAND & SKÅNE",
+                  "POMERANIA",
+                  "PRUSSIA"
+                ]
+              },
+              {
+                "card": "The Italian Wars",
+                "upcomingRound": 2,
+                "scoreRound": 4,
+                "areas": [
+                  "FLANDERS & WALLONIA",
+                  "RHINELAND",
+                  "BURGUNDY",
+                  "LOMBARDY"
+                ]
+              }
+            ],
+            "extraTaxIncome": {
+              "netherlands": 10,
+              "aragon": 15,
+              "sweden": 7,
+              "france": 10
+            },
+            "extraTaxInterestRealm": "aragon",
+            "hreFreeAccess": true,
+            "finalBattleRound": 4,
+            "noFinalScoring": true
+          },
           "opening": {
             "emperor": {
               "realm": "austria",
@@ -108456,7 +110929,91 @@ const EU_DATA = {
               "LOMBARDY"
             ],
             "faiths": {},
-            "ideas": [],
+            "ideas": [
+              {
+                "title": "Tolerance",
+                "owners": [],
+                "except": null
+              },
+              {
+                "title": "Inquisition",
+                "owners": [
+                  "aragon"
+                ],
+                "except": null
+              },
+              {
+                "title": "National Bank",
+                "owners": [
+                  "netherlands"
+                ],
+                "except": null
+              },
+              {
+                "title": "Bureaucracy",
+                "owners": [
+                  "denmark",
+                  "sweden"
+                ],
+                "except": null
+              },
+              {
+                "title": "Cabinet",
+                "owners": [
+                  "austria"
+                ],
+                "except": null
+              },
+              {
+                "title": "Mercantilism",
+                "owners": [
+                  "denmark",
+                  "france"
+                ],
+                "except": null
+              },
+              {
+                "title": "Free Trade",
+                "owners": [
+                  "netherlands"
+                ],
+                "except": null
+              },
+              {
+                "title": "Efficient Spies",
+                "owners": [
+                  "france"
+                ],
+                "except": null
+              },
+              {
+                "title": "Cannons",
+                "owners": [
+                  "all"
+                ],
+                "except": null
+              },
+              {
+                "title": "Tercios/Janissaries",
+                "owners": [
+                  "aragon"
+                ],
+                "except": null
+              },
+              {
+                "title": "Line Infantry",
+                "owners": [
+                  "netherlands",
+                  "sweden"
+                ],
+                "except": null
+              },
+              {
+                "title": "Military Drill",
+                "owners": [],
+                "except": null
+              }
+            ],
             "rows": 4,
             "extraNpr": []
           },
@@ -108464,151 +111021,33 @@ const EU_DATA = {
           "rounds": 4,
           "requiredBots": [],
           "dynamicNprs": [],
-          "powerStruggles": [],
+          "powerStruggles": [
+            "Thirty Years’ War",
+            "Great Northern War",
+            "The Italian Wars"
+          ],
           "variant": null,
           "missions": {
-            "picks": 2,
+            "picks": 0,
             "noReplace": false,
             "completed": {},
             "fixed": {},
             "substitutions": [],
             "decks": {
-              "netherlands": [
-                {
-                  "deck": "native",
-                  "label": "1D",
-                  "start": true
-                },
-                {
-                  "deck": "native",
-                  "label": "2A",
-                  "start": false
-                },
-                {
-                  "deck": "native",
-                  "label": "2H",
-                  "start": false
-                },
-                {
-                  "deck": "native",
-                  "label": "3B",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "1C",
-                  "start": true
-                },
-                {
-                  "deck": "generic",
-                  "label": "1F",
-                  "start": true
-                },
-                {
-                  "deck": "generic",
-                  "label": "2B",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "2C",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "3C",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "3H",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "3K",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "4B",
-                  "start": false
-                }
-              ],
-              "aragon": [
-                {
-                  "deck": "generic",
-                  "label": "1A",
-                  "start": true
-                },
-                {
-                  "deck": "generic",
-                  "label": "1C",
-                  "start": true
-                },
-                {
-                  "deck": "generic",
-                  "label": "1D",
-                  "start": true
-                },
-                {
-                  "deck": "generic",
-                  "label": "2A",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "2C",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "2D",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "2G",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "2H",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "3A",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "3G",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "3H",
-                  "start": false
-                },
-                {
-                  "deck": "generic",
-                  "label": "3M",
-                  "start": false
-                }
-              ]
+              "netherlands": [],
+              "aragon": [],
+              "denmark": [],
+              "sweden": [],
+              "austria": [],
+              "france": []
             },
             "printed": {
-              "netherlands": [
-                "1D",
-                "1C",
-                "1F"
-              ],
-              "aragon": [
-                "1A",
-                "1C",
-                "1D"
-              ]
+              "netherlands": [],
+              "aragon": [],
+              "denmark": [],
+              "sweden": [],
+              "austria": [],
+              "france": []
             }
           },
           "setups": {
@@ -108945,7 +111384,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Franche-Comte",
+                  "name": "Franche-Comté",
                   "large": false
                 },
                 {
@@ -108962,15 +111401,18 @@ const EU_DATA = {
                 },
                 {
                   "name": "Brugge",
-                  "large": false
+                  "large": false,
+                  "unrest": true
                 },
                 {
                   "name": "Gent",
-                  "large": false
+                  "large": false,
+                  "unrest": true
                 },
                 {
                   "name": "Antwerpen",
-                  "large": false
+                  "large": false,
+                  "unrest": true
                 }
               ],
               "distantProvinces": [],

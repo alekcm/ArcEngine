@@ -69,7 +69,11 @@ const EUColonies = {
 
     /** Colonists a Realm adds in Cleanup A5: its Colonial Claims, at most 4. */
     colonistGain(state, mat) {
-        return Math.min(this.C.CLEANUP_MAX, this.colonialClaims(state, mat).length);
+        const scId = state?.opts?.scenario || state?.scenario;
+        const sc = scId && typeof EU_DATA !== 'undefined'
+            ? (EU_DATA.scenarios?.scenarios || []).find(s => s.id === scId) : null;
+        const inti = sc?.rules?.intiReligion && mat?.id === 'inca' ? 1 : 0;
+        return Math.min(this.C.CLEANUP_MAX, this.colonialClaims(state, mat).length) + inti;
     },
 
     /** The capital Area of a Realm, uppercased, or null. */

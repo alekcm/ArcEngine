@@ -86,6 +86,7 @@ test('3D renderer consumes server views and sends recruit/move/end-turn intents 
             armies: [{ where: 'South England', realm: 'england', mine: true, strength: 2 }],
         },
         turn: { phase: 'action', seat: 0, age: 1, round: 1 },
+        movement: [{ from: 'South England', to: 'Ile de France' }],
         action: { events: { '0': 1 } }, events: { perRound: 1 },
         income: { collected: false }, hand: [],
     };
@@ -201,7 +202,7 @@ test('guests and unsupported scenarios cannot initiate a campaign', () => {
     EUGame3D._startCampaign('england');
     assert.deepEqual(c.sent, []);
     c.client.connected = false;
-    EUGame3D.lobbyAction('create', { scenario: 'S3-01', name: 'Wrong' });
+    EUGame3D.lobbyAction('create', { scenario: 'S4-01', name: 'Wrong' });
     assert.deepEqual(c.calls.rooms, []);
 });
 
@@ -240,6 +241,7 @@ test('area inspection is distinct from a city selection and can send area-level 
     const c = setup(), inspected = [];
     c.hud.showArea = (...args) => inspected.push(args);
     EUGame3D.view = { phase: 'play', turn: { phase: 'action', seat: 0 }, mats: {},
+        movement: [{ from: 'South England', to: 'Ile de France' }],
         sieges: { provinces: [], armies: [] } };
     EUGame3D.select({ kind: 'area', name: 'Ile de France' });
     assert.equal(EUGame3D.selected, null);

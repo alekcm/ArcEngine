@@ -783,17 +783,38 @@ function applyScenarioOpening(state, sc) {
         const before = EUBudget.manpower(mat).units;
         if (rules.realmNames?.[mat.id]) mat.name = rules.realmNames[mat.id];
         mat.prestige = rules.startingPrestige?.[mat.id] || 0;
-        mat.ducats = rules.startingDucats?.[mat.id] ?? mat.ducats;
+        mat.ducats = (rules.startingDucats?.[mat.id] ?? mat.ducats) + (rules.extraDucats?.[mat.id] || 0);
         mat.manpowerBonus = rules.manpowerBonus?.[mat.id] || 0;
+        if (rules.capitals?.[mat.id]) {
+            const cap = rules.capitals[mat.id];
+            const found = (mat.towns || []).find(t => t.name === cap);
+            if (found) {
+                for (const t of mat.towns || []) t.capital = t === found;
+            }
+        }
+        if ((rules.rulerIllHealth || []).includes(mat.id) && mat.ruler) {
+            mat.ruler.illHealth = true;
+            mat.ruler.health = Math.max(mat.ruler.health || 0, 1);
+        }
         if (features.hre === false) mat.emperor = false;
         else if (opening.emperor) {
             mat.emperor = mat.id === opening.emperor.realm;
             if (mat.emperor) mat.imperialAuthority = opening.emperor.authority;
         }
-        if (features.vassals === false) mat.vassals = [];
-        for (const k of ['adm', 'dip', 'mil']) mat.monarch[k] += state.powerChoices?.[seat]?.[k] || 0;
+        if (features.vassals === false || rules.noStartingVassals) mat.vassals = [];
+        for (const k of ['adm', 'dip', 'mil']) {
+            if (rules.startWithRulerPower && !mat.bot) {
+                const skill = mat.ruler && !mat.interregnum && mat.ruler.skill
+                    ? mat.ruler.skill[k] : EURulesData.MONARCH.INTERREGNUM_SKILL;
+                mat.monarch[k] = skill + (state.powerChoices?.[seat]?.[k] || 0);
+            } else {
+                mat.monarch[k] += state.powerChoices?.[seat]?.[k] || 0;
+            }
+        }
         mat.manpowerAvailable += EUBudget.manpower(mat).units - before;
-        if (rules.noMissions || rules.tierMissions) { mat.missions = []; mat.missionsAside = []; }
+        if (rules.noMissions || rules.tierMissions || rules.tierMissionRealm === mat.id) {
+            mat.missions = []; mat.missionsAside = [];
+        }
     }
     if (opening.emperor && !matOf(state, opening.emperor.realm)) {
         state.nprEmpire = { id: opening.emperor.realm, name: realmTitle(opening.emperor.realm), npr: true,
@@ -1202,6 +1223,11 @@ EURules.add('collect', {
         }
 
         let ducats = round1(mat.ducats + budget.total);
+        const scCollect = scenarioOf(state)?.rules || {};
+        if (scCollect.extraTaxInterestRealm === mat.id
+            && (scCollect.extraTaxIncome?.[mat.id] || 0) > EUBudget.taxIncome(mat).ducats) {
+            mat.interest.push({ from: state.turn.round, reason: 'extra-tax' });
+        }
         // 07 Loans: a Realm that cannot cover its expenses is forced to take Loans
         // (5 Ducats and one Interest token each) until the Treasury is back at 0, or it
         // holds the 5 tokens of the limit. Only then is it Bankrupt (07 Bankruptcy).
@@ -1354,6 +1380,7 @@ EURules.add('nextPhase', {
         // §4.6 "End of Age Routine": new Milestones and new Ideas for the new Age.
         const ageEnd = state.turn.round === 1 && report && report.endedAge;
         if (ageEnd) { runEndOfAge(state, state.turn.age); replacements.unshift(...endAgeDecisionSteps(state)); }
+        syncPowerStruggleSchedule(state);
         snapshotMissionRound(state);
         // A new Round starts with the Draw Phase and a clean status mat.
         for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats))) {
@@ -2084,7 +2111,13 @@ function catholicRealms(state) {
  * number of Catholic PRs; the Roma slot comes in addition.
  */
 EURules.curiaSlots = function curiaSlots(state) {
+    const scRules = scenarioOf(state)?.rules || {};
+    if (scRules.curiaSlots) return scRules.curiaSlots;
     const cfg = EURulesData.CURIA;
+    if (scRules.sejm) {
+        const humans = Object.values(state.mats || {}).filter(m => m && !m.bot).length;
+        return Math.max(1, Math.min(cfg.SLOTS, humans));
+    }
     const count = catholicRealms(state).length;
     return Math.max(1, Math.min(cfg.SLOTS, count + cfg.SLOTS_OVER_CATHOLICS));
 };
@@ -2159,6 +2192,7 @@ function seatOpeningCuria(state) {
         if (realm && !matOf(state, realm)) { absent.push(realm); return null; }
         return realm;
     });
+    if (scenarioOf(state)?.rules?.sejm) opening.roma = '';
     const curia = seatCuria(state, opening);
     curia.actions = 0;
     curia.round = state.turn.age + '.' + state.turn.round;
@@ -2192,8 +2226,9 @@ EURules.add('cardinal', {
         const count = cmd.count === undefined ? 1 : cmd.count | 0;
         if (!count) return { ok: false, reason: 'сколько кардиналов: ±1' };
         const catholic = EURulesData.CURIA.CATHOLIC.includes(String(target.religion || '').toLowerCase());
+        const isSejm = !!scenarioOf(state)?.rules?.sejm;
         if (count > 0 && scenarioOf(state)?.id === 'S1-02' && target.id === 'papal-states') return { ok: false, reason: 'Папская область контролирует только Roma Cardinal в этом сценарии' };
-        if (count > 0 && !catholic) {
+        if (count > 0 && !catholic && !isSejm) {
             // §19: "Only PRs whose State Religion is Catholic may have Cardinals".
             return { ok: false, reason: 'кардиналы бывают только у католических держав' };
         }
@@ -2401,20 +2436,24 @@ EURules.add('scorePrestige', {
         const mark = state.turn.age + '.' + state.turn.round;
         if (state.prestigeScoredRound === mark) return { ok: false, reason: 'престиж этого раунда уже посчитан' };
         const rows = [];
-        // 1. Uncontested Papal Controller: Catholic PRs - 1, max 3.
+        const scRules = scenarioOf(state)?.rules || {};
+        // 1. Uncontested Papal Controller (or Sejm Controller in S3-03).
         const catholics = catholicRealms(state).length;
         const control = EURules.curiaController(state);
         if (control.realm && control.uncontested && scenarioOf(state)?.id !== 'S2-06') {
-            const amount = Math.min(cfg.UNCONTESTED_PRESTIGE_MAX, Math.max(0, catholics - 1));
+            const humans = Object.values(state.mats || {}).filter(m => m && !m.bot).length;
+            const amount = scRules.sejm
+                ? humans
+                : Math.min(cfg.UNCONTESTED_PRESTIGE_MAX, Math.max(0, catholics - 1));
             const mat = matOf(state, control.realm);
-            if (mat && amount) {
+            if (mat && amount && !(scRules.botNoPrestige && mat.bot)) {
                 mat.prestige = (mat.prestige || 0) + amount;
-                rows.push({ reason: 'курия без спора', realm: mat.id, prestige: amount });
+                rows.push({ reason: scRules.sejm ? 'контроль над Сеймом' : 'курия без спора', realm: mat.id, prestige: amount });
             }
         }
-        // 2. The Emperor at Imperial Authority 6 scores 1.
+        // 2. The Emperor at Imperial Authority 6 scores 1 (skipped in Sejm-only scoring).
         for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
-            if (!mat) continue;
+            if (!mat || scRules.onlySejmAndBgPrestige) continue;
             if (mat.emperor && Number(mat.imperialAuthority) >= EURulesData.HRE.MAX) {
                 mat.prestige = (mat.prestige || 0) + 1;
                 rows.push({ reason: 'империя на пределе', realm: mat.id, prestige: 1 });
@@ -2472,6 +2511,43 @@ EURules.add('scorePrestige', {
         for (const row of struggles.rows) {
             rows.push({ reason: 'борьба за власть: ' + row.why, realm: row.realm,
                 prestige: row.prestige, area: row.area });
+        }
+        // 6. Scenario fixed Battleground scoring rounds (e.g. S3-03 rounds 4 & 8).
+        const played = (state.turn.playedRounds || 0) + 1;
+        if (scRules.battlegroundAreas?.length && scRules.battlegroundScoreRounds?.includes(played)) {
+            const psCfg = EURulesData.POWER_STRUGGLE;
+            for (const area of scRules.battlegroundAreas) {
+                for (const row of scoreBattleground(state, area, psCfg)) {
+                    const mat = matOf(state, row.realm);
+                    if (!mat || (scRules.botNoPrestige && mat.bot)) continue;
+                    mat.prestige = Math.max(0, (mat.prestige || 0) + row.prestige);
+                    rows.push({ reason: 'спорная область: ' + row.why, realm: row.realm, prestige: row.prestige, area: row.area });
+                }
+            }
+            const pen = scRules.battlegroundNonAdjPenalty;
+            if (pen) {
+                for (const realmId of pen.realms || []) {
+                    const mat = matOf(state, realmId);
+                    if (!mat || (scRules.botNoPrestige && mat.bot)) continue;
+                    const home = new Set(realmAreas(state, mat));
+                    const heldBg = scRules.battlegroundAreas.filter(a => home.has(a));
+                    const nonBg = [...home].filter(a => !scRules.battlegroundAreas.includes(a));
+                    const reach = new Set(nonBg);
+                    const queue = nonBg.slice();
+                    while (queue.length) {
+                        const cur = queue.shift();
+                        for (const nxt of state.adjacency?.[cur] || []) {
+                            if (home.has(nxt) && !reach.has(nxt)) { reach.add(nxt); queue.push(nxt); }
+                        }
+                    }
+                    const isolated = heldBg.filter(a => !reach.has(a));
+                    if (isolated.length && pen.prestige) {
+                        const loss = isolated.length * pen.prestige;
+                        mat.prestige = Math.max(0, (mat.prestige || 0) - loss);
+                        rows.push({ reason: 'несоседние спорные области', realm: mat.id, prestige: -loss });
+                    }
+                }
+            }
         }
         state.prestigeScoredRound = mark;
         return { ok: true, log: { kind: 'prestige', data: { round: mark, rows,
@@ -3863,7 +3939,15 @@ function milestoneFaces() {
  * A face already on the table of this Age is not dealt twice.
  */
 function dealMilestones(state, age) {
-    const faces = milestoneFaces().filter(f => f.age === age);
+    const scRules = scenarioOf(state)?.rules || {};
+    if (scRules.noMilestones) { state.milestones = []; return []; }
+    const removed = new Set(scRules.milestonesRemove || []);
+    if (scRules.noDistantMilestones) {
+        for (const title of EURulesData.SCENARIO.DISTANT_MILESTONES) removed.add(title);
+    }
+    const faces = milestoneFaces().filter(f => f.age === age
+        && !removed.has(f.title)
+        && !(scRules.noExpansionMilestones && String(f.category || '').toLowerCase() === 'expansion'));
     const taken = new Set((state.milestones || []).map(m => m.id));
     const out = [];
     for (const category of EURulesData.MISSIONS.MILESTONE_CATEGORIES) {
@@ -4135,6 +4219,17 @@ function scenarioCommandReason(state, cmd, seat) {
     if (sc.id === 'S1-02' && mat.id === 'netherlands' && mat.ruler?.name === 'Estates-General' && ['declareWar', 'warOnNpr', 'royalMarriage'].includes(t)) return 'Estates-General не может объявлять войны и заключать браки';
     if (sc.id === 'S1-05' && (t === 'royalMarriage' && target === 'aragon' || t === 'subjugate' && (target === 'england' || mat.id === 'castile' && target === 'aragon'))) return 'это действие запрещено правилами The Thirty Years’ War';
     if (sc.id === 'S1-02' && t === 'royalMarriage' && matOf(state, target)?.ruler?.name === 'Estates-General') return 'Estates-General не вступает в королевские браки';
+    const councilName = sc.rules?.specialRulers?.[mat.id];
+    if (councilName && mat.ruler?.name === councilName && ['declareWar', 'warOnNpr', 'royalMarriage'].includes(t)) {
+        return councilName + ' не может объявлять войны и заключать браки';
+    }
+    const targetCouncil = sc.rules?.specialRulers?.[target];
+    if (t === 'royalMarriage' && targetCouncil && matOf(state, target)?.ruler?.name === targetCouncil) {
+        return targetCouncil + ' не вступает в королевские браки';
+    }
+    if (sc.rules?.dnprNeverAlly && t === 'alliance' && Object.values(dnprByColour(state)).includes(target)) {
+        return 'в этом сценарии нельзя заключать союз с DNPR';
+    }
     if (t === 'subjugate' && (sc.rules?.forbiddenVassals || []).includes(target) && (cmd.mode || 'vassalize') !== 'annex') return 'эта держава не может быть вассализирована в сценарии';
     if (sc.id === 'S2-04' && target === 'ottomans' && (t === 'alliance' || t === 'subjugate' && cmd.mode !== 'annex')) return 'сценарий запрещает союз или вассализацию Османов';
     if (sc.id === 'S2-04' && state.turn.playedRounds === 1 && ['peace', 'surrender'].includes(t) && (mat.bot || matOf(state, target)?.bot)
@@ -4209,7 +4304,143 @@ function scenarioExtras(state, sc) {
             pile.draw.splice(pile.draw.indexOf(id), 1);
             handOf(state, seatOfRealm(state, mat.id)).push({ id, instance: id + '#' + (++state.cardSeq), paid: true, setupBonus: true });
         }
+        if (rules.extraDraw?.[mat.id]) mat.freeDraws = (mat.freeDraws || 0) + rules.extraDraw[mat.id];
+        if (rules.imperialFavors) mat.imperialFavors = 0;
+        if (rules.balticScoring) {
+            mat.startBalticPorts = (mat.towns || [])
+                .map(t => t.name)
+                .filter(n => EURulesData.SCENARIO.BALTIC_PORTS.includes(n));
+        }
+        if (rules.incaRules && mat.id === 'inca') {
+            mat.religion = 'inti';
+            mat.incaLimits = { religion: true, admin: true, diplo: true, military: true };
+        }
     }
+    if (rules.startingDiscards?.length) {
+        for (const id of rules.startingDiscards) {
+            for (const kind of EURulesData.CARDS.DECKS) {
+                const pile = state.decks[kind];
+                const idx = pile && pile.draw.indexOf(id);
+                if (idx >= 0) { pile.draw.splice(idx, 1); pile.discard.push(id); break; }
+            }
+        }
+    }
+    if (rules.startingTruces?.length) {
+        state.truces ||= [];
+        for (const [a, b] of rules.startingTruces) {
+            state.truces.push({ a, b, untilRound: (state.turn.round || 1) + 1 });
+        }
+    }
+    if (rules.dnprProvinces) {
+        state.dnprLand ||= {};
+        for (const [realmId, names] of Object.entries(rules.dnprProvinces)) {
+            for (const name of names) state.dnprLand[name] = realmId;
+        }
+    }
+    for (const entry of sc?.dynamicNprs || []) {
+        if (!entry.includeVassals || entry.realm !== 'denmark') continue;
+        state.dnprLand ||= {};
+        for (const p of EUNpr.provinces(state, 'holstein')) state.dnprLand[p.name] = 'denmark';
+    }
+    if (rules.battlegroundAreas?.length) {
+        state.battleground = rules.battlegroundAreas.slice();
+    }
+    syncPowerStruggleSchedule(state);
+}
+
+/** Sync scheduled Power Struggle cards (S3-02, S3-08) for the current played Round. */
+function syncPowerStruggleSchedule(state) {
+    const schedule = scenarioOf(state)?.rules?.powerStruggleSchedule;
+    if (!schedule || !schedule.length) return;
+    const played = (state.turn?.playedRounds || 0) + 1;
+    const deck = state.powerStruggles ||= { draw: [], active: [], upcoming: null, discard: [], dealt: true };
+    deck.dealt = true;
+    const active = [];
+    const areas = [];
+    let upcoming = null;
+    for (const entry of schedule) {
+        const card = powerStruggleById(entry.card);
+        if (!card) continue;
+        if (played > entry.scoreRound) {
+            if (!deck.discard.includes(card.id)) deck.discard.push(card.id);
+        } else if (played > entry.upcomingRound || played === entry.scoreRound) {
+            active.push(card.id);
+            const list = entry.areas && entry.areas.length ? entry.areas : (card.battleground || []);
+            for (const name of list) {
+                const key = EUGeography.areaName(name) || EUGeography.seaName(name);
+                if (key && !areas.includes(key)) areas.push(key);
+            }
+        } else if (played === entry.upcomingRound && !upcoming) {
+            upcoming = card.id;
+        }
+    }
+    deck.active = active;
+    deck.upcoming = upcoming;
+    state.battleground = areas;
+}
+
+/** S3-06: End-of-Age Baltic Hegemony scoring (non-solo). */
+function scoreBalticAge(state) {
+    const scRules = scenarioOf(state)?.rules || {};
+    if (!scRules.balticScoring) return [];
+    const cfg = EURulesData.SCENARIO;
+    const humans = Object.values(state.mats || {}).filter(m => m && !m.bot);
+    if (humans.length <= 1) return [];
+    const mats = Object.values(state.mats || {}).filter(Boolean);
+    const rows = [];
+    const shipCounts = mats.map(mat => {
+        const ships = (mat.armies || [])
+            .filter(a => cfg.BALTIC_SEAS.includes(String(a.where || '').toUpperCase()))
+            .flatMap(a => a.units || [])
+            .filter(u => !EURulesData.ARMY.LAND.includes(u.type))
+            .reduce((n, u) => n + (u.count || 0), 0);
+        return { mat, ships };
+    });
+    for (const mat of mats) {
+        const startSet = new Set(mat.startBalticPorts || []);
+        const heldPorts = (mat.towns || []).map(t => t.name).filter(n => cfg.BALTIC_PORTS.includes(n));
+        const gainedPorts = heldPorts.filter(n => !startSet.has(n)).length;
+        if (gainedPorts) {
+            const pts = gainedPorts * cfg.BALTIC_PORT_PRESTIGE;
+            mat.prestige = (mat.prestige || 0) + pts;
+            rows.push({ realm: mat.id, prestige: pts, reason: 'новые балтийские порты' });
+        }
+        if (!heldPorts.length) {
+            mat.prestige = Math.max(0, (mat.prestige || 0) - cfg.BALTIC_NO_PORT_PENALTY);
+            rows.push({ realm: mat.id, prestige: -cfg.BALTIC_NO_PORT_PENALTY, reason: 'нет балтийских портов' });
+        }
+    }
+    const maxShips = Math.max(0, ...shipCounts.map(x => x.ships));
+    if (maxShips > 0) {
+        const first = shipCounts.filter(x => x.ships === maxShips);
+        if (first.length === 1) {
+            first[0].mat.prestige = (first[0].mat.prestige || 0) + cfg.BALTIC_SHIPS_FIRST;
+            rows.push({ realm: first[0].mat.id, prestige: cfg.BALTIC_SHIPS_FIRST, reason: 'крупнейший флот на Балтике' });
+            const rest = shipCounts.filter(x => x.ships < maxShips && x.ships > 0);
+            const secondMax = Math.max(0, ...rest.map(x => x.ships));
+            if (secondMax > 0) {
+                const seconds = rest.filter(x => x.ships === secondMax);
+                const share = Math.ceil(cfg.BALTIC_SHIPS_SECOND / seconds.length);
+                for (const s of seconds) {
+                    s.mat.prestige = (s.mat.prestige || 0) + share;
+                    rows.push({ realm: s.mat.id, prestige: share, reason: 'второй флот на Балтике' });
+                }
+            }
+        } else {
+            const share = Math.ceil((cfg.BALTIC_SHIPS_FIRST + cfg.BALTIC_SHIPS_SECOND) / first.length);
+            for (const f of first) {
+                f.mat.prestige = (f.mat.prestige || 0) + share;
+                rows.push({ realm: f.mat.id, prestige: share, reason: 'разделённое первенство флота на Балтике' });
+            }
+        }
+    }
+    for (const { mat, ships } of shipCounts) {
+        if (!ships) {
+            mat.prestige = Math.max(0, (mat.prestige || 0) - cfg.BALTIC_NO_SHIP_PENALTY);
+            rows.push({ realm: mat.id, prestige: -cfg.BALTIC_NO_SHIP_PENALTY, reason: 'нет кораблей на Балтике' });
+        }
+    }
+    return rows;
 }
 function scenarioExtraScore(state, mat) {
     const id = scenarioOf(state)?.id;
@@ -4240,7 +4471,7 @@ function scenarioExtraScore(state, mat) {
 function scenarioBotCandidates(state, old) {
     const sc = scenarioOf(state), human = Object.values(state.mats).find(m => !m.bot);
     if (!human) return [];
-    let ids = sc.id === 'S1-06' ? ['france'] : sc.id === 'S2-06' ? [old.id === 'ottomans' ? 'castile' : old.id === 'venice' ? 'france' : null] : ['denmark', 'poland', 'ottomans'];
+    let ids = sc.id === 'S1-06' ? ['france'] : sc.rules?.soloBotReplacement ? [sc.rules.soloBotReplacement] : sc.id === 'S2-06' ? [old.id === 'ottomans' ? 'castile' : old.id === 'venice' ? 'france' : null] : ['denmark', 'poland', 'ottomans'];
     ids = ids.filter(id => id && !matOf(state, id) && !Object.keys(state.scenarioReplacements || {}).includes(id));
     if (sc.id !== 'S2-07') return ids;
     const distance = id => {
@@ -4256,15 +4487,21 @@ function scenarioBotCandidates(state, old) {
     const best = Math.min(...ids.map(distance)); return ids.filter(id => distance(id) === best);
 }
 function scenarioBotReplacementSteps(state, endedAge) {
-    const sc = scenarioOf(state); if (!['S1-06', 'S2-06', 'S2-07'].includes(sc?.id)) return [];
-    const human = Object.values(state.mats).find(m => !m.bot); if (!human) return [];
-    const tax = m => sc.id === 'S1-06' ? (state.round || []).find(r => r.age === state.turn.age && r.round === state.turn.round && r.realm === m.id)?.taxIncome ?? scenarioTaxIncome(m) : scenarioTaxIncome(m);
-    let bots = Object.values(state.mats).filter(m => m.bot && (sc.id === 'S1-06'
-        ? ['austria', 'denmark'].includes(m.id) && (!m.towns.length || tax(m) < tax(human)) : endedAge && tax(m) <= 6));
-    if (sc.id === 'S1-06') {
-        if (matOf(state, 'france') || Object.values(state.scenarioReplacements || {}).includes('france')) return [];
-        bots.sort((a, b) => tax(a) - tax(b));
-        const tied = bots.filter(m => tax(m) === tax(bots[0])); bots = tied.length ? [tied[EUState.pick(state, tied.length)]] : [];
+    const sc = scenarioOf(state); if (!['S1-06', 'S2-06', 'S2-07', 'S3-06'].includes(sc?.id)) return [];
+    const humans = Object.values(state.mats).filter(m => !m.bot);
+    if (sc.id === 'S3-06' && humans.length !== 1) return [];
+    const human = humans[0]; if (!human) return [];
+    const eclipse = sc.id === 'S1-06' || sc.id === 'S3-06';
+    const tax = m => eclipse ? (state.round || []).find(r => r.age === state.turn.age && r.round === state.turn.round && r.realm === m.id)?.taxIncome ?? scenarioTaxIncome(m) : scenarioTaxIncome(m);
+    const pool = sc.id === 'S1-06' ? ['austria', 'denmark'] : ['muscovy', 'poland'];
+    let bots = Object.values(state.mats).filter(m => m.bot && (eclipse
+        ? pool.includes(m.id) && (!m.towns.length || tax(m) < tax(human)) : endedAge && tax(m) <= 6));
+    if (eclipse) {
+        const rep = sc.id === 'S1-06' ? 'france' : sc.rules.soloBotReplacement;
+        if (matOf(state, rep) || Object.values(state.scenarioReplacements || {}).includes(rep)) return [];
+        bots.sort((a, b) => tax(a) - tax(b) || (sc.id === 'S3-06' ? Number(b.id === 'poland') - Number(a.id === 'poland') : 0));
+        const tied = bots.filter(m => tax(m) === tax(bots[0]));
+        bots = tied.length ? [sc.id === 'S3-06' && tied.some(m => m.id === 'poland') ? tied.find(m => m.id === 'poland') : tied[EUState.pick(state, tied.length)]] : [];
     }
     return bots.filter(b => scenarioBotCandidates(state, b).length).map(b => ({ op: 'scenarioReplace', old: b.id, age: state.turn.age }));
 }
@@ -4274,7 +4511,8 @@ function scenarioReplaceBot(state, oldId, id, age) {
     const before = new Map(EUSiege.provinces(state).map(p => [p.name, p]));
     const occupied = new Set(Object.values(state.mats).flatMap(m => [...m.towns, ...m.vassals].map(t => t.name).concat(m.colonies.map(c => c.area))));
     const extra = [], areas = names => names.flatMap(a => areaProvinces(state, a));
-    const dynamicFrance = sc.id === 'S1-06' && (Object.values(state.dnpr || {}).includes(id) || (sc.dynamicNprs || []).some(n => n.realm === id));
+    const eclipse = sc.id === 'S1-06' || sc.id === 'S3-06';
+    const dynamicFrance = eclipse && (Object.values(state.dnpr || {}).includes(id) || (sc.dynamicNprs || []).some(n => n.realm === id));
     if (sc.id === 'S2-06') {
         if (id === 'france') extra.push(...areas(['BRITTANY & NORMANDY', 'AQUITAINE', 'SEINE', 'LOIRE', 'LANGUEDOC', 'BURGUNDY']).filter(n => !['Savoie', 'Avignon'].includes(n)));
         if (id === 'castile') extra.push(...areas(['LEON', 'CASTILE', 'ANDALUCIA', 'ARAGON', 'SICILY', 'NAPLES']), 'Canarias', 'Sardenya');
@@ -4284,7 +4522,7 @@ function scenarioReplaceBot(state, oldId, id, age) {
         if (id === 'ottomans') extra.push(...areas(['SERBIA & ALBANIA', 'KARAMAN', ...EUNpr.printedProvinces(state, id).map(p => p.area)]));
         if (id === 'poland' || id === 'denmark') extra.push(...(EUPlayers.setupFor(realm, state)?.vassals || []).map(p => p.name));
     } else if (dynamicFrance) extra.push(...EUNpr.provinces(state, id).map(p => p.name));
-    const setup = sc.id === 'S1-06' && age >= 3 ? realm.setup1618 : EUPlayers.setupFor(realm, state);
+    const setup = (sc.id === 'S1-06' || sc.id === 'S3-06') && age >= EURulesData.SCENARIO.S3_06_REPLACEMENT_AGE_MIN ? realm.setup1618 : EUPlayers.setupFor(realm, state);
     const mat = EUPlayers.mat(realm, undefined, state, setup);
     if (extra.length || dynamicFrance) {
         mat.towns = [...new Set(extra)].map(n => EUGeography.province(n, state)).filter(Boolean).map(p => ({ name: p.name, area: p.area,
@@ -4295,10 +4533,12 @@ function scenarioReplaceBot(state, oldId, id, age) {
     mat.vassals = mat.vassals.filter(t => !occupied.has(t.name)); mat.colonies = mat.colonies.filter(c => !occupied.has(c.area));
     if (!mat.towns.some(t => t.capital) && mat.towns.length) mat.towns.slice().sort((a, b) => Number(b.size === 'large') - Number(a.size === 'large') || a.name.localeCompare(b.name))[0].capital = true;
     state.nprHoldings ||= {}; state.nprHoldings[oldId] = oldLand;
-    mat.bot = true; mat.botLevel = old.botLevel; mat.prestige = old.prestige; mat.ideas = old.ideas.slice(); mat.botSpent = 0;
-    mat.botPower = sc.id === 'S1-06' ? 12 : EUBot.level(mat.botLevel)?.power || 0;
+    mat.bot = true; mat.botLevel = old.botLevel;
+    mat.prestige = old.prestige + (sc.id === 'S3-06' ? EURulesData.SCENARIO.S3_06_REPLACEMENT_PRESTIGE : 0);
+    mat.ideas = old.ideas.slice(); mat.botSpent = 0;
+    mat.botPower = (sc.id === 'S1-06' || sc.id === 'S3-06') ? EURulesData.SCENARIO.S3_06_REPLACEMENT_POWER : EUBot.level(mat.botLevel)?.power || 0;
     const deck = scenarioBotDeck(state, mat); mat.botDeck = deck.deck; mat.botRemoved = deck.removed;
-    setupBotPieces(state, mat, { allDeployed: sc.id === 'S1-06', portShips: sc.id !== 'S1-06' });
+    setupBotPieces(state, mat, { allDeployed: sc.id === 'S1-06' || sc.id === 'S3-06', portShips: sc.id !== 'S1-06' && sc.id !== 'S3-06' });
     state.mats[seat] = mat; state.seats.find(s => s.seat === seat).realm = id; state.bots[seat] = { ...state.bots[seat], realm: id }; state.hands[seat] = [];
     if (state.trade?.merchants) { delete state.trade.merchants[seat]; merchantTable(state, true); }
     // The owner changes PR→NPR or NPR→PR, not the occupier. Keep both the
@@ -4354,6 +4594,43 @@ function scriptScenario(state, task) {
         const row = rows.find(p => p.name === s.chosen); if (!row) throw new Error('провинция больше не доступна Лиге');
         scriptGrantProvince(state, mat.id, { ...row, owner: row.npr }, { kind: 'town' }); return true;
     }
+    if (s.op === 'incaFormEmpire' || s.op === 'incaAdoptWestern' || s.op === 'incaLiftLimit'
+        || s.op === 'incaPlaceMerchants' || s.op === 'incaMilitaryBonus' || s.op === 'incaDrawTwoCards'
+        || s.op === 'incaMonarchyReward' || s.op === 'incaAwakenReward') {
+        const mat = matOf(state, 'inca');
+        if (!mat) return true;
+        mat.incaLimits ||= { religion: true, admin: true, diplo: true, military: true };
+        if (s.op === 'incaFormEmpire') mat.name = 'Inca Empire';
+        if (s.op === 'incaAdoptWestern') { mat.incaLimits.religion = false; mat.religion = 'catholic'; }
+        if (s.op === 'incaLiftLimit' && s.limit) mat.incaLimits[s.limit] = false;
+        if (s.op === 'incaMilitaryBonus') mat.manpowerAvailable += EURulesData.SCENARIO.INCA_MIL_INFANTRY;
+        if (s.op === 'incaDrawTwoCards') mat.freeDraws = (mat.freeDraws || 0) + EURulesData.SCENARIO.INCA_DRAW_CARDS;
+        if (s.op === 'incaPlaceMerchants') { mat.merchants = (mat.merchants || []).concat(['South America', 'North America']); merchantTable(state, true); }
+        state.contentEvent.steps.push({ op: s.op, realm: mat.id });
+        return true;
+    }
+    if (s.op === 'patriotismDnpr') {
+        const used = new Set(Object.keys(dnprByColour(state)));
+        const palette = ['pink', 'blue', 'green', 'orange', 'yellow', 'violet'];
+        const colour = palette.find(c => !used.has(c));
+        const usedRealms = new Set(Object.values(dnprByColour(state)));
+        const candidates = EUNpr.realms().filter(r => !matOf(state, r.id) && !usedRealms.has(r.id)
+            && EUNpr.provinces(state, r.id).length > 0 && !missionRealmAtWar(state, r.id));
+        const pick = candidates.find(r => EUNpr.areaNames(state, r.id).some(a => (state.adjacency?.[a] || [])
+            .some(adj => Object.values(state.mats || {}).some(m => m && realmAreas(state, m).includes(adj)))));
+        if (pick && colour) {
+            state.dnpr ||= {}; state.dnpr[colour] = pick.id;
+            state.dnprLand ||= {};
+            for (const p of EUNpr.provinces(state, pick.id)) state.dnprLand[p.name] = pick.id;
+            const actor = state.mats[state.contentEvent.actor];
+            const areas = EUNpr.areaNames(state, pick.id);
+            if (actor && areas.length) {
+                actor.alliances = [...new Set([...(actor.alliances || []), pick.id])];
+            }
+            state.contentEvent.steps.push({ op: s.op, realm: pick.id, colour });
+        }
+        return true;
+    }
     if (s.op !== 'scenarioReplace') return false;
     const old = matOf(state, s.old); if (!old) return true;
     const ids = scenarioBotCandidates(state, old);
@@ -4376,7 +4653,10 @@ function tierMissionEligible(state, mat, face) {
     return face.tier === 1 || (scenarioOf(state)?.tierMissions || []).some(m => m.tier === face.tier - 1 && (mat.missionsDone || []).includes(m.id));
 }
 function missionHandView(state, mat) {
-    if (scenarioOf(state)?.rules?.tierMissions) return (scenarioOf(state)?.tierMissions || []).filter(m => tierMissionEligible(state, mat, m)).map(m => ({ id: m.id, scored: false }));
+    const rules = scenarioOf(state)?.rules;
+    if (rules?.tierMissions || (rules?.tierMissionRealm && rules.tierMissionRealm === mat.id)) {
+        return (scenarioOf(state)?.tierMissions || []).filter(m => tierMissionEligible(state, mat, m)).map(m => ({ id: m.id, scored: false }));
+    }
     return mat.missions || [];
 }
 function tierMissionMet(state, mat, c) {
@@ -4408,6 +4688,46 @@ function tierMissionMet(state, mat, c) {
     }
     if (c.cores) return [...names].filter(n => c.cores.includes(missionCoreOwner(state, n, true))).length >= c.count;
     if (c.originalElectors) return EURulesData.HRE.ELECTOR_AREAS.every(a => areaProvinces(state, a).every(n => names.has(n)));
+    if (c.realmsEliminated) return c.realmsEliminated.every(id => !EUNpr.allProvinces(state, id).length);
+    if (c.ownsAny) return c.ownsAny.some(n => names.has(EUGeography.provinceName(n, state)) || provinces.some(p => p.area === EUGeography.areaName(n, state)));
+    if (c.adjacentMainMapRealm) {
+        const mine = new Set(realmAreas(state, mat));
+        return Object.values(state.mats || {}).some(other => other && other !== mat
+            && realmAreas(state, other).some(a => mine.has(a) || (state.adjacency?.[a] || []).some(n => mine.has(n))));
+    }
+    if (c.ideasByDeck) {
+        const owned = (mat.ideas || []).map(id => ideaFace(id)).filter(Boolean);
+        return Object.entries(c.ideasByDeck).every(([deck, n]) => owned.filter(f => f.deck === deck).length >= n);
+    }
+    if (c.ownsContinent) return provinces.some(p => EUGeography.area(p.area, state)?.region === c.ownsContinent);
+    if (c.ownsMainMap) return provinces.some(p => !EUGeography.area(p.area, state)?.distant);
+    if (c.ownsMainMapDnprCapital) {
+        return Object.values(dnprByColour(state)).some(id => {
+            const cap = EUNpr.capitalProvince(id);
+            const row = cap && EUGeography.province(cap, state);
+            return row && !EUGeography.area(row.area, state)?.distant && names.has(row.name);
+        });
+    }
+    if (c.shipsAcrossContinents) {
+        const seas = new Set((mat.armies || []).filter(a => (a.units || []).some(u => !EURulesData.ARMY.LAND.includes(u.type))).map(a => a.where));
+        const regions = new Set();
+        for (const area of EUGeography.snapshot(state).areas) {
+            if (!area.distant) continue;
+            if ([...EUColonies.seasOfArea(area.name, state)].some(z => seas.has(z))) regions.add(area.region);
+        }
+        return regions.size >= EURulesData.SCENARIO.S3_06_REPLACEMENT_AGE_MIN;
+    }
+    if (c.soleOwnerContinent) {
+        return Object.values(state.mats || {}).every(other => !other || other === mat
+            || ![...other.towns, ...other.vassals, ...other.colonies].some(t => EUGeography.area(t.area, state)?.region === c.soleOwnerContinent));
+    }
+    if (c.ownsStartOfEachOtherPr) {
+        return Object.values(state.mats || {}).every(other => {
+            if (!other || other === mat) return true;
+            const startAreas = new Set(other.missionStart?.areas || []);
+            return provinces.some(p => startAreas.has(p.area));
+        });
+    }
     return false;
 }
 function scenarioInstantVictory(state) {
@@ -4442,7 +4762,8 @@ function mediterraneanObjectives(state, mat) {
 EURules.missionFaces = allMissionFaces;
 EURules.missionHandView = missionHandView;
 function missionPool(state, realmId) {
-    if (scenarioOf(state)?.rules?.noMissions || scenarioOf(state)?.rules?.tierMissions) return [];
+    const scRules = scenarioOf(state)?.rules;
+    if (scRules?.noMissions || scRules?.tierMissions || scRules?.tierMissionRealm === realmId) return [];
     const all = ((typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [])
         .filter(m => !String(m.source).includes('/dd-'));
     const sc = scenarioOf(state);
@@ -8394,6 +8715,9 @@ EURules.add('move', {
         if (!gate.mat) return { ok: false, reason: gate.error };
         if (!isActive(state, ctx.seat) || gate.mat.hasPassed) return { ok: false, reason: 'сейчас не ваш ход' };
         if (battleAt(state)) return {ok:false,reason:'сначала закончите открытые бои'};
+        if (EURules.isOffLimits(state, cmd.to) || (cmd.via && EURules.isOffLimits(state, cmd.via))) {
+            return { ok: false, reason: 'область вне игры по сценарию' };
+        }
         const plan = landMovePlan(state, ctx.seat, cmd); if (!plan.ok) return plan;
         if (!plan.needsDecision) return executeLandMove(state, ctx.seat, cmd, plan);
         const parent = state.contentEvent, granted = parent?.executing;
@@ -9548,26 +9872,26 @@ function lostTaxValue(mat) {
 function finalRows(state) {
     const control = EURules.curiaController(state);
     const catholics = catholicRealms(state).length;
+    const scRules = scenarioOf(state)?.rules || {};
     const rows = [];
     for (const [key, mat] of Object.entries(state.mats || {})) {
-        if (!mat) continue;
+        if (!mat || (scRules.botNoPrestige && mat.bot)) continue;
         const tax = EUBudget.taxIncome(mat).ducats;
-        const parts = {
-            tax,
-            cores: (mat.cores || []).length,
-            marriages: (mat.marriages || []).length,
-            alliances: 2 * (mat.alliances || []).length,
-            papal: control.realm === mat.id ? catholics : 0,
-            emperor: mat.emperor ? (Number(mat.imperialAuthority) || 0) : 0,
-            stability: 2 * (mat.stability || 0),
-            occupied: -lostTaxValue(mat),
-            interest: -((mat.interest || []).length),
-            scenario: scenarioExtraScore(state, mat),
-        };
-        // §4.7: Missions in hand whose requirement holds count their printed Prestige.
-        // Only requirements the table can read from its own state are checked here;
-        // the rest are listed as unchecked, never guessed.
-        const hand = missionsInHand(state, mat);
+        const parts = scRules.noFinalScoring
+            ? { tax: 0, cores: 0, marriages: 0, alliances: 0, papal: 0, emperor: 0, stability: 0, occupied: 0, interest: 0, scenario: 0, missions: 0 }
+            : {
+                tax,
+                cores: (mat.cores || []).length,
+                marriages: (mat.marriages || []).length,
+                alliances: 2 * (mat.alliances || []).length,
+                papal: control.realm === mat.id ? catholics : 0,
+                emperor: mat.emperor ? (Number(mat.imperialAuthority) || 0) : 0,
+                stability: 2 * (mat.stability || 0),
+                occupied: -lostTaxValue(mat),
+                interest: -((mat.interest || []).length),
+                scenario: scenarioExtraScore(state, mat),
+            };
+        const hand = scRules.noFinalScoring ? { met: [], unchecked: [] } : missionsInHand(state, mat);
         parts.missions = hand.met.reduce((n, m) => n + m.prestige, 0);
         const bonus = Object.values(parts).reduce((n, v) => n + v, 0);
         const monarch = mat.monarch ? (mat.monarch.adm | 0) + (mat.monarch.dip | 0) + (mat.monarch.mil | 0) : 0;
@@ -11001,6 +11325,11 @@ function runEndOfAge(state, age) {
         }
         book.display[deck] = fresh;
     }
+    // Scenario-timed «Not HRE» areas on entering a new Age (e.g. S3-05 Age II).
+    const ageNotHre = scenarioOf(state)?.rules?.ageNotHre?.[age] || [];
+    for (const area of ageNotHre) { state.hreLeft ||= {}; state.hreLeft[area] = true; }
+    // Scenario end-of-Age Baltic scoring (S3-06).
+    const baltic = scoreBalticAge(state);
     // §18.6: every HRE Area is checked against who holds its Provinces now, so a
     // «Not HRE» token is placed or lifted the moment the board says so.
     const hre = sweepHreAreas(state);
@@ -11008,7 +11337,7 @@ function runEndOfAge(state, age) {
     const religion = checkHreReligion(state);
     if (religion.changed) state.hreReligionLog = (state.hreReligionLog || []).concat([religion]);
     state.hreSweep = (state.hreSweep || []).concat([{ age, ...hre }]);
-    return { age, replaced, hre, religion };
+    return { age, replaced, hre, religion, baltic };
 }
 
 /**
@@ -12500,7 +12829,10 @@ EURules.endRoundBots = function endRoundBots(state) {
         const spent = Math.max(0, mat.botSpent || 0);
         // "All cubes in Spent [Bot Power] are discarded in Phase 4", then the
         // difficulty row is gained at the end of the Round.
-        const gained = level ? level.power : 0;
+        const scBot = scenarioOf(state)?.rules || {};
+        const gained = scBot.botFixedPowerIncome?.[mat.id] !== undefined
+            ? scBot.botFixedPowerIncome[mat.id]
+            : (level ? level.power : 0) + (scBot.botPowerIncomeBonus?.[mat.id] || 0);
         // Spent cubes go back to Supply, not to the bot: only what it did not spend
         // stays Available, and the row of its difficulty is added on top.
         const keep = Math.max(0, (mat.botPower || 0) - spent);
@@ -13045,7 +13377,7 @@ EURules.eventDeck = function eventDeck(state, age, half) {
             : ids.slice()).filter(id => {
             const card = eventById(id);
             if (!card) throw new Error(sc.id + ': не найдена карта ' + id);
-            if (String(card.source).includes('/dd-')) throw new Error(sc.id + ': карта дополнения вне базовой колоды');
+            if (String(card.source).includes('/dd-') && !sc.rules?.allowDdEvents) throw new Error(sc.id + ': карта дополнения вне базовой колоды');
             // A Realm-Event of a Realm not at this table is never dealt (§16.1).
             return true;
         }));
@@ -13087,11 +13419,18 @@ EURules.dealEvents = function dealEvents(state) {
             + EURulesData.EVENT.DISPLAY_EXTRA;
     const age = state.turn.age;
     // Two Rounds per half of an Age where the Scenario prints its halves.
-    const half = sc && sc.eventDecks && !sc.rules?.noReplace ? (state.turn.round <= (sc.rules && sc.rules.roundsPerHalf || EURulesData.ROUND.ROUNDS_PER_AGE / 2) ? 1 : 2) : 0;
+    const half = sc && sc.eventDecks && !sc.rules?.noReplace
+        ? (sc.rules?.eventDeckSingleHalf ? 1
+            : (state.turn.round <= (sc.rules && sc.rules.roundsPerHalf || EURulesData.ROUND.ROUNDS_PER_AGE / EURulesData.SCENARIO.HALF) ? 1 : EURulesData.SCENARIO.HALF))
+        : 0;
     const roundKey = sc?.roundEvents?.length ? (state.turn.playedRounds || 0) + 1 : 0;
     const pile = state.eventDeck && state.eventDeck.age === age && (state.eventDeck.half || 0) === half && (state.eventDeck.roundKey || 0) === roundKey
         ? state.eventDeck
         : { age, half, roundKey, draw: EURules.eventDeck(state, age, half), discard: [] };
+    if ((state.turn.playedRounds || 0) === 0 && sc?.rules?.startingDisplayEvents?.length) {
+        const pinned = sc.rules.startingDisplayEvents.filter(id => pile.draw.includes(id));
+        pile.draw = pinned.concat(pile.draw.filter(id => !pinned.includes(id)));
+    }
     state.eventDeck = pile;
     const row = [];
     for (let i = 0; i < size && pile.draw.length; i++) {
@@ -15878,7 +16217,9 @@ function scriptSpecialEffect(state, task) {
         } return true;
     }
     if (s.op === 'rebelTown') {
-        const row = scriptTownRows(state).find(t => t.name === s.name && t.kind === 'town');
+        const cap = s.name === 'Paris' ? scenarioOf(state)?.rules?.capitals?.france : null;
+        const targetName = cap || s.name;
+        const row = scriptTownRows(state).find(t => t.name === targetName && t.kind === 'town');
         if (row) rebelTake(state, state.mats[row.seat], row.name, 1); return true;
     }
     if (s.op === 'leaveAreas' || s.op === 'leaveCoreAreas') {
@@ -16155,11 +16496,12 @@ function scriptComplexEffect(state, task) {
         const eligible = EUGeography.snapshot(state).areas.filter(a => a.hre !== 'outside' && !areaLeftHre(state, a.name)
             && CATHOLIC_FAMILY.includes(EURules.faithOf(a.name, state)) && !empAreas.includes(a.name)
             && ![...EUColonies.seasOfArea(a.name, state)].some(z => EUGeography.sea(z)?.marker === '†') && !EURules.isOffLimits(state, a.name)).map(a => a.name);
-        const preferred = n.preferred.filter(a => eligible.includes(a));
+        const refCount = scenarioOf(state)?.rules?.reformationCount ?? n.count;
+        const preferred = n.preferred.filter(a => eligible.includes(a)).slice(0, refCount);
         const fallback = [...new Set(n.fallback.flatMap(id => scriptAreas(state, id)))].filter(a => CATHOLIC_FAMILY.includes(EURules.faithOf(a, state)) && !EURules.isOffLimits(state, a));
         q(fx('faith', { religion: 'protestant', selector: areas(...preferred), count: 'all' }),
-            fx('faith', { religion: 'protestant', selector: areas(...eligible.filter(a => !preferred.includes(a))), count: Math.max(0, n.count - preferred.length) }),
-            ...(eligible.length < n.count ? [fx('faith', { religion: 'protestant', selector: areas(...fallback), count: n.count - eligible.length })] : []),
+            fx('faith', { religion: 'protestant', selector: areas(...eligible.filter(a => !preferred.includes(a))), count: Math.max(0, refCount - preferred.length) }),
+            ...(eligible.length < refCount ? [fx('faith', { religion: 'protestant', selector: areas(...fallback), count: refCount - eligible.length })] : []),
             fx('faith', { religion: 'protestant', selector: { kind: 'areas', hre: true, faith: 'diverse' }, count: 'all' })); return true;
     }
     if (s.op === 'religiousTurmoil') {
@@ -17766,7 +18108,9 @@ function applyAttrition(state, activeSeat) {
  */
 function applyNative(state, activeSeat) {
     const said = [];
+    const incaSafe = !!scenarioOf(state)?.rules?.incaRules;
     for (const { seat, mat } of matsAtTable(state)) {
+        if (incaSafe && mat.id === 'inca') continue;
         const lost = Math.min(mat.colonists || 0, EURulesData.EVENT.SECONDARY.NATIVE_COLONISTS);
         mat.colonists = (mat.colonists || 0) - lost;
         const ignored = seat === activeSeat || !!mat.bot;
@@ -17975,8 +18319,10 @@ function activatePowerStruggle(state, pick) {
         // (S2-01 recommends: Italian Wars, Balkans, Thirty Years, Spanish
         // Succession, Seven Years, Napoleonic) — those are the BASE deck's cards,
         // named in words — else the sheet's order, face-up (§17.4).
-        const named = (scenarioOf(state) || {}).powerStruggles || [];
-        const picked = named.map(name => powerStruggleById(name)).filter(Boolean).map(c => c.id);
+        const sc = scenarioOf(state);
+        const named = sc?.powerStruggles || [];
+        let picked = named.map(name => powerStruggleById(name)).filter(Boolean).map(c => c.id);
+        if (sc?.rules?.shufflePowerStruggles && picked.length) picked = EUState.shuffle(state, picked);
         const rest = powerStruggleCards().map(c => c.id).filter(id => !picked.includes(id));
         deck.draw = picked.length ? picked.concat(rest) : powerStruggleCards().map(c => c.id);
         deck.upcoming = deck.draw[0] || null;
@@ -18094,25 +18440,33 @@ function scorePowerStruggles(state) {
     const cfg = EURulesData.POWER_STRUGGLE;
     const rows = [];
     const cards = [];
+    const scRules = scenarioOf(state)?.rules || {};
+    const schedule = scRules.powerStruggleSchedule || [];
+    const played = (state.turn?.playedRounds || 0) + 1;
+    const keepActive = [];
     for (const id of deck.active) {
         const card = powerStruggleById(id);
         if (!card) continue;
-        const areas = (card.battleground || [])
+        const sched = schedule.find(e => powerStruggleById(e.card)?.id === card.id);
+        if (sched && sched.scoreRound && played < sched.scoreRound) { keepActive.push(id); continue; }
+        const rawAreas = (sched && sched.areas && sched.areas.length) ? sched.areas : (card.battleground || []);
+        const areas = rawAreas
             .map(n => EUGeography.areaName(n) || EUGeography.seaName(n)).filter(Boolean);
         const scored = [];
         for (const area of areas) scored.push(...scoreBattleground(state, area, cfg));
         for (const row of scored) {
             const mat = matOf(state, row.realm);
-            if (!mat) continue;
+            if (!mat || (scRules.botNoPrestige && mat.bot)) continue;
             mat.prestige = Math.max(0, (mat.prestige || 0) + row.prestige);
         }
         rows.push(...scored);
         cards.push({ id: card.id, title: card.title, areas, criteria: card.criteria || [] });
     }
-    deck.discard = (deck.discard || []).concat(deck.active);
-    deck.active = [];
+    const doneIds = deck.active.filter(id => !keepActive.includes(id));
+    deck.discard = (deck.discard || []).concat(doneIds);
+    deck.active = keepActive;
     // "remove all Battleground Area tokens" (§4.4 E) once no Active card names them.
-    state.battleground = [];
+    if (!keepActive.length && !scRules.battlegroundAreas?.length) state.battleground = [];
     return { rows, cards };
 }
 
@@ -18253,6 +18607,15 @@ EURules.secondary = function secondary(state, card, activeSeat, cmd) {
             continue;
         }
         if (key === 'powerStruggle') {
+            const scPs = scenarioOf(state)?.rules || {};
+            if (scPs.ignoreEventPowerStruggle) {
+                done.push({ symbol: key, said: 'борьба за власть идёт по расписанию сценария' });
+                continue;
+            }
+            if (scPs.whitePowerStruggleOnly && effects.powerStruggleColour === 'gray') {
+                done.push({ symbol: key, said: 'серый символ борьбы за власть в этом сценарии не срабатывает' });
+                continue;
+            }
             const one = applyPowerStruggle(state);
             if (one.refused) refused.push({ symbol: key, why: one.refused });
             else done.push({ symbol: key, ...one });
@@ -18648,15 +19011,18 @@ function newTradeDeck(state) {
     // one — the Scenario narrows what was dealt, it does not reseed the table.
     const order = EUState.shuffle(state, cards.map(c => c.id));
     const byId = new Map(cards.map(c => [c.id, c]));
-    const ids = marks
-        ? order.filter(id => { const c = byId.get(id);
-            if (sc.rules?.tradeRemove?.includes(id)) return false;
-            if ((c.continents || []).some(n => sc.rules?.tradeReturn?.includes(n))) return true;
-            return !(c && ((marks.dagger && c.dagger) || (marks.star && c.star))); })
-        : order;
+    const include = sc?.rules?.tradeInclude;
+    const ids = include
+        ? order.filter(id => include.includes(id))
+        : marks
+            ? order.filter(id => { const c = byId.get(id);
+                if (sc.rules?.tradeRemove?.includes(id)) return false;
+                if ((c.continents || []).some(n => sc.rules?.tradeReturn?.includes(n))) return true;
+                return !(c && ((marks.dagger && c.dagger) || (marks.star && c.star))); })
+            : order;
     // §12.6 "Distant Trade": the cards set aside are kept, by their Distant
     // Continent, so the first Claim on that Continent can shuffle them back in.
-    const setAside = order.filter(id => !ids.includes(id));
+    const setAside = include ? [] : order.filter(id => !ids.includes(id));
     return { draw: ids, discard: [], setAside };
 }
 
@@ -18668,11 +19034,14 @@ function newTradeDeck(state) {
  * Trade Card's left edge (`card.continents`).
  * @returns {number} how many cards came back
  */
-function openDistantTrade(state, area) {
+function openDistantTrade(state, area, actor = null) {
     const row = EUGeography.area(area, state);
     if (!row || !row.distant) return 0;
     const number = EURulesData.TRADE.CONTINENTS[row.region];
     if (!number) return 0;
+    const sc = scenarioOf(state);
+    if (sc?.rules?.ignoreAmericaTradeOpen && number === EURulesData.SCENARIO.INCA_AMERICA_CONTINENT
+        && (!actor || actor === 'inca' || EURulesData.SCENARIO.INCA_NATIVE_DNPRS.includes(actor))) return 0;
     const pile = state.tradeDeck = state.tradeDeck || { draw: [], discard: [] };
     pile.setAside = pile.setAside || [];
     const back = pile.setAside.filter(id => {
@@ -18719,9 +19088,11 @@ function merchantTable(state, create) {
         state.trade.merchants = state.trade.merchants || {};
     }
     const table = state.trade.merchants;
+    const maxMerchants = scenarioOf(state)?.rules?.maxMerchants;
     for (const [key, mat] of Object.entries(state.mats || {})) {
         if (!mat || table[key]) continue;
-        table[key] = (mat.merchants || []).map((node, i) => ({ id: 'm' + key + '-' + (i + 1), node: String(node) }));
+        const list = (mat.merchants || []).slice(0, maxMerchants ?? undefined);
+        table[key] = list.map((node, i) => ({ id: 'm' + key + '-' + (i + 1), node: String(node) }));
     }
     return table;
 }

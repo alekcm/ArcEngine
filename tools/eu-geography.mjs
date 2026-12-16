@@ -39,6 +39,10 @@ export const PROVINCE_ALIASES = {
     // S2-05's Ottomans row prints "Smeredevo" for the Serbian town the board
     // spells SMEDEREVO — a letter swap in the same word, not another Province.
     smeredevo: 'Smederevo',
+    // Book III scenario tables spell these Provinces without diacritics or in
+    // their English/variant form; each maps to one approved board Province.
+    tripoli: 'Tripolis', cordoba: 'Córdoba', 'franche comte': 'Franche-Comté',
+    valencia: 'València', poznan: 'Poznań', luxemburg: 'Luxembourg',
 };
 // Yarkand names the same position in 1618 (realm-player-aid-distant-continents.md).
 // The approved area's stable name remains CHAGATAI; the two Realms stay separate.
@@ -49,6 +53,8 @@ const AREA_ALIASES = {
     // S3-03's Russia row prints "Moscov & Ryazan" for the Area MOSCOW & RYAZAN
     // (its own note marks it [sic]); the halves are the same two Areas.
     'moscov ryazan': 'MOSCOW & RYAZAN',
+    // S3-04's Poland row prints "Pussia" for PRUSSIA (marked [sic]).
+    pussia: 'PRUSSIA',
 };
 const TRADE_NODE_ALIASES = {
     'north america': 'n-america', 'n america': 'n-america',

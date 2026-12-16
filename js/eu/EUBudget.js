@@ -167,9 +167,17 @@ const EUBudget = {
         // Town-only row here is `tax.ducats` minus the Vassal half printed right
         // below it — two full-amount rows would count Vassals twice into `total`,
         // which is what a Round actually pays into `mat.ducats`.
-        const vassalTax = round1(tax.vassalsTaxed * EURulesData.ECONOMY.VASSAL_TAX);
-        rows.push({ id: 'tax', label: 'Налог с городов', value: round1(tax.ducats - vassalTax) });
+        const scId = state?.opts?.scenario || state?.scenario;
+        const sc = scId && typeof EU_DATA !== 'undefined'
+            ? (EU_DATA.scenarios?.scenarios || []).find(s => s.id === scId) : null;
+        const rules = sc?.rules || {};
+        const taxMult = rules.doubleTaxIncome ? EURulesData.SCENARIO.DOUBLE : 1;
+        const vassalTax = round1(tax.vassalsTaxed * EURulesData.ECONOMY.VASSAL_TAX * taxMult);
+        const townTax = round1(tax.ducats * taxMult - vassalTax);
+        const extraTax = Number(rules.extraTaxIncome?.[realm.id] || 0);
+        rows.push({ id: 'tax', label: 'Налог с городов', value: townTax });
         rows.push({ id: 'vassalTax', label: 'Налог с вассалов', value: vassalTax });
+        if (extraTax) rows.push({ id: 'extraTax', label: 'Доп. налог сценария', value: extraTax });
         // §18.1: the Emperor's Tax Income bonus — Imperial Authority added once,
         // in Phase 4, "not considered to be part of Base Tax Income" (the two
         // rows above), so it is its own row and its own addition to `income`.
@@ -193,7 +201,7 @@ const EUBudget = {
             interest,
             imperial,
             plague,
-            income: round1(tax.ducats + imperial + (stability > 0 ? EURulesData.ECONOMY.STABILITY_INCOME : 0)),
+            income: round1(tax.ducats * taxMult + extraTax + imperial + (stability > 0 ? EURulesData.ECONOMY.STABILITY_INCOME : 0)),
             costs: round1(upkeep.ducats + interest * EURulesData.ECONOMY.INTEREST_PER_TOKEN + plague),
             total,
         };

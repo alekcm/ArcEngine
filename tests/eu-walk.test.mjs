@@ -89,7 +89,7 @@ test('обход: четыре раунда всеми командами, ка�
     };
 
     /** Send one command and draw the panel after it; a refusal is not fatal. */
-    const act = (seat, cmd, { must = true, reached = false } = {}) => {
+    const act = (seat, cmd, { must = true, reached = false, settle = true } = {}) => {
         // The payload is checked by the engine's own schema before it is sent: a
         // walk that hands a command a field it does not take is a bug in the walk.
         const bad = R.validate(cmd.t, cmd);
@@ -106,7 +106,7 @@ test('обход: четыре раунда всеми командами, ка�
         }
         used.add(cmd.t);
         panels(cmd.t);
-        settleContent(P.env,state,name=>used.add(name),q=>{
+        if (settle) settleContent(P.env,state,name=>used.add(name),q=>{
             if(q.task.step.op==='battleRetreatChoice'&&q.choices.length>1&&q.seat===state.battles.find(b=>b.open)?.defender){return q.choices[1].id;}return null;
         });
         return r;
@@ -943,6 +943,68 @@ test('обход: четыре раунда всеми командами, ка�
     sailor.occupied = [{ name: occupied.name, owner: 'france', size: occupied.size }];
     act(0, { t: 'peacePass' }); act(1, { t: 'peacePass' });
     assert.equal(state.wars.length, 1, 'both declined optional Peace');
+    // Separate legal fixtures for commands whose strict preconditions (peacetime,
+    // exact Peace phase step, open diplomatic offer, NPR adjacency or advisor slot)
+    // are not guaranteed to align during the four-round war walk above.
+    restore(state, contentTable(['castile', 'france', 'england']).s);
+    const fx0 = state.mats[0];
+    const readyTurn = (seat = 0) => {
+        state.turn.phase = 'action'; state.turn.seat = seat; state.turn.final = false;
+        state.turn.reach = null; state.turn.influencePlaced = {}; state.turn.influenceActions = {};
+        state.mats[seat].hasPassed = false; state.mats[seat].hasTakenTurn = false;
+    };
+    state.wars = []; state.battles = []; state.contentEvent = null;
+    for (const om of Object.values(state.mats)) { om.influence = []; om.alliances = []; om.marriages = []; }
+    fx0.monarch = { adm: 3, dip: 6, mil: 3 }; fx0.ducats = 60;
+    readyTurn(0); act(0, { t: 'influence', area: 'PORTUGAL', count: 2 });
+    fx0.influence = [{ area: 'PORTUGAL', value: 3 }];
+    readyTurn(0); act(0, { t: 'forgeAlliance', realm: 'portugal' });
+    readyTurn(0); act(0, { t: 'royalMarriage', realm: 'france' });
+    readyTurn(0); act(0, { t: 'alliance', realm: 'france' });
+    readyTurn(0); act(0, { t: 'diplomacy', realm: 'england', marriage: true }, { settle: false });
+    assert.equal(state.contentEvent?.source, 'diplomacy');
+    act(0, { t: 'withdrawDiplomacy', event: state.contentEvent.id });
+    const advisorCard = (P.env.get('EU_DATA').cards.cards || []).find(c => c.character?.kind === 'advisor');
+    assert.ok(advisorCard, 'an advisor card exists for appoint/fireCharacter');
+    state.hands[0] = [{ id: advisorCard.id, instance: 'walk-advisor', paid: true }];
+    fx0.advisors = [];
+    readyTurn(0); act(0, { t: 'appoint', instance: 'walk-advisor' });
+    act(0, { t: 'fireCharacter', who: 'advisor', type: advisorCard.character.type });
+    act(0, { t: 'unrest' });
+    act(0, { t: 'placeRebels', area: 'CASTILE', count: 1, realm: 'castile' });
+    act(0, { t: 'rollRebels' }, { must: false, reached: true });
+    state.turn.phase = 'peace'; state.turn.step = 'C'; state.peace = {};
+    act(0, { t: 'rebelSiege' });
+    restore(state, contentTable(['castile', 'france', 'england']).s);
+    const nf0 = state.mats[0];
+    const nprId = Npr.realms().map(r => r.id).find(id => Npr.mcSources(state, id, Npr.areaNames(state, id)[0] || '').length);
+    const nprArea = Npr.areaNames(state, nprId)[0];
+    state.wars = [{ id: 'walk-npr', attacker: 'castile', defender: nprId, npr: true }];
+    state.turn.nprCapacity = { mc: {}, nc: {}, plan: {} }; state.turn.hostileAtStart = {};
+    nf0.armies = [{ where: nprArea, onMap: true, units: [{ type: 'infantry', count: 3, mercenary: false }] }];
+    nf0.units = nf0.armies.flatMap(a => a.units.map(u => ({ ...u, where: a.where })));
+    readyTurn(0); act(0, { t: 'defendNpr', where: nprArea, npr: nprId });
+    state.battles = []; state.contentEvent = null;
+    const seaZones = (P.env.get('EU_DATA').geography.seas.zones || []).map(z => z.name);
+    const seaPair = Npr.realms().map(r => r.id).filter(id => Npr.isNpr(state, id))
+        .flatMap(id => seaZones.filter(z => Npr.nc(state, id, z).nc > 0).map(z => ({ id, z })))[0];
+    assert.ok(seaPair, 'an NPR with naval capacity exists for defendNprSea');
+    if (seaPair.id !== nprId) state.wars.push({ id: 'walk-npr-sea', attacker: 'castile', defender: seaPair.id, npr: true });
+    state.turn.nprCapacity = { mc: {}, nc: {}, plan: {} }; state.turn.hostileAtStart = {};
+    nf0.armies.push({ where: seaPair.z, onMap: true, units: [{ type: 'lightShip', count: 2, mercenary: false }] });
+    nf0.units = nf0.armies.flatMap(a => a.units.map(u => ({ ...u, where: a.where })));
+    readyTurn(0); act(0, { t: 'defendNprSea', where: seaPair.z, npr: seaPair.id });
+    state.battles = []; state.contentEvent = null;
+    state.turn.phase = 'peace'; state.turn.step = 'B'; state.peace = {};
+    act(0, { t: 'nprInvade' });
+    restore(state, contentTable(['castile', 'france', 'england']).s);
+    state.wars = []; state.battles = []; state.contentEvent = null;
+    for (const om of Object.values(state.mats)) { om.influence = []; om.alliances = []; om.marriages = []; }
+    state.seats[2].bot = true;
+    Object.assign(state.mats[2], { bot: true, botChart: 'diplomacy', botPower: 6, alliances: [], marriages: [], influence: [] });
+    const botPartner = ['scotland', 'portugal', 'navarra'].find(id => Npr.isNpr(state, id) && !(state.mats[2].alliances || []).includes(id));
+    readyTurn(2); act(2, { t: 'botAlliance', realm: botPartner });
+    readyTurn(2); act(2, { t: 'botMarriage', realm: botPartner });
     restore(state, walked);
 
     // --- what the walk was for: every command was really reached -------------

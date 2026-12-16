@@ -310,7 +310,7 @@ const EUPresentation = {
         { id: 'diplo', label: ['Дипломатия', 'Diplomacy'] },
         { id: 'war', label: ['Войны', 'Warfare'] },
     ],
-    /** Concise, rule-verified lobby descriptions for the 14 Book I/II scenarios. */
+    /** Concise, rule-verified lobby descriptions for the 22 Book I–III scenarios. */
     scenarioMeta: {
         'S1-00': {
             tags: ['short'],
@@ -451,6 +451,86 @@ const EUPresentation = {
                 'A tongue-in-cheek, tactical solo scenario as tiny free city Ulm against powerhouse bots Austria and France (France starts boosted). Instead of brute force, lean on spy networks, starter diplomatic cards, and 12 tiered missions culminating in a city fleet and becoming Emperor in the Shadows.',
             ],
             diff: ['12 миссий (4 уровня) · Стартовые дип-карты · Интриги', '12 tiered missions · Starter DIP cards · Espionage'],
+        },
+        'S3-01': {
+            tags: ['long', 'explore', 'diplo'],
+            badge: ['Книга III · кампания', 'Book III · Campaign'],
+            hook: ['Четыре амбициозные державы в тени гигантов-DNPR', 'Four rising powers in the shadow of DNPR giants'],
+            summary: [
+                'Полная 16-раундовая гранд-кампания с 1444 года на всей карте мира (Запад, Восток и дальние континенты) за Нидерланды, Швецию, Венецию и Португалию. Англия, Франция и Кастилия выступают неуправляемыми DNPR, с которыми нельзя заключать союзы, а Нидерланды и Швеция стартуют с советами-правителями вместо монархов.',
+                'A full 16-round grand campaign from 1444 across the entire world map (West, East, and Distant Continents) as the Netherlands, Sweden, Venice, and Portugal. England, France, and Castile act as rival DNPRs you can never ally, while the Netherlands and Sweden start ruled by councils instead of monarchs.',
+            ],
+            diff: ['Вся карта мира · 3 гиганта-DNPR без союзов · Советы-правители', 'Full world map · 3 unallied DNPR giants · Council rulers'],
+        },
+        'S3-02': {
+            tags: ['short', 'war', 'diplo'],
+            badge: ['Книга III · дуэль', 'Book III · Duel'],
+            hook: ['Итальянские войны: 3 бурных раунда с 2 ботами-тяжеловесами', 'Italian Wars: 3 fierce rounds with 2 heavyweight bots'],
+            summary: [
+                'Короткая, предельно напряжённая дуэль Папской области и Венеции в 1494 году на компактной карте вокруг Италии, где вторгаются обязательные боты Франции и Испании (+10 рекрутов). Налоговый доход удвоен, стартовых вассалов нет, на столе 1 купец и узкая торговая колода из 18 карт, а финал решается борьбой за Италию в 3-м раунде.',
+                'A crisp, intense 1494 duel between the Papal States and Venice on a tight Italian theater flanked by mandatory France and Spain bots (+10 manpower). Tax income is doubled, there are no starting vassals, one merchant each, an 18-card trade deck, and the Italian Wars power struggle settles the score in round 3.',
+            ],
+            diff: ['2 игрока + 2 бота · Двойной налог · 18 торговых карт · 3 раунда', '2 players + 2 bots · Double tax · 18 trade cards · 3 rounds'],
+        },
+        'S3-03': {
+            tags: ['long', 'diplo', 'war'],
+            badge: ['Книга III · интриги', 'Book III · Intrigue'],
+            hook: ['Раздел Речи Посполитой: 3 игрока и польский Сейм', 'Partition of Poland-Lithuania: 3 players and the Sejm'],
+            summary: [
+                'Кампания 1618 года на 8 раундов за Австрию, Пруссию и Россию вокруг ослабленной Речи Посполитой (бот с 10 силой/раунд, не набирающий престиж). Без миссий, вех и СРИ: трек Курии превращается в польский Сейм, открытый любой вере, а победные очки приносят только Сейм и 9 спорных областей в 4-м и 8-м раундах.',
+                'An 8-round 1618 campaign as Austria, Prussia, and Russia orbiting Poland-Lithuania (a bot gaining 10 power/round that scores no prestige). With no missions, milestones, or HRE, the Curia becomes the Polish Sejm open to every faith, and victory points come solely from the Sejm and 9 battleground areas on rounds 4 and 8.',
+            ],
+            diff: ['Трек Сейма вместо Курии · Только очки Сейма и 9 областей · Без финала', 'Sejm track replaces Curia · Sejm & 9 battlegrounds only · No final scoring'],
+        },
+        'S3-04': {
+            tags: ['long', 'diplo', 'faith'],
+            badge: ['Книга III · политика', 'Book III · Politics'],
+            hook: ['1490 год: 6 держав борются за благосклонность Австрии', '1490: 6 realms vie for Imperial Austrian favors'],
+            summary: [
+                'Политическая 10-раундовая партия на шестерых (Англия, Дания, Польша, Османы, Франция, Португалия) без миссий и без России. Могучая Австрия-DNPR с 12 городами остаётся Императором СРИ, а игроки соревнуются за 6 жетонов императорской милости и три перемешанные карты борьбы за власть.',
+                'A 6-player, 10-round political scenario (England, Denmark, Poland, Ottomans, France, Portugal) with no missions and Russia closed. A towering 12-town Austria DNPR holds the Imperial throne while players compete over 6 Imperial Favors and three shuffled Power Struggles.',
+            ],
+            diff: ['Без миссий · 6 императорских милостей · Перемешанные борьбы за власть', 'No missions · 6 Imperial Favors · Shuffled Power Struggles'],
+        },
+        'S3-05': {
+            tags: ['long', 'solo', 'explore'],
+            badge: ['Книга III · экзотика', 'Book III · Asymmetric'],
+            hook: ['Пробудите империю Инков до прибытия европейцев', 'Awaken the Inca Empire before Europe arrives'],
+            summary: [
+                'Уникальный асимметричный сценарий (на 4 или в соло) на 12 раундов: Франция, Кастилия и Англия играют обычными колодами, а Куско/Инки развиваются по собственной ветке из 15 миссий (8 уровней), объединяют Анды против 3 племенных DNPR и постепенно снимают стартовые ограничения веры, управления и армии.',
+                'A standout 12-round asymmetric scenario (4 players or solo): France, Castile, and England use standard decks while Cusco/Inca climbs a bespoke 15-mission, 8-tier tree, uniting the Andes against 3 native DNPRs and lifting its starting religious, administrative, diplomatic, and military limits.',
+            ],
+            diff: ['15 уникальных миссий Инков · Религия Инти · 3 племенных DNPR', '15 unique Inca missions · Inti faith · 3 native DNPRs'],
+        },
+        'S3-06': {
+            tags: ['long', 'solo', 'war', 'explore'],
+            badge: ['Книга III · север', 'Book III · Baltic'],
+            hook: ['Битва за Балтику: Швеция, Московия и Польша', 'Fight for the Baltic: Sweden, Muscovy, and Poland'],
+            summary: [
+                'Северная кампания 1444 года на 12 раундов (на троих или соло) с открытой Сибирью, без заморских идей и с DNPR Австрии, Османов и Дании. В конце каждой эпохи начисляется отдельный балтийский подсчёт за новые порты и господство флота в Балтийском море; в соло-режиме при ослаблении соперника его заменяет Австрия.',
+                'A 12-round 1444 northern campaign (3 players or solo) with Siberia open, distant ideas removed, and Austria, Ottoman, and Denmark DNPRs. Each end of age scores extra Baltic points for new ports and naval supremacy; in solo play, Austria steps in to replace a faltering rival bot.',
+            ],
+            diff: ['Балтийский подсчёт портов и флота · Без заморских идей · Соло-замена бота', 'Baltic port & fleet scoring · No distant ideas · Solo bot replacement'],
+        },
+        'S3-07': {
+            tags: ['long', 'war', 'diplo'],
+            badge: ['Книга III · классика', 'Book III · Expanded'],
+            hook: ['Шестеро в Западной Европе: Бургундия и Арагон в деле', 'Six in Western Europe: Burgundy and Aragon join the fray'],
+            summary: [
+                'Плотная 8-раундовая партия на шестерых в Западной Европе 1444 года: к классической четвёрке (Португалия, Франция, Кастилия, Англия) добавляются играбельные Бургундия и Арагон со своими составными колодами миссий и +4 стартовыми картами. Открыто 6 событий на витрине, а миром можно захватывать столицы.',
+                'A packed 6-player, 8-round 1444 Western Europe campaign: Burgundy and Aragon join Portugal, France, Castile, and England with bespoke mission decks and +4 extra starting cards. Six events appear on display, and capitals may be captured in peace deals.',
+            ],
+            diff: ['Бургундия и Арагон (+4 карты) · 6 событий · Захват столиц', 'Burgundy & Aragon (+4 cards) · 6-card display · Capital capture'],
+        },
+        'S3-08': {
+            tags: ['short', 'war', 'faith'],
+            badge: ['Книга III · блиц', 'Book III · Blitz'],
+            hook: ['Тридцатилетняя война: 4 раунда тотальной схватки', 'Thirty Years’ War: 4 rounds of all-out conflict'],
+            summary: [
+                'Мощный 4-раундовый сценарий 1618 года на шестерых (Нидерланды, Дания, Швеция, Австрия, Испания II [Арагон], Франция) в самом сердце Европы без миссий и финального подсчёта. На столе сразу 12 идей, 3 фиксированных события, бонусный налоговый доход и три плановые борьбы за власть (2-й и 4-й раунды).',
+                'An explosive 6-player, 4-round 1618 clash (Netherlands, Denmark, Sweden, Austria, Spain II [Aragon], France) across central Europe with no missions or final scoring. Starts with 12 ideas on display, 3 pinned events, bonus tax income, and three scheduled Power Struggles scoring on rounds 2 and 4.',
+            ],
+            diff: ['4 раунда · 12 стартовых идей · Доп. налог · Борьба по расписанию', '4 rounds · 12 opening ideas · Bonus tax · Scheduled Power Struggles'],
         },
     },
     scenario(id, fallback) {

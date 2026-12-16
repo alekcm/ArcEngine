@@ -179,7 +179,7 @@ const EUGame3D = {
         const mine = this.view && (this.view.seats || []).find(s => s.you);
         if (action === 'create' || action === 'start' && !this.client.connected) {
             if (this._pendingStart) return;
-            if (!/^S[12]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I или II');
+            if (!/^S[123]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II или III');
             this._pendingStart = { realm: payload.realm || 'england', scenario, start: action === 'start', waiting: { t: 'room' } };
             if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
             if (this.client.createRoom(payload.name || 'Игрок', scenario) === false) return this._cancelStart('Не удалось создать сценарий');
@@ -190,7 +190,7 @@ const EUGame3D = {
             EUNet.join(payload.code, payload.name);
             this.hud.toast('Подключаемся к комнате…');
         } else if (action === 'scenario') {
-            if (!/^S[12]-/.test(scenario)) return;
+            if (!/^S[123]-/.test(scenario)) return;
             this.client.scenario = scenario;
             if (this.client.connected) this._startCampaign(payload.realm, scenario, false);
         } else if (action === 'pick') {
@@ -222,7 +222,7 @@ const EUGame3D = {
     },
     _startCampaign(realm, scenario = 'S2-01', start = true) {
         if (this._pendingStart) return;
-        if (!/^S[12]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I или II');
+        if (!/^S[123]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II или III');
         const own = this.view && (this.view.seats || []).find(s => s.you);
         if (!this.view || this.view.phase !== 'lobby' || !this.client.connected) return this.hud.toast('Сначала создайте или подключитесь к комнате');
         if (!own || !own.host) return this.hud.toast('Запустить партию может создатель комнаты');

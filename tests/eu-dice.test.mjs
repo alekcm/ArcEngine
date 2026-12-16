@@ -39,15 +39,15 @@ function party(P, opts = {}) {
         state.mats[seat].manpowerExhausted = 0;
     }
     state.wars = [{ id: 1, attacker: 'castile', defender: 'france', ended: false }];
-    // Castile in NAVARRE, France next door in AQUITAINE.
-    state.adjacency = { NAVARRE: ['AQUITAINE'], AQUITAINE: ['NAVARRE'] };
+    // Castile in ARAGON, France next door in AQUITAINE.
+    state.adjacency = { ARAGON: ['AQUITAINE'], AQUITAINE: ['ARAGON'] };
     // §9.2: a Recruit Units Action may place no more Regular Units in an Area than
     // the Realm's MC there. This hand-drawn board has no Provinces to read a Tax
     // Value from, so the board states what the printed map would give.
-    state.mcOverride = { NAVARRE: 3, AQUITAINE: 3 };
+    state.mcOverride = { ARAGON: 3, AQUITAINE: 3 };
     // Recruiting spends the Turn of each side in its order, so the clock is left
     // exactly where the rules put it and is only rewound at the end.
-    P.Rules.apply(state, { t: 'recruit', lines: [{ where: 'NAVARRE', type: 'infantry', count: 3 }] }, { seat: 0 });
+    P.Rules.apply(state, { t: 'recruit', lines: [{ where: 'ARAGON', type: 'infantry', count: 3 }] }, { seat: 0 });
     const back = P.Rules.apply(state, { t: 'recruit', lines: [{ where: 'AQUITAINE', type: 'infantry', count: 2 },
         { where: 'AQUITAINE', type: 'cavalry', count: 1 }] }, { seat: 1 });
     if (!back.ok) throw new Error('Франция не набрала войска: ' + back.reason);
@@ -84,7 +84,7 @@ test('кубы боя: кубик вида, названного картой, �
     const P = page();
     for (const seed of [11, 23, 37, 58, 71]) {
         const state = party(P, { seed });
-        P.Rules.apply(state, { t: 'move', from: 'NAVARRE', to: 'AQUITAINE' }, { seat: 0 });
+        P.Rules.apply(state, { t: 'move', from: 'ARAGON', to: 'AQUITAINE' }, { seat: 0 });
         state.turn.seat = 0;
         // Two Artillery Dice on top of the three Infantry dice.
         state.battles[0].eventDiceKinds = ['artillery', 'artillery'];
@@ -104,7 +104,7 @@ test('кубы боя: кубик кавалерии не даёт артилл�
     let artillery = 0;
     for (let seed = 1; seed <= 12; seed++) {
         const state = party(P, { seed });
-        P.Rules.apply(state, { t: 'move', from: 'NAVARRE', to: 'AQUITAINE' }, { seat: 0 });
+        P.Rules.apply(state, { t: 'move', from: 'ARAGON', to: 'AQUITAINE' }, { seat: 0 });
         state.turn.seat = 0;
         state.battles[0].eventDiceKinds = ['cavalry', 'cavalry', 'cavalry'];
         const res = P.Rules.apply(state, { t: 'fight', where: 'AQUITAINE' }, { seat: 0 });
@@ -126,7 +126,7 @@ test('кубы боя: генерал с кубами кавалерии бро�
     const P = page();
     const state = party(P, { seed: 41 });
     state.mats[0].general = { name: 'Генерал', dice: '2 cavalry' };
-    P.Rules.apply(state, { t: 'move', from: 'NAVARRE', to: 'AQUITAINE' }, { seat: 0 });
+    P.Rules.apply(state, { t: 'move', from: 'ARAGON', to: 'AQUITAINE' }, { seat: 0 });
     state.turn.seat = 0;
     const res = P.Rules.apply(state, { t: 'fight', where: 'AQUITAINE' }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
@@ -138,7 +138,7 @@ test('кубы боя: генерал с кубами кавалерии бро�
 test('кубы боя: неизвестный вид кубов отклоняется до броска', () => {
     const P = page();
     const state = party(P, { seed: 41 });
-    P.Rules.apply(state, { t: 'move', from: 'NAVARRE', to: 'AQUITAINE' }, { seat: 0 });
+    P.Rules.apply(state, { t: 'move', from: 'ARAGON', to: 'AQUITAINE' }, { seat: 0 });
     state.turn.seat = 0;
     const before = JSON.stringify(state.mats[0]);
     const res = P.Rules.apply(state, { t: 'fight', where: 'AQUITAINE', dice: 1, dieKind: 'naval' }, { seat: 0 });

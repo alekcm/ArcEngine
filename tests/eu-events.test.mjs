@@ -178,19 +178,19 @@ test('события: выбор A или B обязателен, и один в
     const state = party(P, 3);
     turnOf(state, P, 0);
     const pick = state.eventDisplay.find(s => s.faceUp);
-    // Put a card with an explicit choice on the table, so the test does not
-    // depend on what the shuffle dealt: the print, not the shuffle, is under test.
-    pick.id = '11A-4';
-    const taken = state.eventDeck.draw.indexOf('11A-4');
+    // Put an unscripted card with an explicit choice on the table, so the test
+    // checks the legacy A/B option validation without depending on shuffle order.
+    pick.id = '118-1';
+    const taken = state.eventDeck.draw.indexOf('118-1');
     if (taken >= 0) state.eventDeck.draw.splice(taken, 1);
-    assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: '11A-4' }, { seat: 0 }).ok, false,
+    assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: '118-1' }, { seat: 0 }).ok, false,
         'без варианта карта с выбором не берётся');
-    assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: '11A-4', option: 'C' }, { seat: 0 }).ok, false,
+    assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: '118-1', option: 'C' }, { seat: 0 }).ok, false,
         'варианта C не существует');
-    assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: '11A-4', option: 'B' }, { seat: 0 }).ok, true);
+    assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: '118-1', option: 'B' }, { seat: 0 }).ok, true);
     // The taken card left the display for good.
-    assert.equal(state.eventDisplay.some(s => s.id === '11A-4'), false);
-    assert.equal(state.eventDeck.discard.includes('11A-4'), true, 'карта осталась в эпохе как сыгранная');
+    assert.equal(state.eventDisplay.some(s => s.id === '118-1'), false);
+    assert.equal(state.eventDeck.discard.includes('118-1'), true, 'карта осталась в эпохе как сыгранная');
 });
 
 test('события: закрытое событие взять нельзя, и без события пасовать нельзя', () => {

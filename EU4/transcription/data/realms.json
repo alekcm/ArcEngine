@@ -233,7 +233,7 @@
         "cores": [],
         "provinces": [
           {
-            "name": "Vàlencia",
+            "name": "València",
             "large": true
           },
           {
@@ -325,9 +325,16 @@
         ],
         "colonists": 0,
         "ruler": {
-          "interregnum": true,
-          "name": null,
-          "abilities": null
+          "name": "Louis",
+          "interregnum": false,
+          "abilities": {
+            "adm": 1,
+            "dip": 2,
+            "mil": 3
+          },
+          "mortality": "крест",
+          "battleDice": "3 cavalry",
+          "card": "MIL-06-1"
         },
         "religion": "Catholic",
         "areas": [],
@@ -351,7 +358,7 @@
             "large": false
           },
           {
-            "name": "Franche-Comte",
+            "name": "Franche-Comté",
             "large": false
           },
           {
@@ -368,15 +375,18 @@
           },
           {
             "name": "Brugge",
-            "large": false
+            "large": false,
+            "unrest": true
           },
           {
             "name": "Gent",
-            "large": false
+            "large": false,
+            "unrest": true
           },
           {
             "name": "Antwerpen",
-            "large": false
+            "large": false,
+            "unrest": true
           }
         ],
         "distantProvinces": [],
@@ -1525,7 +1535,7 @@
             "large": true
           },
           {
-            "name": "Franche-Comte",
+            "name": "Franche-Comté",
             "large": false
           },
           {
@@ -1621,9 +1631,16 @@
         ],
         "colonists": 0,
         "ruler": {
-          "interregnum": true,
-          "name": null,
-          "abilities": null
+          "name": "Francisco",
+          "interregnum": false,
+          "abilities": {
+            "adm": 3,
+            "dip": 1,
+            "mil": 2
+          },
+          "mortality": "круг",
+          "battleDice": "2 cavalry",
+          "card": "ADM-01-1"
         },
         "religion": "Catholic",
         "areas": [],
@@ -3650,9 +3667,16 @@
         ],
         "colonists": 1,
         "ruler": {
-          "interregnum": true,
-          "name": null,
-          "abilities": null
+          "name": "John",
+          "interregnum": false,
+          "abilities": {
+            "adm": 2,
+            "dip": 1,
+            "mil": 3
+          },
+          "mortality": "круг",
+          "battleDice": "3 infantry",
+          "card": "MIL-01-1"
         },
         "religion": "Inti",
         "areas": [],
@@ -6148,7 +6172,7 @@
             "unrest": false
           },
           {
-            "name": "Poznan",
+            "name": "Poznań",
             "large": false,
             "unrest": false
           },
@@ -6195,8 +6219,7 @@
           "LITHUANIA",
           "WHITE RUTHENIA",
           "WESTERN UKRAINE",
-          "EASTERN UKRAINE",
-          "KAZAN"
+          "EASTERN UKRAINE"
         ],
         "provinceChoice": false,
         "vassals": [],

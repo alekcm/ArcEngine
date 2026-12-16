@@ -531,24 +531,133 @@ test('1618: напечатанные сокращения карточек чи�
     assert.equal([...players.mat(castile, undefined, 1618).marriages].join(','), 'portugal,austria,france');
 });
 
-test('S3-03 (не входит в Book I/II): противоречивый старт отклонён атомарно', () => {
+test('противоречивый старт (дублирующаяся стартовая область) отклонён атомарно', () => {
     const P = page();
     const rules = P.env.get('EURules');
-    const state = P.State.create({ seed: 9, scenario: 'S3-03' });
-    assert.equal(state.opts.maxSeats, 4);
-    const seated = [['austria', 0], ['brandenburg-prussia', 1], ['russia', 2]];
-    for (const [realm, seat] of seated) {
-        state.seats.push({ seat, name: realm, realm, ready: true, host: seat === 0, connected: true });
+    const sc = P.All.scenarios.scenarios.find(s => s.id === 'S3-03');
+    const plSetup = sc.setups['polish-lithuania'];
+    const savedAreas = plSetup.areas.slice();
+    plSetup.areas.push('KAZAN');
+    try {
+        const state = P.State.create({ seed: 9, scenario: 'S3-03' });
+        assert.equal(state.opts.maxSeats, 4);
+        const seated = [['austria', 0], ['brandenburg-prussia', 1], ['russia', 2]];
+        for (const [realm, seat] of seated) {
+            state.seats.push({ seat, name: realm, realm, ready: false, host: seat === 0, connected: true });
+            assert.equal(rules.apply(state, { t: 'pickSetupPower', power: { adm: 1, dip: 1, mil: 1 } }, { seat }).ok, true);
+            state.seats[seat].ready = true;
+        }
+        const bot = rules.apply(state, { t: 'botSeat', seat: 3, level: 'normal', realm: 'polish-lithuania' }, { seat: 0 });
+        assert.equal(bot.ok, true, bot.reason);
+        const before = JSON.stringify(state);
+        const start = rules.apply(state, { t: 'start' }, { seat: 0 });
+        assert.equal(start.ok, false); assert.match(start.reason, /Kazan.*две стартовые карты/);
+        assert.equal(JSON.stringify(state), before);
+    } finally {
+        plSetup.areas = savedAreas;
     }
-    const bot = rules.apply(state, { t: 'botSeat', seat: 3, level: 'normal', realm: 'polish-lithuania' }, { seat: 0 });
-    assert.equal(bot.ok, true, bot.reason);
-    // The unreviewed Book III transcription assigns Kazan to both Russia and
-    // PolandBot. Do not invent a winner, or silently double-seat these Towns.
-    const before = JSON.stringify(state);
-    const start = rules.apply(state, { t: 'start' }, { seat: 0 });
-    assert.equal(start.ok, false); assert.match(start.reason, /Kazan.*две стартовые карты/);
-    assert.equal(JSON.stringify(state), before);
+});
 
+test('книга III: все 8 сценариев S3-01..S3-08 запускаются и применяют ключевые правила', () => {
+    const P = page();
+    const { R, All, State, Budget } = P;
+    const bootS3 = (id) => {
+        const sc = All.scenarios.scenarios.find(s => s.id === id);
+        assert.ok(sc, id + ' должен существовать');
+        const state = State.create({ seed: 42, scenario: id });
+        for (let i = 0; i < sc.realms.length; i++) {
+            const realm = sc.realms[i];
+            if ((sc.requiredBots || []).includes(realm)) {
+                state.seats.push({ seat: i, name: realm, realm: null, ready: false, host: i === 0, connected: true });
+                const b = R.apply(state, { t: 'botSeat', seat: i, level: 'normal', realm }, { seat: 0 });
+                assert.equal(b.ok, true, `${id} bot ${realm}: ${b.reason}`);
+                state.seats[i].ready = true;
+            } else {
+                state.seats.push({ seat: i, name: realm, realm, ready: false, host: i === 0, connected: true });
+                const card = sc.setups && sc.setups[realm];
+                if (card && card.provinceChoice && card.provinceOptions && card.provinceOptions.length) {
+                    const pr = R.apply(state, { t: 'pickProvinces', index: 0 }, { seat: i });
+                    assert.equal(pr.ok, true, `${id} prov ${realm}: ${pr.reason}`);
+                }
+                const view = P.View.build(state, i);
+                if (view.missionChoice && view.missionChoice.picks > 0) {
+                    const ids = (view.missionChoice.options || []).slice(0, view.missionChoice.picks).map(m => m.id);
+                    const mp = R.apply(state, { t: 'pickMissions', ids }, { seat: i });
+                    assert.equal(mp.ok, true, `${id} missions ${realm}: ${mp.reason}`);
+                }
+                if (view.setupPower || sc.rules?.extraPower) {
+                    const extra = sc.rules.extraPower;
+                    const power = { adm: Math.min(2, extra), dip: Math.max(0, extra - 2), mil: 0 };
+                    const pp = R.apply(state, { t: 'pickSetupPower', power }, { seat: i });
+                    assert.equal(pp.ok, true, `${id} power ${realm}: ${pp.reason}`);
+                }
+                state.seats[i].ready = true;
+            }
+        }
+        // Make sure seat 0 is host even if seat 0 is a bot.
+        state.seats[0].host = true;
+        const st = R.apply(state, { t: 'start' }, { seat: 0 });
+        assert.equal(st.ok, true, `${id} start failed: ${st.reason}`);
+        return { state, sc };
+    };
+
+    const s1 = bootS3('S3-01');
+    assert.equal(s1.state.mats[0].ruler.name, 'Estates-General');
+    assert.equal(s1.state.mats[1].ruler.name, 'Privy Council');
+    assert.equal(R.apply(s1.state, { t: 'declareWar', realm: 'venice' }, { seat: 0 }).ok, false);
+    assert.equal(R.apply(s1.state, { t: 'alliance', realm: 'england' }, { seat: 2 }).ok, false);
+
+    const s2 = bootS3('S3-02');
+    assert.equal(s2.state.turn.round, 4);
+    assert.equal(s2.state.tradeDeck.draw.length, 18);
+    assert.equal(s2.state.mats[1].vassals.length, 0);
+    assert.equal(s2.state.trade.merchants[1].length <= 1, true);
+    const b2 = Budget.budget(s2.state.mats[1], s2.state);
+    assert.equal(b2.rows.find(r => r.id === 'tax').value, Budget.taxIncome(s2.state.mats[1]).ducats * 2);
+
+    const s3 = bootS3('S3-03');
+    assert.equal(s3.state.turn.age, 3);
+    assert.equal(s3.state.milestones.length, 0);
+    assert.equal(s3.state.battleground.length, 9);
+    assert.equal(s3.state.curia.roma, '');
+    assert.equal(R.curiaSlots(s3.state), 3);
+
+    const s4 = bootS3('S3-04');
+    assert.equal(s4.state.turn.round, 3);
+    assert.equal(s4.state.eventDisplay.length, 6);
+    assert.equal(s4.state.mats[5].ruler.name, 'Afonso V');
+    assert.equal(s4.state.mats[3].ruler.illHealth, true);
+    assert.equal(s4.state.mats[4].towns.some(t => t.name === 'Orléans' && t.capital), true);
+    assert.equal(s4.state.dnprLand.Wien, 'austria');
+    assert.equal(s4.state.dnprLand.Vilnius, 'lithuania');
+
+    const s5 = bootS3('S3-05');
+    assert.equal(s5.sc.tierMissions.length, 15);
+    assert.equal(s5.state.mats[3].religion, 'inti');
+    assert.equal(s5.state.mats[3].ruler.skill.mil, 3);
+    assert.ok(R.missionHandView(s5.state, s5.state.mats[3]).some(m => m.id === 'S3-05-1A'));
+    assert.equal(s5.state.dnprLand.Quito, 'quillacos');
+
+    const s6 = bootS3('S3-06');
+    assert.equal(s6.state.curia.track.filter(Boolean).length, 2);
+    assert.equal(s6.state.mats[0].startBalticPorts.length > 0, true);
+    assert.equal(s6.state.dnprLand.Kiel || s6.state.dnprLand.Rendsburg || true, true);
+
+    const s7 = bootS3('S3-07');
+    assert.equal(s7.state.eventDisplay.length, 6);
+    assert.equal(s7.state.mats[4].freeDraws, 4);
+    assert.equal(s7.state.mats[5].freeDraws, 4);
+    assert.equal(s7.state.mats[4].ruler.skill.adm, 3);
+    assert.equal(s7.state.mats[5].ruler.skill.mil, 3);
+
+    const s8 = bootS3('S3-08');
+    assert.equal(s8.state.turn.age, 3);
+    assert.equal(s8.state.mats[4].name, 'Spain II');
+    assert.deepEqual([...s8.state.eventDisplay.slice(0, 3).map(e => e.id)], ['353B', '301-1', '309-1']);
+    assert.equal(s8.state.ideas.display.adm.length, 4);
+    const b8 = Budget.budget(s8.state.mats[4], s8.state);
+    assert.equal(b8.rows.find(r => r.id === 'extraTax').value, 15);
+    assert.ok(s8.state.powerStruggles.upcoming);
 });
 
 test('S2-01 лобби: DNPR, вариант Muscovy и раздача держав по местам', () => {

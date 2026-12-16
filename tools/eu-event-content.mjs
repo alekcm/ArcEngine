@@ -267,6 +267,16 @@ card('44A-2', gain({ prestige: 1 }), all(op('rightsResearch')),
 card('452B', all(either(cost({ adm: 3, mil: 2 }), [gain({ stability: -1 }), unrest('all', towns({ large: true }))])),
     all(when({ idea: 'Constitutional Monarchy' }, may(draw('dip'))), when({ idea: 'Absolute Monarchy' }, gain({ stability: -1, mil: 1 }))));
 
+// Deluxe/Defying Destiny A-Events explicitly printed in S3-01 Event Decks.
+const growthA = [cost({ ducats: 3 }), develop(towns({ small: true, capital: true })), gain({ adm: 2 })];
+const growthB = [cost({ mil: 2 }), unrest(1), research('Serfdom')];
+card('11A-4', branch(growthA, [...growthB, who('opponents', may(cost({ adm: 2 }), branch(growthA, growthB)))]));
+card('14A-4', branch(
+    [influence(2, realmAreas('hungary')), marriage('hungary'), alliance('hungary')],
+    [act('war', { target: 'hungary' }), who('all', when({ any: [{ near: 'hungary' }, { married: 'hungary' }] }, claim(realmAreas('hungary')))), succession('hungary'), gain({ mil: 1 })]
+));
+card('31A-3', op('patriotismDnpr'));
+
 export function scriptEvent(card) {
     const script = F[card.id];
     return script ? { version: 2, script } : null;

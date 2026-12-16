@@ -332,7 +332,7 @@ const EUPlayers = {
                 if (!location && !/not\s+on\s+(the\s+)?map/i.test(String(where))) {
                     throw new Error(realm.id + ': неизвестное место войск ' + where);
                 }
-                out.push({ type, count, where: location || null, mercenary: false });
+                out.push({ type, count, where: location || null, mercenary: /\bmercenar/i.test(m[2]) });
             }
         }
         return out;

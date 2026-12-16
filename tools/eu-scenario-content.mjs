@@ -57,6 +57,181 @@ export const SCENARIO_CONTENT = {
             'RED RUTHENIA', 'WESTERN UKRAINE', 'EASTERN UKRAINE'] },
     'S2-06': { startingDucats: { byzantium: 20 }, manpowerBonus: { venice: 1 }, noDistantIdeas: true, requiredBots: ['ottomans', 'venice'], tierMissions: true },
     'S2-07': { startingCards: ['DIP-05-1', 'DIP-07-1'], botRemove: { france: ['3', '4', '11', '12'] }, botStartingPower: { france: 5 }, requiredBots: ['austria', 'france'], tierMissions: true, firstPlayer: 'ulm', startAge: 1 },
+    // Scenarios Book III (S3-01 .. S3-08), reviewed against EU4/transcription/scenarios/scenarios-iii-s3-*.md.
+    'S3-01': {
+        allowDdEvents: true,
+        specialRulers: { netherlands: 'Estates-General', sweden: 'Privy Council' },
+        dnprNeverAlly: true,
+        dnprDistantRolls: {
+            castile: ['ANTILLES', 'NEW GRANADA', 'LA PLATA', 'CALIFORNIA', 'FLORIDA', 'PHILIPPINES'],
+            france: ['CANADA', 'MISSISSIPPI', 'FLORIDA', 'GUYANA', 'GOLD COAST', 'MADAGASCAR'],
+            england: ['NEW ENGLAND', 'VIRGINIA', 'HUDSON BAY', 'CAPE OF GOOD HOPE', 'COROMANDEL', 'EASTERN AUSTRALIA'],
+        },
+    },
+    'S3-02': {
+        closedRegions: [...WESTERN_ONLY.closedRegions, 'Британия и Ирландия', 'Скандинавия и Финляндия',
+            'Иберия и Атлантические острова', 'Северная Африка', 'Польша, Литва и Прибалтика'],
+        closedAreas: [...WESTERN_ONLY.closedAreas, 'AQUITAINE', 'BRITTANY & NORMANDY', 'FLANDERS & WALLONIA',
+            'LOIRE', 'NETHERLANDS', 'SEINE', 'BAVARIA & SWABIA', 'BOHEMIA', 'BRANDENBURG',
+            'LOWER SAXONY', 'POMERANIA', 'RHINELAND', 'SAXONY', 'WESTPHALIA', 'ROYAL HUNGARY', 'HUNGARIAN PLAIN'],
+        closedSeas: [...WESTERN_ONLY.closedSeas, 'NORTHEASTERN ATLANTIC', 'NORTH SEA', 'DOGGERBANK',
+            'NORWEGIAN SEA', 'SKAGERRAK', 'BALTIC SEA', 'ENGLISH CHANNEL', 'BAY OF BISCAY',
+            'EASTERN ATLANTIC', 'CENTRAL ATLANTIC', 'WESTERN MEDITERRANEAN'],
+        features: { distant: false },
+        requiredBots: ['france', 'spain'],
+        firstRound: 4,
+        eventDeckSingleHalf: true,
+        tradeInclude: ['T02-1', 'T02-2', 'T02-3', 'T02-4', 'T05-1', 'T08-2', 'T08-3', 'T10-1',
+            'T12-1', 'T12-2', 'T13-1', 'T15-1', 'T17-1', 'T18-1', 'T21-1', 'T25-1', 'T25-2', 'T26-2'],
+        milestonesRemove: ['High Income', 'Discover New Continents', 'Crusader King',
+            'Global Trade Network', 'Circumnavigation', 'Expand Overseas', 'Colonial Tension'],
+        curiaSlots: 3,
+        manpowerBonus: { france: 10, spain: 10 },
+        botPowerIncomeBonus: { france: 1, spain: 1 },
+        ripeForConquest: true,
+        doubleTaxIncome: true,
+        maxMerchants: 1,
+        noStartingVassals: true,
+        reformationCount: 1,
+        finalBattleRound: 3,
+        ignoreEventPowerStruggle: true,
+        powerStruggleSchedule: [{ card: 'The Italian Wars', upcomingRound: 2, scoreRound: 3 }],
+        botAllies: { dip: 3, maxPr: 1, ctaDip: 2 },
+        missionOverrides: { '1D': { tradeNodes: 2 }, '3A': { taxValue: 4 } },
+    },
+    'S3-03': {
+        closedRegions: ['Британия и Ирландия', 'Франция и Нидерланды', 'Иберия и Атлантические острова', 'Северная Африка'],
+        closedAreas: ['VESTLANDET', 'WESTPHALIA', 'RHINELAND', 'SWITZERLAND', 'LOMBARDY', 'CENTRAL ITALY',
+            'NAPLES', 'SICILY', 'CORSICA & SARDINIA', 'CYPRUS', 'EGYPT', 'PALESTINE', 'SYRIA', 'IRAQ', 'KURDISTAN', 'KARAMAN'],
+        closedSeas: ['NORTHEASTERN ATLANTIC', 'NORTH SEA', 'DOGGERBANK', 'NORWEGIAN SEA',
+            'ENGLISH CHANNEL', 'BAY OF BISCAY', 'EASTERN ATLANTIC', 'CENTRAL ATLANTIC',
+            'WESTERN MEDITERRANEAN', 'GULF OF LION', 'CENTRAL MEDITERRANEAN', 'EASTERN MEDITERRANEAN'],
+        features: { hre: false, distant: false },
+        requiredBots: ['polish-lithuania'],
+        tradeRemove: ['T08-2', 'T22-1'],
+        noMissions: true,
+        noMilestones: true,
+        manpowerBonus: { 'brandenburg-prussia': 2 },
+        extraDucats: { 'brandenburg-prussia': 10 },
+        extraPower: 3,
+        powerCap: 5,
+        botFixedPowerIncome: { 'polish-lithuania': 10 },
+        botNoPrestige: true,
+        sejm: true,
+        battlegroundAreas: ['PRUSSIA', 'WIELKOPOLSKA', 'MAZOVIA & MALOPOLSKA', 'LITHUANIA',
+            'ESTONIA & LIVONIA', 'RED RUTHENIA', 'WHITE RUTHENIA', 'WESTERN UKRAINE', 'EASTERN UKRAINE'],
+        battlegroundScoreRounds: [4, 8],
+        battlegroundNonAdjPenalty: { realms: ['austria', 'russia'], prestige: 2 },
+        ignoreEventPowerStruggle: true,
+        onlySejmAndBgPrestige: true,
+        noFinalScoring: true,
+        startingTruces: [['russia', 'sweden']],
+    },
+    'S3-04': {
+        firstRound: 3,
+        tradeReturn: [2],
+        noMissions: true,
+        eventDisplay: 6,
+        capitals: { france: 'Orléans' },
+        rulerIllHealth: ['ottomans'],
+        startingTruces: [['england', 'france']],
+        dnprProvinces: {
+            austria: ['Wien', 'Franche-Comté', 'Luxembourg', 'Namur', 'Milano', 'Cremona',
+                'Parma', 'Praha', 'Rudohori', 'Budejovice', 'Olomouc', 'Silesia'],
+            lithuania: ['Vilnius'],
+        },
+        shufflePowerStruggles: true,
+        whitePowerStruggleOnly: true,
+        imperialFavors: true,
+    },
+    'S3-05': {
+        ...WESTERN_ONLY,
+        closedAreas: [...WESTERN_ONLY.closedAreas, 'VENETIA', 'DALMATIA', 'NORRLAND', 'SVEALAND',
+            'PRUSSIA', 'WIELKOPOLSKA', 'ROYAL HUNGARY', 'HUNGARIAN PLAIN', 'CROATIA & BOSNIA', 'TRIPOLITANIA'],
+        closedSeas: [...WESTERN_ONLY.closedSeas, 'ADRIATIC SEA'],
+        tradeRemove: ['T12-2', 'T18-1', 'T26-2'],
+        ignoreAmericaTradeOpen: true,
+        tierMissionRealm: 'inca',
+        capitals: { inca: 'Cuzco' },
+        intiReligion: true,
+        incaRules: true,
+        europeanDnprExpansion: true,
+        ageNotHre: { 2: ['BURGUNDY', 'LOMBARDY', 'CENTRAL ITALY'] },
+        dnprProvinces: {
+            quillacos: ['Quito'],
+            charcas: ['Charcas'],
+            mapuche: ['Chile'],
+        },
+        invalidTargets: { hre: true, muslim: true },
+    },
+    'S3-06': {
+        closedRegions: ['Британия и Ирландия', 'Франция и Нидерланды', 'Иберия и Атлантические острова',
+            'Италия и острова', 'Северная Африка', 'Америка', 'Африка — дальняя карта',
+            'Индия и Аравия', 'Дальний Восток и Австралия'],
+        closedAreas: ['DALMATIA', 'GREECE', 'AEGEAN ARCHIPELAGO', 'TRANSCAUCASIA', 'AYDIN',
+            'KARAMAN', 'RUM', 'KURDISTAN', 'SYRIA', 'IRAQ', 'PALESTINE', 'EGYPT', 'CYPRUS'],
+        closedSeas: ['NORTHEASTERN ATLANTIC', 'DOGGERBANK', 'NORWEGIAN SEA', 'ENGLISH CHANNEL',
+            'BAY OF BISCAY', 'EASTERN ATLANTIC', 'CENTRAL ATLANTIC', 'WESTERN MEDITERRANEAN',
+            'GULF OF LION', 'CENTRAL MEDITERRANEAN', 'ADRIATIC SEA', 'EASTERN MEDITERRANEAN', 'AEGEAN SEA'],
+        tradeRemove: ['T19-1', 'T19-2', 'T21-1', 'T22-1'],
+        noDistantIdeas: true,
+        noDistantMilestones: true,
+        milestonesRemove: ['Italian Friends', 'Mare Nostrum'],
+        balticScoring: true,
+        balticFocus: true,
+        scandinavianRivalry: true,
+        soloBotReplacement: 'austria',
+        botEventReplacements: {
+            muscovy: { '105-1': '101-1', '105-2': '101-2', '205-1': '201-1', '205-2': '201-2', '305-1': '301-1', '305-2': '301-2' },
+            poland: { '107-1': '101-1', '107-2': '101-2', '207-1': '201-1', '207-2': '201-2', '307-1': '301-1', '307-2': '301-2' },
+        },
+    },
+    'S3-07': {
+        ...WESTERN_ONLY,
+        eventDisplay: 6,
+        extraDraw: { aragon: 4, burgundy: 4 },
+        allowCapitalCapture: true,
+        optionalIberianAlliances: true,
+    },
+    'S3-08': {
+        closedRegions: [...WESTERN_ONLY.closedRegions, 'Британия и Ирландия', 'Северная Африка'],
+        closedAreas: [...WESTERN_ONLY.closedAreas, 'AQUITAINE', 'BRITTANY & NORMANDY', 'LOIRE',
+            'ANDALUCIA', 'CASTILE', 'LEON', 'MACARONESIA', 'PORTUGAL', 'VENETIA', 'CENTRAL ITALY',
+            'NAPLES', 'SICILY', 'CORSICA & SARDINIA', 'CROATIA & BOSNIA', 'DALMATIA'],
+        closedSeas: [...WESTERN_ONLY.closedSeas, 'NORTHEASTERN ATLANTIC', 'DOGGERBANK', 'BAY OF BISCAY',
+            'EASTERN ATLANTIC', 'CENTRAL ATLANTIC', 'WESTERN MEDITERRANEAN', 'CENTRAL MEDITERRANEAN', 'ADRIATIC SEA'],
+        closedProvinces: WESTERN_ONLY.closedProvinces,
+        features: { distant: false },
+        tradeRemove: ['T07-1', 'T12-1', 'T15-1', 'T20-1', 'T21-1', 'T22-1', 'T26-2'],
+        startingDiscards: ['ADM-01-1', 'ADM-02-3', 'ADM-05-1', 'ADM-06-1', 'ADM-07-5',
+            'DIP-01-1', 'DIP-03-4', 'DIP-04-3', 'DIP-05-1', 'DIP-05-3',
+            'MIL-04-1', 'MIL-05-2', 'MIL-06-2', 'MIL-08-3', 'MIL-09-2'],
+        noMissions: true,
+        noExpansionMilestones: true,
+        milestonesRemove: ['Gold Fever', 'Religious Diversity', 'Seize Colonies'],
+        realmNames: { aragon: 'Spain II' },
+        eventRealms: { castile: 'aragon', spain: 'aragon' },
+        startWithRulerPower: true,
+        extraPower: 3,
+        powerCap: 5,
+        manpowerBonus: { netherlands: 2, sweden: 3, france: 2 },
+        extraDucats: { netherlands: 10, sweden: 5, denmark: 5 },
+        startingDisplayEvents: ['353B', '301-1', '309-1'],
+        ignoreEventPowerStruggle: true,
+        powerStruggleSchedule: [
+            { card: 'Thirty Years’ War', upcomingRound: 1, scoreRound: 2,
+                areas: ['FLANDERS & WALLONIA', 'WESTPHALIA', 'RHINELAND', 'SAXONY', 'BRANDENBURG', 'BOHEMIA', 'BAVARIA & SWABIA', 'POMERANIA'] },
+            { card: 'Great Northern War', upcomingRound: 2, scoreRound: 4,
+                areas: ['JUTLAND', 'GÖTALAND & SKÅNE', 'POMERANIA', 'PRUSSIA'] },
+            { card: 'The Italian Wars', upcomingRound: 2, scoreRound: 4,
+                areas: ['FLANDERS & WALLONIA', 'RHINELAND', 'BURGUNDY', 'LOMBARDY'] },
+        ],
+        extraTaxIncome: { netherlands: 10, aragon: 15, sweden: 7, france: 10 },
+        extraTaxInterestRealm: 'aragon',
+        hreFreeAccess: true,
+        finalBattleRound: 4,
+        noFinalScoring: true,
+    },
 };
 
 /** One named heading, bounded by the next heading of equal or higher level.
@@ -99,7 +274,7 @@ export function scenarioEventDecks(text) {
     const ageNo = { I: 1, II: 2, III: 3, IV: 4 }, out = [];
     // Parentheses on S2-07 contain an alternative Bot, NOT extra base cards.
     const ids = cell => (cell.replace(/\([^)]*\)/g, '').match(/\b\d{2,3}[AB]?(?:-\d)?\b/g) || [])
-        .map(id => id === '44-1' ? '44A-1' : id);
+        .map(id => id === '44-1' ? '44A-1' : id === '44-2' ? '44A-2' : id);
     for (const line of section.split('\n')) {
         const cells = line.split('|').slice(1, -1);
         if (cells.length < 3) continue;
@@ -107,8 +282,9 @@ export function scenarioEventDecks(text) {
         if (age) out.push({ age: ageNo[age[1]], first: ids(cells[1]), second: ids(cells[2]), optional: /optional/i.test(cells[0]) });
     }
     if (!out.length) {
-        const age = /\*\*Age\s+(IV|III|II|I):\*\*\s*([^\n]+)/.exec(section);
-        if (age) out.push({ age: ageNo[age[1]], first: ids(age[2]), second: [], optional: false });
+        for (const m of section.matchAll(/\*\*Age\s+(IV|III|II|I)(?::\*\*|\*\*\s*[—–-][^:]*:)\s*([^\n]+)/g)) {
+            out.push({ age: ageNo[m[1]], first: ids(m[2]), second: [], optional: false });
+        }
     }
     return out.length ? out.filter(d => !d.optional) : null;
 }
@@ -158,11 +334,21 @@ export function scenarioOpening(text, named, areaName) {
         const area = areaName(m[1]); if (area) faiths[area] = m[2].toLowerCase();
     }
     const ideaText = scenarioSection(setup, 'Ideas on Display[^\n]*', 3);
+    const IDEA_ALIAS = {
+        QftNW: 'Quest for the New World',
+        'Benign Diplomats': 'Benign Diplomas',
+        'Shrewd Commerce Practice': 'Shrewd Trade Practices',
+        'Tercios/Jannissaries': 'Tercios/Janissaries',
+    };
     const ideas = [];
-    for (const m of ideaText.matchAll(/“([^”]+)”\s*\(([^)]+)\)/g)) {
-        const owners = m[2].includes('all') ? ['all'] : m[2].split(',').map(t => named(t.replace(/›/g, '').trim())).filter(Boolean);
-        const except = /except\s*›([^,]+)/.exec(m[2]);
-        ideas.push({ title: m[1] === 'QftNW' ? 'Quest for the New World' : m[1], owners,
+    for (const m of ideaText.matchAll(/(?:“([^”]+)”|"([^"]+)")(?:\s*\(([^)]+)\))?/g)) {
+        const rawTitle = (m[1] || m[2] || '').trim();
+        const rawOwners = (m[3] || '').replace(/\s*\[sic[^\]]*\]/gi, '').trim();
+        const owners = !rawOwners || /^none$/i.test(rawOwners) ? []
+            : /\ball\b/i.test(rawOwners) ? ['all']
+            : rawOwners.split(/,|\band\b/i).map(t => named(t.replace(/›/g, '').trim())).filter(Boolean);
+        const except = /except\s*›([^,]+)/.exec(rawOwners);
+        ideas.push({ title: IDEA_ALIAS[rawTitle] || rawTitle, owners,
             except: except ? named(except[1]) : null });
     }
     const rows = ideaText ? (/4 x 3/.test(setup) ? 4 : 3) : null;
@@ -217,20 +403,40 @@ const SOLO_MISSIONS = {
         '4A': [{ allVassals: true }, [imperialUnrest()]],
         '4B': [{ originalElectors: true }, [power(3)]],
     },
+    'S3-05': {
+        '1A': [{ realmsEliminated: ['quillacos', 'charcas', 'mapuche'] }, [fx('incaFormEmpire')]],
+        '2A': [{ ownsAny: ['Amazonas', 'Minas Gerais'] }, [claim(areas('AMAZONAS', 'MINAS GERAIS'), 1)]],
+        '2B': [{ owns: ['Mexico'] }, [claim({ kind: 'areas', near: ['MEXICO'], vacant: true }, 1)]],
+        '2C': [{ adjacentMainMapRealm: true }, [fx('incaAdoptWestern')]],
+        '3A': [{ ideasByDeck: { adm: 1 } }, [fx('incaLiftLimit', { limit: 'admin' }), fx('appoint', { role: 'advisor', source: 'discard', free: true })]],
+        '3B': [{ ideasByDeck: { dip: 1 } }, [fx('incaLiftLimit', { limit: 'diplo' }), fx('incaPlaceMerchants'), action('trade')]],
+        '3C': [{ ideasByDeck: { mil: 1 } }, [fx('incaLiftLimit', { limit: 'military' }), fx('incaMilitaryBonus')]],
+        '4A': [{ ideasByDeck: { adm: 1, dip: 1, mil: 1 } }, [gain({ adm: 1, dip: 1, mil: 1 })]],
+        '5A': [{ ownsContinent: 'Дальний Восток и Австралия' }, [gain({ colonists: 2, ducats: 5 })]],
+        '5B': [{ ownsMainMap: true, vassals: true }, [claim({ kind: 'areas', near: 'self', mainMap: true }, 1)]],
+        '6A': [{ trade: { power: 4, nodes: ['Indian Ocean'] } }, [expand(['North America', 'South America'])]],
+        '6B': [{ ownsMainMapDnprCapital: true, vassals: true }, [fx('incaDrawTwoCards')]],
+        '7A': [{ shipsAcrossContinents: true }, [expand(), either(action('naval'), action('trade'))]],
+        '7B': [{ soleOwnerContinent: 'Америка' }, [fx('incaMonarchyReward')]],
+        '8C': [{ ownsStartOfEachOtherPr: true }, [fx('incaAwakenReward')]],
+    },
 };
 export function scenarioTierMissions(text, id) {
     const spec = SOLO_MISSIONS[id]; if (!spec) return [];
+    const realm = id === 'S2-06' ? 'byzantium' : id === 'S2-07' ? 'ulm' : 'inca';
+    const book = id.startsWith('S3-') ? 'iii' : 'ii';
     return Object.entries(spec).map(([mark, [condition, script]]) => {
         const escaped = mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const block = new RegExp('^- \\*\\*' + escaped + ' ([^\\n]+)\\n([\\s\\S]*?)(?=^- \\*\\*|^##|(?![\\s\\S]))', 'm').exec(text);
         if (!block) throw new Error(id + ': missing tier Mission ' + mark);
         const heading = block[1], body = block[2];
-        const title = heading.replace(/[“”"]/g, '').replace(/\s*[–—-]\s*\d+\*\*.*$/, '').trim();
-        const prestige = Number(/[–—-]\s*(\d+)/.exec(heading)?.[1]);
+        const title = heading.replace(/[“”"«»]/g, '').replace(/\s*[–—-]\s*(?:Lose\s+)?\d+.*$/, '').trim();
+        const pm = /[–—-]\s*(Lose\s+)?(\d+)/.exec(heading);
+        const prestige = pm ? (pm[1] ? -Number(pm[2]) : Number(pm[2])) : NaN;
         const requirement = /(?:Requirements|R):\s*([^\n]+)/.exec(body)?.[1];
         const effect = /(?:Effects|E):\s*([^\n]+)/.exec(body)?.[1];
-        if (!prestige || !requirement || !effect) throw new Error(id + '/' + mark + ': incomplete tier Mission');
-        return { id: id + '-' + mark, realm: id === 'S2-06' ? 'byzantium' : 'ulm', tier: Number(mark[0]), mark, title, prestige,
-            requirement, condition, reward: { text: effect, script }, source: 'scenarios/scenarios-ii-' + id.toLowerCase() + '.md' };
+        if (Number.isNaN(prestige) || !requirement || !effect) throw new Error(id + '/' + mark + ': incomplete tier Mission');
+        return { id: id + '-' + mark, realm, tier: Number(mark[0]), mark, title, prestige,
+            requirement, condition, reward: { text: effect, script }, source: `scenarios/scenarios-${book}-${id.toLowerCase()}.md` };
     });
 }

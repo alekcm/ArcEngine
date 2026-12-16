@@ -749,10 +749,14 @@ const EUNpr = {
 
     /** §13.4 doubles Distant Tax for NPR defense only. Ill Health removes the
      * doubling; it never halves normal Tax or Allied recruitment capacity. */
-    defenseTax(state, province) {
+    defenseTax(state, province, attacker = null) {
         const distant = EUGeography.area(province.area, state)?.distant;
         const ill = (state.illHealthAreas || []).includes(province.area);
-        return (Number(province.tax) || 0) * (distant && !ill ? EURulesData.NPR.DISTANT_DEFENSE_MULTIPLIER : 1);
+        const sc = this._scenario(state);
+        const holder = state?.dnprLand?.[province.name];
+        const weakNative = !!(sc?.rules?.incaRules && attacker === 'inca'
+            && EURulesData.SCENARIO.INCA_NATIVE_DNPRS.includes(holder));
+        return (Number(province.tax) || 0) * (distant && !ill && !weakNative ? EURulesData.NPR.DISTANT_DEFENSE_MULTIPLIER : 1);
     },
 
     /**

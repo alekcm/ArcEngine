@@ -391,16 +391,11 @@
           "realm": "venice",
           "printed": "Venice",
           "slot": 3
-        },
-        {
-          "realm": "austria",
-          "printed": "Austria",
-          "slot": 4
         }
       ],
       "roma": "papal-states",
       "romaPrinted": "Papal States",
-      "inPlay": 5
+      "inPlay": 4
     },
     {
       "id": "S3-03",
@@ -501,16 +496,11 @@
           "realm": "sweden",
           "printed": "Sweden",
           "slot": 2
-        },
-        {
-          "realm": "sweden",
-          "printed": "Sweden",
-          "slot": 3
         }
       ],
       "roma": "",
       "romaPrinted": "",
-      "inPlay": 3
+      "inPlay": 2
     },
     {
       "id": "S3-07",
