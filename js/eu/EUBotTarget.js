@@ -47,8 +47,10 @@ const EUBotTarget = {
 
     /** The Bot Cards this Realm's chart removes from its deck, in one Age. */
     removed(realmId, age) {
+        const id = String(realmId || '').toLowerCase();
         const book = (EU_DATA && EU_DATA.targeting && EU_DATA.targeting.bots) || [];
-        const row = book.find(b => b.id === String(realmId || '').toLowerCase()) || null;
+        const dd = (EU_DATA && EU_DATA.bots && EU_DATA.bots.ddBots) || [];
+        const row = book.find(b => b.id === id) || dd.find(b => b.id === id) || null;
         if (!row || !row.removed) return [];
         // "Age I" is written "I" in the data; a Round knows its Age by number.
         const key = typeof age === 'number' ? ['I', 'II', 'III', 'IV'][age - 1] : String(age || 'I');

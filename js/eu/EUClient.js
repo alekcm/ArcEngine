@@ -36,7 +36,7 @@ const EUClient = {
     /** Imported scenarios of Books I–III; no generic or unimported fallback. */
     createRoom(name, scenario) {
         if (scenario === undefined) scenario = this.scenario;
-        if (!EU_DATA.scenarios.scenarios.some(s => s.id === scenario && /^S[123]-/.test(s.id))) return false;
+        if (!EU_DATA.scenarios.scenarios.some(s => s.id === scenario && /^S[1-4]-/.test(s.id))) return false;
         this.scenario = scenario;
         EUNet.create(name || 'Игрок', scenario);
         return true;

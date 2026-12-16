@@ -437,6 +437,117 @@
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:12",
       "overlordId1444": null,
       "overlordId1618": null,
+      "setupDd": {
+        "id": "aragon",
+        "name": "Aragon",
+        "nameEn": "Aragon",
+        "card": "018-1",
+        "provinces": [
+          {
+            "name": "València",
+            "large": true
+          },
+          {
+            "name": "Barcelona",
+            "large": false
+          },
+          {
+            "name": "Zaragoza",
+            "large": false
+          },
+          {
+            "name": "Baleares",
+            "large": false
+          },
+          {
+            "name": "Sardenya",
+            "large": false
+          },
+          {
+            "name": "Palermo",
+            "large": false
+          },
+          {
+            "name": "Mesina",
+            "large": false
+          },
+          {
+            "name": "Malta",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [
+          {
+            "name": "Napoli",
+            "large": true
+          },
+          {
+            "name": "Bari",
+            "large": false
+          },
+          {
+            "name": "Salerno",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "CASTILE",
+            "value": 2
+          },
+          {
+            "area": "NAPLES",
+            "value": 1
+          },
+          {
+            "area": "CENTRAL ITALY",
+            "value": 1
+          },
+          {
+            "area": "LOMBARDY",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Royal Marriage]: ›Navarra, ›Naples",
+        "merchants": [
+          "Genoa",
+          "Sevilla"
+        ],
+        "military": [
+          {
+            "where": "ARAGON",
+            "what": "Army 1: 2 Infantry"
+          },
+          {
+            "where": "W. MEDITERRANEAN",
+            "what": "L. Ship"
+          },
+          {
+            "where": "C. MEDITERRANEAN",
+            "what": "Fleet: 2 Galleys"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Alfons V de Trastamara",
+          "years": "1416–1458",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 1,
+            "dip": 2,
+            "mil": 4
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "три Infantry Dice"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-018-022-1444.md › 018-1 Aragon 1444"
+      },
       "set1444Scenario": "S3-07",
       "set1618Scenario": "S3-08"
     },
@@ -912,7 +1023,77 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:47",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "bavaria",
+        "name": "Bavaria",
+        "nameEn": "Bavaria",
+        "card": "019-1",
+        "provinces": [
+          {
+            "name": "München",
+            "large": false
+          },
+          {
+            "name": "Landshut",
+            "large": false
+          },
+          {
+            "name": "Regensburg",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "BAVARIA & SWABIA",
+            "value": 1
+          },
+          {
+            "area": "RHINELAND",
+            "value": 1
+          },
+          {
+            "area": "SAXONY",
+            "value": 1
+          },
+          {
+            "area": "TIROL",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "**Merchants:** Wien [Trade Node], Saxony [Trade Node]",
+        "merchants": [
+          "Wien",
+          "Saxony"
+        ],
+        "military": [
+          {
+            "where": "BAVARIA & SWABIA",
+            "what": "Army 1: 1 Infantry"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Heinrich XVI von Wittelsbach",
+          "years": "1393–1450",
+          "mortality": "крест",
+          "abilities": {
+            "adm": 2,
+            "dip": 3,
+            "mil": 2
+          },
+          "illHealth": true,
+          "noDiceMentioned": false,
+          "battleDice": "один Infantry Die"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-018-022-1444.md › 019-1 Bavaria 1444"
+      }
     },
     {
       "id": "beloozero",
@@ -1086,7 +1267,90 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:50",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "bohemia",
+        "name": "Bohemia",
+        "nameEn": "Bohemia",
+        "card": "020-1",
+        "provinces": [
+          {
+            "name": "Praha",
+            "large": true
+          },
+          {
+            "name": "Rudohori",
+            "large": false
+          },
+          {
+            "name": "Budejovice",
+            "large": false
+          },
+          {
+            "name": "Olomouc",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [
+          {
+            "name": "Silesia",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "BAVARIA & SWABIA",
+            "value": 1
+          },
+          {
+            "area": "AUSTRIA",
+            "value": 1
+          },
+          {
+            "area": "WIELKOPOLSKA",
+            "value": 1
+          },
+          {
+            "area": "SAXONY",
+            "value": 1
+          },
+          {
+            "area": "ROYAL HUNGARY",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Royal Marriage]: ›Hungary",
+        "merchants": [
+          "Wien",
+          "Saxony"
+        ],
+        "military": [
+          {
+            "where": "BOHEMIA",
+            "what": "Army 1: 2 Infantry"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": true,
+          "council": null,
+          "name": null,
+          "years": null,
+          "mortality": "круг",
+          "abilities": {
+            "adm": 2,
+            "dip": 2,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": null
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-018-022-1444.md › 020-1 Bohemia 1444"
+      }
     },
     {
       "id": "bosnia",
@@ -1651,6 +1915,117 @@
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:53",
       "overlordId1444": null,
       "overlordId1618": null,
+      "setupDd": {
+        "id": "burgundy",
+        "name": "Burgundy",
+        "nameEn": "Burgundy",
+        "card": "021-1",
+        "provinces": [
+          {
+            "name": "Bourgogne",
+            "large": true
+          },
+          {
+            "name": "Franche-Comté",
+            "large": false
+          },
+          {
+            "name": "Luxembourg",
+            "large": false
+          },
+          {
+            "name": "Namur",
+            "large": false
+          },
+          {
+            "name": "Artois",
+            "large": false
+          },
+          {
+            "name": "Picardie",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [
+          {
+            "name": "Brugge",
+            "large": false
+          },
+          {
+            "name": "Gent",
+            "large": false
+          },
+          {
+            "name": "Antwerpen",
+            "large": false
+          },
+          {
+            "name": "Breda",
+            "large": false
+          },
+          {
+            "name": "Amsterdam",
+            "large": false
+          },
+          {
+            "name": "Zeeland",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "BURGUNDY",
+            "value": 1
+          },
+          {
+            "area": "RHINELAND",
+            "value": 1
+          },
+          {
+            "area": "FLANDERS & WALL.",
+            "value": 1
+          },
+          {
+            "area": "NETHERLANDS",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Claim]: FLANDERS & WALL., [Royal Marriage]: ›Holland, ›Brabant, ›Flanders",
+        "merchants": [
+          "Champ.",
+          "English Channel"
+        ],
+        "military": [
+          {
+            "where": "BURGUNDY",
+            "what": "Army 1: 2 Infantry"
+          },
+          {
+            "where": "ENGLISH CH.",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Philippe III de Valois-Bourgogne",
+          "years": "1419–1467",
+          "mortality": "крест",
+          "abilities": {
+            "adm": 3,
+            "dip": 3,
+            "mil": 3
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "два Infantry Dice"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-018-022-1444.md › 021-1 Burgundy 1444"
+      },
       "set1444Scenario": "S3-07"
     },
     {
@@ -2865,7 +3240,78 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:90",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "florence",
+        "name": "Florence",
+        "nameEn": "Florence",
+        "card": "022-1",
+        "provinces": [
+          {
+            "name": "Firenze",
+            "large": true
+          },
+          {
+            "name": "Pisa",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "CENTRAL ITALY",
+            "value": 2
+          },
+          {
+            "area": "LOMBARDY",
+            "value": 1
+          },
+          {
+            "area": "NAPLES",
+            "value": 1
+          },
+          {
+            "area": "VENETIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "**Merchants:** Genoa [Trade Node], Adriatic Sea [Trade Node]",
+        "merchants": [
+          "Genoa",
+          "Adriatic Sea"
+        ],
+        "military": [
+          {
+            "where": "CENTRAL ITALY",
+            "what": "Army 1: 1 Infantry"
+          },
+          {
+            "where": "C. MEDITERRANEAN",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "governmentForm": "Republic",
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Cosimo de’ Medici",
+          "years": "1429–1464",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 4,
+            "dip": 3,
+            "mil": 3
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "один Infantry Die"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-018-022-1444.md › 022-1 Florence 1444"
+      }
     },
     {
       "id": "france",
@@ -3385,7 +3831,95 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:37",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "great-horde",
+        "name": "Great Horde",
+        "nameEn": "Great Horde",
+        "card": "023-1",
+        "provinces": [
+          {
+            "name": "Saratov",
+            "large": false
+          },
+          {
+            "name": "Tambov",
+            "large": false
+          },
+          {
+            "name": "Don",
+            "large": false
+          },
+          {
+            "name": "Astrakhan",
+            "large": false
+          },
+          {
+            "name": "Sarai",
+            "large": false
+          },
+          {
+            "name": "Majar",
+            "large": false
+          },
+          {
+            "name": "Terek",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "MOSCOW & RYAZAN",
+            "value": 1
+          },
+          {
+            "area": "KAZAN",
+            "value": 1
+          },
+          {
+            "area": "CRIMEA",
+            "value": 1
+          },
+          {
+            "area": "CAUCASUS",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "**Merchants:** Astrakhan [Trade Node], Kazan [Trade Node]",
+        "merchants": [
+          "Astrakhan",
+          "Kazan"
+        ],
+        "military": [
+          {
+            "where": "SARATOV",
+            "what": "Army 1: 3 Cavalry"
+          }
+        ],
+        "colonists": 0,
+        "governmentForm": "Steppe Horde",
+        "religion": "sunni",
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Küchük Muhammad Borjigin",
+          "years": "1433–1459",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 1,
+            "dip": 1,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "один Cavalry Die"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-023-024-034-019-020.md › 023-1 Great Horde 1444"
+      }
     },
     {
       "id": "gujarat",
@@ -3589,7 +4123,110 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:107",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "hungary",
+        "name": "Hungary",
+        "nameEn": "Hungary",
+        "card": "024-1",
+        "provinces": [
+          {
+            "name": "Pest",
+            "large": false
+          },
+          {
+            "name": "Szabolcs",
+            "large": false
+          },
+          {
+            "name": "Szepes",
+            "large": false
+          },
+          {
+            "name": "Pozsony",
+            "large": false
+          },
+          {
+            "name": "Sopron",
+            "large": false
+          },
+          {
+            "name": "Hunyad",
+            "large": false
+          },
+          {
+            "name": "Torda",
+            "large": false
+          },
+          {
+            "name": "Beograd",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [
+          {
+            "name": "Zagreb",
+            "large": false
+          },
+          {
+            "name": "Rijeka",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "CROATIA & BOSNIA",
+            "value": 2
+          },
+          {
+            "area": "DALMATIA",
+            "value": 1
+          },
+          {
+            "area": "SERBIA & ALBANIA",
+            "value": 1
+          },
+          {
+            "area": "AUSTRIA",
+            "value": 1
+          },
+          {
+            "area": "BOHEMIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Royal Marriage]: ›Bohemia, ›Austria",
+        "merchants": [
+          "Krakow",
+          "Wien"
+        ],
+        "military": [
+          {
+            "where": "HUNGARIAN PLAIN",
+            "what": "Army 1: 2 Infantry, 1 Cavalry"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "László V Habsburg",
+          "years": "1440–1457",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 2,
+            "dip": 1,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "один Cavalry Die"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-023-024-034-019-020.md › 024-1 Hungary 1444"
+      }
     },
     {
       "id": "imereti",
@@ -4153,7 +4790,113 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:21",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "lithuania",
+        "name": "Lithuania",
+        "nameEn": "Lithuania",
+        "card": "025-1",
+        "provinces": [
+          {
+            "name": "Vilnius",
+            "large": false
+          },
+          {
+            "name": "Kaunas",
+            "large": false
+          },
+          {
+            "name": "Zemaitija",
+            "large": false
+          },
+          {
+            "name": "Polockas",
+            "large": false
+          },
+          {
+            "name": "Minskas",
+            "large": false
+          },
+          {
+            "name": "Smolenskas",
+            "large": false
+          },
+          {
+            "name": "Voluine",
+            "large": false
+          },
+          {
+            "name": "Naugardukas",
+            "large": false
+          },
+          {
+            "name": "Kijevas",
+            "large": false
+          },
+          {
+            "name": "Cernigovas",
+            "large": false
+          },
+          {
+            "name": "Poltava",
+            "large": false
+          },
+          {
+            "name": "Edisanas",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "MAZOVIA & MALOPOLSKA",
+            "value": 2
+          },
+          {
+            "area": "ESTONIA & LIVONIA",
+            "value": 1
+          },
+          {
+            "area": "MOSCOW & RYAZAN",
+            "value": 1
+          },
+          {
+            "area": "NOVGOROD",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Royal Marriage]: ›Poland",
+        "merchants": [
+          "Kiev",
+          "Krakow"
+        ],
+        "military": [
+          {
+            "where": "LITHUANIA",
+            "what": "Army 1: 2 Infantry, 1 Cavalry"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Kazimierz Jagiellon",
+          "years": "1440–1492",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 3,
+            "dip": 3,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "один Cavalry Die"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-025-022-028-024-026.md › 025-1 Lithuania 1444"
+      }
     },
     {
       "id": "livonian-order",
@@ -4700,7 +5443,81 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:96",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "milan",
+        "name": "Milan",
+        "nameEn": "Milan",
+        "card": "026-1",
+        "provinces": [
+          {
+            "name": "Milano",
+            "large": true
+          },
+          {
+            "name": "Cremona",
+            "large": false
+          },
+          {
+            "name": "Parma",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "LOMBARDY",
+            "value": 2
+          },
+          {
+            "area": "CENTRAL ITALY",
+            "value": 1
+          },
+          {
+            "area": "SWITZERLAND",
+            "value": 1
+          },
+          {
+            "area": "BURGUNDY",
+            "value": 1
+          },
+          {
+            "area": "VENETIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Claim]: LOMBARDY",
+        "merchants": [
+          "Champagne",
+          "Wien"
+        ],
+        "military": [
+          {
+            "where": "LOMBARDY",
+            "what": "Army 1: 1 Infantry"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Filippo Maria I Visconti",
+          "years": "1412–1450",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 1,
+            "dip": 2,
+            "mil": 1
+          },
+          "illHealth": true,
+          "noDiceMentioned": false,
+          "battleDice": "один Infantry Die"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-025-022-028-024-026.md › 026-1 Milan 1444"
+      }
     },
     {
       "id": "ming",
@@ -4816,7 +5633,90 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:37",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "morocco",
+        "name": "Morocco",
+        "nameEn": "Morocco",
+        "card": "027-1",
+        "provinces": [
+          {
+            "name": "Fez",
+            "large": false
+          },
+          {
+            "name": "Tangiers",
+            "large": false
+          },
+          {
+            "name": "Gharb",
+            "large": false
+          },
+          {
+            "name": "Tafilalt",
+            "large": false
+          },
+          {
+            "name": "Sus",
+            "large": false
+          },
+          {
+            "name": "Marrakech",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "ALGIERS",
+            "value": 2
+          },
+          {
+            "area": "ANDALUCIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Claim]: NORTH. MOROCCO",
+        "merchants": [
+          "Sevilla",
+          "Maghreb"
+        ],
+        "military": [
+          {
+            "where": "NORTHERN MOROCCO",
+            "what": "Army 1: 1 Infantry, 1 Cavalry"
+          },
+          {
+            "where": "CENTRAL ATLANTIC",
+            "what": "L. Ship"
+          },
+          {
+            "where": "WESTERN MEDITERRANEAN",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "religion": "sunni",
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Abdalhaqq II al-marīniyyūn",
+          "years": "1420–1465",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 1,
+            "dip": 2,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "один Cavalry Die"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-027-030-033-1444.md › 027-1 Morocco 1444"
+      }
     },
     {
       "id": "mughals",
@@ -5487,7 +6387,85 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:27",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "norway",
+        "name": "Norway",
+        "nameEn": "Norway",
+        "card": "028-1",
+        "provinces": [
+          {
+            "name": "Akershus",
+            "large": false
+          },
+          {
+            "name": "Borgarsysla",
+            "large": false
+          },
+          {
+            "name": "Bergenhus",
+            "large": false
+          },
+          {
+            "name": "Trondheim",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "JUTLAND",
+            "value": 1
+          },
+          {
+            "area": "SVEALAND",
+            "value": 1
+          },
+          {
+            "area": "SCOTLAND",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance] + [Royal Marriage]: ›Denmark, [Royal Marriage]: ›Sweden",
+        "merchants": [
+          "North Sea",
+          "Lübeck"
+        ],
+        "military": [
+          {
+            "where": "ØSTLANDET",
+            "what": "Army 1: 1 Infantry"
+          },
+          {
+            "where": "SKAGERRAK",
+            "what": "L. Ship"
+          },
+          {
+            "where": "NORWEGIAN SEA",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": "Privy Council",
+          "name": null,
+          "years": null,
+          "mortality": null,
+          "abilities": {
+            "adm": 1,
+            "dip": 1,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": true,
+          "battleDice": null
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-025-022-028-024-026.md › 028-1 Norway 1444"
+      }
     },
     {
       "id": "novgorod",
@@ -5516,7 +6494,98 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:33",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "novgorod",
+        "name": "Novgorod",
+        "nameEn": "Novgorod",
+        "card": "029-1",
+        "provinces": [
+          {
+            "name": "Novgorod",
+            "large": true
+          },
+          {
+            "name": "Neva",
+            "large": false
+          },
+          {
+            "name": "Ladoga",
+            "large": false
+          },
+          {
+            "name": "Olonets",
+            "large": false
+          },
+          {
+            "name": "Kargopol",
+            "large": false
+          },
+          {
+            "name": "Arkhangelsk",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "NOVGOROD",
+            "value": 1
+          },
+          {
+            "area": "CENTRAL RUSSIA",
+            "value": 1
+          },
+          {
+            "area": "MOSCOW & RYAZAN",
+            "value": 1
+          },
+          {
+            "area": "VOLOGDA",
+            "value": 1
+          },
+          {
+            "area": "ESTONIA & LIVONIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "-",
+        "merchants": [
+          "Novgorod",
+          "Baltic Sea"
+        ],
+        "military": [
+          {
+            "where": "NOVGOROD",
+            "what": "Army 1: 2 Infantry"
+          },
+          {
+            "where": "GULF OF BOTHNIA",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "governmentForm": "Republic",
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Evfimy II Viazhishchskii",
+          "years": "1429–1459",
+          "mortality": "квадрат",
+          "abilities": {
+            "adm": 2,
+            "dip": 3,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": true,
+          "battleDice": null
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-035-029-027-030-031.md › 029-2 Novgorod 1444"
+      }
     },
     {
       "id": "nuremberg",
@@ -5990,7 +7059,91 @@
       "set": "1618",
       "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:66",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "persia",
+        "name": "Persia / Qara Qoyunlu",
+        "nameEn": "Persia / Qara Qoyunlu",
+        "card": "030-1",
+        "provinces": [
+          {
+            "name": "Tabriz",
+            "large": true
+          },
+          {
+            "name": "Yerevan",
+            "large": false
+          },
+          {
+            "name": "Mosul",
+            "large": false
+          },
+          {
+            "name": "Kirkuk",
+            "large": false
+          },
+          {
+            "name": "Tikrit",
+            "large": false
+          },
+          {
+            "name": "Baghdad",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [
+          {
+            "name": "Bitlis",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "TRANSCAUCASIA",
+            "value": 2
+          },
+          {
+            "area": "KURDISTAN",
+            "value": 1
+          },
+          {
+            "area": "CAUCASUS",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Claim]: KURDISTAN",
+        "merchants": [
+          "Astrakhan",
+          "Aleppo"
+        ],
+        "military": [
+          {
+            "where": "TRANSCAUCASIA",
+            "what": "Army 1: 2 Cavalry"
+          }
+        ],
+        "colonists": 0,
+        "religion": "shia",
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Jahân Shâh Qara Qoyunlu",
+          "years": "1438–1467",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 2,
+            "dip": 2,
+            "mil": 3
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "три Cavalry Dice"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-027-030-033-1444.md › 030-1 Persia / Qara Qoyunlu 1444"
+      }
     },
     {
       "id": "poland",
@@ -6764,7 +7917,81 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:54",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "savoy",
+        "name": "Savoy",
+        "nameEn": "Savoy",
+        "card": "031-1",
+        "provinces": [
+          {
+            "name": "Savoie",
+            "large": true
+          },
+          {
+            "name": "Piemonte",
+            "large": false
+          },
+          {
+            "name": "Genève",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "BURGUNDY",
+            "value": 1
+          },
+          {
+            "area": "LOMBARDY",
+            "value": 1
+          },
+          {
+            "area": "SWITZERLAND",
+            "value": 1
+          },
+          {
+            "area": "LANGUEDOC",
+            "value": 1
+          },
+          {
+            "area": "RHINELAND",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "**Merchants:** Champagne [Trade Node], Saxony [Trade Node]",
+        "merchants": [
+          "Champagne",
+          "Saxony"
+        ],
+        "military": [
+          {
+            "where": "BURGUNDY",
+            "what": "Army 1: 2 Infantry"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Ludovico I Savoie",
+          "years": "1434–1465",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 2,
+            "dip": 3,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "один Infantry Die"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-027-030-033-1444.md › 031-1 Savoy 1444"
+      }
     },
     {
       "id": "saxony",
@@ -6793,7 +8020,81 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:76",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "saxony",
+        "name": "Saxony",
+        "nameEn": "Saxony",
+        "card": "032-1",
+        "provinces": [
+          {
+            "name": "Dresden",
+            "large": false
+          },
+          {
+            "name": "Wittenberg",
+            "large": false
+          },
+          {
+            "name": "Leipzig",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "SAXONY",
+            "value": 1
+          },
+          {
+            "area": "LOWER SAXONY",
+            "value": 1
+          },
+          {
+            "area": "WESTPHALIA",
+            "value": 1
+          },
+          {
+            "area": "RHINELAND",
+            "value": 1
+          },
+          {
+            "area": "BAVARIA & SWABIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "**Merchants:** Saxony [Trade Node], Wien [Trade Node]",
+        "merchants": [
+          "Saxony",
+          "Wien"
+        ],
+        "military": [
+          {
+            "where": "SAXONY",
+            "what": "Army 1: 1 Infantry"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Friedrich II von Wettin",
+          "years": "1428–1464",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 3,
+            "dip": 2,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "один Infantry Die"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-027-030-033-1444.md › 032-1 Saxony 1444"
+      }
     },
     {
       "id": "scotland",
@@ -6822,7 +8123,89 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:23",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "scotland",
+        "name": "Scotland",
+        "nameEn": "Scotland",
+        "card": "033-1",
+        "provinces": [
+          {
+            "name": "Lothian",
+            "large": false
+          },
+          {
+            "name": "Ayrshire",
+            "large": false
+          },
+          {
+            "name": "Perth",
+            "large": false
+          },
+          {
+            "name": "Aberdeen",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "IRELAND",
+            "value": 1
+          },
+          {
+            "area": "NORTHUMBERLAND",
+            "value": 1
+          },
+          {
+            "area": "SEINE",
+            "value": 1
+          },
+          {
+            "area": "VESTLANDET",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance]: ›France",
+        "merchants": [
+          "North Sea",
+          "English Channel"
+        ],
+        "military": [
+          {
+            "where": "SCOTLAND",
+            "what": "Army 1: 2 Infantry"
+          },
+          {
+            "where": "DOGGERBANK",
+            "what": "L. Ship"
+          },
+          {
+            "where": "NORTHEASTERN ATLANTIC",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "James II Stewart",
+          "years": "1437–1460",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 2,
+            "dip": 1,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "один Infantry Die"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-027-030-033-1444.md › 033-1 Scotland 1444"
+      }
     },
     {
       "id": "serbia",
@@ -7456,7 +8839,82 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:114",
       "overlordId1444": null,
-      "overlordId1618": null
+      "overlordId1618": null,
+      "setupDd": {
+        "id": "teutonic-order",
+        "name": "Teutonic Order",
+        "nameEn": "Teutonic Order",
+        "card": "034-1",
+        "provinces": [
+          {
+            "name": "Marienburg",
+            "large": false
+          },
+          {
+            "name": "Danzig",
+            "large": false
+          },
+          {
+            "name": "Königsberg",
+            "large": false
+          },
+          {
+            "name": "Kulm",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "ESTONIA & LIVONIA",
+            "value": 2
+          },
+          {
+            "area": "POMERANIA",
+            "value": 1
+          },
+          {
+            "area": "BRANDENBURG",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "-",
+        "merchants": [
+          "Lübeck",
+          "Krakow"
+        ],
+        "military": [
+          {
+            "where": "PRUSSIA",
+            "what": "Army 1: 1 Infantry, 1 Cavalry"
+          },
+          {
+            "where": "BALTIC SEA",
+            "what": "L. Ship, Fleet: 1 Galley"
+          }
+        ],
+        "colonists": 0,
+        "governmentForm": "Theocracy",
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Konrad von Erlichshausen",
+          "years": "1423–1457",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 1,
+            "dip": 1,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "один Cavalry Die"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-023-024-034-019-020.md › 034-1 Teutonic Order 1444"
+      }
     },
     {
       "id": "the-palatinate",
@@ -7746,7 +9204,86 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:40",
       "overlordId1444": null,
-      "overlordId1618": "ottomans"
+      "overlordId1618": "ottomans",
+      "setupDd": {
+        "id": "tunis",
+        "name": "Tunis",
+        "nameEn": "Tunis",
+        "card": "035-1",
+        "provinces": [
+          {
+            "name": "Tunis",
+            "large": false
+          },
+          {
+            "name": "Bizerte",
+            "large": false
+          },
+          {
+            "name": "Sousse",
+            "large": false
+          },
+          {
+            "name": "Tripoli",
+            "large": false
+          },
+          {
+            "name": "Mitidja",
+            "large": false
+          },
+          {
+            "name": "Kabylia",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "ALGIERS",
+            "value": 1
+          },
+          {
+            "area": "NORTH SAHARA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "-",
+        "merchants": [
+          "Maghreb",
+          "Genoa"
+        ],
+        "military": [
+          {
+            "where": "TUNISIA",
+            "what": "Army 1: 1 Infantry, 1 Cavalry"
+          },
+          {
+            "where": "C. MEDITERRANEAN",
+            "what": "L. Ship, Fleet: 2 Galleys"
+          }
+        ],
+        "colonists": 0,
+        "religion": "sunni",
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "’Uthman al-Hafsiyun",
+          "years": "1435–1488",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 1,
+            "dip": 2,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "два Cavalry Dice"
+        },
+        "source": "EU4/transcription/cards/dd-setup-cards-035-029-027-030-031.md › 035-1 Tunis 1444"
+      }
     },
     {
       "id": "tuscany",

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "source": "scenarios/scenarios-i-s1-*.md (the printed Papal Curia of each Scenario)",
+  "source": "scenarios/scenarios-{i-s1,ii-s2,iii-s3}-*.md, dd/dd-s4-*.md (the printed Papal Curia of each Scenario)",
   "scenarios": [
     {
       "id": "S1-01",
@@ -560,6 +560,211 @@
         {
           "realm": "france",
           "printed": "France",
+          "slot": 3
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 3
+    },
+    {
+      "id": "S4-01",
+      "title": "Defiant Grand Campaign (6 players)",
+      "source": "dd/dd-s4-01.md",
+      "cards": [
+        {
+          "realm": "aragon",
+          "printed": "Aragon",
+          "slot": 1
+        },
+        {
+          "realm": "burgundy",
+          "printed": "Burgundy",
+          "slot": 2
+        },
+        {
+          "realm": "hungary",
+          "printed": "Hungary",
+          "slot": 3
+        },
+        {
+          "realm": "lithuania",
+          "printed": "Lithuania",
+          "slot": 4
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 4
+    },
+    {
+      "id": "S4-04",
+      "title": "The Spaghetti Incident (4 players)",
+      "source": "dd/dd-s4-04.md",
+      "cards": [
+        {
+          "realm": "papal-states",
+          "printed": "Papal States",
+          "slot": 1
+        },
+        {
+          "realm": "florence",
+          "printed": "Florence",
+          "slot": 2
+        },
+        {
+          "realm": "milan",
+          "printed": "Milan",
+          "slot": 3
+        },
+        {
+          "realm": "savoy",
+          "printed": "Savoy",
+          "slot": 4
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 4
+    },
+    {
+      "id": "S4-05",
+      "title": "Imperial Imps (6 players)",
+      "source": "dd/dd-s4-05.md",
+      "cards": [
+        {
+          "realm": "milan",
+          "printed": "Milan",
+          "slot": 1
+        },
+        {
+          "realm": "savoy",
+          "printed": "Savoy",
+          "slot": 2
+        },
+        {
+          "realm": "bavaria",
+          "printed": "Bavaria",
+          "slot": 3
+        },
+        {
+          "realm": "saxony",
+          "printed": "Saxony",
+          "slot": 4
+        },
+        {
+          "realm": "brandenburg",
+          "printed": "Brandenburg",
+          "slot": 5
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 5
+    },
+    {
+      "id": "S4-06",
+      "title": "Conquistadors & Corsairs (5 Players)",
+      "source": "dd/dd-s4-06.md",
+      "cards": [
+        {
+          "realm": "aragon",
+          "printed": "Aragon",
+          "slot": 1
+        },
+        {
+          "realm": "castile",
+          "printed": "Castile",
+          "slot": 2
+        },
+        {
+          "realm": "portugal",
+          "printed": "Portugal",
+          "slot": 3
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 3
+    },
+    {
+      "id": "S4-08",
+      "title": "The Sublime Porte (5 players + 1 Bot)",
+      "source": "dd/dd-s4-08.md",
+      "cards": [
+        {
+          "realm": "aragon",
+          "printed": "Aragon",
+          "slot": 1
+        },
+        {
+          "realm": "venice",
+          "printed": "Venice",
+          "slot": 2
+        },
+        {
+          "realm": "austria",
+          "printed": "Austria",
+          "slot": 3
+        },
+        {
+          "realm": "hungary",
+          "printed": "Hungary",
+          "slot": 4
+        },
+        {
+          "realm": "lithuania",
+          "printed": "Lithuania",
+          "slot": 5
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 5
+    },
+    {
+      "id": "S4-09",
+      "title": "The Grand Duke of the West (Solo)",
+      "source": "dd/dd-s4-09.md",
+      "cards": [
+        {
+          "realm": "france",
+          "printed": "France",
+          "slot": 1
+        },
+        {
+          "realm": "austria",
+          "printed": "Austria",
+          "slot": 2
+        },
+        {
+          "realm": "burgundy",
+          "printed": "Burgundy",
+          "slot": 3
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 3
+    },
+    {
+      "id": "S4-10",
+      "title": "Der Hochmeister (Solo)",
+      "source": "dd/dd-s4-10.md",
+      "cards": [
+        {
+          "realm": "poland",
+          "printed": "Poland",
+          "slot": 1
+        },
+        {
+          "realm": "teutonic-order",
+          "printed": "Teutonic Order",
+          "slot": 2
+        },
+        {
+          "realm": "lithuania",
+          "printed": "Lithuania",
           "slot": 3
         }
       ],

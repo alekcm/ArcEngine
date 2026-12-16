@@ -5957,5 +5957,589 @@
       "requirement": null,
       "source": "cards/trade-rows04-05.md r05c04"
     }
+  ],
+  "ddCards": [
+    {
+      "id": "T16-2",
+      "printedId": "T16-2",
+      "position": "r01",
+      "good": "Naval Supplies",
+      "continents": [],
+      "dagger": false,
+      "star": false,
+      "gold": false,
+      "slaves": false,
+      "rows": [
+        {
+          "power": {
+            "min": 6,
+            "max": null
+          },
+          "regular": 7,
+          "expanded": 9
+        },
+        {
+          "power": {
+            "min": 3,
+            "max": 5
+          },
+          "regular": 5,
+          "expanded": 7
+        },
+        {
+          "power": {
+            "min": 1,
+            "max": 2
+          },
+          "regular": 3,
+          "expanded": 4
+        }
+      ],
+      "oneColumn": false,
+      "nodes": [
+        {
+          "name": "Lübeck",
+          "id": "lubeck",
+          "maritime": true,
+          "grey": false,
+          "secondary": {
+            "name": "North Sea",
+            "id": "north-sea",
+            "maritime": true,
+            "grey": false,
+            "secondary": true,
+            "requirement": null
+          },
+          "requirement": null,
+          "provinces": [
+            {
+              "name": "Lübeck",
+              "id": "lubeck",
+              "plus": 0
+            },
+            {
+              "name": "Lund",
+              "id": "lund",
+              "plus": 0
+            },
+            {
+              "name": "Akershus",
+              "id": "akershus",
+              "plus": 0
+            },
+            {
+              "name": "Borgarsysla",
+              "id": "borgarsysla",
+              "plus": 0
+            }
+          ],
+          "greyProvinces": false
+        },
+        {
+          "name": "Baltic Sea",
+          "id": "baltic-sea",
+          "maritime": true,
+          "grey": false,
+          "secondary": null,
+          "requirement": null,
+          "provinces": [
+            {
+              "name": "Riga",
+              "id": "riga",
+              "plus": 0
+            },
+            {
+              "name": "Goldingen",
+              "id": "goldingen",
+              "plus": 0
+            },
+            {
+              "name": "Nyland",
+              "id": "nyland",
+              "plus": 0
+            },
+            {
+              "name": "Östergötland",
+              "id": "ostergotland",
+              "plus": 0
+            }
+          ],
+          "greyProvinces": false
+        },
+        {
+          "name": "Novgorod",
+          "id": "novgorod",
+          "maritime": false,
+          "grey": false,
+          "secondary": null,
+          "requirement": null,
+          "provinces": [
+            {
+              "name": "Novgorod",
+              "id": "novgorod",
+              "plus": 1
+            },
+            {
+              "name": "Pskov",
+              "id": "pskov",
+              "plus": 1
+            },
+            {
+              "name": "Tver",
+              "id": "tver",
+              "plus": 1
+            },
+            {
+              "name": "Beloozero",
+              "id": "beloozero",
+              "plus": 1
+            }
+          ],
+          "greyProvinces": false
+        }
+      ],
+      "requirement": null,
+      "source": "cards/dd-trade-cards.md r01"
+    },
+    {
+      "id": "T27-1",
+      "printedId": "T27-1",
+      "position": "r02",
+      "good": "Gems",
+      "continents": [
+        3,
+        4
+      ],
+      "dagger": false,
+      "star": true,
+      "gold": false,
+      "slaves": false,
+      "rows": [
+        {
+          "power": {
+            "min": 6,
+            "max": null
+          },
+          "regular": 16,
+          "expanded": 19
+        },
+        {
+          "power": {
+            "min": 3,
+            "max": 5
+          },
+          "regular": 12,
+          "expanded": 14
+        },
+        {
+          "power": {
+            "min": 1,
+            "max": 2
+          },
+          "regular": 7,
+          "expanded": 8
+        }
+      ],
+      "oneColumn": false,
+      "nodes": [
+        {
+          "name": "Baltic Sea",
+          "id": "baltic-sea",
+          "maritime": true,
+          "grey": false,
+          "secondary": null,
+          "requirement": null,
+          "provinces": [
+            {
+              "name": "Danzig",
+              "id": "danzig",
+              "plus": 0
+            },
+            {
+              "name": "Königsberg",
+              "id": "konigsberg",
+              "plus": 0
+            }
+          ],
+          "greyProvinces": false
+        },
+        {
+          "name": "Indian Ocean",
+          "id": "indian-ocean",
+          "maritime": true,
+          "grey": false,
+          "secondary": null,
+          "requirement": null,
+          "provinces": [
+            {
+              "name": "Herat",
+              "id": "herat",
+              "plus": 0
+            },
+            {
+              "name": "Hormuz",
+              "id": "hormuz",
+              "plus": 0
+            },
+            {
+              "name": "Deccan",
+              "id": "deccan",
+              "plus": 0
+            },
+            {
+              "name": "Coromandel",
+              "id": "coromandel",
+              "plus": 0
+            }
+          ],
+          "greyProvinces": false
+        },
+        {
+          "name": "China & Japan",
+          "id": "china-japan",
+          "maritime": true,
+          "grey": false,
+          "secondary": {
+            "name": "East Indies",
+            "id": "east-indies",
+            "maritime": true,
+            "grey": false,
+            "secondary": true,
+            "requirement": null
+          },
+          "requirement": null,
+          "provinces": [
+            {
+              "name": "Beijing",
+              "id": "beijing",
+              "plus": 0
+            },
+            {
+              "name": "Xi'an",
+              "id": "xian",
+              "plus": 0
+            },
+            {
+              "name": "Philippines",
+              "id": "philippines",
+              "plus": 0
+            },
+            {
+              "name": "Siam",
+              "id": "siam",
+              "plus": 0
+            }
+          ],
+          "greyProvinces": false
+        }
+      ],
+      "requirement": null,
+      "source": "cards/dd-trade-cards.md r02"
+    },
+    {
+      "id": "T12-3-DD",
+      "printedId": "T12-3",
+      "position": "r03",
+      "good": "Grain",
+      "continents": [],
+      "dagger": false,
+      "star": false,
+      "gold": false,
+      "slaves": false,
+      "rows": [
+        {
+          "power": {
+            "min": 6,
+            "max": null
+          },
+          "regular": 7,
+          "expanded": 9
+        },
+        {
+          "power": {
+            "min": 3,
+            "max": 5
+          },
+          "regular": 5,
+          "expanded": 7
+        },
+        {
+          "power": {
+            "min": 1,
+            "max": 2
+          },
+          "regular": 3,
+          "expanded": 4
+        }
+      ],
+      "oneColumn": false,
+      "nodes": [
+        {
+          "name": "Maghreb",
+          "id": "maghreb",
+          "maritime": true,
+          "grey": false,
+          "secondary": {
+            "name": "Sevilla",
+            "id": "sevilla",
+            "maritime": true,
+            "grey": false,
+            "secondary": true,
+            "requirement": null
+          },
+          "requirement": null,
+          "provinces": [
+            {
+              "name": "Tunis",
+              "id": "tunis",
+              "plus": 0
+            },
+            {
+              "name": "Bizerte",
+              "id": "bizerte",
+              "plus": 0
+            },
+            {
+              "name": "Tlemcen",
+              "id": "tlemcen",
+              "plus": 0
+            },
+            {
+              "name": "Gharb",
+              "id": "gharb",
+              "plus": 0
+            }
+          ],
+          "greyProvinces": false
+        },
+        {
+          "name": "Kiev",
+          "id": "kiev",
+          "maritime": false,
+          "grey": false,
+          "secondary": {
+            "name": "Novgorod",
+            "id": "novgorod",
+            "maritime": false,
+            "grey": false,
+            "secondary": true,
+            "requirement": null
+          },
+          "requirement": null,
+          "provinces": [
+            {
+              "name": "Kijevas",
+              "id": "kijevas",
+              "plus": 1
+            },
+            {
+              "name": "Vilnius",
+              "id": "vilnius",
+              "plus": 1
+            },
+            {
+              "name": "Poltava",
+              "id": "poltava",
+              "plus": 1
+            },
+            {
+              "name": "Ryazan",
+              "id": "ryazan",
+              "plus": 1
+            }
+          ],
+          "greyProvinces": false
+        },
+        {
+          "name": "North Sea",
+          "id": "north-sea",
+          "maritime": true,
+          "grey": false,
+          "secondary": {
+            "name": "English Channel",
+            "id": "english-channel",
+            "maritime": true,
+            "grey": false,
+            "secondary": true,
+            "requirement": null
+          },
+          "requirement": null,
+          "provinces": [
+            {
+              "name": "Lothian",
+              "id": "lothian",
+              "plus": 0
+            },
+            {
+              "name": "Ulaidh",
+              "id": "ulaidh",
+              "plus": 0
+            },
+            {
+              "name": "Laighin",
+              "id": "laighin",
+              "plus": 0
+            },
+            {
+              "name": "Vestjylland",
+              "id": "vestjylland",
+              "plus": 0
+            }
+          ],
+          "greyProvinces": false
+        }
+      ],
+      "requirement": null,
+      "source": "cards/dd-trade-cards.md r03"
+    },
+    {
+      "id": "T26-3",
+      "printedId": "T26-3",
+      "position": "r04",
+      "good": "Wool",
+      "continents": [],
+      "dagger": false,
+      "star": false,
+      "gold": false,
+      "slaves": false,
+      "rows": [
+        {
+          "power": {
+            "min": 6,
+            "max": null
+          },
+          "regular": 9,
+          "expanded": 11
+        },
+        {
+          "power": {
+            "min": 3,
+            "max": 5
+          },
+          "regular": 7,
+          "expanded": 8
+        },
+        {
+          "power": {
+            "min": 1,
+            "max": 2
+          },
+          "regular": 4,
+          "expanded": 5
+        }
+      ],
+      "oneColumn": false,
+      "nodes": [
+        {
+          "name": "Astrakhan",
+          "id": "astrakhan",
+          "maritime": false,
+          "grey": false,
+          "secondary": null,
+          "requirement": null,
+          "provinces": [
+            {
+              "name": "Astrakhan",
+              "id": "astrakhan",
+              "plus": 1
+            },
+            {
+              "name": "Sarai",
+              "id": "sarai",
+              "plus": 1
+            },
+            {
+              "name": "Kazakhstan",
+              "id": "kazakhstan",
+              "plus": 1
+            },
+            {
+              "name": "Samarkand",
+              "id": "samarkand",
+              "plus": 1
+            }
+          ],
+          "greyProvinces": false
+        },
+        {
+          "name": "Wien",
+          "id": "wien",
+          "maritime": false,
+          "grey": false,
+          "secondary": {
+            "name": "Adriatic Sea",
+            "id": "adriatic-sea",
+            "maritime": true,
+            "grey": false,
+            "secondary": true,
+            "requirement": null
+          },
+          "requirement": null,
+          "provinces": [
+            {
+              "name": "Wien",
+              "id": "wien",
+              "plus": 1
+            },
+            {
+              "name": "Augsburg",
+              "id": "augsburg",
+              "plus": 1
+            },
+            {
+              "name": "Pest",
+              "id": "pest",
+              "plus": 1
+            },
+            {
+              "name": "Szepes",
+              "id": "szepes",
+              "plus": 1
+            }
+          ],
+          "greyProvinces": false
+        },
+        {
+          "name": "Saxony",
+          "id": "saxony",
+          "maritime": false,
+          "grey": false,
+          "secondary": {
+            "name": "Champagne",
+            "id": "champagne",
+            "maritime": false,
+            "grey": false,
+            "secondary": true,
+            "requirement": null
+          },
+          "requirement": null,
+          "provinces": [
+            {
+              "name": "Frankfurt",
+              "id": "frankfurt",
+              "plus": 1
+            },
+            {
+              "name": "St. Gallen",
+              "id": "st-gallen",
+              "plus": 1
+            },
+            {
+              "name": "Münster",
+              "id": "munster",
+              "plus": 1
+            },
+            {
+              "name": "Mainz",
+              "id": "mainz",
+              "plus": 1
+            }
+          ],
+          "greyProvinces": false
+        }
+      ],
+      "requirement": null,
+      "source": "cards/dd-trade-cards.md r04"
+    }
   ]
 }

@@ -39,7 +39,7 @@ const EUView = {
             'botNaval', 'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
             'botSpendInfluence', 'botMilestone', 'botExplore', 'botClearUnrest', 'botCore',
             'botConvert', 'botStateReligion', 'botFocus', 'botScoreFocus', 'botResearch', 'botSpy', 'cardinal', 'papalAction',
-            'replaceDeadPaper'],
+            'replaceDeadPaper', 'shiaDevelop'],
         player: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'pickSetupPower', 'say',
             'leaveHre', 'rejoinHre',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
@@ -58,7 +58,7 @@ const EUView = {
             'botNaval', 'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
             'botSpendInfluence', 'botMilestone', 'botExplore', 'botClearUnrest', 'botCore',
             'botConvert', 'botStateReligion', 'botFocus', 'botScoreFocus', 'botResearch', 'botSpy', 'cardinal', 'papalAction',
-            'replaceDeadPaper'],
+            'replaceDeadPaper', 'shiaDevelop'],
         spectator: [],
     },
 
@@ -707,7 +707,8 @@ const EUView = {
     ideaSheet(state, seat) {
         // Read, never write: a screen must not fill the display of the table.
         const book = EURules.displayOf(state);
-        const faces = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.ideas) || [];
+        const faces = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas)
+            ? [...(EU_DATA.ideas.ideas || []), ...(EU_DATA.ideas.ddIdeas || []), ...(EU_DATA.ideas.governmentForms || [])] : [];
         const mine = (state.mats[seat] && state.mats[seat].ideas) || [];
         const columns = {};
         for (const deck of ['adm', 'dip', 'mil']) {

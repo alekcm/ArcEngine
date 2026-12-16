@@ -18,9 +18,15 @@ const EUTrade = {
         return (typeof EU_DATA !== 'undefined' && EU_DATA.trade && EU_DATA.trade.cards) || [];
     },
 
-    /** One card face by its printed id ("T02-3"), or null. */
+    /** Defying Destiny extra Trade Cards (T16-2, T27-1, T12-3-DD, T26-3). */
+    ddDeck() {
+        return (typeof EU_DATA !== 'undefined' && EU_DATA.trade && EU_DATA.trade.ddCards) || [];
+    },
+
+    /** One card face by its printed id ("T02-3" or DD id), or null. */
     card(id) {
-        return this.deck().find(c => c.id === id) || null;
+        return this.deck().find(c => c.id === id)
+            || this.ddDeck().find(c => c.id === id) || null;
     },
 
     /** Every node of the deck once, primary and secondary, by printed name. */

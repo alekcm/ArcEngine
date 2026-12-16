@@ -179,7 +179,7 @@ const EUGame3D = {
         const mine = this.view && (this.view.seats || []).find(s => s.you);
         if (action === 'create' || action === 'start' && !this.client.connected) {
             if (this._pendingStart) return;
-            if (!/^S[123]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II или III');
+            if (!/^S[1-4]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II, III или IV');
             this._pendingStart = { realm: payload.realm || 'england', scenario, start: action === 'start', waiting: { t: 'room' } };
             if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
             if (this.client.createRoom(payload.name || 'Игрок', scenario) === false) return this._cancelStart('Не удалось создать сценарий');
@@ -190,7 +190,7 @@ const EUGame3D = {
             EUNet.join(payload.code, payload.name);
             this.hud.toast('Подключаемся к комнате…');
         } else if (action === 'scenario') {
-            if (!/^S[123]-/.test(scenario)) return;
+            if (!/^S[1-4]-/.test(scenario)) return;
             this.client.scenario = scenario;
             if (this.client.connected) this._startCampaign(payload.realm, scenario, false);
         } else if (action === 'pick') {
@@ -222,7 +222,7 @@ const EUGame3D = {
     },
     _startCampaign(realm, scenario = 'S2-01', start = true) {
         if (this._pendingStart) return;
-        if (!/^S[123]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II или III');
+        if (!/^S[1-4]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II, III или IV');
         const own = this.view && (this.view.seats || []).find(s => s.you);
         if (!this.view || this.view.phase !== 'lobby' || !this.client.connected) return this.hud.toast('Сначала создайте или подключитесь к комнате');
         if (!own || !own.host) return this.hud.toast('Запустить партию может создатель комнаты');
@@ -1152,7 +1152,8 @@ const EUGame3D = {
             const wars = ((v.diplo && v.diplo.wars) || []).filter(w => w && !w.ended && (w.attacker === id || w.defender === id)).map(w => w.attacker === id ? w.defender : w.attacker);
             const allies = P.alliesOf ? P.alliesOf(v, id) : [];
             const marriages = (mat.marriages || []).map(m => m && typeof m === 'object' ? m.realm : m).filter(Boolean);
-            const allIdeas = typeof EU_DATA !== 'undefined' && EU_DATA.ideas && Array.isArray(EU_DATA.ideas.ideas) ? EU_DATA.ideas.ideas : [];
+            const allIdeas = typeof EU_DATA !== 'undefined' && EU_DATA.ideas
+                ? [...(EU_DATA.ideas.ideas || []), ...(EU_DATA.ideas.ddIdeas || []), ...(EU_DATA.ideas.governmentForms || [])] : [];
             const ideas = (mat.ideas || []).map(iid => allIdeas.find(x => x.id === iid) || iid);
             const allMissions = typeof EU_DATA !== 'undefined' && EU_DATA.ideas && Array.isArray(EU_DATA.ideas.missions) ? EU_DATA.ideas.missions : [];
             const missionTitles = Object.fromEntries(allMissions.map(m => [m.id, m.title]));

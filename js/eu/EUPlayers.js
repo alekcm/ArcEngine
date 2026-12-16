@@ -51,6 +51,14 @@ const EUPlayers = {
         // and never contradicts a card that does print one (checked over the book).
         const side = own && (own.set || sc.edition || null);
         if (own && (!side || Number(side) === year)) return own;
+        // DD Setup Cards (Book IV): a Realm with no base Setup Card (Bohemia,
+        // Florence, Great Horde, Hungary, …) uses its printed DD 1444 card when the
+        // Scenario allows DD Setups.
+        if (!base && realm && realm.setupDd && sc && sc.rules && sc.rules.allowDdSetup) {
+            const dd = realm.setupDd;
+            const ddSide = dd.set || sc.edition || null;
+            if (!ddSide || Number(ddSide) === year) return dd;
+        }
         return base;
     },
 
@@ -83,6 +91,7 @@ const EUPlayers = {
             name: ((typeof EURules !== 'undefined' && EURules.scenarioOf(stateOrYear)?.rules?.realmNames || {})[realm.id] || realm.name).replace('*', ''),
             religion: religion || s.religion
                 || (year === EURulesData.SETUP.SIDE_1618 ? realm.religion1618 : realm.religion1444) || null,
+            governmentForm: s.governmentForm || null,
             stability: this.START_STABILITY,
             ducats: this.START_DUCATS,
             towns: this.towns(realm, stateOrYear, s),

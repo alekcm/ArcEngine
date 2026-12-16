@@ -36,9 +36,9 @@
   "tradeGoods": 26,
   "tradeNodes": 26,
   "ideas": 30,
-  "missions": 211,
+  "missions": 254,
   "milestones": 64,
-  "curiaScenarios": 21,
+  "curiaScenarios": 28,
   "botCards": 24,
   "botLevels": [
     "Easy",
@@ -46,13 +46,13 @@
     "Hard",
     "Very Hard"
   ],
-  "curiaCards": 71,
+  "curiaCards": 98,
   "decks": [
     "ADM",
     "DIP",
     "MIL"
   ],
-  "scenarios": 22,
+  "scenarios": 32,
   "scenariosReady": [
     "S1-00",
     "S1-01",
@@ -75,6 +75,16 @@
     "S3-05",
     "S3-06",
     "S3-07",
-    "S3-08"
+    "S3-08",
+    "S4-01",
+    "S4-02",
+    "S4-03",
+    "S4-04",
+    "S4-05",
+    "S4-06",
+    "S4-07",
+    "S4-08",
+    "S4-09",
+    "S4-10"
   ]
 }

@@ -11,6 +11,78 @@ const WESTERN_ONLY = {
     closedProvinces: ['Königsberg', 'Marienburg', 'Osterode', 'Szepes', 'Szabolcs'],
     closedSeas: ['GULF OF BOTHNIA', 'AEGEAN SEA', 'BLACK SEA', 'EASTERN MEDITERRANEAN', 'CASPIAN SEA'],
 };
+// Defying Destiny: HRE & Italy 1444 map board (modeled on the base board by
+// keeping the printed central-European/Italian core & 11 distant strip boxes open).
+const HRE_ITALY_OFFMAP = {
+    england: { manpower: 6, fleets: { 'NORTH SEA': 3, 'DOGGERBANK': 3, 'ENGLISH CHANNEL': 5 } },
+    france: { manpower: 10, fleets: {} },
+    denmark: { manpower: 6, fleets: { 'SKAGERRAK': 5 } },
+    sweden: { manpower: 4, fleets: { 'SKAGERRAK': 4, 'BALTIC SEA': 4 } },
+    poland: { manpower: 6, fleets: {} },
+    ottomans: { manpower: 10, fleets: { 'ADRIATIC SEA': 3 } },
+    aragon: { manpower: 6, fleets: { 'GULF OF LION': 4 } },
+};
+const HRE_ITALY_1444 = {
+    board: 'hre-italy',
+    closedRegions: ['Британия и Ирландия', 'Иберия и Атлантические острова', 'Северная Африка',
+        'Восточная Европа и Поволжье', 'Кавказ', 'Анатолия, Левант и Египет', 'Северная и Центральная Азия'],
+    closedAreas: [
+        'AQUITAINE', 'BRITTANY & NORMANDY', 'LOIRE',
+        'FINLAND', 'OSTROBOTHNIA', 'SVEALAND', 'NORRLAND', 'GÖTALAND & SKÅNE', 'SJÆLLAND & FYN',
+        'ØSTLANDET', 'VESTLANDET', 'TRØNDELAG',
+        'ESTONIA & LIVONIA', 'LITHUANIA', 'MAZOVIA & MALOPOLSKA',
+        'TRANSYLVANIA', 'MOLDAVIA', 'WALLACHIA & BULGARIA', 'SERBIA & ALBANIA',
+        'MACEDONIA & THRACE', 'GREECE', 'AEGEAN ARCHIPELAGO',
+        // Distant areas outside the 11 printed HRE & Italy strip boxes:
+        'AMAZONAS', 'CALIFORNIA', 'CANADA', 'CENTRAL AMERICA', 'CHARCAS', 'CHILE', 'CUZCO', 'FLORIDA',
+        'GREAT LAKES', 'GREAT PLAINS', 'GUYANA', 'HUDSON BAY', 'LA PLATA', 'MEXICO', 'MINAS GERAIS',
+        'MISSISSIPPI', 'NEW GRANADA', 'PERNAMBUCO', 'QUITO', 'RIO DE JANEIRO',
+        'ADAL', 'AJUURAAN', 'ANGOLA', 'BENIN', 'CENTRAL AFRICA', 'ETHIOPIA', 'KATSINA', 'KILWA',
+        'KONGO', 'MADAGASCAR', 'MALI', 'MUTAPA', 'NATAL', 'SONGHAI', 'TIMBUKTU', 'UPPER EGYPT',
+        'BALKH', 'BALUCHISTAN', 'BASRA', 'BENGAL', 'COROMANDEL', 'DECCAN', 'DELHI', 'DOAB',
+        'FARS', 'GUJARAT', 'HEJAZ', 'HERAT', 'ISFAHAN', 'KHIVA', 'NAJD', 'SAMARKAND', 'YEMEN',
+        'ACEH', 'BEIJING', 'BRUNEI', 'BURMA', 'CANTON', 'CHENGDU', 'EASTERN AUSTRALIA', 'HANGZHOU',
+        'HONSHU', 'JAVA', 'KOREA', 'KYUSHU', 'PAPUA', 'PHILIPPINES', 'SIAM', 'SOUTH SUMATRA',
+        'SOUTHERN AUSTRALIA', 'TIMOR', 'VOGELKOP', 'WESTERN AUSTRALIA', "XI'AN",
+    ],
+    closedSeas: ['NORTHEASTERN ATLANTIC', 'NORWEGIAN SEA', 'GULF OF BOTHNIA', 'BAY OF BISCAY',
+        'EASTERN ATLANTIC', 'CENTRAL ATLANTIC', 'EASTERN MEDITERRANEAN', 'AEGEAN SEA', 'BLACK SEA',
+        'EASTERN PACIFIC', 'SOUTHEASTERN PACIFIC', 'SEA OF JAPAN', 'GREAT AUSTRALIAN BIGHT', 'SEA OF OKHOTSK'],
+    hreItalyOffMap: HRE_ITALY_OFFMAP,
+};
+// Defying Destiny: Eastern Europe + Asian Continent 1444 board (dd-s4-03.md).
+const ASIAN_EASTERN_1444 = {
+    board: 'eastern-asia',
+    closedRegions: ['Британия и Ирландия', 'Франция и Нидерланды', 'Иберия и Атлантические острова',
+        'Германия и Альпы', 'Италия и острова', 'Америка'],
+    closedAreas: [
+        'FINLAND', 'OSTROBOTHNIA', 'GÖTALAND & SKÅNE', 'JUTLAND', 'NORRLAND', 'SJÆLLAND & FYN',
+        'SVEALAND', 'TRØNDELAG', 'VESTLANDET', 'ØSTLANDET',
+        'WIELKOPOLSKA', 'DALMATIA', 'CROATIA & BOSNIA',
+        'NORTHERN MOROCCO', 'SOUTHERN MOROCCO', 'ALGIERS', 'NORTH SAHARA', 'TUNISIA', 'TRIPOLITANIA',
+        'ANGOLA', 'BENIN', 'CAPE OF GOOD HOPE', 'GOLD COAST', 'KATSINA', 'KONGO',
+        'MALI', 'NATAL', 'SONGHAI', 'TIMBUKTU',
+        'EASTERN AUSTRALIA', 'WESTERN AUSTRALIA', 'SOUTHERN AUSTRALIA', 'PAPUA',
+    ],
+    closedSeas: ['NORTHEASTERN ATLANTIC', 'NORTH SEA', 'DOGGERBANK', 'NORWEGIAN SEA', 'SKAGERRAK',
+        'BALTIC SEA', 'GULF OF BOTHNIA', 'ENGLISH CHANNEL', 'BAY OF BISCAY', 'EASTERN ATLANTIC',
+        'CENTRAL ATLANTIC', 'WESTERN MEDITERRANEAN', 'GULF OF LION', 'CENTRAL MEDITERRANEAN',
+        'ADRIATIC SEA', 'NORTHWESTERN ATLANTIC', 'CARIBBEAN SEA', 'EASTERN PACIFIC',
+        'SOUTHEASTERN PACIFIC', 'SOUTHWESTERN ATLANTIC', 'SOUTHEASTERN ATLANTIC', 'GREAT AUSTRALIAN BIGHT'],
+    asianBoardExtra: { areas: ['YARKAND', 'TIBET'], vassals: { yarkand: 'chagatai' }, owners: { tibet: 'tsang' } },
+};
+const DD_BASE = {
+    allowDdEvents: true,
+    allowDdMissions: true,
+    allowDdIdeas: true,
+    allowDdSetup: true,
+    includeDdTrade: true,
+    allowDdMilestones: true,
+};
+const HRE_ITALY_MILESTONES_REMOVE = [
+    'Religious Assimilation', 'Crusader King', 'Circumnavigation',
+    'Colonial Empire', 'Trade Centers & Estuaries', 'Where the Sun Never Sets',
+];
 export const SCENARIO_CONTENT = {
     'S1-00': { ...WESTERN_ONLY, normalEndTriggers: false,
         firstPlayer: 'france', noReplace: true,
@@ -232,6 +304,190 @@ export const SCENARIO_CONTENT = {
         finalBattleRound: 4,
         noFinalScoring: true,
     },
+    // Scenarios Book IV — Defying Destiny (S4-01 .. S4-10), reviewed against
+    // EU4/transcription/dd/dd-s4-*.md and EU4/Допчик/{EU_Scenarios_DD-2025-09-22.pdf, *.webp}.
+    'S4-01': {
+        ...DD_BASE,
+        shiaInPlay: true,
+        startingGovernmentForms: { novgorod: 'Republic' },
+        extraNprCapitalAreas: ['england', 'poland', 'tunis'],
+        extraNprCapitals: ['portugal', 'scotland', 'sweden', 'mamluks', 'morocco'],
+        novgorodRussiaEvents: {
+            trigger: '229-2',
+            swap: { '359B': '305-1', '374B': '305-2', '453B': '405-1', '458B': '405-2' },
+        },
+        expandDnprAtStart: 2,
+        shufflePowerStruggles: true,
+        powerStruggleAges: [2, 3, 4],
+    },
+    'S4-02': {
+        ...DD_BASE,
+        ...WESTERN_ONLY,
+        speedScenario: true,
+        roundsPerAge: 2,
+        roundsPerHalf: 1,
+        speedTwoPlayerPassing: true,
+        features: { curia: false },
+        shufflePowerStruggles: true,
+        whitePowerStruggleOnly: true,
+    },
+    'S4-03': {
+        ...DD_BASE,
+        ...ASIAN_EASTERN_1444,
+        shiaInPlay: true,
+        startingGovernmentForms: { 'great-horde': 'Steppe Horde' },
+        features: { curia: false, hre: false },
+        tradeRemove: ['T02-2', 'T02-3', 'T03-1', 'T08-1', 'T08-2', 'T08-3', 'T10-1',
+            'T11-1', 'T16-1', 'T17-1', 'T22-1', 'T24-1', 'T25-1', 'T25-2'],
+        tradeSetAside: ['T01-1'],
+        replaceIdeas: { 'Quest for the New World': 'Far-Reaching Dynasty' },
+        startingFaiths: { 'ROYAL HUNGARY': 'catholic', 'HUNGARIAN PLAIN': 'catholic' },
+        hreAdjacentForEvents: ['ROYAL HUNGARY', 'MAZOVIA & MALOPOLSKA', 'PRUSSIA'],
+        missionOverrides: { '3A': { ignoreProvinces: ['Pest'] } },
+    },
+    'S4-04': {
+        ...DD_BASE,
+        ...HRE_ITALY_1444,
+        closedAreas: [...HRE_ITALY_1444.closedAreas,
+            'SEINE', 'FLANDERS & WALLONIA', 'NETHERLANDS', 'WESTPHALIA', 'LOWER SAXONY',
+            'SAXONY', 'BRANDENBURG', 'POMERANIA', 'BOHEMIA', 'WIELKOPOLSKA', 'PRUSSIA', 'JUTLAND'],
+        closedSeas: [...HRE_ITALY_1444.closedSeas,
+            'DOGGERBANK', 'NORTH SEA', 'ENGLISH CHANNEL', 'SKAGERRAK', 'BALTIC SEA'],
+        speedScenario: true,
+        roundsPerAge: 2,
+        roundsPerHalf: 1,
+        startingGovernmentForms: { florence: 'Republic', 'papal-states': 'Theocracy' },
+        features: { hre: false },
+        nprEmperorName: 'austria',
+        noRomaCardinal: true,
+        tradeRemove: ['T13-2', 'T15-3'],
+        tradeSetAside: ['T07-1', 'T20-1', 'T22-1', 'T09-1', 'T12-3', 'T16-1'],
+        tradeKeep: ['T27-1'],
+        replaceIdeas: { 'Quest for the New World': 'Trade Privileges' },
+        milestonesRemove: HRE_ITALY_MILESTONES_REMOVE,
+    },
+    'S4-05': {
+        ...DD_BASE,
+        ...HRE_ITALY_1444,
+        tradeSetAside: ['T07-1', 'T20-1', 'T22-1'],
+        tradeKeep: ['T09-1', 'T27-1'],
+        replaceIdeas: { 'Quest for the New World': 'Trade Privileges' },
+        milestonesRemove: HRE_ITALY_MILESTONES_REMOVE,
+        startingBattlegroundProvinces: ['Praha', 'Rudohori', 'Olomouc'],
+        optionalRules: ['OR17', 'OR18', 'OR19'],
+        imperialSolidarity: true,
+    },
+    'S4-06': {
+        ...DD_BASE,
+        ...WESTERN_ONLY,
+        tradeRemove: ['T02-4', 'T12-2', 'T13-1', 'T16-2'],
+        tradeSetAside: ['T05-1', 'T13-3', 'T16-1', 'T27-1'],
+        tradeReturn: [2],
+        shufflePowerStruggles: true,
+        tradeIncomeToPrestige: true,
+        phase4ePortAndSlotPrestige: true,
+    },
+    'S4-07': {
+        ...DD_BASE,
+        // Exact shaded off-limits regions from EU_Scenarios_DD-2025-09-22.pdf (S4-07 1618 map).
+        closedRegions: ['Британия и Ирландия', 'Скандинавия и Финляндия',
+            'Польша, Литва и Прибалтика', 'Северная и Центральная Азия'],
+        closedAreas: [
+            'NETHERLANDS', 'WESTPHALIA', 'LOWER SAXONY', 'RHINELAND', 'BAVARIA & SWABIA',
+            'SAXONY', 'BRANDENBURG', 'POMERANIA', 'BOHEMIA',
+            'KARELIA', 'POMORYE', 'NOVGOROD', 'VOLOGDA', 'PERM', 'CENTRAL RUSSIA',
+            'MOSCOW & RYAZAN', 'KAZAN', 'SARATOV', 'ASTRAKHAN',
+            'WHITE RUTHENIA', 'RED RUTHENIA', 'WESTERN UKRAINE', 'EASTERN UKRAINE',
+            'CAUCASUS',
+        ],
+        closedSeas: ['NORTHEASTERN ATLANTIC', 'DOGGERBANK', 'NORTH SEA', 'NORWEGIAN SEA',
+            'SKAGERRAK', 'BALTIC SEA', 'GULF OF BOTHNIA', 'SEA OF OKHOTSK'],
+        firstRound: 3,
+        tradeRemove: ['T16-2'],
+        noMissions: true,
+        noMilestones: true,
+        features: { curia: false },
+        realmNames: {
+            aragon: 'Spain II',
+            ottomans: 'Ottomans I',
+            castile: 'Spain I',
+            mamluks: 'Ottomans II',
+        },
+        eventRealms: {
+            spain: 'castile',
+            castile: 'castile',
+            aragon: 'aragon',
+            ottomans: 'ottomans',
+            mamluks: 'mamluks',
+        },
+        teams: [['castile', 'aragon'], ['ottomans', 'mamluks']],
+        permanentAlliances: [['castile', 'aragon'], ['ottomans', 'mamluks']],
+        interregnumSharesDow: { castile: 'aragon' },
+    },
+    'S4-08': {
+        ...DD_BASE,
+        // Exact shaded off-limits regions from EU_Scenarios_DD-2025-09-22.pdf (S4-08 1444 map).
+        closedRegions: ['Британия и Ирландия', 'Скандинавия и Финляндия',
+            'Франция и Нидерланды', 'Северная и Центральная Азия'],
+        closedAreas: [
+            'CASTILE', 'LEON', 'ANDALUCIA', 'PORTUGAL', 'MACARONESIA',
+            'NORTHERN MOROCCO', 'SOUTHERN MOROCCO', 'NORTH SAHARA',
+            'WESTPHALIA', 'LOWER SAXONY', 'BRANDENBURG', 'POMERANIA',
+            'PRUSSIA', 'ESTONIA & LIVONIA',
+            'KARELIA', 'POMORYE', 'NOVGOROD', 'VOLOGDA', 'PERM', 'CENTRAL RUSSIA',
+            'MOSCOW & RYAZAN', 'KAZAN', 'SARATOV', 'ASTRAKHAN',
+            'CAUCASUS',
+        ],
+        closedSeas: ['NORTHEASTERN ATLANTIC', 'DOGGERBANK', 'NORTH SEA', 'NORWEGIAN SEA',
+            'SKAGERRAK', 'BALTIC SEA', 'GULF OF BOTHNIA', 'ENGLISH CHANNEL', 'BAY OF BISCAY',
+            'EASTERN ATLANTIC', 'CENTRAL ATLANTIC'],
+        features: { distant: false },
+        tradeRemove: ['T16-1', 'T27-1'],
+        tradeRemoveDagger: true,
+        replaceIdeas: { 'Quest for the New World': 'Efficient Spies' },
+        noDistantMilestones: true,
+        extraElectorAreas: ['BAVARIA & SWABIA'],
+        requiredBots: ['ottomans'],
+        botFixedDifficulty: { ottomans: 'Very Hard' },
+        botFixedPowerIncome: { ottomans: 12 },
+        capitals: { ottomans: 'Constantinople' },
+        ottomanBotRules: {
+            landPrestige: 3,
+            navalPrestige: 2,
+            totalVictoryPrestige: 8,
+            constantinoplePhase3Prestige: 5,
+            siegeAssault: true,
+            expandOnAnyDnpr: true,
+            instantWin: true,
+            defeatRemoveEvents: ['106-1', '106-3', '156B', '162B', '206-1', '206-2', '251B', '263B',
+                '306-1', '306-2', '357B', '362B'],
+        },
+        missionOverrides: { '1C': { realm: 'austria', ownOnly: ['Brescia'] } },
+    },
+    'S4-09': {
+        ...DD_BASE,
+        ...WESTERN_ONLY,
+        requiredBots: ['france', 'austria'],
+        soloBotReplacements: { austria: ['denmark', 'spain'], france: ['england'] },
+        botEventReplacements: {
+            france: { '104-1': '103-1', '104-2': '103-2', '204-1': '203-1', '204-2': '203-2', '304-1': '303-1', '304-2': '303-2' },
+            austria: {
+                denmark: { '101-1': '108-1', '101-2': '108-2', '201-1': '208-1', '201-2': '208-2', '301-1': '308-1', '301-2': '308-2' },
+                spain: { '101-1': '102-1', '101-2': '102-2', '201-1': '202-1', '201-2': '202-2', '301-1': '302-1', '301-2': '302-2' },
+            },
+        },
+    },
+    'S4-10': {
+        ...DD_BASE,
+        startingGovernmentForms: { 'teutonic-order': 'Theocracy' },
+        requiredBots: ['poland', 'lithuania'],
+        soloBotReplacements: { poland: ['sweden'], lithuania: ['muscovy'] },
+        botEventReplacements: {
+            poland: { '107-1': '109-1', '107-2': '109-2', '207-1': '209-1', '207-2': '209-2', '307-1': '309-1', '307-2': '309-2' },
+            lithuania: { '125-1': '105-1', '125-2': '105-2', '225-1': '205-1', '225-2': '205-2', '325-1': '305-1', '325-2': '305-2' },
+        },
+        twoPaths: true,
+    },
 };
 
 /** One named heading, bounded by the next heading of equal or higher level.
@@ -260,7 +516,7 @@ export function scenarioMissionDecks(text, named) {
         if (/^None\b/i.test(body)) { decks[realm] = []; continue; }
         let deck = 'native';
         const cards = [];
-        for (const token of body.matchAll(/(Native|Generic|Gen\.?)\s*:\s*|(<u>\s*)?(\d[A-Z])(?:\s*<\/u>)?/gi)) {
+        for (const token of body.matchAll(/(Native|Generic|Gen\.?)\s*:\s*|(<u>\s*)?(\d[A-Z](?:\(\d+\))?)(?:\s*<\/u>)?/gi)) {
             if (token[1]) { deck = /^Native$/i.test(token[1]) ? 'native' : 'generic'; continue; }
             cards.push({ deck, label: token[3].toUpperCase(), start: !!token[2] });
         }
@@ -270,10 +526,11 @@ export function scenarioMissionDecks(text, named) {
 }
 
 export function scenarioEventDecks(text) {
-    const section = scenarioSection(text, 'Event Decks?', 2);
+    const section = scenarioSection(text, 'Event Decks?', 2) || scenarioSection(text, 'Event Decks?', 3);
     const ageNo = { I: 1, II: 2, III: 3, IV: 4 }, out = [];
     // Parentheses on S2-07 contain an alternative Bot, NOT extra base cards.
-    const ids = cell => (cell.replace(/\([^)]*\)/g, '').match(/\b\d{2,3}[AB]?(?:-\d)?\b/g) || [])
+    // Escaped asterisks (`169B\*`) in DD tables mark optional variants.
+    const ids = cell => (cell.replace(/\\\*/g, '').replace(/\([^)]*\)/g, '').match(/\b\d{2,3}[AB]?(?:-\d)?\b/g) || [])
         .map(id => id === '44-1' ? '44A-1' : id === '44-2' ? '44A-2' : id);
     for (const line of section.split('\n')) {
         const cells = line.split('|').slice(1, -1);
@@ -326,14 +583,19 @@ export function scenarioSetupRows(text) {
 /** Shared opening facts read from bounded setup paragraphs, not later variants. */
 export function scenarioOpening(text, named, areaName) {
     const setup = scenarioSection(text, '(?:Setup Instructions|Setup Notes)', 2);
-    const emp = /›([^\n]+?) is the Emperor of the HRE[,\s]*(?:\(starting (?:at|with) \+|with \+)(\d)/.exec(setup);
+    const empScope = setup + '\n' + scenarioSection(text, 'Scenario-specific Rules', 2);
+    const emp = /›([^\n]+?) is the Emperor(?:\s+of the HRE)?[,\s]*\(?starting\s+(?:at|with)\s+\+(\d)|›([^\n]+?) is the Emperor(?:\s+of the HRE)?[,\s]*(?:\(?\s*with\s*\+)(\d)/i.exec(empScope)
+        || /›([^\n]+?)\s*\([^)]*DNPR[^)]*\)\s*is the Emperor[^+\n]*\+(\d)/i.exec(empScope);
+    const empRealm = emp ? (emp[1] || emp[3] || emp[5] || '').replace(/\s*\([^)]*\)/g, '').trim() : '';
+    const empAuth = emp ? Number(emp[2] || emp[4] || emp[6] || 0) : 0;
     const left = /Place \[Not HRE\] in ([^.]+)\./i.exec(setup);
     const notHre = left ? left[1].split(/,|\band\b/).map(areaName).filter(Boolean) : [];
     const faiths = {};
     for (const m of scenarioSection(setup, 'Religion', 3).matchAll(/([A-Za-z &]+) is (Catholic|Protestant)/g)) {
         const area = areaName(m[1]); if (area) faiths[area] = m[2].toLowerCase();
     }
-    const ideaText = scenarioSection(setup, 'Ideas on Display[^\n]*', 3);
+    const ideaBullet = /-\s*\*\*Ideas on Display[^\n]*\*\*[^\n]*((?:\n\s+-[^\n]*)+)/i.exec(setup);
+    const ideaText = scenarioSection(setup, 'Ideas on Display[^\n]*', 3) || (ideaBullet ? ideaBullet[0] : '');
     const IDEA_ALIAS = {
         QftNW: 'Quest for the New World',
         'Benign Diplomats': 'Benign Diplomas',
@@ -351,11 +613,14 @@ export function scenarioOpening(text, named, areaName) {
         ideas.push({ title: IDEA_ALIAS[rawTitle] || rawTitle, owners,
             except: except ? named(except[1]) : null });
     }
-    const rows = ideaText ? (/4 x 3/.test(setup) ? 4 : 3) : null;
-    const extra = scenarioSection(setup, 'Extra NPR Manpower', 3);
+    const rows = ideaText ? (/4\s*[x×]\s*3/i.test(ideaText) || /4 x 3/.test(setup) ? 4 : 3) : null;
+    const extraBullet = /-\s*\*\*Extra NPR Manpower:\*\*\s*([^\n]+)/i.exec(text);
+    const extra = scenarioSection(setup, 'Extra NPR Manpower', 3) || (extraBullet ? extraBullet[1] : '');
     const list = /tokens? on ([^.]+)\./.exec(extra);
-    const extraNpr = list ? list[1].split(/,|\band\b/).map(t => t.trim()).filter(Boolean) : [];
-    return { emperor: emp ? { realm: named(emp[1].replace(/\s*\([^)]*\)/g, '').trim()), authority: Number(emp[2]) } : null,
+    const extraNpr = list && !/Capital Areas?/i.test(list[1])
+        ? list[1].split(/,|\band\b/).map(t => t.replace(/^all their Provinces in\s+/i, '').trim()).filter(Boolean)
+        : [];
+    return { emperor: emp && empRealm ? { realm: named(empRealm), authority: empAuth } : null,
         notHre, faiths, ideas, rows, extraNpr };
 }
 

@@ -26,12 +26,12 @@ function lobby() {
     return { hud, view, sent, net, env, el: sel => registry.get(sel) };
 }
 
-test('lobby exposes all twenty-two Book I–III scenarios and the selected scenario roster', () => {
+test('lobby exposes all thirty-two Book I–IV scenarios and the selected scenario roster', () => {
     const { hud, el } = lobby();
     assert.match(hud.root.innerHTML, /<option value="S2-01"[^>]*>S2-01 ·/);
     assert.match(hud.root.innerHTML, /<option value="S3-08"[^>]*>S3-08 ·/);
-    assert.doesNotMatch(hud.root.innerHTML, /<option value="S[45]-/);
-    assert.equal((hud.root.innerHTML.match(/<option value="S[123]-/g) || []).length, 22);
+    assert.match(hud.root.innerHTML, /<option value="S4-10"[^>]*>S4-10 ·/);
+    assert.equal((hud.root.innerHTML.match(/<option value="S[1-4]-/g) || []).length, 32);
     assert.deepEqual(el('[data-lobby-realm]').options.map(o => o.value), ['ottomans', 'france', 'castile', 'england', 'austria', 'poland']);
     assert.match(hud.root.innerHTML, /6 держав/);
     assert.doesNotMatch(hud.root.innerHTML, /2–4/);
@@ -109,15 +109,15 @@ test('HUD reads the actual Age independently from the board year, including III 
     }
 });
 
-test('lobby scenario filters and bilingual descriptions cover all 22 playable scenarios and respect guest locks', () => {
+test('lobby scenario filters and bilingual descriptions cover all 32 playable scenarios and respect guest locks', () => {
     const { hud, view, sent, env, el } = lobby();
     const P = env.get('EUPresentation');
     const D = env.get('EU_DATA');
     const I = env.get('EUI18n');
-    const playable = D.scenarios.scenarios.filter(s => /^S[123]-/.test(s.id));
+    const playable = D.scenarios.scenarios.filter(s => /^S[1-4]-/.test(s.id));
     const filterIds = new Set(P.scenarioFilters.map(f => f.id));
 
-    assert.equal(playable.length, 22);
+    assert.equal(playable.length, 32);
     for (const sc of playable) {
         const m = P.scenarioMeta[sc.id];
         assert.ok(m, `missing scenarioMeta for ${sc.id}`);
@@ -134,16 +134,16 @@ test('lobby scenario filters and bilingual descriptions cover all 22 playable sc
         assert.ok(count > 0, `filter "${f.id}" matched 0 scenarios`);
     }
 
-    // Initial state: 22 / 22, S2-01 description shown.
-    assert.equal(el('[data-scenario-count]').textContent, '22 / 22');
+    // Initial state: 32 / 32, S2-01 description shown.
+    assert.equal(el('[data-scenario-count]').textContent, '32 / 32');
     assert.match(el('#eu-scenario-note').innerHTML, /Флагман/);
     assert.match(el('#eu-scenario-note').innerHTML, /16 раундов/);
     assert.match(el('#eu-scenario-note').innerHTML, /Борьб за власть/);
 
-    // Filter by "solo": 5 scenarios, auto-selects S1-06 and updates description + valid realm.
+    // Filter by "solo": 7 scenarios (with Book IV), auto-selects S1-06 and updates description + valid realm.
     hud._setScenarioFilter('solo');
-    assert.equal(el('[data-scenario-count]').textContent, '5 / 22');
-    assert.deepEqual(el('[data-lobby-scenario]').options.map(o => o.value), ['S1-06', 'S2-06', 'S2-07', 'S3-05', 'S3-06']);
+    assert.equal(el('[data-scenario-count]').textContent, '7 / 32');
+    assert.deepEqual(el('[data-lobby-scenario]').options.map(o => o.value), ['S1-06', 'S2-06', 'S2-07', 'S3-05', 'S3-06', 'S4-09', 'S4-10']);
     assert.equal(hud._scenarioChoice, 'S1-06');
     assert.match(el('#eu-scenario-note').innerHTML, /Копенгаген/);
     assert.equal(sent.at(-1).action, 'scenario');
@@ -152,16 +152,16 @@ test('lobby scenario filters and bilingual descriptions cover all 22 playable sc
 
     // Clicking active filter toggles back to "all".
     hud._setScenarioFilter('solo');
-    assert.equal(el('[data-scenario-count]').textContent, '22 / 22');
+    assert.equal(el('[data-scenario-count]').textContent, '32 / 32');
 
     // S1-05 explicitly clarifies the Bourbonic Plague pun (not a literal disease).
     hud._selectScenario('S1-05', true);
     assert.match(el('#eu-scenario-note').innerHTML, /Бурбонов/);
     assert.match(el('#eu-scenario-note').innerHTML, /не сценарий про болезнь/);
 
-    // Filter by "short": 6 scenarios; switching to S2-04 updates pluralization & EN switch keeps selection.
+    // Filter by "short": 8 scenarios (with Book IV); switching to S2-04 updates pluralization & EN switch keeps selection.
     hud._setScenarioFilter('short');
-    assert.deepEqual(el('[data-lobby-scenario]').options.map(o => o.value), ['S1-00', 'S1-05', 'S2-04', 'S2-05', 'S3-02', 'S3-08']);
+    assert.deepEqual(el('[data-lobby-scenario]').options.map(o => o.value), ['S1-00', 'S1-05', 'S2-04', 'S2-05', 'S3-02', 'S3-08', 'S4-02', 'S4-04']);
     hud._selectScenario('S2-04', true);
     assert.match(el('#eu-scenario-note').innerHTML, /3 раунда/);
     assert.match(el('#eu-scenario-note').innerHTML, /Эпоха IV/);

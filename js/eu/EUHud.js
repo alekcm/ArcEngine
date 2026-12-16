@@ -149,10 +149,10 @@ const EUHud = {
                 <div class="realm-introduction"><div data-lobby-shield>${P.shield('england')}</div><div><span class="eyebrow" data-i18n="lobby.yourRealm">ВАША ДЕРЖАВА</span><h2 data-lobby-title>Англия</h2><p data-lobby-dynasty>Ланкастеры · Лондон</p></div></div>
                 <div class="lobby-panel">
                     <div class="section-heading"><span data-i18n="lobby.newCampaign">НОВАЯ КАМПАНИЯ</span><span class="edition-label">1444</span></div>
-                    <div class="scenario-label-row"><label class="field-label" for="eu-lobby-scenario" data-i18n="lobby.scenario">${esc(L('lobby.scenario'))}</label><span class="scenario-count" data-scenario-count>22 / 22</span></div>
+                    <div class="scenario-label-row"><label class="field-label" for="eu-lobby-scenario" data-i18n="lobby.scenario">${esc(L('lobby.scenario'))}</label><span class="scenario-count" data-scenario-count>32 / 32</span></div>
                     <div class="scenario-filters" data-scenario-filters role="group" data-i18n-aria="scenario.filterAria" aria-label="${esc(L('scenario.filterAria'))}"></div>
                     <div class="scenario-list" data-scenario-list role="group" data-i18n-aria="scenario.listAria" aria-label="${esc(L('scenario.listAria'))}"></div>
-                    <select id="eu-lobby-scenario" class="sr-only" data-lobby-scenario aria-describedby="eu-scenario-note">${EU_DATA.scenarios.scenarios.filter(s => /^S[123]-/.test(s.id)).map(s => `<option value="${s.id}" ${s.id === this._scenarioChoice ? 'selected' : ''}>${s.id} · ${esc(P.scenario(s.id, s.title))}</option>`).join('')}</select>
+                    <select id="eu-lobby-scenario" class="sr-only" data-lobby-scenario aria-describedby="eu-scenario-note">${EU_DATA.scenarios.scenarios.filter(s => /^S[1-4]-/.test(s.id)).map(s => `<option value="${s.id}" ${s.id === this._scenarioChoice ? 'selected' : ''}>${s.id} · ${esc(P.scenario(s.id, s.title))}</option>`).join('')}</select>
                     <div class="scenario-facts" id="eu-scenario-note"><b>1444–1821 <i>·</i> Эпохи I–IV <i>·</i> ${campaign.realms.length} держав</b><p>Первый ход — Османы. Стартовые владения, войска и колоды — по сценарию.</p><small>Россия и Северная Азия вне игры; торговые узлы остаются доступны.</small></div>
                     <button data-lobby-scenario-apply class="scenario-apply" hidden>Применить S2-01 к комнате</button>
                     <h2 data-i18n="lobby.chooseRealm">Выберите державу</h2><p class="lobby-intro" data-i18n="lobby.rosterIntro">Состав стола в порядке хода.</p>
@@ -746,7 +746,7 @@ const EUHud = {
     },
     _playableScenarios() {
         return typeof EU_DATA !== 'undefined' && EU_DATA.scenarios
-            ? EU_DATA.scenarios.scenarios.filter(s => /^S[123]-/.test(s.id)) : [];
+            ? EU_DATA.scenarios.scenarios.filter(s => /^S[1-4]-/.test(s.id)) : [];
     },
     _filteredScenarios(filter) {
         const active = filter !== undefined ? filter : this._scenarioFilter;

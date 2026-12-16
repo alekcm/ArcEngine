@@ -778,10 +778,37 @@ function applyScenarioOpening(state, sc) {
     if (!sc) return;
     const rules = sc.rules || {}, opening = sc.opening || {}, features = rules.features || {};
     state.hreLeft = Object.fromEntries((opening.notHre || []).map(a => [a, true]));
-    for (const [area, faith] of Object.entries(opening.faiths || {})) EURules.setFaith(state, area, faith);
+    for (const [area, faith] of Object.entries({ ...(opening.faiths || {}), ...(rules.startingFaiths || {}) })) {
+        EURules.setFaith(state, area, faith);
+    }
+    if (rules.extraElectorAreas?.length) state.extraElectorAreas = rules.extraElectorAreas.slice();
+    if (rules.startingBattlegroundProvinces?.length) state.battlegroundProvinces = rules.startingBattlegroundProvinces.slice();
+    if (opening.extraNpr?.length || rules.extraNprCapitalAreas?.length || rules.extraNprCapitals?.length) {
+        state.nprManpower ||= {};
+        const bump = raw => {
+            const name = EUGeography.provinceName(raw, state);
+            if (name) state.nprManpower[name] = (state.nprManpower[name] || 0) + 1;
+        };
+        for (const p of opening.extraNpr || []) bump(p);
+        for (const rid of rules.extraNprCapitalAreas || []) {
+            const realm = EUPlayers.realm(rid);
+            const capArea = realm && (EUGeography.areaName(realm.capitalArea1444 || realm.capitalArea, state));
+            for (const p of capArea ? EUNpr.provinces(state, rid) : []) if (p.area === capArea) bump(p.name);
+        }
+        for (const rid of rules.extraNprCapitals || []) {
+            const cap = EUNpr.capitalProvince(rid);
+            if (cap) bump(cap);
+        }
+    }
     for (const [seat, mat] of Object.entries(state.mats)) {
         const before = EUBudget.manpower(mat).units;
         if (rules.realmNames?.[mat.id]) mat.name = rules.realmNames[mat.id];
+        if (rules.startingGovernmentForms?.[mat.id] && !mat.governmentForm) {
+            mat.governmentForm = rules.startingGovernmentForms[mat.id];
+        }
+        if (rules.phase4ePortAndSlotPrestige) {
+            mat.startOwnedPorts = [...(mat.towns || []), ...(mat.vassals || [])].map(t => t.name);
+        }
         mat.prestige = rules.startingPrestige?.[mat.id] || 0;
         mat.ducats = (rules.startingDucats?.[mat.id] ?? mat.ducats) + (rules.extraDucats?.[mat.id] || 0);
         mat.manpowerBonus = rules.manpowerBonus?.[mat.id] || 0;
@@ -829,8 +856,9 @@ function applyScenarioOpening(state, sc) {
         for (const title of names) fixed.push({ title, owners: realm === 'bots'
             ? Object.values(state.bots || {}).map(b => b.realm) : [realm] });
     }
+    const availableFaces = ideaFaces(state);
     for (const entry of fixed) {
-        const face = ideaFaces().find(f => f.title === entry.title);
+        const face = availableFaces.find(f => f.title === entry.title);
         if (!face) throw new Error('Не найдена стартовая идея: ' + entry.title);
         if (!book.display[face.deck].includes(face.id)) book.display[face.deck].push(face.id);
         for (const [seat, mat] of Object.entries(state.mats)) {
@@ -839,13 +867,22 @@ function applyScenarioOpening(state, sc) {
             book.researched[face.id] = [...new Set((book.researched[face.id] || []).concat(Number(seat)))];
         }
     }
+    const replacements = rules.replaceIdeas || {};
+    const replacedOut = new Set(Object.keys(replacements));
     for (const deck of EURulesData.IDEAS.DECKS) {
-        const pool = ideaFaces().filter(f => f.deck === deck && (!f.age || f.age <= state.turn.age)
+        const pool = availableFaces.filter(f => f.deck === deck && (!f.age || f.age <= state.turn.age)
             && !book.display[deck].includes(f.id)
+            && !replacedOut.has(f.title)
             && !(rules.noDistantIdeas && ['Colonization Policy', 'Quest for the New World', 'Trade Companies'].includes(f.title)));
+        const forced = Object.entries(replacements).map(([fromTitle, toTitle]) => {
+            const orig = ideaFaces(state).find(f => f.title === fromTitle);
+            const target = orig && orig.deck === deck && orig.basic ? availableFaces.find(f => f.title === toTitle) : null;
+            return target && !book.display[deck].includes(target.id) ? target : null;
+        }).filter(Boolean);
         const basic = !fixed.length ? pool.filter(f => f.basic) : [];
-        const random = EUState.shuffle(state, pool.filter(f => !basic.includes(f)).map(f => f.id));
-        book.display[deck].push(...basic.map(f => f.id).concat(random).slice(0, Math.max(0, (opening.rows || EURulesData.IDEAS.DISPLAY_PER_TYPE) - book.display[deck].length)));
+        const pinned = [...basic, ...forced];
+        const random = EUState.shuffle(state, pool.filter(f => !pinned.includes(f)).map(f => f.id));
+        book.display[deck].push(...pinned.map(f => f.id).concat(random).slice(0, Math.max(0, (opening.rows || EURulesData.IDEAS.DISPLAY_PER_TYPE) - book.display[deck].length)));
     }
 }
 
@@ -1277,6 +1314,33 @@ EURules.add('collect', {
     },
 });
 
+/** DD Shia Ability: once per Round in Phase 4, pay 1 Ducat to develop a Small Town in India & Arabia. */
+EURules.add('shiaDevelop', {
+    hint: 'способность шиизма: за 1 дукат развить малый город в Индии и Аравии (раз в раунд)',
+    fields: { province: 'string' },
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'play' || state.turn.phase !== 'income') return { ok: false, reason: 'доступно в фазе дохода (фаза 4)' };
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        if (String(mat.religion || '').toLowerCase() !== 'shia') return { ok: false, reason: 'доступно только шиитским державам' };
+        const mark = state.turn.age + '.' + state.turn.round;
+        if (mat.shiaDevelopedRound === mark) return { ok: false, reason: 'в этом раунде способность уже использована' };
+        const cfg = EURulesData.SCENARIO;
+        if ((mat.ducats || 0) < cfg.SHIA_DEVELOP_COST) return { ok: false, reason: 'нужен 1 дукат' };
+        const name = EUGeography.provinceName(cmd.province, state) || cmd.province;
+        const town = (mat.towns || []).find(t => t.name === name && (t.size || 'small') === 'small' && !t.occupiedBy);
+        const area = town && EUGeography.area(town.area, state);
+        if (!town || !area || area.region !== cfg.SHIA_DEVELOP_REGION) {
+            return { ok: false, reason: 'нужен собственный не оккупированный малый город в Индии и Аравии' };
+        }
+        mat.ducats = round1(mat.ducats - cfg.SHIA_DEVELOP_COST);
+        town.size = 'large';
+        mat.shiaDevelopedRound = mark;
+        return { ok: true, log: { kind: 'shiaDevelop', data: { seat: ctx.seat, province: town.name } } };
+    },
+});
+
 /**
  * Move to the next phase of the Round. The host drives the clock; the steps of
  * each phase are its own commands, so this only opens and closes them.
@@ -1334,11 +1398,37 @@ EURules.add('nextPhase', {
             returnAlliedAtPeace(state);
         }
         if (next) {
+            if (state.turn.phase === 'income' && scenarioOf(state)?.rules?.phase4ePortAndSlotPrestige) {
+                const cfg = EURulesData.SCENARIO;
+                for (const mat of Object.values(state.mats || {})) {
+                    if (!mat || mat.bot) continue;
+                    const slots = occupiedSlots(state, mat).reduce((n, z) => n + z.count, 0);
+                    const startSet = new Set(mat.startOwnedPorts || []);
+                    const newPorts = (mat.towns || []).filter(t => !startSet.has(t.name)
+                        && !EUGeography.area(t.area, state)?.distant
+                        && EUGeography.province(t.name, state)?.port).length;
+                    const gain = slots * cfg.S4_06_SLOT_PRESTIGE + newPorts * cfg.S4_06_PORT_PRESTIGE;
+                    if (gain) mat.prestige = (mat.prestige || 0) + gain;
+                }
+            }
             // Entering the Action Phase hands the first Turn to the First Player.
             state.turn.phase = next;
             state.turn.step = next === 'income' ? 'open' : '';
             // §4.3: Phase 3 is walked once per Round, so its marks start clean.
             if (next === 'peace') {
+                const ottRules = scenarioOf(state)?.rules?.ottomanBotRules;
+                if (ottRules && ottRules.constantinoplePhase3Prestige) {
+                    const name = EURulesData.SCENARIO.S4_08_CONSTANTINOPLE;
+                    for (const mat of Object.values(state.mats || {})) {
+                        if (!mat || mat.bot) continue;
+                        const owns = (mat.towns || []).some(t => t.name === name && !t.occupiedBy);
+                        const occupies = (mat.occupied || []).some(t => t.name === name);
+                        if (owns || occupies) {
+                            mat.prestige = (mat.prestige || 0) + ottRules.constantinoplePhase3Prestige;
+                            break;
+                        }
+                    }
+                }
                 beginPeacePhase(state);
                 return { ok: true, log: { kind: 'phase', data: { phase: next } } };
             }
@@ -3879,6 +3969,7 @@ function passReward(state, orderIndex) {
  * Pass" — one Action Card plus one Event, where the standard game takes one.
  */
 function eventsNeeded(state) {
+    if (scenarioOf(state)?.rules?.speedScenario) return EURulesData.SCENARIO.SPEED_EVENT_ACTIONS;
     return twoPlayerVariant(state) ? EURulesData.TWO_PLAYERS.EVENT_ACTIONS
         : EURulesData.TURN.EVENT_PER_ROUND;
 }
@@ -3916,20 +4007,33 @@ function paidPlaces(state) {
 //  The faces are data (EU_DATA.ideas); the numbers are EURulesData.IDEAS.
 // ---------------------------------------------------------------------------
 
-/** Every Idea face by id, from the generated data. */
+/** Every Idea face by id, from the generated data (base + DD + Government Forms). */
 function ideaFace(id) {
-    const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.ideas) || [];
-    return all.find(i => i.id === id) || null;
+    if (typeof EU_DATA === 'undefined' || !EU_DATA.ideas) return null;
+    const all = EU_DATA.ideas.ideas || [];
+    const dd = EU_DATA.ideas.ddIdeas || [];
+    const gov = EU_DATA.ideas.governmentForms || [];
+    return all.find(i => i.id === id) || dd.find(i => i.id === id) || gov.find(i => i.id === id) || null;
 }
 
-/** Every Idea face of the data (a thin helper: the faces are data, not rules). */
-function ideaFaces() {
-    return (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.ideas) || [];
+/** Every Idea face of the data (includes DD ideas when the Scenario allows them). */
+function ideaFaces(state = null) {
+    const base = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.ideas) || [];
+    const sc = state ? scenarioOf(state) : null;
+    if (sc && sc.rules && sc.rules.allowDdIdeas) {
+        return base.concat(/** @type {any[]} */((EU_DATA.ideas && EU_DATA.ideas.ddIdeas) || []));
+    }
+    return base;
 }
 
 /** The faces of the Milestone sheets, one sheet per Age (data/ideas.json). */
-function milestoneFaces() {
-    return (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.milestones) || [];
+function milestoneFaces(state = null) {
+    const base = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.milestones) || [];
+    const sc = state ? scenarioOf(state) : null;
+    if (sc && sc.rules && sc.rules.allowDdMilestones) {
+        return base.concat(/** @type {any[]} */((EU_DATA.ideas && EU_DATA.ideas.ddMilestones) || []));
+    }
+    return base;
 }
 
 /**
@@ -3945,7 +4049,7 @@ function dealMilestones(state, age) {
     if (scRules.noDistantMilestones) {
         for (const title of EURulesData.SCENARIO.DISTANT_MILESTONES) removed.add(title);
     }
-    const faces = milestoneFaces().filter(f => f.age === age
+    const faces = milestoneFaces(state).filter(f => f.age === age
         && !removed.has(f.title)
         && !(scRules.noExpansionMilestones && String(f.category || '').toLowerCase() === 'expansion'));
     const taken = new Set((state.milestones || []).map(m => m.id));
@@ -3995,7 +4099,7 @@ function payMilestoneReward(mat, milestone) {
 function defaultDisplay() {
     const out = { adm: [], dip: [], mil: [] };
     for (const deck of ['adm', 'dip', 'mil']) {
-        const faces = ideaFaces().filter(i => i.deck === deck && !i.age);
+        const faces = ideaFaces(null).filter(i => i.deck === deck && !i.age);
         // One Basic Idea per type stands in the grid; the rest are any others.
         const basic = faces.filter(i => i.basic);
         const rest = faces.filter(i => !i.basic);
@@ -4125,6 +4229,7 @@ EURules.add('research', {
         const mat = gate.mat;
         const face = ideaFace(cmd.idea);
         if (!face) return { ok: false, reason: 'такой идеи нет' };
+        if (face.deck === 'gov') return { ok: false, reason: 'форма правления (Government Form) не исследуется действием Research' };
         const book = ideaDisplay(state);
         const onDisplay = (book.display[face.deck] || []).includes(face.id);
         if (!onDisplay && !(book.researched[face.id] || []).length) {
@@ -4162,6 +4267,7 @@ EURules.add('research', {
                 mat.ideas = mat.ideas.filter(id => id !== old);
                 book.researched[old] = (book.researched[old] || []).filter(s => s !== ctx.seat);
             }
+            if (mat.governmentForm) mat.governmentForm = null;
         }
         mat.monarch[power] -= face.cost;
         mat.ideas = (mat.ideas || []).concat([face.id]);
@@ -4186,11 +4292,24 @@ EURules.add('research', {
  * The green starting Missions of a Realm (rules/17 §17.2): the Missions whose own
  * printed Mission number starts with 1 (\"Chain: **1A** → 2A\"). The Scenario's
  * substitutions are applied first, so a swapped Mission is the one offered.
- * @returns {Array<any>} the Mission faces of EU_DATA
+ * @returns {string} the Event Card id after the Scenario's substitutions
  */
 function scenarioEventReplacement(state, id) {
-    for (const [realm, substitutions] of Object.entries(scenarioOf(state)?.rules?.botEventReplacements || {})) {
-        if (state.scenarioReplacements?.[realm] && substitutions[id]) return substitutions[id];
+    const sc = scenarioOf(state);
+    const rules = sc && sc.rules ? sc.rules : null;
+    if (rules && rules.novgorodRussiaEvents && state.novgorodFormedRussia) {
+        const mapped = rules.novgorodRussiaEvents.swap && rules.novgorodRussiaEvents.swap[id];
+        if (mapped) return mapped;
+    }
+    for (const [realm, substitutions] of Object.entries(/** @type {Record<string, any>} */(rules?.botEventReplacements || {}))) {
+        const rep = state.scenarioReplacements?.[realm];
+        if (!rep) continue;
+        const nested = substitutions[rep];
+        if (nested && typeof nested === 'object' && /** @type {any} */(nested)[id]) {
+            return /** @type {any} */(nested)[id];
+        }
+        const flat = /** @type {Record<string, string>} */(/** @type {any} */(substitutions));
+        if (typeof flat[id] === 'string') return flat[id];
     }
     const card = eventById(id), replacement = state.scenarioReplacements?.[card?.realm];
     return replacement ? eventCards().find(c => c.realm === replacement && c.age === card.age && c.id.endsWith(id.slice(-2)))?.id || id : id;
@@ -4289,6 +4408,11 @@ function scenarioExtras(state, sc) {
     if (rules.permanentAlliance) {
         const [a, b] = rules.permanentAlliance; const mat = matOf(state, a);
         if (mat) mat.alliances = [...new Set([...(mat.alliances || []), b])];
+    }
+    for (const [a, b] of rules.permanentAlliances || []) {
+        const ma = matOf(state, a), mb = matOf(state, b);
+        if (ma) ma.alliances = [...new Set([...(ma.alliances || []), b])];
+        if (mb) mb.alliances = [...new Set([...(mb.alliances || []), a])];
     }
     if (sc?.id === 'S1-03') {
         state.dnprLand ||= {};
@@ -4471,7 +4595,12 @@ function scenarioExtraScore(state, mat) {
 function scenarioBotCandidates(state, old) {
     const sc = scenarioOf(state), human = Object.values(state.mats).find(m => !m.bot);
     if (!human) return [];
-    let ids = sc.id === 'S1-06' ? ['france'] : sc.rules?.soloBotReplacement ? [sc.rules.soloBotReplacement] : sc.id === 'S2-06' ? [old.id === 'ottomans' ? 'castile' : old.id === 'venice' ? 'france' : null] : ['denmark', 'poland', 'ottomans'];
+    const perBot = sc && sc.rules && sc.rules.soloBotReplacements;
+    let ids = perBot ? (perBot[old.id] || []).slice()
+        : sc.id === 'S1-06' ? ['france']
+        : sc.rules?.soloBotReplacement ? [sc.rules.soloBotReplacement]
+        : sc.id === 'S2-06' ? [old.id === 'ottomans' ? 'castile' : old.id === 'venice' ? 'france' : null]
+        : ['denmark', 'poland', 'ottomans'];
     ids = ids.filter(id => id && !matOf(state, id) && !Object.keys(state.scenarioReplacements || {}).includes(id));
     if (sc.id !== 'S2-07') return ids;
     const distance = id => {
@@ -4487,10 +4616,19 @@ function scenarioBotCandidates(state, old) {
     const best = Math.min(...ids.map(distance)); return ids.filter(id => distance(id) === best);
 }
 function scenarioBotReplacementSteps(state, endedAge) {
-    const sc = scenarioOf(state); if (!['S1-06', 'S2-06', 'S2-07', 'S3-06'].includes(sc?.id)) return [];
+    const sc = scenarioOf(state);
+    const hasPerBot = !!(sc && sc.rules && sc.rules.soloBotReplacements);
+    if (!hasPerBot && !['S1-06', 'S2-06', 'S2-07', 'S3-06'].includes(sc?.id)) return [];
     const humans = Object.values(state.mats).filter(m => !m.bot);
-    if (sc.id === 'S3-06' && humans.length !== 1) return [];
+    if ((sc.id === 'S3-06' || hasPerBot) && humans.length !== 1) return [];
     const human = humans[0]; if (!human) return [];
+    if (hasPerBot) {
+        const tax = m => (state.round || []).find(r => r.age === state.turn.age && r.round === state.turn.round && r.realm === m.id)?.taxIncome ?? scenarioTaxIncome(m);
+        const map = sc.rules.soloBotReplacements;
+        return Object.values(state.mats)
+            .filter(m => m.bot && map[m.id] && (!m.towns.length || tax(m) < tax(human)) && scenarioBotCandidates(state, m).length)
+            .map(b => ({ op: 'scenarioReplace', old: b.id, age: state.turn.age }));
+    }
     const eclipse = sc.id === 'S1-06' || sc.id === 'S3-06';
     const tax = m => eclipse ? (state.round || []).find(r => r.age === state.turn.age && r.round === state.turn.round && r.realm === m.id)?.taxIncome ?? scenarioTaxIncome(m) : scenarioTaxIncome(m);
     const pool = sc.id === 'S1-06' ? ['austria', 'denmark'] : ['muscovy', 'poland'];
@@ -4511,7 +4649,7 @@ function scenarioReplaceBot(state, oldId, id, age) {
     const before = new Map(EUSiege.provinces(state).map(p => [p.name, p]));
     const occupied = new Set(Object.values(state.mats).flatMap(m => [...m.towns, ...m.vassals].map(t => t.name).concat(m.colonies.map(c => c.area))));
     const extra = [], areas = names => names.flatMap(a => areaProvinces(state, a));
-    const eclipse = sc.id === 'S1-06' || sc.id === 'S3-06';
+    const eclipse = sc.id === 'S1-06' || sc.id === 'S3-06' || !!(sc.rules && sc.rules.soloBotReplacements);
     const dynamicFrance = eclipse && (Object.values(state.dnpr || {}).includes(id) || (sc.dynamicNprs || []).some(n => n.realm === id));
     if (sc.id === 'S2-06') {
         if (id === 'france') extra.push(...areas(['BRITTANY & NORMANDY', 'AQUITAINE', 'SEINE', 'LOIRE', 'LANGUEDOC', 'BURGUNDY']).filter(n => !['Savoie', 'Avignon'].includes(n)));
@@ -4762,13 +4900,15 @@ function mediterraneanObjectives(state, mat) {
 EURules.missionFaces = allMissionFaces;
 EURules.missionHandView = missionHandView;
 function missionPool(state, realmId) {
-    const scRules = scenarioOf(state)?.rules;
-    if (scRules?.noMissions || scRules?.tierMissions || scRules?.tierMissionRealm === realmId) return [];
-    const all = ((typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [])
-        .filter(m => !String(m.source).includes('/dd-'));
     const sc = scenarioOf(state);
+    const scRules = sc && sc.rules ? sc.rules : null;
+    if (scRules?.noMissions || scRules?.tierMissions || scRules?.tierMissionRealm === realmId) return [];
+    const allowDd = !!(scRules && scRules.allowDdMissions);
+    const all = ((typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [])
+        .filter(m => allowDd || !String(m.source).includes('/dd-'));
     const alias = { spain: 'castile', russia: 'muscovy', 'polish-lithuania': 'poland',
-        denmark: 'kalmar', sweden: 'kalmar', 'brandenburg-prussia': 'brandenburg' };
+        denmark: 'kalmar', sweden: 'kalmar', 'brandenburg-prussia': 'brandenburg',
+        florence: 'florence-tuscany', 'great-horde': 'hordes' };
     const native = all.filter(m => m.realm === (alias[realmId] || realmId));
     const generic = all.filter(m => m.realm === 'generic');
     const composed = sc && sc.missions && sc.missions.decks && sc.missions.decks[realmId];
@@ -4791,8 +4931,8 @@ function startingMissions(state, realmId) {
     const pool = missionPool(state, realmId);
     const sc = scenarioOf(state);
     const printed = sc && sc.missions && sc.missions.printed && sc.missions.printed[realmId];
-    return pool.filter(m => Array.isArray(printed)
-        ? printed.includes(missionMark(m)) : /^1[A-Z]$/.test(missionMark(m) || ''));
+    return pool.filter(m => Array.isArray(printed) && printed.length
+        ? printed.includes(missionMark(m)) : /^1[A-Z](?:\(\d+\))?$/.test(missionMark(m) || ''));
 }
 
 /**
@@ -4916,25 +5056,26 @@ function missionChain(chain) {
     };
 }
 
-/** The printed `N A` mark of a Mission face, or null. */
+/** The printed `N A` (or DD `N A(2)`) mark of a Mission face, or null. */
 function missionMark(face) {
-    const hit = String((face && face.chain) || '').match(/\*\*(\d[A-Z])\*\*/);
+    const hit = String((face && face.chain) || '').match(/\*\*(\d[A-Z](?:\(\d+\))?)\*\*/);
     return hit ? hit[1].toUpperCase() : null;
 }
 
 /**
  * May this Mission be picked now? §17.2: "Certain Missions require you to have
  * completed at least 1 of the listed prerequisite Missions before they can be
- * picked." A Mission with no prerequisites is always eligible.
+ * picked." Per DD rules, an unparenthesized ID matches all instances (2A -> 2A(2)).
  */
 function missionEligible(face, doneFaces, all) {
     const { before } = missionChain(face.chain);
     if (!before.length) return true;
+    const strip = m => String(m || '').replace(/\(\d+\)$/, '');
     const doneMarks = new Set(doneFaces.map(id => {
         const f = all.find(x => x.id === id);
-        return missionMark(f);
+        return strip(missionMark(f));
     }).filter(Boolean));
-    return before.some(mark => doneMarks.has(mark));
+    return before.some(mark => doneMarks.has(strip(mark)));
 }
 
 function missionHand(state, mat) {
@@ -5232,7 +5373,7 @@ function rewardNprEligible(state, mat, id, kind) {
 }
 
 function rewardResearch(state, mat, step) {
-    const face = ideaFaces().find(f => f.title === step.idea);
+    const face = ideaFaces(state).find(f => f.title === step.idea);
     if (!face) return { ok: false, reason: 'идея не найдена: ' + step.idea };
     if ((mat.ideas || []).includes(face.id)) return step.allowKnown ? { ok: true, skipped: true } : { ok: false, reason: 'эта идея уже исследована' };
     if (face.age && face.age > state.turn.age) return { ok: false, reason: 'эта идея ещё не доступна в текущей эпохе' };
@@ -5373,7 +5514,7 @@ function contentTargets(state, mat, step) {
             .filter(n => !((state.trade || {}).expanded || []).includes(n.id)).map(n => n.id).sort();
     }
     if (s.kind === 'ideaReplacement') {
-        const face = ideaFaces().find(f => f.title === s.idea), book = state.ideas || { display: {} };
+        const face = ideaFaces(state).find(f => f.title === s.idea), book = state.ideas || { display: {} };
         if (!face || (book.display[face.deck] || []).includes(face.id)) return [];
         return unpickedIdeas(state, face.deck);
     }
@@ -5711,7 +5852,7 @@ function applyContentPlan(state, mat, plan) {
             const rows = Math.floor(Math.max(...Object.values(book.display).map(col => col.length)) / 1);
             const target = Object.values(book.display).every(col => col.length === rows) ? rows + 1 : rows;
             for (const deck of EURulesData.IDEAS.DECKS) {
-                const pool = EUState.shuffle(state, ideaFaces().filter(f => f.deck === deck && (!f.age || f.age <= state.turn.age)
+                const pool = EUState.shuffle(state, ideaFaces(state).filter(f => f.deck === deck && (!f.age || f.age <= state.turn.age)
                     && !book.display[deck].includes(f.id) && !(book.researched[f.id] || []).length).map(f => f.id));
                 book.display[deck].push(...pool.slice(0, Math.max(0, target - book.display[deck].length)));
             }
@@ -7219,6 +7360,13 @@ EURules.add('declareWar', {
         if (!other) return { ok: false, reason: 'такой державы за столом нет' };
         if (other === mat) return { ok: false, reason: 'себе войну не объявляют' };
         if (hasToken(mat, 'alliances', cmd.realm)) return { ok: false, reason: 'на союзника войну не объявляют' };
+        const dowShare = scenarioOf(state)?.rules?.interregnumSharesDow;
+        if (dowShare) {
+            const partner = Object.keys(dowShare).find(k => dowShare[k] === mat.id);
+            if (partner && matOf(state, partner)?.interregnum) {
+                return { ok: false, reason: 'союзник в междуцарствии: нельзя объявлять войну' };
+            }
+        }
         const truce = truceBetween(state, state.turn.round, mat.id, cmd.realm);
         if (truce) return { ok: false, reason: `перемирие до раунда ${truce.untilRound}` };
         if (warBetween(state, mat.id, cmd.realm)) return { ok: false, reason: 'война уже идёт' };
@@ -8674,6 +8822,25 @@ function finishBattle(state, battle, atk, def, opts = {}) {
     battle.retreatedBy = opts.retreated ? -1 : null;
     battle.left = { [battle.attacker]: atkLeft, [battle.defender]: defLeft };
     let power = 0;
+    if (winner !== null && winner >= 0) {
+        const loserSeat = winner === battle.attacker ? battle.defender : battle.attacker;
+        const loserMat = loserSeat >= 0 ? state.mats[loserSeat] : null;
+        const ottRules = scenarioOf(state)?.rules?.ottomanBotRules;
+        if (ottRules && loserMat && loserMat.bot && loserMat.id === 'ottomans') {
+            const pts = battle.sea ? (ottRules.navalPrestige || 0) : (ottRules.landPrestige || 0);
+            if (pts) {
+                const side = (battle.sides || []).find(s => s.commander === winner)
+                    || (battle.sides || []).find(s => (s.factions || []).some(f => f.seat === winner));
+                const seats = side
+                    ? side.factions.filter(f => f.seat >= 0).map(f => f.seat)
+                    : (winner === battle.attacker ? [battle.attacker] : [battle.defender]);
+                for (const seat of seats) {
+                    const m = state.mats[seat];
+                    if (m && !m.bot && m.id !== 'ottomans') m.prestige = (m.prestige || 0) + pts;
+                }
+            }
+        }
+    }
     if (winner !== null && winner >= 0 && state.turn.phase === 'action' && state.turn.seat === winner) {
         const mat = state.mats[winner];
         if (!mat.tookWinPower) {
@@ -8709,7 +8876,7 @@ function finishBattle(state, battle, atk, def, opts = {}) {
  */
 EURules.add('move', {
     hint: 'сухопутная активация: до двух областей, Military Access и морские мосты',
-    fields: { from: 'string', to: 'string', via: 'string?', type: 'string?', count: 'int?', access: 'string?' },
+    fields: { from: 'string', to: 'string', via: 'string?', via2: 'string?', type: 'string?', count: 'int?', access: 'string?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -9901,7 +10068,20 @@ function finalRows(state) {
             prestige: round1((mat.prestige || 0) + bonus), monarch, ducats: mat.ducats || 0,
         });
     }
-    rows.sort((a, b) => b.prestige - a.prestige || b.monarch - a.monarch || b.ducats - a.ducats);
+    const teams = scRules.teams || null;
+    if (Array.isArray(teams) && teams.length) {
+        const totals = teams.map(members => rows
+            .filter(r => members.includes(r.realm))
+            .reduce((n, r) => round1(n + r.prestige), 0));
+        for (const r of rows) {
+            const ti = teams.findIndex(members => members.includes(r.realm));
+            r.team = ti >= 0 ? ti : null;
+            r.teamPrestige = ti >= 0 ? totals[ti] : r.prestige;
+        }
+        rows.sort((a, b) => b.teamPrestige - a.teamPrestige || b.prestige - a.prestige || b.monarch - a.monarch || b.ducats - a.ducats);
+    } else {
+        rows.sort((a, b) => b.prestige - a.prestige || b.monarch - a.monarch || b.ducats - a.ducats);
+    }
     return rows;
 }
 
@@ -10083,7 +10263,7 @@ function checkHreReligion(state) {
     if (age < EURulesData.HRE.RELIGION_FROM_AGE) {
         return { from, to: now, changed: false, said: 'до эпохи III религия HRE не проверяется' };
     }
-    const areas = EURulesData.HRE.ELECTOR_AREAS.filter(a => !areaLeftHre(state, a));
+    const areas = [...new Set([...EURulesData.HRE.ELECTOR_AREAS, ...(state.extraElectorAreas || [])])].filter(a => !areaLeftHre(state, a));
     if (!areas.length) {
         return { from, to: now, changed: false, said: 'областей-выборщиков не осталось' };
     }
@@ -10314,7 +10494,7 @@ function electionCapitalArea(state, matOrId) {
  * remain Capitals. Occupation never changes ownership or the right to vote. */
 function imperialElectors(state) {
     const provinces = EUSiege.provinces(state), mats = Object.values(state.mats || {});
-    return EURulesData.HRE.ELECTOR_AREAS.filter(a => !areaLeftHre(state, a) && !EURules.isOffLimits(state, a))
+    return [...new Set([...EURulesData.HRE.ELECTOR_AREAS, ...(state.extraElectorAreas || [])])].filter(a => !areaLeftHre(state, a) && !EURules.isOffLimits(state, a))
         .flatMap(area => {
             const rows = provinces.filter(p => p.area === area);
             const capital = mats.find(m => electionCapitalArea(state, m) === area
@@ -11164,6 +11344,18 @@ function finalReason(state) {
     // decks in halves (S2-01) still has the second half of the Age to deal while the
     // first half is empty, so only the last half counts as the end of the decks.
     const sc = scenarioOf(state);
+    if (sc && sc.rules && sc.rules.ottomanBotRules && sc.rules.ottomanBotRules.instantWin) {
+        const ott = matOf(state, 'ottomans');
+        if (ott && ott.bot) {
+            const cfg = EURulesData.SCENARIO;
+            const ownsRoma = (ott.towns || []).some(t => t.name === cfg.S4_08_ROMA_PROVINCE);
+            const occCapitals = Object.values(state.mats || {})
+                .filter(m => m && !m.bot && (m.towns || []).some(t => t.capital && t.occupiedBy?.realm === 'ottomans')).length;
+            const pieces = townPiecesInPlay(state, ott), supply = EURulesData.MAT;
+            const allTowns = pieces.small >= supply.SMALL_TOWN_SUPPLY && pieces.large >= supply.LARGE_TOWNS;
+            if (ownsRoma || occCapitals >= cfg.S4_08_CAPITALS_FOR_WIN || allTowns) return 'ottoman-instant-win';
+        }
+    }
     if (sc && sc.rounds && (state.turn.playedRounds || 0) + 1 >= sc.rounds) return 'scenario-rounds';
     const lastHalf = !(sc && sc.eventDecks) || (pile && pile.half === 2);
     if (state.turn.age >= EURulesData.ROUND.AGES && pile && !pile.draw.length && lastHalf) return 'events';
@@ -11301,7 +11493,7 @@ function runEndOfAge(state, age) {
     // ones come from the decks of the new Age, one per deck.
     dealMilestones(state, age);
     const book = ideaDisplay(state);
-    const faces = ideaFaces();
+    const faces = ideaFaces(state);
     const replaced = [];
     for (const deck of ['adm', 'dip', 'mil']) {
         const column = book.display[deck] || [];
@@ -12908,15 +13100,21 @@ function setupBotPieces(state, mat, options = {}) {
 }
 
 EURules.seatBots = function seatBots(state) {
+    const sc = scenarioOf(state);
+    const fixedDiff = sc && sc.rules && sc.rules.botFixedDifficulty;
+    const fixedPower = sc && sc.rules && sc.rules.botFixedPowerIncome;
     for (const [key, book] of Object.entries(state.bots || {})) {
         const mat = state.mats[key];
         if (!mat) continue;
-        const level = EUBot.level(book.level) || EUBot.level(EURulesData.BOT.DEFAULT_LEVEL);
+        const levelName = (fixedDiff && fixedDiff[mat.id]) || book.level;
+        const level = EUBot.level(levelName) || EUBot.level(EURulesData.BOT.DEFAULT_LEVEL);
         mat.bot = true;
         mat.botLevel = level ? level.level : null;
         // "Bots gain [Bot Power] according to the chosen difficulty level at the
         // end of a Round" — the first Round starts with that same Power.
-        mat.botPower = level ? level.power : 0;
+        mat.botPower = fixedPower && fixedPower[mat.id] !== undefined
+            ? fixedPower[mat.id]
+            : (level ? level.power : 0);
         mat.botSpent = 0;
         // "…the same 24 cards": the deck is the booklet's, minus the four cards
         // this Realm's own board removes in this Age. Eleven of the twenty-one
@@ -13363,6 +13561,15 @@ EURules.eventDeck = function eventDeck(state, age, half) {
     // A named Scenario that prints its own Event decks (S2-01) deals each half of
     // the Age from its printed list, shuffled on its own (§16.1 and the book).
     const sc = tableScenario(state);
+    const evRemap = (sc && sc.rules && sc.rules.eventRealms) || null;
+    const remapId = id => {
+        if (!evRemap) return id;
+        const card = eventById(id);
+        if (!card || !card.realm || !evRemap[card.realm] || evRemap[card.realm] === card.realm) return id;
+        const target = evRemap[card.realm];
+        const hit = eventCards().find(c => c.realm === target && c.age === card.age && c.id.endsWith(id.slice(-1)));
+        return hit ? hit.id : id;
+    };
     const perRound = sc?.roundEvents?.find(d => d.round === (state.turn.playedRounds || 0) + 1);
     if (perRound) return EUState.shuffle(state, perRound.cards);
     const printed = sc && sc.eventDecks ? sc.eventDecks.find(d => d.age === age) : null;
@@ -13371,7 +13578,7 @@ EURules.eventDeck = function eventDeck(state, age, half) {
         // is a swap of one card for another, read from the Scenario's own table.
         const swaps = new Map(((sc.variant && sc.variant.eventSwaps) || [])
             .filter(x => x.age === Number(age)).map(x => [x.out, x.in]));
-        const ids = ((half === 2 ? printed.second : printed.first) || []).map(id => scenarioEventReplacement(state, id));
+        const ids = ((half === 2 ? printed.second : printed.first) || []).map(id => remapId(scenarioEventReplacement(state, id)));
         return EUState.shuffle(state, (swaps.size
             ? ids.map(id => swaps.get(id) || id)
             : ids.slice()).filter(id => {
@@ -13413,10 +13620,13 @@ EURules.dealEvents = function dealEvents(state) {
     // Scenario that prints its own display size (S1-05: "place only 4 Events on
     // display … even if it has 4 players") overrides the generic +1.
     const sc = tableScenario(state);
+    const isSpeed = !!(sc && sc.rules && sc.rules.speedScenario);
     const size = sc && sc.eventDisplay
         ? sc.eventDisplay
-        : (twoPlayerVariant(state) ? EURulesData.TWO_PLAYERS.DECK_AS_PLAYERS : seated)
-            + EURulesData.EVENT.DISPLAY_EXTRA;
+        : isSpeed
+            ? seated * EURulesData.SCENARIO.SPEED_DISPLAY_MULT + EURulesData.SCENARIO.SPEED_DISPLAY_EXTRA
+            : (twoPlayerVariant(state) ? EURulesData.TWO_PLAYERS.DECK_AS_PLAYERS : seated)
+                + EURulesData.EVENT.DISPLAY_EXTRA;
     const age = state.turn.age;
     // Two Rounds per half of an Age where the Scenario prints its halves.
     const half = sc && sc.eventDecks && !sc.rules?.noReplace
@@ -14156,7 +14366,7 @@ function applyTokenStep(state, mat, step) {
 function unpickedIdeas(state, deck) {
     const book = displayOf(state);
     return (book.display[deck] || []).filter(id => {
-        const face = ideaFaces().find(i => i.id === id);
+        const face = ideaFaces(state).find(i => i.id === id);
         if (!face) return false;
         return !face.basic && !(book.researched[id] || []).length;
     });
@@ -14212,7 +14422,7 @@ function replaceDeadPaper(state, limit) {
         const old = list[at];
         const used = new Set([].concat(...EURulesData.IDEAS.DECKS.map(d => book.display[d] || []),
             Object.keys(book.researched || {})));
-        const pool = ideaFaces().filter(i => i.deck === deck && !i.basic && !used.has(i.id));
+        const pool = ideaFaces(state).filter(i => i.deck === deck && !i.basic && !used.has(i.id));
         out.left -= 1;
         if (!pool.length) {
             out.notes.push('в колоде ' + deck + ' не осталось новых идей');
@@ -14920,7 +15130,12 @@ function scriptContinent(name) {
     return ({ 'Африка': 'Африка — дальняя карта', 'Дальний Восток': 'Дальний Восток и Австралия' })[name] || name;
 }
 function scriptChristian(faith) { return CATHOLIC_FAMILY.includes(faith) || ['protestant', 'orthodox'].includes(faith); }
-function scriptFaithMatches(faith, expected) { return faith === expected || expected === 'catholic' && CATHOLIC_FAMILY.includes(faith); }
+function scriptFaithMatches(faith, expected) {
+    if (faith === expected) return true;
+    if (expected === 'catholic' && CATHOLIC_FAMILY.includes(faith)) return true;
+    if (expected === 'muslim' && (faith === 'sunni' || faith === 'shia' || faith === 'shiite')) return true;
+    return false;
+}
 function scriptIndependent(state, id) {
     if (matOf(state, id)?.vassalsOf || EUNpr.overlord(state, id)) return false;
     if ((state.retired || []).some(r => r.realm === id)) return false;
@@ -15904,7 +16119,7 @@ function scriptSimpleEffect(state, task) {
     }
     if (s.op === 'loseIdea') {
         if (mat) {
-            const id = ideaFaces().find(f => f.title === s.idea)?.id;
+            const id = ideaFaces(state).find(f => f.title === s.idea)?.id;
             mat.ideas = (mat.ideas || []).filter(x => x !== id);
             if (id && state.ideas?.researched?.[id]) state.ideas.researched[id] = state.ideas.researched[id].filter(seat => state.mats[seat] !== mat);
         } return true;
@@ -16037,7 +16252,7 @@ function scriptResearchChoices(state, task, spec) {
     const mat = matOf(state, task.who);
     if (!mat || scenarioOf(state)?.rules?.features?.ideas === false) return [];
     const display = Object.values(displayOf(state).display).flat(), emperor = emperorMat(state);
-    return ideaFaces().filter(f => (!f.age || f.age <= state.turn.age) && !(mat.ideas || []).includes(f.id))
+    return ideaFaces(state).filter(f => (!f.age || f.age <= state.turn.age) && !(mat.ideas || []).includes(f.id))
         .filter(f => typeof spec.idea === 'string' ? f.title === spec.idea : display.includes(f.id) && (!spec.idea?.deck || f.deck === spec.idea.deck) && !(spec.idea?.exclude || []).includes(f.title))
         .filter(f => !f.government || capitalInHre(state, mat) !== true || !emperor || emperor === mat || emperor.imperialAuthority < EURulesData.HRE.SUBJECT_RESEARCH_LIMIT)
         .filter(f => scriptCanPay(state, task, scriptResearchPrice(f, spec)));
@@ -17385,7 +17600,7 @@ function scriptPoliticalEffect(state, task) {
         const book = ideaDisplay(state), ids = EURulesData.IDEAS.DECKS.flatMap(d => unpickedIdeas(state, d));
         if (!s.chosen) return askOne(ids.map(id => ({ id, label: ideaFace(id).title })));
         if (!ids.includes(s.chosen)) throw new Error('эта идея уже исследована');
-        const face = ideaFace(s.chosen), pool = ideaFaces().filter(f => f.deck === face.deck && (!f.age || f.age <= state.turn.age) && !book.display[f.deck].includes(f.id) && !(book.researched[f.id] || []).length);
+        const face = ideaFace(s.chosen), pool = ideaFaces(state).filter(f => f.deck === face.deck && (!f.age || f.age <= state.turn.age) && !book.display[f.deck].includes(f.id) && !(book.researched[f.id] || []).length);
         if (!s.replacement) {
             if (pool.length) scriptQuestion(state, task, 'choice', pool.map(f => ({ id: f.id, label: f.title, steps: [{ ...s, replacement: f.id }] })));
         } else {
@@ -17404,7 +17619,7 @@ function scriptPoliticalEffect(state, task) {
         if (!choices.some(r => r.id === s.chosen)) throw new Error('карта больше не доступна для замены');
         const [kind, id] = s.chosen.split(':');
         if (kind === 'idea') {
-            const face = ideaFace(id), pool = ideaFaces().filter(f => f.deck === face.deck && (!f.age || f.age <= state.turn.age) && !book.display[f.deck].includes(f.id) && !(book.researched[f.id] || []).length);
+            const face = ideaFace(id), pool = ideaFaces(state).filter(f => f.deck === face.deck && (!f.age || f.age <= state.turn.age) && !book.display[f.deck].includes(f.id) && !(book.researched[f.id] || []).length);
             if (pool.length) { const replacement = pool[EUState.pick(state, pool.length)].id; book.display[face.deck].splice(book.display[face.deck].indexOf(id), 1, replacement); mem.cometLast = 'idea:' + replacement; }
         } else {
             const old = state.milestones.find(m => m.id === id), pool = milestoneFaces().filter(f => f.age === old.age && f.category === old.category && !state.milestones.some(m => m.id === f.id));
@@ -18023,6 +18238,9 @@ function characterLabel(who) {
  * of every Realm's mat — the same tokens the Battle wounds (§09c).
  */
 function applyMortality(state, card) {
+    // OR16 Speed Scenario (Book IV): ignore Event-card Character Mortality;
+    // every non-bot character takes an Ill Health token in Phase 5A instead.
+    if (scenarioOf(state)?.rules?.speedScenario) return { died: [], wounded: [], said: '' };
     const shape = eventEffects(card).mortality;
     if (!shape) return { died: [], wounded: [], said: '' };
     const died = [];
@@ -19002,8 +19220,11 @@ EURules.add('endTurn', {
  */
 function newTradeDeck(state) {
     const sc = scenarioOf(state);
+    const rules = sc && sc.rules ? sc.rules : null;
     const marks = sc && sc.tradeDeck;
-    const cards = EUTrade.deck();
+    const cards = rules && rules.includeDdTrade
+        ? EUTrade.deck().concat(EUTrade.ddDeck())
+        : EUTrade.deck();
     // Shuffle the full deck first and only then set a Scenario's marked cards
     // aside: the RNG draws a shuffle spends depend only on how many Trade Cards
     // exist, never on which Scenario is in play, so every later draw of the
@@ -19011,18 +19232,30 @@ function newTradeDeck(state) {
     // one — the Scenario narrows what was dealt, it does not reseed the table.
     const order = EUState.shuffle(state, cards.map(c => c.id));
     const byId = new Map(cards.map(c => [c.id, c]));
-    const include = sc?.rules?.tradeInclude;
+    const include = rules && rules.tradeInclude;
+    const removed = new Set((rules && rules.tradeRemove) || []);
+    const forcedAside = new Set((rules && rules.tradeSetAside) || []);
+    const forcedKeep = new Set((rules && rules.tradeKeep) || []);
+    const removeDagger = !!(rules && rules.tradeRemoveDagger);
+    const isRemoved = id => {
+        if (removed.has(id)) return true;
+        if (removeDagger) { const c = byId.get(id); if (c && c.dagger) return true; }
+        return false;
+    };
     const ids = include
         ? order.filter(id => include.includes(id))
-        : marks
-            ? order.filter(id => { const c = byId.get(id);
-                if (sc.rules?.tradeRemove?.includes(id)) return false;
-                if ((c.continents || []).some(n => sc.rules?.tradeReturn?.includes(n))) return true;
-                return !(c && ((marks.dagger && c.dagger) || (marks.star && c.star))); })
-            : order;
-    // §12.6 "Distant Trade": the cards set aside are kept, by their Distant
-    // Continent, so the first Claim on that Continent can shuffle them back in.
-    const setAside = include ? [] : order.filter(id => !ids.includes(id));
+        : order.filter(id => {
+            if (isRemoved(id)) return false;
+            if (forcedAside.has(id)) return false;
+            if (forcedKeep.has(id)) return true;
+            if (!marks) return true;
+            const c = byId.get(id);
+            if ((c.continents || []).some(n => rules && rules.tradeReturn && rules.tradeReturn.includes(n))) return true;
+            return !(c && ((marks.dagger && c.dagger) || (marks.star && c.star)));
+        });
+    // §12.6 "Distant Trade": set-aside cards stay available to shuffle back in;
+    // permanently removed DD/scenario cards do not enter setAside.
+    const setAside = include ? [] : order.filter(id => !ids.includes(id) && !(rules && rules.includeDdTrade && isRemoved(id)));
     return { draw: ids, discard: [], setAside };
 }
 
@@ -19183,7 +19416,7 @@ EURules.add('trade', {
  */
 EURules.add('tradePay', {
     hint: 'завершить торговлю: доход узла, отказ за 2 дуката или ход лёгкого корабля',
-    fields: { card: 'string?', node: 'string?', ship: 'object?' },
+    fields: { card: 'string?', node: 'string?', ship: 'object?', asPrestige: 'bool?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -19229,7 +19462,7 @@ EURules.add('tradePay', {
             spec: { onlyIncome: !!eventTrade.onlyIncome, activateAll: !!eventTrade.activateAll, cb: !!eventTrade.cb },
             orders: {}, decisions: [],
             data: { seat: ctx.seat, card: card.id, good: card.good, node: node.name, nodeId, primary,
-                ship: shipMoved ? shipMoved.log : null } };
+                asPrestige: !!cmd.asPrestige, ship: shipMoved ? shipMoved.log : null } };
         const sheets = tradeSettlementSheets(state, settlement);
         const refused = sheets.find(sheet => sheet.refused);
         if (refused) return { ok: false, reason: refused.refused };
@@ -19273,7 +19506,16 @@ function payTradeSettlement(state, settlement, sheets) {
     const { seat, card: id, primary, nodeId } = settlement.data, card = EUTrade.card(id), mat = state.mats[seat];
     const paid = sheets.flatMap(sheet => sheet.paid.map(row => ({ ...row, node: sheet.nodeId })))
         .filter(row => !settlement.spec.onlyIncome || row.seat === seat);
-    for (const row of paid) state.mats[row.seat].ducats = round1(state.mats[row.seat].ducats + row.ducats);
+        const allowPrestige = !!(settlement.data.asPrestige && scenarioOf(state)?.rules?.tradeIncomeToPrestige);
+    const prestigeRows = EURulesData.SCENARIO.S4_06_TRADE_PRESTIGE_ROWS;
+    for (const row of paid) {
+        if (allowPrestige && row.seat === seat && typeof row.row === 'number' && prestigeRows[row.row] !== undefined) {
+            state.mats[row.seat].prestige = (state.mats[row.seat].prestige || 0) + prestigeRows[row.row];
+            row.prestige = prestigeRows[row.row];
+        } else {
+            state.mats[row.seat].ducats = round1(state.mats[row.seat].ducats + row.ducats);
+        }
+    }
     const table = merchantTable(state, true), mark = state.turn.age + '.' + state.turn.round;
     if (settlement.spec.activateAll) for (const [key, list] of Object.entries(table)) for (const merchant of list) if (tradeNodeId(state, merchant.node) === nodeId) {
         merchant.usedRound = mark;
@@ -20155,6 +20397,27 @@ function beginCleanupProcedure(state) {
     state.turn.cleanupAllied={};
     for(const [seat,m] of Object.entries(state.mats)){const n=recallAlliedAtCleanup(m);if(n)state.turn.cleanupAllied[seat]=n;}
     const tasks=playOrder(state).map(seat=>({who:state.mats[seat].id,scope:'root',step:{op:'cleanupManpower'}}));
+    // OR16 Speed Scenario (Book IV): "Character Mortality symbols on Events are
+    // ignored, instead all Characters in play receive a Mortality (skull) symbol
+    // in Phase 5A." Every non-Bot character takes 1 Ill Health token there.
+    if (scenarioOf(state)?.rules?.speedScenario) {
+        const speedMarks = [];
+        for (const seat of playOrder(state)) {
+            const m = state.mats[seat];
+            if (!m || m.bot) continue;
+            const chars = [];
+            if (m.ruler && !m.interregnum) chars.push(['ruler', m.ruler]);
+            if (m.general && !m.general.ruler) chars.push(['general', m.general]);
+            if (m.admiral) chars.push(['admiral', m.admiral]);
+            for (const advisor of (m.advisors || []).slice()) chars.push(['advisors', advisor]);
+            for (const [role, who] of chars) {
+                const injury = woundCharacter(state, m, role, 1, who);
+                if (injury && injury.dead) speedMarks.push({ realm: m.id, role: injury.role, dead: true });
+            }
+            if (chars.length) tasks.push({ who: m.id, scope: 'root', step: { op: 'speedIllHealth', count: chars.length } });
+        }
+        state.turn.speedIllHealth = speedMarks.length ? speedMarks : null;
+    }
     const emperor=emperorMat(state);
     if(emperor&&!emperor.npr&&state.hreReligion!=='dissolved') tasks.push({who:emperor.id,scope:'root',step:{op:'imperialRedistribute'}});
     tasks.push(...playOrder(state).map(seat=>({who:state.mats[seat].id,scope:'root',step:{op:'cleanupHand'}})));
@@ -20180,6 +20443,12 @@ function scriptHreProcedure(state,task) {
         if(mat.bot||mat.ducats>=price)choices.push({id:'ducats',label:'Заплатить '+price+' Ducats',steps:[{op:'pay',values:{ducats:price}}]});
         if(s.aggressor)choices.push({id:'cb',label:'Поставить CB на агрессора',steps:[{op:'cb',target:s.aggressor}]});
         scriptQuestion(state,{...task,step:{...s,label:'Взнос имперского подданного · Defending the HRE'}},'choice',choices);return true;
+    }
+    if(s.op==='speedIllHealth') {
+        // Characters were already wounded when the Cleanup Phase opened; the
+        // queued task only reports the count so the Host sees the OR16 bullet.
+        (state.contentEvent.steps ||= []).push({op:s.op,who:task.who,count:s.count});
+        return true;
     }
     if(s.op==='cleanupHand') {
         const seat=seatOfRealm(state,task.who),hand=state.hands[seat]||[];if(hand.length<=EURulesData.ROUND.HAND_LIMIT)return true;
@@ -20228,7 +20497,7 @@ function scriptHreProcedure(state,task) {
     if(s.op==='endAgeDisplay') {
         const book=ideaDisplay(state),ideas=Object.values(book.display).flat().filter(id=>!ideaFace(id)?.basic),milestones=(state.milestones||[]).map(m=>m.id);
         if(!s.old){scriptQuestion(state,task,'choice',[{id:'decline',label:'Оставить новый дисплей',steps:[]},...ideas.concat(milestones).map(id=>({id,label:'Заменить '+(ideaFace(id)?.title||state.milestones.find(m=>m.id===id)?.title||id),steps:[{...s,old:id}]}))]);return true;}
-        const idea=ideaFace(s.old),rows=idea?ideaFaces().filter(f=>f.deck===idea.deck&&(!f.age||f.age<=state.turn.age)&&!Object.values(book.display).flat().includes(f.id)&&!(book.researched[f.id]||[]).length)
+        const idea=ideaFace(s.old),rows=idea?ideaFaces(state).filter(f=>f.deck===idea.deck&&(!f.age||f.age<=state.turn.age)&&!Object.values(book.display).flat().includes(f.id)&&!(book.researched[f.id]||[]).length)
             :milestoneFaces().filter(f=>f.age===state.turn.age&&f.category===state.milestones.find(m=>m.id===s.old)?.category&&!milestones.includes(f.id));
         const pick=ruleChoice(state,task,rows.map(f=>({id:f.id,label:f.title})),'Выбрать карту из соответствующей колоды');if(!pick)return true;
         if(idea)book.display[idea.deck]=book.display[idea.deck].map(id=>id===s.old?pick.id:id);
@@ -20606,10 +20875,10 @@ function commitNegotiatedExtras(state,quote,task){
 /** Pure §9b quote, shared by ordinary and Event-granted Land Activations. */
 function landMovePlan(state,seat,cmd,permittedBy=null,payment=null,context=null) {
     const bad=reason=>({ok:false,reason}),mat=state.mats[seat];
-    if(!mat||Object.keys(cmd).some(k=>!['t','from','to','via','type','count','access','battleDice'].includes(k)))return bad('неверные параметры перемещения');
+    if(!mat||Object.keys(cmd).some(k=>!['t','from','to','via','via2','type','count','access','battleDice'].includes(k)))return bad('неверные параметры перемещения');
     if(cmd.access!==undefined&&!['influence','ducats'].includes(cmd.access))return bad('выберите оплату Military Access');
     if(cmd.count!==undefined&&(!Number.isSafeInteger(cmd.count)||cmd.count<1||!cmd.type))return bad('укажите тип и положительное число отрядов');
-    const path=[cmd.from,...(cmd.via?[cmd.via]:[]),cmd.to];
+    const path=[cmd.from,...(cmd.via?[cmd.via]:[]),...(cmd.via2?[cmd.via2]:[]),cmd.to];
     if(path.some(a=>!EUGeography.area(a,state))||new Set(path).size!==path.length)return bad('нужен путь без повторов по известным областям');
     const army=armyAt(mat,cmd.from);
     if(!army||army.onMap===false||battleAt(state,cmd.from))return bad('нужна свободная от боя армия в исходной области');
@@ -20617,6 +20886,12 @@ function landMovePlan(state,seat,cmd,permittedBy=null,payment=null,context=null)
     if(!slots.length||cmd.type&&!slot||cmd.type&&!EURulesData.ARMY.LAND.includes(cmd.type))return bad('нет выбранных сухопутных отрядов');
     const load=cmd.type?(cmd.count??1):slots.reduce((n,u)=>n+u.count,0);
     if(slot&&load>slot.count)return bad('нельзя переместить больше имеющихся отрядов');
+    if(cmd.via2){
+        const cav=cmd.type?(cmd.type==='cavalry'?load:0):slots.filter(u=>u.type==='cavalry').reduce((n,u)=>n+u.count,0);
+        if(mat.governmentForm!=='Steppe Horde'||cav/Math.max(1,load)<EURulesData.SCENARIO.STEPPE_HORDE_CAV_RATIO){
+            return bad('дополнительный шаг доступен только Steppe Horde с не менее 50% кавалерии');
+        }
+    }
     const status=context?.status||peaceAreaStatus(state,mat);
     let cost=EURulesData.ARMY.RECRUIT_MP,access=null;
     for(let i=1;i<path.length;i++){

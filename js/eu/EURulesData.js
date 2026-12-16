@@ -1215,6 +1215,21 @@ const EURulesData = {
         PATRIOT_UNREST: 2,
         PATRIOT_INFLUENCE: 2,
         SEJM_FIRST_SLOT: 0,
+        // Defying Destiny (Book IV)
+        SPEED_EVENT_ACTIONS: 2,
+        SPEED_DISPLAY_MULT: 2,
+        SPEED_DISPLAY_EXTRA: 1,
+        S4_06_TRADE_PRESTIGE_ROWS: [3, 2, 1],
+        S4_06_PORT_PRESTIGE: 1,
+        S4_06_SLOT_PRESTIGE: 1,
+        S4_08_CAPITALS_FOR_WIN: 2,
+        SHIA_DEVELOP_COST: 1,
+        SHIA_DEVELOP_REGION: 'Индия и Аравия',
+        STEPPE_HORDE_CAV_RATIO: 0.5,
+        STEPPE_HORDE_MOVE_BONUS: 1,
+        STEPPE_HORDE_PEACE_UNREST: 2,
+        S4_08_ROMA_PROVINCE: 'Roma',
+        S4_08_CONSTANTINOPLE: 'Constantinople',
     },
 
     SRC: {
