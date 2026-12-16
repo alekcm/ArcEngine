@@ -312,10 +312,11 @@ const EUWorld3D = {
                         const ring = Array.from({ length: 40 }, (_, i) => [
                             point.x + Math.cos(i / 39 * Math.PI * 2) * TRADE_GUARD,
                             point.z + Math.sin(i / 39 * Math.PI * 2) * TRADE_GUARD]);
-                        this._lines('tradeGuard:' + key + ':' + zoneName, [ring], 33.7, '#6fb6cf', .95);
+                        // The patrol ring lies on the water; the node's pin stays tall.
+                        this._lines('tradeGuard:' + key + ':' + zoneName, [ring], 4.5, '#6fb6cf', .95);
                         const dot = BABYLON.MeshBuilder.CreateSphere('tradeGuardDot:' + key + ':' + zoneName,
                             { diameter: 7, segments: 12 }, this.scene);
-                        dot.position.set(point.x, 33.9, point.z);
+                        dot.position.set(point.x, 5.5, point.z);
                         dot.material = this._mat('tradeGuardDot', '#2f6f88'); dot.isPickable = false; dot.parent = root;
                     }
                 }
@@ -366,7 +367,11 @@ const EUWorld3D = {
         for (const [name, mesh] of Object.entries(this._tiles)) if (mesh) mesh.setEnabled(!this._schematic);
         for (const mesh of this._cityParts) mesh.setEnabled(!this._schematic);
         for (const label of this._labels) {
-            if (label.province && label.el) label.el.classList.toggle('schematic', this._schematic);
+            if (!label.province || !label.el) continue;
+            label.el.classList.toggle('schematic', this._schematic);
+            // No town labels over the schematic: Areas and armies stay, individual
+            // cities do not. The class rule below is the fallback for re-rendered DOM.
+            label.el.style.display = this._schematic ? 'none' : '';
         }
         this._lastPose = '';
     },
