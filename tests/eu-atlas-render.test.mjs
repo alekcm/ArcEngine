@@ -333,7 +333,10 @@ test('the trade layer marks land and sea nodes and toggles with its mode', () =>
         world._buildTradeLayer();
         const names = env.scene.meshes.map(mesh => mesh.name).filter(Boolean);
         assert.ok(world._tradeRoot, 'the layer has a root node');
+        assert.equal(world._tradeRoot.isEnabled(), false, 'nodes stay hidden outside the trade mode');
         assert.ok(names.some(name => name.startsWith('trade:')), 'land and sea nodes are marked');
+        assert.ok(names.includes('trade:lubeck'), 'a secondary sea node keeps its zone marker');
+        assert.ok(names.includes('trade:novgorod'), 'a secondary land node keeps its Area label');
         assert.ok(names.some(name => name.startsWith('tradeGuard:')), 'sea zones can be guarded');
         assert.equal(world.setLayer('trade'), true);
         assert.equal(world._tradeRoot.isEnabled(), true);

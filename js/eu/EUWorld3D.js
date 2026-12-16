@@ -282,10 +282,11 @@ const EUWorld3D = {
         if (!cards || !cards.length || !this._map) return;
         const root = new BABYLON.TransformNode('tradeLayer', this.scene);
         this._tradeRoot = root;
+        root.setEnabled(this._layer === 'trade');
         const seen = new Set(), guarded = new Set();
         for (const card of cards) for (const entry of card.nodes || []) {
             for (const node of [entry, entry.secondary].filter(Boolean)) {
-                if (!node || !node.provinces || !node.provinces.length) continue;
+                if (!node) continue;
                 const key = node.id || node.name;
                 if (!key || seen.has(key)) continue;
                 seen.add(key);
@@ -301,7 +302,7 @@ const EUWorld3D = {
                 marker.position.set(anchor.x, 34 + TRADE_MARKER * .65, anchor.z);
                 marker.material = this._mat(maritime ? 'tradeSea' : 'tradeLand', maritime ? TRADE_SEA_COLOR : TRADE_LAND_COLOR);
                 marker.isPickable = false; marker.parent = root;
-                this._label(node.name, anchor.x, anchor.z, 'trade-label',
+                this._label(node.name, anchor.x, anchor.z, 'trade-label' + (maritime ? ' maritime' : ''),
                     { tradeLabel: true, maritime, y: 46 });
                 if (maritime) {
                     for (const zoneName of zones) {
@@ -322,19 +323,41 @@ const EUWorld3D = {
         }
     },
 
-    /** A trade node's marker sits on its printed province; overseas nodes without a
-     *  province in the board fall back to their region's centre. */
+    /** A trade node's marker sits on its printed province; a node without a province
+     *  in this board (a secondary card face, an overseas area) falls back to its
+     *  Area's first province, its Area's printed label, or its region's centre. */
     _tradeAnchor(node) {
-        const province = node.provinces.map(entry => this._map.provinceByName[typeof entry === 'string' ? entry : entry && entry.name]).find(Boolean);
-        if (province) return province;
         const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
-        if (!G || typeof G.areaName !== 'function') return null;
-        for (const entry of node.provinces) {
-            const name = typeof entry === 'string' ? entry : entry && entry.name;
-            const area = this._map.areaByName && G.areaName(name, this._map.year) && this._map.areaByName[G.areaName(name, this._map.year)];
-            const centre = area && this._map.regionAnchors && this._map.regionAnchors[area.region];
-            if (area && centre) return { x: centre.x * (this._map.WORLD_X || 3400), z: centre.y * (this._map.WORLD_Z || 2052) };
+        const anchorOf = name => this._map.provinceByName[name];
+        const provinces = (node.provinces || []).map(entry => typeof entry === 'string' ? entry : entry && entry.name);
+        for (const name of provinces) {
+            const province = anchorOf(name);
+            if (province) return province;
         }
+        if (!G || typeof G.areaName !== 'function') return null;
+        for (const name of provinces) {
+            const areaName = G.areaName(name, this._map.year);
+            const area = areaName && this._map.areaByName[areaName];
+            if (!area) continue;
+            for (const province of area.provinces || []) {
+                const anchor = anchorOf(province);
+                if (anchor) return anchor;
+            }
+            const centre = this._map.regionAnchors && this._map.regionAnchors[area.region];
+            if (centre) return { x: centre.x * (this._map.WORLD_X || 3400), z: centre.y * (this._map.WORLD_Z || 2052) };
+        }
+        // A card face may print the Area name itself (Novgorod, Astrakhan);
+        // the atlas keys those labels in capitals.
+        const labels = this._atlas && this._atlas.areaLabels;
+        if (labels) {
+            const wanted = String(node.name || '').toLowerCase();
+            for (const [name, label] of Object.entries(labels)) {
+                if (name.toLowerCase() === wanted) return { x: label.x, z: label.z };
+            }
+        }
+        // A secondary face with neither a province nor an Area label (Aleppo's
+        // card face) has no factual anchor; pinning it to a neighbouring Area
+        // would draw a marker in the wrong country.
         return null;
     },
 
@@ -519,7 +542,11 @@ const EUWorld3D = {
                     p.z + Math.sin(i / 39 * Math.PI * 2) * radius * 2.35]);
                 const shallow = this._lines('islandRing:' + p.name, [ring], 33.6, '#7ea9a4', .9);
                 if (shallow) this._cityParts.push(shallow);
-                this._label(this._t('info.island', 'ОСТРОВ'), p.x + radius * 3.1, p.z + radius * 3.1, 'island-label', { islandLabel: true });
+                // Only Venice carries the island tag; fourteen «ОСТРОВ» labels in
+                // the Mediterranean would drown the names they are meant to help.
+                if (p.name === 'Venezia') {
+                    this._label(this._t('info.island', 'ОСТРОВ'), p.x + radius * 3.1, p.z + radius * 3.1, 'island-label', { islandLabel: true });
+                }
             }
             const base = BABYLON.MeshBuilder.CreateCylinder('cityRim:' + p.name,
                 { diameter: radius * 2, height: 3, tessellation: 24 }, this.scene);
@@ -614,7 +641,7 @@ const EUWorld3D = {
         for (const p of this._map.provinces) {
             const label = this._label(EUPresentation.city(p.name), p.x, p.z, 'city-label' + (p.capital ? ' capital-label' : ''),
                 { province: p.name, area: p.area, capital: p.capital, y: 57 });
-            label.el.style.setProperty('--city-owner', this.colorForRealm(p.owner));
+            if (label.el) label.el.style.setProperty('--city-owner', this.colorForRealm(p.owner));
         }
     },
 
@@ -937,7 +964,7 @@ const EUWorld3D = {
             const p = this.project(label.x, label.z, label.y);
             const important = !!(label.province && label.province === this._selection || this._moveNames.has(label.province)
                 || label.areaLabel && label.area === this._selectionArea);
-            const lod = label.tradeLabel ? (this._layer === 'trade' && cam.radius < 3400)
+            const lod = label.tradeLabel ? (this._layer === 'trade' && cam.radius < 5200)
                 : label.areaLabel ? (this._schematic || cam.radius < 4600)
                 : label.far ? cam.radius > 4300 : label.capital ? cam.radius < 6200 : cam.radius < 3100;
             let show = this._labelsOn && !(label.realmLabel && ['religion', 'hre'].includes(this._layer))
