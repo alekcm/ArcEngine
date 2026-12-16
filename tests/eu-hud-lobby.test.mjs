@@ -23,7 +23,7 @@ function lobby() {
             { id: 'c', title: 'Mission C', prestige: 3, requirement: 'C' },
         ] } };
     hud.showLobby(view, true);
-    return { hud, view, sent, net, el: sel => registry.get(sel) };
+    return { hud, view, sent, net, env, el: sel => registry.get(sel) };
 }
 
 test('lobby exposes all fourteen Book I/II scenarios and the selected scenario roster', () => {
@@ -106,4 +106,80 @@ test('HUD reads the actual Age independently from the board year, including III 
         assert.equal(el('[data-turn-year]').textContent, '1618');
         assert.equal(el('[data-turn-round]').textContent, 'Раунд 2');
     }
+});
+
+test('lobby scenario filters and bilingual descriptions cover all 14 playable scenarios and respect guest locks', () => {
+    const { hud, view, sent, env, el } = lobby();
+    const P = env.get('EUPresentation');
+    const D = env.get('EU_DATA');
+    const I = env.get('EUI18n');
+    const playable = D.scenarios.scenarios.filter(s => /^S[12]-/.test(s.id));
+    const filterIds = new Set(P.scenarioFilters.map(f => f.id));
+
+    assert.equal(playable.length, 14);
+    for (const sc of playable) {
+        const m = P.scenarioMeta[sc.id];
+        assert.ok(m, `missing scenarioMeta for ${sc.id}`);
+        assert.ok(Array.isArray(m.tags) && m.tags.length > 0, `empty tags for ${sc.id}`);
+        for (const tag of m.tags) assert.ok(filterIds.has(tag) && tag !== 'all', `unknown tag "${tag}" on ${sc.id}`);
+        for (const field of ['badge', 'hook', 'summary', 'diff']) {
+            assert.ok(m[field][0] && m[field][0].trim().length >= 4, `missing RU ${field} for ${sc.id}`);
+            assert.ok(m[field][1] && m[field][1].trim().length >= 4, `missing EN ${field} for ${sc.id}`);
+        }
+    }
+    // Every filter matches at least one scenario (no dead-end chips).
+    for (const f of P.scenarioFilters) {
+        const count = f.id === 'all' ? playable.length : playable.filter(s => P.scenarioMeta[s.id].tags.includes(f.id)).length;
+        assert.ok(count > 0, `filter "${f.id}" matched 0 scenarios`);
+    }
+
+    // Initial state: 14 / 14, S2-01 description shown.
+    assert.equal(el('[data-scenario-count]').textContent, '14 / 14');
+    assert.match(el('#eu-scenario-note').innerHTML, /Флагман/);
+    assert.match(el('#eu-scenario-note').innerHTML, /16 раундов/);
+    assert.match(el('#eu-scenario-note').innerHTML, /Борьб за власть/);
+
+    // Filter by "solo": 3 scenarios, auto-selects S1-06 and updates description + valid realm.
+    hud._setScenarioFilter('solo');
+    assert.equal(el('[data-scenario-count]').textContent, '3 / 14');
+    assert.deepEqual(el('[data-lobby-scenario]').options.map(o => o.value), ['S1-06', 'S2-06', 'S2-07']);
+    assert.equal(hud._scenarioChoice, 'S1-06');
+    assert.match(el('#eu-scenario-note').innerHTML, /Копенгаген/);
+    assert.equal(sent.at(-1).action, 'scenario');
+    assert.equal(sent.at(-1).scenario, 'S1-06');
+    assert.equal(sent.at(-1).realm, 'brandenburg');
+
+    // Clicking active filter toggles back to "all".
+    hud._setScenarioFilter('solo');
+    assert.equal(el('[data-scenario-count]').textContent, '14 / 14');
+
+    // S1-05 explicitly clarifies the Bourbonic Plague pun (not a literal disease).
+    hud._selectScenario('S1-05', true);
+    assert.match(el('#eu-scenario-note').innerHTML, /Бурбонов/);
+    assert.match(el('#eu-scenario-note').innerHTML, /не сценарий про болезнь/);
+
+    // Filter by "short": 4 scenarios; switching to S2-04 updates pluralization & EN switch keeps selection.
+    hud._setScenarioFilter('short');
+    assert.deepEqual(el('[data-lobby-scenario]').options.map(o => o.value), ['S1-00', 'S1-05', 'S2-04', 'S2-05']);
+    hud._selectScenario('S2-04', true);
+    assert.match(el('#eu-scenario-note').innerHTML, /3 раунда/);
+    assert.match(el('#eu-scenario-note').innerHTML, /Эпоха IV/);
+    I.set('en');
+    assert.equal(hud._scenarioChoice, 'S2-04');
+    assert.match(el('#eu-scenario-note').innerHTML, /3-Round Blitz/);
+    assert.match(el('[data-scenario-filters]').innerHTML, /Short/);
+    I.set('ru');
+
+    // Guest cannot change filter or scenario and resets to host's scenario.
+    view.opts.scenario = 'S1-03';
+    view.seats[0].host = false;
+    hud.showLobby(view, true);
+    assert.equal(hud._scenarioChoice, 'S1-03');
+    assert.equal(hud._scenarioFilter, 'all');
+    assert.match(el('[data-scenario-filters]').innerHTML, /disabled/);
+    assert.match(el('[data-scenario-list]').innerHTML, /disabled/);
+    hud._setScenarioFilter('war');
+    hud._selectScenario('S2-04', true);
+    assert.equal(hud._scenarioChoice, 'S1-03');
+    assert.equal(hud._scenarioFilter, 'all');
 });

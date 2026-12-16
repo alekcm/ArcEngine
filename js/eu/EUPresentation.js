@@ -228,11 +228,26 @@ const EUPresentation = {
         if (original) return String(original.name).replace(/\*/g, '');
         return String(id).replace(/\*/g, '');
     },
+    _hash(str) {
+        let h = 2166136261;
+        const s = String(str || '');
+        for (let i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 16777619) >>> 0;
+        }
+        return h >>> 0;
+    },
     color(id) {
         const r = this.realms[id];
         if (r) return r[1];
-        let n = 0; for (const ch of id || '') n = ((n * 31) + ch.charCodeAt(0)) >>> 0;
-        return ['#9a9e88', '#a5a68d', '#9eaa99', '#b1a08c', '#a4988e', '#97a1a0', '#aaa38d'][n % 7];
+        if (!id) return '#9c9e8a';
+        const palette = [
+            '#8d9d7a', '#b59272', '#7d98a3', '#a8838a', '#9ea16f', '#7f9e8f',
+            '#b08568', '#8988a8', '#a89c78', '#78968a', '#9e7d74', '#8697b0',
+            '#a39468', '#7d8f72', '#b28e96', '#6f8e99', '#9b8d7e', '#8f7d99',
+            '#a8a382', '#7b997d', '#ad887c', '#748aa3', '#99926c', '#8a9e99',
+        ];
+        return palette[this._hash(id) % palette.length];
     },
     owner(row) { return row && (row.owner === 'npr' ? row.npr : row.owner) || null; },
     title(text) {
@@ -285,6 +300,159 @@ const EUPresentation = {
         const ru = this._ru();
         return (ru && ru.tradeRequirements && ru.tradeRequirements[text]) || String(text);
     },
+    scenarioFilters: [
+        { id: 'all', label: ['Все', 'All'] },
+        { id: 'short', label: ['Быстрые', 'Short'] },
+        { id: 'long', label: ['Долгие', 'Long'] },
+        { id: 'solo', label: ['Соло', 'Solo'] },
+        { id: 'explore', label: ['Море и колонии', 'Sea & Colonies'] },
+        { id: 'faith', label: ['Религия и СРИ', 'Faith & HRE'] },
+        { id: 'diplo', label: ['Дипломатия', 'Diplomacy'] },
+        { id: 'war', label: ['Войны', 'Warfare'] },
+    ],
+    /** Concise, rule-verified lobby descriptions for the 14 Book I/II scenarios. */
+    scenarioMeta: {
+        'S1-00': {
+            tags: ['short'],
+            badge: ['Обучение', 'Tutorial'],
+            hook: ['Самая короткая партия — знакомство с базой', 'Shortest game — learn the core rules'],
+            summary: [
+                'Учебный сценарий на 2 раунда для первой партии без сложных систем: отключены СРИ, Курия, идеи, вассалы, колонизация и дальние земли. Игра идёт только в Западной Европе с фиксированными миссиями — удобно спокойно освоить карты, найм, торговлю и базовый бой.',
+                'A 2-round introductory game with complex systems turned off: no HRE, Curia, ideas, vassals, colonization, or distant lands. Played strictly in Western Europe with fixed missions so you can focus on cards, recruiting, trade, and basic combat.',
+            ],
+            diff: ['Без СРИ, Курии, идей и колоний · Фиксированные миссии · 3 державы', 'No HRE, Curia, ideas, or colonies · Fixed missions · 3 realms'],
+        },
+        'S1-01': {
+            tags: ['explore', 'faith'],
+            badge: ['Классика', 'Classic'],
+            hook: ['Западная Европа: открытия, торговля и Реформация', 'Western Europe: discovery, trade & Reformation'],
+            summary: [
+                'Сбалансированный сценарий вдвое короче Большой кампании. В игре только Западная и Центральная Европа (без Османов, Польши и Востока), зато работают все ключевые механики: гонка за Новым Светом, СРИ, Курия и бурная Реформация во II эпохе.',
+                'A balanced campaign half the length of the Grand Campaign. Only Western and Central Europe are open (no Ottomans, Poland, or the East), yet every core system is active: New World exploration, HRE, Curia, and the Age II Reformation.',
+            ],
+            diff: ['Эпохи I–II · Восток закрыт · Все базовые механики', 'Ages I–II · East closed · All core mechanics'],
+        },
+        'S1-02': {
+            tags: ['long', 'faith', 'diplo'],
+            badge: ['Интриги в СРИ', 'HRE Intrigue'],
+            hook: ['Тесная борьба за влияние, торговлю и веру в центре Европы', 'Tight race for influence, trade & faith in Central Europe'],
+            summary: [
+                'Необычная кампания за средние державы — Папскую область, Нидерланды и Бранденбург — на сжатой карте без Британии, Иберии и Востока. Императором всегда остаётся бот-Австрия (выборы отключены), а Нидерланды при Генеральных штатах не могут объявлять войны и заключать браки — упор на дипломатию, влияние и религию.',
+                'An asymmetric campaign for medium powers — Papal States, Netherlands, and Brandenburg — on a tight map without Britain, Iberia, or the East. Bot Austria remains permanent Emperor (no elections), and the Netherlands under the Estates-General cannot declare war or marry — emphasizing diplomacy, influence, and faith.',
+            ],
+            diff: ['Без выборов Императора · Бот-Австрия · Сжатая карта', 'No Imperial elections · Bot Austria · Compact map'],
+        },
+        'S1-03': {
+            tags: ['explore'],
+            badge: ['Колонизация', 'Colonization'],
+            hook: ['Гонка морских держав за далёкими землями и торговлей', 'Colonial race across distant seas and trade nodes'],
+            summary: [
+                'Сценарий про заморские экспедиции, колонии и морскую торговлю со старта в 1492 году (середина I эпохи). Португалия начинает с идеей «Поиск Нового Света», но не может исследовать Америку, пока туда не заявит претензию соперник — главный акцент на пути в Африку и Индию и торговых узлах, а не на сухопутных войнах.',
+                'A scenario built around overseas exploration, colonies, and maritime trade starting in 1492 (mid-Age I). Portugal starts with Quest for the New World, yet cannot explore America until a rival places a claim there — putting the spotlight on Africa, India, and trade routes rather than land wars.',
+            ],
+            diff: ['Старт 1492 · Идея открытий у Португалии · Фокус на море', '1492 start · Portugal starts with exploration · Naval focus'],
+        },
+        'S1-04': {
+            tags: ['faith', 'war'],
+            badge: ['Раскол веры', 'Religious Strife'],
+            hook: ['Старт сразу в эпоху Реформации с готовыми идеями', 'Jump straight into the Reformation with starter ideas'],
+            summary: [
+                'Партия начинается сразу со II эпохи (1511) в разгар Реформации — минуя медленный ранний разгон. Державы стартуют с уже открытыми идеями (включая «Терпимость» и «Пушки») и +2 к стартовой власти, а главный конфликт строится вокруг обращения областей, смены веры и борьбы за авторитет.',
+                'Starts directly in Age II (1511) at the height of the Reformation, skipping the slow early buildup. Realms begin with several ideas already unlocked (including Tolerance and Cannons) and +2 starting power, centering on conversion, switching faith, and religious clashes.',
+            ],
+            diff: ['Эпохи II–III · 5 готовых идей · +2 к власти на старте', 'Ages II–III · 5 starter ideas · +2 starting power'],
+        },
+        'S1-05': {
+            tags: ['short', 'war'],
+            badge: ['Блиц-конфликт', 'Mid-Game Blitz'],
+            hook: ['Тридцатилетняя война 1618 года (название — о Бурбонах)', '1618 Thirty Years’ War (title is a pun on the Bourbons)'],
+            summary: [
+                'Динамичная 6-раундовая партия III эпохи (1618) о Тридцатилетней войне и росте могущества династии Бурбонов во Франции — это не сценарий про болезнь, а напряжённое военное противостояние. Открыто 9 идей, у Испании и Арагона постоянный союз, на старте +3 власти, а на витрине сразу 4 события.',
+                'A punchy 6-round Age III scenario (1618) covering the Thirty Years’ War and the rise of France’s Bourbon dynasty — not about a literal plague, but intense warfare. Opens with 9 ideas unlocked, a permanent Spain–Aragon alliance, +3 starting power, and 4 face-up events.',
+            ],
+            diff: ['Эпоха III (1618) · Союз Испании и Арагона · +3 власти', 'Age III (1618) · Permanent Spain–Aragon alliance · +3 power'],
+        },
+        'S1-06': {
+            tags: ['long', 'solo', 'war'],
+            badge: ['Соло-вызов', 'Solo Challenge'],
+            hook: ['Поднимите Бранденбург против ботов Австрии и Дании', 'Lead Brandenburg against bot Austria and Denmark'],
+            summary: [
+                'Одиночная кампания за Бранденбург против обязательных ботов Австрии и Дании на западноевропейской карте. Выборы Императора отключены (трон держит бот), а особое правило даёт мгновенную победу, если сумеете удержать одновременно Копенгаген, Вену и Париж.',
+                'A solo campaign as Brandenburg facing mandatory bot rivals Austria and Denmark on the Western European map. Imperial elections are disabled (the bot keeps the crown), and a special rule awards instant victory if you hold Copenhagen, Vienna, and Paris at once.',
+            ],
+            diff: ['1 игрок vs 2 бота · Мгновенная победа за 3 столицы', '1 player vs 2 bots · Instant win via 3 capitals'],
+        },
+        'S2-01': {
+            tags: ['long', 'diplo', 'explore', 'war'],
+            badge: ['Флагман', 'Grand Campaign'],
+            hook: ['Вся Европа, все 4 эпохи и полный набор механик', 'All of Europe, all 4 Ages, and the full ruleset'],
+            summary: [
+                'Главная и самая масштабная кампания на 16 раундов через все четыре эпохи (1444–1821). Открыт весь европейский театр, действуют все 6 «Борьб за власть» (от Итальянских до Наполеоновских войн) и 3 динамические малые державы (Дания, Португалия, Мамлюки). Можно свободно комбинировать дипломатию, торговлю, колонии и войны.',
+                'The flagship 16-round campaign spanning all four Ages (1444–1821). The entire European theater is open with all 6 Power Struggles (from the Italian to the Napoleonic Wars) and 3 dynamic minor realms (Denmark, Portugal, Mamluks). Play freely through diplomacy, trade, colonies, or conquest.',
+            ],
+            diff: ['Эпохи I–IV · Вся карта открыта · 6 борьб за власть', 'Ages I–IV · Full map open · 6 Power Struggles'],
+        },
+        'S2-02': {
+            tags: ['long', 'war'],
+            badge: ['Восточный фронт', 'Eastern Front'],
+            hook: ['Сухопутное столкновение империй Востока и Османов', 'Land-war clash of Eastern empires and the Ottomans'],
+            summary: [
+                'Жёсткий сухопутный сценарий на 12 раундов: Британия, Франция и Иберия закрыты, а в центре внимания — Балканы, Речь Посполитая, Степь и натиск Османов. Минимум колониальной суеты, зато постоянное давление на границах и 4 борьбы за власть (включая Северную войну и Священную лигу).',
+                'A gritty 12-round land-warfare scenario: Britain, France, and Iberia are closed, focusing on the Balkans, Poland, the steppe, and the Ottoman advance. Minimal colonial detour, constant border pressure, and 4 Power Struggles (including the Great Northern War and Holy League).',
+            ],
+            diff: ['Запад закрыт · 4 борьбы за власть · Упор на сушу', 'West closed · 4 Power Struggles · Land warfare'],
+        },
+        'S2-03': {
+            tags: ['long', 'explore', 'war'],
+            badge: ['Морская торговля', 'Maritime Control'],
+            hook: ['Борьба флотов и торговли за 10 ключевых портов', 'Fleets and trade vying for 10 key ports'],
+            summary: [
+                'Южноевропейский и морской сценарий с Венецией и Мамлюками: Британия, Скандинавия, Германия и Венгрия закрыты. Главная особенность — 10 целевых портов и островов (Афины, Кипр, Родос, Генуя, Неаполь, Тунис, Танжер и др.): здесь решают галеры, контроль морских узлов и торговые пути.',
+                'A southern maritime scenario featuring Venice and the Mamluks, with Britain, Scandinavia, Germany, and Hungary closed. Its defining twist is 10 key objective ports and islands (Athens, Cyprus, Rhodes, Genoa, Naples, Tunis, Tangiers, and more) — rewarding galleys, sea control, and trade.',
+            ],
+            diff: ['10 провинций-целей · Север закрыт · Флот и торговля', '10 objective provinces · North closed · Navy & trade'],
+        },
+        'S2-04': {
+            tags: ['short', 'war'],
+            badge: ['Сверхбыстрый блиц', '3-Round Blitz'],
+            hook: ['Всего 3 раунда тотальной войны в эпоху революций', 'Just 3 rounds of total war in the Age of Revolutions'],
+            summary: [
+                'Самая быстрая «взрослая» партия: всего 3 напряжённых раунда в IV эпохе (1783) без скрытых миссий. На старте уже открыто 9 идей, выдаётся +4 к власти монарха, а на витрине сразу 6 событий — можно с первого хода вести масштабные войны шести великих держав (союзы с Османами запрещены).',
+                'The fastest full-scale clash: just 3 intense rounds in Age IV (1783) with no private missions. Opens with 9 ideas unlocked, +4 starting monarch power, and 6 face-up events — launching straight into great-power wars across Europe (alliances with the Ottomans are forbidden).',
+            ],
+            diff: ['Эпоха IV (1783) · Без миссий · 9 идей и +4 власти', 'Age IV (1783) · No missions · 9 ideas & +4 power'],
+        },
+        'S2-05': {
+            tags: ['short', 'faith', 'diplo'],
+            badge: ['Асимметричная', 'Asymmetric'],
+            hook: ['Реформация в духе «Here I Stand»: 6 непохожих сторон', '“Here I Stand” homage: 6 distinct Reformation factions'],
+            summary: [
+                'Быстрая 6-раундовая партия без миссий с оммажем классической дипломатической игре: объединённые Габсбурги (Испания и Австрия) противостоят Франции, Англии, Османам, Папству и Протестантской лиге. На Лигу нельзя нападать до события о Шмалькальденском союзе, а Папа и Лига перетягивают области в свою веру через влияние.',
+                'A brisk 6-round scenario with no missions, inspired by the classic diplomatic board game: united Habsburgs (Spain + Austria) face France, England, the Ottomans, the Papal States, and the Protestant League. The League is protected until the Schmalkaldic League event, while Pope and League convert rival areas using influence.',
+            ],
+            diff: ['Без миссий · Объединённые Габсбурги · Особая механика веры', 'No missions · United Habsburgs · Special faith struggle'],
+        },
+        'S2-06': {
+            tags: ['long', 'solo', 'war'],
+            badge: ['Соло · хардкор', 'Solo · Hardcore'],
+            hook: ['Спасите Византию и возродите Римскую империю', 'Save Byzantium and restore the Roman Empire'],
+            summary: [
+                'Сюжетное соло-испытание с 12 многоуровневыми миссиями (от возвращения Греции и мести за IV крестовый поход до Пентархии и Западной империи). Вы стартуете с 20 дукатами против ботов Османов и Венеции; заморские идеи отключены — вся кампания про выживание и реванш на Средиземноморье.',
+                'A narrative solo challenge with 12 tiered missions (from recovering Greece and avenging the 4th Crusade to restoring the Pentarchy and Western Empire). You begin with 20 ducats against bot Ottomans and Venice; distant ideas are disabled — pure survival and Mediterranean reconquest.',
+            ],
+            diff: ['12 миссий (4 уровня) · Без заморских идей · 2 бота', '12 tiered missions · No distant ideas · 2 bots'],
+        },
+        'S2-07': {
+            tags: ['long', 'solo', 'diplo'],
+            badge: ['Соло · интриги', 'Solo · Underdog'],
+            hook: ['Превратите крошечный Ульм в «Римскую Ульмерию»', 'Turn tiny Ulm into the “Holy Roman Ulmpire”'],
+            summary: [
+                'Ироничный и хитрый соло-сценарий за крошечный вольный город Ульм против гигантов-ботов Австрии и Франции (у Франции усиленный старт). Вместо лобовых атак — шпионские сети, стартовые дипломатические карты и 12 ступенчатых миссий вплоть до постройки «городского флота» и титула тайного Императора.',
+                'A tongue-in-cheek, tactical solo scenario as tiny free city Ulm against powerhouse bots Austria and France (France starts boosted). Instead of brute force, lean on spy networks, starter diplomatic cards, and 12 tiered missions culminating in a city fleet and becoming Emperor in the Shadows.',
+            ],
+            diff: ['12 миссий (4 уровня) · Стартовые дип-карты · Интриги', '12 tiered missions · Starter DIP cards · Espionage'],
+        },
+    },
     scenario(id, fallback) {
         if (!id) return fallback || '';
         if (this._isRu()) {
@@ -292,6 +460,21 @@ const EUPresentation = {
             if (ru && ru.scenarios && ru.scenarios[id]) return ru.scenarios[id];
         }
         return fallback || id;
+    },
+    scenarioShortTitle(id, fallback) {
+        return this.scenario(id, fallback).replace(/\s*\([^)]*\)\s*$/, '').trim();
+    },
+    scenarioInfo(id) {
+        const m = id && Object.hasOwn(this.scenarioMeta, id) ? this.scenarioMeta[id] : null;
+        if (!m) return null;
+        const i = this._isRu() ? 0 : 1;
+        return {
+            tags: m.tags,
+            badge: m.badge[i] || m.badge[0],
+            hook: m.hook[i] || m.hook[0],
+            summary: m.summary[i] || m.summary[0],
+            diff: m.diff[i] || m.diff[0],
+        };
     },
     cardType(type) {
         if (!type) return '';
@@ -341,6 +524,47 @@ const EUPresentation = {
             req: (entry && entry[0]) ? entry[0] : rawReq,
             rew: (entry && entry[1]) ? entry[1] : rawRew,
         };
+    },
+    eventCard(id) {
+        if (!id || typeof EU_DATA === 'undefined' || !EU_DATA.events || !Array.isArray(EU_DATA.events.cards)) return null;
+        if (!this._eventCardMap) {
+            this._eventCardMap = new Map();
+            for (const c of EU_DATA.events.cards) if (c && c.id) this._eventCardMap.set(c.id, c);
+        }
+        return this._eventCardMap.get(id) || null;
+    },
+    resolveEventText(eventId, rawText, optKey) {
+        if (!rawText) return '';
+        const s = String(rawText);
+        if (!this._isRu()) return s;
+        const card = this.eventCard(eventId);
+        if (card) {
+            const norm = v => String(v || '').replace(/^[›>⚑\s]+/, '').replace(/\s+/g, ' ').trim();
+            const target = norm(s);
+            if (card.text && norm(card.text) === target) {
+                const loc = this.eventText(card);
+                if (loc && loc !== card.text) return loc;
+            }
+            if (Array.isArray(card.options)) {
+                for (const opt of card.options) {
+                    const key = opt.key || opt.choice || '';
+                    if (optKey && key && key === optKey && opt.text && norm(opt.text) === target) {
+                        const loc = this.eventOption(eventId, opt);
+                        if (loc && loc.text && loc.text !== opt.text) return loc.text;
+                    }
+                    if (opt.text && norm(opt.text) === target) {
+                        const loc = this.eventOption(eventId, opt);
+                        if (loc && loc.text && loc.text !== opt.text) return loc.text;
+                    }
+                    if (opt.title && norm(opt.title.replace(/^\[корона\]\s*/i, '')) === target) {
+                        const loc = this.eventOption(eventId, opt);
+                        if (loc && loc.title) return loc.title;
+                    }
+                }
+            }
+            if (card.title && norm(card.title) === target) return this.title(card.title);
+        }
+        return this.translateRulesText(s);
     },
     eventText(card) {
         if (!card) return '';
@@ -415,11 +639,26 @@ const EUPresentation = {
         if (!text) return '';
         let s = String(text);
         if (!this._isRu()) return s;
+        const opNames = {
+            exhaust: 'Ослабить резерв', unrest: 'Добавить беспорядки', rebels: 'Появление мятежников',
+            gain: 'Получить', pay: 'Заплатить', influence: 'Добавить влияние', removeinfluence: 'Снять влияние',
+            stability: 'Изменить стабильность', prestige: 'Изменить престиж', ducats: 'Дукаты',
+            claim: 'Добавить претензию', core: 'Сделать щитовой', vassal: 'Вассалитет',
+            ruler: 'Смена правителя', advisor: 'Советник', general: 'Генерал',
+            botnoapplicableeffects: 'Без применимых эффектов',
+        };
+        const trimmed = s.trim();
+        if (Object.hasOwn(opNames, trimmed.toLowerCase())) return opNames[trimmed.toLowerCase()];
+        if (/^[a-z]+(?:;\s*[a-z]+)+$/i.test(trimmed)) {
+            return trimmed.split(/;\s*/).map(tok => opNames[tok.toLowerCase()] || tok).join('; ');
+        }
         // Skip replacements inside existing [Tokens].
         const parts = s.split(/(\[[^\]]+\])/);
         for (let i = 0; i < parts.length; i += 2) {
             let p = parts[i];
-            p = p.replace(/\bForge Alliance\b/gi, 'Заключить союз')
+            p = p.replace(/›([A-Z][A-Za-z -]{2,28})(?=\s+(?:must|loses|lose|gains|gain|pays|pay|may|adds|add|removes|remove|gets|get|discards|discard|takes|take|chooses|choose|receives|receive)\b)/g,
+                (_, name) => '›' + this.entity(name.trim()))
+                .replace(/\bForge Alliance\b/gi, 'Заключить союз')
                 .replace(/\bNPR\s*\/\s*Rebels\b/gi, 'Малые державы / мятежники')
                 .replace(/\bWhite Peace\b/gi, 'Белый мир')
                 .replace(/\bAdministrative Power\b/gi, '[Administrative Power]')
@@ -427,6 +666,18 @@ const EUPresentation = {
                 .replace(/\bMilitary Power\b/gi, '[Military Power]')
                 .replace(/\bMonarch Power\b/gi, '[Monarch Power]')
                 .replace(/\bRoyal Marriages?\b/gi, '[Royal Marriage]')
+                .replace(/\bKeep current ruler\b/gi, 'Сохранить текущего правителя')
+                .replace(/\bThey then gain\b/gi, 'Затем они получают')
+                .replace(/\bYou then gain\b/gi, 'Затем вы получаете')
+                .replace(/\bYou gain\b/gi, 'Вы получаете')
+                .replace(/\bYou lose\b/gi, 'Вы теряете')
+                .replace(/\bYou pay\b/gi, 'Вы платите')
+                .replace(/\bmust Exhaust\b/gi, 'должна ослабить')
+                .replace(/\bExhaust\b/g, 'ослабить')
+                .replace(/\bloses\b/g, 'теряет')
+                .replace(/\bgains\b/g, 'получает')
+                .replace(/\bor add\b/g, 'или добавить')
+                .replace(/\band\b/g, 'и')
                 .replace(/\bCore-?токен(?:а|ов|ы)?\b/gi, 'жетон [Core]')
                 .replace(/\bClaims?\b/g, '[Claim]')
                 .replace(/\bCore\b/g, '[Core]')
@@ -651,17 +902,324 @@ const EUPresentation = {
                 return sp ? (this._isRu() ? sp[2] : sp[3]) : tok;
             });
     },
+    mortalityLabel(m) {
+        if (!m) return '';
+        const low = String(m).trim().toLowerCase();
+        const ru = this._isRu();
+        const map = {
+            'крест': ['Крест ✚', 'Cross ✚'], 'cross': ['Крест ✚', 'Cross ✚'],
+            'квадрат': ['Квадрат ■', 'Square ■'], 'square': ['Квадрат ■', 'Square ■'],
+            'круг': ['Круг ●', 'Circle ●'], 'circle': ['Круг ●', 'Circle ●'],
+            'звезда': ['Звезда ★', 'Star ★'], 'star': ['Звезда ★', 'Star ★'],
+            'треугольник': ['Треугольник ▲', 'Triangle ▲'], 'triangle': ['Треугольник ▲', 'Triangle ▲'],
+            'ромб': ['Ромб ◆', 'Diamond ◆'], 'diamond': ['Ромб ◆', 'Diamond ◆'],
+            'щит': ['Щит ⛨', 'Shield ⛨'], 'shield': ['Щит ⛨', 'Shield ⛨'],
+            'череп': ['Череп', 'Skull'], 'skull': ['Череп', 'Skull'],
+        };
+        const hit = map[low];
+        return hit ? hit[ru ? 0 : 1] : String(m);
+    },
+    diceLabel(d) {
+        if (!d) return '';
+        const s = String(d).trim();
+        if (!this._isRu()) return s;
+        return s
+            .replace(/\bInfantry Dice\b/gi, 'куб. пехоты')
+            .replace(/\bInfantry Die\b/gi, 'куб. пехоты')
+            .replace(/\bCavalry Dice\b/gi, 'куб. кавалерии')
+            .replace(/\bCavalry Die\b/gi, 'куб. кавалерии')
+            .replace(/\bArtillery Dice\b/gi, 'куб. артиллерии')
+            .replace(/\bArtillery Die\b/gi, 'куб. артиллерии')
+            .replace(/\bWhite Dice\b/gi, 'бел. куб.')
+            .replace(/\bWhite Die\b/gi, 'бел. куб.')
+            .replace(/\bDice\b/gi, 'куб.')
+            .replace(/\bDie\b/gi, 'куб.');
+    },
+    characterSummary(ch) {
+        if (!ch || !ch.name) return '';
+        const sk = ch.skill || ch.skills || ch.abilities;
+        if (sk && (sk.adm != null || sk.dip != null || sk.mil != null)) {
+            return `${sk.adm ?? 0}/${sk.dip ?? 0}/${sk.mil ?? 0}`;
+        }
+        if (ch.kind === 'advisor') {
+            const tp = ch.type ? this.deckLabel(ch.type, true) : '';
+            const lvl = ch.skill != null ? `+${ch.skill} ` : '';
+            return `${lvl}${tp}${ch.upkeep != null ? ` · ${ch.upkeep}д.` : ''}`.trim();
+        }
+        return '';
+    },
+    /** Render a compact inspectable card for a Ruler, Leader/General, or Advisor. */
+    characterCardHtml(ch, opts = {}) {
+        const ru = this._isRu();
+        const label = opts.label || (ch && ch.kind === 'advisor' ? (ru ? 'Советник' : 'Advisor')
+            : ch && ch.kind === 'leader' ? (ru ? 'Лидер / полководец' : 'Leader / General')
+            : (ru ? 'Правитель' : 'Ruler'));
+        if (!ch || !ch.name) {
+            return `<div class="char-stat-card empty ${this.esc(opts.cls || '')}"><small class="char-role">${this.esc(label)}</small><b>${this.esc(opts.emptyText || (ru ? 'Не назначен' : 'None'))}</b></div>`;
+        }
+        const sk = ch.skill && typeof ch.skill === 'object' ? ch.skill : (ch.skills || ch.abilities || null);
+        const cmp = opts.compare && (opts.compare.skill && typeof opts.compare.skill === 'object' ? opts.compare.skill : (opts.compare.skills || opts.compare.abilities || null));
+        const deltaHtml = k => {
+            if (!cmp || sk[k] == null || cmp[k] == null) return '';
+            const d = Number(sk[k]) - Number(cmp[k]);
+            if (!d) return '';
+            return `<i class="char-delta ${d > 0 ? 'pos' : 'neg'}">${d > 0 ? '+' + d : d}</i>`;
+        };
+        const statsHtml = sk
+            ? `<div class="char-skills">${['adm', 'dip', 'mil'].map(k => `<span class="char-skill-item">${this.mpChip(k, sk[k] ?? 0)}${deltaHtml(k)}</span>`).join('')}</div>`
+            : ch.kind === 'advisor'
+                ? `<div class="char-skills">${ch.type ? this.mpChip(String(ch.type).toLowerCase(), ch.skill != null ? '+' + ch.skill : '') : ''}${ch.upkeep != null ? this.mpChip('ducats', '−' + ch.upkeep) : ''}</div>`
+                : '';
+        const meta = [];
+        if (ch.kind === 'advisor' && ch.advisor && ch.advisor !== ch.name) meta.push(this.esc(ch.advisor));
+        const dice = ch.dice || ch.battleDice;
+        if (dice) meta.push(`<span class="char-meta-pill">${this.icon('swords')} ${this.esc(this.diceLabel(dice))}</span>`);
+        if (ch.kind === 'leader' && ch.appoint != null) meta.push(`<span class="char-meta-pill">${ru ? 'Назначение:' : 'Appoint:'} ${this.mpChip('mil', ch.appoint)}</span>`);
+        if (ch.mortality) meta.push(`<span class="char-meta-pill" data-term="mortality">${ru ? 'Смертность:' : 'Mortality:'} ${this.esc(this.mortalityLabel(ch.mortality))}</span>`);
+        const ill = Number(ch.illHealth || ch.health || 0);
+        if (ill > 0) meta.push(`<span class="char-meta-pill warn">${this.icon('skull')} ${ru ? 'Нездоровье:' : 'Ill health:'} ${ill}</span>`);
+        if (ch.years) meta.push(`<span class="char-meta-pill muted">${this.esc(ch.years)}</span>`);
+        if (ch.kind === 'leader' && sk && !opts.compact) {
+            meta.push(`<span class="char-meta-note">${ru ? 'Как правитель при смене династии: навыки выше' : 'If crowned as ruler: skills above'}</span>`);
+        }
+        return `<div class="char-stat-card ${this.esc(opts.cls || '')}">
+            <div class="char-stat-head"><small class="char-role">${this.esc(label)}</small><b>${this.esc(ch.name)}</b></div>
+            ${statsHtml}
+            ${meta.length ? `<div class="char-meta">${meta.join('')}</div>` : ''}
+        </div>`;
+    },
+    areaInfluence(view, area) {
+        if (!view || !area) return [];
+        const up = String(area).toUpperCase();
+        const mySeat = view.you && view.you.seat;
+        const myId = mySeat != null && view.mats && view.mats[mySeat] ? view.mats[mySeat].id : null;
+        const out = [];
+        for (const mat of Object.values(view.mats || {})) {
+            if (!mat || !mat.id) continue;
+            let total = 0;
+            for (const inf of mat.influence || []) {
+                if (inf && inf.area && String(inf.area).toUpperCase() === up && Number(inf.value) > 0) total += Number(inf.value);
+            }
+            if (total > 0) out.push({ realm: mat.id, value: total, mine: mat.id === myId });
+        }
+        return out.sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || b.value - a.value || a.realm.localeCompare(b.realm));
+    },
+    overlordOf(view, realmId) {
+        if (!realmId) return null;
+        const ovs = view && view.nprOverlords;
+        if (ovs && Object.hasOwn(ovs, realmId)) return ovs[realmId] || null;
+        for (const mat of Object.values((view && view.mats) || {})) {
+            if (!mat || !mat.id) continue;
+            if ((mat.vassals || []).some(v => v && (v === realmId || v.realm === realmId))) return mat.id;
+        }
+        if (typeof EU_DATA !== 'undefined' && EU_DATA.realms && Array.isArray(EU_DATA.realms.realms)) {
+            const yr = (view && view.opts && view.opts.startYear) || 1444;
+            const rec = EU_DATA.realms.realms.find(r => r.id === realmId);
+            if (rec && rec['overlordId' + yr]) return rec['overlordId' + yr];
+        }
+        return null;
+    },
+    alliesOf(view, realmId) {
+        if (!view || !realmId) return [];
+        const set = new Set();
+        const mats = Object.values(view.mats || {}).filter(Boolean);
+        const own = mats.find(m => m.id === realmId);
+        if (own) for (const a of own.alliances || []) if (a) set.add(typeof a === 'object' ? a.realm : a);
+        for (const m of mats) {
+            if (!m.id || m.id === realmId) continue;
+            if ((m.alliances || []).some(a => (a && typeof a === 'object' ? a.realm : a) === realmId)) set.add(m.id);
+        }
+        const raw = view.nprAllies;
+        if (Array.isArray(raw)) {
+            for (const entry of raw) {
+                if (!entry) continue;
+                if (entry.realm === realmId && entry.bot) set.add(entry.bot);
+                else if (entry.bot === realmId && entry.realm) set.add(entry.realm);
+            }
+        } else if (raw && typeof raw === 'object' && raw[realmId]) {
+            const v = raw[realmId];
+            set.add(typeof v === 'object' ? v.realm || v.bot : v);
+        }
+        return [...set].filter(Boolean);
+    },
+    cityStatus(view, provinceName, owner, row) {
+        if (!view || !provinceName) return {};
+        const mySeat = view.you && view.you.seat;
+        const myId = mySeat != null && view.mats && view.mats[mySeat] ? view.mats[mySeat].id : null;
+        const pLow = String(provinceName).toLowerCase();
+        let tw = null;
+        let twOverlord = null;
+        for (const m of Object.values(view.mats || {})) {
+            if (!m) continue;
+            const hit = (m.towns || []).find(t => t && t.name && String(t.name).toLowerCase() === pLow);
+            if (hit) { tw = hit; break; }
+            const vhit = (m.vassals || []).find(t => t && t.name && String(t.name).toLowerCase() === pLow);
+            if (vhit) { tw = vhit; twOverlord = m.id; break; }
+        }
+        const nprU = owner && view.nprUnrest && view.nprUnrest[owner];
+        const hasNprUnrest = Array.isArray(nprU) && nprU.some(t => String(t).toLowerCase() === pLow);
+        const overlord = twOverlord || (owner ? this.overlordOf(view, owner) : null);
+        const allies = owner ? this.alliesOf(view, owner) : [];
+        const war = !!(owner && myId && owner !== myId && (
+            ((view.diplo && view.diplo.wars) || []).some(w => w && !w.ended && ((w.attacker === myId && w.defender === owner) || (w.defender === myId && w.attacker === owner)))
+            || ((view.npr && view.npr.enemies) || []).some(e => e && e.id === owner)
+        ));
+        return {
+            war,
+            occupiedBy: (row && row.occupiedBy) || (tw && tw.occupiedBy) || null,
+            unrest: !!((row && row.unrest) || (tw && tw.unrest) || hasNprUnrest),
+            rebel: !!((row && row.rebel) || (tw && tw.rebel)),
+            overlord,
+            allies,
+            ally: allies.includes(myId) ? myId : (allies[0] || null),
+            allyMine: !!(myId && allies.includes(myId)),
+        };
+    },
     shield(id, cls = '') {
-        const color = id === 'austria' ? '#a35d56' : this.color(id);
-        // Compact, deliberately simplified heraldic devices rather than emoji.
-        const lily = '<path d="M20 9c-5 5-4 9-1 12-6-7-12-2-6 3l5 1-2 5h8l-2-5 5-1c6-5 0-10-6-3 3-3 4-7-1-12Z"/>';
-        let device = lily;
-        if (id === 'england') device = '<path d="m11 10 5 2 9-1 3 2-2 3H14l-3-3Zm0 8 5 2 9-1 3 2-2 3H14l-3-3Zm0 8 5 2 9-1 3 2-2 3H14l-3-3Z"/>';
-        else if (id === 'austria') device = '<path fill="#f8f0db" d="M5 16h30v9H5z"/>';
-        else if (id === 'ottomans') device = `<path d="M25 11a10 10 0 1 0 0 18 9 9 0 1 1 0-18Z"/><path d="m28 14 1.4 4.1H34l-3.6 2.7 1.3 4.2-3.7-2.6-3.6 2.6 1.3-4.2-3.6-2.7h4.4Z"/>`;
-        else if (['castile', 'aragon'].includes(id)) device = '<path d="M11 30V13h4v4h3V10h4v7h3v-4h4v17H11Z"/><path fill="#725335" d="M18 30v-7h4v7Z"/>';
-        else if (id !== 'france') device = '<path d="m20 9 3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1 3-7Z"/>';
-        return `<svg class="realm-shield ${cls}" viewBox="0 0 40 46" aria-hidden="true"><path d="M3 3h34v21c0 10-9 15-17 19C12 39 3 34 3 24V3Z" fill="${color}" stroke="#d5bd84" stroke-width="1.2"/><path d="M6 6h28v18c0 8-7 12-14 16C13 36 6 32 6 24V6Z" fill="none" stroke="#ffffff" stroke-opacity=".16"/><g fill="#e9d4a2">${device}</g></svg>`;
+        if (!this._shieldCache) this._shieldCache = new Map();
+        const key = String(id || '');
+        let inner = this._shieldCache.get(key);
+        if (!inner) {
+            inner = this._buildShieldInner(key);
+            this._shieldCache.set(key, inner);
+        }
+        return `<svg class="realm-shield ${cls}" viewBox="0 0 40 46" aria-hidden="true">${inner}</svg>`;
+    },
+    _buildShieldInner(id) {
+        const S = 'M3 3h34v21c0 10-9 15-17 19C12 39 3 34 3 24V3Z';
+        const frame = `<path d="${S}" fill="none" stroke="#d5bd84" stroke-width="1.35"/><path d="M5.5 5.5h29v18.2c0 8.4-7.2 12.6-14.5 16.2C12.7 36.3 5.5 32.1 5.5 23.7V5.5Z" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width=".9"/>`;
+        // Pre-clipped field divisions matching S without clipPath ID collisions.
+        const div = {
+            plain: () => '',
+            pale: c => `<path d="M20 3h17v21c0 10-9 15-17 19V3Z" fill="${c}"/>`,
+            fess: c => `<path d="M3 20h34v4c0 10-9 15-17 19C12 39 3 34 3 24v-4Z" fill="${c}"/>`,
+            band: c => `<path d="M3 15h34v10c-.1.4-.2.8-.3 1H3.3c-.1-.2-.2-.6-.3-1V15Z" fill="${c}"/>`,
+            chief: c => `<path d="M3 3h34v11H3V3Z" fill="${c}"/>`,
+            quarter: c => `<path d="M20 3h17v17H20V3ZM3 20h17v23C12 39 3 34 3 24v-4Z" fill="${c}"/>`,
+            bend: c => `<path d="M3 3h11l22.5 23.2C34 32 29.8 36 25.5 39L3 15V3Z" fill="${c}"/>`,
+            chevron: c => `<path d="M3 26 20 13l17 13c-.8 3.2-2.2 5.9-4 8L20 23.5 7 34c-1.8-2.1-3.2-4.8-4-8Z" fill="${c}"/>`,
+            cross: c => `<path d="M16 3h8v14h13v8H24v16.1l-4 1.9-4-1.9V25H3v-8h13V3Z" fill="${c}"/>`,
+            saltire: c => `<path d="M3 3h7l10 12 10-12h7v5.5L25.5 21 36 30.8c-1.5 2.5-3.4 4.6-5.5 6.3L20 26.8 9.5 37.1c-2.1-1.7-4-3.8-5.5-6.3L14.5 21 3 8.5V3Z" fill="${c}"/>`,
+            paly: c => `<path d="M9.8 3h6.8v37.8c-2.6-1.4-4.9-3-6.8-5V3Zm13.6 0h6.8v32.8c-1.9 2-4.2 3.6-6.8 5V3Z" fill="${c}"/>`,
+            barry: c => `<path d="M3 9h34v5H3V9Zm0 10h34v5H3v-5Zm2 10h30c-1.4 2-3.1 3.7-5 5H10c-1.9-1.3-3.6-3-5-5Z" fill="${c}"/>`,
+            pile: c => `<path d="M5 3h30L20 39 5 3Z" fill="${c}"/>`,
+            nordic: c => `<path d="M12.5 3h6.5v14h18v7H19v18.4c-2.3-1-4.5-2.2-6.5-3.7V24H3v-7h9.5V3Z" fill="${c}"/>`,
+        };
+        const ch = {
+            none: '',
+            lily: '<path d="M20 9c-4.5 4.6-3.6 8.4-.9 11.4-5.6-6.4-11.2-1.8-5.6 2.8l4.6.9L16.3 29h7.4l-1.8-4.9 4.6-.9c5.6-4.6 0-9.2-5.6-2.8 2.7-3 3.6-6.8-.9-11.4Z"/>',
+            lions3: '<path d="m11 10 5 1.8 9-.9 3 1.9-2 2.9H14l-3-2.9Zm0 7.8 5 1.8 9-.9 3 1.9-2 2.9H14l-3-2.9Zm0 7.8 5 1.8 9-.9 3 1.9-2 2.9H14l-3-2.9Z"/>',
+            lion: '<path d="M16 10c2.5-1.5 5.8-.5 6.5 2 2-.2 3.8 1.2 3.6 3.2-.2 1.8-1.6 3-3.1 3.4l2.2 4.6 3.3 1.3-1.4 2.4-4.2-1.5-2.4-4-2 4.4 2.6 3.5-2.6 1.4-3.3-4.3-2.7 3.8-2.4-1.6 3.2-4.8-1.4-3.6-2.8 1.5-.9-2.2 3.5-2.2c-.3-2.8 1.1-5.8 3.3-6.9Z"/>',
+            eagle: '<path d="M20 8l2 2.5-1.5 1.5 1.5 1.8c3.6-2.2 7.5-3 10-1.8-1.2 2.2-3 4.2-5.4 5.5 1.8.8 3.2 2 3.8 3.5-2.8.4-5.2-.2-7.2-1.4l-.8 4.4 3.6 4.2-2.2 1.5-3.8-3.2-3.8 3.2-2.2-1.5 3.6-4.2-.8-4.4c-2 1.2-4.4 1.8-7.2 1.4.6-1.5 2-2.7 3.8-3.5-2.4-1.3-4.2-3.3-5.4-5.5 2.5-1.2 6.4-.4 10 1.8l1.5-1.8L18 10.5 20 8Z"/>',
+            tower: '<path d="M11 30V13h4v3.5h3V10h4v6.5h3V13h4v17h-7v-7h-4v7h-7Z"/>',
+            crescent: '<path d="M24.5 11.5a9.6 9.6 0 1 0 0 17.5 8.5 8.5 0 1 1 0-17.5Z"/><path d="m27.6 14.5 1.2 3.5h3.7l-3 2.2 1.1 3.5-3-2.2-3 2.2 1.1-3.5-3-2.2h3.7Z"/>',
+            crown: '<path d="M9 28 7.5 15l6.8 5L20 11l5.7 9 6.8-5L31 28H9Zm1.5 2.5h19v2.6h-19v-2.6Z"/>',
+            crowns3: '<path d="M10 19l-1-6 3 2.4L14.5 11l2.5 4.4L20 13l-1 6h-9Zm11 0-1-6 3 2.4L25.5 11l2.5 4.4L31 13l-1 6h-9Zm-5.5 12-1-6 3 2.4L20 23l2.5 4.4L25.5 25l-1 6h-9Z"/>',
+            crossP: '<path d="M15 9h10l-2.8 8.5L30.5 15v10l-8.3-2.5L25 31H15l2.8-8.5L9.5 25V15l8.3 2.5L15 9Z"/>',
+            keys: '<path d="M14 11a4.5 4.5 0 1 0 3.2 7.6L26 27.5l2.2-2.2-1.8-1.8 1.8-1.8-2.2-2.2-1.8 1.8-5-5A4.5 4.5 0 0 0 14 11Zm12 0a4.5 4.5 0 0 1 2.2 8.4l-9.4 9.4-2.2-2.2 9.4-9.4A4.5 4.5 0 0 1 26 11Z"/>',
+            anchor: '<path d="M20 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm-1.5 6v12.8c-3-.6-5.2-2.6-6-5.3l-2.8.8C10.9 28 15 31 20 31s9.1-3 10.3-7.7l-2.8-.8c-.8 2.7-3 4.7-6 5.3V15h4.5v-2.5h-12V15h4.5Z"/>',
+            swords: '<path d="m11 10 16 16 2.5-1.5 1 2.2-3 1.8 1.8 2.8-2.2 1.2-1.8-2.8-2.6 1.6-1-2.2 2.2-1.3-15.2-15.2L11 10Zm18 0-16 16-2.5-1.5-1 2.2 3 1.8-1.8 2.8 2.2 1.2 1.8-2.8 2.6 1.6 1-2.2-2.2-1.3 15.2-15.2L29 10Z"/>',
+            wheel: '<path d="M20 9.5A10.5 10.5 0 1 0 30.5 20 10.5 10.5 0 0 0 20 9.5Zm0 3.2a7.3 7.3 0 0 1 6.7 4.4l-5.2 1.6V13a6.5 6.5 0 0 0-3 0v5.7l-5.2-1.6a7.3 7.3 0 0 1 6.7-4.4Zm-6.7 10.2 5.2-1.6V27a7.3 7.3 0 0 1-5.2-4.1Zm8.2 4.1v-5.7l5.2 1.6a7.3 7.3 0 0 1-5.2 4.1Z"/>',
+            rose: '<circle cx="20" cy="13" r="4"/><circle cx="26.5" cy="18" r="4"/><circle cx="24" cy="25.8" r="4"/><circle cx="16" cy="25.8" r="4"/><circle cx="13.5" cy="18" r="4"/><circle cx="20" cy="20" r="3" fill="#2a241b"/>',
+            balls5: '<circle cx="20" cy="11.5" r="2.8"/><circle cx="13.5" cy="19.5" r="2.8"/><circle cx="20" cy="19.5" r="2.8"/><circle cx="26.5" cy="19.5" r="2.8"/><circle cx="20" cy="27.5" r="2.8"/>',
+            sun: '<circle cx="20" cy="20" r="5.5"/><path d="M20 8v5m0 14v5M8 20h5m14 0h5m-3.5-8.5-3.5 3.5m-10 10-3.5 3.5m0-17 3.5 3.5m10 10 3.5 3.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+            stag: '<path d="M20 12v17m-6-13 6 4 6-4m-8-4 2 4-4 1m16-5-2 4 4 1m-9 10-3 3m9 0-3-3" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+            axe: '<path d="M18.5 9h3v22h-3V9Zm3 2c4.8.2 7.5 3 7.5 6.8s-2.7 6.5-7.5 6.8V11Zm-3 3c-2.5.4-4 1.7-4 3.8s1.5 3.4 4 3.8V14Z"/>',
+            bell: '<path d="M20 9a1.8 1.8 0 0 1 1.8 1.8v.6c4 .9 6.2 4.3 6.2 8.8v4.3l2.2 2.2v1.3H9.8v-1.3l2.2-2.2v-4.3c0-4.5 2.2-7.9 6.2-8.8v-.6A1.8 1.8 0 0 1 20 9Zm-2.5 20.5h5a2.5 2.5 0 0 1-5 0Z"/>',
+            star8: '<path d="M20 8l2.5 7.5L30 13l-4.5 6.5L32 24l-7.8.5L26 32l-6-4.8L14 32l1.8-7.5L8 24l6.5-4.5L10 13l7.5 2.5L20 8Z"/>',
+            diamond3: '<path d="M14 11l4 5-4 5-4-5 4-5Zm12 0 4 5-4 5-4-5 4-5Zm-6 10 4 5-4 5-4-5 4-5Z"/>',
+            boar: '<path d="M10 21c1-5 5-8 10-8s9 3 10 8l-2 3-4-1-2 5h-4l-2-5-4 1-2-3Zm5-2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/>',
+            swiss: '<path d="M16.5 10.5h7v6h6v7h-6v6h-7v-6h-6v-7h6v-6Z"/>',
+        };
+        const make = (bg, dv, dvCol, cg, cgCol) =>
+            `<path d="${S}" fill="${bg}"/>${dv && dv !== 'plain' && div[dv] ? div[dv](dvCol) : ''}${cg && ch[cg] ? `<g fill="${cgCol}" color="${cgCol}">${ch[cg]}</g>` : ''}${frame}`;
+        const gold = '#f0d484', silver = '#f5f0e2', red = '#9c2c27', blue = '#244e82', green = '#245e3b', black = '#282b30', purple = '#5d2f66', teal = '#1e5c63', brown = '#7a4522', orange = '#b05d22';
+        const known = {
+            france: make(blue, 'plain', '', 'lily', gold),
+            england: make(red, 'plain', '', 'lions3', gold),
+            'great-britain': make(blue, 'saltire', red, 'crossP', silver),
+            austria: make('#a33a35', 'band', silver, 'none', ''),
+            ottomans: make('#a62a24', 'plain', '', 'crescent', gold),
+            castile: make('#8f2629', 'plain', '', 'tower', gold),
+            aragon: make(gold, 'paly', red, 'none', ''),
+            spain: make(red, 'quarter', gold, 'tower', silver),
+            portugal: make(silver, 'plain', '', 'balls5', blue),
+            poland: make('#a82e34', 'plain', '', 'eagle', silver),
+            lithuania: make('#7d2332', 'plain', '', 'swords', silver),
+            muscovy: make('#3c6342', 'plain', '', 'swords', gold),
+            russia: make(gold, 'plain', '', 'eagle', black),
+            denmark: make('#9e2525', 'nordic', silver, 'none', ''),
+            sweden: make('#22528c', 'nordic', gold, 'crowns3', gold),
+            norway: make('#9c2929', 'nordic', blue, 'axe', gold),
+            venice: make('#2d6b7d', 'plain', '', 'lion', gold),
+            bohemia: make('#9c3232', 'plain', '', 'lion', silver),
+            hungary: make(red, 'barry', silver, 'crossP', gold),
+            burgundy: make('#6e1f2f', 'saltire', gold, 'none', ''),
+            mamluks: make('#a8872c', 'plain', '', 'crescent', silver),
+            'papal-states': make(gold, 'pale', silver, 'keys', red),
+            'the-papal-state': make(gold, 'pale', silver, 'keys', red),
+            papal: make(gold, 'pale', silver, 'keys', red),
+            scotland: make('#214f8a', 'saltire', silver, 'none', ''),
+            brandenburg: make(silver, 'plain', '', 'eagle', red),
+            prussia: make(silver, 'plain', '', 'eagle', black),
+            netherlands: make('#b55c1d', 'plain', '', 'lion', gold),
+            holland: make(gold, 'plain', '', 'lion', red),
+            genoa: make(silver, 'cross', red, 'none', ''),
+            milan: make(silver, 'quarter', gold, 'eagle', black),
+            naples: make(blue, 'pale', gold, 'lily', gold),
+            florence: make(silver, 'plain', '', 'lily', red),
+            tuscany: make(gold, 'plain', '', 'balls5', red),
+            savoy: make(red, 'cross', silver, 'none', ''),
+            bavaria: make(silver, 'quarter', '#3070b0', 'diamond3', '#3070b0'),
+            saxony: make(black, 'barry', gold, 'none', ''),
+            switzerland: make(red, 'plain', '', 'swiss', silver),
+            'teutonic-order': make(silver, 'cross', black, 'none', ''),
+            'livonian-order': make(silver, 'plain', '', 'crossP', black),
+            novgorod: make('#2f6e49', 'chief', silver, 'bell', gold),
+            byzantium: make(purple, 'cross', gold, 'none', ''),
+            granada: make('#9c2d38', 'chief', green, 'crescent', gold),
+            morocco: make('#8f2424', 'plain', '', 'star8', green),
+            tunis: make(red, 'plain', '', 'crescent', silver),
+            timurids: make('#611e24', 'plain', '', 'balls5', gold),
+            persia: make(green, 'plain', '', 'lion', gold),
+            serbia: make(red, 'cross', silver, 'eagle', silver),
+            wallachia: make(blue, 'fess', gold, 'eagle', black),
+            moldavia: make(red, 'pale', blue, 'boar', gold),
+            crimea: make('#2c6b66', 'plain', '', 'axe', gold),
+            brittany: make(silver, 'plain', '', 'diamond3', black),
+            provence: make(blue, 'barry', red, 'lily', gold),
+            navarra: make(red, 'plain', '', 'wheel', gold),
+            georgia: make(silver, 'cross', red, 'crossP', red),
+            knights: make(red, 'plain', '', 'crossP', silver),
+            'the-knights': make(red, 'plain', '', 'crossP', silver),
+            albania: make('#8f1d22', 'plain', '', 'eagle', black),
+            bosnia: make(blue, 'bend', silver, 'lily', gold),
+            ming: make('#9c3b1e', 'plain', '', 'sun', gold),
+            ethiopia: make(green, 'fess', red, 'lion', gold),
+            'golden-horde': make(brown, 'plain', '', 'crescent', gold),
+            'great-horde': make(brown, 'plain', '', 'crescent', gold),
+            'aq-qoyunlu': make('#29587a', 'plain', '', 'boar', silver),
+            'qara-qoyunlu': make(black, 'plain', '', 'boar', gold),
+        };
+        if (Object.hasOwn(known, id)) return known[id];
+        // Deterministic rule-of-tincture medieval coat of arms for every remaining NPR.
+        const h1 = this._hash(id);
+        const h2 = this._hash(id + ':heraldry');
+        const enamels = ['#962b26', '#244d7d', '#245c3a', '#292d33', '#5c2f66', '#1e5b63', '#7d4420', '#70263e', '#2d3b75', '#8f541d', '#345c4c', '#6e3226'];
+        const metals = ['#f0d684', '#f4efe1'];
+        const divKeys = ['plain', 'pale', 'fess', 'band', 'chief', 'quarter', 'bend', 'chevron', 'cross', 'saltire', 'paly', 'barry', 'pile'];
+        const cgKeys = ['eagle', 'lion', 'tower', 'crown', 'crossP', 'lily', 'crescent', 'keys', 'anchor', 'swords', 'wheel', 'rose', 'balls5', 'sun', 'stag', 'axe', 'bell', 'star8', 'diamond3', 'boar'];
+        const invert = (h1 & 1) === 1;
+        const e1 = enamels[(h1 >>> 1) % enamels.length];
+        const e2 = enamels[((h1 >>> 1) + 1 + ((h1 >>> 5) % (enamels.length - 1))) % enamels.length];
+        const m1 = metals[(h1 >>> 9) % metals.length];
+        const m2 = metals[1 - ((h1 >>> 9) % metals.length)];
+        const dv = divKeys[(h1 >>> 10) % divKeys.length];
+        const cg = (dv === 'paly' || dv === 'barry' || dv === 'quarter') && (h2 & 3) === 0 ? 'none' : cgKeys[(h2 >>> 2) % cgKeys.length];
+        const bg = invert ? m1 : e1;
+        const dvCol = dv === 'plain' ? '' : (invert ? e1 : ((h2 >>> 7) & 1 ? m1 : e2));
+        const cgCol = invert ? e2 : (dvCol === m1 ? m2 : m1);
+        return make(bg, dv, dvCol, cg, cgCol);
     },
 };
 if (typeof module !== 'undefined') module.exports = EUPresentation;

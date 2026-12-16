@@ -1105,7 +1105,68 @@ const EUWorld3D = {
             const tier = p.capital ? ' capital-label' : p.size ? ' major-label' : ' minor-label';
             const label = this._label(EUPresentation.city(p.name), p.x, p.z, 'city-label' + tier,
                 { province: p.name, area: p.area, capital: !!p.capital, major: !!p.size, y: 57 });
-            if (label.el) label.el.style.setProperty('--city-owner', this.colorForRealm(p.owner));
+            if (label.el) {
+                label.el.style.setProperty('--city-owner', this.colorForRealm(p.owner));
+                this._syncCityLabel(label, p.owner, null);
+            }
+        }
+    },
+
+    _syncCityLabel(label, owner, status) {
+        const el = label && label.el;
+        if (!el || typeof el.querySelector !== 'function') return;
+        const P = EUPresentation;
+        const name = P.city(label.province);
+        const badges = status ? [
+            status.war ? 'W' : '',
+            status.occupiedBy ? 'O:' + status.occupiedBy : '',
+            status.rebel ? 'R' : status.unrest ? 'U' : '',
+            status.overlord ? 'V:' + status.overlord : '',
+            status.ally ? 'A:' + status.ally + (status.allyMine ? '*' : '') : '',
+        ].filter(Boolean).join('|') : '';
+        const key = `${name}#${owner || ''}#${badges}`;
+        if (label._cityKey === key) return;
+        label._cityKey = key;
+        const parts = [];
+        if (status) {
+            if (status.war) parts.push(`<i class="cb cb-war" title="${P.esc(this._t('info.atWar', 'Война'))}">⚔</i>`);
+            if (status.occupiedBy) parts.push(`<i class="cb cb-occ" style="--bc:${P.esc(this.colorForRealm(status.occupiedBy))}" title="${P.esc(this._t('info.occupied', 'Оккупация'))}: ${P.esc(P.realm(status.occupiedBy))}">⚑</i>`);
+            if (status.rebel) parts.push(`<i class="cb cb-unrest" title="${P.esc(this._t('info.rebel', 'Мятежники'))}">!</i>`);
+            else if (status.unrest) parts.push(`<i class="cb cb-unrest" title="${P.esc(this._t('info.unrest', 'Беспорядки'))}">!</i>`);
+            if (status.overlord) parts.push(`<i class="cb cb-vassal" style="--bc:${P.esc(this.colorForRealm(status.overlord))}" title="${P.esc(this._t('info.overlord', 'Сюзерен'))}: ${P.esc(P.realm(status.overlord))}">♛</i>`);
+            if (status.ally) parts.push(`<i class="cb cb-ally${status.allyMine ? ' mine' : ''}" style="--bc:${P.esc(this.colorForRealm(status.ally))}" title="${P.esc(this._t('info.allies', 'Союзник'))}: ${P.esc(P.realm(status.ally))}">★</i>`);
+        }
+        const coat = owner && typeof P.shield === 'function' ? `<span class="city-coat">${P.shield(owner, 'city-shield')}</span>` : '';
+        el.innerHTML = `${coat}<span class="city-name">${P.esc(name)}</span>${parts.length ? `<span class="city-badges">${parts.join('')}</span>` : ''}`;
+        const hasCoat = !!coat;
+        if (label._hasCoat !== hasCoat && el.classList && typeof el.classList.toggle === 'function') {
+            el.classList.toggle('has-coat', hasCoat);
+            label._hasCoat = hasCoat;
+        }
+    },
+
+    _syncAreaLabel(label, items) {
+        const el = label && label.el;
+        if (!el || typeof el.querySelector !== 'function') return;
+        const P = EUPresentation;
+        const name = typeof P.area === 'function' ? P.area(label.area) : label.area;
+        const list = Array.isArray(items) ? items : [];
+        const key = `${name}#${list.map(i => `${i.realm}:${i.value}:${i.mine ? 1 : 0}`).join(',')}`;
+        if (label._areaKey === key) return;
+        label._areaKey = key;
+        if (!list.length) {
+            el.textContent = name;
+            if (label._hasInf && el.classList && typeof el.classList.toggle === 'function') {
+                el.classList.toggle('has-inf', false);
+                label._hasInf = false;
+            }
+            return;
+        }
+        const strip = list.map(i => `<span class="inf-pip${i.mine ? ' mine' : ''}" style="--faction:${P.esc(this.colorForRealm(i.realm))}" title="${P.esc(P.realm(i.realm))}: ${i.value}"><i></i>${i.value}</span>`).join('');
+        el.innerHTML = `<span class="area-name">${P.esc(name)}</span><span class="area-inf-strip">${strip}</span>`;
+        if (!label._hasInf && el.classList && typeof el.classList.toggle === 'function') {
+            el.classList.toggle('has-inf', true);
+            label._hasInf = true;
         }
     },
 
@@ -1118,9 +1179,20 @@ const EUWorld3D = {
             } else if (label.seaLabel && label.seaName) {
                 label.el.textContent = this._seaLabel(label.seaName);
             } else if (label.areaLabel && label.area) {
-                label.el.textContent = typeof EUPresentation.area === 'function' ? EUPresentation.area(label.area) : label.area;
+                label._areaKey = '';
+                const areaText = typeof EUPresentation.area === 'function' ? EUPresentation.area(label.area) : label.area;
+                if (typeof label.el.querySelector === 'function') this._syncAreaLabel(label, this._areaInfluence && this._areaInfluence.get(String(label.area).toUpperCase()));
+                else label.el.textContent = areaText;
             } else if (label.province) {
-                label.el.textContent = EUPresentation.city(label.province);
+                label._cityKey = '';
+                if (typeof label.el.querySelector === 'function') {
+                    const row = this._ownerRows && this._ownerRows.get(label.province);
+                    const mp = this._map && this._map.provinceByName && this._map.provinceByName[label.province];
+                    const owner = row ? EUPresentation.owner(row) : (mp && mp.owner);
+                    this._syncCityLabel(label, owner, this._cityStatus && this._cityStatus.get(label.province));
+                } else {
+                    label.el.textContent = EUPresentation.city(label.province);
+                }
             } else if (label.tradeLabel) {
                 const nameEl = label.el.querySelector && label.el.querySelector('.node-name');
                 const txt = (typeof EUPresentation.tradeNode === 'function'
@@ -1679,12 +1751,90 @@ const EUWorld3D = {
         for (const area of Object.keys(this._areaTiles)) this._refreshArea(area);
         this._refreshHre();
         this._refreshTradeTokens();
+        const mySeat = view.you && view.you.seat;
+        const myMat = mySeat != null && view.mats ? view.mats[mySeat] : null;
+        const myId = myMat && myMat.id || null;
+        const infByArea = new Map();
+        const townState = new Map();
+        const vassalOf = new Map();
+        const myAllies = new Set((myMat && myMat.alliances) || (view.diplo && view.diplo.alliances) || []);
+        for (const mat of Object.values(view.mats || {})) {
+            if (!mat || !mat.id) continue;
+            const byArea = new Map();
+            for (const inf of mat.influence || []) {
+                if (!inf || !inf.area || !(Number(inf.value) > 0)) continue;
+                const up = String(inf.area).toUpperCase();
+                byArea.set(up, (byArea.get(up) || 0) + Number(inf.value));
+            }
+            for (const [up, value] of byArea) {
+                let arr = infByArea.get(up);
+                if (!arr) { arr = []; infByArea.set(up, arr); }
+                arr.push({ realm: mat.id, value, mine: mat.id === myId });
+            }
+            for (const tw of mat.towns || []) {
+                if (tw && tw.name) townState.set(tw.name, tw);
+            }
+            for (const v of mat.vassals || []) {
+                if (v && v.realm) vassalOf.set(v.realm, mat.id);
+                if (v && v.name) townState.set(v.name, { ...v, overlord: mat.id });
+            }
+        }
+        for (const arr of infByArea.values()) arr.sort((a, b) => (b.mine - a.mine) || (b.value - a.value) || a.realm.localeCompare(b.realm));
+        for (const [npr, ov] of Object.entries(view.nprOverlords || {})) if (ov) vassalOf.set(npr, ov);
+        const enemyRealms = new Set();
+        for (const w of (view.diplo && view.diplo.wars) || []) {
+            if (w && !w.ended && myId && (w.attacker === myId || w.defender === myId)) enemyRealms.add(w.attacker === myId ? w.defender : w.attacker);
+        }
+        for (const e of (view.npr && view.npr.enemies) || []) if (e && e.id) enemyRealms.add(e.id);
+        const nprAllies = new Map();
+        for (const mat of Object.values(view.mats || {})) {
+            if (!mat || !mat.id) continue;
+            for (const a of mat.alliances || []) {
+                const aid = a && typeof a === 'object' ? a.realm : a;
+                if (aid && aid !== mat.id) {
+                    if (!nprAllies.has(aid) || mat.id === myId) nprAllies.set(aid, mat.id);
+                    if (!nprAllies.has(mat.id) || aid === myId) nprAllies.set(mat.id, aid);
+                }
+            }
+        }
+        if (Array.isArray(view.nprAllies)) {
+            for (const entry of view.nprAllies) {
+                if (entry && entry.realm && entry.bot && (!nprAllies.has(entry.realm) || entry.bot === myId)) {
+                    nprAllies.set(entry.realm, entry.bot);
+                }
+            }
+        }
+        const nprUnrest = view.nprUnrest || {};
+        const nprUnrestSet = new Set();
+        for (const [rid, list] of Object.entries(nprUnrest)) {
+            if (Array.isArray(list)) for (const town of list) nprUnrestSet.add(rid + '|' + String(town).toLowerCase());
+        }
+        const cityStatus = new Map();
+        this._areaInfluence = infByArea;
+        this._cityStatus = cityStatus;
         for (const label of this._labels) {
             if (!label.el) continue;
             label.el.classList.toggle('off-limits', this._offLimits.has(label.area));
-            if (label.province) {
-                const owner = this._ownerRows.has(label.province) ? EUPresentation.owner(this._ownerRows.get(label.province)) : this._map.provinceByName[label.province].owner;
+            if (label.areaLabel && label.area) {
+                this._syncAreaLabel(label, infByArea.get(String(label.area).toUpperCase()));
+            } else if (label.province) {
+                const row = this._ownerRows.get(label.province);
+                const owner = row ? EUPresentation.owner(row) : this._map.provinceByName[label.province].owner;
+                const tw = townState.get(label.province);
+                const ally = owner ? (myAllies.has(owner) ? myId : (nprAllies.get(owner) || null)) : null;
+                const overlord = (tw && tw.overlord) || (owner ? (vassalOf.has(owner) ? vassalOf.get(owner) : (typeof EUPresentation.overlordOf === 'function' ? EUPresentation.overlordOf(view, owner) : null)) : null);
+                const st = {
+                    war: !!(owner && enemyRealms.has(owner)),
+                    occupiedBy: (row && row.occupiedBy) || (tw && tw.occupiedBy) || null,
+                    unrest: !!((row && row.unrest) || (tw && tw.unrest) || (owner && nprUnrestSet.has(owner + '|' + label.province.toLowerCase()))),
+                    rebel: !!((row && row.rebel) || (tw && tw.rebel)),
+                    overlord,
+                    ally,
+                    allyMine: !!(ally && ally === myId),
+                };
+                if (st.war || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally) cityStatus.set(label.province, st);
                 label.el.style.setProperty('--city-owner', this.colorForRealm(owner));
+                this._syncCityLabel(label, owner, cityStatus.get(label.province) || null);
             }
         }
         const tokens = [];

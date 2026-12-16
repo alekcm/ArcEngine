@@ -46,6 +46,19 @@ const EUContentUI = {
         const text = P && P.translateRulesText ? P.translateRulesText(v) : String(v || '');
         return P && P.rich ? P.rich(text) : this.escape(text);
     },
+    _eventRules(eventId, v, optKey) {
+        const P = this._P();
+        const text = eventId && P && P.resolveEventText ? P.resolveEventText(eventId, v, optKey)
+            : (P && P.translateRulesText ? P.translateRulesText(v) : String(v || ''));
+        return P && P.rich ? P.rich(text) : this.escape(text);
+    },
+    _eventPlain(eventId, v, optKey) {
+        const P = this._P();
+        if (!v) return '';
+        const text = eventId && P && P.resolveEventText ? P.resolveEventText(eventId, v, optKey)
+            : (P && P.translateRulesText ? P.translateRulesText(v) : String(v || ''));
+        return this._plain(text);
+    },
     _cost(v) {
         const P = this._P();
         return P && P.costHtml ? P.costHtml(v) : this.escape(v);
@@ -66,21 +79,23 @@ const EUContentUI = {
         }
         return s;
     },
-    form(decision, command, id, disabled = false) {
+    form(decision, command, id, disabled = false, eventId = null, optKey = null) {
         const esc = value => this.escape(value), variants = decision && decision.variants || [];
+        const fmt = s => this._eventRules(eventId, s, optKey);
+        const fmtPlain = s => this._eventPlain(eventId, s, optKey);
         return `<form class="content-choice" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}>
-            ${decision.text ? `<p class="content-instruction">${this._rules(decision.text)}</p>` : ''}
+            ${decision.text ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
             ${variants.map((v, index) => `<fieldset data-content-variant="${esc(v.id)}" ${index ? 'hidden' : ''}>
-                <legend>${this._rules(v.label || 'Без дополнительного действия')}</legend>
-                ${(v.choices || []).map(c => `<div class="content-targets" ${c.when ? `data-content-when="${esc(c.when.key)}" data-content-when-value="${esc(c.when.value)}"` : ''}><span>${this._rules(c.label)}</span>${Array.from({ length: c.count }, (_, n) =>
+                <legend>${fmt(v.label || 'Без дополнительного действия')}</legend>
+                ${(v.choices || []).map(c => `<div class="content-targets" ${c.when ? `data-content-when="${esc(c.when.key)}" data-content-when-value="${esc(c.when.value)}"` : ''}><span>${fmt(c.label)}</span>${Array.from({ length: c.count }, (_, n) =>
                     `<label>${c.count > 1 ? `Цель ${n + 1}` : 'Цель'}<select data-content-target="${esc(c.key)}" ${index ? 'disabled' : ''} ${!c.optional || n < (c.minimum || 0) ? 'required' : ''}>
                     ${c.optional || c.options.length > 1 ? `<option value="">${c.optional ? 'Не выбирать' : 'Выберите…'}</option>` : ''}
-                    ${c.options.map(o => `<option value="${esc(o)}">${esc((c.labels && c.labels[o] ? this._plain(this._entity(c.labels[o]) !== c.labels[o] ? this._entity(c.labels[o]) : c.labels[o]) : this._entity(o)))}</option>`).join('')}</select></label>`).join('')}
+                    ${c.options.map(o => `<option value="${esc(o)}">${esc((c.labels && c.labels[o] ? fmtPlain(this._entity(c.labels[o]) !== c.labels[o] ? this._entity(c.labels[o]) : c.labels[o]) : this._entity(o)))}</option>`).join('')}</select></label>`).join('')}
                     ${!c.count ? '<small>Нет применимых целей.</small>' : ''}</div>`).join('')}
                 ${v.action ? `<div class="content-action" data-action-command="${esc(v.action.command)}"><div data-action-group>${v.action.fields.map(f => this.actionField(f)).join('')}</div></div>` : ''}
             </fieldset>`).join('')}
             <label>Вариант<select data-content-reward ${variants.length ? '' : 'disabled'}>${variants.map(v =>
-                `<option value="${esc(v.id)}">${esc(this._plain(v.label) || 'Без дополнительного действия')}</option>`).join('')}</select></label>
+                `<option value="${esc(v.id)}">${esc(fmtPlain(v.label) || 'Без дополнительного действия')}</option>`).join('')}</select></label>
             <button type="submit" class="primary" ${disabled || !variants.length ? 'disabled' : ''}>Подтвердить выбор</button>
             <small class="content-error" role="status" aria-live="polite"></small>
         </form>`;
@@ -133,13 +148,41 @@ const EUContentUI = {
     event(view) {
         const pending = view && view.eventResolution;
         if (!pending) return '';
-        const esc = value => this.escape(value);
+        const esc = value => this.escape(value), P = this._P();
         const seat = (view.seats || []).find(s => s.seat === pending.seat);
-        return `<section class="content-event" aria-live="polite"><h3>${esc(this._title(pending.title))}</h3>
-            <p>${pending.waitingBattle ? 'Сначала завершите бой (кнопка «Бой»).' : pending.decision ? 'Ваше решение' : 'Ожидаем решение: ' + esc(seat && seat.name || pending.seat)}</p>
-            ${pending.summary ? `<p class="content-instruction">${this._rules(pending.summary)}</p>` : ''}
+        const actor = (view.seats || []).find(s => Number(s.seat) === Number(pending.actor));
+        const locTitle = this._title(pending.title);
+        const card = P && P.eventCard ? P.eventCard(pending.id) : null;
+        const myMat = view.you && view.mats ? view.mats[view.you.seat] : null;
+        const optObj = card && pending.option && Array.isArray(card.options)
+            ? card.options.find(o => (o.key || o.choice) === pending.option) : null;
+        const locOpt = optObj && P && P.eventOption ? P.eventOption(pending.id, optObj) : null;
+        const actorHtml = actor && actor.realm && Number(actor.seat) !== Number(view.you && view.you.seat)
+            ? `<p class="event-actor-line">${P && P.shield ? P.shield(actor.realm, 'mini-shield') : ''}<span>Выбрала держава: <b>${esc(this._realm(actor.realm, actor.name))}</b>${locOpt ? ` · вар. ${esc(pending.option)} (${esc(locOpt.title || '')})` : ''}</span></p>`
+            : (locOpt ? `<p class="event-actor-line"><span>Вариант ${esc(pending.option)} · ${esc(locOpt.title || '')}</span></p>` : '');
+        const variants = (pending.decision && pending.decision.variants) || [];
+        const isRulerSwap = !!(card && card.ruler && pending.decision && variants.some(v => v.id === 'yes' && String(v.label || '').includes(card.ruler.name)));
+        let rulerHtml = '';
+        if (P && P.characterCardHtml && card && card.ruler && pending.decision) {
+            const incoming = {
+                name: card.ruler.name,
+                skill: card.ruler.abilities || card.ruler.skill,
+                mortality: card.ruler.mortality,
+                dice: card.ruler.battleDice || card.ruler.dice,
+                illHealth: card.ruler.illHealth,
+            };
+            rulerHtml = isRulerSwap && myMat
+                ? `<div class="ruler-compare"><div class="ruler-compare-title">Сравнение правителей</div><div class="ruler-compare-grid">${P.characterCardHtml(myMat.ruler, { label: 'Текущий (заменяется)', emptyText: 'Междуцарствие', compact: true, cls: 'is-current' })}<span class="ruler-compare-arrow" aria-hidden="true">→</span>${P.characterCardHtml(incoming, { label: 'Новый (от события)', compare: myMat.ruler, compact: true, cls: 'is-incoming' })}</div></div>`
+                : `<div class="ruler-compare">${P.characterCardHtml(incoming, { label: 'Правитель события', compact: true })}</div>`;
+        }
+        const openCardBtn = card ? `<button type="button" class="event-inspect-btn" data-card-open-event="${esc(pending.id)}">Открыть карту</button>` : '';
+        return `<section class="content-event ${pending.decision ? 'needs-decision' : ''}" aria-live="polite"><div class="content-event-head"><div><h3>${esc(locTitle)}</h3>${pending.title && locTitle !== pending.title ? `<small class="original-title">${esc(pending.title)}</small>` : ''}</div>${openCardBtn}</div>
+            ${actorHtml}
+            <p class="event-status-line">${pending.waitingBattle ? 'Сначала завершите бой (кнопка «Бой»).' : pending.decision ? 'Ваше решение' : 'Ожидаем решение: ' + esc(seat && (seat.realm ? this._realm(seat.realm, seat.name) : seat.name) || pending.seat)}</p>
+            ${pending.summary ? `<p class="content-instruction">${this._eventRules(pending.id, pending.summary, pending.option)}</p>` : ''}
+            ${rulerHtml}
             ${pending.canWithdraw ? `<button type="button" data-withdraw-diplomacy="${esc(pending.id)}">Отозвать предложение · без затрат</button>` : ''}
-            ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id) : ''}</section>`;
+            ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id, false, pending.id, pending.option) : ''}</section>`;
     },
     /** Paid relations and Forge use only the server's eligible target lists. */
     diplomacy(view) {
@@ -156,9 +199,14 @@ const EUContentUI = {
         const form = (action, label, rows, extra = '') => `<form data-relation-action="${action}"><h4>${label} ${this._help(relHelp[action] || '')}</h4>
             <label>Держава<select data-relation-realm required ${rows.length ? '' : 'disabled'}>${rows.length ? '<option value="">Выберите…</option>' : '<option value="">Нет доступных целей</option>'}${rows.map(r => `<option value="${esc(r.id)}" ${r.combined ? 'data-combined="true"' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
             ${extra}<button type="submit" ${rows.length ? '' : 'disabled'}>${action === 'forgeAlliance' ? 'Заключить союз' : 'Предложить соглашение'}</button></form>`;
+        const cubes = d.cubes;
+        const cubesHtml = cubes && cubes.max
+            ? `<p class="cubes-reserve-row${cubes.free <= d.influencePerTurn ? ' is-low' : ''}"><strong>${this._rich('[Influence]')} Запас кубиков · ${cubes.free}/${cubes.max}</strong><small>Общий запас для влияния, власти монарха, витрины и оккупации/мятежа (занято: ${cubes.used}).</small></p>`
+            : '';
         return `<section class="content-diplomacy"><h3>Дипломатические отношения ${this._help('act.diplo')}</h3>
             <p><strong>${this._rich('[Royal Marriage]')} Браки · ${d.marriages.length}/${d.maxMarriages}</strong><small>${partners(d.marriages, d.disputed)}</small></p>
             <p><strong>${this._rich('[Alliance]')} Союзы · ${d.alliances.length}/${d.maxAlliances}</strong><small>${partners(d.alliances)}</small></p>
+            ${cubesHtml}
             <small>Все части соглашения требуют согласия другой стороны. Плата списывается только после принятия. Во время войны разрешена только денежная помощь.</small>
             ${this.influenceAction(view)}
             ${this.diplomaticTrades(view)}
@@ -188,7 +236,7 @@ const EUContentUI = {
                 <small>Обычная смена: −${costs?.change.prestige} ${this._rich('[Prestige]')}, −${costs?.change.stability} ${this._rich('[Stability]')}; затем выбор брака, перенос влияния и ${this._rich('[Unrest]')}. Контрреформация: ${this._chip('adm', costs?.change.counterReformed)}, без этих последствий.</small>
                 <label>Новая вера<select data-state-faith ${d.religion.length ? 'required' : 'disabled'}><option value="">${d.religion.length ? 'Выберите…' : 'Нет доступного перехода'}</option>${d.religion.map(f => `<option value="${esc(f)}">${esc(faith[f] || f)}</option>`).join('')}</select></label>
                 <button type="submit" ${d.religion.length ? '' : 'disabled'}>Сменить веру · действие</button></form>
-            <form data-cut-ties><h4>Разрыв связей · малое действие</h4>
+            <form data-cut-ties><h4>Разрыв связей · малое действие ${this._help('act.cutTies')}</h4>
                 <small>Вернуть свои кубики ${this._rich('[Influence]')} / претензии ${this._rich('[Claim]')} или расторгнуть союз. Браки и щитовые жетоны ${this._rich('[Core]')} здесь не снимаются. Плата за мирный союз — до ${d.cost.influence} влияния с учётом браков; за воюющего союзника — всё влияние и ${d.cost.stability} стабильности. После разрыва действует перемирие.</small>
                 ${d.influence.map(r => `<label class="ties-cubes"><span><input type="checkbox" data-cut-influence="${esc(r.area)}"> ${esc(this._area(r.area))} · ${r.count} ${this._rich('[Influence]')}</span><input type="number" data-cut-count min="1" max="${r.count}" value="1" step="1" disabled required aria-label="Вернуть кубики: ${esc(this._area(r.area))}"></label>`).join('')}
                 ${d.claims.map(a => `<label class="relation-combined"><input type="checkbox" data-cut-claim="${esc(a)}">${this._rich('[Claim]')} Претензия · ${esc(this._area(a))}</label>`).join('')}
@@ -207,7 +255,7 @@ const EUContentUI = {
             return this._realm(id, mat && mat.name);
         };
         const deckOpts = `<option value="ADM">${esc(this._deck('ADM'))}</option><option value="DIP" selected>${esc(this._deck('DIP'))}</option><option value="MIL">${esc(this._deck('MIL'))}</option>`;
-        return `<details class="diplomatic-transactions" ${parties.length ? 'open' : ''}><summary>Деньги и провинции · сделка с игроком</summary>
+        return `<details class="diplomatic-transactions" ${parties.length ? 'open' : ''}><summary>Деньги и провинции · сделка с игроком ${this._help('act.deals')}</summary>
             ${!parties.length ? '<small>Доступно в ваш ход с другой державой игрока, после завершения текущего решения.</small>' : `<form data-diplomatic-deal>
             <label>Другая держава<select data-deal-realm required><option value="">Выберите…</option>${parties.map(p => `<option value="${esc(p.id)}">${esc(this._realm(p.id, p.name))}</option>`).join('')}</select></label>
             ${parties.map(p => `<fieldset data-deal-party="${esc(p.id)}" hidden disabled><legend>${esc(this._realm(p.id, p.name))}</legend>

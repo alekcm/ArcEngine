@@ -25,14 +25,15 @@ const EUHud = {
     _handKey: '', _eventsKey: '', _tab: 'events', _drawTaken: false, _keepCost: 0,
     _dialogCard: null, _dialogKind: null, _lastFocus: null, _realmChoice: 'england',
     _eventAvailable: false, _handOpen: true, _decisionKey: '',
-    _scenarioChoice: 'S2-01', _lobbyView: null, _lobbyConnected: false, _lobbyBusy: false,
+    _scenarioChoice: 'S2-01', _scenarioFilter: 'all', _scenarioListKey: '', _scenarioLocked: false,
+    _lobbyView: null, _lobbyConnected: false, _lobbyBusy: false,
     _missionPending: null, _missionKey: '', _setupKey: '', _renderedScenario: 'S2-01',
     _mapLayer: 'political', _layerMap: null, _layerLegendKey: '',
     _lastControls: null, _targetMode: null, _targetAreas: new Set(), _navalTargets: new Set(),
     _forcesKey: '', _realmKey: '', _guideKey: '', _autoBot: false,
-    _tipDelayMs: 1000, _tipHoverTimer: 0, _tipCloseTimer: 0, _tipHoverTarget: null,
+    _tipDelayMs: 500, _tipHoverTimer: 0, _tipCloseTimer: 0, _tipHoverTarget: null,
     _tipAnchor: null, _tipPinned: false, _tipHistory: [], _tipCurrent: null,
-    _returnCard: null, _returnTimer: 0,
+    _returnCard: null, _returnTimer: 0, _botFeedItems: [],
 
     init() {
         if (this.root) return;
@@ -43,10 +44,10 @@ const EUHud = {
         hud.innerHTML = `
             <header id="eu-top">
                 <button id="eu-realm" data-view-act="center" data-i18n-title="hud.centerTitle" title="${esc(L('hud.centerTitle'))}">
-                    <span data-swatch>${P.shield('england')}</span><span><small data-i18n="hud.realmLabel">${esc(L('hud.realmLabel'))}</small><strong data-realm>Англия</strong></span>
+                    <span data-swatch>${P.shield('england')}</span><span><small data-i18n="hud.realmLabel">${esc(L('hud.realmLabel'))}</small><strong data-realm>Англия</strong><em class="top-ruler" data-realm-ruler></em></span>
                 </button>
                 <div id="eu-stats" aria-label="${esc(L('hud.stats'))}" data-i18n-aria="hud.stats">
-                    ${[['ducats','coin','stat.ducats','stat.ducatsTip','ducats'],['manpower','reserve','stat.manpower','stat.manpowerTip','manpower'],['stability','balance','stat.stability','stat.stabilityTip','stability'],['prestige','laurel','stat.prestige','stat.prestigeTip','prestige'],['army','swords','stat.army','stat.armyTip','infantry'],['provinces','castle','stat.provinces','stat.provincesTip','town']].map(([key, glyph, label, tip, term]) => `<div class="stat" data-term="${term}" data-i18n-title="${tip}" title="${esc(L(tip))}">${icon(glyph)}<span><b data-s="${key}">—</b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
+                    ${[['ducats','coin','stat.ducats','stat.ducatsTip','ducats'],['manpower','reserve','stat.manpower','stat.manpowerTip','manpower'],['stability','balance','stat.stability','stat.stabilityTip','stability'],['prestige','laurel','stat.prestige','stat.prestigeTip','prestige'],['army','swords','stat.army','stat.armyTip','army'],['provinces','castle','stat.provinces','stat.provincesTip','town']].map(([key, glyph, label, tip, term]) => `<div class="stat" data-term="${term}" data-i18n-title="${tip}" title="${esc(L(tip))}">${icon(glyph)}<span><b data-s="${key}">—</b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
                 </div>
                 <div id="eu-powers" class="power-pills" aria-label="Власть монарха">
                     ${[['adm','crown','stat.adm','stat.admTip','#4e745d'],['dip','quill','stat.dip','stat.dipTip','#4b7187'],['mil','swords','stat.mil','stat.milTip','#995c51']].map(([key, glyph, label, tip, color]) => `<div class="power-pill" data-term="${key}" style="--mp:${color}" data-i18n-title="${tip}" title="${esc(L(tip))}">${icon(glyph)}<span><b data-s="${key}">—</b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
@@ -60,7 +61,7 @@ const EUHud = {
                 </div>
             </header>
             <nav id="eu-turn" aria-label="${esc(L('hud.phaseAria'))}" data-i18n-aria="hud.phaseAria"><div class="phase-track" data-phase-track>
-                ${[['draw','I','phase.draw','phase.drawTip'],['action','II','phase.action','phase.actionTip'],['peace','III','phase.peace','phase.peaceTip'],['income','IV','phase.income','phase.incomeTip'],['cleanup','V','phase.cleanup','phase.cleanupTip']].map(([key, num, label, tip]) => `<span data-phase="${key}" data-i18n-title="${tip}" title="${esc(L(tip))}"><i>${num}</i><b data-i18n="${label}">${esc(L(label))}</b></span>`).join('')}
+                ${[['draw','I','phase.draw','phase.drawTip','act.draw'],['action','II','phase.action','phase.actionTip','event'],['peace','III','phase.peace','phase.peaceTip','act.peace'],['income','IV','phase.income','phase.incomeTip','act.collect'],['cleanup','V','phase.cleanup','phase.cleanupTip','act.phase']].map(([key, num, label, tip, term]) => `<span data-phase="${key}" data-term="${term}" data-i18n-title="${tip}" title="${esc(L(tip))}"><i>${num}</i><b data-i18n="${label}">${esc(L(label))}</b></span>`).join('')}
             </div></nav>
             <div id="eu-guide-banner" role="status" aria-live="polite" hidden></div>
             <aside id="eu-left">
@@ -148,8 +149,10 @@ const EUHud = {
                 <div class="realm-introduction"><div data-lobby-shield>${P.shield('england')}</div><div><span class="eyebrow" data-i18n="lobby.yourRealm">ВАША ДЕРЖАВА</span><h2 data-lobby-title>Англия</h2><p data-lobby-dynasty>Ланкастеры · Лондон</p></div></div>
                 <div class="lobby-panel">
                     <div class="section-heading"><span data-i18n="lobby.newCampaign">НОВАЯ КАМПАНИЯ</span><span class="edition-label">1444</span></div>
-                    <label class="field-label" for="eu-lobby-scenario" data-i18n="lobby.scenario">Сценарий</label>
-                    <select id="eu-lobby-scenario" data-lobby-scenario aria-describedby="eu-scenario-note">${EU_DATA.scenarios.scenarios.filter(s => /^S[12]-/.test(s.id)).map(s => `<option value="${s.id}" ${s.id === this._scenarioChoice ? 'selected' : ''}>${s.id} · ${esc(P.scenario(s.id, s.title))}</option>`).join('')}</select>
+                    <div class="scenario-label-row"><label class="field-label" for="eu-lobby-scenario" data-i18n="lobby.scenario">${esc(L('lobby.scenario'))}</label><span class="scenario-count" data-scenario-count>14 / 14</span></div>
+                    <div class="scenario-filters" data-scenario-filters role="group" data-i18n-aria="scenario.filterAria" aria-label="${esc(L('scenario.filterAria'))}"></div>
+                    <div class="scenario-list" data-scenario-list role="group" data-i18n-aria="scenario.listAria" aria-label="${esc(L('scenario.listAria'))}"></div>
+                    <select id="eu-lobby-scenario" class="sr-only" data-lobby-scenario aria-describedby="eu-scenario-note">${EU_DATA.scenarios.scenarios.filter(s => /^S[12]-/.test(s.id)).map(s => `<option value="${s.id}" ${s.id === this._scenarioChoice ? 'selected' : ''}>${s.id} · ${esc(P.scenario(s.id, s.title))}</option>`).join('')}</select>
                     <div class="scenario-facts" id="eu-scenario-note"><b>1444–1821 <i>·</i> Эпохи I–IV <i>·</i> ${campaign.realms.length} держав</b><p>Первый ход — Османы. Стартовые владения, войска и колоды — по сценарию.</p><small>Россия и Северная Азия вне игры; торговые узлы остаются доступны.</small></div>
                     <button data-lobby-scenario-apply class="scenario-apply" hidden>Применить S2-01 к комнате</button>
                     <h2 data-i18n="lobby.chooseRealm">Выберите державу</h2><p class="lobby-intro" data-i18n="lobby.rosterIntro">Состав стола в порядке хода.</p>
@@ -170,6 +173,7 @@ const EUHud = {
                 </div>
                 <div class="lobby-caption"><span>ПОЛИТИЧЕСКИЙ АТЛАС</span><b>Начало эпохи открытий</b><small data-lobby-caption-small>S2-01 · Большая кампания · 6 держав</small></div>
             </section>
+            <aside id="eu-bot-feed" class="eu-bot-feed" aria-live="polite" hidden></aside>
             <aside id="eu-codex-tip" class="eu-codex-tip" role="tooltip" hidden></aside>
             <div id="eu-return-card" class="eu-return-card" hidden></div>
             <dialog id="eu-card-dialog" aria-labelledby="eu-dialog-title"><button class="dialog-close icon-button" data-dialog-close aria-label="Закрыть">${icon('close')}</button><div data-dialog-body></div></dialog>
@@ -183,11 +187,13 @@ const EUHud = {
             realmPanel: q('#eu-realm-panel'), forces: q('[data-forces]'), guide: q('#eu-guide-banner'), guideSteps: q('[data-guide-steps]'),
             lobby: q('#eu-lobby'), lobbyStatus: q('[data-lobby-status]'), lobbySeats: q('[data-lobby-seats]'),
             lobbyScenario: q('[data-lobby-scenario]'), lobbyScenarioApply: q('[data-lobby-scenario-apply]'),
+            scenarioFilters: q('[data-scenario-filters]'), scenarioList: q('[data-scenario-list]'), scenarioCount: q('[data-scenario-count]'),
             lobbySetup: q('[data-lobby-setup]'), lobbyMissions: q('[data-lobby-missions]'), lobbyRealm: q('[data-lobby-realm]'), lobbyName: q('[data-lobby-name]'), lobbyCode: q('[data-lobby-code]'),
             lobbyStart: q('[data-lobby-start]'), lobbyReady: q('[data-lobby-ready]'), lobbyCreate: q('[data-lobby-create]'),
             toast: q('#eu-toast'), roster: q('[data-roster]'), search: q('[data-search]'), results: q('[data-search-results]'),
             dialog: q('#eu-card-dialog'), dialogBody: q('[data-dialog-body]'), hover: q('#eu-hover'),
-            codexTip: q('#eu-codex-tip'), returnCard: q('#eu-return-card'),
+            codexTip: q('#eu-codex-tip'), returnCard: q('#eu-return-card'), botFeed: q('#eu-bot-feed'),
+            realmRuler: q('[data-realm-ruler]'),
         };
         const realms = campaign.realms.map(id => EU_DATA.realms.realms.find(r => r.id === id)).filter(Boolean);
         for (const realm of realms) {
@@ -205,11 +211,7 @@ const EUHud = {
             const el = tEl && typeof tEl.closest === 'function' ? tEl.closest('.eu-term, .eu-maplink, .eu-tok[data-term]') : null;
             if (el && !el.closest('button, a, input, select, textarea')) { event.preventDefault(); el.click(); }
         });
-        this._els.lobbyScenario.addEventListener('change', () => {
-            this._scenarioChoice = this._els.lobbyScenario.value;
-            this._renderScenario();
-            if (this._onLobby) this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice });
-        });
+        this._els.lobbyScenario.addEventListener('change', () => this._selectScenario(this._els.lobbyScenario.value, true));
         this._els.lobbyRealm.addEventListener('change', () => this._chooseRealm(this._els.lobbyRealm.value));
         this._els.search.addEventListener('input', () => this._search());
         this._els.search.addEventListener('keydown', event => {
@@ -248,6 +250,9 @@ const EUHud = {
             }
         });
         this.setHand([]); this.setEvents([], false);
+        this._renderScenarioFilters();
+        this._renderScenarioList();
+        this._renderScenario();
         if (typeof EUI18n !== 'undefined') EUI18n.onChange(() => this._repaintLanguage());
     },
 
@@ -328,6 +333,8 @@ const EUHud = {
         if (d.lang && typeof EUI18n !== 'undefined' && EUI18n.set) { EUI18n.set(d.lang); this._repaintLanguage(); return; }
         if (d.language) { this._repaintLanguage(); return; }
         if (d.realmPick) this._chooseRealm(d.realmPick);
+        if (d.scenarioFilter) { this._setScenarioFilter(d.scenarioFilter); return; }
+        if (d.scenarioPick) { this._selectScenario(d.scenarioPick, true); return; }
         if ('lobbyCreate' in d && this._onLobby) this._onLobby('create', { name: this._els.lobbyName.value.trim() || 'Игрок', realm: this._realmChoice, scenario: this._scenarioChoice });
         if ('lobbyJoin' in d && this._onLobby) this._onLobby('join', { name: this._els.lobbyName.value.trim() || 'Игрок', code: this._els.lobbyCode.value.trim().toUpperCase() });
         if ('lobbyStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок' });
@@ -349,6 +356,11 @@ const EUHud = {
             this._onContent(who === 'general' ? { t: 'fireCharacter', who } : { t: 'fireCharacter', who, type: d.fireChar });
         }
         if (d.eventOpen) this.openCard(d.eventOpen, 'event');
+        if (d.cardOpenEvent) this.openCard(d.cardOpenEvent, 'event');
+        if ('openLogTab' in d) { this.setTab('log'); if (this._els.botFeed) this._els.botFeed.hidden = true; }
+        if (d.highlightRealm && this._onViewAction) {
+            this._onViewAction('mapLink', { kind: 'realm', id: d.highlightRealm, label: EUPresentation.realm(d.highlightRealm) });
+        }
         if ('dialogClose' in d) this.closeDialog();
         if (d.cardDiscard && this._onCard) {
             this._onCard({ instance: d.cardDiscard, discard: true }); this.closeDialog();
@@ -505,10 +517,19 @@ const EUHud = {
         this._els.roster.innerHTML = ordered.map(s => {
             const mat = view.mats && view.mats[s.seat] || {};
             const active = turn.phase === 'action' && Number(s.seat) === Number(turn.seat);
-            return `<button class="realm-row ${active ? 'current' : ''}" data-realm-go="${P.esc(s.realm)}">${P.shield(s.realm)}<span><b>${P.esc(P.realm(s.realm))}</b><small>${s.you ? P.esc(L('roster.you')) : mat.bot ? P.esc(L('roster.bot')) : P.esc(s.name)}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="Престиж">${mat.prestige == null ? '—' : mat.prestige}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button>`;
+            const r = mat.ruler && mat.ruler.skill;
+            const rStr = r ? ` · ${r.adm ?? 0}/${r.dip ?? 0}/${r.mil ?? 0}` : '';
+            const roleStr = s.you ? L('roster.you') : mat.bot ? L('roster.bot') : s.name;
+            return `<button class="realm-row ${active ? 'current' : ''}" data-realm-go="${P.esc(s.realm)}" title="${P.esc(L('realm.dossier'))}: ${P.esc(P.realm(s.realm))}">${P.shield(s.realm)}<span><b>${P.esc(P.realm(s.realm))}</b><small>${P.esc(roleStr)}${P.esc(rStr)}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="${P.esc(L('stat.prestige'))}">${mat.prestige == null ? '—' : mat.prestige}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button>`;
         }).join('');
         this.root.querySelector('[data-seats-count]').textContent = String(seats.filter(s => s.realm).length).padStart(2, '0');
         const mine = seats.find(s => s.you), mat = mine && view.mats && view.mats[mine.seat];
+        if (this._els.realmRuler) {
+            const rl = mat && mat.ruler;
+            this._els.realmRuler.textContent = rl && rl.name
+                ? `${rl.name} (${rl.skill ? `${rl.skill.adm ?? 0}/${rl.skill.dip ?? 0}/${rl.skill.mil ?? 0}` : '—'})`
+                : (mat && mat.interregnum ? (P._isRu() ? 'Междуцарствие' : 'Interregnum') : '');
+        }
         const power = mat && mat.monarch;
         const objEl = this.root.querySelector('[data-objective]');
         if (objEl) objEl.textContent = power ? L('power.text', { adm: power.adm, dip: power.dip, mil: power.mil }) : L('hud.objectiveIdle');
@@ -518,32 +539,142 @@ const EUHud = {
             undoBtn.hidden = !canUndo;
             undoBtn.disabled = !canUndo || (Number(view.seq) || 0) <= 1;
         }
-        const log = (view.log || []).slice(-20).reverse();
-        const kinds = { bot: 'log.bot', start: 'log.start', phase: 'log.phase', draw: 'log.draw', keep: 'log.keep', discard: 'log.discard', move: 'log.move', recruit: 'log.recruit', event: 'log.event', takeEvent: 'log.takeEvent', pass: 'log.pass', endTurn: 'log.endTurn', collect: 'log.collect', pickRealm: 'log.pickRealm', botSeat: 'log.botSeat', setReady: 'log.setReady', peace: 'log.peace', peaceDeclined: 'log.peaceDeclined', religion: 'log.religion', cutTies: 'log.cutTies', diplomacy: 'log.diplomacy', diplomacyDeclined: 'log.diplomacyDeclined', diplomacyWithdrawn: 'log.diplomacyWithdrawn', alliance: 'log.alliance', marriage: 'log.marriage', playCard: 'log.playCard' };
-        this.root.querySelector('[data-log]').innerHTML = log.map(row => {
-            const d = row.data || {}, peace = row.kind === 'peace';
-            // A saved Peace may finish on the recipient's Claim answer: that
-            // command's seat is not the Realm which proposed/enforced Peace.
-            const author = peace && Number.isInteger(d.seat) ? d.seat : row.seat;
-            const seat = seats.find(s => Number(s.seat) === Number(author));
-            const detail = peace ? P.realm(d.realm)
-                + (d.exchange?.tax ? ' · обмен по ' + d.exchange.tax + ' нал.: ' + d.exchange.toBot.map(c => P.city(c)).join(', ') + ' ↔ ' + d.exchange.toEnemy.map(c => P.city(c)).join(', ') : '')
-                + (d.ruler ? ' · новый правитель: ' + d.ruler.name : '')
-                + (d.alliance ? ' · союз заключён' : '')
-                : ['diplomacy', 'diplomacyDeclined', 'diplomacyWithdrawn'].includes(row.kind) ? EUContentUI.diplomacySummary(d, id => P.realm(id))
-                : d.title ? P.title(d.title)
-                : d.where ? P.entity(d.where)
-                : d.to ? P.entity(d.to)
-                : d.realm ? P.realm(d.realm)
-                : d.phase ? (L('phase.' + d.phase) !== 'phase.' + d.phase ? L('phase.' + d.phase) : d.phase) : '';
-            const kindKey = kinds[row.kind] || 'log.' + row.kind;
-            const kindText = L(kindKey);
-            return `<li><span>${P.esc(row.at)}</span><div><b>${P.esc(kindText === kindKey ? row.kind : kindText)}</b><small>${P.esc(seat ? P.realm(seat.realm) : '')}${detail ? (peace ? ' ↔ ' : ' · ') + P.esc(detail) : ''}</small></div></li>`;
-        }).join('') || '<li class="muted">' + P.esc(L('log.empty')) + '</li>';
+        this._renderLog(view, seats);
         if (this._els.dialog.open && this._dialogCard) {
             const list = this._dialogKind === 'hand' ? view.hand || [] : view.events && view.events.cards || [];
-            if (!list.some(c => (this._dialogKind === 'hand' ? c.instance : c.id) === this._dialogCard)) this.closeDialog();
+            const isPendingEv = this._dialogKind === 'event' && view.eventResolution && view.eventResolution.id === this._dialogCard;
+            if (!isPendingEv && !list.some(c => (this._dialogKind === 'hand' ? c.instance : c.id) === this._dialogCard)) this.closeDialog();
         }
+    },
+
+    formatLogEntry(row, seats, view) {
+        const P = EUPresentation, L = (k, v) => t(k, v), ru = !P._isRu || P._isRu();
+        const d = row && row.data || {};
+        const kind = row && row.kind || '';
+        const peace = kind === 'peace';
+        const authorSeat = (kind === 'bot' || peace || kind === 'diplomacy' || kind === 'playCard' || kind === 'event') && Number.isInteger(d.seat)
+            ? d.seat : row.seat;
+        const seat = (seats || []).find(s => Number(s.seat) === Number(authorSeat));
+        const realmId = seat && seat.realm ? seat.realm : (d.realm && kind !== 'peace' && kind !== 'declareWar' && kind !== 'warOnNpr' ? null : null);
+        const realmName = realmId ? P.realm(realmId) : (seat ? seat.name : '');
+        const botActions = {
+            Event: ru ? 'Событие' : 'Event',
+            Military: ru ? 'Военное действие' : 'Military',
+            Diplomacy: ru ? 'Дипломатия' : 'Diplomacy',
+            Diplomatic: ru ? 'Дипломатия' : 'Diplomacy',
+            Naval: ru ? 'Морское действие' : 'Naval',
+            Trade: ru ? 'Торговля' : 'Trade',
+            Idea: ru ? 'Идея' : 'Idea',
+            Focus: ru ? 'Смена фокуса' : 'Focus',
+            Pass: ru ? 'Пас' : 'Pass',
+            Explore: ru ? 'Исследование' : 'Explore',
+            Colonize: ru ? 'Колонизация' : 'Colonize',
+            Admin: ru ? 'Управление' : 'Administrative',
+        };
+        const kindKey = 'log.' + kind;
+        const kindText = L(kindKey);
+        let headline = kindText === kindKey ? kind : kindText;
+        let detail = '';
+        let detailHtml = '';
+        const linkArea = a => `<button type="button" class="eu-maplink" data-map-kind="area" data-map-id="${P.esc(a)}" data-map-label="${P.esc(P.area(a))}">${P.esc(P.area(a))}</button>`;
+        const linkRealm = id => `<button type="button" class="eu-maplink" data-map-kind="realm" data-map-id="${P.esc(id)}" data-map-label="${P.esc(P.realm(id))}">${P.esc(P.realm(id))}</button>`;
+        if (peace) {
+            detail = P.realm(d.realm)
+                + (d.exchange?.tax ? ` · обмен по ${d.exchange.tax} нал.: ${d.exchange.toBot.map(c => P.city(c)).join(', ')} ↔ ${d.exchange.toEnemy.map(c => P.city(c)).join(', ')}` : '')
+                + (d.ruler ? ` · новый правитель: ${d.ruler.name}` : '')
+                + (d.alliance ? ' · союз заключён' : '');
+        } else if (['diplomacy', 'diplomacyDeclined', 'diplomacyWithdrawn'].includes(kind)) {
+            detail = typeof EUContentUI !== 'undefined' && EUContentUI.diplomacySummary ? EUContentUI.diplomacySummary(d, id => P.realm(id)) : '';
+        } else if (kind === 'event' || kind === 'takeEvent') {
+            const card = d.event && P.eventCard ? P.eventCard(d.event) : null;
+            const title = P.title(d.title || (card && card.title) || d.event || '');
+            const opt = d.option ? ` (${ru ? 'вар.' : 'opt.'} ${d.option})` : '';
+            const noFx = Array.isArray(d.steps) && d.steps.length === 1 && d.steps[0].op === 'botNoApplicableEffects';
+            detail = `«${title}»${opt}${noFx ? (ru ? ' · без эффекта' : ' · no effect') : ''}`;
+        } else if (kind === 'eventPending') {
+            const card = d.event && P.eventCard ? P.eventCard(d.event) : null;
+            const title = P.title((card && card.title) || d.event || '');
+            const targetSeat = (seats || []).find(s => Number(s.seat) === Number(d.seat));
+            const targetName = targetSeat ? (targetSeat.realm ? P.realm(targetSeat.realm) : targetSeat.name) : '';
+            const isYou = view && view.you && Number(d.seat) === Number(view.you.seat);
+            detail = `«${title}»${targetName ? ` → ${ru ? 'ждёт' : 'awaits'}: ${targetName}${isYou ? (ru ? ' (вы!)' : ' (you!)') : ''}` : ''}`;
+        } else if (kind === 'bot') {
+            const act = botActions[d.action] || d.action || '';
+            headline = act ? `${ru ? 'Бот:' : 'Bot:'} ${act}` : headline;
+            detail = d.card ? `${ru ? 'карта' : 'card'} #${d.card}${d.paid ? ` · −${d.paid} ${ru ? 'очк.' : 'pt'}` : ''}` : (d.why || '');
+        } else if (kind === 'influence') {
+            const entries = d.lines && typeof d.lines === 'object' ? Object.entries(d.lines) : (d.area ? [[d.area, d.count || 1]] : []);
+            detailHtml = entries.map(([a, n]) => `+${n} ${linkArea(a)}`).join(', ');
+            detail = entries.map(([a, n]) => `+${n} ${P.area(a)}`).join(', ');
+        } else if (kind === 'declareWar' || kind === 'warOnNpr') {
+            const foe = d.target || d.realm || d.npr;
+            if (foe) { detailHtml = linkRealm(foe); detail = P.realm(foe); }
+        } else if (kind === 'recruit' && Array.isArray(d.lines)) {
+            detail = d.lines.map(l => `+${l.count || 1} ${P.entity(l.type)} · ${P.area(l.where)}`).join(', ');
+        } else if (kind === 'move' && (d.from || d.to)) {
+            detailHtml = `${d.from ? linkArea(d.from) + ' → ' : ''}${d.to ? linkArea(d.to) : ''}`;
+            detail = `${d.from ? P.area(d.from) + ' → ' : ''}${d.to ? P.area(d.to) : ''}`;
+        } else if (d.title) {
+            detail = P.title(d.title);
+        } else if (d.where) {
+            detail = P.entity(d.where);
+        } else if (d.to) {
+            detail = P.entity(d.to);
+        } else if (d.realm) {
+            detail = P.realm(d.realm);
+        } else if (d.phase) {
+            detail = L('phase.' + d.phase) !== 'phase.' + d.phase ? L('phase.' + d.phase) : d.phase;
+        }
+        return { realmId, realmName, headline, detail, detailHtml, peace, kind, isBot: !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
+    },
+
+    _renderLog(view, seats) {
+        const el = this.root.querySelector('[data-log]');
+        if (!el) return;
+        const P = EUPresentation, L = k => t(k);
+        const raw = view.log || [];
+        const dedup = [];
+        const seen = new Set();
+        for (let i = raw.length - 1; i >= 0 && dedup.length < 40; i--) {
+            const row = raw[i];
+            const d = row.data || {};
+            // Skip duplicate host wrapper for botCard when bot's own entry is logged right next to it.
+            if (row.kind === 'bot' && d.cmd === 'botCard') continue;
+            // Skip back-to-back duplicate event / eventPending emitted by double logging.
+            const sig = `${row.at}|${row.seat}|${row.kind}|${d.event || ''}|${d.option || ''}|${d.card || ''}|${d.action || ''}|${d.seat ?? ''}|${d.realm || ''}|${d.phase || ''}`;
+            if ((row.kind === 'event' || row.kind === 'eventPending' || row.kind === 'bot') && seen.has(sig)) continue;
+            seen.add(sig);
+            dedup.push(row);
+        }
+        el.innerHTML = dedup.map(row => {
+            const f = this.formatLogEntry(row, seats, view);
+            const shield = f.realmId ? P.shield(f.realmId, 'log-shield') : '';
+            const body = f.detailHtml || P.esc(f.detail);
+            return `<li class="${f.kind === 'eventPending' ? 'is-pending' : ''}${f.kind === 'bot' ? ' is-bot-meta' : ''}"><span>${P.esc(f.at)}</span>${shield}<div><b>${P.esc(f.headline)}</b><small>${P.esc(f.realmName)}${body ? (f.peace ? ' ↔ ' : ' · ') + body : ''}</small></div></li>`;
+        }).join('') || '<li class="muted">' + P.esc(L('log.empty')) + '</li>';
+    },
+
+    pushBotFeed(entry) {
+        const el = this._els && this._els.botFeed;
+        if (!el || !entry || this._lobbyVisible) return;
+        const P = EUPresentation;
+        const id = entry.seq || Date.now();
+        this._botFeedItems = (this._botFeedItems || []).filter(it => it.id !== id).slice(-2);
+        const timer = setTimeout(() => {
+            this._botFeedItems = (this._botFeedItems || []).filter(it => it.id !== id);
+            this._drawBotFeed();
+        }, 5500);
+        this._botFeedItems.push({ id, entry, timer });
+        this._drawBotFeed();
+    },
+    _drawBotFeed() {
+        const el = this._els && this._els.botFeed;
+        if (!el) return;
+        const list = this._botFeedItems || [];
+        if (!list.length) { el.hidden = true; el.innerHTML = ''; return; }
+        const P = EUPresentation;
+        el.innerHTML = list.map(({ entry: f }) => `<button type="button" class="bot-feed-item${f.kind === 'eventPending' ? ' is-urgent' : ''}" data-open-log-tab="1">${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<span><b>${P.esc(f.realmName)}</b> · ${P.esc(f.headline)}${f.detail ? `: <em>${P.esc(f.detail)}</em>` : ''}</span></button>`).join('');
+        el.hidden = false;
     },
 
     showLobby(view, connected) {
@@ -554,8 +685,13 @@ const EUHud = {
         this._els.lobby.hidden = !lobby; this.root.classList.toggle('in-lobby', lobby);
         if (!lobby) return;
         const P = EUPresentation, seats = view && view.seats || [], mine = seats.find(s => s.you), host = mine && mine.host;
-        if (mine && !host && view.opts?.scenario) this._scenarioChoice = view.opts.scenario;
-        this._renderScenario();
+        if (mine && !host && view.opts?.scenario) {
+            this._scenarioChoice = view.opts.scenario;
+            if (this._scenarioFilter !== 'all') {
+                this._scenarioFilter = 'all';
+                this._syncScenarioSelect(this._playableScenarios());
+            }
+        }
         const scenario = EU_DATA.scenarios.scenarios.find(s => s.id === this._scenarioChoice);
         const online = typeof EUNet !== 'undefined' && EUNet.state === 'on';
         const hasRoom = connected && !!mine, supported = view?.opts?.scenario === this._scenarioChoice;
@@ -563,12 +699,16 @@ const EUHud = {
         if (this._missionPending && (!hasRoom || this._missionPending.realm !== mine.realm
             || JSON.stringify(this._missionPending.ids) === JSON.stringify(choice && choice.chosen))) this._missionPending = null;
         const busy = this._lobbyBusy || !!this._missionPending;
+        this._scenarioLocked = busy || !!(hasRoom && !host);
+        this._renderScenarioFilters();
+        this._renderScenarioList();
+        this._renderScenario();
         const needMissions = !!(choice && choice.chosen.length !== choice.picks);
         const needSetup = !!(hasRoom && supported && (view.provinceChoice?.picked === null || view.setupPower && !view.setupPower.chosen));
         this._renderSetup(view, busy);
         this._els.lobbyStatus.innerHTML = `<i class="${online ? 'online' : ''}"></i><span>${hasRoom ? L('lobby.room', { code: P.esc(EUNet.code) }) + ' · ' + (supported ? P.esc(this._scenarioChoice) + ' · ' + scenario.realms.length + ' ' + L('lobby.seats') : L('lobby.scenarioNotChosen')) : online ? L('lobby.serverReady') : L('lobby.waiting')}</span>`;
         this._els.lobbyScenario.value = this._scenarioChoice;
-        this._els.lobbyScenario.disabled = busy || !!(hasRoom && !host);
+        this._els.lobbyScenario.disabled = this._scenarioLocked;
         this._els.lobbyScenarioApply.hidden = !hasRoom || supported || !host;
         this._els.lobbyScenarioApply.disabled = busy;
         this._els.lobbyStart.disabled = !online || busy || needMissions || needSetup || !!(hasRoom && !host);
@@ -604,15 +744,128 @@ const EUHud = {
         const sc = EU_DATA.scenarios.scenarios.find(s => s.id === this._scenarioChoice);
         return sc?.rules?.realmNames?.[id] || EUPresentation.realm(id);
     },
+    _playableScenarios() {
+        return typeof EU_DATA !== 'undefined' && EU_DATA.scenarios
+            ? EU_DATA.scenarios.scenarios.filter(s => /^S[12]-/.test(s.id)) : [];
+    },
+    _filteredScenarios(filter) {
+        const active = filter !== undefined ? filter : this._scenarioFilter;
+        const all = this._playableScenarios();
+        if (!active || active === 'all') return all;
+        const meta = EUPresentation.scenarioMeta || {};
+        return all.filter(s => (meta[s.id]?.tags || []).includes(active));
+    },
+    _setScenarioFilter(filter) {
+        if (this._scenarioLocked) return;
+        const next = (this._scenarioFilter === filter && filter !== 'all') ? 'all' : filter;
+        this._scenarioFilter = next;
+        const list = this._filteredScenarios(next);
+        this._syncScenarioSelect(list);
+        this._scenarioListKey = '';
+        this._renderScenarioFilters();
+        this._renderScenarioList(list);
+        if (list.length && !list.some(s => s.id === this._scenarioChoice)) {
+            this._selectScenario(list[0].id, true);
+        }
+    },
+    _selectScenario(id, notify = true) {
+        if (!id || this._scenarioLocked) return;
+        const sc = this._playableScenarios().find(s => s.id === id);
+        if (!sc) return;
+        const changed = this._scenarioChoice !== id;
+        this._scenarioChoice = id;
+        if (this._els.lobbyScenario) this._els.lobbyScenario.value = id;
+        this._scenarioListKey = '';
+        this._renderScenario();
+        this._renderScenarioList();
+        if (changed && notify && this._onLobby) {
+            this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice });
+        }
+    },
+    _syncScenarioSelect(list) {
+        const sel = this._els && this._els.lobbyScenario;
+        if (!sel) return;
+        const P = EUPresentation;
+        sel.innerHTML = '';
+        if (Array.isArray(/** @type {any} */ (sel).children)) /** @type {any} */ (sel).children.splice(0);
+        for (const s of list) {
+            const option = document.createElement('option');
+            option.value = s.id;
+            option.textContent = s.id + ' · ' + P.scenario(s.id, s.title);
+            sel.appendChild(option);
+        }
+        if (list.some(s => s.id === this._scenarioChoice)) sel.value = this._scenarioChoice;
+    },
+    _renderScenarioFilters() {
+        const el = this._els && this._els.scenarioFilters;
+        if (!el) return;
+        const P = EUPresentation, idx = !P._isRu || P._isRu() ? 0 : 1;
+        const all = this._playableScenarios(), meta = P.scenarioMeta || {};
+        const filters = P.scenarioFilters || [];
+        const locked = !!this._scenarioLocked;
+        el.innerHTML = filters.map(f => {
+            const count = f.id === 'all' ? all.length : all.filter(s => (meta[s.id]?.tags || []).includes(f.id)).length;
+            const label = f.label[idx] || f.label[0];
+            const active = this._scenarioFilter === f.id;
+            return `<button type="button" class="scenario-chip" data-scenario-filter="${P.esc(f.id)}" aria-pressed="${active}" ${locked ? 'disabled' : ''}><span>${P.esc(label)}</span><em>${count}</em></button>`;
+        }).join('');
+    },
+    _renderScenarioList(forcedList) {
+        const el = this._els && this._els.scenarioList;
+        if (!el) return;
+        const P = EUPresentation, L = (k, v) => t(k, v);
+        const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
+        const all = this._playableScenarios();
+        const list = forcedList || this._filteredScenarios();
+        if (this._els.scenarioCount) this._els.scenarioCount.textContent = `${list.length} / ${all.length}`;
+        const key = `${this._scenarioFilter}|${this._scenarioChoice}|${lang}|${this._scenarioLocked ? 1 : 0}`;
+        if (key === this._scenarioListKey) return;
+        this._scenarioListKey = key;
+        if (!list.length) {
+            el.innerHTML = `<div class="scenario-empty"><span>${P.esc(L('scenario.empty'))}</span><button type="button" data-scenario-filter="all">${P.esc(L('scenario.resetFilter'))}</button></div>`;
+            return;
+        }
+        const rd = L('scenario.roundShort'), rm = L('scenario.realmShort'), locked = !!this._scenarioLocked;
+        el.innerHTML = list.map(s => {
+            const info = P.scenarioInfo ? P.scenarioInfo(s.id) : null;
+            const title = P.scenarioShortTitle ? P.scenarioShortTitle(s.id, s.title) : P.scenario(s.id, s.title);
+            const active = s.id === this._scenarioChoice;
+            return `<button type="button" class="scenario-opt" data-scenario-pick="${P.esc(s.id)}" aria-pressed="${active}" ${locked ? 'disabled' : ''}>
+                <span class="scenario-opt-top"><span class="scenario-opt-code">${P.esc(s.id)}</span><b class="scenario-opt-title">${P.esc(title)}</b><span class="scenario-opt-stat">${s.rounds} ${P.esc(rd)} · ${s.realms.length} ${P.esc(rm)}</span></span>
+                ${info ? `<span class="scenario-opt-sub"><em class="scenario-badge">${P.esc(info.badge)}</em><span>${P.esc(info.hook)}</span></span>` : ''}
+            </button>`;
+        }).join('');
+    },
+    _scenarioAgeText(sc) {
+        const L = k => t(k), roman = ['', 'I', 'II', 'III', 'IV'];
+        const ages = Array.isArray(sc.eventDecks) && sc.eventDecks.length
+            ? sc.eventDecks.map(d => Number(d.age)).filter(Boolean)
+            : [Number(sc.startAge) || 1];
+        const first = Math.min(...ages), last = Math.max(...ages);
+        return first === last
+            ? `${L('scenario.age')} ${roman[first] || first}`
+            : `${L('scenario.ages')} ${roman[first] || first}–${roman[last] || last}`;
+    },
     _renderScenario() {
         const L = (key, vars) => t(key, vars);
         const sc = EU_DATA.scenarios.scenarios.find(s => s.id === this._scenarioChoice);
         if (!sc) return;
-        const P = EUPresentation;
+        const P = EUPresentation, info = P.scenarioInfo ? P.scenarioInfo(sc.id) : null;
+        const plural = (n, few, many) => (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? few : many;
+        const roundsLabel = `${sc.rounds} ${plural(sc.rounds, L('scenario.roundsFew'), L('scenario.rounds'))}`;
+        const realmsLabel = `${sc.realms.length} ${plural(sc.realms.length, L('scenario.realmsFew'), L('scenario.realms'))}`;
+        const ageLabel = this._scenarioAgeText(sc);
+        const title = P.scenarioShortTitle ? P.scenarioShortTitle(sc.id, sc.title) : P.scenario(sc.id, sc.title);
         this.root.querySelector('.edition-label').textContent = String(sc.startYear);
-        this.root.querySelector('#eu-scenario-note').innerHTML = `<b>${P.esc(sc.startYear)} · ${sc.rounds} ${L('scenario.rounds')} · ${sc.realms.length} ${L('scenario.realms')}</b><p>${L('scenario.first', { realm: P.esc(this._lobbyRealmName(sc.firstPlayer)) })} ${sc.rules.noMissions ? L('scenario.noMissions') : sc.rules.tierMissions ? L('scenario.tierMissions') : L('scenario.decks')}</p><small>${L('scenario.base')}</small>`;
+        this.root.querySelector('#eu-scenario-note').innerHTML = `
+            <div class="scenario-note-head"><b>${P.esc(sc.startYear)} <i>·</i> ${P.esc(ageLabel)} <i>·</i> ${P.esc(roundsLabel)} <i>·</i> ${P.esc(realmsLabel)}</b>${info ? `<em class="scenario-badge">${P.esc(info.badge)}</em>` : ''}</div>
+            ${info ? `<p class="scenario-summary">${P.esc(info.summary)}</p>` : ''}
+            ${info ? `<div class="scenario-diff"><span>${P.esc(L('scenario.diffLabel'))}:</span> ${P.esc(info.diff)}</div>` : ''}
+            <small>${L('scenario.first', { realm: P.esc(this._lobbyRealmName(sc.firstPlayer)) })} ${sc.rules.noMissions ? L('scenario.noMissions') : sc.rules.tierMissions ? L('scenario.tierMissions') : L('scenario.decks')}</small>`;
         this._els.lobbyScenarioApply.textContent = L('lobby.apply', { scenario: sc.id });
-        this.root.querySelector('.lobby-caption small').textContent = sc.id + ' · ' + P.scenario(sc.id, sc.title);
+        this.root.querySelector('.lobby-caption small').textContent = sc.id + ' · ' + title;
+        const capBold = this.root.querySelector('.lobby-caption b');
+        if (capBold && info) capBold.textContent = info.hook;
         if (this._renderedScenario === sc.id) return;
         this._renderedScenario = sc.id;
         this._els.lobbyRealm.innerHTML = '';
@@ -754,7 +1007,7 @@ const EUHud = {
             const id = button.dataset.layer, label = mapLayerLabel(id);
             if (label) button.textContent = label;
         });
-        this._layerLegendKey = ''; this._renderedScenario = ''; this._setupKey = ''; this._missionKey = '';
+        this._layerLegendKey = ''; this._renderedScenario = ''; this._scenarioListKey = ''; this._setupKey = ''; this._missionKey = '';
         this._handKey = ''; this._eventsKey = ''; this._contentKey = ''; this._realmKey = ''; this._forcesKey = ''; this._guideKey = '';
         if (this._els.lobbyScenario && typeof EU_DATA !== 'undefined' && EU_DATA.scenarios) {
             for (const opt of this._els.lobbyScenario.options || []) {
@@ -762,6 +1015,9 @@ const EUHud = {
                 if (sc) opt.textContent = sc.id + ' · ' + EUPresentation.scenario(sc.id, sc.title);
             }
         }
+        this._renderScenarioFilters();
+        this._renderScenarioList();
+        this._renderScenario();
         this._refreshLayerLegend();
         if (this._lastRealmId) this._els.realm.textContent = EUPresentation.realm(this._lastRealmId);
         if (this._view) {
@@ -823,10 +1079,13 @@ const EUHud = {
         const P = EUPresentation;
         this._els.eventCards.innerHTML = list.map((card, i) => {
             const art = card.faceUp && P.art(card);
+            const rawCard = card.faceUp && card.id && P.eventCard ? P.eventCard(card.id) : null;
+            const rulerSk = rawCard && rawCard.ruler && (rawCard.ruler.abilities || rawCard.ruler.skill);
+            const rulerTag = rulerSk ? ` <b class="event-ruler-tag" title="${P.esc(rawCard.ruler.name)}">${P.icon('crown')}${rulerSk.adm ?? 0}/${rulerSk.dip ?? 0}/${rulerSk.mil ?? 0}</b>` : '';
             if (card.options && card.options.length && !this._eventChoices[card.id]) this._eventChoices[card.id] = card.options[0].key || card.options[0].choice;
             return `<article class="event-card ${card.faceUp ? '' : 'face-down'}"><button class="event-open" data-event-open="${P.esc(card.id)}" ${card.faceUp ? '' : 'disabled'}>
                 <span class="event-art ${art ? '' : 'engraved'}" ${art ? `style="background-image:url('${art}')"` : ''}>${art ? '' : P.icon('crown')}<i>${String(i + 1).padStart(2,'0')}</i></span>
-                <span class="event-caption"><small>${card.faceUp ? 'СОБЫТИЕ ЭПОХИ' : 'ЗАКРЫТОЕ СОБЫТИЕ'}</small><strong>${P.esc(card.faceUp ? P.title(card.title || card.id) : 'История ещё не открыта')}</strong><span>${card.faceUp ? available ? 'Выбрать решение' : 'Осмотреть карту' : 'Будет раскрыто по правилам'} ${P.icon('arrow')}</span></span></button></article>`;
+                <span class="event-caption"><small>${card.faceUp ? 'СОБЫТИЕ ЭПОХИ' : 'ЗАКРЫТОЕ СОБЫТИЕ'}${rulerTag}</small><strong>${P.esc(card.faceUp ? P.title(card.title || card.id) : 'История ещё не открыта')}</strong><span>${card.faceUp ? available ? 'Выбрать решение' : 'Осмотреть карту' : 'Будет раскрыто по правилам'} ${P.icon('arrow')}</span></span></button></article>`;
         }).join('') || '<div class="empty-inspector">' + P.icon('book') + '<p>События появятся с началом раунда.</p></div>';
     },
 
@@ -853,7 +1112,7 @@ const EUHud = {
         const key = JSON.stringify([view.missions, view.eventResolution, view.displayActions, view.trade, view.peace, view.diplo,
             view.battles, view.ideas, view.economy, view.army?.reserve, view.characters, view.religion?.religion, view.religion?.areas, view.empire?.emperor,
             view.empire?.mine, view.curia?.controller, view.npr?.enemies, view.turn?.phase, view.turn?.seat,
-            mat?.ducats, mat?.stability, mat?.monarch, mat?.interest?.length, mat?.hasPassed, view.action?.events, lang]);
+            mat?.ducats, mat?.stability, mat?.monarch, mat?.ruler, mat?.interest?.length, mat?.hasPassed, view.action?.events, lang]);
         if (key === this._contentKey) return;
         this._contentKey = key;
         const decisionKey = view.eventResolution?.decision ? view.eventResolution.id + ':' + view.eventResolution.decision.token
@@ -947,7 +1206,8 @@ const EUHud = {
             <section class="realm-card">
                 <div class="realm-card-head"><h4>${P.icon('coin')} ${P.esc(L('realm.treasury'))} ${P.helpBtn ? P.helpBtn('act.loans', 'eu-help-inline') : ''}</h4><span class="cost-chip minor">${P.esc(L('realm.tagMinor'))}</span></div>
                 <div class="realm-kv"><span>${P.esc(L('stat.ducats'))}</span><b>${ducats}</b></div>
-                <div class="realm-kv"><span>${P.esc(L('realm.loans'))}</span><b>${loans} / ${loanLimit}</b></div>
+                ${view.diplo && view.diplo.cubes && view.diplo.cubes.max ? `<div class="realm-kv${view.diplo.cubes.free <= 5 ? ' is-low' : ''}" data-term="influence"><span>${P.esc(L('realm.cubes'))}</span><b>${view.diplo.cubes.free} / ${view.diplo.cubes.max}</b></div>` : ''}
+                <div class="realm-kv" data-term="loan"><span>${P.esc(L('realm.loans'))}</span><b>${loans} / ${loanLimit}</b></div>
                 <div class="realm-btn-row">
                     <button type="button" data-realm-cmd="takeLoan" ${loans >= loanLimit ? 'disabled' : ''}>${P.costHtml(L('realm.takeLoan', { n: loanDucats }))}</button>
                     <button type="button" data-realm-cmd="repayLoan" ${loans <= 0 || ducats < loanRepay ? 'disabled' : ''}>${P.costHtml(L('realm.repayLoan', { n: loanRepay }))}</button>
@@ -962,11 +1222,11 @@ const EUHud = {
                 </div>
             </section>
             <section class="realm-card">
-                <div class="realm-card-head"><h4>${P.icon('reserve')} ${P.esc(L('realm.reserve'))} ${P.helpBtn ? P.helpBtn('act.recruit', 'eu-help-inline') : ''}</h4><span class="cost-chip minor">${P.esc(L('realm.tagMinor'))}</span></div>
+                <div class="realm-card-head"><h4>${P.icon('reserve')} ${P.esc(L('realm.reserve'))} ${P.helpBtn ? P.helpBtn('manpower', 'eu-help-inline') : ''}</h4><span class="cost-chip minor">${P.esc(L('realm.tagMinor'))}</span></div>
                 <div class="reserve-grid">
-                    <div><b>${res.available ?? 0}</b><small>${P.esc(L('realm.available'))}</small></div>
-                    <div><b>${res.exhausted ?? 0}</b><small>${P.esc(L('realm.exhausted'))}</small></div>
-                    <div><b>${res.deployed ?? 0}</b><small>${P.esc(L('realm.deployed'))}</small></div>
+                    <div data-term="manpower"><b>${res.available ?? 0}</b><small>${P.esc(L('realm.available'))}</small></div>
+                    <div data-term="manpower"><b>${res.exhausted ?? 0}</b><small>${P.esc(L('realm.exhausted'))}</small></div>
+                    <div data-term="army"><b>${res.deployed ?? 0}</b><small>${P.esc(L('realm.deployed'))}</small></div>
                 </div>
                 <div class="realm-btn-row">
                     <button type="button" data-open-recruit="1" ${active ? '' : 'disabled'}>${P.esc(L('info.recruitHere'))}</button>
@@ -988,12 +1248,14 @@ const EUHud = {
             </section>
             <section class="realm-card">
                 <div class="realm-card-head"><h4>${P.icon('crown')} ${P.esc(L('realm.court'))} ${P.helpBtn ? P.helpBtn('act.court', 'eu-help-inline') : ''}</h4><span class="cost-chip minor">${P.esc(L('realm.tagMinor'))}</span></div>
-                ${(chars.advisors || []).length ? `<ul class="char-list">${chars.advisors.map(a => `<li><span><b>${P.esc(a.name)}</b><small>${P.mpChip(String(a.type || '').toLowerCase(), '')} · ${P.mpChip('ducats', '−' + (a.upkeep || 0))}</small></span><button type="button" data-fire-char="${P.esc(a.type || '')}">${P.esc(L('realm.fire'))}</button></li>`).join('')}</ul>` : `<p class="muted small-note">${P.esc(L('realm.noAdvisors'))}</p>`}
-                ${chars.general ? `<div class="char-row-single"><span><b>${P.esc(chars.general.name)}</b><small>${P.esc(L('hand.leader'))} ${P.esc(chars.general.dice || '')}</small></span><button type="button" data-fire-char="general">${P.esc(L('realm.fire'))}</button></div>` : `<p class="muted small-note">${P.esc(L('realm.noGeneral'))}</p>`}
+                ${P.characterCardHtml ? P.characterCardHtml(mat.ruler, { label: L('realm.ruler'), emptyText: P._isRu() ? 'Междуцарствие' : 'Interregnum', compact: true }) : ''}
+                ${(chars.advisors || []).length ? `<ul class="char-list">${chars.advisors.map(a => `<li><span><b>${P.esc(a.name)}</b><small>${P.mpChip(String(a.type || '').toLowerCase(), a.skill != null ? '+' + a.skill : '')} · ${P.mpChip('ducats', '−' + (a.upkeep || 0))}${a.mortality ? ' · ' + P.esc(P.mortalityLabel(a.mortality)) : ''}</small></span><button type="button" data-fire-char="${P.esc(a.type || '')}">${P.esc(L('realm.fire'))}</button></li>`).join('')}</ul>` : `<p class="muted small-note">${P.esc(L('realm.noAdvisors'))}</p>`}
+                ${chars.general ? `<div class="char-row-single"><span><b>${P.esc(chars.general.name)}</b><small>${P.esc(L('hand.leader'))}${chars.general.dice ? ' · ' + P.esc(P.diceLabel(chars.general.dice)) : ''}${chars.general.mortality ? ' · ' + P.esc(P.mortalityLabel(chars.general.mortality)) : ''}</small></span><button type="button" data-fire-char="general">${P.esc(L('realm.fire'))}</button></div>` : `<p class="muted small-note">${P.esc(L('realm.noGeneral'))}</p>`}
                 ${handChars.length ? `<details class="compact-details"><summary>${P.esc(L('realm.fromHand'))} (${handChars.length})</summary><ul class="char-list">${handChars.map(c => {
                     const isAdv = c.kind === 'advisor';
                     const costHtml = isAdv ? P.mpChip('ducats', '−' + (c.upkeep || 0)) : P.mpChip('mil', '−' + (c.appoint || 0));
-                    return `<li><span><b>${P.esc(c.name)}</b><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))} · ${costHtml}</small></span><button type="button" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${view.turn?.phase === 'action' && !mat.hasPassed ? '' : 'disabled'}>${P.esc(L('catalog.go'))}</button></li>`;
+                    const stat = P.characterSummary ? P.characterSummary(c) : '';
+                    return `<li><span><button type="button" data-card-open="${P.esc(c.instance)}" class="char-open-link">${P.esc(c.name)}</button><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))}${stat ? ' · ' + P.esc(stat) : ''}${c.dice ? ' · ' + P.esc(P.diceLabel(c.dice)) : ''} · ${costHtml}</small></span><button type="button" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${view.turn?.phase === 'action' && !mat.hasPassed ? '' : 'disabled'}>${P.esc(L('catalog.go'))}</button></li>`;
                 }).join('')}</ul></details>` : ''}
             </section>
             <section class="realm-card">
@@ -1014,11 +1276,11 @@ const EUHud = {
             </section>
             <section class="realm-card">
                 <div class="realm-card-head"><h4>${P.icon('shield')} ${P.esc(L('realm.religion'))} ${P.helpBtn ? P.helpBtn('act.religion', 'eu-help-inline') : ''}</h4></div>
-                <div class="realm-kv"><span>${P.esc(L('realm.stateFaith'))}</span><b>${P.esc(view.religion?.religion ? P.religion(view.religion.religion).label : '—')}</b></div>
-                <div class="realm-kv"><span>${P.esc(L('realm.emperor'))}</span><b>${emp.emperor?.realm ? P.esc(P.realm(emp.emperor.realm)) : '—'}</b></div>
-                ${emp.emperor ? `<div class="realm-kv"><span>${P.esc(L('realm.authority'))}</span><b>${emp.emperor.authority ?? 0} / ${emp.cap ?? 0}</b></div>` : ''}
+                <div class="realm-kv" data-term="stateReligion"><span>${P.esc(L('realm.stateFaith'))}</span><b>${P.esc(view.religion?.religion ? P.religion(view.religion.religion).label : '—')}</b></div>
+                <div class="realm-kv" data-term="hre"><span>${P.esc(L('realm.emperor'))}</span><b>${emp.emperor?.realm ? P.esc(P.realm(emp.emperor.realm)) : '—'}</b></div>
+                ${emp.emperor ? `<div class="realm-kv" data-term="imperialAuthority"><span>${P.esc(L('realm.authority'))}</span><b>${emp.emperor.authority ?? 0} / ${emp.cap ?? 0}</b></div>` : ''}
                 ${emp.mine?.emperor ? `<div class="realm-btn-row"><button type="button" data-realm-cmd="raiseAuthority" ${active ? '' : 'disabled'}>${P.esc(L('realm.raiseAuth'))}</button></div>` : ''}
-                <div class="realm-kv"><span>${P.esc(L('realm.curia'))}</span><b>${curia.controller ? P.esc(P.realm(curia.controller)) : '—'}</b></div>
+                <div class="realm-kv" data-term="cardinal"><span>${P.esc(L('realm.curia'))}</span><b>${curia.controller ? P.esc(P.realm(curia.controller)) : '—'}</b></div>
                 ${dissent.length ? `<details class="compact-details"><summary>${P.esc(L('realm.dissent'))} (${dissent.length})</summary><ul class="char-list">${dissent.slice(0, 12).map(d => `<li><span><b>${P.esc(P.area(d.area))}</b><small>${P.esc(P.religion(d.faith).label)}</small></span><button type="button" data-realm-cmd="convertArea" data-area="${P.esc(d.area)}" ${canConvert ? '' : 'disabled'}>${P.esc(L('info.convert'))}</button></li>`).join('')}</ul></details>` : ''}
             </section>
         `;
@@ -1051,7 +1313,8 @@ const EUHud = {
             const costHtml = P.costHtml({ adm: pwr.adm, dip: pwr.dip, mil: pwr.mil, ducats: price.ducats }) || '—';
             const costTip = [pwr.adm ? `${pwr.adm} ${L('stat.adm')}` : '', pwr.dip ? `${pwr.dip} ${L('stat.dip')}` : '', pwr.mil ? `${pwr.mil} ${L('stat.mil')}` : '', price.ducats ? `${price.ducats} дук.` : ''].filter(Boolean).join(' + ') || 'Бесплатно';
             const chKind = card.character && card.character.kind ? L(card.character.kind === 'leader' ? 'hand.leader' : 'hand.advisor') : '';
-            const subtitle = card.character && card.character.name ? `${card.character.name}${chKind ? ' · ' + chKind : ''}` : (P.cardType(card.type) || 'Действие');
+            const chStat = card.character && P.characterSummary ? P.characterSummary(card.character) : '';
+            const subtitle = card.character && card.character.name ? `${card.character.name}${chStat ? ' · ' + chStat : chKind ? ' · ' + chKind : ''}` : (P.cardType(card.type) || 'Действие');
             const isPlayable = !!(card.paid && card.canPlay && !cleanup);
             const cls = !card.paid ? 'unpaid' : isPlayable ? 'playable' : '';
             return `<article class="hand-card ${cls}" style="--deck:${deck[2]};--card-index:${i}">
@@ -1091,9 +1354,15 @@ const EUHud = {
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
     openCard(id, kind) {
-        const card = (kind === 'hand' ? this._hand : this._events).find(c => (kind === 'hand' ? c.instance : c.id) === id);
+        const P = EUPresentation, L = k => t(k);
+        let card = (kind === 'hand' ? this._hand : this._events).find(c => (kind === 'hand' ? c.instance : c.id) === id);
+        let pendingReadOnly = false;
+        if (!card && kind === 'event' && this._view?.eventResolution?.id === id && P.eventCard) {
+            const raw = P.eventCard(id);
+            if (raw) { card = { ...raw, faceUp: true }; pendingReadOnly = true; }
+        }
         if (!card || (kind === 'event' && !card.faceUp)) return;
-        const P = EUPresentation, L = k => t(k), art = P.art(card);
+        const art = P.art(card);
         const deck = P.decks[card.deck] || ['Событие эпохи', 'book', '#9c8558'];
         const deckTitle = card.deck ? P.deckLabel(card.deck) : (P._isRu() ? 'Событие эпохи' : 'Age Event');
         this._hideReturnCard();
@@ -1109,13 +1378,30 @@ const EUHud = {
         const canKeep = this._view && this._view.turn && this._view.turn.phase === 'draw';
         const cleanup = this._view && this._view.turn?.phase === 'cleanup';
         const ch = kind === 'hand' && card.character && card.character.name ? card.character : null;
-        const canAppoint = !!(ch && ch.kind && this._view?.turn?.phase === 'action' && Number(this._view.turn.seat) === Number(mySeat) && !(mySeat != null && this._view.mats?.[mySeat]?.hasPassed));
+        const rawEv = kind === 'event' && P.eventCard ? P.eventCard(card.id) : null;
+        const evRuler = kind === 'event' && (card.ruler || (rawEv && rawEv.ruler)) ? (card.ruler || rawEv.ruler) : null;
+        const myMat = mySeat != null && this._view?.mats ? this._view.mats[mySeat] : null;
+        const canAppoint = !!(ch && ch.kind && this._view?.turn?.phase === 'action' && Number(this._view.turn.seat) === Number(mySeat) && !(myMat && myMat.hasPassed));
         const appointBtn = canAppoint ? `<button type="button" data-card-appoint="${P.esc(id)}" data-appoint-as="${ch.kind === 'advisor' ? 'advisor' : 'general'}">${P.icon('crown')}${P.esc(L(ch.kind === 'advisor' ? 'hand.appointAdvisor' : 'hand.appointLeader'))} ${ch.kind === 'advisor' ? P.mpChip('ducats', ch.upkeep || 0) : P.mpChip('mil', ch.appoint || 0)}</button>` : '';
         const pwr = card.price && card.price.power || {};
         const cardCostHtml = kind === 'hand' ? P.costHtml({ adm: pwr.adm, dip: pwr.dip, mil: pwr.mil, ducats: card.price && card.price.ducats }) : '';
+        let charBlockHtml = '';
+        if (ch && P.characterCardHtml) {
+            const existingAdv = ch.kind === 'advisor' && myMat ? (myMat.advisors || []).find(a => String(a.type || '').toLowerCase() === String(ch.type || '').toLowerCase()) : null;
+            const existingGen = ch.kind === 'leader' && myMat ? myMat.general : null;
+            const replaceNote = existingAdv ? `<small class="char-replace-note">${P._isRu() ? `Заменит текущего советника: ${existingAdv.name}` : `Will replace current advisor: ${existingAdv.name}`}</small>`
+                : existingGen ? `<small class="char-replace-note">${P._isRu() ? `Заменит текущего генерала: ${existingGen.name}` : `Will replace current general: ${existingGen.name}`}</small>` : '';
+            charBlockHtml = `<div class="detail-character-wrap">${P.characterCardHtml(ch)}${replaceNote}</div>`;
+        } else if (evRuler && P.characterCardHtml) {
+            const incoming = { name: evRuler.name, skill: evRuler.abilities || evRuler.skill, mortality: evRuler.mortality, dice: evRuler.battleDice || evRuler.dice, illHealth: evRuler.illHealth };
+            charBlockHtml = `<div class="detail-character-wrap">${P.characterCardHtml(incoming, { label: P._isRu() ? 'Правитель события' : 'Event Ruler', compare: myMat && myMat.ruler })}</div>`;
+        }
+        const evActionsHtml = pendingReadOnly
+            ? `<small class="muted">${P._isRu() ? 'Это событие сейчас активно — примите решение в панели «События».' : 'This event is currently resolving — make your choice in the Events panel.'}</small><button type="button" data-dialog-close>${P._isRu() ? 'Закрыть' : 'Close'}</button>`
+            : `${options.length ? `<label for="eu-event-choice">Ваше решение</label><select id="eu-event-choice" data-event-option="${P.esc(id)}">${options.map(opt => { const loc = P.eventOption(card.id, opt); return `<option value="${P.esc(opt.key || opt.choice)}" ${(opt.key || opt.choice) === this._eventChoices[id] ? 'selected' : ''}>${P.esc(opt.choice || opt.key)} · ${P.esc(P.plain(loc.title || loc.text || ''))}</option>`; }).join('')}</select>` : ''}${otherPicker}<button class="primary" data-event-pick="${P.esc(id)}" ${this._eventAvailable ? '' : 'disabled'}>Принять решение ${P.icon('arrow')}</button>${this._eventAvailable ? '' : '<small class="muted">Событие выбирается в ваш ход, в фазе действий.</small>'}`;
         this._els.dialogBody.innerHTML = `<div class="card-detail" style="--deck:${deck[2]}"><div class="detail-illustration ${art ? '' : 'engraved'}" ${art ? `style="background-image:url('${art}')"` : ''}>${art ? '' : P.icon(deck[1])}<span>${P.icon(deck[1])}${P.esc(deckTitle)}${cardCostHtml ? ' · ' + cardCostHtml : ''}</span></div><div class="detail-copy"><span class="eyebrow">${P.esc(card.id)}${card.type ? ' · ' + P.esc(P.cardType(card.type)) : ''}</span><h2 id="eu-dialog-title">${P.esc(locTitle)}</h2>${card.title && locTitle !== card.title ? `<p class="original-title">${P.esc(card.title)}</p>` : ''}<div class="rules-text">${lines.map(line => '<p>' + P.rich(line) + '</p>').join('')}${locOpts.map(({ opt, loc, hasCrown }) => `<div class="event-option"><b>${P.esc(opt.choice || opt.key)}${hasCrown ? ' ' + P.tokenHtml('корона') : ''} · ${P.rich(loc.title)}</b><p>${P.rich(loc.text)}</p></div>`).join('')}${!lines.length && !options.length ? '<p>Дополнительного текста в открытом состоянии карты нет.</p>' : ''}</div>
-            ${ch ? `<div class="detail-character">${P.icon('reserve')}<div><small>${P.esc(ch.kind ? L(ch.kind === 'leader' ? 'hand.leader' : 'hand.advisor').toUpperCase() : 'ПЕРСОНАЖ КАРТЫ')}</small><b>${P.esc(ch.name)}</b></div></div>` : ''}
-            <div class="detail-actions">${kind === 'hand' ? !card.paid ? `<button class="primary" data-card-keep="true" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Оставить · ${P.mpChip('ducats', this._keepCost)}</button><button data-card-keep="false" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Сбросить</button>` : cleanup ? `<button data-card-discard="${P.esc(id)}">Сбросить карту</button>` : `${card.canPlay ? (card.play && typeof EUContentUI !== 'undefined' ? EUContentUI.form(card.play, 'playCard', card.instance) : `<button class="primary" data-card-play="${P.esc(id)}">Сыграть карту${cardCostHtml ? ' ' + cardCostHtml : ''}</button>`) : '<span class="muted">Карта оплачена. Сейчас её нельзя сыграть.</span>'}${appointBtn}` : `${options.length ? `<label for="eu-event-choice">Ваше решение</label><select id="eu-event-choice" data-event-option="${P.esc(id)}">${options.map(opt => { const loc = P.eventOption(card.id, opt); return `<option value="${P.esc(opt.key || opt.choice)}" ${(opt.key || opt.choice) === this._eventChoices[id] ? 'selected' : ''}>${P.esc(opt.choice || opt.key)} · ${P.esc(P.plain(loc.title || loc.text || ''))}</option>`; }).join('')}</select>` : ''}${otherPicker}<button class="primary" data-event-pick="${P.esc(id)}" ${this._eventAvailable ? '' : 'disabled'}>Принять решение ${P.icon('arrow')}</button>${this._eventAvailable ? '' : '<small class="muted">Событие выбирается в ваш ход, в фазе действий.</small>'}`}</div><small class="source-note">${P._isRu && !P._isRu() ? 'Hold cursor for 1s on an icon or underlined term for rules help. Click a realm or area name to locate it on the map.' : 'Удерживайте курсор 1 сек. на значке или подчёркнутом термине для справки. Нажмите на название страны или области, чтобы показать на карте.'}</small></div></div>`;
+            ${charBlockHtml}
+            <div class="detail-actions">${kind === 'hand' ? !card.paid ? `<button class="primary" data-card-keep="true" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Оставить · ${P.mpChip('ducats', this._keepCost)}</button><button data-card-keep="false" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Сбросить</button>` : cleanup ? `<button data-card-discard="${P.esc(id)}">Сбросить карту</button>` : `${card.canPlay ? (card.play && typeof EUContentUI !== 'undefined' ? EUContentUI.form(card.play, 'playCard', card.instance) : `<button class="primary" data-card-play="${P.esc(id)}">Сыграть карту${cardCostHtml ? ' ' + cardCostHtml : ''}</button>`) : '<span class="muted">Карта оплачена. Сейчас её нельзя сыграть.</span>'}${appointBtn}` : evActionsHtml}</div><small class="source-note">${P._isRu && !P._isRu() ? 'Hold cursor for 0.5s on an icon or underlined term for rules help. Click a realm or area name to locate it on the map.' : 'Удерживайте курсор 0,5 сек. на значке или подчёркнутом термине для справки. Нажмите на название страны или области, чтобы показать на карте.'}</small></div></div>`;
         if (typeof EUContentUI !== 'undefined') EUContentUI.bind(this._els.dialogBody, command => { if (this._onContent) this._onContent(command); });
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
@@ -1149,11 +1435,20 @@ const EUHud = {
         const P = EUPresentation, L = (k, v) => t(k, v);
         const mp = this._view?.diplo?.warPower ?? 1;
         const stab = this._view?.diplo?.warStability ?? 2;
+        const ov = P.overlordOf ? P.overlordOf(this._view, realmId) : null;
+        const allies = (P.alliesOf ? P.alliesOf(this._view, realmId) : []).filter(a => a !== ov);
+        const defenders = [...(ov ? [{ id: ov, role: L('info.overlord') }] : []), ...allies.map(id => ({ id, role: L('info.allies') }))];
+        const provs = (this._view?.sieges?.provinces || []).filter(p => P.owner(p) === realmId);
+        const defHtml = defenders.length
+            ? `<div class="war-defenders"><small>${P.esc(L('realm.warAlliesWarn'))}</small><div>${defenders.map(d => `<span class="war-def-chip">${P.shield(d.id, 'mini-shield')} ${P.esc(P.realm(d.id))} <em>(${P.esc(d.role)})</em></span>`).join('')}</div></div>`
+            : '';
+        const sizeNote = provs.length ? `<small class="muted">${P.esc(L('realm.citiesOwned'))}: ${provs.length}</small>` : '';
         this._lastFocus = document.activeElement; this._dialogCard = null;
         this._els.dialogBody.innerHTML = `<div class="help-content war-confirm-dialog">
             <span class="eyebrow">${P.esc(L('realm.wars').toUpperCase())}</span>
             <h2 id="eu-dialog-title">${P.esc(L('war.confirmTitle'))}</h2>
-            <div class="war-confirm-target">${P.shield(realmId)}<p>${P.costHtml(L('war.confirmBody', { name: realmName, mp, stab }))}</p></div>
+            <div class="war-confirm-target">${P.shield(realmId)}<div><p>${P.costHtml(L('war.confirmBody', { name: realmName, mp, stab }))}</p>${sizeNote}</div></div>
+            ${defHtml}
             <div class="detail-actions">
                 <button type="button" class="danger-btn primary-danger" data-realm-cmd="${isNpr ? 'warOnNpr' : 'declareWar'}" data-realm="${P.esc(realmId)}" data-close-dialog="1">${P.icon('swords')} ${P.esc(L('war.confirmBtn'))} ${P.mpChip('mil', mp)}</button>
                 <button type="button" data-dialog-close>${P.esc(L('guide.cancel'))}</button>
@@ -1184,32 +1479,34 @@ const EUHud = {
         const renderRow = (type, isSea) => {
             const pr = prices[type] || {};
             const hasMerc = !isSea && pr.mercenary != null;
+            const role = L('recruit.' + type + 'Role');
+            const qBtn = P.helpBtn ? P.helpBtn(type, 'eu-help-inline') : '';
             return `<div class="recruit-row" data-r-type="${type}" data-r-sea="${isSea ? '1' : '0'}">
-                <div class="recruit-row-name"><b>${P.esc(L('recruit.' + type))}</b><small>${P.mpChip('ducats', pr.regular)}${hasMerc ? ` · ${P.esc(L('recruit.merc'))} ${P.mpChip('ducats', pr.mercenary)}` : ''}</small></div>
-                ${hasMerc ? `<label class="recruit-merc"><input type="checkbox" data-r-merc><span>${P.esc(L('recruit.merc'))}</span></label>` : '<span></span>'}
+                <div class="recruit-row-name"><b data-term="${type}">${P.esc(L('recruit.' + type))}${qBtn}</b><small>${P.mpChip('ducats', pr.regular)}${hasMerc ? ` · ${P.esc(L('recruit.merc'))} ${P.mpChip('ducats', pr.mercenary)}` : ''}</small>${role ? `<span class="recruit-role">${P.esc(role)}</span>` : ''}</div>
+                ${hasMerc ? `<label class="recruit-merc"><input type="checkbox" data-r-merc><span data-term="mercenary">${P.esc(L('recruit.merc'))}</span></label>` : '<span></span>'}
                 <div class="recruit-stepper"><button type="button" data-r-step="-1" aria-label="−">−</button><input type="number" data-r-count min="0" max="20" value="0" aria-label="${P.esc(L('recruit.' + type))}"><button type="button" data-r-step="1" aria-label="+">+</button></div>
             </div>`;
         };
         this._lastFocus = document.activeElement; this._dialogCard = null;
         this._els.dialogBody.innerHTML = `<div class="help-content recruit-dialog">
             <span class="eyebrow">${P.esc(L('recruit.kicker'))}</span>
-            <h2 id="eu-dialog-title">${P.esc(L('recruit.title'))}</h2>
+            <h2 id="eu-dialog-title">${P.esc(L('recruit.title'))} ${P.helpBtn ? P.helpBtn('act.recruit', 'eu-help-inline') : ''}</h2>
             <p class="recruit-note">${P.costHtml(L('recruit.note', { mp: mpCost }))}</p>
             <div class="recruit-summary-strip">
-                <div><small>${P.icon('coin')} ${P.esc(L('stat.ducats'))}</small><b>${Math.round(ducats)}</b></div>
-                <div><small>${P.icon('swords')} ${P.esc(L('stat.mil'))}</small><b>${mil}</b></div>
-                <div><small>${P.icon('reserve')} ${P.esc(L('realm.available'))}</small><b>${res.available ?? 0} / ${res.capacity ?? 0}</b></div>
-                <div><small>${P.esc(L('realm.exhausted'))}</small><b>${res.exhausted ?? 0}</b></div>
+                <div data-term="ducats"><small>${P.icon('coin')} ${P.esc(L('stat.ducats'))}</small><b>${Math.round(ducats)}</b></div>
+                <div data-term="mil"><small>${P.icon('swords')} ${P.esc(L('stat.mil'))}</small><b>${mil}</b></div>
+                <div data-term="manpower"><small>${P.icon('reserve')} ${P.esc(L('realm.available'))}</small><b>${res.available ?? 0} / ${res.capacity ?? 0}</b></div>
+                <div data-term="manpower"><small>${P.esc(L('realm.exhausted'))}</small><b>${res.exhausted ?? 0}</b></div>
             </div>
             ${!active ? `<p class="area-closed">${P.esc(L('recruit.notActive'))}</p>` : ''}
             <div class="recruit-cols">
                 <div class="recruit-col">
-                    <h3>${P.icon('swords')} ${P.esc(L('recruit.landHeading'))}</h3>
+                    <h3>${P.icon('swords')} ${P.esc(L('recruit.landHeading'))} ${P.helpBtn ? P.helpBtn('army', 'eu-help-inline') : ''}</h3>
                     <label class="recruit-select">${P.esc(L('recruit.landWhere'))}<select data-r-land-where ${areas.length ? '' : 'disabled'}>${areas.map(a => `<option value="${P.esc(a)}" ${a === defaultArea ? 'selected' : ''}>${P.esc(P.area(a))}</option>`).join('')}</select></label>
                     ${landTypes.map(k => renderRow(k, false)).join('')}
                 </div>
                 <div class="recruit-col">
-                    <h3>${P.icon('ship')} ${P.esc(L('recruit.seaHeading'))}</h3>
+                    <h3>${P.icon('ship')} ${P.esc(L('recruit.seaHeading'))} ${P.helpBtn ? P.helpBtn('ships', 'eu-help-inline') : ''}</h3>
                     <label class="recruit-select">${P.esc(L('recruit.seaWhere'))}<select data-r-sea-where ${ports.length ? '' : 'disabled'}>${ports.length ? ports.map(n => `<option value="${P.esc(n)}" ${n === defaultPort ? 'selected' : ''}>${P.esc(P.city(n))}</option>`).join('') : `<option value="">${P.esc(L('recruit.noPorts'))}</option>`}</select></label>
                     ${seaTypes.map(k => renderRow(k, true)).join('')}
                 </div>
@@ -1292,7 +1589,7 @@ const EUHud = {
             <span class="catalog-icon">${P.icon(iconName)}</span>
             <div class="catalog-body">
                 <div class="catalog-head"><b>${P.esc(title)}</b><span class="cost-chip ${kind}">${P.costHtml(cost)}</span></div>
-                <small>${P.esc(desc)}</small>
+                <small>${P.rich ? P.rich(desc) : P.esc(desc)}</small>
             </div>
             <span class="act-pair"><button type="button" ${attrs} ${disabled ? 'disabled' : ''}>${P.esc(btnLabel)}</button>${helpTerm && P.helpBtn ? P.helpBtn(helpTerm, 'eu-help-inline') : ''}</span>
         </div>`;
@@ -1351,7 +1648,7 @@ const EUHud = {
         const eyebrow = meta.eyebrow ? P.esc(meta.eyebrow) : meta.area ? L('info.provinceEyebrow') + P.esc(P.area(meta.area)) : L('info.mapEyebrow');
         const badges = (meta.badges || []).length ? `<div class="inspector-badges">${meta.badges.map(b => `<span class="insp-badge ${P.esc(b.tone || '')}">${b.icon ? P.icon(b.icon) : ''}${P.esc(b.label)}</span>`).join('')}</div>` : '';
         this._els.info.innerHTML = `<div class="province-heading"><span class="eyebrow">${eyebrow}</span><h3>${P.esc(meta.rawTitle ? title : P.city(title))}</h3>${!meta.rawTitle && P.city(title) !== title ? `<small>${P.esc(title)}</small>` : ''}${badges}</div>
-            ${meta.owner ? `<div class="province-owner">${P.shield(meta.owner)}<span><small>${P.esc(L('info.owner'))}</small><b>${P.esc(P.realm(meta.owner))}</b></span></div>` : ''}
+            ${meta.owner ? `<button type="button" class="province-owner is-clickable" data-realm-go="${P.esc(meta.owner)}" title="${P.esc(L('info.inspectOwner'))}">${P.shield(meta.owner)}<span><small>${P.esc(L('info.owner'))}</small><b>${P.esc(P.realm(meta.owner))}</b></span>${P.icon('arrow')}</button>` : ''}
             ${this._renderInspectorActions(meta.actions)}
             ${meta.extraHtml || ''}
             <dl class="province-facts">${rows.map(([k,v]) => `<div><dt>${P.esc(k)}</dt><dd>${P.esc(v)}</dd></div>`).join('')}</dl>
@@ -1363,14 +1660,112 @@ const EUHud = {
         const P = EUPresentation, L = key => t(key);
         const count = cities.length;
         const badges = (meta.badges || []).length ? `<div class="inspector-badges">${meta.badges.map(b => `<span class="insp-badge ${P.esc(b.tone || '')}">${b.icon ? P.icon(b.icon) : ''}${P.esc(b.label)}</span>`).join('')}</div>` : '';
+        const infList = this._view && P.areaInfluence ? P.areaInfluence(this._view, name) : [];
+        const infTotal = infList.reduce((s, x) => s + x.value, 0);
+        const infMax = (this._view && this._view.diplo && this._view.diplo.influenceMax) || 5;
+        const infHtml = `<div class="area-inf-box"><div class="section-heading"><span>${P.esc(L('info.influenceHeading'))}</span><small>${infTotal}/${infMax}</small></div>${infList.length
+            ? `<div class="area-inf-list">${infList.map(it => `<button type="button" class="area-inf-chip${it.mine ? ' mine' : ''}" data-realm-go="${P.esc(it.realm)}">${P.shield(it.realm, 'mini-shield')}<span>${P.esc(P.realm(it.realm))}</span><b>${it.value}</b></button>`).join('')}</div>`
+            : `<small class="muted">${P.esc(L('info.noInfluence'))}</small>`}</div>`;
+        const cityTags = p => {
+            if (!this._view || !P.cityStatus) return '';
+            const row = (this._view.sieges && this._view.sieges.provinces || []).find(r => r.name === p.name);
+            const st = P.cityStatus(this._view, p.name, p.owner, row);
+            const tags = [];
+            if (st.war) tags.push(`<i class="cb cb-war" title="${P.esc(L('info.atWar'))}">⚔</i>`);
+            if (st.occupiedBy) tags.push(`<i class="cb cb-occ" title="${P.esc(L('info.occupied'))}: ${P.esc(P.realm(st.occupiedBy))}">⚑</i>`);
+            if (st.rebel || st.unrest) tags.push(`<i class="cb cb-unrest" title="${P.esc(L(st.rebel ? 'info.rebel' : 'info.unrest'))}">!</i>`);
+            if (st.overlord) tags.push(`<i class="cb cb-vassal" title="${P.esc(L('info.overlord'))}: ${P.esc(P.realm(st.overlord))}">♛</i>`);
+            if (st.ally) tags.push(`<i class="cb cb-ally${st.allyMine ? ' mine' : ''}" title="${P.esc(L('info.allies'))}: ${P.esc(P.realm(st.ally))}">★</i>`);
+            return tags.length ? `<span class="city-badges">${tags.join('')}</span>` : '';
+        };
         this._els.info.innerHTML = `<div class="province-heading"><span class="eyebrow">${P.esc(L('info.areaEyebrow') + count + P.esc(L('info.areaCities')))}</span><h3 class="area-title">${P.esc(P.area(name))}</h3>${badges}</div>
             ${meta.offLimits ? `<p class="area-closed">${P.esc(L('info.areaClosed'))}</p>` : ''}
             ${this._renderInspectorActions(meta.actions)}
+            ${infHtml}
             <dl class="province-facts"><div><dt>${P.esc(L('fact.religion'))}</dt><dd>${P.esc(L('faith.' + (meta.faith || 'unknown')))}</dd></div><div><dt>${P.esc(L('fact.hre'))}</dt><dd>${P.esc(this._hreText(meta.hre, meta.hreLeft))}</dd></div></dl>
-            <div class="area-city-list">${cities.map(p => `<button data-province-go="${P.esc(p.name)}">${P.shield(p.owner)}<span><b class="${p.capital ? 'is-capital' : ''}">${P.esc(P.city(p.name))}</b><small>${P.esc(P.realm(p.owner))}${p.size ? ' · ' + P.esc(L('info.largeCity')) : ''}${p.hre ? ' · ' + this._hreText(p.hre, meta.hreLeft) : ''}</small></span>${P.icon('arrow')}</button>`).join('')}</div>
+            <div class="area-city-list">${cities.map(p => `<button data-province-go="${P.esc(p.name)}">${P.shield(p.owner)}<span><b class="${p.capital ? 'is-capital' : ''}">${P.esc(P.city(p.name))}</b>${cityTags(p)}<small>${P.esc(P.realm(p.owner))}${p.size ? ' · ' + P.esc(L('info.largeCity')) : ''}${p.hre ? ' · ' + this._hreText(p.hre, meta.hreLeft) : ''}</small></span>${P.icon('arrow')}</button>`).join('')}</div>
             <div class="province-tags">${armies.map(a => `<span>${P.icon('flag')}${P.esc(P.realm(a.realm))} · ${P.esc(L('info.force'))} ${P.esc(a.strength)}</span>`).join('')}</div>
             <p class="inspector-note">${P.esc(L('info.clickCityHint'))}</p>`;
         if (meta.open !== false) this.setTab('info');
+    },
+    /** Open-information dossier for any Player Realm (PR) or Non-Player Realm (NPR). */
+    showRealm(data, open = true) {
+        if (!data || !data.id || !this._els.info) return;
+        const P = EUPresentation, L = k => t(k), ru = !P._isRu || P._isRu();
+        const id = data.id;
+        const title = P.realm(id);
+        const badges = (data.badges || []).map(b => `<span class="insp-badge ${P.esc(b.tone || '')}">${b.icon ? P.icon(b.icon) : ''}${P.esc(b.label)}</span>`).join('');
+        const actions = (data.actions || []).length ? this._renderInspectorActions(data.actions) : '';
+        const quickBtns = `<div class="dossier-quick">
+            <button type="button" data-highlight-realm="${P.esc(id)}">${P.icon('target')} ${P.esc(L('realm.highlightAll'))}</button>
+            ${data.isMine ? `<button type="button" data-tab="realm">${P.icon('crown')} ${P.esc(L('hud.tabs.realm'))}</button>` : ''}
+        </div>`;
+        const linkRealm = rid => `<button type="button" class="dossier-chip" data-realm-go="${P.esc(rid)}">${P.shield(rid, 'mini-shield')}${P.esc(P.realm(rid))}</button>`;
+        let body = '';
+        if (data.isPr && data.mat) {
+            const m = data.mat;
+            const rulerHtml = P.characterCardHtml ? P.characterCardHtml(m.ruler, { label: L('realm.ruler'), emptyText: ru ? 'Междуцарствие' : 'Interregnum', compact: true }) : '';
+            const facts = [
+                [L('stat.prestige'), m.prestige ?? '—', 'prestige'],
+                [L('stat.stability'), m.stability == null ? '—' : (m.stability > 0 ? '+' + m.stability : m.stability), 'stability'],
+                [L('stat.ducats'), m.ducats == null ? '—' : Math.round(m.ducats), 'ducats'],
+                [ru ? 'Займы' : 'Loans', (m.interest || []).length, 'loan'],
+                [L('fact.religion'), m.religion ? L('faith.' + m.religion) : '—', 'stateReligion'],
+                [L('stat.provinces'), data.cities.length, 'town'],
+                [ru ? 'Вассалы' : 'Vassals', (m.vassals || []).length, 'vassal'],
+                [L('realm.handCount'), data.handCount == null ? '—' : data.handCount, 'actionCard'],
+            ];
+            if (data.cubes && data.cubes.max) facts.push([L('realm.cubes'), `${data.cubes.free}/${data.cubes.max}`, 'influence']);
+            if (m.bot) facts.push([L('realm.botPower'), `${m.botPower ?? 0} (${ru ? 'потр.' : 'spent'} ${m.botSpent ?? 0})`, 'botPower']);
+            const mpHtml = m.monarch ? `<div class="dossier-powers">${P.mpChip('adm', m.monarch.adm ?? 0)}${P.mpChip('dip', m.monarch.dip ?? 0)}${P.mpChip('mil', m.monarch.mil ?? 0)}</div>` : '';
+            const resLine = `<div class="dossier-section"><h4>${P.icon('reserve')} ${P.esc(L('stat.manpower'))} ${P.helpBtn ? P.helpBtn('manpower', 'eu-help-inline') : ''}</h4><dl class="province-facts">
+                <div data-term="manpower"><dt>${ru ? 'Доступно' : 'Available'}</dt><dd>${m.manpowerAvailable ?? 0}</dd></div>
+                <div data-term="manpower"><dt>${ru ? 'Уставшие' : 'Exhausted'}</dt><dd>${m.manpowerExhausted ?? 0}</dd></div>
+                <div data-term="manpower"><dt>${ru ? 'Бонус' : 'Bonus'}</dt><dd>${m.manpowerBonus ?? 0}</dd></div>
+                <div data-term="army"><dt>${ru ? 'На карте (отр.)' : 'Deployed'}</dt><dd>${data.deployedUnits}</dd></div>
+            </dl></div>`;
+            const forcesHtml = data.armies.length ? `<div class="dossier-section"><h4>${P.icon('swords')} ${ru ? 'Армии и флоты' : 'Armies & Fleets'}</h4><ul class="mini-link-list">${data.armies.map(a => `<li><button type="button" ${a.isPort ? `data-province-go="${P.esc(a.where)}"` : a.isSea ? `data-sea-go="${P.esc(a.where)}"` : `data-area-go="${P.esc(a.where)}"`}><span>${P.esc(a.label)}</span><small>${P.esc(a.summary)}</small></button></li>`).join('')}</ul></div>` : '';
+            const courtItems = [];
+            for (const adv of m.advisors || []) courtItems.push(P.characterCardHtml({ ...adv, kind: 'advisor' }, { compact: true }));
+            if (m.general) courtItems.push(P.characterCardHtml({ ...m.general, kind: 'leader' }, { label: ru ? 'Генерал' : 'General', compact: true }));
+            const courtHtml = courtItems.length ? `<div class="dossier-section"><h4>${P.icon('crown')} ${P.esc(L('realm.court'))}</h4><div class="dossier-chars">${courtItems.join('')}</div></div>` : '';
+            const relHtml = `<div class="dossier-section"><h4>${P.icon('quill')} ${P.esc(L('hud.tabs.diplo'))}</h4>
+                <div class="dossier-rel-row"><small>${P.esc(L('realm.wars'))}:</small><div>${data.wars.length ? data.wars.map(linkRealm).join('') : `<span class="muted">${ru ? 'Нет' : 'None'}</span>`}</div></div>
+                <div class="dossier-rel-row"><small>${ru ? 'Союзы' : 'Allies'}:</small><div>${data.allies.length ? data.allies.map(linkRealm).join('') : `<span class="muted">${ru ? 'Нет' : 'None'}</span>`}</div></div>
+                <div class="dossier-rel-row"><small>${ru ? 'Браки' : 'Marriages'}:</small><div>${data.marriages.length ? data.marriages.map(linkRealm).join('') : `<span class="muted">${ru ? 'Нет' : 'None'}</span>`}</div></div>
+            </div>`;
+            const ideasHtml = (data.ideas || []).length ? `<div class="dossier-section"><h4>${P.icon('book')} ${P.esc(L('realm.ideas'))} (${data.ideas.length})</h4><div class="dossier-chips">${data.ideas.map(it => `<span class="insp-badge">${P.esc(P.title(it.title || it.id || it))}</span>`).join('')}</div></div>` : '';
+            const doneMissions = data.missionsDone || [];
+            const missionsHtml = `<div class="dossier-section"><h4>${P.icon('laurel')} ${P.esc(L('hud.tabs.missions'))}</h4>
+                <div class="dossier-kv-line"><span>${P.esc(L('realm.secretMissions'))}</span><b>${data.missionCount ?? 0}</b></div>
+                ${data.isMine ? `<small class="muted">${ru ? 'Свои цели откройте во вкладке «Миссии».' : 'View your goals in the Missions tab.'}</small>` : `<small class="muted">${P.esc(L('realm.secretMissionsNote'))}</small>`}
+                ${doneMissions.length ? `<small class="dossier-subhead">${P.esc(L('realm.completedMissions'))} (${doneMissions.length})</small><ul class="dossier-list">${doneMissions.map(idOrObj => `<li>${P.esc(P.title(typeof idOrObj === 'string' ? (data.missionTitles[idOrObj] || idOrObj) : (idOrObj.title || idOrObj.id)))}</li>`).join('')}</ul>` : ''}
+                ${(data.milestones || []).length ? `<small class="dossier-subhead">${P.esc(L('realm.milestones'))}</small><ul class="dossier-list">${data.milestones.map(ms => `<li>${P.esc(P.title(ms.title || ms.id || ms))}</li>`).join('')}</ul>` : ''}
+            </div>`;
+            body = `${rulerHtml}${mpHtml}<dl class="province-facts">${facts.map(([k, v, term]) => `<div${term ? ` data-term="${term}"` : ''}><dt>${P.esc(k)}</dt><dd>${P.esc(v)}</dd></div>`).join('')}</dl>${resLine}${forcesHtml}${courtHtml}${relHtml}${ideasHtml}${missionsHtml}`;
+        } else {
+            // Non-Player Realm (NPR)
+            const relRows = [];
+            if (data.overlord) relRows.push(`<div class="dossier-rel-row"><small>${P.esc(L('info.overlord'))}:</small><div>${linkRealm(data.overlord)}</div></div>`);
+            relRows.push(`<div class="dossier-rel-row"><small>${ru ? 'Союзники' : 'Allies'}:</small><div>${data.allies.length ? data.allies.map(linkRealm).join('') : `<span class="muted">${ru ? 'Нет' : 'None'}</span>`}</div></div>`);
+            if (data.overlord || data.allies.length) relRows.push(`<small class="muted">${ru ? 'Сюзерен и союзники могут вступить в войну на стороне этой державы.' : 'Overlord and allies may join a war defending this realm.'}</small>`);
+            const facts = [
+                [L('realm.citiesOwned'), data.cities.length],
+                [ru ? 'Общий налог' : 'Total tax', data.totalTax],
+                [L('fact.religion'), data.religion ? L('faith.' + data.religion) : '—'],
+                [ru ? 'Беспорядки' : 'Unrest', data.unrestCount],
+            ];
+            if (data.manpower) facts.push([L('stat.manpower'), data.manpower]);
+            body = `<dl class="province-facts">${facts.map(([k, v]) => `<div><dt>${P.esc(k)}</dt><dd>${P.esc(v)}</dd></div>`).join('')}</dl>
+                <div class="dossier-section"><h4>${P.icon('quill')} ${P.esc(L('hud.tabs.diplo'))}</h4>${relRows.join('')}</div>`;
+        }
+        const citiesHtml = data.cities.length
+            ? `<div class="dossier-section"><h4>${P.icon('castle')} ${P.esc(L('realm.citiesOwned'))} (${data.cities.length})</h4><div class="area-city-list">${data.cities.map(p => `<button type="button" data-province-go="${P.esc(p.name)}">${P.shield(id)}<span><b class="${p.capital ? 'is-capital' : ''}">${P.esc(P.city(p.name))}</b><small>${P.esc(P.area(p.area))}${p.occupiedBy ? ' · ' + P.esc(L('info.occupied')) + ': ' + P.esc(P.realm(p.occupiedBy)) : ''}</small></span>${P.icon('arrow')}</button>`).join('')}</div></div>`
+            : '';
+        this._els.info.innerHTML = `<div class="province-heading dossier-heading">${P.shield(id, 'dossier-shield')}<div><span class="eyebrow">${P.esc(data.isPr ? L('realm.dossier') : L('realm.nprEyebrow'))}</span><h3>${P.esc(title)}</h3>${data.subtitle ? `<small>${P.esc(data.subtitle)}</small>` : ''}</div></div>
+            ${badges ? `<div class="inspector-badges">${badges}</div>` : ''}
+            ${quickBtns}${actions}${body}${citiesHtml}`;
+        if (open) this.setTab('info');
     },
     _hreText(hre, left) {
         const L = (key, vars) => t(key, vars);
@@ -1439,13 +1834,31 @@ const EUHud = {
         } else if (!off) {
             cta = `<span class="hover-cta">${P.esc(L('hover.clickInspect'))}</span>`;
         }
+        const effOwner = row ? P.owner(row) : province.owner;
         el.innerHTML = province.kind === 'area'
             ? `<small>${P.esc(L('hover.area'))}</small><b>${P.esc(P.area(province.name))}</b><span>${P.esc(this._countLabel(province.cities.length, 'hover.areaCities', 'hover.areaCitiesOne'))}${off ? ' · ' + P.esc(stripDot(L('hover.offLimits'))) : ''}</span>`
-            : `<small>${P.esc(L('hover.city'))}${province.capital ? P.esc(L('hover.capital')) : ''}</small><b>${P.esc(P.city(province.name))}</b><span>${P.esc(P.realm(row ? P.owner(row) : province.owner))} · ${P.esc(P.area(province.area))}</span>`;
+            : `<small>${P.esc(L('hover.city'))}${province.capital ? P.esc(L('hover.capital')) : ''}</small><b class="hover-title-row">${effOwner ? P.shield(effOwner, 'mini-shield') : ''}${P.esc(P.city(province.name))}</b><span>${P.esc(P.realm(effOwner))} · ${P.esc(P.area(province.area))}</span>`;
+        if (province.kind !== 'area' && this._view && P.cityStatus) {
+            const st = P.cityStatus(this._view, province.name, effOwner, row);
+            const flags = [];
+            if (st.war) flags.push(L('info.atWar'));
+            if (st.occupiedBy) flags.push(`${L('info.occupied')}: ${P.realm(st.occupiedBy)}`);
+            if (st.rebel) flags.push(L('info.rebel'));
+            else if (st.unrest) flags.push(L('info.unrest'));
+            if (st.overlord) flags.push(`${L('info.overlord')}: ${P.realm(st.overlord)}`);
+            if (st.ally) flags.push(`${L('info.allies')}: ${P.realm(st.ally)}`);
+            if (flags.length) el.innerHTML += `<span class="hover-status">${P.esc(flags.join(' · '))}</span>`;
+        }
+        if (areaName && this._view && P.areaInfluence) {
+            const inf = P.areaInfluence(this._view, areaName);
+            if (inf.length) {
+                el.innerHTML += `<span class="hover-inf">${P.esc(L('info.influenceHeading'))}: ${P.esc(inf.map(i => `${P.realm(i.realm)} ${i.value}`).join(', '))}</span>`;
+            }
+        }
         if (province.layer === 'religion') el.innerHTML += `<span>${P.esc(L('faith.' + (province.religion || 'unknown')))}</span>`;
         if (province.layer === 'hre') el.innerHTML += `<span>${P.esc(this._hreText(province.kind === 'area' ? province.hre : !!province.hre, province.hreLeft))}</span>`;
         el.innerHTML += cta;
-        place(150);
+        place(185);
     },
 
     setForces(list = [], selectedKey = null) {
@@ -1617,7 +2030,13 @@ const EUHud = {
     // ── Interactive glossary tooltip (1 s hover-hold & instant '?' pin) ──────
     _cancelCodexHover() {
         clearTimeout(this._tipHoverTimer); this._tipHoverTimer = 0;
-        if (this._tipHoverTarget && this._tipHoverTarget.classList) this._tipHoverTarget.classList.remove('is-charging');
+        if (this._tipHoverTarget) {
+            if (this._tipHoverTarget.classList) this._tipHoverTarget.classList.remove('is-charging');
+            if (this._tipHoverTarget._savedTitle != null) {
+                this._tipHoverTarget.setAttribute('title', this._tipHoverTarget._savedTitle);
+                delete this._tipHoverTarget._savedTitle;
+            }
+        }
         this._tipHoverTarget = null;
     },
     _codexOver(event) {
@@ -1632,6 +2051,10 @@ const EUHud = {
         if (el === this._tipHoverTarget) return;
         if (this._tipAnchor === el && tip && !tip.hidden) { clearTimeout(this._tipCloseTimer); return; }
         this._cancelCodexHover();
+        if (typeof el.getAttribute === 'function' && el.hasAttribute && el.hasAttribute('title')) {
+            el._savedTitle = el.getAttribute('title');
+            el.removeAttribute('title');
+        }
         this._tipHoverTarget = el;
         if (el.classList) el.classList.add('is-charging');
         const nested = inTip;
@@ -1759,6 +2182,10 @@ const EUHud = {
         clearTimeout(this._tipCloseTimer); this._tipCloseTimer = 0;
         if (!force && this._tipPinned) return;
         this._tipPinned = false;
+        if (this._tipAnchor && this._tipAnchor._savedTitle != null) {
+            this._tipAnchor.setAttribute('title', this._tipAnchor._savedTitle);
+            delete this._tipAnchor._savedTitle;
+        }
         this._tipAnchor = null;
         this._tipCurrent = null;
         this._tipHistory = [];

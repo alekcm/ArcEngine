@@ -980,6 +980,7 @@ const EURulesData = {
         INFLUENCE_PER_TURN: 2,
         INFLUENCE_DUCATS: 3,
         INFLUENCE_POWER: 1,
+        SUPPLY_CUBES: 30,
         // 11.2 / 11.3: three of each; Cabinet grants one extra token.
         MARRIAGES: 3,
         ALLIANCES: 3,

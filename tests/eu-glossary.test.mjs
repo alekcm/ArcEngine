@@ -1,7 +1,8 @@
 // Tests for EUGlossary, interactive card term/icon/map-link annotations,
-// '?' help buttons, 1-second hover-hold popover, modal dialog top-layer
+// '?' help buttons, 0.5-second hover-hold popover, modal dialog top-layer
 // reparenting, return-to-card chip, and EUWorld3D.highlightEntity.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createRequire } from 'node:module';
 import { loadScripts } from './browser-scripts.mjs';
@@ -210,7 +211,7 @@ test('EUPresentation.rich annotates Russian inflections, map links, icons, and a
     assert.match(en, /data-term="influence"/);
 });
 
-test('EUHud codex enforces 1000ms hover hold, opens on disabled action ?, reparents into dialog, and returns from map link', () => {
+test('EUHud codex enforces 500ms hover hold, opens on disabled action ?, reparents into dialog, and returns from map link', () => {
     const clock = makeFakeClock();
     const env = loadScripts([
         'js/eu/EUData.js',
@@ -274,21 +275,21 @@ test('EUHud codex enforces 1000ms hover hold, opens on disabled action ?, repare
     root.addEventListener('mouseover', ev => H._codexOver(ev));
     root.addEventListener('mouseout', ev => H._codexOut(ev));
 
-    // 1. Hover must wait strictly 1000 ms
+    // 1. Hover must wait strictly 500 ms
     termEl.dispatch('mouseover');
     assert.equal(termEl.classList.contains('is-charging'), true);
-    clock.advance(999);
-    assert.equal(tip.hidden, true, 'must stay hidden before 1000ms');
+    clock.advance(499);
+    assert.equal(tip.hidden, true, 'must stay hidden before 500ms');
     clock.advance(1);
-    assert.equal(tip.hidden, false, 'must open at 1000ms');
+    assert.equal(tip.hidden, false, 'must open at 500ms');
     assert.match(tip.innerHTML, /Династический брак/);
     assert.equal(tip.parentNode, dialog, 'must reparent into open modal dialog top layer');
     assert.equal(H._tipPinned, false);
 
-    // 2. Leaving before 1000ms cancels opening
+    // 2. Leaving before 500ms cancels opening
     H._hideCodex(true);
     termEl.dispatch('mouseover');
-    clock.advance(500);
+    clock.advance(250);
     termEl.dispatch('mouseout', { relatedTarget: root });
     assert.equal(termEl.classList.contains('is-charging'), false);
     clock.advance(600);
@@ -404,3 +405,172 @@ test('EUWorld3D.highlightEntity frames Muscovy, flashes labels, and clears meshe
         engine.dispose();
     }
 });
+
+test('UX overhaul: unique NPR coats, localized reactive event with ruler compare, cube reserve, bot log dedup, open-info dossier, and CSS guards', () => {
+    const { get } = loadScripts([
+        'js/eu/EUData.js',
+        'js/eu/EUGeography.js',
+        'js/eu/EURulesData.js',
+        'js/eu/EULocaleRu.js',
+        'js/eu/EULocaleRuEvents.js',
+        'js/eu/EUI18n.js',
+        'js/eu/EUGlossary.js',
+        'js/eu/EUPresentation.js',
+        'js/eu/EUContentUI.js',
+    ]);
+    const P = get('EUPresentation');
+    const CUI = get('EUContentUI');
+    const DATA = get('EU_DATA');
+    get('EUI18n').set('ru');
+
+    // 1. Every printed realm gets a unique coat of arms SVG (no shared star fallback).
+    const seen = new Set();
+    for (const r of DATA.realms.realms) {
+        const svg = P.shield(r.id);
+        assert.equal(seen.has(svg), false, `duplicate shield for ${r.id}`);
+        seen.add(svg);
+    }
+    assert.ok(seen.size >= 180);
+
+    // 2. Reactive event text (Wars of the Roses 103-1 B) resolves to Russian with interactive tokens + ruler comparison.
+    const view = {
+        you: { seat: 0 },
+        seats: [
+            { seat: 0, name: 'Host', realm: 'england', you: true },
+            { seat: 2, name: 'Bot', realm: 'france' },
+        ],
+        mats: {
+            0: { id: 'england', ruler: { name: 'Henry VI Lancaster', skill: { adm: 1, dip: 1, mil: 1 }, mortality: 'квадрат' }, influence: [{ area: 'FRANCE', value: 2 }] },
+            2: { id: 'france', bot: true, ruler: { name: 'Charles VII', skill: { adm: 3, dip: 3, mil: 2 } }, influence: [{ area: 'FRANCE', value: 1 }], missionCount: 2, missionsDone: ['M-01'] },
+        },
+        diplo: {
+            marriages: [], alliances: [], maxMarriages: 3, maxAlliances: 3,
+            influencePerTurn: 2, influenceMax: 5,
+            cubes: { free: 24, used: 6, max: 30 },
+            options: { marriage: [], alliance: [], combined: [], forge: [] },
+        },
+        nprOverlords: { burgundy: 'france' },
+        nprAllies: [{ bot: 'france', realm: 'scotland' }],
+        nprUnrest: { scotland: ['Lothian'] },
+        eventResolution: {
+            id: '103-1', title: 'Wars of the Roses', actor: 2, seat: 0, option: 'B', waitingBattle: false,
+            decision: {
+                token: 2,
+                text: '›England loses 1 [Stability] and 1 [Prestige]. You gain 1 [Diplomatic Power].',
+                variants: [
+                    { id: 'yes', label: 'Назначить: Edward IV', choices: [] },
+                    { id: 'no', label: 'Сохранить правителя', choices: [] },
+                ],
+            },
+        },
+    };
+    const evHtml = CUI.event(view);
+    assert.match(evHtml, /data-map-id="england"[^>]*>Англия<\/span>\s+теряет 1/);
+    assert.doesNotMatch(evHtml, /›England loses/);
+    assert.match(evHtml, /eu-tok-/);
+    assert.match(evHtml, /ruler-compare/);
+    assert.match(evHtml, /Henry VI Lancaster/);
+    assert.match(evHtml, /Edward IV/);
+    assert.match(evHtml, /\+2/); // MIL delta 3 - 1
+    assert.match(evHtml, /Франция/);
+
+    // 3. Cube reserve is always rendered in diplomacy panel even when influenceAction is empty.
+    const dipHtml = CUI.diplomacy(view);
+    assert.match(dipHtml, /24\/30/);
+
+    // 4. Shared status/influence helpers reflect exact state shapes (nprAllies array, nprUnrest array, nprOverlords).
+    assert.equal(P.overlordOf(view, 'burgundy'), 'france');
+    assert.deepEqual([...P.alliesOf(view, 'scotland')], ['france']);
+    assert.equal(P.cityStatus(view, 'Lothian', 'scotland', null).unrest, true);
+    assert.equal(P.cityStatus(view, 'Ayrshire', 'scotland', null).unrest, false);
+    const inf = P.areaInfluence(view, 'france');
+    assert.deepEqual(JSON.parse(JSON.stringify(inf)), [
+        { realm: 'england', value: 2, mine: true },
+        { realm: 'france', value: 1, mine: false },
+    ]);
+
+    // 5. CSS enforces 0.5s charge animation, high-contrast dark-backed area labels, and visible MIL token icon on primary buttons.
+    const css = readFileSync('assets/eu/eu3d.css', 'utf8');
+    assert.match(css, /animation:\s*euCodexCharge\s+0\.5s/);
+    assert.match(css, /button\.primary\s+\.eu-tok-mil\s*\{[^}]*color:\s*#ffc5b8/);
+    assert.match(css, /\.inspector-actions\s+button\.primary\s*>\s*\.eu-icon/);
+    assert.match(css, /\.area-label\s*\{[^}]*background:\s*#0c1c21a8/);
+});
+
+test('tooltip audit: accurate rules, ship classes, no tabletop jargon, valid UI data-terms & map aliases', () => {
+    const ctx = loadScripts([
+        'js/eu/EUData.js',
+        'js/eu/EUGeography.js',
+        'js/eu/EUAtlasData.js',
+        'js/eu/EUMap.js',
+        'js/eu/EULocaleRu.js',
+        'js/eu/EULocaleRuEvents.js',
+        'js/eu/EUI18n.js',
+        'js/eu/EUGlossary.js',
+        'js/eu/EUPresentation.js',
+    ]);
+    const G = ctx.get('EUGlossary');
+    const P = ctx.get('EUPresentation');
+    const D = ctx.get('EU_DATA');
+    const RUC = ctx.get('EU_LOCALE_RU_CONTENT');
+    const I = ctx.get('EUI18n');
+    const map = ctx.get('EUMap').build(1444);
+
+    // 1. Manpower stays free of mercenary comparison; mercenary owns exact hire/upkeep costs.
+    const mp = G.entries.manpower;
+    const mpText = [...(mp.summary || []), ...(mp.rules || []).flat(), ...(mp.tip || [])].join(' ');
+    assert.doesNotMatch(mpText, /наёмник|mercenar|вдвое/i);
+    const mercRu = G.entries.mercenary.summary[0] + ' ' + G.entries.mercenary.rules.map(r => r[0]).join(' ');
+    assert.match(mercRu, /на 2 дуката/);
+    assert.match(mercRu, /2 дуката за раунд вместо 1/);
+
+    // 2. No wrong ½-per-pair math or awkward tabletop phrasing.
+    const allGlossaryRu = Object.values(G.entries).map(e => [e.summary?.[0], ...(e.rules || []).map(r => r[0]), e.tip?.[0]].join(' ')).join('\n');
+    assert.doesNotMatch(allGlossaryRu, /½ дуката за пару|считаются парами|деревянных кубиков|стоящий купец|на планшете/i);
+    assert.doesNotMatch(G.entries.battleDice.rules.map(r => r[0]).join(' '), /череп/i);
+    assert.match(G.entries.vassal.rules[0][0], /2 вассала.*\+1 дукат/);
+    assert.match(G.entries.ships.rules.map(r => r[0]).join(' '), /в порту.*бесплатно/i);
+
+    // 3. Dedicated ship-class, army, port, and ruler entries exist and ENGLAND-r01c02 links both ship classes + admiral.
+    for (const id of ['lightShip', 'heavyShip', 'galley', 'army', 'port', 'ruler']) {
+        assert.ok(G.entries[id], `missing glossary entry: ${id}`);
+        assert.ok(G.entries[id].title[0] && G.entries[id].title[1], `missing bilingual title: ${id}`);
+        assert.ok(P.paths[G.entries[id].icon], `invalid icon for ${id}: ${G.entries[id].icon}`);
+    }
+    const [engReq, engRew] = RUC.missions['ENGLAND-r01c02'];
+    const reqHtml = P.rich(engReq);
+    const rewHtml = P.rich(engRew);
+    assert.match(reqHtml, /data-term="heavyShip"[^>]*>тяжёлых корабля<\/span>/);
+    assert.match(reqHtml, /data-term="lightShip"[^>]*>лёгких корабля<\/span>/);
+    assert.match(rewHtml, /data-term="leader"[^>]*>адмирала<\/span>/);
+
+    // 4. EN stability includes +3 overflow clause; termForAction maps openEvents -> event.
+    assert.match(G.entries.stability.rules.map(r => r[1]).join(' '), /\+2 ADM/);
+    assert.equal(G.termForAction('openEvents'), 'event');
+
+    // 5. Phase IV incomeTip does not claim trade is collected in Income phase.
+    assert.doesNotMatch(I.table.ru['phase.incomeTip'], /торговл/i);
+    assert.doesNotMatch(I.table.en['phase.incomeTip'], /trade/i);
+
+    // 6. Every ruMapAliases target exists in EU_DATA / EUMap.
+    const realmIds = new Set(D.realms.realms.map(r => r.id));
+    const areaIds = new Set(Object.keys(map.areaByName));
+    const cityIds = new Set(Object.keys(map.provinceByName));
+    for (const [alias, kind, id] of G.ruMapAliases) {
+        if (kind === 'realm') assert.ok(realmIds.has(id), `broken realm alias: ${alias} -> ${id}`);
+        if (kind === 'area') assert.ok(areaIds.has(id), `broken area alias: ${alias} -> ${id}`);
+        if (kind === 'city') assert.ok(cityIds.has(id), `broken city alias: ${alias} -> ${id}`);
+    }
+
+    // 7. Every literal data-term / helpBtn / _help identifier in UI files resolves in EUGlossary.
+    for (const file of ['js/eu/EUHud.js', 'js/eu/EUContentUI.js', 'js/eu/EUPresentation.js']) {
+        const src = readFileSync(file, 'utf8');
+        for (const m of src.matchAll(/(?:data-term="([a-zA-Z0-9.]+)"|(?:helpBtn|_help)\('([a-zA-Z0-9.]+)')/g)) {
+            const id = m[1] || m[2];
+            assert.ok(G.resolveId(id), `unresolved glossary term "${id}" in ${file}`);
+        }
+    }
+});
+
+
+

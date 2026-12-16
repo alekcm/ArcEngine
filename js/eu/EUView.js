@@ -634,6 +634,8 @@ const EUView = {
                 alliances: (state.mats[seat] && state.mats[seat].alliances) || [],
                 options: EURules.diplomacyOptions(state, seat),
                 influenceAction: EURules.influenceOptions(state, seat),
+                cubes: EURules.cubeSupply(state.mats[seat]),
+                cubesBySeat: Object.fromEntries(Object.entries(state.mats || {}).filter(([, m]) => m).map(([s, m]) => [s, EURules.cubeSupply(m)])),
                 transactions: EURules.diplomaticTrades(state, seat),
                 relationActions: EURules.relationActions(state, seat),
                 maxMarriages: EURules.relationSupply(state, state.mats[seat] || {}, 'marriage').limit,

@@ -25,6 +25,7 @@ const EURules = {
     convertCheck: null,
     displayDecisions: null,
     influenceOptions: null,
+    cubeSupply: null,
     battleProjection: null,
     moveOptions: null,
     negotiatedPeaceOptions: null,
@@ -15066,7 +15067,7 @@ function scriptBegin(state, card, slot, seat, cmd) {
 }
 function scriptView(state, seat) {
     const p = state.contentEvent, q = relationGainQuestion(state, p.question), card = eventById(p.id) || { title: p.title, text: p.title, options: [] };
-    const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle };
+    const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle, ...(p.option ? { option: p.option } : {}) };
     if (p.source === 'diplomacy' && p.actor === seat && !p.offer.accepted) {
         Object.assign(out, { canWithdraw: true, summary: p.offer.contract === 1 ? diplomaticDealLabel(state, p.offer) : q?.task.step.label });
     }
@@ -20161,11 +20162,17 @@ function scriptBoardPlanner(state,task) {
 }
 function warVictoryBeforeEmperor(state,emperor,mat,enemy,cmd){return cmd.victor!=='none'&&[mat.id,enemy].some(id=>(emperor.imperialAggressors||[]).includes(id));}
 
+EURules.cubeSupply = mat => {
+    const max = EURulesData.DIPLO.SUPPLY_CUBES;
+    if (!mat) return { free: 0, used: 0, max };
+    const used = supplyCubesUsed(mat);
+    return { free: Math.max(0, max - used), used, max };
+};
 EURules.influenceOptions=(state,seat)=>{
     const mat=state.mats[seat];if(!mat||!isActive(state,seat)||mat.hasPassed||mat.bot||state.contentEvent||battleAt(state))return {areas:[],retrieve:[]};
     const reach=state.turn.reach?.[mat.id]||influenceReach(state,mat);
     const areas=reach.filter(a=>influenceAreaLegal(state,a)).map(area=>({area,max:Math.max(0,Math.min(2-(state.turn.influencePlaced?.[mat.id]?.[area]||0),5-Object.values(state.mats).reduce((n,m)=>n+influenceIn(m,area),0)))})).filter(r=>r.max>0);
-    return {areas,cubes:30-supplyCubesUsed(mat),retrieve:[...new Set((mat.influence||[]).filter(i=>!i.imperial&&i.value>0).map(i=>String(i.area).toUpperCase()))].map(area=>({area,max:regularInfluence(mat,area)}))};
+    return {areas,cubes:EURulesData.DIPLO.SUPPLY_CUBES-supplyCubesUsed(mat),retrieve:[...new Set((mat.influence||[]).filter(i=>!i.imperial&&i.value>0).map(i=>String(i.area).toUpperCase()))].map(area=>({area,max:regularInfluence(mat,area)}))};
 };
 EURules.negotiatedPeaceOptions=(state,war,seat)=>{
     const mat=state.mats[seat],enemy=war.attacker===mat?.id?war.defender:war.attacker;if(!mat||!matOf(state,enemy)||mat.bot||matOf(state,enemy).bot)return [];

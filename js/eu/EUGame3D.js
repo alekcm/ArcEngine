@@ -6,9 +6,9 @@
 const EUGame3D = {
     map: null, world: null, hud: null, client: null,
     view: null, player: null, playerSeat: null,
-    selected: null, selectedArea: null, selectedArmy: null, selectedNavy: null, selectedTradeNode: null, selectedSea: null,
+    selected: null, selectedArea: null, selectedArmy: null, selectedNavy: null, selectedTradeNode: null, selectedSea: null, selectedRealm: null,
     moveMode: false, navalMode: false,
-    _pendingStart: null, _entered: false, _worldMode: false, _autoBot: false, _autoBotTimer: 0,
+    _pendingStart: null, _entered: false, _worldMode: false, _autoBot: false, _autoBotTimer: 0, _lastLogSeq: 0,
 
     _T(key, vars, fb) {
         if (typeof EUI18n !== 'undefined' && EUI18n && typeof EUI18n.t === 'function') {
@@ -160,6 +160,7 @@ const EUGame3D = {
                 else if (this.selectedTradeNode) this._showTradeNode(this.selectedTradeNode, false);
                 else if (this.selectedNavy) this._showNavy(this.selectedNavy, false);
                 else if (this.selectedSea) this._showSeaZone(this.selectedSea, false);
+                else if (this.selectedRealm) this._showRealm(this.selectedRealm, false);
             });
         }
         if (hud.setMapLayer) hud.setMapLayer('political', map);
@@ -385,7 +386,9 @@ const EUGame3D = {
         else if (this.selectedNavy) this._showNavy(this.selectedNavy, false);
         else if (this.selectedTradeNode) this._showTradeNode(this.selectedTradeNode, false);
         else if (this.selectedSea) this._showSeaZone(this.selectedSea, false);
+        else if (this.selectedRealm) this._showRealm(this.selectedRealm, false);
         this._refreshGuide();
+        this._emitBotFeed(view);
         if (!this._entered) { this._entered = true; if (this.world.resetView) this.world.resetView(); }
         if (this.hud.setConnection) this.hud.setConnection(this.client.connected);
         clearTimeout(this._autoBotTimer); this._autoBotTimer = 0;
@@ -393,11 +396,39 @@ const EUGame3D = {
             if (canBot && !active && !view.eventResolution && !ownBattle && !view.trade?.pending?.length) {
                 this._autoBotTimer = setTimeout(() => {
                     if (this._autoBot && this.client.connected) this.client.send({ t: 'botTurn' });
-                }, 380);
+                }, 750);
             } else {
                 this._stopAutoBot();
             }
         }
+    },
+
+    _emitBotFeed(view) {
+        const log = view && view.log || [];
+        if (!this._lastLogSeq) {
+            this._lastLogSeq = log.length ? (log[log.length - 1].seq || log.length) : 0;
+            return;
+        }
+        const interesting = new Set(['event', 'eventPending', 'influence', 'move', 'recruit', 'naval', 'declareWar', 'warOnNpr', 'diplomacy', 'peace', 'playCard', 'trade', 'pass', 'research', 'claim', 'core', 'convert', 'surrender']);
+        const seen = new Set();
+        let maxSeq = this._lastLogSeq;
+        for (const row of log) {
+            const seq = row.seq || 0;
+            if (seq <= this._lastLogSeq) continue;
+            if (seq > maxSeq) maxSeq = seq;
+            if (!interesting.has(row.kind)) continue;
+            const d = row.data || {};
+            const authorSeat = Number.isInteger(d.seat) && ['event', 'peace', 'diplomacy', 'playCard'].includes(row.kind) ? d.seat : row.seat;
+            const mat = view.mats && view.mats[authorSeat];
+            if (!mat || !mat.bot) continue;
+            const sig = `${row.kind}|${authorSeat}|${d.event || ''}|${d.option || ''}|${d.realm || ''}|${d.area || ''}`;
+            if (seen.has(sig)) continue;
+            seen.add(sig);
+            if (this.hud && typeof this.hud.formatLogEntry === 'function' && typeof this.hud.pushBotFeed === 'function') {
+                this.hud.pushBotFeed(this.hud.formatLogEntry(row, view.seats || [], view));
+            }
+        }
+        this._lastLogSeq = maxSeq;
     },
 
     _showMoveTargets(names, opts = {}) {
@@ -793,7 +824,7 @@ const EUGame3D = {
     _showSeaZone(zoneName, open = true) {
         const T = (k, vars, fb) => this._T(k, vars, fb);
         this.selected = null; this.selectedArea = null; this.selectedNavy = null;
-        this.selectedTradeNode = null; this.selectedSea = zoneName;
+        this.selectedTradeNode = null; this.selectedSea = zoneName; this.selectedRealm = null;
         const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
         const slots = Number(G && G.sea && G.sea(zoneName)?.slots) || 0;
         const prot = (this.view?.protection || {})[zoneName] || {};
@@ -862,7 +893,11 @@ const EUGame3D = {
             const infPrice = v.army?.prices?.infantry?.regular;
             if (infPrice != null && active) actions.push({ act: 'quickInf', area, icon: 'plus', label: T('info.quickInf', null, '+1 пехота'), cost: `${infPrice} д.` });
         }
-        if (infRow && active) actions.push({ act: 'influence', area, icon: 'cube', label: T('info.influenceOne', null, '+1 влияние'), cost: '1 DIP' });
+        if (infRow && active) {
+            const cubes = v.diplo?.cubes;
+            const cubesTip = cubes && cubes.max ? `${cubes.free}/${cubes.max} ${T('info.cubesLeft', null, 'куб. в запасе')}` : '';
+            actions.push({ act: 'influence', area, icon: 'cube', label: T('info.influenceOne', null, '+1 влияние'), cost: '1 DIP', title: cubesTip });
+        }
         if (hasForeign && active) actions.push({ act: 'fabricate', area, icon: 'scroll', label: T('info.fabricate', null, 'Заявить претензию'), cost: `${econ.fabricateDip ?? 2} DIP` });
         if (dissent && ownsAny && v.religion?.canConvert && active) actions.push({ act: 'convert', area, icon: 'cross', label: T('info.convert', null, 'Обратить область'), cost: `${v.religion.steps?.convert?.power ?? ''} ADM` });
         if (ownsAll && active) {
@@ -885,6 +920,7 @@ const EUGame3D = {
     },
 
     _showArea(area, open = true) {
+        this.selectedRealm = null;
         const rows = this.view?.sieges?.provinces || [];
         const cities = this.map.provinces.filter(p => p.area === area).map(p => {
             const row = rows.find(r => r.name === p.name);
@@ -899,12 +935,15 @@ const EUGame3D = {
     },
 
     _showProvince(name, open = true) {
+        this.selectedRealm = null;
         const province = this.map.provinceByName[name];
         if (!province) return;
         const row = this.view && this.view.sieges && this.view.sieges.provinces.find(p => p.name === name);
         const owner = row ? (row.owner === 'npr' ? row.npr : row.owner) : province.owner;
+        const ownerCities = owner && this.view?.sieges?.provinces ? this.view.sieges.provinces.filter(p => EUPresentation.owner(p) === owner).length : 0;
+        const st = EUPresentation.cityStatus ? EUPresentation.cityStatus(this.view, name, owner, row) : {};
         const rows = [
-            ['Владелец', owner ? EUPresentation.realm(owner) : 'нейтральная'],
+            ['Владелец', owner ? EUPresentation.realm(owner) + (ownerCities > 1 ? ` (${ownerCities} гор.)` : '') : 'нейтральная'],
             ['Область', province.area ? EUPresentation.area(province.area) : '—'],
             ['Размер', province.size ? 'большая' : 'малая'],
             ['Налог', province.tax || 0],
@@ -913,13 +952,17 @@ const EUGame3D = {
             ['Порт', province.port ? 'есть' : 'нет'],
             ['Столица', province.capital ? 'да' : 'нет'],
         ];
+        if (st.overlord) rows.push([this._T('info.overlord', null, 'Сюзерен'), EUPresentation.realm(st.overlord)]);
+        if (st.allies && st.allies.length) rows.push([this._T('info.allies', null, 'Союзник'), st.allies.map(a => EUPresentation.realm(a)).join(', ')]);
         const armies = this.view && this.view.sieges && this.view.sieges.armies.filter(a =>
             String(a.where).toLocaleLowerCase('ru') === String(province.area).toLocaleLowerCase('ru')) || [];
         const tags = [];
         if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) tags.push('Вне игры по выбранному сценарию');
         if (EUPresentation.leftHre(province.area, this.view)) tags.push('Жетон «Вне СРИ»');
         else if (province.hre) tags.push('Земли Священной Римской империи');
-        if (row && row.occupiedBy) tags.push('Оккупация: ' + EUPresentation.realm(row.occupiedBy));
+        if (st.occupiedBy) tags.push('Оккупация: ' + EUPresentation.realm(st.occupiedBy));
+        if (st.rebel) tags.push(this._T('info.rebel', null, 'Мятежники'));
+        else if (st.unrest) tags.push(this._T('info.unrest', null, 'Беспорядки'));
         const atWar = owner && owner !== this.player && ((this.view?.diplo?.wars || []).some(w => !w.ended && (w.attacker === owner || w.defender === owner) && (w.attacker === this.player || w.defender === this.player))
             || (this.view?.npr?.enemies || []).some(e => e.id === owner));
         if (atWar) tags.push(this._T('info.atWar', null, 'Вы в состоянии войны с этой державой'));
@@ -1048,11 +1091,98 @@ const EUGame3D = {
     },
 
     _focusRealm(id) {
-        const owned = new Set((this.view && this.view.sieges && this.view.sieges.provinces || [])
-            .filter(p => p.owner === id).map(p => p.name));
-        const p = this.map.provinces.find(p => owned.has(p.name) && p.capital)
-            || this.map.provinces.find(p => owned.has(p.name));
-        if (p) this.world.focus(p.x, p.z, 3600);
+        if (!id) return;
+        const rows = (this.view && this.view.sieges && this.view.sieges.provinces) || [];
+        const owned = new Set(rows.filter(p => EUPresentation.owner(p) === id).map(p => p.name));
+        if (!owned.size && this.map) {
+            for (const p of this.map.provinces) if (p.owner === id) owned.add(p.name);
+        }
+        const p = this.map && (this.map.provinces.find(x => owned.has(x.name) && x.capital)
+            || this.map.provinces.find(x => owned.has(x.name)));
+        if (p && this.world) this.world.focus(p.x, p.z, 3400);
+        this._showRealm(id, true);
+    },
+
+    _showRealm(id, open = true) {
+        const v = this.view, P = EUPresentation, T = (k, vars, fb) => this._T(k, vars, fb);
+        if (!v || !id || !this.hud || typeof this.hud.showRealm !== 'function') return;
+        this.selected = null; this.selectedArea = null; this.selectedArmy = null;
+        this.selectedNavy = null; this.selectedTradeNode = null; this.selectedSea = null;
+        this.selectedRealm = id;
+        const ru = !P._isRu || P._isRu();
+        const seatEntry = Object.entries(v.mats || {}).find(([, m]) => m && m.id === id);
+        const seatKey = seatEntry ? seatEntry[0] : null;
+        const mat = seatEntry ? seatEntry[1] : null;
+        const seatObj = (v.seats || []).find(s => s && s.realm === id);
+        const isPr = !!mat;
+        const isMine = id === this.player;
+        const rows = (v.sieges && v.sieges.provinces) || [];
+        const cities = rows.filter(r => P.owner(r) === id).map(r => {
+            const mp = this.map && this.map.provinceByName && this.map.provinceByName[r.name];
+            return { name: r.name, area: r.area || (mp && mp.area) || '', capital: !!(r.capital || (mp && mp.capital)), tax: (mp && mp.tax) || (r.size === 'large' ? 2 : 1), occupiedBy: r.occupiedBy || null };
+        }).sort((a, b) => (b.capital ? 1 : 0) - (a.capital ? 1 : 0) || a.name.localeCompare(b.name));
+        const badges = [];
+        if (isMine) badges.push({ icon: 'crown', label: T('roster.you', null, 'Вы'), tone: 'gold' });
+        else if (mat && mat.bot) badges.push({ icon: 'bot', label: `${T('roster.bot', null, 'Бот')}${mat.botLevel ? ' · ' + mat.botLevel : ''}`, tone: 'teal' });
+        if (mat && mat.emperor) badges.push({ icon: 'eagle', label: ru ? 'Император СРИ' : 'HRE Emperor', tone: 'gold' });
+        if (mat && mat.papalController) badges.push({ icon: 'cross', label: ru ? 'Контроль курии' : 'Papal Controller', tone: 'gold' });
+        if (mat && mat.hasPassed) badges.push({ label: T('roster.pass', null, 'Пас') });
+        const atWarWithMe = !isMine && (
+            ((v.diplo && v.diplo.wars) || []).some(w => w && !w.ended && ((w.attacker === this.player && w.defender === id) || (w.defender === this.player && w.attacker === id)))
+            || ((v.npr && v.npr.enemies) || []).some(e => e && e.id === id));
+        if (atWarWithMe) badges.push({ icon: 'swords', label: T('info.atWar', null, 'Война с вами'), tone: 'danger' });
+        const active = this._isActive();
+        const actions = [];
+        if (!isMine && !atWarWithMe && active) {
+            actions.push({ confirmWar: id, warName: P.realm(id), npr: !isPr, icon: 'swords', label: T('info.declareWar', null, 'Объявить войну'), cost: `${v.diplo?.warPower ?? 1} MIL`, danger: true });
+        }
+        if (isPr && mat) {
+            let deployedUnits = 0;
+            const armies = (mat.armies || []).map(a => {
+                const units = a.units || [];
+                const total = units.reduce((n, u) => n + (Number(u.count) || 0), 0);
+                deployedUnits += total;
+                const isSea = units.length > 0 && units.every(u => ['lightShip', 'heavyShip', 'galley'].includes(u.type));
+                const where = String(a.where || '');
+                const isPort = isSea && /^port:/i.test(where);
+                const label = isPort ? P.city(where.slice(5)) : isSea ? this._seaLabel(where) : P.area(where);
+                const summary = units.filter(u => Number(u.count) > 0).map(u => `${P.entity(u.type)} ×${u.count}`).join(', ') || `${total}`;
+                return { where: isPort ? where.slice(5) : where, isPort, isSea: isSea && !isPort, label, summary, total };
+            }).filter(a => a.total > 0);
+            const wars = ((v.diplo && v.diplo.wars) || []).filter(w => w && !w.ended && (w.attacker === id || w.defender === id)).map(w => w.attacker === id ? w.defender : w.attacker);
+            const allies = P.alliesOf ? P.alliesOf(v, id) : [];
+            const marriages = (mat.marriages || []).map(m => m && typeof m === 'object' ? m.realm : m).filter(Boolean);
+            const allIdeas = typeof EU_DATA !== 'undefined' && EU_DATA.ideas && Array.isArray(EU_DATA.ideas.ideas) ? EU_DATA.ideas.ideas : [];
+            const ideas = (mat.ideas || []).map(iid => allIdeas.find(x => x.id === iid) || iid);
+            const allMissions = typeof EU_DATA !== 'undefined' && EU_DATA.ideas && Array.isArray(EU_DATA.ideas.missions) ? EU_DATA.ideas.missions : [];
+            const missionTitles = Object.fromEntries(allMissions.map(m => [m.id, m.title]));
+            const milestones = (v.milestones && Array.isArray(v.milestones.list || v.milestones) ? (v.milestones.list || v.milestones) : [])
+                .filter(ms => ms && (ms.owner === id || (Array.isArray(ms.claimedBy) && ms.claimedBy.includes(id)) || (Array.isArray(ms.owners) && ms.owners.includes(id))));
+            const handCount = v.hands && seatKey != null ? v.hands[seatKey] : null;
+            const cubes = v.diplo && v.diplo.cubesBySeat && seatKey != null ? v.diplo.cubesBySeat[seatKey] : null;
+            this.hud.showRealm({
+                id, isPr: true, isMine, mat, cities, badges, actions,
+                subtitle: seatObj && !isMine && !mat.bot ? seatObj.name : '',
+                deployedUnits, armies, wars, allies, marriages, ideas,
+                missionsDone: mat.missionsDone || [], missionCount: mat.missionCount ?? 0,
+                missionTitles, milestones, handCount, cubes,
+            }, open);
+        } else {
+            const overlord = P.overlordOf ? P.overlordOf(v, id) : null;
+            const allies = (P.alliesOf ? P.alliesOf(v, id) : []).filter(a => a !== overlord);
+            const cap = cities.find(c => c.capital) || cities[0];
+            const printed = cap && this.map && this.map.provinceByName && this.map.provinceByName[cap.name];
+            const religion = cap ? P.areaFaith(cap.area, v, printed && printed.religion) : 'unknown';
+            const totalTax = cities.reduce((s, c) => s + (c.tax || 0), 0);
+            const unrestList = v.nprUnrest && v.nprUnrest[id];
+            const unrestCount = Array.isArray(unrestList) ? unrestList.length : 0;
+            const mpRaw = v.nprManpower && v.nprManpower[id];
+            const manpower = typeof mpRaw === 'number' ? mpRaw : 0;
+            this.hud.showRealm({
+                id, isPr: false, isMine: false, cities, badges, actions,
+                overlord, allies, religion, totalTax, unrestCount, manpower,
+            }, open);
+        }
     },
 
     _center() {
