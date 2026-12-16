@@ -338,6 +338,11 @@ test('the trade layer marks land and sea nodes and toggles with its mode', () =>
         assert.ok(names.some(name => name.startsWith('trade:')), 'land and sea nodes are marked');
         assert.ok(names.includes('trade:lubeck'), 'a secondary sea node keeps its zone marker');
         assert.ok(names.includes('trade:novgorod'), 'a secondary land node keeps its Area label');
+        const ids = new Set();
+        for (const card of (globalThis.EU_DATA.trade.cards || [])) for (const entry of card.nodes || [])
+            for (const node of [entry, entry.secondary].filter(Boolean)) if (node.id) ids.add(node.id);
+        assert.equal(names.filter(name => name.startsWith('trade:')).length, ids.size,
+            'every printed trade node is marked, even when its first face prints no provinces');
         assert.ok(names.some(name => name.startsWith('tradeGuard:')), 'sea zones can be guarded');
         assert.equal(world.setLayer('trade'), true);
         assert.equal(world._tradeRoot.isEnabled(), true);

@@ -289,14 +289,17 @@ const EUWorld3D = {
                 if (!node) continue;
                 const key = node.id || node.name;
                 if (!key || seen.has(key)) continue;
-                seen.add(key);
                 const maritime = !!node.maritime;
                 const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
                 const zones = maritime && G && typeof G.book === 'function'
                     ? (G.book().seas.tradeZones[node.id] || []) : [];
                 // A sea node is drawn on its Zone marker; a land node on its province.
                 const anchor = zones.length && this._map.seaPositionOf(zones[0]) || this._tradeAnchor(node);
+                // The same node can be printed on several cards; a face without
+                // provinces (an anchorless secondary) must not hide a later face
+                // that does print them, so only the drawn faces are remembered.
                 if (!anchor) continue;
+                seen.add(key);
                 const marker = BABYLON.MeshBuilder.CreateCylinder('trade:' + key,
                     { diameterTop: 0, diameterBottom: TRADE_MARKER * 1.6, height: TRADE_MARKER * 1.3, tessellation: 12 }, this.scene);
                 marker.position.set(anchor.x, 34 + TRADE_MARKER * .65, anchor.z);
