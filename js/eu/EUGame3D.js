@@ -6,13 +6,87 @@
 const EUGame3D = {
     map: null, world: null, hud: null, client: null,
     view: null, player: null, playerSeat: null,
-    selected: null, selectedArea: null, selectedArmy: null, moveMode: false,
-    _pendingStart: null, _entered: false, _worldMode: false,
+    selected: null, selectedArea: null, selectedArmy: null, selectedNavy: null, selectedTradeNode: null, selectedSea: null,
+    moveMode: false, navalMode: false,
+    _pendingStart: null, _entered: false, _worldMode: false, _autoBot: false, _autoBotTimer: 0,
+
+    _T(key, vars, fb) {
+        if (typeof EUI18n !== 'undefined' && EUI18n && typeof EUI18n.t === 'function') {
+            const v = EUI18n.t(key, vars);
+            if (v && v !== key) return v;
+        }
+        return fb != null ? fb : key;
+    },
+    _isActive() {
+        const v = this.view;
+        if (!v || v.phase !== 'play') return false;
+        const mat = v.mats && v.mats[String(this.playerSeat)];
+        return !v.eventResolution && !(v.battles || []).some(b => b.open) && !v.trade?.pending?.length
+            && v.turn && v.turn.phase === 'action' && Number(v.turn.seat) === Number(this.playerSeat)
+            && !(mat && mat.hasPassed);
+    },
+    _myNavies() {
+        const mat = this.view?.mats?.[String(this.playerSeat)];
+        const out = [];
+        for (const f of mat?.armies || []) {
+            const ships = (f.units || []).filter(u => ['lightShip', 'heavyShip', 'galley'].includes(u.type) && Number(u.count || 0) > 0);
+            if (!ships.length) continue;
+            const count = ships.reduce((n, u) => n + Number(u.count || 0), 0);
+            const where = String(f.where || '');
+            const port = /^port:/i.test(where) && this.map?.provinceByName?.[where.slice(5)];
+            const pos = port || (this.map?.seaPositionOf && this.map.seaPositionOf(where)) || this.map?.areaPositionByName?.[where] || null;
+            out.push({ where, ships, count, hasLight: ships.some(u => u.type === 'lightShip'),
+                province: port ? port.name : null, x: pos ? pos.x : 0, z: pos ? pos.z : 0 });
+        }
+        return out;
+    },
+    _seaLabel(where) {
+        if (this.world && typeof this.world.seaLabel === 'function') return this.world.seaLabel(where);
+        return String(where || '');
+    },
+    _navalTargetsFor(where) {
+        if (!where) return [];
+        return (this.view?.naval || []).filter(r => r.from === where);
+    },
+    _stopAutoBot() {
+        clearTimeout(this._autoBotTimer); this._autoBotTimer = 0;
+        if (this._autoBot) {
+            this._autoBot = false;
+            if (this.hud && this.hud.setAutoBot) this.hud.setAutoBot(false);
+        }
+    },
+    _exitModes(keepPreview = false) {
+        if (this.moveMode) {
+            this.moveMode = false;
+            this.hud.setModeButton('move', false);
+        }
+        if (this.navalMode) {
+            this.navalMode = false;
+            this.hud.setModeButton('naval', false);
+        }
+        if (this.world.setTargetCursor) this.world.setTargetCursor(null);
+        if (this.hud.setTargetState) this.hud.setTargetState(null);
+        if (!keepPreview) {
+            this._showMoveTargets([]);
+            if (this.world.showNavalTargets) this.world.showNavalTargets([]);
+        }
+    },
+    _clearSelection() {
+        this._exitModes();
+        this.selected = null; this.selectedArea = null; this.selectedArmy = null;
+        this.selectedNavy = null; this.selectedTradeNode = null; this.selectedSea = null;
+        this.world.select(null);
+        if (this.world.selectToken) this.world.selectToken(null);
+        if (this.hud.hideInfo) this.hud.hideInfo();
+        this._refreshGuide();
+    },
 
     init({ map, world, hud, client }) {
         this.map = map; this.world = world; this.hud = hud; this.client = client;
-        this.selected = null; this.selectedArea = null; this.selectedArmy = null; this.moveMode = false;
-        this._pendingStart = null; this._entered = false;
+        this.selected = null; this.selectedArea = null; this.selectedArmy = null;
+        this.selectedNavy = null; this.selectedTradeNode = null; this.selectedSea = null;
+        this.moveMode = false; this.navalMode = false;
+        this._pendingStart = null; this._entered = false; this._stopAutoBot();
         hud.onAction(action => this.action(action));
         if (hud.onViewAction) hud.onViewAction((action, payload) => {
             if (action === 'zoom-in') world.zoomBy(0.82);
@@ -20,17 +94,45 @@ const EUGame3D = {
             else if (action === 'home') { this._worldMode = false; world.resetView(); }
             else if (action === 'world' && world.setWorldMode) { this._worldMode = !this._worldMode; world.setWorldMode(this._worldMode); }
             else if (action === 'center') this._center();
-
             else if (action === 'tilt' && world.toggleTilt) world.toggleTilt();
             else if (action === 'layer' && world.setLayer) world.setLayer(payload);
-            else if (action === 'province') {
+            else if (action === 'undo') { this._stopAutoBot(); this.client.send({ t: 'undo', steps: 1 }); }
+            else if (action === 'autobot') {
+                if (this._autoBot) this._stopAutoBot();
+                else if (this.view?.bots?.canStep) {
+                    this._autoBot = true;
+                    if (this.hud.setAutoBot) this.hud.setAutoBot(true);
+                    this.client.send({ t: 'botTurn' });
+                }
+            } else if (action === 'province') {
                 const p = this.map.provinceByName[payload];
                 if (p) { this.select({ kind: 'province', name: p.name }); world.focus(p.x, p.z, 2400); }
+            } else if (action === 'area') {
+                const p = this.map.provinces.find(x => x.area === payload);
+                this.select({ kind: 'area', name: payload });
+                if (p) world.focus(p.x, p.z, 3000);
+            } else if (action === 'tradeNode') {
+                if (world.setLayer) world.setLayer('trade');
+                if (hud.setMapLayer) hud.setMapLayer('trade');
+                this.select({ kind: 'tradeNode', id: payload });
+            } else if (action === 'sea') {
+                const pos = this.map.seaPositionOf && this.map.seaPositionOf(payload);
+                this._showSeaZone(payload, true);
+                if (pos) world.focus(pos.x, pos.z, 3200);
+            } else if (action === 'force' && payload) {
+                this._focusForce(payload.type, payload.where);
+            } else if (action === 'infoAct' && payload) {
+                this._handleInfoAction(payload);
             } else if (action === 'realm') this._focusRealm(payload);
             else if (action === 'cancel') {
-                if (this.moveMode) this.action('move');
-                this.selected = null; this.selectedArea = null; this.selectedArmy = null; world.select(null); hud.hideInfo();
-                if (this.view) this.applyView(this.view);
+                if (this.moveMode || this.navalMode) {
+                    this._exitModes();
+                    this._refreshGuide();
+                    if (this.view && this.hud.setControls && this.hud._lastControls) this.hud.setControls(this.hud._lastControls);
+                } else {
+                    this._clearSelection();
+                    if (this.view) this.applyView(this.view);
+                }
             }
         });
         hud.onLobby((action, payload) => this.lobbyAction(action, payload));
@@ -46,9 +148,9 @@ const EUGame3D = {
         hud.setControls({ canAct: false, phase: 'подключение' });
         client.init({
             onView: view => this.applyView(view),
-            onReject: reject => { this._cancelStart(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.toast(reject.message || 'Команда отклонена сервером'); },
+            onReject: reject => { this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.toast(reject.message || 'Команда отклонена сервером'); },
             onConnect: () => { hud.showLobby(this.view, client.connected); if (hud.setConnection) hud.setConnection(true); },
-            onDisconnect: () => { this._cancelStart(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast('Соединение с сервером потеряно'); },
+            onDisconnect: () => { this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast('Соединение с сервером потеряно'); },
         });
     },
 
@@ -175,10 +277,13 @@ const EUGame3D = {
         if (this.player && this.map.realms[this.player]) this.hud.setRealm(this.map.realms[this.player]);
 
         if (view.phase === 'lobby' || !this.player) {
-            this.hud.setStats({ ducats: '—', manpower: '—', stability: '—', prestige: '—', army: '—', provinces: '—' });
+            this._stopAutoBot();
+            this.hud.setStats({ ducats: '—', manpower: '—', stability: '—', prestige: '—', army: '—', provinces: '—', adm: '—', dip: '—', mil: '—' });
             this.hud.setHand([]);
             this.hud.setEvents([], false);
             this.hud.setControls({ phase: view.phase });
+            if (this.hud.setGuide) this.hud.setGuide(null, []);
+            if (this.hud.setForces) this.hud.setForces([]);
             this._entered = false;
             if (this._pendingStart) this._advanceStart();
             return;
@@ -187,22 +292,26 @@ const EUGame3D = {
         const provinces = view.sieges && view.sieges.provinces || [];
         const myProvinces = provinces.filter(p => p.owner === this.player).length;
         const armyUnits = (mat.armies || []).reduce((sum, army) => sum + (army.units || []).reduce((n, unit) => n + (Number(unit.count) || 0), 0), 0);
+        const stab = mat.stability == null ? '—' : (Number(mat.stability) > 0 ? '+' + mat.stability : mat.stability);
         this.hud.setStats({
             ducats: mat.ducats == null ? '—' : Math.round(mat.ducats),
             manpower: mat.manpowerAvailable == null ? '—' : Math.round(mat.manpowerAvailable),
-            stability: mat.stability == null ? '—' : mat.stability,
+            stability: stab,
             prestige: mat.prestige == null ? '—' : Math.round(mat.prestige),
             army: armyUnits,
             provinces: myProvinces,
+            adm: mat.monarch?.adm == null ? '—' : mat.monarch.adm,
+            dip: mat.monarch?.dip == null ? '—' : mat.monarch.dip,
+            mil: mat.monarch?.mil == null ? '—' : mat.monarch.mil,
         });
         this.hud.setYear((view.opts && view.opts.startYear) || this.map.year);
         const turnPhase = view.turn && view.turn.phase || '';
-        const active = !view.eventResolution && !(view.battles||[]).some(b=>b.open) && !view.trade?.pending?.length && turnPhase === 'action' && Number(view.turn.seat) === Number(this.playerSeat) && !mat.hasPassed;
-        if (!active && this.moveMode) {
-            this.moveMode = false;
-            this.selectedArmy = null;
-            this._showMoveTargets([]);
-            this.hud.setModeButton('move', false);
+        const active = this._isActive();
+        if (this.world.setCanAct) this.world.setCanAct(active);
+        if (!active && (this.moveMode || this.navalMode)) {
+            this._exitModes();
+            this.selectedArmy = null; this.selectedNavy = null;
+            if (this.world.selectToken) this.world.selectToken(null);
         }
         const mark = `${view.turn && view.turn.age}.${view.turn && view.turn.round}`;
         const drawTaken = mat.drawnFor === mark;
@@ -211,13 +320,25 @@ const EUGame3D = {
         const ownBattle = battles.find(b => b.open && b.mine);
         const attackBattle = battles.find(b => b.open && Number(b.attacker) === Number(this.playerSeat));
         const ownArmies = (view.sieges && view.sieges.armies || []).filter(a => a.mine);
+        const ownNavies = this._myNavies();
+        if (this.selectedArmy && !ownArmies.some(a => a.where === this.selectedArmy.area)) {
+            this.selectedArmy = null;
+            if (this.world.selectToken) this.world.selectToken(null);
+            if (this.moveMode) this._exitModes();
+        }
+        if (this.selectedNavy && !ownNavies.some(n => n.where === this.selectedNavy.where)) {
+            this.selectedNavy = null;
+            if (this.world.selectToken) this.world.selectToken(null);
+            if (this.navalMode) this._exitModes();
+        }
         const selectedArea = this.selectedArea || this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;
-        const ownArmyInSelectedArea = selectedArea && (view.sieges && view.sieges.armies || []).some(a =>
-            a.mine && String(a.where).toLocaleLowerCase('ru') === String(selectedArea).toLocaleLowerCase('ru'));
+        const ownArmyInSelectedArea = selectedArea && ownArmies.some(a =>
+            String(a.where).toLocaleLowerCase('ru') === String(selectedArea).toLocaleLowerCase('ru'));
         const selectedRow = this.selected && provinces.find(p => p.name === this.selected);
         const canBuildHere = !!active && !!selectedRow && selectedRow.owner === this.player;
         const eventsNeeded = view.events && Number(view.events.perRound) || 1;
         const eventsTaken = view.action && view.action.events && Number(view.action.events[this.playerSeat]) || 0;
+        const canBot = !!isHost && !!(view.bots && view.bots.canStep);
         this.hud.setHand(view.hand || []);
         this.hud.setEvents(view.events && view.events.cards || [], !!active && eventsTaken < eventsNeeded);
         this.hud.setDrawTaken(drawTaken);
@@ -232,19 +353,43 @@ const EUGame3D = {
             canRetreat: !!ownBattle && !!ownBattle.retreatOptions?.length,
             canSiege: !!active && !!ownArmyInSelectedArea,
             canMove: !!active && ownArmies.length > 0,
+            canNaval: !!active && ownNavies.length > 0 && (view.naval || []).length > 0,
+            canTrade: !!active && !!view.trade?.canStart,
             canBuild: canBuildHere,
-            canBot: !!isHost && !!(view.bots && view.bots.canStep),
+            canRecruitAny: !!active && myProvinces > 0,
+            hasArmy: ownArmies.length > 0,
+            hasNavy: ownNavies.length > 0,
+            canBot,
         });
         if (this.selected) this._showProvince(this.selected, false);
         else if (this.selectedArea) this._showArea(this.selectedArea, false);
+        else if (this.selectedNavy) this._showNavy(this.selectedNavy, false);
+        else if (this.selectedTradeNode) this._showTradeNode(this.selectedTradeNode, false);
+        else if (this.selectedSea) this._showSeaZone(this.selectedSea, false);
+        this._refreshGuide();
         if (!this._entered) { this._entered = true; if (this.world.resetView) this.world.resetView(); }
         if (this.hud.setConnection) this.hud.setConnection(this.client.connected);
+        clearTimeout(this._autoBotTimer); this._autoBotTimer = 0;
+        if (this._autoBot) {
+            if (canBot && !active && !view.eventResolution && !ownBattle && !view.trade?.pending?.length) {
+                this._autoBotTimer = setTimeout(() => {
+                    if (this._autoBot && this.client.connected) this.client.send({ t: 'botTurn' });
+                }, 380);
+            } else {
+                this._stopAutoBot();
+            }
+        }
     },
 
-    _showMoveTargets(names) {
+    _showMoveTargets(names, opts = {}) {
         if (this.world && typeof this.world.showMoveTargets === 'function') {
             const source = this.selectedArmy && this.map.provinceByName[this.selectedArmy.province];
-            this.world.showMoveTargets(names, source);
+            this.world.showMoveTargets(names, source, opts);
+        }
+    },
+    _showNavalTargets(targets, where, opts = {}) {
+        if (this.world && typeof this.world.showNavalTargets === 'function') {
+            this.world.showNavalTargets(targets, where, opts);
         }
     },
 
@@ -254,44 +399,178 @@ const EUGame3D = {
         return [...areas].map(area=>this.map.provinces.find(p=>p.area===area)?.name).filter(Boolean);
     },
 
+    _sendNaval(from, to, slot = false) {
+        const fleet = this._myNavies().find(n => n.where === from);
+        if (!fleet) return this.hud.toast('Флот не найден');
+        const lines = fleet.ships
+            .filter(u => !slot || u.type === 'lightShip')
+            .map(u => ({ from, type: u.type, count: Number(u.count || 0) }));
+        if (!lines.length) return this.hud.toast('В ячейку охраны торговли встаёт только лёгкий корабль');
+        this.client.send(Object.assign({ t: 'naval', to, lines }, slot ? { slots: 1 } : {}));
+        this.hud.toast('Приказ флоту отправлен · ' + this._seaLabel(to));
+        this._exitModes();
+        this._refreshGuide();
+    },
+
+    _focusForce(type, where) {
+        if (type === 'army') {
+            const army = (this.view?.sieges?.armies || []).find(a => a.mine && a.where === where);
+            const p = this.map.provinces.find(x => String(x.area).toLowerCase() === String(where).toLowerCase());
+            if (p) this.world.focus(p.x, p.z, 2600);
+            if (army && p) {
+                this.select({ kind: 'token', token: { type: 'army', realm: this.player, province: p.name, area: army.where, strength: army.strength, mine: true } });
+            }
+        } else if (type === 'navy') {
+            const fleet = this._myNavies().find(n => n.where === where);
+            if (!fleet) return;
+            if (fleet.x || fleet.z) this.world.focus(fleet.x, fleet.z, 2800);
+            this.select({ kind: 'token', token: { type: 'navy', realm: this.player, province: fleet.province, area: fleet.where, count: fleet.count, mine: true, x: fleet.x, z: fleet.z } });
+        }
+    },
+
+    _refreshGuide() {
+        const v = this.view;
+        if (!v || v.phase !== 'play' || !this.player) return;
+        const T = (k, vars, fb) => this._T(k, vars, fb);
+        const mat = v.mats?.[String(this.playerSeat)] || {};
+        const ownArmies = (v.sieges?.armies || []).filter(a => a.mine);
+        const ownNavies = this._myNavies();
+        if (this.hud.setForces) {
+            const list = [
+                ...ownArmies.map(a => ({ type: 'army', where: a.where, label: a.where, sub: 'Войско', value: a.strength })),
+                ...ownNavies.map(n => ({ type: 'navy', where: n.where, label: this._seaLabel(n.where), sub: 'Флот', value: n.count })),
+            ];
+            const selKey = this.selectedArmy ? `army:${this.selectedArmy.area}` : this.selectedNavy ? `navy:${this.selectedNavy.where}` : null;
+            this.hud.setForces(list, selKey);
+        }
+        if (!this.hud.setGuide) return;
+        const phase = v.turn?.phase || '';
+        const active = this._isActive();
+        const mark = `${v.turn?.age}.${v.turn?.round}`;
+        const drawTaken = mat.drawnFor === mark;
+        const unpaid = (v.hand || []).filter(c => !c.paid).length;
+        const eventsNeeded = Number(v.events?.perRound) || 1;
+        const eventsTaken = Number(v.action?.events?.[this.playerSeat]) || 0;
+        const ownBattle = (v.battles || []).find(b => b.open && b.mine);
+        const attackBattle = (v.battles || []).find(b => b.open && Number(b.attacker) === Number(this.playerSeat));
+        const currentSeat = (v.seats || []).find(s => Number(s.seat) === Number(v.turn?.seat));
+        const allPassed = v.action && (v.action.passed || []).length === (v.seats || []).filter(s => s.realm).length;
+        let banner = null;
+        const steps = [];
+        if (this.moveMode) {
+            banner = {
+                tone: 'mode', icon: 'flag',
+                text: this.selectedArmy ? T('guide.marchPickDest', { where: this.selectedArmy.area, cost: v.army?.recruitMP ?? 1 }) : T('guide.marchPickArmy'),
+                buttons: [{ label: T('guide.cancel', null, 'Отмена'), viewAct: 'cancel' }],
+            };
+        } else if (this.navalMode) {
+            banner = {
+                tone: 'mode', icon: 'ship',
+                text: this.selectedNavy ? T('guide.navalPickDest', { where: this._seaLabel(this.selectedNavy.where), cost: v.economy?.navalMP ?? 1 }) : T('guide.navalPickNavy'),
+                buttons: [{ label: T('guide.cancel', null, 'Отмена'), viewAct: 'cancel' }],
+            };
+        } else if (ownBattle) {
+            /** @type {Array<{label:string,act?:string,viewAct?:string,openTab?:string,primary?:boolean}>} */
+            const btns = [{ label: T('guide.openEvents', null, 'Открыть'), openTab: 'events' }];
+            if (attackBattle?.canFight) btns.unshift({ label: T('action.fight', null, 'Бой'), act: 'fight', primary: true });
+            if (ownBattle.retreatOptions?.length) btns.push({ label: T('action.retreat', null, 'Отступить'), act: 'retreat' });
+            banner = { tone: 'urgent', icon: 'swords', text: T('guide.battle', { where: ownBattle.where }), buttons: btns };
+        } else if (v.eventResolution?.decision) {
+            banner = { tone: 'urgent', icon: 'book', text: T('guide.eventDecision'), buttons: [{ label: T('guide.openEvents'), openTab: 'events', primary: true }] };
+        } else if (v.trade?.pending?.length) {
+            banner = { tone: 'urgent', icon: 'coin', text: T('guide.tradePending'), buttons: [{ label: T('guide.openTrade'), openTab: 'events', primary: true }] };
+        } else if (v.eventResolution?.canWithdraw) {
+            banner = { tone: 'info', icon: 'quill', text: T('guide.eventOffer'), buttons: [{ label: T('guide.openEvents'), openTab: 'events' }] };
+        } else if (phase === 'draw') {
+            if (!drawTaken) banner = { tone: 'info', icon: 'cards', text: T('guide.draw1'), buttons: [{ label: 'Взять карты', act: 'draw', primary: true }] };
+            else if (unpaid) banner = { tone: 'info', icon: 'cards', text: T('guide.draw2', { cost: v.draw?.cost ?? 0, n: unpaid }) };
+            else banner = { tone: 'info', icon: 'check', text: T('guide.draw3') };
+        }
+        if (phase === 'draw') {
+            steps.push({ text: T('guide.stepDraw'), done: drawTaken, active: !drawTaken, act: !drawTaken ? 'draw' : '' });
+            steps.push({ text: T('guide.stepKeep', { n: unpaid }), done: drawTaken && !unpaid, active: drawTaken && unpaid > 0 });
+            steps.push({ text: T('guide.stepNextAction'), done: false, active: drawTaken && !unpaid, act: drawTaken && !unpaid ? 'phase' : '' });
+        } else if (phase === 'action') {
+            if (allPassed) {
+                steps.push({ text: T('guide.allPassed'), active: true, act: 'phase' });
+            } else if (active) {
+                const evDone = eventsTaken >= eventsNeeded;
+                steps.push({ text: T(evDone ? 'guide.stepEventDone' : 'guide.stepEvent'), done: evDone, active: !evDone, openTab: 'events' });
+                steps.push({ text: T('guide.stepAct'), active: evDone, act: 'catalog' });
+                steps.push({ text: T('guide.stepEnd'), done: false });
+            } else if (v.bots?.canStep) {
+                steps.push({ text: T('guide.stepBot', { name: EUPresentation.realm(currentSeat?.realm) }), active: true, act: 'bot' });
+                steps.push({ text: T(eventsTaken >= eventsNeeded ? 'guide.stepEventDone' : 'guide.stepEvent'), done: eventsTaken >= eventsNeeded, openTab: 'events' });
+            } else {
+                steps.push({ text: T('guide.stepWait', { name: EUPresentation.realm(currentSeat?.realm) }), active: true });
+            }
+        } else if (phase === 'peace') {
+            steps.push({ text: T('guide.stepPeace'), active: true, openTab: 'events' });
+        } else if (phase === 'income') {
+            const done = !!v.income?.collected;
+            steps.push({ text: T('guide.stepIncome'), done, active: !done, act: !done ? 'collect' : '' });
+        } else if (phase === 'cleanup') {
+            steps.push({ text: T('guide.stepCleanup'), active: true });
+        }
+        this.hud.setGuide(banner, steps);
+    },
+
     select(meta) {
         if (!meta) return;
+        if (meta.kind === 'empty') {
+            if (this.moveMode || this.navalMode) {
+                this._exitModes();
+                this._refreshGuide();
+                if (this.hud._lastControls) this.hud.setControls(this.hud._lastControls);
+            } else if (this.selected || this.selectedArea || this.selectedArmy || this.selectedNavy || this.selectedTradeNode || this.selectedSea) {
+                this._clearSelection();
+            }
+            return;
+        }
+        if (meta.kind === 'navalTarget') {
+            if (this.navalMode && this.selectedNavy) this._sendNaval(this.selectedNavy.where, meta.to, false);
+            return;
+        }
         if (meta.kind === 'tradeNode') {
-            const info = this.world.tradeNodeInfo ? this.world.tradeNodeInfo(meta.id) : meta;
-            if (!info) return;
-            const T = (key, fb) => (typeof EUI18n !== 'undefined' && EUI18n.t && EUI18n.t(key) !== key) ? EUI18n.t(key) : fb;
-            this.selected = null; this.selectedArea = null;
+            this._exitModes();
+            this.selected = null; this.selectedArea = null; this.selectedArmy = null;
+            this.selectedNavy = null; this.selectedSea = null; this.selectedTradeNode = meta.id;
             this.world.select(null);
-            if (!this._worldMode && Number.isFinite(info.x) && Number.isFinite(info.z)) this.world.focus(info.x, info.z);
-            const rows = [
-                [T('trade.type', 'Тип'), T(info.maritime ? 'trade.maritime' : 'trade.inland', info.maritime ? 'Морской торговый узел' : 'Сухопутный торговый узел')],
-            ];
-            if (info.expanded) rows.push([T('trade.status', 'Статус'), T('trade.expanded', 'Расширенный')]);
-            const mText = (info.merchants || []).length
-                ? info.merchants.map(m => `${EUPresentation.realm(m.realm)} (${T(m.used ? 'trade.used' : 'trade.ready', m.used ? 'использован' : 'готов')})`).join(', ')
-                : T('trade.none', 'Нет');
-            rows.push([T('trade.merchants', 'Купцы'), mText]);
-            if (info.zones && info.zones.length) {
-                rows.push([T('trade.zones', 'Морские зоны'),
-                    info.zones.map(z => z.slots ? `${z.label} (${z.ships}/${z.slots})` : z.label).join(', ')]);
-            }
-            if (info.pirates > 0) rows.push([T('trade.pirates', 'Пираты'), String(info.pirates)]);
-            if (info.provinces && info.provinces.length) {
-                rows.push([T('trade.provinces', 'Провинции'), info.provinces.slice(0, 6).join(', ')]);
-            }
-            this.hud.showInfo(info.name, rows, []);
+            if (this.world.selectToken) this.world.selectToken(null);
+            const info = this._showTradeNode(meta.id, true);
+            if (info && !this._worldMode && Number.isFinite(info.x) && Number.isFinite(info.z)) this.world.focus(info.x, info.z);
+            this._refreshGuide();
             return;
         }
         const token = meta.kind === 'token' ? meta.token : null;
-        if (token && token.type === 'navy' && !token.province) {
-            this.selected = null; this.selectedArea = null;
+        if (token && token.type === 'navy') {
+            if (this.moveMode) this._exitModes();
+            this.selected = null; this.selectedArea = null; this.selectedArmy = null;
+            this.selectedTradeNode = null; this.selectedSea = null;
             this.world.select(null);
-            this.world.focus(token.x, token.z);
-            this.hud.showInfo(token.area || 'Флот', [
-                ['Тип', 'Морская зона'],
-                ['Держава', this.map.realms[token.realm] && this.map.realms[token.realm].name || token.realm],
-                ['Корабли', token.count || 0],
-            ], []);
+            if (Number.isFinite(token.x) && Number.isFinite(token.z)) this.world.focus(token.x, token.z);
+            if (token.mine || token.realm === this.player) {
+                const fleet = this._myNavies().find(n => n.where === token.area) || { where: token.area, ships: [], count: token.count || 0, hasLight: false, x: token.x, z: token.z };
+                this.selectedNavy = fleet;
+                if (this.world.selectToken) this.world.selectToken(fleet.where, 'navy');
+                const targets = this._navalTargetsFor(fleet.where);
+                if (this.navalMode) {
+                    this._showNavalTargets(targets, fleet.where, { preview: false });
+                    if (this.hud.setTargetState) this.hud.setTargetState('naval', [], targets.map(t => t.to));
+                    this.hud.toast(targets.length ? 'Выбран флот · выберите подсвеченное море или порт' : 'Нет доступных морских переходов');
+                } else if (this._isActive() && targets.length) {
+                    this._showNavalTargets(targets, fleet.where, { preview: true });
+                }
+                this._showNavy(fleet, true);
+            } else {
+                this.selectedNavy = null;
+                if (this.world.selectToken) this.world.selectToken(null);
+                this.hud.showInfo(this._seaLabel(token.area || 'Флот'), [
+                    ['Держава', EUPresentation.realm(token.realm)],
+                    ['Корабли', token.count || 0],
+                ], [], { eyebrow: this._T('info.navyEyebrow', null, 'ФЛОТ · ') + EUPresentation.realm(token.realm), rawTitle: true, owner: token.realm });
+            }
+            this._refreshGuide();
             return;
         }
         const areaOnly = meta.kind === 'area';
@@ -299,11 +578,19 @@ const EUGame3D = {
         const province = areaOnly ? this.map.provinces.find(p => p.area === meta.name) : name && this.map.provinceByName[name];
         if (!province) return;
 
+        if (this.navalMode && !token) this._exitModes();
         if (token && token.type === 'army' && token.realm === this.player) {
             this.selectedArmy = token;
+            this.selectedNavy = null;
+            if (this.world.showNavalTargets) this.world.showNavalTargets([]);
+            if (this.world.selectToken) this.world.selectToken(token.area, 'army');
+            const names = this._moveTargetsFor(token);
             if (this.moveMode) {
-                this._showMoveTargets(this._moveTargetsFor(token));
+                this._showMoveTargets(names, { preview: false });
+                if (this.hud.setTargetState) this.hud.setTargetState('march', (this.view?.movement || []).filter(r => r.from === token.area).map(r => r.to));
                 this.hud.toast('Выбрано войско · подсвечены доступные области');
+            } else if (this._isActive() && names.length) {
+                this._showMoveTargets(names, { preview: true });
             }
         } else if (this.moveMode) {
             if (!this.selectedArmy) {
@@ -316,10 +603,9 @@ const EUGame3D = {
             if (route && province.area !== sourceArea) {
                 this.client.send({ t: 'move', from: sourceArea, to: province.area,...(route.via?{via:route.via}:{}) });
                 this.hud.toast('Марш отправлен · войско следует к цели');
-                this.moveMode = false;
+                this._exitModes();
                 this.selectedArmy = null;
-                this._showMoveTargets([]);
-                this.hud.setModeButton('move', false);
+                if (this.world.selectToken) this.world.selectToken(null);
             } else {
                 this.hud.toast('Цель вне досягаемости · выберите подсвеченную область');
                 return;
@@ -328,6 +614,16 @@ const EUGame3D = {
 
         this.selected = areaOnly ? null : name;
         this.selectedArea = province.area;
+        this.selectedNavy = null; this.selectedTradeNode = null; this.selectedSea = null;
+        if (!token && !this.moveMode) {
+            if (this.world.showNavalTargets) this.world.showNavalTargets([]);
+            const ownHere = (this.view?.sieges?.armies || []).find(a => a.mine && String(a.where).toLowerCase() === String(province.area).toLowerCase());
+            if (!ownHere && this.selectedArmy && this.selectedArmy.area !== province.area) {
+                // Keep subtle preview when inspecting a neighbor if army already selected.
+            } else if (!this.selectedArmy) {
+                this._showMoveTargets([]);
+            }
+        }
         if (areaOnly) this.world.selectArea(province.area);
         else this.world.select(name);
         const active = this.view && this.view.turn && this.view.turn.phase === 'action'
@@ -336,11 +632,233 @@ const EUGame3D = {
         const hasArmy = active && (this.view.sieges && this.view.sieges.armies || []).some(a =>
             a.mine && String(a.where).toLocaleLowerCase('ru') === String(province.area).toLocaleLowerCase('ru'));
         const ownerRow = this.view && this.view.sieges && this.view.sieges.provinces.find(p => p.name === name);
-        this.hud.setActionEnabled('siege', !!hasArmy);
-        this.hud.setActionEnabled('build', !!active && !!ownerRow && ownerRow.owner === this.player);
-        if (this.moveMode && this.selectedArmy) this._showMoveTargets(this._moveTargetsFor(this.selectedArmy));
+        if (this.moveMode && this.selectedArmy) {
+            this._showMoveTargets(this._moveTargetsFor(this.selectedArmy), { preview: false });
+        }
         if (areaOnly) this._showArea(province.area);
         else this._showProvince(name);
+        this.hud.setActionEnabled('siege', !!hasArmy);
+        this.hud.setActionEnabled('build', !!active && !!ownerRow && ownerRow.owner === this.player);
+        this._refreshGuide();
+    },
+
+    _handleInfoAction(payload) {
+        const { act, area, province, to, slot } = payload || {};
+        if (act === 'recruit') {
+            if (this.hud.openRecruit) this.hud.openRecruit(this.view, { area: area || this.selectedArea || '', province: province || this.selected || '' });
+            return;
+        }
+        if (act === 'quickInf' && area) {
+            this.client.send({ t: 'recruit', lines: [{ type: 'infantry', where: area, count: 1 }] });
+            return;
+        }
+        if (act === 'marchFrom' && area) {
+            const army = (this.view?.sieges?.armies || []).find(a => a.mine && a.where === area);
+            const p = this.map.provinces.find(x => x.area === area);
+            if (army && p) {
+                this.selectedArmy = { type: 'army', realm: this.player, area: army.where, province: p.name, strength: army.strength, mine: true };
+                if (this.world.selectToken) this.world.selectToken(area, 'army');
+                if (!this.moveMode) this.action('move');
+                else {
+                    const names = this._moveTargetsFor(this.selectedArmy);
+                    this._showMoveTargets(names, { preview: false });
+                    if (this.hud.setTargetState) this.hud.setTargetState('march', (this.view?.movement || []).filter(r => r.from === area).map(r => r.to));
+                }
+                this._refreshGuide();
+            }
+            return;
+        }
+        if (act === 'marchTo' && area) {
+            const route = (this.view?.movement || []).find(r => r.to === area && (!this.selectedArmy || r.from === this.selectedArmy.area))
+                || (this.view?.movement || []).find(r => r.to === area);
+            if (route) {
+                this.client.send({ t: 'move', from: route.from, to: route.to, ...(route.via ? { via: route.via } : {}) });
+                this._exitModes();
+                this.hud.toast('Марш отправлен · ' + route.to);
+            }
+            return;
+        }
+        if (act === 'siege' && area) { this.client.send({ t: 'siege', where: area }); return; }
+        if (act === 'sailFrom' && area) {
+            const fleet = this._myNavies().find(n => n.where === area);
+            if (fleet) {
+                this.selectedNavy = fleet;
+                if (this.world.selectToken) this.world.selectToken(fleet.where, 'navy');
+                if (!this.navalMode) this.action('naval');
+                this._refreshGuide();
+            }
+            return;
+        }
+        if (act === 'sailTo' && area && to) { this._sendNaval(area, to, !!slot); return; }
+        if (act === 'influence' && area) {
+            this.client.send({ t: 'influence', area, count: 1 });
+            return;
+        }
+        if (act === 'fabricate' && area) {
+            this.client.send({ t: 'fabricateClaims', area, count: 1 });
+            return;
+        }
+        if (act === 'convert' && area) { this.client.send({ t: 'convertArea', area }); return; }
+        if (act === 'core' && area) { this.client.send({ t: 'coreToken', area }); return; }
+        if (act === 'explore' && area) { this.client.send({ t: 'explore', area }); return; }
+        if (act === 'colonize' && area) { this.client.send({ t: 'colonize', area }); return; }
+        if (act === 'openArea' && area) { this.select({ kind: 'area', name: area }); return; }
+        if (act === 'openDiplo') { if (this.hud.setTab) this.hud.setTab('diplo'); return; }
+        if (act === 'openEvents') { if (this.hud.setTab) this.hud.setTab('events'); return; }
+        if (act === 'trade') { this.action('trade'); return; }
+        if (act === 'tradeLayer') {
+            if (this.world.setLayer) this.world.setLayer('trade');
+            if (this.hud.setMapLayer) this.hud.setMapLayer('trade');
+        }
+    },
+
+    _showTradeNode(id, open = true) {
+        const info = this.world.tradeNodeInfo ? this.world.tradeNodeInfo(id) : null;
+        if (!info) return null;
+        const T = (k, fb) => this._T(k, null, fb);
+        const rows = [[T('trade.type', 'Тип'), T(info.maritime ? 'trade.maritime' : 'trade.inland', info.maritime ? 'Морской торговый узел' : 'Сухопутный торговый узел')]];
+        if (info.expanded) rows.push([T('trade.status', 'Статус'), T('trade.expanded', 'Расширенный')]);
+        const mText = (info.merchants || []).length
+            ? info.merchants.map(m => `${EUPresentation.realm(m.realm)} (${T(m.used ? 'trade.used' : 'trade.ready', m.used ? 'использован' : 'готов')})`).join(', ')
+            : T('trade.none', 'Нет');
+        rows.push([T('trade.merchants', 'Купцы'), mText]);
+        if (info.zones && info.zones.length) {
+            rows.push([T('trade.zones', 'Морские зоны'),
+                info.zones.map(z => z.slots ? `${z.label} (${z.ships}/${z.slots})` : z.label).join(', ')]);
+        }
+        if (info.pirates > 0) rows.push([T('trade.pirates', 'Пираты'), String(info.pirates)]);
+        if (info.provinces && info.provinces.length) rows.push([T('trade.provinces', 'Провинции'), info.provinces.slice(0, 6).join(', ')]);
+        const actions = [];
+        const pending = this.view?.trade?.pending?.length > 0;
+        if (pending) actions.push({ act: 'openEvents', icon: 'coin', label: T('guide.openTrade', 'Выбрать узел'), primary: true });
+        else if (this.view?.trade?.canStart) actions.push({ act: 'trade', icon: 'coin', label: T('info.startTrade', 'Начать торговлю'), cost: `${this.view.trade.numbers?.power ?? 1} DIP`, primary: true });
+        else actions.push({ act: 'trade', icon: 'coin', label: T('info.startTrade', 'Начать торговлю'), disabled: true, title: T('action.noTrade', 'Торговля недоступна') });
+        if (this.world._layer !== 'trade') actions.push({ act: 'tradeLayer', icon: 'globe', label: T('info.openTradeLayer', 'Слой торговли') });
+        this.hud.showInfo(info.name, rows, [], { eyebrow: T('info.tradeEyebrow', 'ТОРГОВЫЙ УЗЕЛ'), rawTitle: true, actions, open });
+        return info;
+    },
+
+    _showNavy(fleet, open = true) {
+        const P = EUPresentation, T = (k, vars, fb) => this._T(k, vars, fb);
+        const active = this._isActive();
+        const targets = this._navalTargetsFor(fleet.where);
+        const mp = this.view?.economy?.navalMP ?? 1;
+        const unitLabel = u => `${T('recruit.' + u.type, null, u.type)} × ${u.count}`;
+        const rows = [
+            [T('info.shipComposition', null, 'Состав флота'), (fleet.ships || []).map(unitLabel).join(', ') || String(fleet.count || 0)],
+            ['Всего кораблей', String(fleet.count || 0)],
+        ];
+        const actions = [
+            { act: 'sailFrom', area: fleet.where, icon: 'ship', label: T('info.sailFrom', null, 'Отправить флот'), cost: `${mp} MIL`, primary: true, disabled: !active || !targets.length, title: !active ? T('action.notYourTurn') : !targets.length ? T('info.noReachableSeas') : '' },
+            { act: 'tradeLayer', icon: 'globe', label: T('info.openTradeLayer', null, 'Слой торговли') },
+        ];
+        const destHtml = `<div class="naval-dest-wrap"><div class="section-heading"><span>${P.esc(T('info.reachableSeas', null, 'ДОСТУПНЫЕ МОРЯ И ПОРТЫ'))}</span><small>${targets.length}</small></div>
+            ${targets.length ? `<div class="naval-dest-list">${targets.map(tr => {
+                const lbl = this._seaLabel(tr.to);
+                const canGuard = tr.slots > 0 && fleet.hasLight;
+                return `<div class="naval-dest-row">
+                    <button type="button" data-info-act="sailTo" data-area="${P.esc(fleet.where)}" data-to="${P.esc(tr.to)}" ${active ? '' : 'disabled'}>${P.icon('ship')}<span>${P.esc(lbl)}${tr.battle ? ' ⚔' : ''}</span></button>
+                    ${canGuard ? `<button type="button" class="guard-btn" data-info-act="sailTo" data-area="${P.esc(fleet.where)}" data-to="${P.esc(tr.to)}" data-slot="1" ${active ? '' : 'disabled'} title="${P.esc(T('info.sailGuard', null, 'Охранять торговлю'))}">⚓</button>` : ''}
+                </div>`;
+            }).join('')}</div>` : `<p class="muted small-note">${P.esc(T('info.noReachableSeas', null, 'Нет доступных морских переходов.'))}</p>`}</div>`;
+        this.hud.showInfo(this._seaLabel(fleet.where), rows, [], {
+            eyebrow: T('info.navyEyebrow', null, 'ФЛОТ · ') + P.realm(this.player),
+            rawTitle: true, owner: this.player, actions, extraHtml: destHtml, open,
+        });
+    },
+
+    _showSeaZone(zoneName, open = true) {
+        const T = (k, vars, fb) => this._T(k, vars, fb);
+        this.selected = null; this.selectedArea = null; this.selectedNavy = null;
+        this.selectedTradeNode = null; this.selectedSea = zoneName;
+        const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
+        const slots = Number(G && G.sea && G.sea(zoneName)?.slots) || 0;
+        const prot = (this.view?.protection || {})[zoneName] || {};
+        const guardText = Object.entries(prot).filter(([, n]) => n > 0).map(([r, n]) => `${EUPresentation.realm(r)} × ${n}`).join(', ') || 'Нет';
+        const fleets = Object.values(this.view?.mats || {}).flatMap(m => (m.armies || []).filter(a => a.where === zoneName)
+            .map(a => `${EUPresentation.realm(m.id)} (${(a.units || []).reduce((s, u) => s + Number(u.count || 0), 0)})`));
+        const actions = [];
+        const active = this._isActive();
+        const reach = (this.view?.naval || []).find(r => r.to === zoneName);
+        if (reach && active) actions.push({ act: 'sailTo', area: reach.from, to: zoneName, icon: 'ship', label: T('info.sailTo', { to: this._seaLabel(zoneName) }), cost: `${this.view?.economy?.navalMP ?? 1} MIL`, primary: true });
+        actions.push({ act: 'tradeLayer', icon: 'globe', label: T('info.openTradeLayer', null, 'Слой торговли') });
+        this.hud.showInfo(this._seaLabel(zoneName), [
+            ['Слоты охраны торговли', slots ? `${guardText} (${slots})` : 'Нет'],
+            ['Флоты в зоне', fleets.join(', ') || 'Нет'],
+        ], [], { eyebrow: T('info.seaEyebrow', null, 'МОРСКАЯ ЗОНА'), rawTitle: true, actions, open });
+    },
+
+    _areaBadges(area) {
+        const v = this.view, mat = v?.mats?.[String(this.playerSeat)];
+        if (!v || !mat || !area) return [];
+        const T = (k, vars, fb) => this._T(k, vars, fb);
+        const up = String(area).toUpperCase(), low = String(area).toLowerCase();
+        const badges = [];
+        if ((v.sieges?.armies || []).some(a => a.mine && String(a.where).toLowerCase() === low)) badges.push({ label: T('info.yourArmyHere', null, 'Ваше войско'), tone: 'gold' });
+        if ((mat.claims || []).some(c => String(c).toUpperCase() === up)) badges.push({ label: T('info.yourClaim', null, 'Claim'), tone: 'teal' });
+        if ((mat.cores || []).some(c => String(c).toUpperCase() === up)) badges.push({ label: T('info.yourCore', null, 'Core'), tone: 'green' });
+        const inf = (mat.influence || []).find(i => String(i.area || '').toLowerCase() === low);
+        if (inf && inf.value > 0) badges.push({ label: T('info.yourInfluence', { n: inf.value }), tone: 'teal' });
+        return badges;
+    },
+
+    _areaActions(area, province, ownerRow) {
+        const v = this.view, P = EUPresentation, T = (k, vars, fb) => this._T(k, vars, fb);
+        if (!v || !this.player || !area) return [];
+        const off = (v.scenarioLobby?.offLimitsAreas || []).includes(area);
+        if (off) return [];
+        const active = this._isActive();
+        const econ = v.economy || {};
+        const actions = [];
+        const provRows = (v.sieges?.provinces || []).filter(p => String(p.area).toLowerCase() === String(area).toLowerCase());
+        const ownsAny = provRows.some(p => p.owner === this.player);
+        const ownsAll = provRows.length > 0 && provRows.every(p => p.owner === this.player);
+        const hasForeign = provRows.some(p => p.owner !== this.player);
+        const ownArmy = (v.sieges?.armies || []).find(a => a.mine && String(a.where).toLowerCase() === String(area).toLowerCase());
+        const moveRoute = (v.movement || []).find(r => r.to === area && (!this.selectedArmy || r.from === this.selectedArmy.area))
+            || (v.movement || []).find(r => r.to === area);
+        const infRow = (v.diplo?.influenceAction?.areas || []).find(r => String(r.area).toLowerCase() === String(area).toLowerCase());
+        const dissent = (v.religion?.areas || []).some(a => String(a.area).toLowerCase() === String(area).toLowerCase());
+        const printedArea = this.map.areaByName?.[area];
+        const isDistant = !!(printedArea && printedArea.board && printedArea.board !== 'europe');
+        const owner = ownerRow ? (ownerRow.owner === 'npr' ? ownerRow.npr : ownerRow.owner) : province?.owner;
+        const isNpr = !!(ownerRow && ownerRow.owner === 'npr');
+        const myId = this.player;
+        const atWarWithOwner = !!(owner && owner !== myId && (
+            (v.diplo?.wars || []).some(w => !w.ended && ((w.attacker === myId && w.defender === owner) || (w.defender === myId && w.attacker === owner)))
+            || (v.npr?.enemies || []).some(e => e.id === owner)));
+
+        if (ownArmy) {
+            actions.push({ act: 'marchFrom', area: ownArmy.where, icon: 'flag', label: T('info.marchFrom', null, 'Марш отсюда'), cost: `${v.army?.recruitMP ?? 1} MIL`, primary: active, disabled: !active, title: active ? '' : T('action.notYourTurn') });
+            if (hasForeign) actions.push({ act: 'siege', area, icon: 'castle', label: T('info.siegeHere', null, 'Начать осаду'), disabled: !active, title: active ? '' : T('action.notYourTurn') });
+        } else if (moveRoute && active) {
+            actions.push({ act: 'marchTo', area, icon: 'flag', label: T('info.marchTo', null, 'Идти сюда'), cost: `${moveRoute.mil ?? v.army?.recruitMP ?? 1} MIL`, primary: true });
+        }
+        if (ownsAny) {
+            actions.push({ act: 'recruit', area, province: province?.name || '', icon: 'reserve', label: T('info.recruitHere', null, 'Нанять войска / флот'), cost: `${v.army?.recruitMP ?? 1} MIL`, primary: active && !ownArmy, disabled: !active, title: active ? '' : T('action.notYourTurn') });
+            const infPrice = v.army?.prices?.infantry?.regular;
+            if (infPrice != null && active) actions.push({ act: 'quickInf', area, icon: 'plus', label: T('info.quickInf', null, '+1 пехота'), cost: `${infPrice} д.` });
+        }
+        if (infRow && active) actions.push({ act: 'influence', area, icon: 'quill', label: T('info.influenceOne', null, '+1 влияние'), cost: '1 DIP' });
+        if (hasForeign && active) actions.push({ act: 'fabricate', area, icon: 'flag', label: T('info.fabricate', null, 'Претензия (Claim)'), cost: `${econ.fabricateDip ?? 2} DIP` });
+        if (dissent && ownsAny && v.religion?.canConvert && active) actions.push({ act: 'convert', area, icon: 'shield', label: T('info.convert', null, 'Обратить область'), cost: `${v.religion.steps?.convert?.power ?? ''} ADM` });
+        if (ownsAll && active) {
+            const mat = v.mats?.[String(this.playerSeat)];
+            const hasCore = (mat?.cores || []).some(c => String(c).toUpperCase() === String(area).toUpperCase());
+            if (!hasCore) actions.push({ act: 'core', area, icon: 'crown', label: T('info.coreArea', null, 'Включить (Core)') });
+        }
+        if (isDistant && active) {
+            actions.push({ act: 'explore', area, icon: 'compass', label: T('info.explore', null, 'Исследовать'), cost: `${econ.exploreDip ?? 0}D/${econ.exploreMil ?? 0}M` });
+            actions.push({ act: 'colonize', area, icon: 'castle', label: T('info.colonize', null, 'Колонизовать'), cost: `${econ.colonizeCost ?? 4} ADM` });
+        }
+        if (province && owner && owner !== myId) {
+            if (!atWarWithOwner && active && (isNpr || Object.values(v.mats || {}).some(m => m && m.id === owner))) {
+                actions.push({ confirmWar: owner, warName: P.realm(owner), npr: isNpr, icon: 'swords', label: T('info.declareWar', null, 'Объявить войну'), cost: `${v.diplo?.warPower ?? 1} MIL`, danger: true });
+            }
+            actions.push({ act: 'openDiplo', icon: 'quill', label: T('info.openDiplo', null, 'Дипломатия') });
+        }
+        if (province) actions.push({ act: 'openArea', area, icon: 'map', label: T('info.viewArea', null, 'Открыть всю область') });
+        return actions;
     },
 
     _showArea(area, open = true) {
@@ -353,7 +871,8 @@ const EUGame3D = {
         const printed = this.map.areaByName && this.map.areaByName[area];
         if (this.hud.showArea) this.hud.showArea(area, cities, armies, { open,
             faith: EUPresentation.areaFaith(area, this.view, printed?.religion), hre: printed?.hre,
-            hreLeft: EUPresentation.leftHre(area, this.view), offLimits: (this.view?.scenarioLobby?.offLimitsAreas || []).includes(area) });
+            hreLeft: EUPresentation.leftHre(area, this.view), offLimits: (this.view?.scenarioLobby?.offLimitsAreas || []).includes(area),
+            actions: this._areaActions(area, null, null), badges: this._areaBadges(area) });
     },
 
     _showProvince(name, open = true) {
@@ -379,9 +898,16 @@ const EUGame3D = {
         if (EUPresentation.leftHre(province.area, this.view)) tags.push('Жетон «Вне СРИ»');
         else if (province.hre) tags.push('Земли Священной Римской империи');
         if (row && row.occupiedBy) tags.push('Оккупация: ' + (this.map.realms[row.occupiedBy]?.name || row.occupiedBy));
-        for (const army of armies) tags.push((army.mine ? 'Ваше войско' : army.realm) + ' · сила ' + army.strength);
+        const atWar = owner && owner !== this.player && ((this.view?.diplo?.wars || []).some(w => !w.ended && (w.attacker === owner || w.defender === owner) && (w.attacker === this.player || w.defender === this.player))
+            || (this.view?.npr?.enemies || []).some(e => e.id === owner));
+        if (atWar) tags.push(this._T('info.atWar', null, 'Вы в состоянии войны с этой державой'));
+        for (const army of armies) tags.push((army.mine ? 'Ваше войско' : EUPresentation.realm(army.realm)) + ' · сила ' + army.strength);
         if (!armies.length) tags.push('Войск в области нет');
-        this.hud.showInfo(province.name, rows, tags, { owner, area: province.area, open });
+        this.hud.showInfo(province.name, rows, tags, {
+            owner, area: province.area, open,
+            actions: this._areaActions(province.area, province, row),
+            badges: this._areaBadges(province.area),
+        });
     },
 
     action(action) {
@@ -395,6 +921,19 @@ const EUGame3D = {
         if (action === 'collect') return this.client.send({ t: 'collect' });
         if (action === 'phase') return this.client.send({ t: this.view.turn?.phase === 'peace' ? this.view.peace?.phaseCommand || 'peaceStep' : 'nextPhase' });
         if (action === 'pass') return this.client.send({ t: 'pass' });
+        if (action === 'catalog') {
+            if (this.hud.openCatalog) {
+                const ownArmies = (this.view.sieges?.armies || []).filter(a => a.mine);
+                const ownNavies = this._myNavies();
+                this.hud.openCatalog(this.view, { canMove: !!active && ownArmies.length > 0, canNaval: !!active && ownNavies.length > 0 && (this.view.naval || []).length > 0 });
+            }
+            return;
+        }
+        if (action === 'trade') {
+            if (this.view.trade?.pending?.length) { if (this.hud.setTab) this.hud.setTab('events'); return; }
+            if (this.view.trade?.canStart) { this.client.send({ t: 'trade' }); return; }
+            return this.hud.toast(this._T('action.noTrade', null, 'Торговля сейчас недоступна'));
+        }
         if (action === 'fight') {
             const battle = (this.view.battles || []).find(b => b.open && Number(b.attacker) === Number(this.playerSeat));
             if (battle) return this.client.send({ t: 'fight', where: battle.where });
@@ -407,15 +946,48 @@ const EUGame3D = {
             const area = this.selectedArea || this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;
             if (area) return this.client.send({ t: 'siege', where: area });
         }
+        if (action === 'naval') {
+            if (!active) return this.hud.toast('Поход флота доступен только в вашу фазу действий');
+            const turningOn = !this.navalMode;
+            this._exitModes();
+            if (!turningOn) {
+                this._refreshGuide();
+                if (this.hud._lastControls) this.hud.setControls(this.hud._lastControls);
+                return;
+            }
+            this.navalMode = true;
+            this.hud.setModeButton('naval', true);
+            if (this.world.setTargetCursor) this.world.setTargetCursor('naval');
+            const navies = this._myNavies();
+            if (!this.selectedNavy && navies.length === 1) this.selectedNavy = navies[0];
+            if (this.selectedNavy) {
+                const targets = this._navalTargetsFor(this.selectedNavy.where);
+                if (this.world.selectToken) this.world.selectToken(this.selectedNavy.where, 'navy');
+                this._showNavalTargets(targets, this.selectedNavy.where, { preview: false });
+                if (this.hud.setTargetState) this.hud.setTargetState('naval', [], targets.map(t => t.to));
+                this._showNavy(this.selectedNavy, true);
+                this.hud.toast(targets.length ? 'Выберите подсвеченное море или порт' : 'Нет доступных морских переходов');
+            } else {
+                this.hud.toast('Щёлкните по своему флоту, затем по подсвеченному морю или порту');
+            }
+            this._refreshGuide();
+            return;
+        }
         if (action === 'move') {
             if (!active) return this.hud.toast('Марш доступен только в вашу фазу действий');
+            if (this.navalMode) this._exitModes();
             this.moveMode = !this.moveMode;
             this.hud.setModeButton('move', this.moveMode);
             if (!this.moveMode) {
                 this._showMoveTargets([]);
+                if (this.world.setTargetCursor) this.world.setTargetCursor(null);
+                if (this.hud.setTargetState) this.hud.setTargetState(null);
+                this._refreshGuide();
+                if (this.hud._lastControls) this.hud.setControls(this.hud._lastControls);
                 this.hud.toast('Режим марша выключен');
                 return;
             }
+            if (this.world.setTargetCursor) this.world.setTargetCursor('march');
             const armies = (this.view.sieges && this.view.sieges.armies || []).filter(a => a.mine);
             if (!this.selectedArmy && armies.length === 1) {
                 const own = armies[0];
@@ -423,17 +995,27 @@ const EUGame3D = {
                 if (p) this.selectedArmy = { type: 'army', realm: this.player, area: own.where, province: p.name };
             }
             if (this.selectedArmy) {
-                this._showMoveTargets(this._moveTargetsFor(this.selectedArmy));
+                const names = this._moveTargetsFor(this.selectedArmy);
+                if (this.world.selectToken) this.world.selectToken(this.selectedArmy.area, 'army');
+                this._showMoveTargets(names, { preview: false });
+                if (this.hud.setTargetState) this.hud.setTargetState('march', (this.view?.movement || []).filter(r => r.from === this.selectedArmy.area).map(r => r.to));
                 this.hud.toast('Выберите подсвеченную соседнюю область');
             } else {
                 this._showMoveTargets([]);
+                if (this.hud.setTargetState) this.hud.setTargetState('march', []);
                 this.hud.toast('Щёлкните по своему войску, затем по подсвеченной области');
             }
+            this._refreshGuide();
             return;
         }
         if (!active) return this.hud.toast('Сейчас действие недоступно: ход не ваш');
         if (action === 'end') this.client.send({ t: 'endTurn' });
         if (action === 'build') {
+            if (typeof this.hud.openRecruit === 'function') {
+                const area = this.selectedArea || (this.selected && this.map.provinceByName[this.selected]?.area) || '';
+                this.hud.openRecruit(this.view, { area, province: this.selected || '' });
+                return;
+            }
             const province = this.selected && this.map.provinceByName[this.selected];
             const row = province && (this.view.sieges && this.view.sieges.provinces || []).find(p => p.name === province.name);
             if (!province) return this.hud.toast('Выберите свою провинцию для набора');

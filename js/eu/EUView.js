@@ -565,9 +565,33 @@ const EUView = {
                 prices: Object.fromEntries(EURulesData.ARMY.LAND.concat(EURulesData.ARMY.SEA)
                     .map(t => [t, { regular: EUBudget.unitPrice(t, 'regular'), mercenary: EUBudget.unitPrice(t, 'mercenary'), allied: EUBudget.unitPrice(t, 'allied') }])),
                 recruitMP: EURulesData.ARMY.RECRUIT_MP,
+                refreshPerPower: EURulesData.ARMY.REFRESH_PER_POWER,
                 recruitSources: EURules.recruitSources(state, seat),
+                ports: ((state.mats[seat] && state.mats[seat].towns) || [])
+                    .map(t => t && t.name).filter(name => name && EUGeography.port(name, state)),
                 mercenaryMax: EURulesData.ARMY.MERCENARY_PER_TURN,
             },
+            // Economy & standard action costs straight from EURulesData so the UI
+            // never embeds rule numbers or guesses fees.
+            economy: (() => {
+                const mat = state.mats[seat] || {};
+                const stab = Number(mat.stability) || 0;
+                const stabCfg = EURulesData.STABILITY;
+                return {
+                    loans: (mat.interest || []).length,
+                    loanDucats: EURulesData.ECONOMY.LOAN_DUCATS,
+                    loanRepay: EURulesData.ECONOMY.LOAN_REPAY,
+                    loanLimit: EURulesData.ECONOMY.LOAN_LIMIT,
+                    stability: stab,
+                    stabilityMax: stabCfg.MAX,
+                    stabilityCost: stab >= stabCfg.MAX ? null : Math.max(1, stabCfg.INCREASE_BASE + stab),
+                    navalMP: EURulesData.NAVAL.ACTIVATION_MP,
+                    fabricateDip: EURulesData.FABRICATE.DIP_PER_CLAIM,
+                    exploreDip: EURulesData.COLONIES.EXPLORE_DIP,
+                    exploreMil: EURulesData.COLONIES.EXPLORE_MIL,
+                    colonizeCost: EURulesData.COLONIES.COLONIZE_COST,
+                };
+            })(),
             // The map of the table: the Areas each Realm holds and the battles
             // being fought. Dice and casualties are public, as on a real table.
             battles: (state.battles || []).filter(b => b.open || b.winner !== undefined).slice(-8).map(b => EURules.battleProjection(state,b,seat)),

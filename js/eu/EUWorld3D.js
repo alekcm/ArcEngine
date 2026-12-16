@@ -23,7 +23,8 @@ const EUWorld3D = {
     _worldMode: false, _schematic: false, _cityParts: [],
     _modelTemplates: {}, _modelLoads: {}, _ownerRows: new Map(),
     _selectCb: null, _hoverCb: null, _selectRing: null, _hoverRing: null,
-    _selection: null, _selectionArea: null, _hoverName: null, _moveMarks: [], _moveNames: new Set(),
+    _selection: null, _selectionArea: null, _hoverName: null, _moveMarks: [], _moveNames: new Set(), _movePreview: false,
+    _navalMarks: [], _navalLabels: [], _pulseMeshes: [], _selectedTokenKey: null, _canAct: false, _canvas: null,
     _focusTween: null, _homeView: null, _homeInitialized: false, _labelRoot: null, _labels: [],
     _occupationMarks: new Map(), _landTexture: null,
     _political: true, _layer: 'political', _view: null, _hreRoot: null, _hreFills: {}, _labelsOn: true, _time: 0, _lastPose: '', _lobby: true,
@@ -71,6 +72,7 @@ const EUWorld3D = {
         this._labelRoot = document.createElement('div');
         this._labelRoot.id = 'eu-map-labels';
         document.body.appendChild(this._labelRoot);
+        this._canvas = canvas;
         let down = null;
         canvas.addEventListener('pointerdown', event => {
             down = { x: event.clientX, y: event.clientY, button: event.button };
@@ -80,20 +82,24 @@ const EUWorld3D = {
         const stopDrag = () => canvas.classList.remove('dragging');
         canvas.addEventListener('pointerup', stopDrag);
         canvas.addEventListener('pointercancel', stopDrag);
-        canvas.addEventListener('pointerleave', () => { stopDrag(); this._hover(null); });
+        canvas.addEventListener('pointerleave', () => { stopDrag(); canvas.classList.remove('pointer'); this._hover(null); });
         canvas.addEventListener('wheel', () => { this._focusTween = null; }, { passive: true });
         scene.onPointerObservable.add(info => {
             if (info.type === BABYLON.PointerEventTypes.POINTERMOVE) {
                 if (info.event.buttons) return;
                 const hit = scene.pick(scene.pointerX, scene.pointerY, mesh => !!(mesh.metadata && mesh.metadata.kind));
                 const meta = hit && hit.hit && hit.pickedMesh.metadata;
+                canvas.classList.toggle('pointer', !!(meta && meta.kind));
                 this._hover(meta, info.event);
             }
             if (info.type !== BABYLON.PointerEventTypes.POINTERUP || !down || down.button !== 0) return;
             const event = info.event;
             if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6) return;
             const hit = scene.pick(scene.pointerX, scene.pointerY, mesh => !!(mesh.metadata && mesh.metadata.kind));
-            if (hit && hit.hit && this._selectCb) this._selectCb(hit.pickedMesh.metadata);
+            if (this._selectCb) {
+                if (hit && hit.hit) this._selectCb(hit.pickedMesh.metadata);
+                else this._selectCb({ kind: 'empty' });
+            }
         });
         return true;
     },
@@ -1130,6 +1136,33 @@ const EUWorld3D = {
             if (this._hoverCb) this._hoverCb(this.tradeNodeInfo(meta.id), event ? { x: event.clientX, y: event.clientY } : null, null);
             return;
         }
+        if (meta && meta.kind === 'navalTarget') {
+            const key = 'naval:' + meta.to;
+            if (key !== this._hoverName) {
+                this._hoverName = key;
+                if (this._hoverRing) this._hoverRing.dispose(); this._hoverRing = null;
+            }
+            if (this._hoverCb) this._hoverCb({
+                kind: 'navalTarget', to: meta.to, label: this.seaLabel(meta.to),
+                slots: meta.slots || 0, battle: !!meta.battle, layer: this._layer,
+            }, event ? { x: event.clientX, y: event.clientY } : null, null);
+            return;
+        }
+        if (meta && meta.kind === 'token' && meta.token) {
+            const t = meta.token;
+            const key = `token:${t.type}:${t.realm}:${t.area}`;
+            if (key !== this._hoverName) {
+                this._hoverName = key;
+                if (this._hoverRing) this._hoverRing.dispose(); this._hoverRing = null;
+                if (t.type === 'army' && t.area && t.area !== this._selectionArea && this._atlas.areas[t.area]) {
+                    this._hoverRing = this._lines('hoverArea', this._atlas.areas[t.area], 34.7, '#fff1c7', .9);
+                }
+            }
+            if (this._hoverCb) this._hoverCb({
+                kind: 'token', token: t, areaLabel: t.type === 'navy' ? this.seaLabel(t.area) : t.area, layer: this._layer,
+            }, event ? { x: event.clientX, y: event.clientY } : null, t.province && this._ownerRows.get(t.province));
+            return;
+        }
         const name = typeof meta === 'string' ? meta : meta && (meta.kind === 'province' ? meta.name : meta.token && meta.token.province);
         const city = name && this._map.provinceByName[name];
         const area = city ? city.area : meta && meta.kind === 'area' ? meta.name : null;
@@ -1169,24 +1202,139 @@ const EUWorld3D = {
     },
     select(name) { this.selectArea(name && this._map.provinceByName[name]?.area, name || null); },
 
-    showMoveTargets(names, source) {
-        this._moveMarks.forEach(mesh => mesh.dispose()); this._moveMarks = [];
+    seaLabel(name) {
+        const s = String(name || '');
+        if (/^port:/i.test(s)) return (typeof EUPresentation !== 'undefined' ? EUPresentation.city(s.slice(5)) : s.slice(5)) + ' (порт)';
+        return this._seaLabel(s);
+    },
+    tradeNodesList() {
+        return this._tradeNodes ? [...this._tradeNodes.values()] : [];
+    },
+    setTargetCursor(kind) {
+        if (this._canvas) {
+            this._canvas.classList.toggle('targeting', !!kind);
+            this._canvas.classList.toggle('targeting-naval', kind === 'naval');
+        }
+        if (this._labelRoot && this._labelRoot.classList) {
+            this._labelRoot.classList.toggle('targeting-naval', kind === 'naval');
+            this._labelRoot.classList.toggle('targeting-march', kind === 'march');
+        }
+    },
+    setCanAct(on) {
+        this._canAct = !!on;
+        for (const rec of this._tokens || []) this._refreshStandard(rec);
+    },
+    selectToken(area, type = 'army') {
+        this._selectedTokenKey = area ? `${type}:${area}` : null;
+        for (const rec of this._tokens || []) this._refreshStandard(rec);
+    },
+
+    showMoveTargets(names, source, opts = {}) {
+        (this._moveMarks || []).forEach(mesh => mesh.dispose()); this._moveMarks = [];
+        this._pulseMeshes = (this._pulseMeshes || []).filter(m => !m.isDisposed());
+        this._movePreview = !!opts.preview;
         this._moveNames = new Set(names || []);
-        const paths = [];
+        const preview = this._movePreview;
+        const paths = [], color = preview ? '#e2cf98' : '#ffe07a';
+        const seenAreas = new Set();
         for (const name of names || []) {
             const p = this._map.provinceByName[name];
             if (!p) continue;
-            const outline = this._lines('march:' + name, this._atlas.areas[p.area] || [], 36, '#e8d080');
-            if (outline) this._moveMarks.push(outline);
-            const ring = BABYLON.MeshBuilder.CreateTorus('marchDestination', { diameter: 65, thickness: 4, tessellation: 32 }, this.scene);
-            ring.position.set(p.x, 36, p.z); ring.material = this._mat('marchGold', '#e8d080', true); ring.isPickable = false; this._moveMarks.push(ring);
-            if (source) paths.push([new BABYLON.Vector3(source.x, 45, source.z), new BABYLON.Vector3(p.x, 45, p.z)]);
+            if (!seenAreas.has(p.area)) {
+                seenAreas.add(p.area);
+                const outline = this._lines('march:' + name, this._atlas.areas[p.area] || [], 36.2, color, preview ? .58 : .98);
+                if (outline) this._moveMarks.push(outline);
+            }
+            const ring = BABYLON.MeshBuilder.CreateTorus('marchDestination', { diameter: preview ? 54 : 74, thickness: preview ? 2.5 : 4.8, tessellation: 32 }, this.scene);
+            ring.position.set(p.x, 36.5, p.z);
+            ring.material = this._mat(preview ? 'marchGoldPreview' : 'marchGold', color, true);
+            ring.material.alpha = preview ? .55 : .95;
+            ring.isPickable = !preview;
+            if (!preview) {
+                ring.metadata = { kind: 'area', name: p.area };
+                this._pulseMeshes.push(ring);
+            }
+            this._moveMarks.push(ring);
+            if (source) {
+                const midX = (source.x + p.x) * .5, midZ = (source.z + p.z) * .5;
+                paths.push([
+                    new BABYLON.Vector3(source.x, 45, source.z),
+                    new BABYLON.Vector3(midX, preview ? 58 : 76, midZ),
+                    new BABYLON.Vector3(p.x, 45, p.z),
+                ]);
+            }
         }
         if (paths.length) {
             const lines = BABYLON.MeshBuilder.CreateLineSystem('marchRoutes', { lines: paths, useVertexAlpha: true }, this.scene);
-            lines.color = BABYLON.Color3.FromHexString('#e8d080'); lines.alpha = .65; lines.isPickable = false; this._moveMarks.push(lines);
+            lines.color = BABYLON.Color3.FromHexString(color); lines.alpha = preview ? .38 : .85; lines.isPickable = false;
+            this._moveMarks.push(lines);
         }
         this._lastPose = '';
+    },
+
+    showNavalTargets(targets, source, opts = {}) {
+        (this._navalMarks || []).forEach(mesh => mesh.dispose()); this._navalMarks = [];
+        for (const lbl of this._navalLabels || []) if (lbl.el && lbl.el.remove) lbl.el.remove();
+        this._navalLabels = [];
+        this._pulseMeshes = (this._pulseMeshes || []).filter(m => !m.isDisposed());
+        const list = Array.isArray(targets) ? targets : [];
+        if (!list.length || !this.scene || !this._map) { this._lastPose = ''; return; }
+        const preview = !!opts.preview;
+        const color = preview ? '#7ec3d6' : '#7ae8ff';
+        const paths = [];
+        const srcPos = source && Number.isFinite(source.x) ? source
+            : source && typeof source === 'string' ? this._navalPointOf(source) : null;
+        for (const item of list) {
+            const to = item.to || item;
+            const pos = this._navalPointOf(to);
+            if (!pos) continue;
+            const isPort = /^port:/i.test(String(to));
+            const y = isPort ? 37 : 12;
+            const ring = BABYLON.MeshBuilder.CreateTorus('navalDest:' + to, {
+                diameter: preview ? (isPort ? 50 : 95) : (isPort ? 66 : 132),
+                thickness: preview ? 3 : 5.5, tessellation: 32,
+            }, this.scene);
+            ring.position.set(pos.x, y, pos.z);
+            ring.material = this._mat(item.battle ? 'navalBattle' : preview ? 'navalPreview' : 'navalActive', item.battle ? '#f08a6c' : color, true);
+            ring.material.alpha = preview ? .5 : .95;
+            ring.isPickable = !preview;
+            if (!preview) {
+                ring.metadata = { kind: 'navalTarget', to, slots: item.slots || 0, battle: !!item.battle };
+                const disc = BABYLON.MeshBuilder.CreateCylinder('navalHit:' + to, { diameter: isPort ? 78 : 160, height: 3, tessellation: 20 }, this.scene);
+                disc.position.set(pos.x, y, pos.z); disc.isVisible = false; disc.isPickable = true;
+                disc.metadata = ring.metadata;
+                this._navalMarks.push(disc);
+                this._pulseMeshes.push(ring);
+                if (typeof document !== 'undefined' && this._labelRoot && typeof this._labelRoot.appendChild === 'function') {
+                    const el = document.createElement('button');
+                    el.type = 'button';
+                    el.className = 'atlas-label naval-target-label' + (item.battle ? ' battle' : '');
+                    el.textContent = this.seaLabel(to) + (item.slots > 0 ? ' · ⚓' : '') + (item.battle ? ' ⚔' : '');
+                    el.addEventListener('click', ev => { ev.stopPropagation(); if (this._selectCb) this._selectCb({ kind: 'navalTarget', to, slots: item.slots || 0, battle: !!item.battle }); });
+                    this._labelRoot.appendChild(el);
+                    this._navalLabels.push({ el, x: pos.x, z: pos.z, y: y + 14 });
+                }
+            }
+            this._navalMarks.push(ring);
+            if (srcPos) {
+                paths.push([
+                    new BABYLON.Vector3(srcPos.x, 20, srcPos.z),
+                    new BABYLON.Vector3((srcPos.x + pos.x) * .5, preview ? 42 : 68, (srcPos.z + pos.z) * .5),
+                    new BABYLON.Vector3(pos.x, y + 6, pos.z),
+                ]);
+            }
+        }
+        if (paths.length) {
+            const lines = BABYLON.MeshBuilder.CreateLineSystem('navalRoutes', { lines: paths, useVertexAlpha: true }, this.scene);
+            lines.color = BABYLON.Color3.FromHexString(color); lines.alpha = preview ? .38 : .85; lines.isPickable = false;
+            this._navalMarks.push(lines);
+        }
+        this._lastPose = '';
+    },
+    _navalPointOf(where) {
+        const s = String(where || '');
+        if (/^port:/i.test(s)) return this._map.provinceByName[s.slice(5)] || null;
+        return (this._map.seaPositionOf && this._map.seaPositionOf(s)) || this._map.areaPositionByName?.[s] || null;
     },
 
     _loadModelTemplate(type) {
@@ -1245,6 +1393,9 @@ const EUWorld3D = {
         this._labelRoot.appendChild(el);
         const rec = { key, root, fallback, modelRoot: null, meta: t, label: el };
         el.addEventListener('click', event => { event.stopPropagation(); if (this._selectCb) this._selectCb({ kind: 'token', token: rec.meta }); });
+        el.addEventListener('mouseenter', event => this._hover({ kind: 'token', token: rec.meta }, event));
+        el.addEventListener('mousemove', event => this._hover({ kind: 'token', token: rec.meta }, event));
+        el.addEventListener('mouseleave', () => this._hover(null));
         this._refreshStandard(rec); this._attachModel(rec); return rec;
     },
 
@@ -1252,9 +1403,12 @@ const EUWorld3D = {
     _refreshStandard(rec) {
         const t = rec.meta;
         rec.label.innerHTML = EUPresentation.icon(t.type === 'navy' ? 'ship' : 'swords') + '<b>' + (t.type === 'navy' ? t.count : t.strength) + '</b>';
-        rec.label.title = `${EUPresentation.realm(t.realm)} · ${t.type === 'navy' ? 'Флот' : 'Войско'} · ${t.area}`;
+        rec.label.title = `${EUPresentation.realm(t.realm)} · ${t.type === 'navy' ? 'Флот' : 'Войско'} · ${t.type === 'navy' ? this.seaLabel(t.area) : t.area}`;
         rec.label.setAttribute('aria-label', rec.label.title + ' · сила ' + (t.strength || t.count || 0));
         rec.label.classList.toggle('mine', !!t.mine);
+        rec.label.classList.toggle('navy', t.type === 'navy');
+        rec.label.classList.toggle('selected', this._selectedTokenKey === `${t.type}:${t.area}`);
+        rec.label.classList.toggle('can-act', !!(t.mine && this._canAct));
     },
 
     applyView(view) {
@@ -1504,10 +1658,25 @@ const EUWorld3D = {
             label.el.hidden = !show;
             label.el.classList.toggle('selected', important);
         }
+        for (const n of this._navalLabels || []) {
+            if (!n.el) continue;
+            const p = this.project(n.x, n.z, n.y);
+            const show = p.visible && p.x > 30 && p.x < width - 30 && p.y > 70 && p.y < height - 70;
+            n.el.hidden = !show;
+            if (show) n.el.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`;
+        }
     },
 
     update(dt) {
         this._time += dt;
+        if (!this._reducedMotion && this._pulseMeshes && this._pulseMeshes.length) {
+            const s = 1 + Math.sin(this._time * 4.2) * 0.1;
+            for (let i = this._pulseMeshes.length - 1; i >= 0; i--) {
+                const m = this._pulseMeshes[i];
+                if (!m || m.isDisposed()) { this._pulseMeshes.splice(i, 1); continue; }
+                m.scaling.set(s, 1, s);
+            }
+        }
         if (this._focusTween) {
             const t = this._focusTween; t.t = Math.min(1, t.t + dt * 2.4);
             const e = 1 - Math.pow(1 - t.t, 3);
