@@ -17,7 +17,7 @@ const TRADE_LAND_COLOR = '#c9a227';
 const EUWorld3D = {
     engine: null, scene: null, camera: null, shadow: null, sun: null,
     _map: null, _atlas: null, _tiles: {}, _areaTiles: {}, _cityRadii: {}, _cityTemplates: {}, _offLimits: new Set(), _tokens: [], _moving: [], _materials: {},
-    _colonial: new Set(), _colonialMarkers: new Map(), _roads: [], _seaBoundaries: [], _tradeRoot: null, _tradeLabels: [], _worldMode: false, _schematic: false,
+    _colonial: new Set(), _colonialMarkers: new Map(), _roads: [], _seaBoundaries: [], _tradeRoot: null, _tradeLabels: [], _worldMode: false, _schematic: false, _cityParts: [],
     _modelTemplates: {}, _modelLoads: {}, _ownerRows: new Map(),
     _selectCb: null, _hoverCb: null, _selectRing: null, _hoverRing: null,
     _selection: null, _selectionArea: null, _hoverName: null, _moveMarks: [], _moveNames: new Set(),
@@ -224,13 +224,15 @@ const EUWorld3D = {
             const tube = this._tube('road:' + i, [[a.x, a.z], [b.x, b.z]], ROAD_WIDTH, 33.2, '#a38f63', 'colonialRoad');
             if (tube) tubes.push(tube);
         });
+        let merged = false;
         if (tubes.length) {
             try {
-                const merged = BABYLON.Mesh.MergeMeshes(tubes, true, true);
-                if (merged) { merged.name = 'colonialRoads'; merged.isPickable = false; }
+                const mesh = BABYLON.Mesh.MergeMeshes(tubes, true, true);
+                if (mesh) { mesh.name = 'colonialRoads'; mesh.isPickable = false; merged = true; }
             } catch (e) { /* individual tubes stay */ }
         }
-        this._roads = tubes;
+        // A merged mesh owns the tubes; otherwise keep the individual ones.
+        this._roads = merged ? [] : tubes;
     },
 
     /** A dashed line where two printed Sea Zones meet, so navigation reads as regions. */
@@ -287,19 +289,21 @@ const EUWorld3D = {
                 const key = node.id || node.name;
                 if (!key || seen.has(key)) continue;
                 seen.add(key);
-                const anchor = node.provinces.map(entry => this._map.provinceByName[typeof entry === 'string' ? entry : entry && entry.name]).find(Boolean);
-                if (!anchor) continue;
                 const maritime = !!node.maritime;
+                const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
+                const zones = maritime && G && typeof G.book === 'function'
+                    ? (G.book().seas.tradeZones[node.id] || []) : [];
+                // A sea node is drawn on its Zone marker; a land node on its province.
+                const anchor = zones.length && this._map.seaPositionOf(zones[0]) || this._tradeAnchor(node);
+                if (!anchor) continue;
                 const marker = BABYLON.MeshBuilder.CreateCylinder('trade:' + key,
-                    { diameterTop: 0, diameterBottom: TRADE_MARKER * 2, height: TRADE_MARKER * 1.9, tessellation: 12 }, this.scene);
-                marker.position.set(anchor.x, 34 + TRADE_MARKER * .95, anchor.z);
+                    { diameterTop: 0, diameterBottom: TRADE_MARKER * 1.6, height: TRADE_MARKER * 1.3, tessellation: 12 }, this.scene);
+                marker.position.set(anchor.x, 34 + TRADE_MARKER * .65, anchor.z);
                 marker.material = this._mat(maritime ? 'tradeSea' : 'tradeLand', maritime ? TRADE_SEA_COLOR : TRADE_LAND_COLOR);
                 marker.isPickable = false; marker.parent = root;
                 this._label(node.name, anchor.x, anchor.z, 'trade-label',
                     { tradeLabel: true, maritime, y: 46 });
                 if (maritime) {
-                    const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
-                    const zones = G && typeof G.book === 'function' ? (G.book().seas.tradeZones[node.id] || []) : [];
                     for (const zoneName of zones) {
                         const point = this._map.seaPositionOf(zoneName);
                         if (!point || guarded.has(zoneName)) continue;
@@ -318,9 +322,26 @@ const EUWorld3D = {
         }
     },
 
+    /** A trade node's marker sits on its printed province; overseas nodes without a
+     *  province in the board fall back to their region's centre. */
+    _tradeAnchor(node) {
+        const province = node.provinces.map(entry => this._map.provinceByName[typeof entry === 'string' ? entry : entry && entry.name]).find(Boolean);
+        if (province) return province;
+        const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
+        if (!G || typeof G.areaName !== 'function') return null;
+        for (const entry of node.provinces) {
+            const name = typeof entry === 'string' ? entry : entry && entry.name;
+            const area = this._map.areaByName && G.areaName(name, this._map.year) && this._map.areaByName[G.areaName(name, this._map.year)];
+            const centre = area && this._map.regionAnchors && this._map.regionAnchors[area.region];
+            if (area && centre) return { x: centre.x * (this._map.WORLD_X || 3400), z: centre.y * (this._map.WORLD_Z || 2052) };
+        }
+        return null;
+    },
+
     /** Hide the town miniatures (and their labels) while the camera shows the schema. */
     _applySchematic() {
         for (const [name, mesh] of Object.entries(this._tiles)) if (mesh) mesh.setEnabled(!this._schematic);
+        for (const mesh of this._cityParts) mesh.setEnabled(!this._schematic);
         for (const label of this._labels) {
             if (label.province && label.el) label.el.classList.toggle('schematic', this._schematic);
         }
@@ -413,6 +434,7 @@ const EUWorld3D = {
         this._materials = {}; this._tiles = {}; this._areaTiles = {}; this._cityRadii = {}; this._cityTemplates = {};
         this._hreFills = {}; this._hreRoot = null; this._occupationMarks = new Map();
         this._colonial = new Set(); this._colonialMarkers = new Map(); this._roads = []; this._seaBoundaries = []; this._seaTicks = null;
+        this._cityParts = [];
         this._tradeRoot = null; this._tradeLabels = []; this._worldMode = false; this._schematic = false;
         this._tokens = []; this._moving = []; this._labels = [];
         this._ownerRows = new Map(); this._offLimits = new Set();
@@ -486,14 +508,17 @@ const EUWorld3D = {
                     { diameter: radius * 4.4, height: 2, tessellation: 32 }, this.scene);
                 lagoon.position.set(p.x, 30.6, p.z);
                 lagoon.material = this._mat('lagoon', '#2b4a56'); lagoon.isPickable = false;
+                this._cityParts.push(lagoon);
                 const pad = BABYLON.MeshBuilder.CreateCylinder('island:' + p.name,
                     { diameter: radius * 2.6, height: 2.8, tessellation: 32 }, this.scene);
                 pad.position.set(p.x, 33, p.z);
                 pad.material = this._mat('islandSand', '#cdb992'); pad.isPickable = false;
+                this._cityParts.push(pad);
                 const ring = Array.from({ length: 40 }, (_, i) => [
                     p.x + Math.cos(i / 39 * Math.PI * 2) * radius * 2.35,
                     p.z + Math.sin(i / 39 * Math.PI * 2) * radius * 2.35]);
-                this._lines('islandRing:' + p.name, [ring], 33.6, '#7ea9a4', .9);
+                const shallow = this._lines('islandRing:' + p.name, [ring], 33.6, '#7ea9a4', .9);
+                if (shallow) this._cityParts.push(shallow);
                 this._label(this._t('info.island', 'ОСТРОВ'), p.x + radius * 3.1, p.z + radius * 3.1, 'island-label', { islandLabel: true });
             }
             const base = BABYLON.MeshBuilder.CreateCylinder('cityRim:' + p.name,
@@ -513,7 +538,7 @@ const EUWorld3D = {
         for (const [name, list] of Object.entries({ townWalls: walls, townRoofs: roofs, townRims: rims })) {
             if (!list.length) continue;
             const merged = BABYLON.Mesh.MergeMeshes(list, true, true);
-            if (merged) { merged.name = name; merged.isPickable = false; merged.receiveShadows = true; }
+            if (merged) { merged.name = name; merged.isPickable = false; merged.receiveShadows = true; this._cityParts.push(merged); }
         }
     },
 
@@ -569,17 +594,19 @@ const EUWorld3D = {
         return fallback;
     },
     _addAtlasLabels() {
-        for (const [key, lon, lat] of [
-            ['map.realm.england', -2.3, 53.6], ['map.realm.france', 2.2, 46.2], ['map.realm.castile', -4.4, 40.2],
-            ['map.realm.portugal', -8.1, 39.5], ['map.realm.hre', 10.4, 51.1], ['map.realm.poland', 19.4, 52.3],
-            ['map.realm.lithuania', 27, 54.3], ['map.realm.muscovy', 39, 57.8], ['map.realm.ottomans', 30.2, 39.2],
-            ['map.realm.hungary', 20.8, 47.6], ['map.realm.sweden', 16.7, 61.4], ['map.realm.norway', 8, 63.5],
-            ['map.realm.morocco', -6.8, 32.5], ['map.realm.mamluks', 32.2, 31.4],
+        for (const [key, fallback, lon, lat] of [
+            ['map.realm.england', 'АНГЛИЯ', -2.3, 53.6], ['map.realm.france', 'ФРАНЦИЯ', 2.2, 46.2],
+            ['map.realm.castile', 'КАСТИЛИЯ', -4.4, 40.2], ['map.realm.portugal', 'ПОРТУГАЛИЯ', -8.1, 39.5],
+            ['map.realm.hre', 'СВЯЩЕННАЯ РИМСКАЯ ИМПЕРИЯ', 10.4, 51.1], ['map.realm.poland', 'ПОЛЬША', 19.4, 52.3],
+            ['map.realm.lithuania', 'ЛИТВА', 27, 54.3], ['map.realm.muscovy', 'МОСКОВИЯ', 39, 57.8],
+            ['map.realm.ottomans', 'ОСМАНЫ', 30.2, 39.2], ['map.realm.hungary', 'ВЕНГРИЯ', 20.8, 47.6],
+            ['map.realm.sweden', 'ШВЕЦИЯ', 16.7, 61.4], ['map.realm.norway', 'НОРВЕГИЯ', 8, 63.5],
+            ['map.realm.morocco', 'МАРОККО', -6.8, 32.5], ['map.realm.mamluks', 'МАМЛЮКИ', 32.2, 31.4],
         ]) {
-            const p = EUMap.project(lon, lat); this._label(this._t(key, String(key).slice(5).toUpperCase()), p.x, p.z, 'realm-label', { far: true, realmLabel: true });
+            const p = EUMap.project(lon, lat); this._label(this._t(key, fallback), p.x, p.z, 'realm-label', { far: true, realmLabel: true });
         }
-        for (const [key, lon, lat] of [['map.sea.atlantic', -10, 48], ['map.sea.mediterranean', 11, 36], ['map.sea.black', 34, 43.1], ['map.sea.north', 3.3, 57.2]]) {
-            const p = EUMap.project(lon, lat); this._label(this._t(key, String(key).slice(5).toUpperCase()), p.x, p.z, 'sea-label', { far: true });
+        for (const [key, fallback, lon, lat] of [['map.sea.atlantic', 'АТЛАНТИЧЕСКИЙ ОКЕАН', -10, 48], ['map.sea.mediterranean', 'СРЕДИЗЕМНОЕ МОРЕ', 11, 36], ['map.sea.black', 'ЧЁРНОЕ МОРЕ', 34, 43.1], ['map.sea.north', 'СЕВЕРНОЕ МОРЕ', 3.3, 57.2]]) {
+            const p = EUMap.project(lon, lat); this._label(this._t(key, fallback), p.x, p.z, 'sea-label', { far: true });
         }
         for (const [area, p] of Object.entries(this._atlas.areaLabels)) {
             this._label(area, p.x, p.z, 'area-label', { area, areaLabel: true, y: 34 });

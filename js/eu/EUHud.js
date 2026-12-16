@@ -203,6 +203,10 @@ const EUHud = {
         if (d.viewAct) {
             if (d.viewAct === 'help') return this.showHelp();
             if (d.viewAct === 'tilt' || d.viewAct === 'world') { b.classList.toggle('on'); b.setAttribute('aria-pressed', String(b.classList.contains('on'))); }
+            if (d.viewAct === 'home') {
+                const worldButton = this.root.querySelector('[data-view-act="world"]');
+                if (worldButton) { worldButton.classList.remove('on'); worldButton.setAttribute('aria-pressed', 'false'); }
+            }
             if (this._onViewAction) this._onViewAction(d.viewAct);
         }
         if (d.layer) {

@@ -315,9 +315,11 @@ test('the world view drops city miniatures and keeps Areas and armies', () => {
         assert.equal(world._worldMode, true);
         assert.equal(world._schematic, true);
         assert.ok(Object.values(world._tiles).every(mesh => !mesh.isEnabled()), 'individual cities drop out');
+        assert.ok(world._cityParts.every(mesh => !mesh.isEnabled()), 'towers and roofs drop out too');
         world.setWorldMode(false);
         assert.equal(world._schematic, false);
         assert.ok(Object.values(world._tiles).every(mesh => mesh.isEnabled()), 'zooming back restores them');
+        assert.ok(world._cityParts.every(mesh => mesh.isEnabled()));
         world._focusTween = null;
         camera.radius = 6500;
         world.update(1);
