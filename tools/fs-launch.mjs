@@ -96,5 +96,14 @@ if (args.includes('--link')) {
     // The console belongs to the server from here: q+Enter stops it, Ctrl+C is
     // left alone (it is the copy shortcut), exactly as before.
     server.once('exit', code => process.exit(code || 0));
-    for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { /* the server owns the console */ });
+    process.on('SIGINT', () => { /* the server owns the console */ });
+    // A direct termination of the launcher is different: on Windows SIGTERM
+    // kills the process outright, but on Linux it is a catchable signal. If the
+    // launcher just swallows it, the server keeps the inherited stdio pipes
+    // open forever and whoever stopped the launcher waits for a `close` that
+    // never comes (the LAN check hung here). Stop both, in that order.
+    process.on('SIGTERM', () => {
+        server.kill('SIGTERM');
+        process.exit(0);
+    });
 }

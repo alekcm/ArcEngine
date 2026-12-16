@@ -8684,6 +8684,11 @@ check('Смена военного производства', 'ресурсы б
     // ресурсами (у одного кузня, у другого кеш) и выбираем не первый.
     const withForge = sys.areas.filter(a => a.world && (a.world.assets || []).includes('forge'))[0];
     const withCache = sys.areas.filter(a => a.world && (a.world.assets || []).includes('cache'))[0];
+    // Give the two otherwise-identical fixtures distinct nonzero production:
+    // otherwise deleting the materiel transfer is observationally equivalent
+    // when the chosen world happens to print zero.
+    withForge.world.materiel = 1;
+    withCache.world.materiel = 2;
     ok(!!withForge && !!withCache, 'в системе нет двух миров с разными печатными ресурсами');
     ok(withCache.pos !== withForge.pos, 'миры совпали');
     FS_RULES.addUnit(st, 0, 'гвардейцы', sys.id, withCache.pos);

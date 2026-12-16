@@ -41,7 +41,7 @@ const TABLE = [
     {
         check: 'переполнение',
         file: 'js/fs/FSGame.js',
-        old: 'const mine = entry ? s.units.filter(u => u.seat === me && u.system === entry.system && u.area === entry.pos) : [];',
+        old: 'const mine = entry ? s.units.filter(u => teams.sameTeam(u.seat, me) && u.system === entry.system && u.area === entry.pos) : [];',
         new: 'const mine = entry ? s.units.filter(u => u.seat !== me && u.system === entry.system && u.area === entry.pos) : [];',
         why: 'панель переполнения показывает чужих отрядов вместо своих: убирать нечего, кнопок нет',
     },

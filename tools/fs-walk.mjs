@@ -741,8 +741,17 @@ check('переполнение: игрок убирает лишнее, вто�
     if (!FS_RULES.trimQueue(st).blocked(0)) throw new Error('очередь переполнения не заблокировала игрока');
     for (const seat of [0, 1]) {
         const panel = renderFork(st, seat, 'переполнение');
-        if (seat === 0 && !pressables(panel).length) {
-            throw new Error('игроку нечего нажать при переполнении');
+        if (seat === 0) {
+            const own = st.units.filter(u => u.seat === seat && u.system === sys.id && u.area === pos);
+            const choices = pressables(panel);
+            if (!choices.length) throw new Error('игроку нечего нажать при переполнении');
+            if (!panel.status.includes('отрядов ' + own.length)) {
+                throw new Error('панель считает не свои отряды: ожидали ' + own.length + ', получили «' + panel.status + '»');
+            }
+            const ownName = FS_RULES.unitOf(FS_RULES.view(st, seat), own[0]);
+            if (!choices.some(a => String(a.label || '').includes(ownName.name))) {
+                throw new Error('панель не предлагает собственный отряд: ' + choices.map(a => a.label).join(', '));
+            }
         }
     }
     const unit = st.units.find(u => u.seat === 0);

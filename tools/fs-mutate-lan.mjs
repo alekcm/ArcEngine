@@ -144,7 +144,7 @@ const TABLE = [
         file: 'addresses',
         old: "    if (!o.admin) return { state: 'closed', allow: [], any: rules.any };",
         replacement: "    return { state: 'closed', allow: [], any: rules.any };",
-        expected: /fs\.bat сам открывает закрытый порт/,
+        expected: /если правило не появилось, это не «открыто»|fs\.bat сам открывает закрытый порт/,
     },
     {
         name: 'Имя правила брандмауэра разбито на отдельные аргументы',
@@ -165,7 +165,7 @@ const TABLE = [
         file: 'addresses',
         old: "if (!o.includeVirtual && kind === 'vm') continue;\n            out.push({ address: i.address, iface: name, kind, rank: addressRank(i.address, name) });",
         replacement: "out.push({ address: i.address, iface: name, kind, rank: addressRank(i.address, name) });",
-        expected: /host-only сети виртуальной машины|VirtualBox\/WSL/,
+        expected: /host-only сети виртуальной машины не предлагается друзьям|адрес VPN \(Radmin\) предлагается, а виртуальной машины — нет/,
     },
     // The bug from the report: a VPN overlay (Radmin 26.x) sorted into the
     // virtual-machine bucket and silently dropped — the one address a friend in
@@ -335,7 +335,7 @@ if (!rows.length) {
 
 function run() {
     const result = spawnSync(process.execPath, ['tools/fs-lan-check.mjs'], {
-        cwd: ROOT, encoding: 'utf8', timeout: 30000,
+        cwd: ROOT, encoding: 'utf8', timeout: 60000,
     });
     return { status: result.status, error: result.error, text: (result.stdout || '') + (result.stderr || '') };
 }

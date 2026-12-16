@@ -5223,6 +5223,12 @@ function boardScene(check) {
                 dice: JSON.stringify([...v.diePositions].map(([k, p]) => [k, round(p.x), round(p.y), round(p.z)]).sort()),
                 anchors: JSON.stringify((v.reinforceAnchors || []).map(a => [a.side, a.index, a.routed, round(a.x), round(a.y), round(a.z)]).sort()),
                 chips: JSON.stringify((v.unitChips || []).map(c => [c.key, round(c.x), round(c.y), round(c.z), c.root ? c.root.name : '']).sort()),
+                // Combat pieces (attack/defence discs included) are retained in
+                // `pieces`, not necessarily in the board marker list. Compare
+                // their actual world transforms so a stale signature cannot
+                // leave a token behind after its row moves.
+                pieces: JSON.stringify([...(v.pieces || new Map()).entries()].map(([key, rec]) => [key,
+                    (rec.markers || []).map(m => look(m.mesh)).sort((a, b) => a.name.localeCompare(b.name))]).sort((a, b) => a[0].localeCompare(b[0]))),
             });
             const differ = (a, b, where) => {
                 if (a === null || typeof a !== 'object') return a === b ? null : where + ': ' + String(a).slice(0, 120) + ' ≠ ' + String(b).slice(0, 120);
@@ -5358,7 +5364,9 @@ screen('view-keep-1', 'неизменное на столе не строитс�
         }
         // 8. Тайл сдвинулся: стол меряется заново, и всё, что стоит на тайлах, встаёт по-новому, как у свежего вида.
         view.stormPending = null;
-        s1.col += 3;
+        // Move the tile that actually carries attack/defence markers; moving an
+        // empty tile would let a stale marker pass unnoticed.
+        s0.col += 3;
         show();
         issue = differ(board(view), fresh(st), 'после сдвига тайла');
         if (issue) return issue;
@@ -5372,7 +5380,7 @@ screen('view-keep-2', 'на каждом шаге партии с боем до�
         const R = FS_RULES;
         const st = R.newGame({ seed: 6, rounds: 8, players: [{ faction: 'орки', name: 'P0' }, { faction: 'космодесант', name: 'P1' }], interactiveSetup: false });
         const bots = st.players.map(p => FS_BOT_SCREENS.create({ seat: p.seat, seed: 'view-keep-2', level: 'veteran', persona: null }));
-        let fights = 0, dice = 0, tokens = 0;
+        let fights = 0, dice = 0, tokens = 0, tokensShifted = false;
         for (let step = 1; step <= 70; step++) {
             const seat = R.activeSeat(st);
             const move = bots[seat].next(R.view(st, seat));
@@ -5383,6 +5391,9 @@ screen('view-keep-2', 'на каждом шаге партии с боем до�
             // Подкрепления и перевёрнутые жетоны в бою: партия до них за 70 шагов не доходит.
             if (json.combat) {
                 fights++;
+                // Include actual card-gained combat cubes so the board has the
+                // attack/defence discs whose position signature is under test.
+                json.combat.tokens = { attacker: { att: 1, def: 1 }, defender: { att: 0, def: 0 } };
                 json.combat.reinforce = { attacker: 1 + step % 3, defender: step % 2 };
                 json.combat.reinforceFlipped = { attacker: step % 2 ? [0] : [], defender: [] };
                 const d = json.combat.dice || {};
@@ -5397,6 +5408,25 @@ screen('view-keep-2', 'на каждом шаге партии с боем до�
             };
             let issue = compare('', json);
             if (issue) return issue;
+            // Shift the actual combat tile while attack/defence tokens are on it.
+            // This must invalidate their position signature and agree with a
+            // freshly built view; otherwise stale tokens can remain behind.
+            if (json.combat && !tokensShifted) {
+                const shifted = JSON.parse(JSON.stringify(json));
+                const battleTile = shifted.systems.find(sys => sys.id === shifted.combat.system);
+                if (!battleTile) return 'бой без системы для проверки сдвига жетонов';
+                battleTile.col += 3;
+                const probeEntry = [...view.pieces.entries()].find(([key]) => key.startsWith('cube:'));
+                const probeKey = probeEntry && probeEntry[0];
+                const probe = probeEntry && probeEntry[1];
+                if (!probe) return 'боевой жетон атаки/защиты не создан для проверки сдвига';
+                const beforeSig = probe.sig;
+                issue = compare(', сдвиг боевой системы', shifted);
+                if (issue) return issue;
+                const afterSig = view.pieces.get(probeKey)?.sig;
+                if (afterSig === beforeSig) return 'подпись боевого жетона не учитывает сдвиг его позиции';
+                tokensShifted = true;
+            }
             // Следующий раунд с теми же гранями на тех же местах: кубик снова летит, как у пересобранного вида.
             if (json.combat && ((json.combat.dice || {}).attacker || []).length) {
                 const again = JSON.parse(JSON.stringify(json));
