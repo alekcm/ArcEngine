@@ -425,10 +425,12 @@ const EUWorld3D = {
         // A province is a town marker, not a bounded patch of land (§2).
         // One uninterrupted surface per printed Area, including mixed realms.
         for (const [area, data] of Object.entries(this._atlas.areaTiles)) {
-            // Overseas Areas are linked by roads, not walled into subdivisions.
-            if (this._colonial.has(area)) continue;
-            const mesh = this._surface('area:' + area, data, 32, this._mat('area:' + area, '#a3a58c'));
+            const overseas = this._colonial.has(area);
+            const mesh = this._surface('area:' + area, data, 32, this._mat('area:' + area, overseas ? '#8d9a78' : '#a3a58c'));
             if (!mesh) continue;
+            // Overseas Areas are landmasses, not walled subdivisions: they keep a
+            // single neutral fill (no owner wash) and get their links as roads.
+            if (overseas) { mesh.isPickable = false; mesh.material.diffuseTexture = this._landTexture; continue; }
             mesh.isPickable = true; mesh.metadata = { kind: 'area', name: area };
             this._areaTiles[area] = mesh;
             this._refreshArea(area);

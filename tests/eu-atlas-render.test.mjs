@@ -72,6 +72,7 @@ function prepareMap() {
     globalThis.EU_DATA = env.get('EU_DATA');
     globalThis.EUGeography = env.get('EUGeography');
     globalThis.EUPresentation = require('../js/eu/EUPresentation.js');
+    globalThis.EUMap = env.get('EUMap');
     world._atlas = map.atlas;
     world._map = map; world._materials = {}; world._tiles = {}; world._areaTiles = {}; world._cityRadii = {}; world._cityTemplates = {};
     world._ownerRows = new Map(); world._offLimits = new Set(); world._landTexture = null;
@@ -343,4 +344,31 @@ test('the trade layer marks land and sea nodes and toggles with its mode', () =>
         world.setLayer('political');
         assert.equal(world._tradeRoot.isEnabled(), false);
     } finally { env.engine.dispose(); }
+});
+
+test('overseas Areas are land without subdivision borders', () => {
+    const env = scene(), map = prepareMap();
+    const saved = globalThis.OffscreenCanvas;
+    globalThis.OffscreenCanvas = class {
+        constructor(w, h) { this.width = w; this.height = h; }
+        getContext() {
+            return { fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1,
+                fillRect() {}, stroke() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {},
+                createImageData(w, h) { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; },
+                getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h }; },
+                putImageData() {} };
+        }
+    };
+    try {
+        world.buildMap(map);
+        const names = env.scene.meshes.map(mesh => mesh.name).filter(Boolean);
+        assert.ok(names.includes('area:MEXICO'), 'overseas land is drawn');
+        const mexico = env.scene.meshes.find(mesh => mesh.name === 'area:MEXICO');
+        assert.equal(mexico.isPickable, false, 'overseas land is not a selectable subdivision');
+        assert.ok(names.includes('colonialRoads') || names.some(name => name.startsWith('road:')),
+            'overseas Areas are linked by roads');
+    } finally {
+        if (saved === undefined) delete globalThis.OffscreenCanvas; else globalThis.OffscreenCanvas = saved;
+        env.engine.dispose();
+    }
 });
