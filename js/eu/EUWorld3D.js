@@ -22,7 +22,7 @@ const EUWorld3D = {
     _tradeRoot: null, _tradeMerchantsRoot: null, _tradeShipsRoot: null, _tradeNodes: new Map(), _tradeSlots: new Map(), _tradeTokenKey: '', _tradeLabels: [],
     _worldMode: false, _schematic: false, _cityParts: [],
     _modelTemplates: {}, _modelLoads: {}, _ownerRows: new Map(),
-    _selectCb: null, _hoverCb: null, _selectRing: null, _hoverRing: null,
+    _selectCb: null, _hoverCb: null, _selectRing: null, _hoverRing: null, _highlight: null,
     _selection: null, _selectionArea: null, _hoverName: null, _moveMarks: [], _moveNames: new Set(), _movePreview: false,
     _navalMarks: [], _navalLabels: [], _pulseMeshes: [], _selectedTokenKey: null, _canAct: false, _canvas: null,
     _focusTween: null, _homeView: null, _homeInitialized: false, _labelRoot: null, _labels: [],
@@ -495,12 +495,13 @@ const EUWorld3D = {
             expandedRing.isPickable = false; expandedRing.parent = root;
             expandedRing.setEnabled(false);
 
-            const labelRec = this._label(node.name, anchor.x, anchor.z,
+            const nodeDisplay = typeof EUPresentation !== 'undefined' ? (EUPresentation.tradeNode(key) || EUPresentation.tradeNode(node.name) || node.name) : node.name;
+            const labelRec = this._label(nodeDisplay, anchor.x, anchor.z,
                 'trade-label' + (maritime ? ' maritime' : ' inland') + (distant ? ' distant' : ''),
-                { tradeLabel: true, nodeId: key, maritime, distant, hasMerchants: false, hasPirates: false, y: baseY + 14 });
+                { tradeLabel: true, nodeId: key, nodeName: node.name, maritime, distant, hasMerchants: false, hasPirates: false, y: baseY + 14 });
             if (labelRec.el) {
                 labelRec.el.dataset.tradeNode = key;
-                labelRec.el.innerHTML = `<span class="node-kind-dot"></span><span class="node-name">${node.name}</span>`;
+                labelRec.el.innerHTML = `<span class="node-kind-dot"></span><span class="node-name">${typeof EUPresentation !== 'undefined' ? EUPresentation.esc(nodeDisplay) : nodeDisplay}</span>`;
                 labelRec.el.addEventListener('click', event => {
                     event.stopPropagation();
                     if (this._selectCb) this._selectCb(marker.metadata);
@@ -668,7 +669,8 @@ const EUWorld3D = {
                 const pirateHtml = pCount > 0 ? `<span class="pirate-chip">×${pCount}</span>` : '';
                 const expHtml = isExpanded ? '<span class="expanded-chip">★</span>' : '';
                 const kindDot = `<span class="node-kind-dot"></span>`;
-                el.innerHTML = `${kindDot}<span class="node-name">${info.name}</span>${expHtml}${chips}${pirateHtml}`;
+                const displayName = (EUPresentation.tradeNode(nodeId) !== nodeId ? EUPresentation.tradeNode(nodeId) : EUPresentation.tradeNode(info.name)) || info.name;
+                el.innerHTML = `${kindDot}<span class="node-name">${EUPresentation.esc(displayName)}</span>${expHtml}${chips}${pirateHtml}`;
             }
         }
 
@@ -883,7 +885,7 @@ const EUWorld3D = {
         this._tradeRoot = null; this._tradeMerchantsRoot = null; this._tradeShipsRoot = null;
         this._tradeNodes = new Map(); this._tradeSlots = new Map(); this._tradeTokenKey = ''; this._tradeLabels = [];
         this._worldMode = false; this._schematic = false;
-        this._tokens = []; this._moving = []; this._labels = [];
+        this._tokens = []; this._moving = []; this._labels = []; this.clearHighlight();
         this._ownerRows = new Map(); this._offLimits = new Set();
         this._labelRoot.replaceChildren(); this._lastPose = '';
         this.buildMap(map);
@@ -969,7 +971,8 @@ const EUWorld3D = {
                 // Only Venice carries the island tag; fourteen «ОСТРОВ» labels in
                 // the Mediterranean would drown the names they are meant to help.
                 if (p.name === 'Venezia') {
-                    this._label(this._t('info.island', 'ОСТРОВ'), p.x + radius * 3.1, p.z + radius * 3.1, 'island-label', { islandLabel: true });
+                    this._label(this._t('info.island', 'ОСТРОВ'), p.x + radius * 3.1, p.z + radius * 3.1, 'island-label',
+                        { islandLabel: true, i18nKey: 'info.island', i18nFallback: 'ОСТРОВ' });
                 }
             }
             const base = BABYLON.MeshBuilder.CreateCylinder('cityRim:' + p.name,
@@ -1066,7 +1069,8 @@ const EUWorld3D = {
             ['map.realm.sweden', 'ШВЕЦИЯ', 16.7, 61.4], ['map.realm.norway', 'НОРВЕГИЯ', 8, 63.5],
             ['map.realm.morocco', 'МАРОККО', -6.8, 32.5], ['map.realm.mamluks', 'МАМЛЮКИ', 32.2, 31.4],
         ]) {
-            const p = EUMap.project(lon, lat); this._label(this._t(key, fallback), p.x, p.z, 'realm-label', { far: true, realmLabel: true });
+            const p = EUMap.project(lon, lat);
+            this._label(this._t(key, fallback), p.x, p.z, 'realm-label', { far: true, realmLabel: true, i18nKey: key, i18nFallback: fallback });
         }
         for (const [key, fallback, lon, lat] of [
             ['map.continent.north_america', 'СЕВЕРНАЯ АМЕРИКА', -104, 48],
@@ -1078,7 +1082,7 @@ const EUWorld3D = {
             ['map.continent.antarctica', 'АНТАРКТИДА', 12, -73],
         ]) {
             const p = EUMap.project(lon, lat);
-            this._label(this._t(key, fallback), p.x, p.z, 'continent-label', { far: true, continentLabel: true, y: 44 });
+            this._label(this._t(key, fallback), p.x, p.z, 'continent-label', { far: true, continentLabel: true, i18nKey: key, i18nFallback: fallback, y: 44 });
         }
         // Label all 30 printed Sea Zones (18 European, 12 distant oceans).
         const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
@@ -1089,18 +1093,47 @@ const EUWorld3D = {
                 if (!pos) continue;
                 const distant = !!(typeof EUMap !== 'undefined' && EUMap.DISTANT_SEAS && EUMap.DISTANT_SEAS[zone.name.toLowerCase()]);
                 this._label(this._seaLabel(zone.name), pos.x, pos.z, 'sea-label' + (distant ? ' ocean' : ''),
-                    { seaLabel: true, distant, y: 12 });
+                    { seaLabel: true, seaName: zone.name, distant, y: 12 });
             }
         }
         for (const [area, p] of Object.entries(this._atlas.areaLabels)) {
             const distant = !!(p.board && p.board !== 'europe');
-            this._label(area, p.x, p.z, 'area-label' + (distant ? ' distant' : ''), { area, areaLabel: true, distant, y: 34 });
+            const areaText = typeof EUPresentation.area === 'function' ? EUPresentation.area(area) : area;
+            this._label(areaText, p.x, p.z, 'area-label' + (distant ? ' distant' : ''), { area, areaLabel: true, distant, y: 34 });
         }
         for (const p of this._map.provinces) {
-            const label = this._label(EUPresentation.city(p.name), p.x, p.z, 'city-label' + (p.capital ? ' capital-label' : ''),
-                { province: p.name, area: p.area, capital: p.capital, y: 57 });
+            const tier = p.capital ? ' capital-label' : p.size ? ' major-label' : ' minor-label';
+            const label = this._label(EUPresentation.city(p.name), p.x, p.z, 'city-label' + tier,
+                { province: p.name, area: p.area, capital: !!p.capital, major: !!p.size, y: 57 });
             if (label.el) label.el.style.setProperty('--city-owner', this.colorForRealm(p.owner));
         }
+    },
+
+    /** Re-localize every floating 3D map label after an EUI18n language switch. */
+    refreshLabels() {
+        for (const label of this._labels || []) {
+            if (!label.el) continue;
+            if (label.i18nKey) {
+                label.el.textContent = this._t(label.i18nKey, label.i18nFallback || label.el.textContent);
+            } else if (label.seaLabel && label.seaName) {
+                label.el.textContent = this._seaLabel(label.seaName);
+            } else if (label.areaLabel && label.area) {
+                label.el.textContent = typeof EUPresentation.area === 'function' ? EUPresentation.area(label.area) : label.area;
+            } else if (label.province) {
+                label.el.textContent = EUPresentation.city(label.province);
+            } else if (label.tradeLabel) {
+                const nameEl = label.el.querySelector && label.el.querySelector('.node-name');
+                const txt = (typeof EUPresentation.tradeNode === 'function'
+                    && (EUPresentation.tradeNode(label.nodeId) || EUPresentation.tradeNode(label.nodeName)))
+                    || label.nodeName || '';
+                if (nameEl) nameEl.textContent = txt;
+                else label.el.textContent = txt;
+            }
+        }
+        if (this._view && typeof this.setTradeState === 'function' && this._tradeNodes && this._tradeNodes.size) {
+            this.setTradeState(this._view.trade, this._view.protection, this._view);
+        }
+        this._lastPose = '';
     },
 
     /** Assemble live hover/inspector details for a picked Trade Node. */
@@ -1159,7 +1192,10 @@ const EUWorld3D = {
                 }
             }
             if (this._hoverCb) this._hoverCb({
-                kind: 'token', token: t, areaLabel: t.type === 'navy' ? this.seaLabel(t.area) : t.area, layer: this._layer,
+                kind: 'token', token: t,
+                areaLabel: t.type === 'navy' ? this.seaLabel(t.area)
+                    : (typeof EUPresentation.area === 'function' ? EUPresentation.area(t.area) : t.area),
+                layer: this._layer,
             }, event ? { x: event.clientX, y: event.clientY } : null, t.province && this._ownerRows.get(t.province));
             return;
         }
@@ -1168,10 +1204,14 @@ const EUWorld3D = {
         const area = city ? city.area : meta && meta.kind === 'area' ? meta.name : null;
         const key = name || area || null;
         if (key !== this._hoverName) {
+            const prevHover = this._hoverName;
             this._hoverName = key;
             if (this._hoverRing) this._hoverRing.dispose(); this._hoverRing = null;
             if (area && area !== this._selectionArea && this._atlas.areas[area]) {
                 this._hoverRing = this._lines('hoverArea', this._atlas.areas[area], 34.7, '#fff1c7', .9);
+            }
+            if ((key && this._map.provinceByName[key]) || (prevHover && this._map.provinceByName[prevHover])) {
+                this._lastPose = '';
             }
         }
         const printed = area && this._map.areaByName[area];
@@ -1202,9 +1242,213 @@ const EUWorld3D = {
     },
     select(name) { this.selectArea(name && this._map.provinceByName[name]?.area, name || null); },
 
+    clearHighlight() {
+        const hl = this._highlight;
+        if (!hl) return;
+        this._highlight = null;
+        for (const m of hl.meshes) if (m && !m.isDisposed()) m.dispose();
+        for (const mat of hl.mats) if (mat && typeof mat.dispose === 'function') mat.dispose();
+        for (const rec of hl.labels) {
+            if (rec && rec.el && rec.el.classList) rec.el.classList.remove('flash-highlight');
+        }
+        this._lastPose = '';
+    },
+
+    _makeHighlightMat(name, hex, alpha) {
+        const mat = new BABYLON.StandardMaterial(name, this.scene);
+        const c = BABYLON.Color3.FromHexString(hex);
+        mat.diffuseColor = c; mat.emissiveColor = c;
+        mat.specularColor = BABYLON.Color3.Black();
+        mat.disableLighting = true;
+        mat.alpha = alpha;
+        mat.backFaceCulling = false;
+        return mat;
+    },
+
+    _resolveHighlightTarget(kind, id) {
+        if (!this._map || !id) return null;
+        const norm = s => String(s || '').toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+        const key = String(id).trim(), low = key.toLowerCase(), nKey = norm(key);
+        const ownerOf = p => {
+            const row = this._ownerRows && this._ownerRows.get(p.name);
+            if (row && typeof EUPresentation !== 'undefined') return EUPresentation.owner(row);
+            return p.owner;
+        };
+        if (kind === 'realm') {
+            const owned = this._map.provinces.filter(p => {
+                const o = ownerOf(p);
+                return o === key || (o && (o.toLowerCase() === low || norm(o) === nKey));
+            });
+            const list = owned.length ? owned : this._map.provinces.filter(p => p.owner && (p.owner === key || p.owner.toLowerCase() === low || norm(p.owner) === nKey));
+            if (!list.length) return null;
+            const areas = new Map();
+            for (const p of list) {
+                const cur = areas.get(p.area) || { owned: 0, total: 0 };
+                cur.owned++; areas.set(p.area, cur);
+            }
+            for (const p of this._map.provinces) {
+                if (areas.has(p.area)) areas.get(p.area).total++;
+            }
+            return { kind: 'realm', id: key, provinces: list, areas, points: list };
+        }
+        if (kind === 'area') {
+            let areaKey = this._map.areaByName && this._map.areaByName[key] ? key : null;
+            if (!areaKey && this._map.areaByName) {
+                areaKey = Object.keys(this._map.areaByName).find(k => k.toLowerCase() === low || norm(k) === nKey) || null;
+            }
+            if (!areaKey && this._atlas && this._atlas.areas) {
+                areaKey = Object.keys(this._atlas.areas).find(k => k.toLowerCase() === low || norm(k) === nKey) || null;
+            }
+            if (!areaKey) return null;
+            const provs = this._map.provinces.filter(p => p.area === areaKey);
+            const areas = new Map([[areaKey, { owned: provs.length || 1, total: provs.length || 1 }]]);
+            const lbl = this._atlas && this._atlas.areaLabels && this._atlas.areaLabels[areaKey];
+            const points = provs.length ? provs : (lbl ? [{ x: lbl.x ?? lbl[0], z: lbl.z ?? lbl[1] }] : []);
+            return points.length || (this._atlas && this._atlas.areas[areaKey]) ? { kind: 'area', id: areaKey, provinces: provs, areas, points } : null;
+        }
+        if (kind === 'city') {
+            let p = this._map.provinceByName && this._map.provinceByName[key];
+            if (!p && this._map.provinces) {
+                p = this._map.provinces.find(x => x.name.toLowerCase() === low || norm(x.name) === nKey) || null;
+            }
+            if (!p) return null;
+            return { kind: 'city', id: p.name, provinces: [p], areas: new Map(), softArea: p.area, points: [p] };
+        }
+        if (kind === 'tradeNode' && this._tradeNodes) {
+            let node = this._tradeNodes.get(key) || this._tradeNodes.get(low);
+            if (!node) {
+                for (const rec of this._tradeNodes.values()) {
+                    if (rec.id.toLowerCase() === low || norm(rec.id) === nKey || norm(rec.name) === nKey) { node = rec; break; }
+                }
+            }
+            if (!node) return null;
+            return { kind: 'tradeNode', id: node.id, node, provinces: [], areas: new Map(), points: [{ x: node.x, z: node.z }] };
+        }
+        if (kind === 'sea' && this._map.seaPositionOf) {
+            let pos = this._map.seaPositionOf(key);
+            if (!pos && this._map.seaPositions) {
+                const hit = Object.keys(this._map.seaPositions).find(k => k.toLowerCase() === low || norm(k) === nKey);
+                if (hit) pos = this._map.seaPositions[hit];
+            }
+            if (!pos && this._labels) {
+                const l = this._labels.find(r => r.seaLabel && (norm(r.seaKey || r.sea || '') === nKey || norm(r.el && r.el.textContent) === nKey));
+                if (l) pos = { x: l.x, z: l.z };
+            }
+            if (!pos) return null;
+            return { kind: 'sea', id: key, sea: pos, provinces: [], areas: new Map(), points: [pos] };
+        }
+        return null;
+    },
+
+    /** Pan the camera to a realm/area/city/tradeNode/sea and visually highlight it for ~3 seconds. */
+    highlightEntity(spec) {
+        if (!spec || !this.scene || !this._map) return false;
+        const candidates = [{ kind: spec.kind, id: spec.id }];
+        if (Array.isArray(spec.alt)) candidates.push(...spec.alt);
+        else if (typeof spec.alt === 'string' && spec.alt) {
+            for (const pair of spec.alt.split('|')) {
+                const sep = pair.indexOf(':');
+                if (sep > 0) candidates.push({ kind: pair.slice(0, sep), id: pair.slice(sep + 1) });
+            }
+        }
+        let target = null;
+        for (const c of candidates) { target = this._resolveHighlightTarget(c.kind, c.id); if (target) break; }
+        if (!target) return false;
+
+        this.clearHighlight();
+        const meshes = [], mats = [], washes = [], lines = [], rings = [], labels = [];
+        const atlasAreas = (this._atlas && this._atlas.areas) || {};
+        const atlasTiles = (this._atlas && this._atlas.areaTiles) || {};
+
+        for (const [area, counts] of target.areas) {
+            const full = counts.owned >= counts.total;
+            const tileData = atlasTiles[area];
+            if (tileData && typeof this._surface === 'function') {
+                const baseAlpha = full ? 0.38 : 0.22;
+                const mat = this._makeHighlightMat('hlWashMat:' + area, '#ffd966', baseAlpha);
+                const wash = this._surface('hlWash:' + area, tileData, 34.6, mat);
+                if (wash) { wash.isPickable = false; meshes.push(wash); mats.push(mat); washes.push({ mat, base: baseAlpha }); }
+                else mat.dispose();
+            }
+            if (atlasAreas[area]) {
+                const border = this._lines('hlBorder:' + area, atlasAreas[area], 37.8, '#fff0a6', 1);
+                const glow = this._lines('hlGlow:' + area, atlasAreas[area], 39.6, '#f6b93b', 0.85);
+                if (border) { border.isPickable = false; meshes.push(border); lines.push(border); }
+                if (glow) { glow.isPickable = false; meshes.push(glow); lines.push(glow); }
+            }
+        }
+        if (target.softArea && atlasAreas[target.softArea]) {
+            const soft = this._lines('hlSoft:' + target.softArea, atlasAreas[target.softArea], 36.8, '#ffe082', 0.65);
+            if (soft) { soft.isPickable = false; meshes.push(soft); lines.push(soft); }
+        }
+        if (target.provinces && target.provinces.length) {
+            const ringMat = this._makeHighlightMat('hlRingMat', '#ffe680', 0.95);
+            mats.push(ringMat);
+            const isSingle = target.kind === 'city';
+            for (const p of target.provinces) {
+                const r = (this._cityRadii && this._cityRadii[p.name]) || 16;
+                const ring = BABYLON.MeshBuilder.CreateTorus('hlCity:' + p.name,
+                    { diameter: r * 2 + (isSingle ? 38 : 26), thickness: isSingle ? 6.5 : 4.8, tessellation: 36 }, this.scene);
+                ring.position.set(p.x, 38.5, p.z); ring.material = ringMat; ring.isPickable = false;
+                meshes.push(ring); rings.push({ mesh: ring, baseScale: 1 });
+                if (isSingle) {
+                    const outer = BABYLON.MeshBuilder.CreateTorus('hlCityOuter:' + p.name,
+                        { diameter: r * 2 + 86, thickness: 4, tessellation: 40 }, this.scene);
+                    outer.position.set(p.x, 39.5, p.z); outer.material = ringMat; outer.isPickable = false;
+                    meshes.push(outer); rings.push({ mesh: outer, baseScale: 1, outer: true });
+                }
+            }
+        }
+        if (target.node || target.sea) {
+            const pt = target.node || target.sea;
+            const distant = !!(target.node && target.node.distant) || Math.abs(pt.x) > 3800 || Math.abs(pt.z) > 2700;
+            const diam = target.node ? ((target.node.radius || 50) * 2.5 + 36) : (distant ? 520 : 280);
+            const y = target.node ? ((target.node.baseY || 12) + 8) : 14;
+            const ringMat = this._makeHighlightMat('hlNodeMat', '#ffe680', 0.95);
+            mats.push(ringMat);
+            const inner = BABYLON.MeshBuilder.CreateTorus('hlSpot', { diameter: diam, thickness: distant ? 16 : 9, tessellation: 44 }, this.scene);
+            inner.position.set(pt.x, y, pt.z); inner.material = ringMat; inner.isPickable = false;
+            const outer = BABYLON.MeshBuilder.CreateTorus('hlSpotOuter', { diameter: diam * 1.48, thickness: distant ? 10 : 5.5, tessellation: 44 }, this.scene);
+            outer.position.set(pt.x, y + 1, pt.z); outer.material = ringMat; outer.isPickable = false;
+            meshes.push(inner, outer);
+            rings.push({ mesh: inner, baseScale: 1 }, { mesh: outer, baseScale: 1, outer: true });
+        }
+
+        // Glow matching floating labels while highlight is active.
+        const provSet = new Set((target.provinces || []).map(p => p.name));
+        for (const rec of this._labels || []) {
+            if (!rec || !rec.el || !rec.el.classList) continue;
+            const match = (rec.province && provSet.has(rec.province))
+                || (rec.areaLabel && target.areas.has(rec.area))
+                || (rec.tradeLabel && target.node && rec === target.node.labelRec);
+            if (match) { rec.el.classList.add('flash-highlight'); labels.push(rec); }
+        }
+
+        // Compute bounding frame and focus camera smoothly.
+        const pts = target.points && target.points.length ? target.points : [];
+        if (pts.length && typeof this.focus === 'function') {
+            let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+            for (const p of pts) {
+                if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+                if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z;
+            }
+            const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+            const span = Math.max(maxX - minX, maxZ - minZ);
+            const minR = target.kind === 'city' ? 2100 : target.kind === 'area' ? 2600 : 2800;
+            const radius = Math.max(minR, Math.min(9200, span * 1.55 + 1500));
+            this.focus(cx, cz, radius);
+        }
+        this._highlight = { t: 0, duration: Number(spec.duration) || 3.2, meshes, mats, washes, lines, rings, labels, labelSet: new Set(labels), kind: target.kind, id: target.id };
+        this._lastPose = '';
+        return true;
+    },
+
     seaLabel(name) {
         const s = String(name || '');
-        if (/^port:/i.test(s)) return (typeof EUPresentation !== 'undefined' ? EUPresentation.city(s.slice(5)) : s.slice(5)) + ' (порт)';
+        if (/^port:/i.test(s)) {
+            const city = typeof EUPresentation !== 'undefined' ? EUPresentation.city(s.slice(5)) : s.slice(5);
+            return `${city} (${this._t('info.port', 'порт')})`;
+        }
         return this._seaLabel(s);
     },
     tradeNodesList() {
@@ -1234,6 +1478,7 @@ const EUWorld3D = {
         this._pulseMeshes = (this._pulseMeshes || []).filter(m => !m.isDisposed());
         this._movePreview = !!opts.preview;
         this._moveNames = new Set(names || []);
+        this._lastPose = '';
         const preview = this._movePreview;
         const paths = [], color = preview ? '#e2cf98' : '#ffe07a';
         const seenAreas = new Set();
@@ -1613,43 +1858,56 @@ const EUWorld3D = {
             }
         }
         const labels = this._labels.slice().sort((a, b) => {
-            const priority = r => r.province && r.province === this._selection ? 6
+            const priority = r => r.province && (r.province === this._selection || r.province === this._hoverName) ? 6
                 : this._moveNames.has(r.province) ? 5
                 : r.areaLabel && r.area === this._selectionArea ? 4
                 : r.tradeLabel && this._layer === 'trade' ? (r.hasMerchants || r.hasPirates ? 3.8 : r.distant ? 3.55 : 3.4)
+                : r.province && this._selectionArea && r.area === this._selectionArea ? 3.2
                 : r.seaLinkLabel ? 2.8
-                : r.capital ? 2.5
+                : r.capital ? 2.55
                 : r.continentLabel ? 2.35
                 : r.seaLabel ? (this._layer === 'trade' ? 2.25 : 2.1)
                 : r.areaLabel ? (r.distant ? 1.85 : 2)
+                : r.major ? 1.65
                 : r.territoryLabel ? 1.55
                 : r.far ? 1 : 0;
             return priority(b) - priority(a);
         });
+        const hasMove = this._moveNames.size > 0;
         for (const label of labels) {
             if (!label.el) continue;
             const p = this.project(label.x, label.z, label.y);
-            const important = !!(label.province && label.province === this._selection || this._moveNames.has(label.province)
-                || label.areaLabel && label.area === this._selectionArea);
+            const hovered = !!(label.province && label.province === this._hoverName);
+            const inSelArea = !!(label.province && this._selectionArea && label.area === this._selectionArea);
+            const flashed = !!(this._highlight && this._highlight.labelSet && this._highlight.labelSet.has(label));
+            const important = !!(flashed || label.province && label.province === this._selection || this._moveNames.has(label.province)
+                || hovered || label.areaLabel && label.area === this._selectionArea);
             const isTrade = this._layer === 'trade';
             const lod = label.tradeLabel ? (isTrade && (label.distant || label.hasMerchants || label.hasPirates || cam.radius < 15500))
                 : label.continentLabel ? cam.radius >= 8800
                 : label.seaLinkLabel ? cam.radius >= 3800
                 : label.seaLabel ? (label.distant ? cam.radius >= 3200 : cam.radius < (isTrade ? 12500 : 10200))
                 : label.territoryLabel ? cam.radius < 24500
-                : label.areaLabel ? (label.distant ? cam.radius < 13500 : (this._schematic ? cam.radius < 8600 : cam.radius < 4600))
+                : label.islandLabel ? cam.radius < 2200
+                : label.areaLabel ? (label.distant ? cam.radius < 13500 : (this._schematic ? cam.radius < 8600 : cam.radius < 4800))
                 : label.realmLabel ? (cam.radius > 4300 && cam.radius < 11800)
                 : label.far ? cam.radius > (label.farMin || 4300)
-                : label.capital ? cam.radius < 6200 : cam.radius < 3100;
+                : label.capital ? cam.radius < 5600
+                : label.major ? (inSelArea ? cam.radius < 5800 : cam.radius < 4200)
+                : (inSelArea ? cam.radius < 4600 : cam.radius < 2300);
             let show = this._labelsOn && !(label.realmLabel && ['religion', 'hre'].includes(this._layer))
                 && !(this._schematic && label.province) && p.visible && (lod || important) && p.x > 35 && p.x < width - 35 && p.y > 75 && p.y < height - 75;
             if (show) {
                 const textLen = (label.el.textContent || '').length;
                 const chipPad = label.tradeLabel ? 18 + (label.merchantCount || 0) * 14 + (label.hasPirates ? 20 : 0) : 0;
+                const charW = label.far ? 6.2 : label.areaLabel ? 6.4 : label.capital ? 6.6 : label.major ? 5.8 : 5.2;
+                const padX = label.province ? (label.capital ? 14 : 6) : 10;
                 const w = label.territoryLabel ? 22
                     : label.seaLinkLabel ? (label.extra ? 42 : 24)
-                    : Math.min(label.areaLabel ? 180 : 270, textLen * (label.far || label.areaLabel ? 6 : 6.2)) + 10 + chipPad;
-                const h = label.territoryLabel || label.seaLinkLabel ? 22 : label.areaLabel ? 34 : 26;
+                    : Math.min(label.areaLabel ? 190 : 270, textLen * charW) + padX + chipPad;
+                const h = label.territoryLabel || label.seaLinkLabel ? 22
+                    : label.areaLabel ? 30
+                    : label.province ? (label.capital ? 24 : 20) : 26;
                 const rect = [p.x - w / 2, p.y + 7, p.x + w / 2, p.y + h];
                 if (!important && occupied.some(r => rect[0] < r[2] && rect[2] > r[0] && rect[1] < r[3] && rect[3] > r[1])) show = false;
                 else occupied.push(rect);
@@ -1657,6 +1915,11 @@ const EUWorld3D = {
             }
             label.el.hidden = !show;
             label.el.classList.toggle('selected', important);
+            if (label.province) {
+                const dimmed = hasMove && !this._moveNames.has(label.province) && label.province !== this._selection;
+                if (!!label._hovered !== hovered) { label._hovered = hovered; label.el.classList.toggle('hovered', hovered); }
+                if (!!label._dimmed !== dimmed) { label._dimmed = dimmed; label.el.classList.toggle('dimmed', dimmed); }
+            }
         }
         for (const n of this._navalLabels || []) {
             if (!n.el) continue;
@@ -1675,6 +1938,26 @@ const EUWorld3D = {
                 const m = this._pulseMeshes[i];
                 if (!m || m.isDisposed()) { this._pulseMeshes.splice(i, 1); continue; }
                 m.scaling.set(s, 1, s);
+            }
+        }
+        if (this._highlight) {
+            const hl = this._highlight;
+            hl.t += dt;
+            if (hl.t >= hl.duration) {
+                this.clearHighlight();
+            } else {
+                const fadeIn = Math.min(1, hl.t / 0.2);
+                const fadeOut = Math.min(1, (hl.duration - hl.t) / 0.75);
+                const env = fadeIn * fadeOut;
+                const pulse = this._reducedMotion ? 1 : (0.68 + 0.32 * Math.sin(hl.t * 7.5));
+                for (const w of hl.washes) w.mat.alpha = w.base * env * pulse;
+                for (const ln of hl.lines) if (ln && !ln.isDisposed() && 'alpha' in ln) ln.alpha = env * (0.65 + 0.35 * pulse);
+                for (const r of hl.rings) {
+                    if (!r.mesh || r.mesh.isDisposed()) continue;
+                    const sc = this._reducedMotion ? 1 : (r.outer ? (1 + ((hl.t * 1.1) % 1) * 0.55) : (1 + Math.sin(hl.t * 7.5) * 0.16));
+                    r.mesh.scaling.set(sc, 1, sc);
+                    if (r.mesh.material) r.mesh.material.alpha = env * 0.95;
+                }
             }
         }
         if (this._focusTween) {

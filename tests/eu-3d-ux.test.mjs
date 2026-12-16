@@ -279,7 +279,7 @@ test('EUGame3D infoAct dispatches server intents and contextual actions stay las
     assert.ok(wienMeta.actions.some(a => a.act === 'fabricate'));
     assert.ok(wienMeta.actions.some(a => a.act === 'influence'));
     assert.ok(wienMeta.actions.some(a => a.confirmWar === 'austria'));
-    assert.ok(wienMeta.badges.some(b => /Claim/.test(b.label)));
+    assert.ok(wienMeta.badges.some(b => /претенз|Claim/i.test(b.label) && b.icon === 'scroll'));
 
     for (const [payload, expected] of [
         [{ act: 'fabricate', area: 'AUSTRIA' }, { t: 'fabricateClaims', area: 'AUSTRIA', count: 1 }],
@@ -470,3 +470,131 @@ test('all quoted i18n keys and icons used by EUHud and EUGame3D exist in ru/en a
         }
     }
 });
+
+test('EUPresentation Russian localization covers events, missions, maps, tokens, and EN passthrough', () => {
+    const env = loadScripts([
+        'js/eu/EUData.js', 'js/eu/EUI18n.js', 'js/eu/EULocaleRu.js',
+        'js/eu/EULocaleRuEvents.js', 'js/eu/EUPresentation.js', 'js/eu/EUContentUI.js',
+    ]);
+    const D = env.get('EU_DATA'), I = env.get('EUI18n'), P = env.get('EUPresentation'), C = env.get('EUContentUI');
+    I.set('ru');
+    assert.equal(P.area('EAST ANGLIA'), 'Восточная Англия');
+    assert.equal(P.city('London'), 'Лондон');
+    assert.notEqual(P.realm('Habsburgs'), 'Habsburgs');
+    assert.notEqual(P.realm('Protestant League'), 'Protestant League');
+    assert.notEqual(P.title('Death of Charles the Bold'), 'Death of Charles the Bold');
+    assert.notEqual(P.title('Veneto-Turkish Conflict'), 'Veneto-Turkish Conflict');
+    assert.equal(P.religion('catholic').label, 'Католичество');
+
+    // Every mission and event card option has a Russian entry without empty requirements or raw [Tokens].
+    const tokens = new Set();
+    const scanTokens = s => { for (const m of String(s || '').matchAll(/\[([^\]]+)\]/g)) tokens.add(m[1]); };
+    for (const m of D.ideas.missions) {
+        const loc = P.mission(m);
+        assert.ok(loc.title && loc.req && loc.rew, `mission ${m.id} incomplete`);
+        scanTokens(m.requirement); scanTokens(m.reward?.text);
+        scanTokens(loc.req); scanTokens(loc.rew);
+    }
+    for (const ev of D.events.cards) {
+        assert.notEqual(P.title(ev.title), '', `event ${ev.id} missing title`);
+        if (ev.text) { const t = P.eventText(ev); assert.ok(t); scanTokens(ev.text); scanTokens(t); }
+        for (const opt of ev.options || []) {
+            const loc = P.eventOption(ev.id, opt);
+            assert.ok(loc.title || loc.text, `event ${ev.id}:${opt.choice} empty`);
+            scanTokens(opt.text); scanTokens(loc.text);
+        }
+    }
+    for (const c of D.cards.cards || []) { scanTokens(Array.isArray(c.text) ? c.text.join(' ') : c.text); scanTokens(Array.isArray(P.cardText(c)) ? P.cardText(c).join(' ') : P.cardText(c)); }
+    for (const it of D.ideas.ideas || []) { const loc = P.idea(it); scanTokens(Array.isArray(loc.text) ? loc.text.join(' ') : loc.text); }
+    for (const ms of D.ideas.milestones || []) { const loc = P.milestone(ms); scanTokens(loc.req); scanTokens(loc.rew); }
+    for (const ps of D.powerstruggles.cards || []) { const loc = P.powerStruggle(ps); scanTokens(loc.bg); for (const cr of loc.criteria || []) scanTokens(cr); }
+    // Duplicate choice letters disambiguate via opt.title before choice letter.
+    const dupA1 = P.eventOption('134-1', { choice: 'A', title: 'Escalate the conflict', text: '' });
+    const dupA2 = P.eventOption('134-1', { choice: 'A', title: 'Grant merchant rights', text: '' });
+    assert.notEqual(dupA1.title, dupA2.title);
+    const dupB1 = P.eventOption('229-2', { choice: 'B', title: 'Form Russia', text: '' });
+    const dupB2 = P.eventOption('229-2', { choice: 'B', title: 'Massacre of Novgorod', text: '' });
+    assert.notEqual(dupB1.title, dupB2.title);
+
+    // Every token renders an SVG glyph (not an unmapped fallback).
+    assert.ok(tokens.size >= 70);
+    for (const tok of tokens) {
+        assert.ok(P._tokenSpec(tok), `unmapped [Token]: [${tok}]`);
+        assert.match(P.tokenHtml(tok), /<svg[\s\S]*<(path|circle|rect|polygon|line|polyline)/, `token ${tok} missing SVG`);
+    }
+    assert.doesNotMatch(P.rich('Получите 2 [Administrative Power] и 3 [Ducats].'), /\[|\]/);
+
+    // costHtml emits inline SVG chips matching top-bar glyphs for both strings and objects.
+    const cardCost = P.costHtml({ adm: 1, ducats: 2 });
+    assert.match(cardCost, /eu-tok-adm/); assert.match(cardCost, /eu-tok-ducat/);
+    const strCost = P.costHtml('1 УПР · 2 DIP · 1 MIL · 3 дук.');
+    assert.match(strCost, /eu-tok-adm/); assert.match(strCost, /eu-tok-dip/);
+    assert.match(strCost, /eu-tok-mil/); assert.match(strCost, /eu-tok-ducat/);
+
+    // EUContentUI renders localized Russian trade/diplomacy with icons and preserves canonical data-* attrs.
+    const tradeHtml = C.trade({ trade: { canStart: true, pending: [], numbers: { draw: 3, power: 1, decline: 2 } } });
+    assert.match(tradeHtml, /class="primary" data-trade-start/);
+    assert.match(tradeHtml, /eu-tok-dip/);
+
+    // EN passthrough returns original geography and English religion.
+    I.set('en');
+    assert.equal(P.area('EAST ANGLIA'), 'EAST ANGLIA');
+    assert.equal(P.city('London'), 'London');
+    assert.equal(P.religion('catholic').label, 'Catholic');
+});
+
+test('EUWorld3D 3-tier city LOD, dimming, refreshLabels, and CSS defect fixes', () => {
+    const env = loadScripts(['js/eu/EUI18n.js', 'js/eu/EULocaleRu.js', 'js/eu/EUPresentation.js', 'js/eu/EUWorld3D.js']);
+    const I = env.get('EUI18n'), W = env.get('EUWorld3D');
+    I.set('ru');
+    const mk = (text, meta) => {
+        const classes = new Set();
+        return {
+            x: 0, z: 0, y: 57, ...meta,
+            el: { textContent: text, hidden: false, style: {}, classList: { toggle: (c, f) => (f ? classes.add(c) : classes.delete(c)), has: c => classes.has(c) } },
+        };
+    };
+    const cap = mk('Лондон', { province: 'London', area: 'EAST ANGLIA', capital: true, major: true });
+    const maj = mk('Йорк', { province: 'York', area: 'NORTHERN ENGLAND', capital: false, major: true });
+    const min = mk('Оксфорд', { province: 'Oxford', area: 'WESSEX', capital: false, major: false });
+    const area = mk('Восточная Англия', { area: 'EAST ANGLIA', areaLabel: true });
+    const world = Object.assign(Object.create(W), {
+        engine: { getRenderWidth: () => 1600, getRenderHeight: () => 1000 },
+        camera: { alpha: 0, beta: .52, radius: 5000, fov: .8, target: { x: 0, y: 0, z: 0 } },
+        _labelRoot: { clientWidth: 1600, clientHeight: 1000 },
+        project: (_, __, y) => ({ x: 400 + y, y: 300, visible: true }),
+        _labels: [cap, maj, min, area], _tokens: [], _moving: [], _moveNames: new Set(), _labelsOn: true,
+        _selection: null, _selectionArea: null, _hoverName: null, _schematic: false, _layer: 'political', _lastPose: '',
+    });
+    // Distinct screen positions so collision culling does not confound LOD checks.
+    const pos = new Map([[0, [300, 300]], [1, [500, 300]], [2, [700, 300]], [3, [900, 300]]]);
+    cap.x = 0; maj.x = 1; min.x = 2; area.x = 3;
+    world.project = x => ({ x: pos.get(x)[0], y: pos.get(x)[1], visible: true });
+
+    world._updateLabels();
+    assert.equal(cap.el.hidden, false); assert.equal(maj.el.hidden, true); assert.equal(min.el.hidden, true);
+    world.camera.radius = 3500; world._lastPose = ''; world._updateLabels();
+    assert.equal(cap.el.hidden, false); assert.equal(maj.el.hidden, false); assert.equal(min.el.hidden, true);
+    world.camera.radius = 2000; world._lastPose = ''; world._updateLabels();
+    assert.equal(cap.el.hidden, false); assert.equal(maj.el.hidden, false); assert.equal(min.el.hidden, false);
+
+    // Move targets dim non-target cities.
+    world._moveNames = new Set(['London']); world._lastPose = ''; world._updateLabels();
+    assert.equal(cap.el.classList.has('dimmed'), false);
+    assert.equal(maj.el.classList.has('dimmed'), true);
+
+    // Language switch refreshes floating map labels.
+    I.set('en'); world.refreshLabels();
+    assert.equal(cap.el.textContent, 'London'); assert.equal(area.el.textContent, 'EAST ANGLIA');
+    I.set('ru'); world.refreshLabels();
+    assert.equal(cap.el.textContent, 'Лондон'); assert.equal(area.el.textContent, 'Восточная Англия');
+
+    // CSS regression guards for screenshot defects.
+    const css = fs.readFileSync('assets/eu/eu3d.css', 'utf8');
+    assert.match(css, /\.city-label\s*\{[^}]*background:\s*transparent/);
+    assert.match(css, /\.area-label\s*\{[^}]*text-transform:\s*uppercase/);
+    assert.match(css, /\.content-trade button\s*\{[^}]*background:\s*#183239[^}]*color:\s*#eee5d6/);
+    assert.match(css, /\.content-choice button,\.content-replace button\s*\{[^}]*background:\s*#183239[^}]*color:\s*#eee5d6/);
+    assert.match(css, /\.eu-tok-adm\s*\{/);
+});
+
