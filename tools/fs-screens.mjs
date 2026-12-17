@@ -610,9 +610,39 @@ screen('lobby-5', 'клиент: список комнаты от сервера
             .find(b => textsOf(b).some(t => /Орки/.test(t)));
         if (!other) return 'готовому гостю не показана вторая фракция';
         other.click();
-        if (!sent.some(m => m.t === 'ready' && m.ready === false)) return 'смена фракции не сняла готовность';
         if (!sent.some(m => m.t === 'faction' && m.faction === 'орки')) return 'новая фракция не ушла на сервер';
+        // One message is enough: the server drops readiness itself. A separate
+        // «not ready» produced two snapshots, and the older one restored the army.
+        if (sent.some(m => m.t === 'ready' && m.ready === false)) return 'смена фракции всё ещё шлёт отдельную «не готов» и гоняет два снимка комнаты';
         if (game.ready !== false) return 'клиент остался готов после смены фракции';
+        if (game.faction !== 'орки') return 'клиент не показал выбранную фракцию сразу: ' + game.faction;
+        // Another seat's update may arrive before our own snapshot. Its list
+        // still names the old army and ready=true; that must not undo the click.
+        emit('room', { code: 'ABCD', host: 'p1', start: { ok: false, msg: 'Ждём готовность: Гость.' },
+            players: seats.map(p => p.id === 'p2' ? Object.assign({}, p, { ready: true }) : p) });
+        if (game.faction !== 'орки') return 'устаревший снимок комнаты вернул старую фракцию: ' + game.faction;
+        if (game.ready) return 'устаревший снимок комнаты снова сделал игрока готовым';
+        // The confirming snapshot names the new army; only then is the pending
+        // pick cleared, and the server's readiness becomes the truth again.
+        emit('room', { code: 'ABCD', host: 'p1', start: { ok: false, msg: 'Ждём готовность: Гость.' },
+            players: seats.map(p => p.id === 'p2' ? Object.assign({}, p, { faction: 'орки', ready: false }) : p) });
+        if (game.pendingFaction) return 'подтверждённая фракция не сняла ожидание: ' + game.pendingFaction;
+        if (game.faction !== 'орки' || game.ready) return 'подтверждение сервера не совпало с выбором';
+        // And another pick straight after that, before its own confirmation:
+        // the second click must be accepted just like the first.
+        sent.length = 0;
+        const necrons = buttonsOf(FSUI.modernRoot).filter(b => /fs-faction\b/.test(b.className) && !/fs-faction-/.test(b.className))
+            .find(b => textsOf(b).some(t => /Некроны/.test(t)));
+        if (!necrons) return 'после выбора орков пропала плитка некронов';
+        necrons.click();
+        if (!sent.some(m => m.t === 'faction' && m.faction === 'некроны')) return 'третий выбор подряд не ушёл на сервер';
+        if (game.faction !== 'некроны') return 'третий выбор не показан сразу: ' + game.faction;
+        emit('room', { code: 'ABCD', host: 'p1', start: { ok: false, msg: 'Ждём готовность: Гость.' },
+            players: seats.map(p => p.id === 'p2' ? Object.assign({}, p, { faction: 'орки', ready: true }) : p) });
+        if (game.faction !== 'некроны') return 'снимок с прежними орками снова запер выбор: ' + game.faction;
+        emit('room', { code: 'ABCD', host: 'p1', start: { ok: false, msg: 'Ждём готовность: Гость.' },
+            players: seats.map(p => p.id === 'p2' ? Object.assign({}, p, { faction: 'некроны', ready: false }) : p) });
+        if (game.faction !== 'некроны' || game.pendingFaction || game.ready) return 'подтверждение третьего выбора не пришло';
         return true;
     } finally {
         ctx.FSNet = savedNet;
@@ -6761,6 +6791,33 @@ screen('faction-crests-1', 'гербы фракций — двенадцать �
         const svg = FS_ICONS_SCREENS.svg(name);
         if (!svg || /<text|<tspan/i.test(svg)) return id + ': герб рисуется буквами';
     }
+    return true;
+});
+
+screen('faction-crests-2', 'исправленные гербы держат печатные признаки планшетов, а не прежние выдуманные фигуры', () => {
+    const parts = id => FS_ICONS_SCREENS.shape(FS_ICONS_SCREENS.factionSigil(id)).parts;
+    // Chaos: eight black five-point blades inside the gold ring, not a cog.
+    const chaos = parts('космодесант-хаоса');
+    const blades = chaos.filter(p => p.t === 'p' && p.fill === '#1b1714' && p.pts.length === 5);
+    if (blades.length !== 8) return 'у Хаоса не восемь лучей звезды: ' + blades.length;
+    if (!chaos.some(p => p.fill === '#efe6d0')) return 'у звезды Хаоса нет черепа';
+    // T'au: the planchet prints a black sept mark on a bone disc.
+    const tau = parts('империя-тау');
+    if (tau[0].fill !== '#efe6d0') return 'диск Тау не костяной, как на планшете';
+    if (!tau.some(p => p.fill === '#171310')) return 'у Тау пропал чёрный знак септа';
+    // Inquisition: green I and wings, not the old red cross with scrolls.
+    const inq = parts('инквизиция');
+    if (inq.some(p => p.fill === '#531b1b')) return 'у Инквизиции остался старый красный крест';
+    if (!inq.some(p => p.fill === '#1d6b3a')) return 'у Инквизиции нет зелёной «I»';
+    // Necrons: an open ring and the two legs of the ankh.
+    const nec = parts('некроны');
+    if (!nec.some(p => p.t === 'c' && p.fill === 'none' && p.ring > 2)) return 'некронское кольцо снова залито, а не открыто';
+    if (nec.filter(p => p.t === 'p').length < 5) return 'у некронов пропали ноги анха';
+    // Tyranids: the smooth coil has no invented spikes past the disc.
+    const tyr = parts('тираниды');
+    const far = tyr.flatMap(p => (p.pts || []).map(q => q[0]));
+    if (far.some(x => x > 28)) return 'у тиранидов снова выдуманные шипы за диском';
+    if (tyr.filter(p => p.fill === '#3a1a63').length < 7) return 'у тиранидов нет выкусов на спирали';
     return true;
 });
 

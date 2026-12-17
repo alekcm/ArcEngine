@@ -82,6 +82,22 @@ function fsSemiDisc(cx, cy, r, start, end, steps) {
 
 // The shapes of the interface: every entry is a list of parts in the 32×32 box.
 // t: 'p' — filled polygon, 'l' — a stroked line, 'c' — a filled circle.
+// A small bone skull for the crests whose planchet shows one at the centre.
+// Kept as plain parts so every faction can compose its own field around it.
+function fsCrestSkull(cx, cy, s, bone, dark) {
+    const p = (x, y) => [cx + x * s, cy + y * s];
+    return [
+        { t: 'p', fill: bone, pts: [p(-.66, -.54), p(.66, -.54), p(.86, -.14), p(.66, .22),
+            p(.36, .52), p(.28, .92), p(-.28, .92), p(-.36, .52), p(-.66, .22), p(-.86, -.14)] },
+        { t: 'c', x: cx - .34 * s, y: cy - .10 * s, r: .27 * s, fill: dark },
+        { t: 'c', x: cx + .34 * s, y: cy - .10 * s, r: .27 * s, fill: dark },
+        { t: 'p', fill: dark, pts: [p(-.10, .20), p(.10, .20), p(0, .38)] },
+        { t: 'p', fill: dark, pts: [p(-.34, .52), p(.34, .52), p(.28, .68), p(-.28, .68)] },
+        { t: 'l', fill: dark, width: .07 * s, pts: [p(-.14, .68), p(-.14, .88)] },
+        { t: 'l', fill: dark, width: .07 * s, pts: [p(.14, .68), p(.14, .88)] },
+    ];
+}
+
 const FS_SHAPES = {
     // --- the combat symbols ---------------------------------------------------
     // icon.* — the bare blazon as it is printed on a card's own column;
@@ -370,8 +386,8 @@ const FS_SHAPES = {
     // --- the factions ---------------------------------------------------------
     // Every blazon below is a redraw of the crest printed on that faction's
     // planchet or its order cards — the eagle with the halo, the necron ankh,
-    // the coiled hive-beast, the eldar rune, the eightfold cog, the ork face,
-    // the omega, the tau sept, the inquisitorial skull, the dark-eldar talons,
+    // the coiled hive-beast, the eldar rune, the eightfold star, the ork face,
+    // the omega, the tau sept, the winged Inquisitorial I, the dark-eldar blades,
     // the fleur with the skull and the half-skull cog. These are fixed-colour
     // printed crests, not recoloured silhouettes: the tabletop token is the
     // source, so no invented shape or "vibe" substitute is allowed here.
@@ -410,12 +426,13 @@ const FS_SHAPES = {
             { t: 'p', pts: fsArcBand(16, 12.2, 7.4, 4.9, Math.PI * 1.06, Math.PI * 1.94, 22), fill: '#9fe8c9' },
             { t: 'c', x: 9.6, y: 9.8, r: 1.7, fill: '#9fe8c9' },
             { t: 'c', x: 22.4, y: 9.8, r: 1.7, fill: '#9fe8c9' },
-            // The ring and the crossbar.
-            { t: 'p', pts: ringPolygon(16, 14.6, 4.9, 2.9, 18), fill: '#9fe8c9' },
-            { t: 'p', pts: [[7.0, 13.2], [25.0, 13.2], [25.0, 16.0], [7.0, 16.0]], fill: '#9fe8c9' },
-            // The spine and its foot.
-            { t: 'p', pts: [[14.7, 15.0], [17.3, 15.0], [17.3, 28.8], [14.7, 28.8]], fill: '#9fe8c9' },
-            { t: 'p', pts: [[12.2, 27.0], [19.8, 27.0], [19.8, 29.2], [12.2, 29.2]], fill: '#9fe8c9' },
+            // The ring is an open circle on the planchet, not a solid disc.
+            { t: 'c', x: 16, y: 14.6, r: 4.6, fill: 'none', ring: 2.3, stroke: '#9fe8c9' },
+            { t: 'p', pts: [[6.8, 13.4], [25.2, 13.4], [25.2, 15.8], [6.8, 15.8]], fill: '#9fe8c9' },
+            // The spine, the two splayed legs and the foot.
+            { t: 'p', pts: [[14.8, 15.6], [17.2, 15.6], [17.2, 28.8], [14.8, 28.8]], fill: '#9fe8c9' },
+            { t: 'p', pts: [[14.8, 19.4], [16.4, 19.4], [10.8, 28.6], [8.6, 28.6]], fill: '#9fe8c9' },
+            { t: 'p', pts: [[15.6, 19.4], [17.2, 19.4], [23.4, 28.6], [21.2, 28.6]], fill: '#9fe8c9' },
         ],
     }),
     'faction.tyranid': () => ({
@@ -424,62 +441,61 @@ const FS_SHAPES = {
             // The purple hive-disc of the order card.
             { t: 'c', x: 16, y: 16, r: 14.6, fill: '#3a1a63', ring: 1.3, stroke: '#160b2b' },
             { t: 'c', x: 16, y: 16, r: 13.2, fill: 'none', ring: 1.0, stroke: '#6b46a0' },
-            // The coiled body: a thick crescent open to the left.
-            { t: 'p', pts: fsArcBand(16, 16, 10.2, 5.6, -Math.PI * .52, Math.PI * .54, 26), fill: '#efe6d0' },
-            // The head, snout, open jaw and teeth.
-            { t: 'p', pts: [[11.8, 7.0], [4.0, 6.2], [6.6, 9.4], [3.2, 10.6], [10.6, 12.8], [12.2, 10.4]], fill: '#efe6d0' },
-            { t: 'p', pts: [[5.2, 8.2], [10.2, 9.2], [6.4, 10.8]], fill: '#3a1a63' },
-            { t: 'p', pts: [[5.0, 8.1], [6.2, 8.4], [5.7, 9.0]], fill: '#efe6d0' },
-            { t: 'p', pts: [[6.7, 8.5], [7.9, 8.8], [7.4, 9.4]], fill: '#efe6d0' },
-            { t: 'c', x: 10.3, y: 8.2, r: 1.05, fill: '#3a1a63' },
-            // The spine-fringe along the outer back.
-            { t: 'p', pts: [[23.2, 8.6], [27.0, 6.0], [25.2, 11.0]], fill: '#efe6d0' },
-            { t: 'p', pts: [[26.0, 13.0], [30.0, 12.4], [26.8, 16.4]], fill: '#efe6d0' },
-            { t: 'p', pts: [[25.6, 19.2], [29.2, 21.6], [24.8, 22.4]], fill: '#efe6d0' },
-            { t: 'p', pts: [[22.4, 23.6], [24.6, 28.0], [20.4, 25.6]], fill: '#efe6d0' },
-            // A curled tail.
-            { t: 'p', pts: [[11.0, 24.0], [9.4, 27.4], [12.6, 26.2], [13.4, 23.4]], fill: '#efe6d0' },
+            // The planchet's coiled serpent: a smooth bone C open at the top,
+            // not a spiked star. The head sits at the upper left, the tail
+            // curls in at the upper right.
+            { t: 'p', pts: fsArcBand(16, 16.6, 10.6, 5.9, Math.PI * .62, Math.PI * 2.18, 28), fill: '#efe6d0' },
+            { t: 'c', x: 13.4, y: 7.1, r: 5.2, fill: '#efe6d0' },
+            { t: 'p', pts: [[11.8, 6.6], [4.4, 5.8], [6.8, 9.2], [3.6, 10.4], [10.4, 12.6], [12.2, 10.2]], fill: '#efe6d0' },
+            { t: 'p', pts: [[5.4, 8.0], [10.2, 9.0], [6.6, 10.6]], fill: '#3a1a63' },
+            { t: 'p', pts: [[5.2, 7.9], [6.4, 8.2], [5.9, 8.8]], fill: '#efe6d0' },
+            { t: 'p', pts: [[6.9, 8.3], [8.1, 8.6], [7.6, 9.2]], fill: '#efe6d0' },
+            { t: 'c', x: 9.9, y: 8.0, r: 1.05, fill: '#3a1a63' },
+            // Square bites cut into the outer coil, as printed on the sheet.
+            { t: 'c', x: 20.1, y: 23.8, r: 1.25, fill: '#3a1a63' },
+            { t: 'c', x: 24.1, y: 21.0, r: 1.25, fill: '#3a1a63' },
+            { t: 'c', x: 26.2, y: 16.9, r: 1.25, fill: '#3a1a63' },
+            { t: 'c', x: 26.1, y: 12.7, r: 1.25, fill: '#3a1a63' },
+            // The tail tip curling back into the disc.
+            { t: 'c', x: 22.0, y: 8.4, r: 1.9, fill: '#efe6d0' },
+            { t: 'c', x: 21.6, y: 8.4, r: .8, fill: '#3a1a63' },
         ],
     }),
     'faction.eldar': () => ({
         color: '#d9b45c',
         parts: [
+            // The planchet's field: a blue disc with a gold rune. The rune is
+            // the Aeldari glyph from the sheet — a broad top bar, two long legs
+            // and the vertical spirit-stone diamond at its heart.
             { t: 'c', x: 16, y: 16, r: 14.6, fill: '#1b5d86', ring: 1.2, stroke: '#6e5a30' },
-            // The crescent above the rune.
-            { t: 'p', pts: fsArcBand(16, 8.6, 6.4, 4.5, Math.PI * 1.05, Math.PI * 1.95, 20), fill: '#d9b45c' },
-            // The A-frame and its bars.
-            { t: 'p', pts: [[10.2, 8.0], [25.0, 8.0], [25.0, 10.2], [10.2, 10.2]], fill: '#d9b45c' },
-            { t: 'p', pts: [[12.0, 9.4], [14.6, 9.4], [11.0, 25.2], [8.4, 25.2]], fill: '#d9b45c' },
-            { t: 'p', pts: [[17.4, 9.4], [20.0, 9.4], [23.6, 25.2], [21.0, 25.2]], fill: '#d9b45c' },
-            { t: 'p', pts: [[9.6, 14.2], [22.4, 14.2], [22.4, 16.2], [9.6, 16.2]], fill: '#d9b45c' },
-            { t: 'p', pts: [[14.0, 10.4], [18.0, 10.4], [16.0, 14.2]], fill: '#d9b45c' },
-            { t: 'p', pts: [[14.8, 11.4], [17.2, 11.4], [16.0, 13.4]], fill: '#1b5d86' },
-            // The spirit stone below.
-            { t: 'p', pts: [[16, 18.2], [20.0, 22.4], [16, 26.6], [12.0, 22.4]], fill: '#d9b45c' },
-            { t: 'p', pts: [[16, 19.8], [18.4, 22.3], [16, 24.9], [13.6, 22.3]], fill: '#2a8fbf' },
+            // The crescent notch at the top of the blue field.
+            { t: 'c', x: 16, y: 4.8, r: 3.3, fill: '#d9b45c' },
+            { t: 'c', x: 16, y: 3.4, r: 3.3, fill: '#1b5d86' },
+            { t: 'p', pts: [[7.2, 7.6], [24.8, 7.6], [24.8, 10.4], [7.2, 10.4]], fill: '#d9b45c' },
+            { t: 'p', pts: [[11.4, 9.6], [14.8, 9.6], [10.0, 26.2], [6.6, 26.2]], fill: '#d9b45c' },
+            { t: 'p', pts: [[17.2, 9.6], [20.6, 9.6], [25.4, 26.2], [22.0, 26.2]], fill: '#d9b45c' },
+            { t: 'p', pts: [[8.8, 13.4], [23.2, 13.4], [23.2, 15.3], [8.8, 15.3]], fill: '#d9b45c' },
+            // The upright diamond and its blue stone.
+            { t: 'p', pts: [[16, 10.6], [18.8, 16.4], [16, 25.4], [13.2, 16.4]], fill: '#d9b45c' },
+            { t: 'p', pts: [[16, 12.6], [17.5, 16.4], [16, 22.9], [14.5, 16.4]], fill: '#2a8fbf' },
+            { t: 'p', pts: [[16, 14.0], [16.9, 16.4], [16, 20.2], [15.1, 16.4]], fill: '#8fd4e6' },
         ],
     }),
     'faction.chaos': () => {
         /** @type {any[]} */
         const parts = [
-            { t: 'c', x: 16, y: 16, r: 14.8, fill: '#c9a24a' },
-            // The iron cog: a dark ring with eight square teeth.
-            { t: 'c', x: 16, y: 16, r: 14.2, fill: '#1b1714' },
-            { t: 'c', x: 16, y: 16, r: 11.9, fill: '#c9a24a' },
+            // The eightfold star of Chaos on the iron ring from the planchet.
+            { t: 'c', x: 16, y: 16, r: 15.1, fill: '#1b1714' },
+            { t: 'c', x: 16, y: 16, r: 13.4, fill: '#c9a24a' },
+            { t: 'c', x: 16, y: 16, r: 11.7, fill: '#c9a24a' },
         ];
         for (let i = 0; i < 8; i++) {
-            const a = i * Math.PI / 4 + Math.PI / 8;
-            const c = Math.cos(a), s2 = Math.sin(a);
-            const r0 = 13.2, r1 = 15.7, half = .24;
-            parts.push({ t: 'p', fill: '#1b1714', pts: [
-                [16 + Math.cos(a - half) * r0, 16 + Math.sin(a - half) * r0],
-                [16 + Math.cos(a - half) * r1, 16 + Math.sin(a - half) * r1],
-                [16 + Math.cos(a + half) * r1, 16 + Math.sin(a + half) * r1],
-                [16 + Math.cos(a + half) * r0, 16 + Math.sin(a + half) * r0],
-            ] });
-            parts.push({ t: 'c', x: 16 + c * 13.0, y: 16 + s2 * 13.0, r: .9, fill: '#a53226' });
+            const a = i * Math.PI / 4 - Math.PI / 2, half = .23;
+            const at = (r, off) => [16 + Math.cos(a + off) * r, 16 + Math.sin(a + off) * r];
+            parts.push({ t: 'p', fill: '#1b1714', pts: [at(2.4, -.34), at(5.4, -.48), at(11.4, 0), at(5.4, .48), at(2.4, .34)] });
+            parts.push({ t: 'c', x: 16 + Math.cos(a) * 13.9, y: 16 + Math.sin(a) * 13.9, r: .65, fill: '#7b1b20' });
         }
-        parts.push({ t: 'p', pts: starPoints(8, 10.6, 2.8).map(p => [16 + p[0], 16 + p[1]]), fill: '#171310' });
+        parts.push(...fsCrestSkull(16, 16.4, 3.9, '#efe6d0', '#2a1210'));
         return { color: '#c9a24a', parts };
     },
     'faction.ork': () => ({
@@ -518,43 +534,43 @@ const FS_SHAPES = {
     'faction.tau': () => ({
         color: '#efe6d0',
         parts: [
-            { t: 'c', x: 16, y: 16, r: 14.6, fill: '#171310', ring: 1.3, stroke: '#efe6d0' },
-            { t: 'c', x: 16, y: 12.0, r: 6.6, fill: '#efe6d0' },
-            { t: 'c', x: 16, y: 12.0, r: 4.3, fill: '#171310' },
-            { t: 'p', pts: [[14.8, 10.6], [17.2, 10.6], [17.2, 27.4], [14.8, 27.4]], fill: '#efe6d0' },
+            // The T'au sept mark is black on the planchet's bone disc: a ring
+            // on a stem, not a white glyph on a black token.
+            { t: 'c', x: 16, y: 16, r: 14.8, fill: '#efe6d0' },
+            { t: 'c', x: 16, y: 16, r: 14.3, fill: 'none', ring: 1.2, stroke: '#171310' },
+            { t: 'c', x: 16, y: 11.7, r: 8.5, fill: '#171310' },
+            { t: 'c', x: 16, y: 11.7, r: 5.7, fill: '#efe6d0' },
+            { t: 'p', pts: [[14.2, 11.7], [17.8, 11.7], [17.8, 28.6], [14.2, 28.6]], fill: '#171310' },
         ],
     }),
     'faction.inquisition': () => ({
         color: '#efe6d0',
         parts: [
-            // The cross behind the skull, in the dark red of the planchet.
-            { t: 'p', pts: [[14.1, 2.6], [17.9, 2.6], [17.9, 29.0], [14.1, 29.0]], fill: '#531b1b' },
-            { t: 'p', pts: [[5.2, 8.0], [26.8, 8.0], [26.8, 11.8], [5.2, 11.8]], fill: '#531b1b' },
-            { t: 'p', pts: starPoints(12, 9.6, 6.2).map(p => [16 + p[0] * .62, 13.2 + p[1] * .62]), fill: '#a8863f', alpha: .9 },
-            // The skull.
-            { t: 'p', pts: [[12.2, 10.2], [19.8, 10.2], [21.2, 13.4], [19.8, 17.0], [18.2, 18.8], [18.2, 21.0], [16.4, 23.2], [15.6, 23.2], [13.8, 21.0], [13.8, 18.8], [12.2, 17.0], [10.8, 13.4]], fill: '#efe6d0' },
-            { t: 'c', x: 13.8, y: 14.0, r: 1.7, fill: '#20262a' },
-            { t: 'c', x: 18.2, y: 14.0, r: 1.7, fill: '#20262a' },
-            { t: 'p', pts: [[15.3, 15.8], [16.7, 15.8], [16.0, 17.4]], fill: '#20262a' },
-            { t: 'p', pts: [[13.8, 19.2], [18.2, 19.2], [17.4, 21.0], [14.6, 21.0]], fill: '#20262a' },
-            // The scroll wings under the cross.
-            { t: 'p', pts: [[7.4, 23.2], [12.8, 24.0], [12.2, 26.4], [6.0, 25.2]], fill: '#c9b98f' },
-            { t: 'p', pts: [[24.6, 23.2], [19.2, 24.0], [19.8, 26.4], [26.0, 25.2]], fill: '#c9b98f' },
+            // The planchet crest: a green Inquisitorial "I" on bone wings and
+            // a skull, not the red cross and scrolls of the earlier drawing.
+            { t: 'c', x: 16, y: 16, r: 14.8, fill: '#1b2a22', ring: 1.3, stroke: '#8a7448' },
+            { t: 'p', fill: '#efe6d0', pts: [[13.8, 12.0], [3.0, 7.8], [4.4, 10.8], [1.4, 12.2],
+                [5.0, 14.8], [3.4, 17.0], [12.4, 17.6], [14.0, 14.2]] },
+            { t: 'p', fill: '#efe6d0', pts: [[18.2, 12.0], [29.0, 7.8], [27.6, 10.8], [30.6, 12.2],
+                [27.0, 14.8], [28.6, 17.0], [19.6, 17.6], [18.0, 14.2]] },
+            { t: 'p', fill: '#1d6b3a', pts: [[14.1, 4.4], [17.9, 4.4], [17.9, 27.8], [14.1, 27.8]] },
+            { t: 'p', fill: '#b9964c', pts: [[13.2, 3.4], [18.8, 3.4], [18.8, 6.2], [13.2, 6.2]] },
+            { t: 'p', fill: '#b9964c', pts: [[13.2, 26.0], [18.8, 26.0], [18.8, 28.8], [13.2, 28.8]] },
+            ...fsCrestSkull(16, 11.8, 3.1, '#efe6d0', '#1b2a22'),
         ],
     }),
     'faction.dark-eldar': () => ({
         color: '#7b1b20',
         parts: [
             { t: 'c', x: 16, y: 16, r: 14.6, fill: '#7b1b20', ring: 1.4, stroke: '#2a0d0e' },
-            // The black talons: a central blade and three curved claws each side.
-            { t: 'p', pts: [[16, 2.8], [20.4, 14.0], [16, 29.2], [11.6, 14.0]], fill: '#171310' },
-            { t: 'p', pts: [[12.8, 10.2], [2.6, 2.6], [10.4, 13.6]], fill: '#171310' },
-            { t: 'p', pts: [[12.0, 15.4], [1.6, 10.8], [10.2, 19.4]], fill: '#171310' },
-            { t: 'p', pts: [[12.8, 20.8], [3.2, 27.0], [14.0, 24.2]], fill: '#171310' },
-            { t: 'p', pts: [[19.2, 10.2], [29.4, 2.6], [21.6, 13.6]], fill: '#171310' },
-            { t: 'p', pts: [[20.0, 15.4], [30.4, 10.8], [21.8, 19.4]], fill: '#171310' },
-            { t: 'p', pts: [[19.2, 20.8], [28.8, 27.0], [18.0, 24.2]], fill: '#171310' },
-            { t: 'c', x: 16, y: 14.4, r: 2.0, fill: '#7b1b20' },
+            // The black four-bladed sigil of the planchet: an upright spike
+            // between two long upper and two hooked lower blades.
+            { t: 'p', fill: '#171310', pts: [[16, 2.6], [18.4, 13.4], [16, 18.8], [13.6, 13.4]] },
+            { t: 'p', fill: '#171310', pts: [[14.6, 9.4], [2.4, 2.6], [5.8, 9.0], [10.6, 14.6]] },
+            { t: 'p', fill: '#171310', pts: [[17.4, 9.4], [29.6, 2.6], [26.2, 9.0], [21.4, 14.6]] },
+            { t: 'p', fill: '#171310', pts: [[12.2, 19.4], [3.0, 28.4], [8.0, 23.0], [14.2, 20.8]] },
+            { t: 'p', fill: '#171310', pts: [[19.8, 19.4], [29.0, 28.4], [24.0, 23.0], [17.8, 20.8]] },
+            { t: 'c', x: 16, y: 13.2, r: 1.5, fill: '#7b1b20' },
         ],
     }),
     'faction.sisters': () => ({

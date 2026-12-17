@@ -102,6 +102,11 @@ class FSGame {
         this.plaque = null;
         this.name = '';
         this.faction = '';
+        // The army the player has just clicked, before the server's room list
+        // confirms it. A stale list from another player's update still names the
+        // old faction; without this the tile jumped back and the click looked
+        // ignored until a reload.
+        this.pendingFaction = '';
         // «Готов» in the lobby: the faction is locked until the start (or until
         // the player takes the readiness back). The server keeps the flag per seat.
         this.ready = false;
@@ -213,6 +218,7 @@ class FSGame {
                 Store.set('fs.name', this.name);
             }
             this.lobby.factions = msg.factions || [];
+            this.pendingFaction = '';
             this.lobby.code = msg.room;
             this.lobby.players = this.lobby.players || [];
             if (msg.palette) this.palette = msg.palette;
@@ -241,17 +247,25 @@ class FSGame {
             // readiness dropped by the server (a changed faction) is reflected.
             const me = this.lobbyMe();
             if (me) {
-                if ((me.faction || '') !== this.faction) {
-                    this.faction = me.faction || '';
+                const serverFaction = me.faction || '';
+                if (this.pendingFaction) {
+                    // Our own click is newer than this snapshot. Keep showing it
+                    // until the room list names it; do not roll back to the old
+                    // army on an unrelated update from another seat.
+                    if (serverFaction === this.pendingFaction) this.pendingFaction = '';
+                } else if (serverFaction !== this.faction) {
+                    this.faction = serverFaction;
                     this.resetBattle(this.battle.kind);
                 }
-                this.ready = !!me.ready;
+                // A pending pick is not ready yet, whatever the stale snapshot says.
+                this.ready = this.pendingFaction ? false : !!me.ready;
             }
             if (!this.state) this.showLobby();
         });
         this.net.on('state', msg => this.onState(msg.view));
         this.net.on('err', msg => {
             this.setupSubmitting = false;
+            this.pendingFaction = '';
             this.status = msg.msg || 'Ошибка.';
             // The lobby shows the status line; re-render it so the message is visible.
             if (!this.state) this.showLobby();
@@ -384,11 +398,12 @@ class FSGame {
         };
         FSUI.lobby(info, id => {
             if (id === this.faction) return;
-            // Changing the army is always allowed before the start. Readiness
-            // is not a trap: it drops together with the old faction, so a
-            // player can pick again without reloading the page.
-            if (ready && this.net) this.net.ready(false);
+            // Changing the army is always allowed before the start. The server
+            // drops readiness itself when the faction changes; sending a separate
+            // «not ready» first made two room snapshots race, and the older one
+            // put the previous army back. One message, one snapshot.
             this.ready = false;
+            this.pendingFaction = id;
             this.faction = id;
             this.status = '';
             // A new faction resets the paint to that faction's default shades.
