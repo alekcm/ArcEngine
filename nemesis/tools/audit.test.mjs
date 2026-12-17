@@ -21,10 +21,11 @@ import {
 } from '../shared/data/cards.mjs';
 import { ROOM_TILES, EXPLORATION_TOKENS } from '../shared/ship.mjs';
 
-function fresh(chars = ['soldier', 'scout']) {
+function fresh(chars = ['soldier', 'scout'], extra = {}) {
     const state = createGame({
         seed: 'redux-audit-2026-10-27', mode: 'original', draft: false,
         players: chars.map((charId, i) => ({ name: 'Audit ' + i, charId })),
+        ...extra,
     });
     state.queue = []; state.prompt = null; state.resume = null; state.result = null;
     state.phase = 'player'; state.current = 0; state.firstPlayer = 0;
@@ -1041,12 +1042,23 @@ test('OBJ-14 / Alien Cover-Up: Signal and no other 7+ Knowledge survivor', () =>
     other.status = 'dead';
     assert.equal(checkObjective(s, p, OBJECTIVES.corporate.alienCoverUp, 'earth'), true);
 });
-test('OBJ-15 / Bug Hunt: all four Intruder Carcasses must be in play', () => {
+test('OBJ-15 / Bug Hunt: every available Carcass must lie on the Ship or be carried', () => {
     const s = fresh(), [p] = s.players;
-    s.carcassCount = 3;
-    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.bugHunt, 'earth'), false);
-    s.carcassCount = 4;
-    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.bugHunt, 'earth'), true);
+    const obj = OBJECTIVES.corporate.bugHunt;
+    assert.equal(s.carcassSupply, 4, 'the printed supply size is a setup parameter (no sheet prints it)');
+    const rooms = Object.keys(s.roomState).slice(0, 2);
+    s.roomState[rooms[0]].objects = [{ type: 'carcass' }, { type: 'carcass' }, { type: 'carcass' }];
+    s.roomState[rooms[1]].objects = [{ type: 'corpse' }];
+    assert.equal(checkObjective(s, p, obj, 'earth'), false, 'three of four: not yet');
+    p.heavy = [{ type: 'carcass' }];
+    assert.equal(checkObjective(s, p, obj, 'earth'), true, 'carried by a Character counts');
+    // A Carcass that left the game another way breaks the condition even with the whole supply placed.
+    s.carcassesLost = 1;
+    assert.equal(checkObjective(s, p, obj, 'earth'), false, 'eaten / destroyed Carcasses do not count');
+    s.carcassesLost = 0;
+    const small = fresh(['soldier'], { carcassSupply: 2 }), [sp] = small.players;
+    small.roomState[rooms[0]].objects = [{ type: 'carcass' }, { type: 'carcass' }];
+    assert.equal(checkObjective(small, sp, obj, 'earth'), true, 'a table with a smaller box passes its own number');
 });
 test('OBJ-16 / Fortune Favors the Bold: Venus, or Signal + destroyed ship', () => {
     const s = fresh(), [p] = s.players;

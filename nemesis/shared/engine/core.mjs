@@ -723,6 +723,29 @@ export function heavyOptions(p) {
     return opts;
 }
 export const HEAVY_NAMES = { corpse: 'Человеческий труп', charCorpse: 'Труп персонажа', carcass: 'Туша чужого', egg: 'Яйцо чужого' };
+
+/** Bug Hunt («Охота на жуков») is written against the physical number of Intruder Carcass tokens.
+ *  No sheet in this repository prints that number, so the size of the carcass supply is a setup
+ *  parameter (`createGame({ carcassSupply })`) with 4 as the default: a table holding the actual box
+ *  can pass its own number and the Objective is then checked against its own components.
+ *  Everything else about the Objective is literal: a Carcass counts when it lies on the Ship or is
+ *  carried by a Character, and a Carcass that leaves the game in any other way (eaten by a Carnomorph,
+ *  destroyed together with the Ship) breaks the condition. */
+export const CARCASS_SUPPLY = 4;
+
+/** Intruder Carcasses that are currently on the Ship or carried by a Character. */
+export function carcassesInPlay(state) {
+    let n = 0;
+    for (const rs of Object.values(state.roomState || {})) n += (rs.objects || []).filter(o => o && o.type === 'carcass').length;
+    for (const p of state.players || []) n += (p.heavy || []).filter(h => h && h.type === 'carcass').length;
+    return n;
+}
+
+/** A Carcass that leaves the game not by being discarded (22.2: the Ship takes its contents with it). */
+export function loseCarcasses(state, n) {
+    if (!n) return;
+    state.carcassesLost = (state.carcassesLost || 0) + n;
+}
 export function breakWeapon(state, p, w) {
     if (w.broken) {
         p.items = p.items.filter(i => i.uid !== w.uid);
@@ -895,6 +918,15 @@ export function clearNoiseAround(state, roomId) {
 }
 export function destroyShip(state, why) {
     if (state.shipDestroyed) return;
+    // 22.2: everything on the Ship is destroyed with it — including any Intruder Carcass lying there.
+    let carcasses = 0;
+    for (const rs of Object.values(state.roomState || {})) {
+        if (!rs.objects) continue;
+        const kept = rs.objects.filter(o => !o || o.type !== 'carcass');
+        carcasses += rs.objects.length - kept.length;
+        rs.objects = kept;
+    }
+    loseCarcasses(state, carcasses);
     state.shipDestroyed = true;
     // 22.2: destroying the ship also destroys the Nest for every Objective check.
     state.nestDestroyed = true;

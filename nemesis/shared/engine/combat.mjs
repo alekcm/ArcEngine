@@ -422,8 +422,12 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
                 break;
             case 'rxHeal':
                 if (it && state.intruders[it.uid]) {
-                    if (isReduxCarnomorphs(state) && it.type === 'butcher') state.butcherHits = 0;
-                    else it.hits = Math.max(0, (it.hits || 0) - (e.all ? (it.hits || 0) : (e.n || 1)));
+                    // The Butcher's wounds live on its own track (`butcherHits`), not on the token:
+                    // DEVOUR clears the whole track, REGURGITATE removes exactly one marker.
+                    if (isReduxCarnomorphs(state) && it.type === 'butcher') {
+                        const hits = state.butcherHits || 0;
+                        state.butcherHits = Math.max(0, hits - (e.all ? hits : (e.n || 1)));
+                    } else it.hits = Math.max(0, (it.hits || 0) - (e.all ? (it.hits || 0) : (e.n || 1)));
                     log(state, 'Атака карноморфа: снято ' + (e.all ? 'все жетоны ранений' : (e.n || 1)) + '.', 'combat');
                 }
                 break;

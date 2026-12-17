@@ -6,7 +6,7 @@ import { INTRUDER_NAMES, WOUNDS } from '../data/cards.mjs';
 import { OPS, ask, next, log, player, pname, room, roomName, playersInRoom, intrudersIn, inCombat,
     isContam, isInfected, discardCard, removeCardFromGame, gainContamination, drawCards,
     removeWound, restoreHealth, loseHealth, gainWound, maxAllowedHealth, needDice, fmtRoll,
-    corridorsOf, isOriginal, combatDieFor, dieId, roll } from './core.mjs';
+    corridorsOf, isOriginal, combatDieFor, dieId, roll, loseCarcasses } from './core.mjs';
 import { removeCarnomorphMutation, mutationOptions, hasCarnomorphAdaptation } from './carnomorphs.mjs';
 import { originalShootWounds } from './original.mjs';
 import { dealHits, applyHitsNoRoll } from './combat.mjs';
@@ -184,10 +184,16 @@ OPS['rx.gastricEat'] = (state, step) => {
     const objects = room(state, p.room).objects;
     if (fromHand) {
         const i = Number(String(step.answer).slice(4));
-        if (p.heavy[i] && ['egg', 'carcass'].includes(p.heavy[i].type)) p.heavy.splice(i, 1);
+        if (p.heavy[i] && ['egg', 'carcass'].includes(p.heavy[i].type)) {
+            if (p.heavy[i].type === 'carcass') loseCarcasses(state, 1);   // eaten: Bug Hunt stops counting it
+            p.heavy.splice(i, 1);
+        }
     } else {
         const i = Number(step.answer);
-        if (objects[i] && ['egg', 'carcass'].includes(objects[i].type)) objects.splice(i, 1);
+        if (objects[i] && ['egg', 'carcass'].includes(objects[i].type)) {
+            if (objects[i].type === 'carcass') loseCarcasses(state, 1);
+            objects.splice(i, 1);
+        }
     }
     const wounds = [...new Set(p.wounds)];
     const options = [{ id: 'health', label: 'Восстановить 3 здоровья' },

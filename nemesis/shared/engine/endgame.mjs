@@ -1,6 +1,6 @@
 // endgame.mjs — final checks: engines, destination, infection, objectives.
 
-import { OPS, ask, next, log, pname, isContam, isInfected, gainContamination, isOriginal } from './core.mjs';
+import { OPS, ask, next, log, pname, isContam, isInfected, gainContamination, isOriginal, CARCASS_SUPPLY, carcassesInPlay } from './core.mjs';
 import { eclosionProcedure } from './actions.mjs';
 import { shuffle } from '../rng.mjs';
 import { OBJECTIVES, COORDINATE_CARDS, DESTINATION_NAMES, ITEMS, FEATS, objectiveTextOf } from '../data/cards.mjs';
@@ -241,7 +241,13 @@ export function checkObjective(state, p, def, destination) {
         case 'veniVidiVici': return signal && nestDestroyed;
         case 'abOvo': return analyzed('egg');
         case 'alienCoverUp': return signal && !othersAlive.some(o => o.knowledge >= 7);
-        case 'bugHunt': return (state.carcassCount || 0) >= 4;
+        case 'bugHunt': {
+            // Printed: «к концу игры все доступные туши чужих должны быть выложены на корабле,
+            // находиться в руках персонажей или быть сброшены» — so the whole supply has to be on the
+            // table (Ship or hands) and nothing may leave the game another way.
+            const supply = state.carcassSupply || CARCASS_SUPPLY;
+            return (state.carcassesLost || 0) === 0 && carcassesInPlay(state) >= supply;
+        }
         case 'seat': {
             const t = state.players.find(o => o.number === def.seat) || state.players[def.seat - 1];
             if (!t || t.id === p.id) return onlySurvivor;

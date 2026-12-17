@@ -639,3 +639,14 @@ test('«Сильные убеждения»: пустая грань кубик�
     assert.equal(weak.face, 'one', 'the blank face counts as the crosshair face');
     assert.ok(weak.drawn >= 1, 'the hit is resolved against the Nightmare attack cards');
 });
+
+test('lair Search counters are the numbers printed on the tokens (table parameter)', () => {
+    const s = createGame({ seed: 'lair-items', rules: 'original', enemySet: 'voidseeders', draft: false,
+        lairTokenItems: [1, 3, 3], players: [{ name: 'A', charId: 'soldier' }] });
+    const lairs = Object.values(s.secret.tokens).filter(t => t && typeof t === 'object' && t.effect === 'lair');
+    assert.equal(lairs.length, 3);
+    assert.deepEqual(lairs.map(l => l.items).sort((a, b) => a - b), [1, 3, 3]);
+    const plain = createGame({ seed: 'lair-items', rules: 'original', enemySet: 'voidseeders', draft: false,
+        players: [{ name: 'A', charId: 'soldier' }] });
+    assert.deepEqual(Object.values(plain.secret.tokens).filter(t => t && t.effect === 'lair').map(l => l.items).sort((a, b) => a - b), [2, 3, 3]);
+});

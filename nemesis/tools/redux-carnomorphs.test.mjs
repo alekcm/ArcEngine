@@ -79,6 +79,18 @@ test('RXSET-ARMOR-01 Tactical Armor reduces Health loss from a Redux Carnomorph 
     s.prompt = null; s.resume = null; s.queue = [{ op: 'attack', player: p.id, intruder: it.uid, context: 'phase' }]; run(s);
     assert.equal(p.health, 9, 'the printed -1 applies to the two Health lost to the Attack');
 });
+test('RXSET-02b token piles and attack deck match the component note of the Redux pack', () => {
+    // «Количество карт в колоде.txt» of «Nemesis/dlc/Redux Карноморфы»: «<count>x<value>» per type.
+    const hist = values => values.reduce((m, v) => ({ ...m, [v]: (m[v] || 0) + 1 }), {});
+    assert.deepEqual(hist(RX_CARNOMORPH_TOKENS.metagorger), { 1: 5, 2: 3 }, 'Метагоргер — 3x2, 5x1');
+    assert.deepEqual(hist(RX_CARNOMORPH_TOKENS.shambler), { 2: 4, 3: 5, 4: 3 }, 'Шамблер — 3x4, 5x3, 4x2');
+    assert.deepEqual(hist(RX_CARNOMORPH_TOKENS.fleshbeast), { 3: 3, 4: 5 }, 'Флешбист — 5x4, 3x3');
+    assert.deepEqual(hist(RX_CARNOMORPH_TOKENS.butcher), { 3: 3, 4: 5 }, 'Мясник — 3x3, 5x4');
+    const copies = RX_CARNOMORPH_ATTACK_CARDS.reduce((m, c) => ({ ...m, [c.effect]: (m[c.effect] || 0) + 1 }), {});
+    assert.deepEqual(copies, { bash: 2, bite: 4, devour: 2, miss: 1, regurgitate: 2, slash: 3, spawn: 2, whiplash: 4 });
+    assert.equal(RX_CARNOMORPH_ATTACK_CARDS.length, 20);
+});
+
 test('RXSET-03 Redux bag development follows the base-game procedure with Carnomorph ranks', () => {
     const s = game();
     s.queue = [];
@@ -129,6 +141,23 @@ test('RXSET-04 Redux attacks use printed target lines, not classic toughness car
     }
     assert.equal(s.butcherHits, 0, 'DEVOUR clears the attacking Butcher hit track');
     assert.ok(s.intruders[butcher.uid]);
+});
+
+test('RXSET-04b REGURGITATE removes one Butcher hit marker, DEVOUR clears the whole track', () => {
+    const attack = (cardId) => {
+        const s = game(), p = s.players[0];
+        p.health = 10; p.hand = [];
+        const it = { uid: 'butcher-' + cardId, type: 'butcher', room: p.room, hits: 0 };
+        s.intruders = { [it.uid]: it }; s.butcherHits = 3;
+        s.attackDeck = [cardId]; s.attackDiscard = [];
+        s.queue = [{ op: 'attack', player: p.id, intruder: it.uid, context: 'phase' }];
+        s.prompt = null; s.resume = null; run(s);
+        return s;
+    };
+    // Printed on the Regurgitate card: the shared Fleshbeast/Butcher block also reads
+    // «Remove 1 Hit marker from the attacking Butcher».
+    assert.equal(attack('rxAtk-regurgitate-0').butcherHits, 2, 'regurgitate: exactly one marker');
+    assert.equal(attack('rxAtk-devour-0').butcherHits, 0, 'devour: all markers');
 });
 
 test('RXSET-05 Butcher health uses the Redux Queen deck procedure', () => {

@@ -3,7 +3,7 @@
 import { seedFromString, shuffle, randInt, pick } from '../rng.mjs';
 import { playableEnemySet, enemySetAllowed, rulesModeOf, normalizeEnemySet } from '../dlc.mjs';
 import { bindAttackCards } from './original.mjs';
-import { syncOrigHealth, buildContamDeck } from './core.mjs';
+import { CARCASS_SUPPLY, syncOrigHealth, buildContamDeck } from './core.mjs';
 import { initCarnomorphPack } from './carnomorph-setup.mjs';
 import { initVoidseeders } from './voidseeders.mjs';
 import { characterParts } from '../appearance.mjs';
@@ -78,6 +78,7 @@ export function createGame(config) {
         nestEggs: 5, nestDestroyed: false, nestDiscovered: false,
         analyzed: { corpse: false, carcass: false, egg: false },
         adaptations: [], adaptationsRemoved: 0, finishOrder: [], carcassCount: 0,
+        carcassSupply: config.carcassSupply || CARCASS_SUPPLY, carcassesLost: 0,
         weaknesses: [], weaknessMode: false,   // revealed Weakness keys; hidden ones live in secret.weaknesses
         // Table flow (the server turns it on): players pull Intruder Bag tokens themselves and the
         // Event card waits for everybody's "Ready". Tests and bots keep the engine-only defaults.
@@ -101,11 +102,15 @@ export function createGame(config) {
     let tokenPool = [...(rules === 'original' ? ORIGINAL_EXPLORATION_TOKENS : EXPLORATION_TOKENS)];
     if (rules === 'original' && state.enemySet === 'voidseeders') {
         // Voidseeders p. 4, step 4: remove 2 «Slime» and 2 «Silence» tokens from the supply and add
-        // the 3 «Lair» tokens (each carries its own Search counter; the printed numbers are not
-        // legible in the scan — 2/3/3 is an assumption recorded in the audit).
+        // the 3 «Lair» tokens. A Lair sets the Room's Search counter to the number printed on the
+        // token itself («установите значение счётчика предметов на число, указанное на этом жетоне»),
+        // and that number exists only on the physical token — the pack in this repository has no
+        // legible scan of it. The numbers are therefore a table parameter (`createGame({ lairTokenItems })`,
+        // default 2/3/3) instead of a hidden constant: a table holding the real tokens passes its own.
         const drop = { slime: 2, silence: 2 };
         tokenPool = tokenPool.filter(t => { if (drop[t.effect] > 0) { drop[t.effect]--; return false; } return true; });
-        tokenPool.push(...[2, 3, 3].map(items => ({ effect: 'lair', items, label: 'Логово (' + items + ' предм.)' })));
+        const lairItems = Array.isArray(config.lairTokenItems) && config.lairTokenItems.length === 3 ? config.lairTokenItems : [2, 3, 3];
+        tokenPool.push(...lairItems.map(items => ({ effect: 'lair', items, label: 'Логово (' + items + ' предм.)' })));
     }
     const tokens = shuffle(state, tokenPool);
     // The pool is larger than the board: keep the three Lairs among the dealt tokens (the pack's

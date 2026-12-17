@@ -6,7 +6,7 @@ import { isReduxCarnomorphs } from '../dlc.mjs';
 import { OPS, next, log, pname, room, roomName, playersInRoom, intrudersIn, removeIntruder,
     placeFire, removeFire, placeMalfunction, placeNoise, corridorsOf, findRoomsByTile, tileOf, turnOrder,
     drawCards, discardCard, isContam, isInfected, canDestroyDoor, loseHealth, gainContamination,
-    removeMalfunction, giveSlime, isOriginal, recordTurretEntry } from './core.mjs';
+    removeMalfunction, giveSlime, isOriginal, recordTurretEntry, loseCarcasses } from './core.mjs';
 import { INTRUDER_NAMES } from '../data/cards.mjs';
 import { hasCarnomorphAdaptation, spawnCarnomorph, addCarnomorphToken } from './carnomorphs.mjs';
 import { startSelfDestruct } from './events.mjs';
@@ -217,6 +217,7 @@ function rxEventEffect(state, ev) {
                     if (objects[i].type !== 'carcass') { i++; continue; }
                     const it = spawnCarnomorph(state, 'shambler', id);
                     if (!it) break;
+                    loseCarcasses(state, 1);      // the Carcass becomes a Shambler, so it left the game
                     objects.splice(i, 1);
                     if (playersInRoom(state, id).length) attacks.push({ op: 'attack', intruder: it.uid, context: 'event' });
                 }
@@ -327,6 +328,7 @@ OPS['carnomorph.eventEffect'] = (state, step) => {
                     if (objects[i].type !== 'carcass') { i++; continue; }
                     const it = spawnCarnomorph(state, 'shambler', id);
                     if (!it) break;
+                    loseCarcasses(state, 1);      // the Carcass becomes a Shambler, so it left the game
                     objects.splice(i, 1);
                     if (playersInRoom(state, id).length) attacks.push({ op: 'attack', intruder: it.uid, context: 'event' });
                 }

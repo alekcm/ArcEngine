@@ -56,7 +56,7 @@ const attackDesigns = {
         lines: {
             shambler: { text: 'Получите 1 карту заражения. Положите тушу карноморфа в ваш отсек.', fx: [{ op: 'contam' }, { op: 'carnoCarcass' }] },
             fleshbeast: { text: 'Получите 1 карту заражения. Положите тушу карноморфа в ваш отсек. Снимите 1 жетон ранений с атакующего зверя.', fx: [{ op: 'contam' }, { op: 'carnoCarcass' }, { op: 'rxHeal', n: 1 }] },
-            butcher: { text: 'Получите 1 карту заражения. Положите тушу карноморфа в ваш отсек.', fx: [{ op: 'contam' }, { op: 'carnoCarcass' }] },
+            butcher: { text: 'Получите 1 карту заражения. Положите тушу карноморфа в ваш отсек. Снимите 1 жетон ранений с атакующего мясника.', fx: [{ op: 'contam' }, { op: 'carnoCarcass' }, { op: 'rxHeal', n: 1 }] },
         },
     },
     slash: {
