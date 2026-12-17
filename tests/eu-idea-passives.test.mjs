@@ -204,3 +204,48 @@ test('Industrial Revolution: when all pass, a free Trade (any Merchant, from the
     success(Q.run({ t: 'answerEvent', event: t.contentEvent.id, decision: t.contentEvent.question.token, reward: 'decline' }, 0));
     assert.equal(t.turn.phase, 'peace');
 });
+
+test('Instant effects: Free Trade / Trade Privileges take a free Trade Action, Superior Firepower recruits up to 4 Artillery at half cost, Guarantor places 1 Influence, Transcontinental Unity develops a Distant Town', () => {
+    const faceOf = (P, title) => { const d = P.get('EU_DATA').ideas; return [...d.ideas, ...(d.ddIdeas || [])].find(i => i.title === title); };
+    const fresh = () => { const P = contentTable(['france', 'castile'], ''); P.s.tradeDeck = { draw: ['T-01', 'T-02', 'T-03', 'T-04'], discard: [] }; return P; };
+    // Free Trade: the question is the Trade Action's table, no DIP spent.
+    let P = fresh(), s = P.s, m = s.mats[0], fx = P.get('ideaInstantEffect'), run = P.get('runRuleProcedures');
+    m.monarch.dip = 0; fx(s, m, faceOf(P, 'Free Trade')); success(run(s));
+    assert.equal(s.contentEvent?.question?.kind, 'action'); assert.equal(s.trade.cards.length, 3); assert.equal(m.monarch.dip, 0);
+    // Trade Privileges: an exhausted Merchant is refreshed first.
+    P = fresh(); s = P.s; m = s.mats[0]; fx = P.get('ideaInstantEffect'); run = P.get('runRuleProcedures');
+    const mark = s.turn.age + '.' + s.turn.round, mine = P.R.merchantTable(s)[0]; for (const mc of mine) mc.usedRound = mark;
+    fx(s, m, faceOf(P, 'Trade Privileges')); success(run(s));
+    assert.equal(mine.filter(mc => mc.usedRound !== mark).length >= 1 || s.contentEvent?.question?.kind === 'choice', true);
+    // Superior Firepower: an Artillery recruit at half the printed cost, 4 at most.
+    P = fresh(); s = P.s; m = s.mats[0]; fx = P.get('ideaInstantEffect'); run = P.get('runRuleProcedures');
+    m.ducats = 30; m.monarch.mil = 0; m.manpowerAvailable = 6;
+    fx(s, m, faceOf(P, 'Superior Firepower')); success(run(s));
+    assert.equal(s.contentEvent.question.kind, 'choice');
+    success(P.run({ t: 'answerEvent', event: s.contentEvent.id, decision: s.contentEvent.question.token, reward: 'yes' }, 0));
+    const q = s.contentEvent.question; assert.equal(q.kind, 'action');
+    const cap = P.get('capitalOf')(m), before = m.ducats;
+    assert.equal(P.run({ t: 'answerEvent', event: s.contentEvent.id, decision: q.token, reward: 'perform', action: { t: 'recruit', lines: [{ where: cap, type: 'artillery', count: 5 }] } }, 0).ok, false);
+    success(P.run({ t: 'answerEvent', event: s.contentEvent.id, decision: q.token, reward: 'perform', action: { t: 'recruit', lines: [{ where: cap, type: 'artillery', count: 2 }] } }, 0));
+    const art = (m.armies || []).find(a => a.where === cap)?.units.find(u => u.type === 'artillery'); assert.equal(art?.count, 2);
+    assert.equal(before - m.ducats, 6, 'половина цены: 2 × 6 / 2');
+    // Guarantor: 1 Influence anywhere.
+    P = fresh(); s = P.s; m = s.mats[0]; fx = P.get('ideaInstantEffect'); run = P.get('runRuleProcedures');
+    const total = () => (m.influence || []).reduce((n, i) => n + i.value, 0), had = total();
+    fx(s, m, faceOf(P, 'Guarantor')); success(run(s)); finishChoices(P); assert.equal(total(), had + 1);
+    // Transcontinental Unity: a Small Distant Town becomes Large.
+    P = fresh(); s = P.s; m = s.mats[0]; fx = P.get('ideaInstantEffect'); run = P.get('runRuleProcedures');
+    m.towns.push({ name: 'Mexico', area: 'MEXICO', size: 'small', unrest: false });
+    fx(s, m, faceOf(P, 'Transcontinental Unity')); success(run(s)); finishChoices(P);
+    assert.equal(m.towns.find(t => t.name === 'Mexico').size, 'large'); assert.equal(m.towns.filter(t => t.size === 'large').length, 1 + m.towns.filter(t => t.size === 'large' && t.name !== 'Mexico').length);
+});
+
+test('Scientific Revolution: the Research Action costs 1 less, shown by the panel', () => {
+    const P = contentTable(['france'], ''), s = P.s, m = s.mats[0];
+    const id = P.get('ideaDisplay')(s).display.adm[0], face = P.get('ideaFace')(id);
+    give(P, m, 'Scientific Revolution');
+    m.monarch.adm = face.cost - 1;
+    assert.equal(P.View.build(s, 0).ideas.columns.adm[0].cost, face.cost - 1);
+    const r = P.run({ t: 'research', idea: id }, 0); assert.equal(r.ok, true, r.reason);
+    assert.equal(r.result.log.data.cost, face.cost - 1); assert.equal(m.monarch.adm, 0);
+});

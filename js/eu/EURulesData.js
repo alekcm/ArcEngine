@@ -1196,6 +1196,8 @@ const EURulesData = {
      * §17.2-17.3. The faces themselves are data (data/ideas.json).
      */
     IDEAS: {
+        // ADM-IDEA-09 "Scientific Revolution": the Research Action costs 1 less.
+        SCIENTIFIC_DISCOUNT: 1,
         // 08-ideas: the display starts as a 3 x 3 grid: 3 Ideas of each type, one
         // of them Basic. The number of faces on a 2023 sheet is ten.
         DISPLAY_PER_TYPE: 3,

@@ -190,9 +190,15 @@ changes. Automatic handling is not proof that a rule is correct.
   Trade Action with any Merchant and cards from the top of the discard pile,
   a free Small→Large development, or nothing — before Phase 3 begins; bots
   are skipped). Approximation: Defensive Mentality's "may pay 1 MIL" is not
-  asked of the owner. Still unenforced: the instant lines of Free Trade /
-  Trade Privileges / Superior Firepower / Guarantor / Transcontinental Unity /
-  Scientific Revolution. The card text is shown to the player.
+  asked of the owner. Further instant lines applied by `ideaInstantEffect`:
+  Free Trade (a free Trade Action), Trade Privileges (one exhausted Merchant
+  refreshed, then a free Trade Action), Superior Firepower (an optional
+  Recruit of up to 4 Artillery at half cost — the card's own grant, so the
+  Cannons gate is waived for it), Guarantor (1 Influence anywhere, asked),
+  Transcontinental Unity (a Small Distant Town developed, asked). Scientific
+  Revolution's Research discount (`researchCost`, −1; the panel shows the
+  discounted price); its Minor Action that swaps an unpicked display Idea
+  for 1 ADM is not enforced. The card text is shown to the player.
 
 ## Verification
 

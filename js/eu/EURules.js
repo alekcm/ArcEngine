@@ -116,6 +116,7 @@ const EURules = {
     tradeEligible: null,
     /** Where each Merchant stands, made once and then only moved (§12.4). */
     merchantTable: null,
+    researchCost: null,
     /**
      * The Battle Dice a General adds, read from the banner (§09a). Declared here
      * so the type of the singleton is complete, assigned with the rule below.
@@ -3699,7 +3700,8 @@ EURules.add('recruit', {
             let price = EUBudget.unitPrice(line.type, line.allied ? 'allied' : line.mercenary ? 'mercenary' : 'regular');
             if (price === null) return { ok: false, reason: 'такой тип отряда нельзя набрать из выбранного запаса' };
             if (line.mercenary && deusVult) price = Math.max(0, price - 1);
-            if (line.type === 'artillery' && !(mat.ideas || []).some(id => ideaFace(id)?.title === 'Cannons')) {
+            // DD "Superior Firepower" prints its own Artillery recruit: the Cannons gate is the card's.
+            if (line.type === 'artillery' && !(mat.ideas || []).some(id => ideaFace(id)?.title === 'Cannons') && !state.contentEvent?.executing?.spec?.artilleryGranted) {
                 return { ok: false, reason: 'для набора артиллерии нужна идея Cannons' };
             }
             total = round1(total + price * line.count);
@@ -4431,8 +4433,9 @@ EURules.add('research', {
         }
         if (face.title === 'Serfdom' && hasContentIdea(mat, 'Mass Conscription')) return { ok: false, reason: 'Mass Conscription: Serfdom исследовать нельзя' };
         const power = face.deck;                       // the Idea's own Monarch Power
-        if ((mat.monarch[power] || 0) < face.cost) {
-            return { ok: false, reason: `нужно ${face.cost} власти (${power})` };
+        const cost = researchCost(mat, face);
+        if ((mat.monarch[power] || 0) < cost) {
+            return { ok: false, reason: `нужно ${cost} власти (${power})` };
         }
         // §18.3 "PRs as Imperial Subjects": "They may not Research Government Ideas
         // if Imperial Authority is three or higher."
@@ -4458,7 +4461,7 @@ EURules.add('research', {
             }
             if (mat.governmentForm) mat.governmentForm = null;
         }
-        mat.monarch[power] -= face.cost;
+        mat.monarch[power] -= cost;
         mat.ideas = (mat.ideas || []).concat([face.id]);
         book.researched[face.id] = (book.researched[face.id] || []).concat([ctx.seat]);
         const prestige = researchPrestige(state, face.id, ctx.seat);
@@ -4472,7 +4475,7 @@ EURules.add('research', {
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'research', data: {
-            seat: ctx.seat, idea: face.title, deck: face.deck, cost: face.cost,
+            seat: ctx.seat, idea: face.title, deck: face.deck, cost,
             prestige: prestige.mine, dropped: dropped ? (ideaFace(dropped) || {}).title || dropped : null,
             next: turned.data.seat } } };
     },
@@ -5659,6 +5662,11 @@ function ideaInstantEffect(state, mat, face) {
                 { id: 'pay', label: 'Заплатить 3 дипломатии', steps: [{ op: 'gain', values: { dip: -3, stability: 1 } }] },
                 { id: 'skip', label: 'Отказаться', steps: [] }] }]);
             break;
+        case 'Free Trade': queue([{ op: 'action', action: 'trade', accepted: true }]); break;
+        case 'Trade Privileges': queue([{ op: 'refreshMerchant' }, { op: 'action', action: 'trade', accepted: true }]); break;
+        case 'Superior Firepower': queue([{ op: 'action', action: 'recruit', types: ['artillery'], maximum: 4, halfCost: true, landOnly: true, artilleryGranted: true }]); break;
+        case 'Guarantor': queue([{ op: 'influence', amount: 1, selector: { kind: 'areas' } }]); break;
+        case 'Transcontinental Unity': queue([{ op: 'develop', selector: { kind: 'towns', owner: 'self', small: true, distant: true }, count: 1 }]); break;
         case 'Absolute Monarchy':
             gain('stability', -1);
             queue([{ op: 'choice', label: 'Absolute Monarchy: 2 власти какого типа?', choices: ['adm', 'dip', 'mil'].map(k => ({ id: k, label: k, steps: [{ op: 'gain', values: { [k]: 2 } }] })) }]);
@@ -5866,6 +5874,11 @@ function contentSteps(state, mat, steps) {
     });
 }
 
+/** The Research price of an Idea for a Realm: "Scientific Revolution" takes 1 off. */
+function researchCost(mat, face) {
+    return Math.max(0, (face.cost || 0) - (hasContentIdea(mat, 'Scientific Revolution') ? EURulesData.IDEAS.SCIENTIFIC_DISCOUNT : 0));
+}
+EURules.researchCost = researchCost;
 function hasContentIdea(mat, title) {
     return (mat.ideas || []).some(id => ideaFace(id)?.title === title);
 }

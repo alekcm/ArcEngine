@@ -730,7 +730,7 @@ const EUView = {
             columns[deck] = (book.display[deck] || []).map(id => {
                 const face = faces.find(f => f.id === id);
                 if (!face) return null;
-                return { id: face.id, title: face.title, deck: face.deck, cost: face.cost,
+                return { id: face.id, title: face.title, deck: face.deck, cost: EURules.researchCost(state.mats[seat] || {}, face),
                     age: face.age, basic: face.basic, government: face.government, text: face.text,
                     done: mine.includes(face.id), owners: (book.researched[face.id] || []).length };
             }).filter(Boolean);
