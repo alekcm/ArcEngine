@@ -158,9 +158,27 @@ changes. Automatic handling is not proof that a rule is correct.
   Free Trade (third Merchant into the supply on Research; lost when
   Mercantilism is researched — `ideaResearched` hook shared by the Action and
   the Event path), Mass Conscription discarding Serfdom.
-  Still unenforced: Deus Vult (permanent Holy War CB, Mercenary discount),
-  Benign Diplomas, Efficient Spies, Trade Companies, Defensive Mentality, Industrial Revolution's end-of-Phase-2 free
-  action, and most "Instant effect" lines. The card text is shown to the player.
+  Also enforced: Deus Vult's Mercenary discount (−1 Ducat while at War with a
+  Realm of another faith; the permanent Holy War CB is not placed), Efficient
+  Spies (Spy Network −1 DIP) and Inquisition's Man of the Church discount —
+  both priced in `relationCardFace`, the one price the panel and the rule
+  share. "Instant effect" lines applied on Research by `ideaInstantEffect`
+  (both the Action and the Event path; rules/08 "bonus gained instantly upon
+  Researching"): Church Attendance Duty (optional Unrest removal, asked),
+  Colonization Policy (+2 Colonists), Inquisition (+1 Cardinal if Catholic),
+  National Bank (half the Interest tokens removed, rounded in the player's
+  favour), Mass Conscription (all Manpower refreshed, 2 Unrest asked, −1
+  Stability unless Revolutionary Regime), Serfdom (+1 Manpower per fully Owned
+  Area, max 4), Defensive Mentality / Glorious Arms (2 MIL cards), Efficient
+  Spies (a Spy Network from the DIP discards, kept paid), Constitutional
+  Monarchy (optional 3 DIP → 1 Stability, asked), Absolute Monarchy (−1
+  Stability, 2 Power of a chosen type; the display-card pick is not applied).
+  Note: Event 34A-2 (Divine Right) now costs 2 Stability in total for option
+  A, the Event's own 1 plus the Idea's instant 1. Still unenforced: Benign
+  Diplomas, Trade Companies, Defensive Mentality's siege roll, Industrial
+  Revolution's end-of-Phase-2 free action, and the instant lines of Free
+  Trade / Trade Privileges / Superior Firepower / Guarantor / Transcontinental
+  Unity / Scientific Revolution. The card text is shown to the player.
 
 ## Verification
 

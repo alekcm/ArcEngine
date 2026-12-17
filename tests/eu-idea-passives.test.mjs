@@ -91,3 +91,37 @@ test('Free Trade gives a third Merchant and is lost on researching Mercantilism;
     give(P, m, 'Serfdom'); give(P, m, 'Mass Conscription'); hook(s, m, face('Mass Conscription'));
     assert.equal(P.get('hasContentIdea')(m, 'Serfdom'), false);
 });
+
+test('Instant effects on Research: Colonization Policy +2 Colonists, National Bank halves Interest, Glorious Arms draws 2 MIL, Mass Conscription refreshes and asks for 2 Unrest', () => {
+    const P = contentTable(['france'], ''), s = P.s, m = s.mats[0], fx = P.get('ideaInstantEffect');
+    const face = title => P.get('EU_DATA').ideas.ideas.find(i => i.title === title);
+    m.colonists = 1; fx(s, m, face('Colonization Policy')); assert.equal(m.colonists, 3);
+    m.interest = [1, 2, 3, 4, 5].map(() => ({ from: 1 })); fx(s, m, face('National Bank')); assert.equal(m.interest.length, 3);
+    s.hands[0] = []; fx(s, m, face('Glorious Arms')); assert.equal(s.hands[0].length, 2);
+    m.manpowerExhausted = 5; m.manpowerAvailable = 2; m.stability = 1; m.towns.forEach(t => t.unrest = false);
+    fx(s, m, face('Mass Conscription'));
+    assert.equal(m.manpowerExhausted, 0); assert.equal(m.manpowerAvailable, 7); assert.equal(m.stability, 0);
+    success(P.get('runRuleProcedures')(s)); finishChoices(P);
+    assert.equal(m.towns.filter(t => t.unrest).length, 2);
+});
+
+test('Efficient Spies prices Spy Network 1 DIP cheaper and Inquisition prices Man of the Church cheaper', () => {
+    const P = contentTable(['france'], ''), m = P.s.mats[0], price = P.get('relationCardFace'), cards = P.get('EU_DATA').cards.cards;
+    const spy = cards.find(c => c.group === 'DIP-05'), church = cards.find(c => c.group === 'ADM-07');
+    assert.equal(price(m, spy).cost.dip, spy.cost.dip);
+    give(P, m, 'Efficient Spies'); assert.equal(price(m, spy).cost.dip, spy.cost.dip - 1);
+    give(P, m, 'Inquisition'); assert.equal(price(m, church).cost.adm, Math.max(0, church.cost.adm - 1)); assert.equal(price(m, church).cost.cost, church.cost.cost - 1);
+});
+
+test('Deus Vult: Mercenaries cost 1 Ducat less while at War with a Realm of another faith', () => {
+    const P = contentTable(['france', 'ottomans'], ''), s = P.s, m = s.mats[0];
+    const cap = P.get('capitalOf')(m); m.ducats = 50; m.monarch.mil = 5; m.manpowerAvailable = 10;
+    const before = JSON.parse(JSON.stringify(m));
+    const base = P.run({ t: 'recruit', lines: [{ where: cap, type: 'infantry', count: 1, mercenary: true }] }, 0);
+    assert.equal(base.ok, true, base.reason); const paid = before.ducats - m.ducats;
+    const Q = contentTable(['france', 'ottomans'], ''), n = Q.s.mats[0];
+    n.ducats = 50; n.monarch.mil = 5; n.manpowerAvailable = 10; give(Q, n, 'Deus Vult');
+    Q.s.wars.push({ id: 'war-1', attacker: 'france', defender: 'ottomans' });
+    const r = Q.run({ t: 'recruit', lines: [{ where: cap, type: 'infantry', count: 1, mercenary: true }] }, 0);
+    assert.equal(r.ok, true, r.reason); assert.equal(50 - n.ducats, paid - 1);
+});

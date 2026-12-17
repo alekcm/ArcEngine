@@ -3690,9 +3690,15 @@ EURules.add('recruit', {
         // §05: black Infantry are free, Cavalry cost 3 Ducats, and Allied
         // Artillery do not exist. Price the split Regular/Allied lines, not the
         // user's unsplit request (which may consume the last Regular cube).
+        // "Deus Vult": at War with a Realm of another faith (not a fellow Christian
+        // Realm when the PR is Christian), Mercenary Units cost 1 Ducat less.
+        const deusVult = hasContentIdea(mat, 'Deus Vult') && (state.wars || []).some(w => !w.ended && [w.attacker, w.defender].includes(mat.id) && (() => {
+            const enemy = w.attacker === mat.id ? w.defender : w.attacker, mine = missionRealmFaith(state, mat.id), theirs = missionRealmFaith(state, enemy);
+            return !!theirs && theirs !== mine && !(scriptChristian(mine) && scriptChristian(theirs)); })());
         for (const line of planned) {
-            const price = EUBudget.unitPrice(line.type, line.allied ? 'allied' : line.mercenary ? 'mercenary' : 'regular');
+            let price = EUBudget.unitPrice(line.type, line.allied ? 'allied' : line.mercenary ? 'mercenary' : 'regular');
             if (price === null) return { ok: false, reason: 'такой тип отряда нельзя набрать из выбранного запаса' };
+            if (line.mercenary && deusVult) price = Math.max(0, price - 1);
             if (line.type === 'artillery' && !(mat.ideas || []).some(id => ideaFace(id)?.title === 'Cannons')) {
                 return { ok: false, reason: 'для набора артиллерии нужна идея Cannons' };
             }
@@ -5617,6 +5623,48 @@ function ideaResearched(state, mat, face) {
     }
     if (face.title === 'Mercantilism') drop('Free Trade');
     if (face.title === 'Mass Conscription') drop('Serfdom');
+    ideaInstantEffect(state, mat, face);
+}
+/** The "Instant effect" lines the engine applies on Research. Choices go through the
+ * rule-procedure queue so the player picks the Town / the Power type. */
+function ideaInstantEffect(state, mat, face) {
+    const seat = Object.keys(state.mats).find(k => state.mats[k] === mat);
+    const gain = (field, amount) => applyEventStep(state, { who: mat.id, field, amount });
+    const queue = steps => { (state.procedureQueue ||= []).push(...steps.map(step => ({ who: mat.id, scope: 'root', step }))); };
+    const drawMil = n => { const hand = state.hands[seat] || (state.hands[seat] = []); for (let i = 0; i < n; i++) drawOne(state, 'MIL', hand); };
+    switch (face.title) {
+        case 'Church Attendance Duty': queue([{ op: 'phaseUnrest', remove: true, optional: true, left: 1 }]); break;
+        case 'Colonization Policy': gain('colonists', 2); break;
+        case 'Inquisition': if (CATHOLIC_FAMILY.includes(missionRealmFaith(state, mat.id))) gain('cardinal', 1); break;
+        case 'National Bank': mat.interest = (mat.interest || []).slice(0, Math.ceil((mat.interest || []).length / 2)); break;
+        case 'Mass Conscription': {
+            const r = EUBudget.reserve(mat); mat.manpowerExhausted = 0; mat.manpowerAvailable = r.available + r.exhausted;
+            if (!hasContentIdea(mat, 'Revolutionary Regime')) gain('stability', -1);
+            queue([{ op: 'phaseUnrest', kind: 'town', left: 2 }]); break;
+        }
+        case 'Serfdom': {
+            const areas = [...new Set((mat.towns || []).map(t => String(t.area || '').toUpperCase()).filter(Boolean))];
+            const full = areas.filter(a => EURules.ownsAllProvinces(state, mat.id, a)).length;
+            const bonus = Math.min(EURulesData.ARMY.SERFDOM_MANPOWER_MAX, full);
+            mat.manpowerBonus = (mat.manpowerBonus || 0) + bonus; mat.manpowerAvailable = (mat.manpowerAvailable || 0) + bonus; break;
+        }
+        case 'Defensive Mentality': case 'Glorious Arms': drawMil(2); break;
+        case 'Efficient Spies': {
+            const pile = state.decks?.DIP, at = pile ? pile.discard.findLastIndex(id => cardById(id)?.group === 'DIP-05') : -1;
+            if (at >= 0) { const [id] = pile.discard.splice(at, 1); state.cardSeq = (state.cardSeq || 0) + 1; (state.hands[seat] ||= []).push({ instance: id + '#' + state.cardSeq, id, paid: true }); }
+            break;
+        }
+        case 'Constitutional Monarchy':
+            if ((mat.monarch?.dip || 0) >= 3 && (mat.stability || 0) < EURulesData.STABILITY.MAX) queue([{ op: 'choice', label: 'Constitutional Monarchy: 3 дипломатии за 1 стабильность?', choices: [
+                { id: 'pay', label: 'Заплатить 3 дипломатии', steps: [{ op: 'gain', values: { dip: -3, stability: 1 } }] },
+                { id: 'skip', label: 'Отказаться', steps: [] }] }]);
+            break;
+        case 'Absolute Monarchy':
+            gain('stability', -1);
+            queue([{ op: 'choice', label: 'Absolute Monarchy: 2 власти какого типа?', choices: ['adm', 'dip', 'mil'].map(k => ({ id: k, label: k, steps: [{ op: 'gain', values: { [k]: 2 } }] })) }]);
+            break;
+        default: break;
+    }
 }
 
 function rewardAppoint(state, mat, step) {
@@ -20867,10 +20915,17 @@ EURules.add('useDisplay', {
 });
 EURules.displayDecisions = displayDecisions;
 
-/** The printed Spy Network discount is on New Alliance's DIP cost only. */
+/** The printed Spy Network discount is on New Alliance's DIP cost only; the Ideas
+ * "Efficient Spies" (Spy Network −1 DIP) and "Inquisition" (Man of the Church −1 ADM,
+ * −1 Ducat) price their cards here too, so the panel and the rule agree. */
 function relationCardFace(mat, face) {
-    return face?.group === 'DIP-03' && (mat.display || []).some(d => cardById(d.id)?.group === 'DIP-05')
-        ? { ...face, cost: { ...face.cost, dip: Math.max(0, face.cost.dip - EURulesData.DIPLO.SPY_ALLIANCE_DISCOUNT) } } : face;
+    if (!face?.cost) return face;
+    let cost = face.cost;
+    if (face.group === 'DIP-03' && (mat.display || []).some(d => cardById(d.id)?.group === 'DIP-05'))
+        cost = { ...cost, dip: Math.max(0, cost.dip - EURulesData.DIPLO.SPY_ALLIANCE_DISCOUNT) };
+    if (face.group === 'DIP-05' && hasContentIdea(mat, 'Efficient Spies')) cost = { ...cost, dip: Math.max(0, (cost.dip || 0) - 1) };
+    if (face.group === 'ADM-07' && hasContentIdea(mat, 'Inquisition')) cost = { ...cost, adm: Math.max(0, (cost.adm || 0) - 1), cost: Math.max(0, (cost.cost || 0) - 1) };
+    return cost === face.cost ? face : { ...face, cost };
 }
 EURules.actionCardPrice = (mat, face) => EUBudget.cardCost(relationCardFace(mat, face));
 function relationCardTargets(state, mat, face) {

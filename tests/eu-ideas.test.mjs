@@ -140,10 +140,20 @@ test('идеи: форму правления держат по одной (Gove
     for (const face of gov) book.display[face.deck] = [face.id];
     const first = P.Rules.apply(state, { t: 'research', idea: gov[0].id }, { seat: 0 });
     assert.equal(first.ok, true, first.reason);
+    // The printed "Instant effect" of the form may ask a question (Absolute
+    // Monarchy: 2 Monarch Power of which type?) — answer it before the next Turn.
+    for (let i = 0; state.contentEvent?.question && i < 5; i++) {
+        const q = state.contentEvent.question;
+        const a = P.Rules.apply(state, { t: 'answerEvent', event: state.contentEvent.id, decision: q.token, reward: q.choices[0].id }, { seat: q.seat });
+        assert.equal(a.ok, true, a.reason);
+    }
     turnBack(state);
     const second = P.Rules.apply(state, { t: 'research', idea: gov[1].id }, { seat: 0 });
     assert.equal(second.ok, true, second.reason);
-    assert.equal(second.result.log.data.dropped, gov[0].title, 'прежняя форма снята');
+    // When the new form's Instant effect opens a question, the research line is
+    // already in the journal rather than in the returned result.
+    const line = second.result.log?.kind === 'research' ? second.result.log : state.log.findLast(l => l.kind === 'research');
+    assert.equal(line.data.dropped, gov[0].title, 'прежняя форма снята');
     assert.equal(state.mats[0].ideas.includes(gov[0].id), false);
     assert.equal(state.mats[0].ideas.includes(gov[1].id), true);
     assert.equal((state.ideas.researched[gov[0].id] || []).length, 0, 'жетон снят со старой карты');

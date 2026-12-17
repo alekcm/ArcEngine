@@ -244,7 +244,10 @@ test('Divine Right eligibility, optional declining, and Government replacement a
     assert.equal(P.m.ideas.includes('DIP-IDEA-03'), false);
     assert.equal(P.m.ideas.includes('ADM-IDEA-01'), true);
     assert.deepEqual(json(P.s.ideas.researched['DIP-IDEA-03']), []);
-    assert.equal(P.m.stability, -1);
+    // −1 from the Event, −1 more from Absolute Monarchy's printed Instant effect
+    // (rules/08: "bonus gained instantly upon Researching this Idea").
+    assert.equal(P.m.stability, -2);
+    finishChoices(P);
 });
 
 test('Scientific Revolution expands the display, forces the actor to A, and lets other seats choose', () => {

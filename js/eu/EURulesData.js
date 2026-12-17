@@ -541,6 +541,8 @@ const EURulesData = {
         // Idea "Mass Conscription": 6 Manpower per Military Power; "Serfdom": 4 per Unrest.
         MASS_CONSCRIPTION_REFRESH: 6,
         SERFDOM_REFRESH_PER_UNREST: 4,
+        // Idea "Serfdom" instant effect: +1 Manpower per fully Owned Area, at most 4.
+        SERFDOM_MANPOWER_MAX: 4,
         // DD Idea "Marcher Lords": 1 Allied Infantry per 2 Vassal tokens, at most 4.
         MARCHER_LORDS_MAX: 4,
         // One Ship may be built in each Port you own, per Turn (2 in a Large Port).
