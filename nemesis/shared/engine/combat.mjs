@@ -1340,7 +1340,9 @@ OPS['melee.hit'] = (state, step) => {
     }
     if (!step.noContam && !step.contamFaces) gainContamination(state, p, 1);
     log(state, '🗡 ' + pname(p) + ' атакует ' + intruderLabel(state, it) + ' в ближнем бою.', 'combat');
-    if (hatchet) { hatchet.broken = true; hatchet.charge = 1; }
+    // 19.4: the Hatchet is limited by its Malfunction marker alone — a repaired Hatchet can be used
+    // again, so no separate "used" flag is kept (it would survive the repair).
+    if (hatchet) { hatchet.broken = true; delete hatchet.charge; }
     // Printed: "Deal 2 Hits instead of rolling the Combat die, and place an Orange Malfunction
     // on this Weapon." — no die is rolled at all.
     const hits = (hatchet ? 2 : 1) + (step.bonusHits || 0);

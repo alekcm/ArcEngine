@@ -981,6 +981,31 @@ test('AUDIT-FIX-11: Tactical Hatchet deals 2 hits and marks weapon with malfunct
     assert.equal(state.intruders.it1?.hits, 2, 'Dealt 2 hits');
 });
 
+test('HATCHET-REPAIR: a repaired Hatchet can be used again — the marker is its only limit', () => {
+    const state = createGame({ seed: 'test-hatchet-repair', players: [{ name: 'P', charId: 'soldier' }] });
+    const p = state.players[0];
+    p.items.push({ uid: 'h1', item: 'tacticalHatchet' });
+    state.intruders = { it1: { uid: 'it1', room: p.room, type: 'adult', hits: 0 } };
+
+    state.prompt = null;
+    state.queue = [{ op: 'melee.hit', player: p.id, target: 'it1', noRetaliation: true }];
+    engine.run(state);
+    const h = p.items.find(i => i.uid === 'h1');
+    assert.equal(h.broken, true, 'the first attack marks the Hatchet');
+    assert.equal(h.charge, undefined, 'no hidden "used" flag survives a repair');
+
+    // 19.4: a Malfunction marker on an Item is removed by a repair effect ("It Should Work").
+    engine.OPS['card.itShouldWork.pick'](state, { player: p.id, answer: 'fix:h1', then: { op: 'noop' } });
+    assert.equal(h.broken, false);
+
+    state.intruders.it1.hits = 0;
+    state.prompt = null;
+    state.queue = [{ op: 'melee.hit', player: p.id, target: 'it1', noRetaliation: true }];
+    engine.run(state);
+    assert.equal(state.intruders.it1?.hits, 2, 'the repaired Hatchet deals its 2 Hits again');
+    assert.equal(h.broken, true, 'and takes a new marker');
+});
+
 test('AUDIT-FIX-12: Items with noCombat icon cannot be used while in combat', () => {
     const state = createGame({ seed: 'test-no-combat-item', players: [{ name: 'P', charId: 'soldier' }] });
     const p = state.players[0]; p.health = 8;

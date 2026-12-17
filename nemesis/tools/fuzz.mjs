@@ -2,6 +2,31 @@
 import { CHARACTERS } from '../shared/data/cards.mjs';
 import { createGame } from '../shared/engine/setup.mjs';
 import { answer } from '../shared/engine/core.mjs';
+import { ITEMS } from '../shared/data/cards.mjs';
+
+// Invariants that must hold after every answered prompt: no broken text in the log, no prompt the
+// player can never leave, and no impossible numbers in the state.
+const BAD_TEXT = /undefined|NaN|\[object Object\]|\bnull\b/;
+function checkInvariants(state, label) {
+    for (const l of state.log.slice(-3)) if (BAD_TEXT.test(l.text)) throw new Error(label + ': broken log text: ' + l.text);
+    const pr = state.prompt;
+    if (pr) {
+        if (pr.kind === 'choice' && !pr.cancel && !(pr.options || []).some(o => !o.disabled))
+            throw new Error(label + ': dead-end choice prompt: ' + pr.title);
+        if (pr.kind === 'cards' && ((pr.cards || []).length < (pr.min || 0)))
+            throw new Error(label + ': prompt needs ' + pr.min + ' cards but shows ' + (pr.cards || []).length);
+        if (BAD_TEXT.test(pr.title || '')) throw new Error(label + ': broken prompt title: ' + pr.title);
+    }
+    for (const p of state.players) {
+        for (const i of p.items) if (!ITEMS[i.item]) throw new Error(label + ': unknown item ' + i.item + ' on ' + p.charId);
+        if (p.armor && !ITEMS[p.armor.item]) throw new Error(label + ': unknown armor ' + p.armor.item);
+        if (!Number.isFinite(p.health)) throw new Error(label + ': health is not a number');
+        if (!Number.isFinite(p.knowledge) || p.knowledge < 0 || p.knowledge > 8) throw new Error(label + ': knowledge out of range ' + p.knowledge);
+        for (const c of p.deck) if (!/^[a-z]/i.test(String(c)) || String(c).startsWith('undefined')) throw new Error(label + ': broken deck card ' + c);
+    }
+    if (state.nestEggs !== undefined && state.nestEggs < 0) throw new Error(label + ': negative eggs');
+    if (!Number.isFinite(state.time) || state.time < 0) throw new Error(label + ': broken time ' + state.time);
+}
 
 function rnd(n) { return Math.floor(Math.random() * n); }
 function pickAnswer(p) {
@@ -43,6 +68,7 @@ for (let s = 0; s < seeds; s++) {
             const ok = answer(state, pr.player, pr.id, a);
             if (!ok) throw new Error('answer rejected: ' + JSON.stringify(pr).slice(0, 300) + ' -> ' + JSON.stringify(a));
             steps++;
+            checkInvariants(state, seed + '/' + steps);
             JSON.stringify(state); // must be serialisable
         }
         if (!state.result) throw new Error('did not finish in 5000 steps; round=' + state.round + ' time=' + state.time + ' phase=' + state.phase + ' prompt=' + JSON.stringify(state.prompt).slice(0, 200));

@@ -304,7 +304,7 @@ OPS['card.itShouldWork.pick'] = (state, step) => {
     if (a === 'room') { payCost(state, p, 1, { op: 'card.roomIgnoringMalf', player: p.id }, 'Должно работать: оплата'); return; }
     const w = p.items.find(i => i.uid === a.slice(a.indexOf(':') + 1));
     if (w && a.startsWith('load:')) { w.ammo++; log(state, '«' + ITEMS[w.item].name + '» заряжено: ' + w.ammo + '.', 'good'); }
-    if (w && a.startsWith('fix:')) { w.broken = false; log(state, '«' + ITEMS[w.item].name + '» починено.', 'good'); }
+    if (w && a.startsWith('fix:')) { w.broken = false; if (ITEMS[w.item].hatchet) delete w.charge; log(state, '«' + ITEMS[w.item].name + '» починено.', 'good'); }
     next(state, BACK);
 };
 OPS['card.roomIgnoringMalf'] = (state, step) => useRoomIgnoringMalf(state, player(state, step.player), BACK);
