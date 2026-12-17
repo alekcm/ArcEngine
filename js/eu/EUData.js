@@ -68208,7 +68208,7 @@ const EU_DATA = {
                               "kind": "areas",
                               "names": [
                                 "CAUCASUS",
-                                "PERSIA"
+                                "ISFAHAN"
                               ]
                             },
                             "count": 2

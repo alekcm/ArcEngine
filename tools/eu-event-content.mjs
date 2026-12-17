@@ -421,7 +421,7 @@ card('129-1', branch([gain({ mil: 1 }), R(may(cost({ mil: 1 }), unrest(2, inArea
     [R(gain({ prestige: -2 }), truce('muscovy')), gain({ dip: 1 })]));
 card('129-2', branch([R(alliance('lithuania'), marriage('lithuania'), unrest(2), endAlliance('muscovy'), removeTruce('muscovy')), gain({ mil: 1 }), crowned()],
     [R(gain({ prestige: -2, stability: -1 }), discard('advisor'), endAlliance(ids(['lithuania', 'poland']), 2), alliance('muscovy'), marriage('muscovy')), noRuler()]));
-card('130-1', branch([R(exhaust(3), unrest(2), gain({ stability: -1 }), take('town', province('Urfa', 'Mush', 'Erzurum'), { replace: true }), claim(areas('CAUCASUS', 'PERSIA'), 2), alliance(ids(['georgia', 'trebizond']))), gain({ mil: 1 })],
+card('130-1', branch([R(exhaust(3), unrest(2), gain({ stability: -1 }), take('town', province('Urfa', 'Mush', 'Erzurum'), { replace: true }), claim(areas('CAUCASUS', 'ISFAHAN'), 2), alliance(ids(['georgia', 'trebizond']))), gain({ mil: 1 })],
     R(reject({ keep: true }))));
 card('130-2', branch([pick('a', areas('TRANSCAUCASIA', 'CAUCASUS', 'KURDISTAN'), 3, { distribute: true }), unrest(3, inAreas('TRANSCAUCASIA', 'CAUCASUS', 'KURDISTAN')), op('setAreaFaith', { areas: ['TRANSCAUCASIA', 'CAUCASUS', 'KURDISTAN'], faith: 'shia' }),
     R(gain({ stability: -1, manpowerBonus: 2 }), may(claim(near('self', { continents: ['Индия и Аравия'] }), 2)))],
