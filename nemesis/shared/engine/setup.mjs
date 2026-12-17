@@ -8,7 +8,7 @@ import { initCarnomorphPack } from './carnomorph-setup.mjs';
 import { initVoidseeders } from './voidseeders.mjs';
 import { characterParts } from '../appearance.mjs';
 import { originalShip, randomShip, BASIC_TILES, ADDITIONAL_TILES, ORIGINAL_BASIC_TILES, ORIGINAL_ADDITIONAL_TILES, ADDITIONAL_IN_PLAY, EXPLORATION_TOKENS, ORIGINAL_EXPLORATION_TOKENS, roomOfKind } from '../ship.mjs';
-import { ATTACK_CARDS, EVENT_CARDS, WOUNDS, ITEMS, CHARACTERS, FIELD_DATA, COMPUTER_CARDS, OBJECTIVES, COORDINATE_CARDS, QUEEN_CARDS, FEATS, ADAPTATIONS, WEAKNESSES, COMMON_CARDS } from '../data/cards.mjs';
+import { ATTACK_CARDS, EVENT_CARDS, WOUNDS, ITEMS, CHARACTERS, FIELD_DATA, COMPUTER_CARDS, OBJECTIVES, COORDINATE_CARDS, QUEEN_CARDS, FEATS, ADAPTATIONS, WEAKNESSES, COMMON_CARDS, CHARACTER_TRAITS } from '../data/cards.mjs';
 import { ORIGINAL_ATTACK_CARDS, ORIGINAL_EVENT_CARDS } from '../data/original-cards.mjs';
 import { OPS, ask, log, next, run, pname, fx } from './core.mjs';
 import './turn.mjs';
@@ -266,6 +266,9 @@ function assignCharacter(state, p, charId) {
     const sp = state.setupPlayers[p.id];
     p.charId = charId; p.health = ch.health; p.tissue = charId === 'xeno' ? 1 : 0;
     if (charId === 'ceo') { p.wounds.push('body'); p.health = Math.min(p.health, 7); }   // the Robot starts with a Body Wound
+    // The trait (Особенность) is printed on the character sheet: everybody may read it.
+    const trait = CHARACTER_TRAITS[charId];
+    if (trait) log(state, pname(p) + ' — особенность «' + trait.name + '»: ' + trait.text, 'info');
     if (state.rules === 'original') {
         // Original wound model (p. 21): a two-slot Light Wound counter and Serious Wound cards; no HP.
         p.origWounds = true; p.light = 0; p.dressed = [];

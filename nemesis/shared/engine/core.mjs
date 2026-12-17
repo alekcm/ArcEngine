@@ -7,7 +7,7 @@ import { giveChySpore } from './chytrids.mjs';
 // every action and roll back (undo) by restoring a snapshot.
 
 import { rand, randInt, shuffle } from '../rng.mjs';
-import { CHARACTERS, FIELD_DATA, ITEMS, WOUNDS, INTRUDER_NAMES } from '../data/cards.mjs';
+import { CHARACTERS, FIELD_DATA, ITEMS, WOUNDS, INTRUDER_NAMES, seriousWoundLimit } from '../data/cards.mjs';
 import { ORIGINAL_CHARACTERS } from '../data/original-characters.mjs';
 import { tileName, ROOM_TILES } from '../ship.mjs';
 
@@ -674,7 +674,9 @@ export function gainWound(state, p, n = 1) {
             loseHealth(state, p, ITEMS[p.armor.item].woundToHp, 'усиленная броня');
             continue;
         }
-        if (woundTotal(p) >= 3) { killPlayer(state, p, 'четвёртая тяжёлая травма'); return; }
+        // «Стойкость» (Уголовник): the fourth Serious Wound kills instead of the third.
+        const woundLimit = seriousWoundLimit(p);
+        if (woundTotal(p) >= woundLimit) { killPlayer(state, p, woundLimit === 4 ? 'пятая тяжёлая травма' : 'четвёртая тяжёлая травма'); return; }
         if (!state.woundDeck.length) state.woundDeck = shuffle(state, state.woundDiscard.splice(0));
         const w = state.woundDeck.shift();
         // The Wheelchair (printed): a Leg or Knee Serious Wound is discarded, but its Health cost stays.

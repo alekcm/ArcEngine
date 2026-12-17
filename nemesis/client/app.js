@@ -16,7 +16,7 @@ import { itemDeckBadge, knowledgeTrack, larvaBadge, slimeBadge } from './status-
 import * as Snd from './sound.js';
 import { cardArt, cardHtml, computerArt, describeCard, esc, setCardRules, butcherArt, itemArtHtml, itemLabel, itemTitle, objectiveArt, roomActionText, woundName, woundShort, eventArt, attackArt, panicArt, queenArt, itemArt } from './cards.js';
 import { ROOM_TILES, BASIC_TILES, ADDITIONAL_TILES, galleryShip, tileKeyedEdits, tileName } from '/shared/ship.mjs';
-import { ITEMS, INTRUDER_NAMES, COMPUTER_CARDS, OBJECTIVES, DESTINATION_NAMES, COORDINATE_CARDS, CHARACTERS, ADAPTATIONS, WEAKNESSES, FEATS, objectiveTextOf,
+import { ITEMS, INTRUDER_NAMES, COMPUTER_CARDS, OBJECTIVES, DESTINATION_NAMES, COORDINATE_CARDS, CHARACTERS, ADAPTATIONS, WEAKNESSES, FEATS, CHARACTER_TRAITS, objectiveTextOf,
     EVENT_CARDS, ATTACK_CARDS, QUEEN_CARDS, WOUNDS, DECK_NAMES } from '/shared/data/cards.mjs';
 import { adaptationSlots, toughnessText, attackDisplayText } from './carnomorph-ui.mjs';
 import { CARNOMORPH_MUTATIONS, CARNOMORPH_ATTACK_CARDS } from '/shared/data/carnomorphs.mjs';
@@ -2185,6 +2185,9 @@ function openSheet(quiet, targetPlayerId) {
     // it, and opening costs the Action the menu offers. Only the android's UPS begins open.
     const quests = items.filter(i => ITEMS[i.item] && ITEMS[i.item].quest && !ITEMS[i.item].weapon);
     const closedQuests = (me.quests || []).filter(q => !q.open);
+    // The character's printed trait (Особенность) is public information: it is on the sheet.
+    const trait = me.charId && CHARACTER_TRAITS[me.charId];
+    const traitHtml = trait ? '<div class="sheet-sec"><h4>✨ Особенность · ' + esc(trait.name) + '</h4><div class="empty" style="line-height:1.35">' + esc(trait.text) + '</div></div>' : '';
     const questMenu = isMine && pr && pr.player === me.id ? (pr.actions || []).find(a => a.id === 'quest') : null;
     // The sheet is also the fastest way to play: when the turn menu is mine, every card, weapon, item
     // and the mutation card carries the engine's own answer and its own refusal, so a click either
@@ -2338,6 +2341,7 @@ function openSheet(quiet, targetPlayerId) {
         (closedQuests.length ? '<div class="empty" style="margin-top:6px">Закрытая карта ждёт действия «Открыть квестовый предмет» в комнате, напечатанной на ней. Карта «Инструменты» открывает её где угодно.</div>' : '') + '</div>' +
         '<div class="sheet-sec"><h4>🎒 Рюкзак · оружие</h4><div class="sheet-items">' + (weapons.map(i => sheetItemHtml(i, picks, picks.has('item:' + i.uid) ? null : actForItem(i))).join('') || '<div class="empty">Оружия нет.</div>') + '</div></div>' +
         '<div class="sheet-sec"><h4>📦 Предметы и костюм</h4><div class="sheet-items">' + (armor + gear.map(i => sheetItemHtml(i, picks, picks.has('item:' + i.uid) ? null : actForItem(i))).join('') + heavy || '<div class="empty">Пусто.</div>') + hiddenItemsNotice + '</div></div>' +
+        traitHtml +
         '<div class="sheet-sec"><h4>🩸 Травмы</h4>' + (wounds || '<div class="empty">Травм нет.</div>') + '</div>' + mutation +
         '<div class="sheet-sec" style="grid-column:1/-1"><h4>🂠 Карты в руке · ' + (me.handCount ?? (me.hand || []).length) + '</h4><div class="sheet-hand">' + hand + '</div></div>' +
         '</div>';

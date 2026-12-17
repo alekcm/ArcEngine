@@ -10,7 +10,7 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import {
-    ATTACK_CARDS, EVENT_CARDS, ADAPTATIONS, WEAKNESSES, INTRUDER_NAMES,
+    ATTACK_CARDS, EVENT_CARDS, ADAPTATIONS, WEAKNESSES, INTRUDER_NAMES, CHARACTERS, CHARACTER_TRAITS,
 } from '../shared/data/cards.mjs';
 import { CARNOMORPH_ATTACK_CARDS, CARNOMORPH_ADAPTATIONS } from '../shared/data/carnomorphs.mjs';
 import { CARNOMORPH_EVENT_CARDS } from '../shared/data/carnomorph-events.mjs';
@@ -39,6 +39,12 @@ function base() {
     out.push(table(['Название', 'Текст'], Object.values(ADAPTATIONS).map(a => [a.name, a.text])));
     out.push('', '### Слабости чужих — ' + Object.keys(WEAKNESSES).length + ' карт', '');
     out.push(table(['Название', 'Текст'], Object.values(WEAKNESSES).map(w => [w.name, w.text])));
+    const traitIds = Object.keys(CHARACTER_TRAITS);
+    out.push('', '### Особенности персонажей — ' + traitIds.length + ' карт', '');
+    out.push('Напечатаны на планшете персонажа и видны всем игрокам.', '');
+    out.push(table(['Персонаж', 'Особенность', 'Текст', 'В движке'],
+        traitIds.map(id => [CHARACTERS[id] ? CHARACTERS[id].name : id, CHARACTER_TRAITS[id].name, CHARACTER_TRAITS[id].text,
+            CHARACTER_TRAITS[id].mechanical.length ? CHARACTER_TRAITS[id].mechanical.join(', ') : 'только текст'])));
     return out.join('\n');
 }
 

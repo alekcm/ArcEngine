@@ -141,7 +141,9 @@ export function buildMenu(state, p) {
     }
     add('pass', 'Спасовать', 0, true);
     if (p.objectives.length === 2) actions.push({ id: 'objective', label: 'Выбрать цель (бесплатно)', cost: 0, enabled: true, reason: '' });
-    if (p.items.length + p.heavy.length) actions.push({ id: 'drop', label: 'Выбросить предмет (бесплатно)', cost: 0, enabled: true, reason: '' });
+    // Cards printed «нельзя передать или сбросить» (Laika, the Robot, Cuffs, the Wheelchair…)
+    // never make the drop action: an empty «Что выбросить?» prompt used to be unreachable-cancel.
+    if (droppableItems(p).length) actions.push({ id: 'drop', label: 'Выбросить предмет (бесплатно)', cost: 0, enabled: true, reason: '' });
 
     const cards = p.hand.map(c => {
         const d = cardDef(state, c);
@@ -427,8 +429,7 @@ OPS['turn.do'] = (state, step) => {
             return;
         }
         case 'drop': {
-            // Laika cannot be discarded (printed on her card).
-            const opts = p.items.filter(i => i.item !== 'laika').map(i => ({ id: 'item:' + i.uid, item: i.item, label: ITEMS[i.item].name }));
+            const opts = droppableItems(p).map(i => ({ id: 'item:' + i.uid, item: i.item, label: ITEMS[i.item].name }));
             p.heavy.forEach((h, idx) => opts.push({ id: 'heavy:' + idx, label: HEAVY_NAMES[h.type] }));
             ask(state, { kind: 'choice', player: p.id, title: 'Что выбросить?', options: opts, cancel: true }, { op: 'drop.choice', player: p.id });
             return;
@@ -546,11 +547,17 @@ OPS['objective.pick'] = (state, step) => {
 };
 OPS['drop.choice'] = (state, step) => {
     const p = player(state, step.player);
-    if (step.answer !== 'cancel') dropAnything(state, p, step.answer);
+    if (step.answer && step.answer !== 'cancel') dropAnything(state, p, step.answer);
     next(state, { op: 'turn.choose' });
 };
+/** Items a character may leave on the floor: everything except Laika and the printed
+ *  «cannot be traded or dropped» cards. */
+export function droppableItems(p) {
+    return p.items.filter(i => i.item !== 'laika' && !ITEMS[i.item].noDrop);
+}
 export function dropAnything(state, p, id) {
     const rs = room(state, p.room);
+    if (!id) return;
     if (id.startsWith('item:')) {
         const uid = id.slice(5);
         const i = p.items.findIndex(x => x.uid === uid);
