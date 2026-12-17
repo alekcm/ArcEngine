@@ -58,6 +58,28 @@ function iconMap(pts, cx, cy, r) {
     return pts.map(p => [cx + p[0] * r, cy + p[1] * r]);
 }
 
+// Points along an arc, in the 32×32 box. Angles are radians, 0 = east.
+function fsArcPoints(cx, cy, r, start, end, steps) {
+    const pts = [], n = steps || 18;
+    for (let i = 0; i <= n; i++) {
+        const a = start + (end - start) * i / n;
+        pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+    return pts;
+}
+
+// A thick arc — the body of a crescent, a claw or a coiled serpent.
+function fsArcBand(cx, cy, outer, inner, start, end, steps) {
+    const pts = fsArcPoints(cx, cy, outer, start, end, steps);
+    const back = fsArcPoints(cx, cy, inner, end, start, steps);
+    return pts.concat(back);
+}
+
+// Half a disc, used for the split skull of the Mechanicus cog.
+function fsSemiDisc(cx, cy, r, start, end, steps) {
+    return fsArcPoints(cx, cy, r, start, end, steps);
+}
+
 // The shapes of the interface: every entry is a list of parts in the 32×32 box.
 // t: 'p' — filled polygon, 'l' — a stroked line, 'c' — a filled circle.
 const FS_SHAPES = {
@@ -346,116 +368,247 @@ const FS_SHAPES = {
     }),
 
     // --- the factions ---------------------------------------------------------
-    // One bold blazon per faction, drawn in the same 32×32 box as every other
-    // icon. The order tokens and the objective flags paint it on a banner, so
-    // the table never needs a two-letter abbreviation.
+    // Every blazon below is a redraw of the crest printed on that faction's
+    // planchet or its order cards — the eagle with the halo, the necron ankh,
+    // the coiled hive-beast, the eldar rune, the eightfold cog, the ork face,
+    // the omega, the tau sept, the inquisitorial skull, the dark-eldar talons,
+    // the fleur with the skull and the half-skull cog. These are fixed-colour
+    // printed crests, not recoloured silhouettes: the tabletop token is the
+    // source, so no invented shape or "vibe" substitute is allowed here.
     'faction.guard': () => ({
-        color: '#f0e7d2',
+        color: '#e8dfc8',
         parts: [
-            { t: 'p', pts: [[14.5, 15], [3, 8], [6.4, 12.2], [2, 15.4], [7.2, 18.2], [13.6, 19]] },
-            { t: 'p', pts: [[17.5, 15], [29, 8], [25.6, 12.2], [30, 15.4], [24.8, 18.2], [18.4, 19]] },
-            { t: 'p', pts: [[13.6, 8], [18.4, 8], [18.4, 21], [16, 26], [13.6, 21]] },
-            { t: 'c', x: 16, y: 8, r: 3 },
-            { t: 'p', pts: [[16, 6], [20.4, 8], [16, 10.2]] },
+            // The spiked halo of the Astra Militarum crest.
+            { t: 'p', pts: starPoints(16, 8.4, 5.9).map(p => [16 + p[0], 8.0 + p[1]]), fill: '#b9964c', alpha: .98 },
+            // A broad aquila wing on each side, with three feather steps.
+            { t: 'p', pts: [[13.8, 10.4], [3.0, 6.2], [4.2, 9.2], [0.8, 10.8], [4.8, 13.4], [2.4, 15.4], [7.2, 16.4], [12.8, 17.0]], fill: '#8e9aa0' },
+            { t: 'p', pts: [[18.2, 10.4], [29.0, 6.2], [27.8, 9.2], [31.2, 10.8], [27.2, 13.4], [29.6, 15.4], [24.8, 16.4], [19.2, 17.0]], fill: '#8e9aa0' },
+            { t: 'l', pts: [[12.2, 11.0], [4.0, 8.4], [12.0, 14.0]], fill: '#394349', width: .9 },
+            { t: 'l', pts: [[12.4, 13.0], [3.6, 12.2], [11.6, 16.0]], fill: '#394349', width: .9 },
+            { t: 'l', pts: [[19.8, 11.0], [28.0, 8.4], [20.0, 14.0]], fill: '#394349', width: .9 },
+            { t: 'l', pts: [[19.6, 13.0], [28.4, 12.2], [20.4, 16.0]], fill: '#394349', width: .9 },
+            // The skull over the wing roots.
+            { t: 'p', pts: [[13.2, 7.6], [18.8, 7.6], [20.0, 10.2], [19.0, 12.8], [17.7, 14.6], [17.0, 17.2], [15.0, 17.2], [14.3, 14.6], [13.0, 12.8], [12.0, 10.2]], fill: '#efe6d0' },
+            { t: 'c', x: 14.0, y: 10.4, r: 1.5, fill: '#20262a' },
+            { t: 'c', x: 18.0, y: 10.4, r: 1.5, fill: '#20262a' },
+            { t: 'p', pts: [[15.4, 12.2], [16.6, 12.2], [16.0, 13.6]], fill: '#20262a' },
+            { t: 'p', pts: [[14.3, 14.8], [17.7, 14.8], [17.1, 16.2], [14.9, 16.2]], fill: '#20262a' },
+            // The lasgun under the skull.
+            { t: 'p', pts: [[6.2, 20.8], [24.2, 20.8], [24.2, 22.9], [6.2, 22.9]], fill: '#394349' },
+            { t: 'p', pts: [[23.8, 21.2], [28.6, 21.2], [28.6, 22.5], [23.8, 22.5]], fill: '#8e9aa0' },
+            { t: 'p', pts: [[3.8, 20.4], [7.8, 20.4], [7.8, 24.0], [3.8, 24.0]], fill: '#6c5a3e' },
+            { t: 'p', pts: [[13.0, 22.7], [17.0, 22.7], [16.2, 27.6], [13.8, 27.6]], fill: '#394349' },
+            // Laurel arcs framing the crest.
+            { t: 'l', pts: [[9.0, 18.2], [6.2, 21.0], [6.6, 25.0]], fill: '#9d8a5e', width: .8, alpha: .85 },
+            { t: 'l', pts: [[23.0, 18.2], [25.8, 21.0], [25.4, 25.0]], fill: '#9d8a5e', width: .8, alpha: .85 },
         ],
     }),
     'faction.necron': () => ({
-        color: '#f0e7d2',
+        color: '#9fe8c9',
         parts: [
-            { t: 'p', pts: [[16, 3.5], [28.5, 27], [22.2, 27], [16, 13], [9.8, 27], [3.5, 27]], fill: 'none', stroke: 2.7 },
-            { t: 'p', pts: [[16, 15], [21, 20.5], [16, 26], [11, 20.5]] },
-            { t: 'l', pts: [[8, 29.5], [24, 29.5]], width: 2.6 },
+            // The crown-crescent above the ring, with its curled ends.
+            { t: 'p', pts: fsArcBand(16, 12.2, 7.4, 4.9, Math.PI * 1.06, Math.PI * 1.94, 22), fill: '#9fe8c9' },
+            { t: 'c', x: 9.6, y: 9.8, r: 1.7, fill: '#9fe8c9' },
+            { t: 'c', x: 22.4, y: 9.8, r: 1.7, fill: '#9fe8c9' },
+            // The ring and the crossbar.
+            { t: 'p', pts: ringPolygon(16, 14.6, 4.9, 2.9, 18), fill: '#9fe8c9' },
+            { t: 'p', pts: [[7.0, 13.2], [25.0, 13.2], [25.0, 16.0], [7.0, 16.0]], fill: '#9fe8c9' },
+            // The spine and its foot.
+            { t: 'p', pts: [[14.7, 15.0], [17.3, 15.0], [17.3, 28.8], [14.7, 28.8]], fill: '#9fe8c9' },
+            { t: 'p', pts: [[12.2, 27.0], [19.8, 27.0], [19.8, 29.2], [12.2, 29.2]], fill: '#9fe8c9' },
         ],
     }),
     'faction.tyranid': () => ({
-        color: '#f0e7d2',
+        color: '#efe6d0',
         parts: [
-            { t: 'p', pts: [[14, 16], [6.5, 3], [12.2, 7.1], [15.4, 14]] },
-            { t: 'p', pts: [[18, 16], [25.5, 3], [19.8, 7.1], [16.6, 14]] },
-            { t: 'p', pts: [[14, 20], [9.5, 30], [16, 25]] },
-            { t: 'p', pts: [[18, 20], [22.5, 30], [16, 25]] },
-            { t: 'c', x: 16, y: 17.2, r: 4.2 },
-            { t: 'c', x: 16, y: 17.2, r: 1.7, fill: 'dark' },
+            // The purple hive-disc of the order card.
+            { t: 'c', x: 16, y: 16, r: 14.6, fill: '#3a1a63', ring: 1.3, stroke: '#160b2b' },
+            { t: 'c', x: 16, y: 16, r: 13.2, fill: 'none', ring: 1.0, stroke: '#6b46a0' },
+            // The coiled body: a thick crescent open to the left.
+            { t: 'p', pts: fsArcBand(16, 16, 10.2, 5.6, -Math.PI * .52, Math.PI * .54, 26), fill: '#efe6d0' },
+            // The head, snout, open jaw and teeth.
+            { t: 'p', pts: [[11.8, 7.0], [4.0, 6.2], [6.6, 9.4], [3.2, 10.6], [10.6, 12.8], [12.2, 10.4]], fill: '#efe6d0' },
+            { t: 'p', pts: [[5.2, 8.2], [10.2, 9.2], [6.4, 10.8]], fill: '#3a1a63' },
+            { t: 'p', pts: [[5.0, 8.1], [6.2, 8.4], [5.7, 9.0]], fill: '#efe6d0' },
+            { t: 'p', pts: [[6.7, 8.5], [7.9, 8.8], [7.4, 9.4]], fill: '#efe6d0' },
+            { t: 'c', x: 10.3, y: 8.2, r: 1.05, fill: '#3a1a63' },
+            // The spine-fringe along the outer back.
+            { t: 'p', pts: [[23.2, 8.6], [27.0, 6.0], [25.2, 11.0]], fill: '#efe6d0' },
+            { t: 'p', pts: [[26.0, 13.0], [30.0, 12.4], [26.8, 16.4]], fill: '#efe6d0' },
+            { t: 'p', pts: [[25.6, 19.2], [29.2, 21.6], [24.8, 22.4]], fill: '#efe6d0' },
+            { t: 'p', pts: [[22.4, 23.6], [24.6, 28.0], [20.4, 25.6]], fill: '#efe6d0' },
+            // A curled tail.
+            { t: 'p', pts: [[11.0, 24.0], [9.4, 27.4], [12.6, 26.2], [13.4, 23.4]], fill: '#efe6d0' },
         ],
     }),
     'faction.eldar': () => ({
-        color: '#f0e7d2',
+        color: '#d9b45c',
         parts: [
-            { t: 'p', pts: [[16, 2.5], [24.5, 16], [16, 29.5], [7.5, 16]], fill: 'none', stroke: 2.6 },
-            { t: 'p', pts: [[16, 9], [20, 16], [16, 23], [12, 16]] },
-            { t: 'l', pts: [[16, 2.5], [16, 8]], width: 2.2 },
+            { t: 'c', x: 16, y: 16, r: 14.6, fill: '#1b5d86', ring: 1.2, stroke: '#6e5a30' },
+            // The crescent above the rune.
+            { t: 'p', pts: fsArcBand(16, 8.6, 6.4, 4.5, Math.PI * 1.05, Math.PI * 1.95, 20), fill: '#d9b45c' },
+            // The A-frame and its bars.
+            { t: 'p', pts: [[10.2, 8.0], [25.0, 8.0], [25.0, 10.2], [10.2, 10.2]], fill: '#d9b45c' },
+            { t: 'p', pts: [[12.0, 9.4], [14.6, 9.4], [11.0, 25.2], [8.4, 25.2]], fill: '#d9b45c' },
+            { t: 'p', pts: [[17.4, 9.4], [20.0, 9.4], [23.6, 25.2], [21.0, 25.2]], fill: '#d9b45c' },
+            { t: 'p', pts: [[9.6, 14.2], [22.4, 14.2], [22.4, 16.2], [9.6, 16.2]], fill: '#d9b45c' },
+            { t: 'p', pts: [[14.0, 10.4], [18.0, 10.4], [16.0, 14.2]], fill: '#d9b45c' },
+            { t: 'p', pts: [[14.8, 11.4], [17.2, 11.4], [16.0, 13.4]], fill: '#1b5d86' },
+            // The spirit stone below.
+            { t: 'p', pts: [[16, 18.2], [20.0, 22.4], [16, 26.6], [12.0, 22.4]], fill: '#d9b45c' },
+            { t: 'p', pts: [[16, 19.8], [18.4, 22.3], [16, 24.9], [13.6, 22.3]], fill: '#2a8fbf' },
         ],
     }),
-    'faction.chaos': () => ({
-        color: '#f0e7d2',
-        parts: [
-            { t: 'p', pts: starPoints(8, 14, 5.1).map(p => [16 + p[0], 16 + p[1]]) },
-            { t: 'c', x: 16, y: 16, r: 3.6, fill: 'dark' },
-        ],
-    }),
+    'faction.chaos': () => {
+        /** @type {any[]} */
+        const parts = [
+            { t: 'c', x: 16, y: 16, r: 14.8, fill: '#c9a24a' },
+            // The iron cog: a dark ring with eight square teeth.
+            { t: 'c', x: 16, y: 16, r: 14.2, fill: '#1b1714' },
+            { t: 'c', x: 16, y: 16, r: 11.9, fill: '#c9a24a' },
+        ];
+        for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4 + Math.PI / 8;
+            const c = Math.cos(a), s2 = Math.sin(a);
+            const r0 = 13.2, r1 = 15.7, half = .24;
+            parts.push({ t: 'p', fill: '#1b1714', pts: [
+                [16 + Math.cos(a - half) * r0, 16 + Math.sin(a - half) * r0],
+                [16 + Math.cos(a - half) * r1, 16 + Math.sin(a - half) * r1],
+                [16 + Math.cos(a + half) * r1, 16 + Math.sin(a + half) * r1],
+                [16 + Math.cos(a + half) * r0, 16 + Math.sin(a + half) * r0],
+            ] });
+            parts.push({ t: 'c', x: 16 + c * 13.0, y: 16 + s2 * 13.0, r: .9, fill: '#a53226' });
+        }
+        parts.push({ t: 'p', pts: starPoints(8, 10.6, 2.8).map(p => [16 + p[0], 16 + p[1]]), fill: '#171310' });
+        return { color: '#c9a24a', parts };
+    },
     'faction.ork': () => ({
-        color: '#f0e7d2',
+        color: '#b23a2c',
         parts: [
-            { t: 'p', pts: [[16, 3], [10, 8.5], [3, 4.5], [7, 15], [4, 24], [12, 22], [16, 30], [20, 22], [28, 24], [25, 15], [29, 4.5], [22, 8.5]] },
-            { t: 'c', x: 11, y: 14, r: 2.1, fill: 'dark' },
-            { t: 'c', x: 21, y: 14, r: 2.1, fill: 'dark' },
-            { t: 'p', pts: [[9.5, 20], [22.5, 20], [20.5, 24.2], [11.5, 24.2]], fill: 'dark' },
+            // The black spiked sun.
+            { t: 'p', pts: starPoints(14, 15.4, 10.6).map(p => [16 + p[0], 16 + p[1]]), fill: '#171310' },
+            { t: 'c', x: 16, y: 16, r: 10.4, fill: '#a53226' },
+            // The ork face.
+            { t: 'p', pts: [[9.6, 11.0], [14.0, 10.2], [13.4, 12.8], [10.2, 13.4]], fill: '#2a1210' },
+            { t: 'p', pts: [[22.4, 11.0], [18.0, 10.2], [18.6, 12.8], [21.8, 13.4]], fill: '#2a1210' },
+            { t: 'p', pts: [[15.0, 12.2], [17.0, 12.2], [16.0, 15.4]], fill: '#2a1210' },
+            { t: 'p', pts: [[11.2, 17.4], [20.8, 17.4], [19.4, 20.4], [12.6, 20.4]], fill: '#2a1210' },
+            { t: 'p', pts: [[10.2, 16.2], [7.6, 21.0], [12.0, 19.8]], fill: '#efe6d0' },
+            { t: 'p', pts: [[21.8, 16.2], [24.4, 21.0], [20.0, 19.8]], fill: '#efe6d0' },
+            { t: 'p', pts: [[12.6, 17.8], [13.6, 17.8], [13.4, 19.4], [12.6, 19.4]], fill: '#efe6d0' },
+            { t: 'p', pts: [[15.0, 17.8], [16.0, 17.8], [15.8, 19.4], [15.0, 19.4]], fill: '#efe6d0' },
+            { t: 'p', pts: [[17.4, 17.8], [18.4, 17.8], [18.2, 19.4], [17.4, 19.4]], fill: '#efe6d0' },
+            { t: 'p', pts: [[20.0, 6.4], [21.4, 8.0], [19.2, 8.4]], fill: '#2a1210' },
         ],
     }),
     'faction.space-marine': () => ({
-        color: '#f0e7d2',
+        color: '#efe6d0',
         parts: [
-            { t: 'l', pts: [[7, 27], [7, 14], [9, 8], [16, 4.5], [23, 8], [25, 14], [25, 27]], width: 4.4 },
-            { t: 'p', pts: [[3.5, 29], [10.5, 29], [10.5, 26], [3.5, 26]] },
-            { t: 'p', pts: [[21.5, 29], [28.5, 29], [28.5, 26], [21.5, 26]] },
+            { t: 'c', x: 16, y: 16, r: 14.6, fill: '#1f5f92', ring: 1.2, stroke: '#6e5a30' },
+            // The omega: a thick ring with the top opening closed by two square feet.
+            { t: 'c', x: 16, y: 16, r: 10.3, fill: '#efe6d0' },
+            { t: 'c', x: 16, y: 16, r: 6.7, fill: '#1f5f92' },
+            { t: 'p', pts: [[13.3, 3.6], [18.7, 3.6], [18.7, 9.2], [13.3, 9.2]], fill: '#1f5f92' },
+            { t: 'p', pts: [[7.8, 4.4], [12.4, 4.4], [12.4, 9.2], [7.8, 9.2]], fill: '#efe6d0' },
+            { t: 'p', pts: [[19.6, 4.4], [24.2, 4.4], [24.2, 9.2], [19.6, 9.2]], fill: '#efe6d0' },
+            { t: 'l', pts: [[18.7, 4.0], [18.7, 9.0]], fill: '#1f5f92', width: .7 },
+            { t: 'l', pts: [[13.3, 4.0], [13.3, 9.0]], fill: '#1f5f92', width: .7 },
         ],
     }),
     'faction.tau': () => ({
-        color: '#f0e7d2',
+        color: '#efe6d0',
         parts: [
-            { t: 'c', x: 16, y: 16, r: 4.2 },
-            { t: 'l', pts: [[16, 2.5], [16, 11.5]], width: 3.2 },
-            { t: 'l', pts: [[4.5, 9.5], [10.5, 16], [6.5, 23.5]], width: 3.2 },
-            { t: 'l', pts: [[27.5, 9.5], [21.5, 16], [25.5, 23.5]], width: 3.2 },
+            { t: 'c', x: 16, y: 16, r: 14.6, fill: '#171310', ring: 1.3, stroke: '#efe6d0' },
+            { t: 'c', x: 16, y: 12.0, r: 6.6, fill: '#efe6d0' },
+            { t: 'c', x: 16, y: 12.0, r: 4.3, fill: '#171310' },
+            { t: 'p', pts: [[14.8, 10.6], [17.2, 10.6], [17.2, 27.4], [14.8, 27.4]], fill: '#efe6d0' },
         ],
     }),
     'faction.inquisition': () => ({
-        color: '#f0e7d2',
+        color: '#efe6d0',
         parts: [
-            { t: 'p', pts: [[14, 2.5], [18, 2.5], [18, 29.5], [14, 29.5]] },
-            { t: 'p', pts: [[6, 6], [26, 6], [26, 10], [6, 10]] },
-            { t: 'p', pts: [[8, 21], [24, 21], [24, 25], [8, 25]] },
-            { t: 'p', pts: [[16, 11.5], [21.5, 16], [16, 20.5], [10.5, 16]], fill: 'dark' },
+            // The cross behind the skull, in the dark red of the planchet.
+            { t: 'p', pts: [[14.1, 2.6], [17.9, 2.6], [17.9, 29.0], [14.1, 29.0]], fill: '#531b1b' },
+            { t: 'p', pts: [[5.2, 8.0], [26.8, 8.0], [26.8, 11.8], [5.2, 11.8]], fill: '#531b1b' },
+            { t: 'p', pts: starPoints(12, 9.6, 6.2).map(p => [16 + p[0] * .62, 13.2 + p[1] * .62]), fill: '#a8863f', alpha: .9 },
+            // The skull.
+            { t: 'p', pts: [[12.2, 10.2], [19.8, 10.2], [21.2, 13.4], [19.8, 17.0], [18.2, 18.8], [18.2, 21.0], [16.4, 23.2], [15.6, 23.2], [13.8, 21.0], [13.8, 18.8], [12.2, 17.0], [10.8, 13.4]], fill: '#efe6d0' },
+            { t: 'c', x: 13.8, y: 14.0, r: 1.7, fill: '#20262a' },
+            { t: 'c', x: 18.2, y: 14.0, r: 1.7, fill: '#20262a' },
+            { t: 'p', pts: [[15.3, 15.8], [16.7, 15.8], [16.0, 17.4]], fill: '#20262a' },
+            { t: 'p', pts: [[13.8, 19.2], [18.2, 19.2], [17.4, 21.0], [14.6, 21.0]], fill: '#20262a' },
+            // The scroll wings under the cross.
+            { t: 'p', pts: [[7.4, 23.2], [12.8, 24.0], [12.2, 26.4], [6.0, 25.2]], fill: '#c9b98f' },
+            { t: 'p', pts: [[24.6, 23.2], [19.2, 24.0], [19.8, 26.4], [26.0, 25.2]], fill: '#c9b98f' },
         ],
     }),
     'faction.dark-eldar': () => ({
-        color: '#f0e7d2',
+        color: '#7b1b20',
         parts: [
-            { t: 'l', pts: [[16, 2.5], [7.5, 16], [16, 29.5]], width: 2.8 },
-            { t: 'l', pts: [[16, 2.5], [24.5, 16], [16, 29.5]], width: 2.8 },
-            { t: 'p', pts: [[16, 10], [26, 5], [21, 16]] },
-            { t: 'p', pts: [[16, 22], [6, 27], [11, 16]] },
-            { t: 'c', x: 16, y: 16, r: 2.5 },
+            { t: 'c', x: 16, y: 16, r: 14.6, fill: '#7b1b20', ring: 1.4, stroke: '#2a0d0e' },
+            // The black talons: a central blade and three curved claws each side.
+            { t: 'p', pts: [[16, 2.8], [20.4, 14.0], [16, 29.2], [11.6, 14.0]], fill: '#171310' },
+            { t: 'p', pts: [[12.8, 10.2], [2.6, 2.6], [10.4, 13.6]], fill: '#171310' },
+            { t: 'p', pts: [[12.0, 15.4], [1.6, 10.8], [10.2, 19.4]], fill: '#171310' },
+            { t: 'p', pts: [[12.8, 20.8], [3.2, 27.0], [14.0, 24.2]], fill: '#171310' },
+            { t: 'p', pts: [[19.2, 10.2], [29.4, 2.6], [21.6, 13.6]], fill: '#171310' },
+            { t: 'p', pts: [[20.0, 15.4], [30.4, 10.8], [21.8, 19.4]], fill: '#171310' },
+            { t: 'p', pts: [[19.2, 20.8], [28.8, 27.0], [18.0, 24.2]], fill: '#171310' },
+            { t: 'c', x: 16, y: 14.4, r: 2.0, fill: '#7b1b20' },
         ],
     }),
     'faction.sisters': () => ({
-        color: '#f0e7d2',
+        color: '#d9b45c',
         parts: [
-            { t: 'p', pts: [[16, 2.5], [20.5, 11], [16, 15.5], [11.5, 11]] },
-            { t: 'p', pts: [[15.5, 15], [8, 6.5], [4.5, 14], [11.5, 18.5]] },
-            { t: 'p', pts: [[16.5, 15], [24, 6.5], [27.5, 14], [20.5, 18.5]] },
-            { t: 'p', pts: [[6.5, 20.5], [25.5, 20.5], [23, 25], [9, 25]] },
+            { t: 'c', x: 16, y: 16, r: 14.6, fill: '#2a2320', ring: 1.3, stroke: '#6e5a30' },
+            // The fleur-de-lis.
+            { t: 'p', pts: [[16, 2.2], [19.2, 10.2], [16, 15.4], [12.8, 10.2]], fill: '#d9b45c' },
+            { t: 'p', pts: [[12.6, 11.6], [5.4, 6.6], [2.8, 12.6], [9.8, 17.0]], fill: '#d9b45c' },
+            { t: 'p', pts: [[19.4, 11.6], [26.6, 6.6], [29.2, 12.6], [22.2, 17.0]], fill: '#d9b45c' },
+            { t: 'p', pts: [[9.2, 16.8], [22.8, 16.8], [21.2, 19.4], [10.8, 19.4]], fill: '#d9b45c' },
+            // The skull at the heart of the fleur.
+            { t: 'p', pts: [[13.4, 20.2], [18.6, 20.2], [19.4, 23.4], [18.0, 24.6], [17.6, 26.8], [16.0, 28.2], [14.4, 26.8], [14.0, 24.6], [12.6, 23.4]], fill: '#efe6d0' },
+            { t: 'c', x: 14.5, y: 22.6, r: 1.05, fill: '#2a2320' },
+            { t: 'c', x: 17.5, y: 22.6, r: 1.05, fill: '#2a2320' },
+            { t: 'p', pts: [[15.6, 23.8], [16.4, 23.8], [16.0, 24.8]], fill: '#2a2320' },
+            { t: 'l', pts: [[14.7, 25.6], [14.7, 27.0]], fill: '#2a2320', width: .6 },
+            { t: 'l', pts: [[16.0, 25.6], [16.0, 27.2]], fill: '#2a2320', width: .6 },
+            { t: 'l', pts: [[17.3, 25.6], [17.3, 27.0]], fill: '#2a2320', width: .6 },
         ],
     }),
-    'faction.mechanicus': () => ({
-        color: '#f0e7d2',
-        parts: [
-            { t: 'p', pts: ringPolygon(16, 16, 14.2, 9.2, 8) },
-            { t: 'c', x: 16, y: 15, r: 5.2, fill: 'dark' },
-            { t: 'c', x: 16, y: 15, r: 2.3 },
-            { t: 'p', pts: [[11.5, 22], [20.5, 22], [18.5, 27.5], [13.5, 27.5]], fill: 'dark' },
-        ],
-    }),
+    'faction.mechanicus': () => {
+        /** @type {any[]} */
+        const parts = [
+            { t: 'c', x: 16, y: 16, r: 15.2, fill: '#2b3438' },
+            { t: 'c', x: 16, y: 16, r: 11.6, fill: '#20262a' },
+        ];
+        // The cog ring alternates bone and steel teeth, as on the planchet.
+        for (let i = 0; i < 10; i++) {
+            const a = i * Math.PI / 5, half = .20;
+            const r0 = 11.2, r1 = 15.2;
+            parts.push({ t: 'p', fill: i % 2 ? '#d8cbb2' : '#5b6a72', pts: [
+                [16 + Math.cos(a - half) * r0, 16 + Math.sin(a - half) * r0],
+                [16 + Math.cos(a - half) * r1, 16 + Math.sin(a - half) * r1],
+                [16 + Math.cos(a + half) * r1, 16 + Math.sin(a + half) * r1],
+                [16 + Math.cos(a + half) * r0, 16 + Math.sin(a + half) * r0],
+            ] });
+        }
+        parts.push({ t: 'p', pts: ringPolygon(16, 16, 11.6, 10.5, 20), fill: '#20262a' });
+        // The skull: bone on the right, cybernetic on the left.
+        parts.push({ t: 'c', x: 16, y: 16, r: 10.7, fill: '#d8cbb2' });
+        parts.push({ t: 'p', pts: fsSemiDisc(16, 16, 10.7, Math.PI * .5, Math.PI * 1.5, 18).concat([[16, 16]]), fill: '#242a2e' });
+        parts.push({ t: 'l', pts: [[10.8, 12.2], [16, 12.2]], fill: '#8d9aa0', width: .8 });
+        parts.push({ t: 'l', pts: [[10.6, 14.6], [16, 14.6]], fill: '#8d9aa0', width: .8 });
+        parts.push({ t: 'l', pts: [[10.8, 17.0], [16, 17.0]], fill: '#8d9aa0', width: .8 });
+        parts.push({ t: 'l', pts: [[11.2, 19.4], [16, 19.4]], fill: '#8d9aa0', width: .8 });
+        parts.push({ t: 'c', x: 13.2, y: 11.0, r: .9, fill: '#c0442f' });
+        parts.push({ t: 'c', x: 20.0, y: 13.2, r: 2.1, fill: '#20262a' });
+        parts.push({ t: 'p', pts: [[17.9, 16.2], [19.5, 16.2], [18.7, 18.4]], fill: '#20262a' });
+        parts.push({ t: 'l', pts: [[18.1, 20.4], [18.1, 23.8]], fill: '#20262a', width: .8 });
+        parts.push({ t: 'l', pts: [[19.7, 20.4], [19.7, 23.8]], fill: '#20262a', width: .8 });
+        parts.push({ t: 'l', pts: [[21.3, 20.2], [21.3, 23.4]], fill: '#20262a', width: .8 });
+        return { color: '#d8cbb2', parts };
+    },
 };
 
 // The id of a faction in the data → the key of its blazon.
@@ -575,7 +728,10 @@ const FSIcons = {
         ctx.save();
         ctx.translate(cx - size / 2, cy - size / 2);
         ctx.scale(k, k);
-        const outline = opts && opts.outline;
+        // A faction crest is a printed, multi-colour badge with its own dark
+        // rim and disc. The generic mono silhouette would draw a black halo
+        // around every little part, so these shapes opt out of it.
+        const outline = opts && opts.outline && !/^faction\./.test(String(name || '')) ? opts.outline : null;
         const paint = (shiftX, shiftY, mono) => {
             ctx.save();
             ctx.translate(shiftX, shiftY);

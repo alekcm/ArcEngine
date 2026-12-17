@@ -58,7 +58,7 @@ const FS_PLANET_PROFILES = Object.freeze({
     'twyll': fsPlanetRecipe('terran','#1b5570','#d7d1a5','#78925c','#091a28','#a7d5db','continents-north',.43,.4,-.22),
     'ymnirn': fsPlanetRecipe('organic','#214657','#bd9c70','#786748','#081924','#9cdeeb','parallel-ridges',.49,.58,-.1),
     'brimth': fsPlanetRecipe('rocky','#51493f','#d3c6ad','#8d8272','#15171a','#e3d8c4','wind-shelves',.48,.51,-.68),
-    'naraka': fsPlanetRecipe('volcanic','#50433d','#c9c0b3','#82766b','#17151a','#ef6341','lava-limb',.75,.5,-.42),
+    'naraka': fsPlanetRecipe('volcanic','#2a191a','#b45432','#5a2f27','#0c0a0e','#ff7a2e','lava-limb',.75,.5,-.42),
     'luddry': fsPlanetRecipe('organic','#593b34','#ba765d','#8a634c','#160f14','#e38b56','concentric-ridges',.53,.58,.12),
     'golloch': fsPlanetRecipe('rocky','#534e45','#d3c8bc','#90816d','#17171b','#d8d1ca','ash-diagonal',.47,.5,-.62),
     'esmyr': fsPlanetRecipe('ocean','#086078','#b8dfe1','#4193a2','#061a2d','#d9f1f1','current-fan',.66,.36,.22),
@@ -140,6 +140,234 @@ const FS_PLANET_PROFILES = Object.freeze({
 function fsPlanetProfile(name, tile) {
     const scoped = tile ? FS_PLANET_PROFILES[fsPlanetKey(tile + ' ' + name)] : null;
     return scoped || FS_PLANET_PROFILES[fsPlanetKey(name)] || null;
+}
+
+// A soft cloud puff: a radial falloff instead of a hard ellipse. Overlapping
+// puffs of this kind make a cloud with a feathered edge, so weather can be
+// bright enough to see moving without ever becoming a painted sticker.
+function fsRgba(hex, alpha) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '#ffffff'));
+    if (!m) return 'rgba(247,253,255,' + alpha + ')';
+    const n = parseInt(m[1], 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + alpha + ')';
+}
+
+function fsCloudPuff(ctx, x, y, rx, ry, rot, color, alpha) {
+    const r = Math.max(rx, ry);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, fsRgba(color, alpha));
+    g.addColorStop(.42, fsRgba(color, alpha * .62));
+    g.addColorStop(1, fsRgba(color, 0));
+    ctx.globalAlpha = 1; ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot || 0, 0, Math.PI * 2); ctx.fill();
+}
+
+// A landmass is a closed, softly broken coastline: a ring of uneven radial
+// points joined by quadratic curves. The same points are reused for the fill,
+// the shadow under it and its rim, so the shape never drifts between passes.
+// Lighten or darken a hex colour without a dependency on the UI palette.
+function fsShade(hex, k) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '#888888'));
+    if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    const mix = k >= 1 ? 255 : 0, t = k >= 1 ? Math.min(1, k - 1) : Math.min(1, 1 - k);
+    const ch = shift => Math.round((((n >> shift) & 255) * (1 - t)) + mix * t);
+    return 'rgb(' + ch(16) + ',' + ch(8) + ',' + ch(0) + ')';
+}
+
+function fsLandPoints(rand, x, y, scale, angle, aspect, segments) {
+    const n = segments || 18, pts = [], a0 = angle || 0, squash = aspect == null ? .7 : aspect;
+    for (let i = 0; i < n; i++) {
+        const a = a0 + i / n * Math.PI * 2;
+        // Smooth harmonics tied to the world's own axis: one long cape, a bay
+        // opposite it and smaller inlets, never spikes or a perfect potato.
+        const rel = a - a0;
+        // A continent is not a potato: two long arms, a deep bay between them
+        // and a chain of smaller inlets give the coast something to hold on to.
+        const wobble = 1 + Math.cos(rel) * .26 + Math.cos(rel * 2 + 1.3) * .17
+            + Math.sin(rel * 3 - 2.1) * .11 + Math.sin(a * 7 + a0 * .5) * .04 + (rand() - .5) * .10;
+        const r = scale * wobble;
+        pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r * squash]);
+    }
+    return pts;
+}
+
+// Where landmasses may stand: separated blobs keep their own coastlines instead
+// of piling into one many-coloured smear when two recipes meet.
+function fsLandSpots(rand, count, R, size, minS, maxS, existing) {
+    const out = existing ? existing.slice() : [];
+    for (let i = 0; i < count; i++) {
+        let best = null;
+        for (let k = 0; k < 28; k++) {
+            const s = minS + rand() * (maxS - minS);
+            const x = 30 + rand() * (size - 60), y = 30 + rand() * (size - 60);
+            if (Math.hypot(x - R, y - R) > R - s * .9 - 14) continue;
+            let gap = Infinity;
+            for (const p of out) gap = Math.min(gap, Math.hypot(x - p.x, y - p.y) - (s + p.s) * .62);
+            if (gap > 8) { best = { x, y, s }; break; }
+            if (!best) best = { x, y, s };
+        }
+        if (best) out.push(best);
+    }
+    return out;
+}
+
+function fsTraceLand(ctx, pts) {
+    const n = pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const start = mid(pts[n - 1], pts[0]);
+    ctx.beginPath();
+    ctx.moveTo(start[0], start[1]);
+    for (let i = 0; i < n; i++) {
+        const p = pts[i], m = mid(p, pts[(i + 1) % n]);
+        ctx.quadraticCurveTo(p[0], p[1], m[0], m[1]);
+    }
+    ctx.closePath();
+}
+
+// One coherent landmass: a dark shelf offset under it, an almost opaque body,
+// relief inside the coast and a thin lit shore. Translucent overlapping ovals
+// used to turn every continent into a smear of cloud; a real coastline does not.
+function fsPaintLand(ctx, rand, patch, x, y, scale, fill, opts) {
+    const o = opts || {};
+    const pts = fsLandPoints(rand, x, y, scale, o.angle || 0, o.aspect == null ? .68 : o.aspect, o.segments || 18);
+    ctx.save();
+    // A dark waterline offset under the coast separates land from sea at token
+    // size; a translucent halo alone made every continent look like fog.
+    if (o.shelf) {
+        ctx.save(); ctx.translate(3.2, 4.2);
+        fsTraceLand(ctx, pts);
+        ctx.globalAlpha = .42; ctx.fillStyle = o.shelf; ctx.fill();
+        ctx.restore();
+    }
+    fsTraceLand(ctx, pts);
+    ctx.globalAlpha = o.alpha == null ? .97 : o.alpha;
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.save(); fsTraceLand(ctx, pts); ctx.clip();
+    // Interior relief: a lit upper-left flank, a shadowed lower-right one and
+    // short ridge chains. Broad full-width stripes used to read as weather over
+    // the land, so the terrain is built from local peaks, not bands.
+    if (scale > 26 && o.relief !== 0) {
+        const lit = o.light || fill, shade = o.dark || o.shelf || fill;
+        const g = ctx.createLinearGradient(x - scale, y - scale, x + scale, y + scale);
+        g.addColorStop(0, fsRgba(lit, .30));
+        g.addColorStop(.45, fsRgba(lit, 0));
+        g.addColorStop(.62, fsRgba(shade, 0));
+        g.addColorStop(1, fsRgba(shade, .30));
+        ctx.globalAlpha = 1; ctx.fillStyle = g;
+        ctx.fillRect(x - scale * 1.3, y - scale * 1.3, scale * 2.6, scale * 2.6);
+        // A dark inner waterline and a pale crest give the coast a raised edge.
+        ctx.globalAlpha = .26; ctx.strokeStyle = shade; ctx.lineWidth = Math.max(1.5, scale * .07);
+        fsTraceLand(ctx, pts); ctx.stroke();
+        // Ground cover: crisp, small organic patches of forest, field and rock.
+        // Unlike the old full-width stripes they do not resemble weather, and
+        // unlike the triangle confetti they follow the land like real terrain.
+        const fields = Math.max(8, Math.round(scale / 5));
+        for (let i = 0; i < fields; i++) {
+            const a2 = rand() * Math.PI * 2, d = Math.sqrt(rand()) * scale * .74;
+            const px = x + Math.cos(a2) * d, py = y + Math.sin(a2) * d * (o.aspect == null ? .68 : o.aspect);
+            const pr = scale * (.09 + rand() * .19);
+            const pts2 = fsLandPoints(rand, px, py, pr, rand() * Math.PI, .55 + rand() * .3, 10);
+            ctx.globalAlpha = .14 + rand() * .14;
+            ctx.fillStyle = i % 3 ? lit : shade;
+            fsTraceLand(ctx, pts2); ctx.fill();
+        }
+        // Two short ridge chains: overlapping lenses that read as high ground.
+        for (let r = 0; r < 2; r++) {
+            const ca = (o.angle || 0) + (rand() - .5) * .5;
+            const cy = y + (rand() - .5) * scale * .4;
+            for (let k = 0; k < 5; k++) {
+                const px = x + Math.cos(ca) * (k - 2) * scale * .17 + (rand() - .5) * scale * .05;
+                const py = cy + Math.sin(ca) * (k - 2) * scale * .17 * .5;
+                ctx.globalAlpha = .16 + rand() * .08;
+                ctx.fillStyle = lit;
+                ctx.beginPath(); ctx.ellipse(px, py, scale * .11, scale * .045, ca, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = .12; ctx.fillStyle = shade;
+                ctx.beginPath(); ctx.ellipse(px + 1.5, py + scale * .025, scale * .10, scale * .025, ca, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+    }
+    // Fine grain breaks the flat fill without becoming another layer of cloud.
+    if (patch) {
+        const marks = o.relief == null ? 12 : Math.max(4, o.relief * 2);
+        for (let i = 0; i < marks; i++) {
+            const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * scale * .82;
+            const tone = i % 3 === 0 ? (o.light || fill) : (o.dark || o.shelf || fill);
+            patch(x + Math.cos(a) * d, y + Math.sin(a) * d * (o.aspect == null ? .68 : o.aspect),
+                scale * (.04 + rand() * .10), scale * (.02 + rand() * .055), tone, .09 + rand() * .09, (rand() - .5) * 1.4);
+        }
+    }
+    ctx.restore();
+    if (o.rim) {
+        fsTraceLand(ctx, pts);
+        ctx.globalAlpha = .34; ctx.strokeStyle = o.rim; ctx.lineWidth = 1.9; ctx.stroke();
+    }
+    ctx.restore();
+    return pts;
+}
+
+// Broad water belts under the land: the calm structure of Gelida and Isthar,
+// carried over to the wet worlds so their seas are not a flat plate of paint.
+function fsOceanBands(ctx, size, type, profile, rand) {
+    if (type === 'gas' || type === 'craftworld' || type === 'bioship') return;
+    const bands = 5;
+    for (let i = 0; i < bands; i++) {
+        const cy = 34 + i * (size - 68) / bands + (rand() - .5) * 10;
+        const h = 26 + rand() * 38;
+        const phase = rand() * Math.PI * 2;
+        ctx.globalAlpha = (type === 'ocean' || type === 'storm' ? .07 : .038) + rand() * .03;
+        ctx.fillStyle = i % 2 ? (profile ? profile.light : '#9fc6c9') : (profile ? profile.shadow : '#081a24');
+        ctx.beginPath();
+        for (let k = 0; k <= 16; k++) {
+            const x = -20 + (size + 40) * k / 16;
+            const yy = cy + Math.sin(x * .018 + phase) * 5 - h / 2;
+            if (!k) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+        }
+        for (let k = 16; k >= 0; k--) {
+            const x = -20 + (size + 40) * k / 16;
+            const yy = cy + h / 2 + Math.sin(x * .018 + phase) * 5;
+            ctx.lineTo(x, yy);
+        }
+        ctx.closePath(); ctx.fill();
+    }
+}
+
+// The shared spherical read of a world: a real polar cap only where the recipe
+// has ice, a warm highlight from the upper left, then a soft terminator that
+// thickens towards every limb. This is what turns a painted circle into a body.
+function fsPaintGlobe(ctx, size, type, profile, rand) {
+    const R = size / 2;
+    const icy = ['terran', 'ringed', 'polar', 'ocean', 'storm', 'ice'].includes(type);
+    if (icy) {
+        const capColor = type === 'polar' || type === 'ice' ? '#e8efe9' : '#dfeae4';
+        for (const [cy, rx, ry, alpha] of [[-R * .02, R * .64, R * .20, .40], [size + R * .02, R * .68, R * .22, .44]]) {
+            ctx.save();
+            ctx.beginPath(); ctx.arc(R, R, R - 1, 0, Math.PI * 2); ctx.clip();
+            ctx.globalAlpha = alpha; ctx.fillStyle = capColor;
+            ctx.beginPath(); ctx.ellipse(R, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = alpha * .55; ctx.fillStyle = '#f7fbf6';
+            ctx.beginPath(); ctx.ellipse(R - R * .04, cy + (cy < R ? 4 : -4), rx * .72, ry * .66, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+    }
+    // The light of the table comes from the upper left.
+    const warm = ctx.createRadialGradient(R * .34, R * .28, R * .04, R * .34, R * .28, R * 1.05);
+    warm.addColorStop(0, 'rgba(255,246,226,.26)');
+    warm.addColorStop(.45, 'rgba(255,246,226,.08)');
+    warm.addColorStop(1, 'rgba(255,246,226,0)');
+    ctx.globalAlpha = 1; ctx.fillStyle = warm; ctx.fillRect(0, 0, size, size);
+    // The terminator is a radial shell: the middle stays readable, the rim goes
+    // into shadow, exactly as on a sphere seen from above.
+    const night = ctx.createRadialGradient(R * .58, R * .50, R * .12, R, R, R * 1.02);
+    night.addColorStop(0, 'rgba(2,5,10,0)');
+    night.addColorStop(.58, 'rgba(2,5,10,0)');
+    night.addColorStop(.78, 'rgba(3,7,13,.26)');
+    night.addColorStop(1, 'rgba(1,3,7,.78)');
+    ctx.fillStyle = night; ctx.fillRect(0, 0, size, size);
+    // A quiet reflected rim keeps the silhouette from turning into a sticker.
+    ctx.globalAlpha = .40; ctx.strokeStyle = profile ? profile.light : '#dfeef2'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(R, R, R - 8, Math.PI * 1.04, Math.PI * 1.62); ctx.stroke();
+    ctx.globalAlpha = 1;
+    void rand;
 }
 
 // The card of a faction by its name — through the one catalogue.
@@ -251,8 +479,8 @@ const FSView = {
                     // Two very slow cloud decks: the lower one drifts forward,
                     // the high veil backward. At board zoom this reads as a
                     // living atmosphere, never as a race or a spinning sticker.
-                    if (planet.clouds) planet.clouds.rotation.y += dt * 0.045;
-                    if (planet.clouds2) planet.clouds2.rotation.y -= dt * 0.027;
+                    if (planet.clouds) planet.clouds.rotation.y += dt * 0.075;
+                    if (planet.clouds2) planet.clouds2.rotation.y -= dt * 0.048;
                     if (planet.glow) {
                         const s = 1 + Math.sin(view.clock * 1.1) * 0.012;
                         planet.glow.scaling.set(s, 1, s);
@@ -865,17 +1093,73 @@ const FSView = {
             }
             for (let i = 0; i < 7; i++) patch(x - 92 + i * 30, y + 45 - i * 16, 8, 5, accent, .32, a);
         } else if (/lava-limb/.test(p.motif)) {
-            // Naraka's fire is concentrated on one rim instead of coating the globe.
-            ctx.globalAlpha = .34; ctx.fillStyle = dark;
-            ctx.beginPath(); ctx.ellipse(R + 94, R + 6, 126, 246, a, -Math.PI * .72, Math.PI * .72); ctx.fill();
+            // Naraka: a cooled basalt day side and an open lava sea along the
+            // eastern limb. The fire is a body of molten rock with crust islands
+            // and two wide rivers, not a bundle of glowing wires.
+            ctx.save();
+            ctx.globalAlpha = .52; ctx.fillStyle = dark;
+            ctx.beginPath(); ctx.ellipse(R + 126, R + 4, 156, 280, a, -Math.PI * .76, Math.PI * .76); ctx.fill();
+            const seaPts = fsLandPoints(rand, R + 184, R + 8, 188, .18, 1.22, 26);
+            fsTraceLand(ctx, seaPts);
+            const sea = ctx.createRadialGradient(R + 134, R + 2, 10, R + 156, R + 6, 238);
+            sea.addColorStop(0, 'rgba(255,196,120,.96)');
+            sea.addColorStop(.42, 'rgba(255,112,46,.90)');
+            sea.addColorStop(.78, 'rgba(214,58,28,.74)');
+            sea.addColorStop(1, 'rgba(150,34,18,.55)');
+            ctx.globalAlpha = 1; ctx.fillStyle = sea; ctx.fill();
+            ctx.save(); fsTraceLand(ctx, seaPts); ctx.clip();
+            // Hot currents inside the sea.
             for (let i = 0; i < 9; i++) {
-                const yy = 58 + i * 48;
-                stroke(i % 3 ? accent : light, .48, 2 + (i % 2), () => {
-                    ctx.moveTo(size - 96 + (rand() - .5) * 20, yy);
-                    ctx.lineTo(size - 64 + (rand() - .5) * 28, yy + 17);
-                    ctx.lineTo(size - 31 + (rand() - .5) * 24, yy + 33);
-                });
+                patch(R + 134 + (rand() - .5) * 150, R + (rand() - .5) * 330,
+                    12 + rand() * 38, 5 + rand() * 17, i % 3 ? '#ffd08a' : '#ff8a3d', .30 + rand() * .35, (rand() - .5) * .5);
             }
+            // Cold crust islands break the molten surface into a real coast.
+            for (let i = 0; i < 5; i++) {
+                const isle = fsLandPoints(rand, R + 150 + (rand() - .5) * 105, R + (rand() - .5) * 310,
+                    18 + rand() * 34, rand() * 3, .85, 14);
+                fsTraceLand(ctx, isle);
+                ctx.globalAlpha = .62; ctx.fillStyle = i % 2 ? '#2a191a' : '#47241f'; ctx.fill();
+            }
+            ctx.restore();
+            // Fissures leave the sea and branch into the cooled basalt. They are
+            // real cracks — thin, angular, narrowing — not smooth neon pipes:
+            // the lava is concentrated at the limb, the day side only bleeds.
+            const fissure = (fx, fy, angle, len, width, depth) => {
+                if (depth <= 0 || width < .55) return;
+                const steps = 5;
+                ctx.beginPath(); ctx.moveTo(fx, fy);
+                let px = fx, py = fy, aa = angle;
+                for (let k = 0; k < steps; k++) {
+                    aa += (rand() - .5) * .42;
+                    px += Math.cos(aa) * len / steps;
+                    py += Math.sin(aa) * len / steps;
+                    ctx.lineTo(px, py);
+                }
+                ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+                ctx.globalAlpha = .12; ctx.strokeStyle = '#ff3d10'; ctx.lineWidth = width * 4.6; ctx.stroke();
+                ctx.globalAlpha = .44; ctx.strokeStyle = '#ff5a1e'; ctx.lineWidth = width * 2.1; ctx.stroke();
+                ctx.globalAlpha = .92; ctx.strokeStyle = width > 3 ? '#ffb45f' : '#ff7a2e'; ctx.lineWidth = width; ctx.stroke();
+                fissure(px, py, aa - .62 - rand() * .28, len * (.52 + rand() * .18), width * .58, depth - 1);
+                if (width > 2) fissure(px, py, aa + .54 + rand() * .3, len * (.48 + rand() * .2), width * .50, depth - 1);
+            };
+            for (let i = 0; i < 3; i++) {
+                const sy = 116 + i * 124 + (rand() - .5) * 28;
+                fissure(size - 108, sy, Math.PI + (rand() - .5) * .30, 126 + rand() * 54, 4.4 + rand() * 1.6, 3);
+            }
+            // One quiet crack on the western rim, so the day side is not dead.
+            fissure(R - 186, R - 158, .35, 116, 1.8, 2);
+            // Cooling pools on the basalt: warm eyes with a dark, cracked rim.
+            for (const [px, py, pr] of [[142, 138, 17], [214, 352, 14], [106, 394, 11], [238, 218, 10]]) {
+                const pool = ctx.createRadialGradient(px, py, 0, px, py, pr * 2.8);
+                pool.addColorStop(0, 'rgba(255,178,96,.90)');
+                pool.addColorStop(.55, 'rgba(255,100,44,.42)');
+                pool.addColorStop(1, 'rgba(255,80,36,0)');
+                ctx.globalAlpha = 1; ctx.fillStyle = pool;
+                ctx.beginPath(); ctx.arc(px, py, pr * 2.8, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = .95; ctx.fillStyle = accent;
+                ctx.beginPath(); ctx.ellipse(px, py, pr, pr * .66, -.2, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
         } else if (/sulfur-storm/.test(p.motif)) {
             for (let i = 0; i < 5; i++) {
                 ctx.globalAlpha = .25 - i * .025; ctx.strokeStyle = i % 2 ? light : accent; ctx.lineWidth = 23 - i * 3;
@@ -1225,15 +1509,16 @@ const FSView = {
             for (let i = 0; i < 8; i++) patch(x + (rand() - .5) * 160, y + (rand() - .5) * 100,
                 18 + rand() * 38, 5 + rand() * 10, i % 2 ? light : accent, .14 + rand() * .09, a + (rand() - .5));
         } else if (/continent|coast|land|mottled|delta|sea|channel|islands|archipelago/.test(p.motif)) {
-            // Large connected land silhouettes are placed individually; island
-            // recipes are the only ones that use detached marks.
-            const island = /island|archipelago/.test(p.motif);
-            for (let i = 0; i < (island ? 9 : 4); i++) {
-                const side = i === 0 ? 0 : (i % 2 ? -1 : 1);
-                const bx = x + side * (28 + rand() * 65), by = y + (i - 1.5) * (island ? 30 : 18);
-                const rx = (island ? 12 : 34) + rand() * (island ? 18 : 38);
-                const ry = (island ? 9 : 19) + rand() * (island ? 11 : 22);
-                patch(bx, by, rx, ry, i % 3 ? land : light, .32 + rand() * .15, a + (rand() - .5) * .5);
+            // The base painter already lays the main continent and its capes.
+            // Only true island recipes add separate islets here; extra closed
+            // land spots on top of a continent just doubled the silhouettes.
+            if (/island|archipelago/.test(p.motif)) {
+                const spots = fsLandSpots(rand, 5, R, size, 8, 18);
+                for (const spot of spots) {
+                    const pts = fsLandPoints(rand, spot.x, spot.y, spot.s, (rand() - .5) * 3, .66, 12);
+                    ctx.globalAlpha = .9; ctx.fillStyle = land;
+                    fsTraceLand(ctx, pts); ctx.fill();
+                }
             }
             if (/channel|sea|braid|river/.test(p.motif)) {
                 stroke(p.base, .42, 17, () => {
@@ -1328,9 +1613,14 @@ const FSView = {
                 });
             }
         } else {
-            // A bespoke fine texture for remaining dry / clouded surfaces.
-            for (let i = 0; i < 14; i++) patch(x + (rand() - .5) * 190, y + (rand() - .5) * 150,
-                18 + rand() * 52, 5 + rand() * 18, i % 2 ? light : land, .16 + rand() * .13, a + (rand() - .5));
+            // Fine grain for the remaining dry or clouded surfaces. Large pale
+            // ovals here were indistinguishable from a smear of weather, so the
+            // marks stay small and low-contrast.
+            for (let i = 0; i < 22; i++) {
+                const t = rand() * Math.PI * 2, d = Math.sqrt(rand()) * 186;
+                patch(x + Math.cos(t) * d * 1.06, y + Math.sin(t) * d * .78,
+                    2 + rand() * 7, 1.5 + rand() * 4, i % 2 ? light : land, .05 + rand() * .05, rand() * Math.PI);
+            }
         }
         ctx.restore();
     },
@@ -1472,71 +1762,141 @@ const FSView = {
             ground.addColorStop(0, base); ground.addColorStop(.55, base); ground.addColorStop(1, '#0a1119');
         }
         ctx.fillStyle = ground; ctx.fillRect(0, 0, size, size);
-        // Forge worlds are built, not grown: a plate grid over the whole disc,
-        // hive blocks, foundry light and smog.
+        // Forge worlds are built, not grown. The plate grid is laid out in
+        // longitude and latitude and projected orthographically onto the disc:
+        // rows curve, cells foreshorten towards the limb and the polar plates
+        // close into real caps. This is a sphere of industry, not a square photo
+        // pasted onto a circle.
         if (forge) {
-            const step = size / 9;
-            for (let gy = 0; gy < 9; gy++) for (let gx = 0; gx < 9; gx++) {
-                const px = gx * step, py = gy * step;
-                if (Math.hypot(px + step / 2 - R, py + step / 2 - R) > R - 8) continue;
-                const tone = 58 + Math.floor(rand() * 24);
-                ctx.globalAlpha = .72;
-                ctx.fillStyle = 'rgb(' + tone + ',' + (tone + 3) + ',' + (tone + 6) + ')';
-                ctx.fillRect(px + 1.5, py + 1.5, step - 3, step - 3);
-                if (ctx.strokeRect) {
-                    ctx.globalAlpha = .35;
-                    ctx.strokeStyle = '#080b0e'; ctx.lineWidth = 1.4;
-                    ctx.strokeRect(px + 1.5, py + 1.5, step - 3, step - 3);
+            const rad = Math.PI / 180;
+            const project = (lon, lat) => {
+                const l = Math.max(-89.4, Math.min(89.4, lon)) * rad;
+                const p = Math.max(-89.4, Math.min(89.4, lat)) * rad;
+                return [R + Math.cos(p) * Math.sin(l) * R * .985, R - Math.sin(p) * R * .985];
+            };
+            const lonBands = 12, latBands = 9;
+            const lonStep = 180 / lonBands, latStep = 180 / latBands;
+            for (let row = 0; row < latBands; row++) {
+                const lat0 = -90 + row * latStep, lat1 = lat0 + latStep;
+                for (let col = 0; col < lonBands; col++) {
+                    const lon0 = -90 + col * lonStep, lon1 = lon0 + lonStep;
+                    // A plate follows the curved parallels: its edges are polylines
+                    // in lon/lat, so the seam visibly bends near the poles and limb.
+                    ctx.beginPath();
+                    const steps = 5;
+                    for (let k = 0; k <= steps; k++) {
+                        const [x, y] = project(lon0 + (lon1 - lon0) * k / steps, lat0);
+                        if (!k) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    }
+                    for (let k = 1; k <= steps; k++) {
+                        const [x, y] = project(lon1, lat0 + (lat1 - lat0) * k / steps);
+                        ctx.lineTo(x, y);
+                    }
+                    for (let k = steps - 1; k >= 0; k--) {
+                        const [x, y] = project(lon0 + (lon1 - lon0) * k / steps, lat1);
+                        ctx.lineTo(x, y);
+                    }
+                    ctx.closePath();
+                    const tone = 46 + Math.floor(rand() * 38);
+                    ctx.globalAlpha = .88;
+                    ctx.fillStyle = 'rgb(' + tone + ',' + (tone + 3) + ',' + (tone + 7) + ')';
+                    ctx.fill();
+                    ctx.globalAlpha = .52;
+                    ctx.strokeStyle = '#070a0d'; ctx.lineWidth = 1.6; ctx.stroke();
+                    // The top lip of each plate catches the upper-left light, so
+                    // the plate reads as a raised panel rather than a wire cell.
+                    ctx.globalAlpha = .13; ctx.strokeStyle = '#c2ced6'; ctx.lineWidth = .9; ctx.stroke();
                 }
-                // A grid of service lights: enough to read as a city-planet,
-                // not so much that the plate seams disappear.
-                ctx.globalAlpha = .28 + rand() * .22;
-                ctx.fillStyle = rand() > .5 ? '#ffb15c' : '#8fd8ef';
-                ctx.fillRect(px + 7, py + step - 11, step - 14, 2.5);
             }
-            // Hive and factory blocks: dark roofs with a hot rim.
-            const blocks = 22;
-            for (let i = 0; i < blocks; i++) {
-                const rr = Math.sqrt((i + .5) / blocks) * (R - 42);
-                const angle = i * 2.399963229728653 + (rand() - .5) * .5;
-                const x = R + Math.cos(angle) * rr, y = R + Math.sin(angle) * rr;
-                const w = 14 + rand() * 30, h = 10 + rand() * 24;
-                ctx.globalAlpha = .75;
+            // Service lights run along the parallels; their length shrinks with
+            // the same cosine as the plate, so the grid keeps its curvature.
+            for (let i = 0; i < 54; i++) {
+                const lon = -82 + rand() * 164, lat = -74 + rand() * 148;
+                const [x, y] = project(lon, lat);
+                const shrink = Math.max(.10, Math.cos(lat * rad) * Math.cos(lon * rad));
+                const w = (16 + rand() * 26) * shrink;
+                ctx.globalAlpha = .32 + rand() * .26;
+                ctx.fillStyle = rand() > .5 ? '#ffb15c' : '#8fd8ef';
+                ctx.fillRect(x - w / 2, y, w, 1.8 + rand() * 1.4);
+            }
+            // Hive and factory blocks: dark roofs with a hot rim, placed by
+            // lon/lat, so every roof is foreshortened towards the horizon.
+            for (let i = 0; i < 26; i++) {
+                const lon = -70 + rand() * 140, lat = -66 + rand() * 132;
+                const [x, y] = project(lon, lat);
+                const shrink = Math.max(.14, Math.cos(lat * rad) * Math.cos(lon * rad));
+                const w = (14 + rand() * 30) * shrink, h = (10 + rand() * 24) * shrink;
+                ctx.globalAlpha = .78;
                 ctx.fillStyle = '#14191e';
                 ctx.fillRect(x - w / 2, y - h / 2, w, h);
                 if (ctx.strokeRect) {
-                    ctx.globalAlpha = .65;
+                    ctx.globalAlpha = .62;
                     ctx.strokeStyle = rand() > .4 ? '#8a5b32' : '#4f6b76';
-                    ctx.lineWidth = 1.4;
+                    ctx.lineWidth = 1.3;
                     ctx.strokeRect(x - w / 2, y - h / 2, w, h);
                 }
                 if (rand() > .35) {
-                    ctx.globalAlpha = .55;
+                    ctx.globalAlpha = .58;
                     ctx.fillStyle = '#ff9b4a';
-                    ctx.fillRect(x - w / 2 + 4, y - h / 2 + 4, Math.max(3, w * .22), 3);
+                    ctx.fillRect(x - w / 2 + 3, y - h / 2 + 3, Math.max(2, w * .28), Math.max(1.5, h * .18));
                 }
             }
-            // Foundry glow from below the plates.
-            for (let i = 0; i < 7; i++) {
-                const rr = Math.sqrt((i + .5) / 7) * (R - 60);
-                const angle = i * 2.399963229728653 + .8;
-                const x = R + Math.cos(angle) * rr, y = R + Math.sin(angle) * rr;
-                const rad = 22 + rand() * 20;
-                const glow = ctx.createRadialGradient(x, y, 0, x, y, rad);
-                glow.addColorStop(0, 'rgba(255,142,64,.36)');
+            // Foundry glow from below the plates, also on the sphere.
+            for (let i = 0; i < 8; i++) {
+                const lon = -66 + rand() * 132, lat = -48 + rand() * 96;
+                const [x, y] = project(lon, lat);
+                const shrink = Math.max(.18, Math.cos(lat * rad) * Math.cos(lon * rad));
+                const radius = (24 + rand() * 22) * shrink;
+                const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
+                glow.addColorStop(0, 'rgba(255,142,64,.40)');
                 glow.addColorStop(1, 'rgba(255,142,64,0)');
                 ctx.globalAlpha = 1; ctx.fillStyle = glow;
-                ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
             }
-            // Chimney smoke drifts across the whole face.
-            for (let i = 0; i < 12; i++) {
-                const y = 20 + rand() * (size - 40);
-                ctx.globalAlpha = .03 + rand() * .05;
+            // Steel polar caps: a narrow band in lon/lat, foreshortened to the
+            // curved cap a sphere really shows from above.
+            for (const side of [-1, 1]) {
+                ctx.beginPath();
+                for (let lon = -90; lon <= 90; lon += 6) {
+                    const [x, y] = project(lon, side * 70);
+                    if (lon === -90) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                }
+                for (let lon = 90; lon >= -90; lon -= 6) {
+                    const [x, y] = project(lon, side * 89);
+                    ctx.lineTo(x, y);
+                }
+                ctx.closePath();
+                ctx.globalAlpha = .44; ctx.fillStyle = side < 0 ? '#71808b' : '#5b6872';
+                ctx.fill();
+                ctx.globalAlpha = .34; ctx.strokeStyle = '#c0783c'; ctx.lineWidth = 2.4; ctx.stroke();
+            }
+            // Low furnace haze: round soft puffs, not long painted streaks.
+            for (let i = 0; i < 8; i++) {
+                const lon = -60 + rand() * 120, lat = -50 + rand() * 100;
+                const [x, y] = project(lon, lat);
+                const shrink = Math.max(.2, Math.cos(lat * rad) * Math.cos(lon * rad));
+                ctx.globalAlpha = .035 + rand() * .035;
                 ctx.fillStyle = '#c9b79e';
                 ctx.beginPath();
-                ctx.ellipse(rand() * size, y, 70 + rand() * 130, 8 + rand() * 16, (rand() - .5) * .3, 0, Math.PI * 2);
+                ctx.ellipse(x, y, (38 + rand() * 52) * shrink, (18 + rand() * 26) * shrink, 0, 0, Math.PI * 2);
                 ctx.fill();
             }
+            // The same spherical light as the natural worlds: warm from the
+            // upper left, a terminator closing around the entire limb.
+            const warm = ctx.createRadialGradient(R * .34, R * .28, R * .04, R * .34, R * .28, R * 1.02);
+            warm.addColorStop(0, 'rgba(255,246,226,.16)');
+            warm.addColorStop(.5, 'rgba(255,246,226,.04)');
+            warm.addColorStop(1, 'rgba(255,246,226,0)');
+            ctx.globalAlpha = 1; ctx.fillStyle = warm; ctx.fillRect(0, 0, size, size);
+            const night = ctx.createRadialGradient(R * .58, R * .50, R * .12, R, R, R * 1.02);
+            night.addColorStop(0, 'rgba(2,5,10,0)');
+            night.addColorStop(.58, 'rgba(2,5,10,0)');
+            night.addColorStop(.84, 'rgba(3,7,13,.22)');
+            night.addColorStop(1, 'rgba(1,3,7,.66)');
+            ctx.fillStyle = night; ctx.fillRect(0, 0, size, size);
+            ctx.globalAlpha = .62; ctx.strokeStyle = 'rgba(255,176,100,.52)'; ctx.lineWidth = 6;
+            ctx.beginPath(); ctx.arc(R, R, R - 8, Math.PI * 1.04, Math.PI * 1.62); ctx.stroke();
+            ctx.globalAlpha = 1;
         } else if (gas) {
             const bands = 12;
             for (let i = 0; i < bands; i++) {
@@ -1562,45 +1922,23 @@ const FSView = {
                 ctx.closePath(); ctx.fill();
             }
         } else {
-            // Ground: an even spiral of blobs over the whole disc (area-uniform),
-            // so no planet ends up with all of its continents in the middle.
-            const blobs = 26;
-            for (let i = 0; i < blobs; i++) {
-                const t = (i + .5) / blobs;
-                const rr = Math.sqrt(t) * (R - 30);
-                const angle = i * 2.399963229728653 + (rand() - .5) * .6;
-                const x = R + Math.cos(angle) * rr;
-                const y = R + Math.sin(angle) * rr;
-                const room = 1 - rr / R * .4;
-                const rx = (12 + rand() * 54) * room;
-                const ry = (9 + rand() * 34) * room;
-                ctx.globalAlpha = .26 + rand() * .34;
-                ctx.fillStyle = ice ? (rand() > .45 ? '#eaf4f4' : '#96b3c1')
-                    : ocean ? (rand() > .42 ? '#78ab74' : '#cbb083')
-                        : (rand() > .48 ? '#b98f63' : '#4b4e58');
-                ctx.beginPath(); ctx.ellipse(x, y, rx, ry, (rand() - .5) * 1.4, 0, Math.PI * 2); ctx.fill();
+            // An unnamed world still gets real ground: a few closed landmasses
+            // over its sea or ice, never a spiral of translucent cloud ovals.
+            let plan = fsLandSpots(rand, 1, R, size, 92, 112);
+            plan = fsLandSpots(rand, 3, R, size, 34, 58, plan);
+            for (const [i, spot] of plan.entries()) {
+                const fill = ice ? (i % 2 ? '#eaf4f4' : '#a8bec4')
+                    : ocean ? (i % 2 ? '#78ab74' : '#cbb083')
+                        : (i % 3 ? '#9a8162' : '#4b4e58');
+                fsPaintLand(ctx, rand, null, spot.x, spot.y, spot.s, fill, {
+                    angle: (rand() - .5) * 1.5, aspect: .58 + rand() * .2, alpha: .84 + rand() * .12,
+                    shelf: '#0a1119', rim: ice ? '#f6fbf7' : '#b7c8b2', light: ice ? '#f6fbf7' : '#c9b183',
+                });
             }
         }
-        // The poles. A forge world has no ice caps: it has steel plates lit by
-        // the furnaces below, so even the caps read as built rather than grown.
-        ctx.fillStyle = forge ? '#59636d' : '#eaf6ff';
-        for (const [cy, rx, ry] of [[R * .1, R * .78, R * .16], [size - R * .1, R * .82, R * .18]]) {
-            ctx.globalAlpha = forge ? .46 : .5;
-            ctx.beginPath(); ctx.ellipse(R, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-            if (forge) {
-                ctx.globalAlpha = .5; ctx.strokeStyle = '#c0783c'; ctx.lineWidth = 3;
-                ctx.beginPath(); ctx.ellipse(R, cy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-            }
-        }
-        // No decorative weather strokes: the surface stays clean. Cloud work
-        // lives in the separate, soft cloud layer.
-        // Lit from the top-left: a planet reads as a body, not as a sticker.
-        ctx.globalAlpha = 1;
-        const light = ctx.createLinearGradient(0, 0, size, size);
-        light.addColorStop(0, 'rgba(255,247,230,.22)');
-        light.addColorStop(.5, 'rgba(255,255,255,0)');
-        light.addColorStop(1, 'rgba(2,6,12,.55)');
-        ctx.fillStyle = light; ctx.fillRect(0, 0, size, size);
+        // The forge pass has already painted its steel caps and its own globe
+        // light; every other world takes the shared spherical finish here.
+        if (!forge) fsPaintGlobe(ctx, size, gas ? 'gas' : ice ? 'ice' : ocean ? 'ocean' : 'terran', null, rand);
         // The dossier of the world goes on the poles, over the shading.
         this.drawPlanetPoles(ctx, size, world);
         // The rim of the piece.
@@ -1623,27 +1961,23 @@ const FSView = {
         ctx.clearRect(0, 0, size, size);
         ctx.save();
         ctx.beginPath(); ctx.arc(R, R, R - 3, 0, Math.PI * 2); ctx.clip();
-        // Clouds: a golden-angle spiral covers the whole disc by area, so the
-        // swirls stay planet-sized and planet-wide instead of knotting in the
-        // middle. Near the rim the streaks turn with the edge and get shorter.
-        const clouds = 30;
+        // Clouds are clusters of soft round puffs, not long translucent
+        // streaks: a puff can be seen turning, a smear only looks like fog on
+        // the ground. Golden-angle placement spreads them over the whole disc.
+        const clouds = 22;
         for (let i = 0; i < clouds; i++) {
-            // Golden-angle placement by area: every ring of the disc gets its
-            // own share of the weather. The old random centres left the middle
-            // of the planet as one dense knot and the rim almost clear.
-            const rr = (R - 18) * Math.sqrt((i + .8) / clouds);
-            const angle = i * 2.399963229728653 + (rand() - .5) * .35;
-            const x = R + Math.cos(angle) * rr;
-            const y = R + Math.sin(angle) * rr;
-            const w = 26 + rand() * 74;
-            const h = 4 + rand() * 9;
-            ctx.globalAlpha = .06 + rand() * .12;
-            ctx.fillStyle = '#f2fbff';
-            ctx.beginPath();
-            // Cloud streets follow the latitude, with a slight tilt, so the
-            // whole planet gets the same weather instead of a criss-cross knot.
-            ctx.ellipse(x, y, w, h, Math.sin(angle) * .3 + (rand() - .5) * .35, 0, Math.PI * 2);
-            ctx.fill();
+            // Start a little away from the centre: the first ring of puffs must
+            // not knot over the middle of the world.
+            const rr = (R - 26) * Math.sqrt((i + 2.6) / (clouds + 2.6));
+            const angle = i * 2.399963229728653 + (rand() - .5) * .45;
+            const cx = R + Math.cos(angle) * rr, cy = R + Math.sin(angle) * rr;
+            const puff = 15 + rand() * 18;
+            const puffs = 3 + Math.floor(rand() * 3);
+            for (let j = 0; j < puffs; j++) {
+                const a2 = rand() * Math.PI * 2, d = rand() * puff * 1.7;
+                fsCloudPuff(ctx, cx + Math.cos(a2) * d, cy + Math.sin(a2) * d * .62,
+                    puff * (.62 + rand() * .55), puff * (.30 + rand() * .26), a2 * .4, '#f5fdff', .13 + rand() * .14);
+            }
         }
         ctx.restore();
         tex.update(false);
@@ -1677,28 +2011,26 @@ const FSView = {
             necronCity: '#596044', acid: '#77763c',
         }[type] || '#1c4d68');
         const ground = ctx.createRadialGradient(R * .72, R * .62, R * .12, R, R, R);
+        // The centre of the disc is a lit body, not a white sheet: lighten the
+        // ground colour itself instead of pouring the pale land/cloud tone over
+        // the whole face. This was what made continents look like wet cloud.
         if (type === 'gas') {
-            ground.addColorStop(0, profile ? profile.light : '#f3d6a6'); ground.addColorStop(.55, base); ground.addColorStop(1, profile ? profile.shadow : '#2a2033');
+            ground.addColorStop(0, fsShade(base, 1.55)); ground.addColorStop(.55, base); ground.addColorStop(1, profile ? profile.shadow : '#2a2033');
         } else if (['terran', 'ringed', 'polar', 'ocean', 'storm', 'necronCity'].includes(type)) {
-            ground.addColorStop(0, profile ? profile.light : (type === 'storm' ? '#3d87ad' : type === 'necronCity' ? '#7c7952' : '#3f7fa8'));
-            ground.addColorStop(.55, profile ? base : (type === 'necronCity' ? '#4e593f' : base)); ground.addColorStop(1, profile ? profile.shadow : (type === 'necronCity' ? '#273126' : '#081825'));
+            ground.addColorStop(0, fsShade(base, 1.38));
+            ground.addColorStop(.55, base); ground.addColorStop(1, profile ? profile.shadow : '#081825');
         } else {
-            ground.addColorStop(0, profile ? profile.light : base); ground.addColorStop(.55, base); ground.addColorStop(1, profile ? profile.shadow : '#0a1119');
+            ground.addColorStop(0, fsShade(base, 1.34)); ground.addColorStop(.55, base); ground.addColorStop(1, profile ? profile.shadow : '#0a1119');
         }
         ctx.fillStyle = ground; ctx.fillRect(0, 0, size, size);
+        fsOceanBands(ctx, size, type, profile, rand);
 
         const patch = (x, y, rx, ry, fill, alpha, angle) => {
             ctx.globalAlpha = alpha; ctx.fillStyle = fill;
             ctx.beginPath(); ctx.ellipse(x, y, rx, ry, angle || 0, 0, Math.PI * 2); ctx.fill();
         };
-        const brushLand = (x, y, scale, fill) => {
-            // A landmass is a loose cluster of the same translucent oval brush
-            // marks used by the old texture, so coastlines stay soft at game zoom.
-            for (let j = 0; j < 5; j++) {
-                const dx = (rand() - .5) * scale * .9, dy = (rand() - .5) * scale * .68;
-                patch(x + dx, y + dy, scale * (.34 + rand() * .28), scale * (.18 + rand() * .16), fill, .24 + rand() * .15, (rand() - .5) * .8);
-            }
-        };
+        const brushLand = (x, y, scale, fill, opts) => fsPaintLand(ctx, rand, patch, x, y, scale, fill,
+            Object.assign({ shelf: profile ? profile.shadow : '#0a141c', rim: profile ? profile.light : '#b9d3c8' }, opts));
 
         if (type === 'gas') {
             // Gas giants need real, broad atmospheric belts across the whole disc,
@@ -1718,14 +2050,47 @@ const FSView = {
                 ctx.closePath(); ctx.fill();
             }
         } else if (type === 'terran' || type === 'ringed') {
-            // Blue water and several connected green / ochre landmasses.
-            for (let i = 0; i < 5; i++) {
-                const x = 50 + rand() * 412, y = 46 + rand() * 420;
-                if (Math.hypot(x - R, y - R) > R - 74) continue;
-                brushLand(x, y, 76 + rand() * 50, profile ? (rand() > .4 ? profile.land : profile.light) : (rand() > .4 ? '#6f8c59' : '#a9956b'));
+            // Blue water and a handful of real coastlines: each body is one
+            // closed landmass with its own relief, not a heap of soft ovals.
+            const lands = 4 + (rand() > .45 ? 1 : 0);
+            // One dominant continent and a few smaller ones: a real map has a
+            // size hierarchy, while five equal blobs read as polka dots.
+            let plan = fsLandSpots(rand, 1, R, size, 96, 116);
+            plan = fsLandSpots(rand, Math.min(2, lands - 1), R, size, 42, 62, plan);
+            plan = fsLandSpots(rand, Math.max(0, lands - 3), R, size, 28, 48, plan);
+            for (const [i, spot] of plan.entries()) {
+                // The pale recipe colour is a coastal tint, not a whole continent:
+                // a cream landmass on blue water reads as a cloud.
+                const fill = profile ? (i % 4 === 3 ? fsShade(profile.land, .84) : profile.land)
+                    : (i % 3 ? '#6f8c59' : '#a9956b');
+                const angle = (rand() - .5) * 1.4;
+                brushLand(spot.x, spot.y, spot.s, fill, {
+                    angle, aspect: .58 + rand() * .22,
+                    dark: profile ? profile.shadow : '#132a22', light: profile ? profile.light : '#d6d4af',
+                });
+                // Two capes grow out of the main continent. They share its fill
+                // and carry no shelf of their own, so the coast becomes a
+                // compound silhouette instead of a single round island.
+                if (spot.s > 90) {
+                    for (let k = 0; k < 2; k++) {
+                        const a2 = rand() * Math.PI * 2;
+                        brushLand(spot.x + Math.cos(a2) * spot.s * .68,
+                            spot.y + Math.sin(a2) * spot.s * .48,
+                            spot.s * (.36 + rand() * .16), fill, {
+                                angle: a2, aspect: .48 + rand() * .18, shelf: null, rim: null,
+                                light: profile ? profile.light : '#d6d4af',
+                                dark: profile ? profile.shadow : '#132a22', relief: 4,
+                            });
+                    }
+                }
             }
-            // Fine cloud wisps over land and sea, still soft and translucent.
-            for (let i = 0; i < 10; i++) patch(rand() * size, 30 + rand() * 452, 35 + rand() * 95, 5 + rand() * 12, '#d8e7e4', .06 + rand() * .06, (rand() - .5) * .25);
+            // A few islets keep the ocean from reading as an empty plate.
+            for (let i = 0; i < 4; i++) {
+                const a = rand() * Math.PI * 2, d = R * (.44 + rand() * .38);
+                const x = R + Math.cos(a) * d, y = R + Math.sin(a) * d * .92;
+                if (Math.hypot(x - R, y - R) > R - 46) continue;
+                brushLand(x, y, 10 + rand() * 17, profile ? profile.land : '#6f8c59', { angle: rand() * 3, aspect: .72, relief: 2, alpha: .9 });
+            }
         } else if (type === 'polar') {
             // Zandirea: the reference is almost all ice, with two huge pale caps
             // leaving one visible, broken equatorial sea. Keep coastlines brushed,
@@ -1772,26 +2137,28 @@ const FSView = {
             const count = type === 'storm' ? 18 : 14;
             for (let i = 0; i < count; i++) {
                 const x = rand() * size, y = 24 + rand() * 464;
-                patch(x, y, 42 + rand() * 118, 5 + rand() * 16, profile ? (i % 4 ? profile.light : profile.accent) : (i % 4 ? '#78b7c1' : '#c0d9d5'), .09 + rand() * .11, (rand() - .5) * .6);
+                patch(x, y, 42 + rand() * 118, 6 + rand() * 18, profile ? (i % 4 ? profile.light : profile.accent) : (i % 4 ? '#78b7c1' : '#c0d9d5'), .15 + rand() * .15, (rand() - .5) * .6);
             }
             // The water is painted with broad patches only: no eddy outlines
             // that read as broken lines over the planet.
             if (type !== 'storm') {
-                for (let i = 0; i < 3; i++) patch(72 + rand() * 368, 76 + rand() * 360, 18 + rand() * 24, 8 + rand() * 10, '#b9d7cd', .16, rand());
+                for (let i = 0; i < 3; i++) patch(72 + rand() * 368, 76 + rand() * 360, 18 + rand() * 24, 8 + rand() * 10, '#b9d7cd', .24, rand());
             }
         } else if (type === 'ice') {
-            // Isthar / Chrysten: solid cold crust, ash-grey ridges and broad ice
-            // shelves. This is a land surface, not a small moon or blue cloud ball.
-            for (let i = 0; i < 28; i++) {
-                const x = 20 + rand() * 472, y = 18 + rand() * 476;
-                patch(x, y, 25 + rand() * 85, 9 + rand() * 35,
-                    i % 4 ? '#c3c7c2' : '#596269', .2 + rand() * .2, (rand() - .5) * 1.05);
+            // Isthar / Chrysten: a solid cold crust, not a blue cloud ball. A few
+            // coherent ice shelves carry the surface; fine frost dust breaks them.
+            let shelves = fsLandSpots(rand, 1, R, size, 88, 112);
+            shelves = fsLandSpots(rand, 4, R, size, 42, 68, shelves);
+            shelves = fsLandSpots(rand, 3, R, size, 22, 40, shelves);
+            for (const [i, spot] of shelves.entries()) {
+                brushLand(spot.x, spot.y, spot.s, i % 4 === 0 ? '#596269' : (i % 3 ? '#d3d7d0' : '#eef0e8'), {
+                    angle: (rand() - .5) * 1.2, aspect: .48 + rand() * .25, alpha: .9 + rand() * .07,
+                    shelf: '#3c464c', light: '#f4f6ef', relief: 7,
+                });
             }
-            patch(R - 30, R - 4, 175, 104, '#aab0aa', .32, -.18);
-            patch(R + 35, R + 6, 138, 83, '#d9d9ce', .28, .12);
-            for (let i = 0; i < 13; i++) {
-                const x = 35 + rand() * 442, y = 34 + rand() * 444;
-                patch(x, y, 24 + rand() * 53, 4 + rand() * 10, i % 2 ? '#eef0e8' : '#343b3f', .2 + rand() * .13, (rand() - .5) * .45);
+            for (let i = 0; i < 22; i++) {
+                const x = 24 + rand() * 464, y = 24 + rand() * 464;
+                patch(x, y, 9 + rand() * 32, 4 + rand() * 13, i % 2 ? '#f0f3ec' : '#4a5459', .10 + rand() * .10, (rand() - .5) * 1.1);
             }
             if (String(name).toLowerCase() === 'isthar') {
                 // Isthar has a visible equatorial sea through its cold grey crust.
@@ -1813,33 +2180,50 @@ const FSView = {
                 patch(366, 278, 34, 12, '#aeb9b5', .48, .1);
             }
         } else if (type === 'rocky' || type === 'dwarf' || type === 'belted') {
-            // Dry stone uses broad, low-contrast relief; named belted worlds add
-            // their own surveyed basin/crater treatment in the signature pass.
+            // Dry stone: broad, solid shelves of highland over the darker basin,
+            // then dust and craters. The old translucent ovals read as fog on the
+            // rock; a shelf with its own edge reads as ground.
             const impactProfile = profile && profile.motif === 'impact-basin-debris';
-            const reliefCount = type === 'dwarf' ? 22 : (type === 'belted' || impactProfile) ? 11 : 17;
-            for (let i = 0; i < reliefCount; i++) {
-                const x = 20 + rand() * 472, y = 20 + rand() * 472;
-                patch(x, y, 20 + rand() * 66, 10 + rand() * 33,
-                    profile ? (i % 3 ? profile.land : profile.shadow) : (i % 3 ? '#928675' : '#41474a'), .18 + rand() * .17, rand() * Math.PI);
+            const shelfCount = type === 'dwarf' ? 9 : impactProfile ? 6 : 8;
+            let shelves = fsLandSpots(rand, 1, R, size, 74, 98);
+            shelves = fsLandSpots(rand, 3, R, size, 34, 58, shelves);
+            shelves = fsLandSpots(rand, Math.max(0, shelfCount - 4), R, size, 18, 38, shelves);
+            for (const [i, spot] of shelves.entries()) {
+                const fill = profile ? (i % 3 ? profile.land : fsShade(profile.land, .8)) : (i % 3 ? '#928675' : '#41474a');
+                brushLand(spot.x, spot.y, spot.s, fill, {
+                    angle: rand() * Math.PI, aspect: .5 + rand() * .28, alpha: .9 + rand() * .07,
+                    shelf: profile ? profile.shadow : '#1d2225', light: profile ? profile.light : '#cdc2a8',
+                    relief: 5,
+                });
+            }
+            // Stone grain: many small marks, not a few soft veils. Large pale
+            // ovals on rock were indistinguishable from cloud.
+            for (let i = 0; i < 46; i++) {
+                const x = 22 + rand() * 468, y = 22 + rand() * 468;
+                if (Math.hypot(x - R, y - R) > R - 18) continue;
+                patch(x, y, 2.5 + rand() * 13, 1.5 + rand() * 6, profile ? (i % 2 ? profile.light : profile.shadow) : '#6c675d', .06 + rand() * .07, rand() * Math.PI);
             }
             const count = type === 'dwarf' ? 13 : impactProfile ? 3 : type === 'belted' ? 0 : 6;
             for (let i = 0; i < count; i++) {
                 const x = 24 + rand() * 464, y = 24 + rand() * 464, r = 7 + rand() * (type === 'dwarf' ? 21 : 15);
-                patch(x, y, r, r * .72, '#24282b', .13, rand());
-                ctx.globalAlpha = .16; ctx.strokeStyle = '#d2c7af'; ctx.lineWidth = 2;
+                patch(x, y, r, r * .72, '#24282b', .28, rand());
+                ctx.globalAlpha = .34; ctx.strokeStyle = '#d2c7af'; ctx.lineWidth = 2;
                 ctx.beginPath(); ctx.ellipse(x - 2, y - 2, r, r * .72, 0, 0, Math.PI * 2); ctx.stroke();
             }
         } else if (type === 'acid') {
-            // Fendris: sulfurous yellow-green land/clouds, with olive and ochre
-            // swirls across the entire face. Never let this resolve as blue ocean.
-            for (let i = 0; i < 31; i++) {
-                const x = 18 + rand() * 476, y = 18 + rand() * 476;
-                patch(x, y, 32 + rand() * 98, 12 + rand() * 43,
-                    ['#b4ae48', '#777b37', '#d0bd58', '#59623d'][i % 4], .18 + rand() * .22, (rand() - .5) * 1.05);
+            // Fendris: sulfurous crust plates over a darker chemical sea, with
+            // ochre dust between them. Solid ground, never a blue ocean.
+            for (let i = 0; i < 7; i++) {
+                const x = 32 + rand() * 448, y = 28 + rand() * 456;
+                if (Math.hypot(x - R, y - R) > R - 54) continue;
+                brushLand(x, y, 58 + rand() * 82, ['#b4ae48', '#d0bd58', '#8eaa61'][i % 3], {
+                    angle: (rand() - .5) * 1.5, aspect: .52 + rand() * .25, alpha: .55 + rand() * .18,
+                    shelf: '#4c5330', light: '#ded474', dark: '#59623d', relief: 6,
+                });
             }
-            for (let i = 0; i < 15; i++) {
-                const x = rand() * size, y = rand() * size;
-                patch(x, y, 38 + rand() * 83, 5 + rand() * 14, i % 2 ? '#d7d16c' : '#8eaa61', .1 + rand() * .11, (rand() - .5) * .45);
+            for (let i = 0; i < 20; i++) {
+                const x = 24 + rand() * 464, y = 24 + rand() * 464;
+                patch(x, y, 12 + rand() * 38, 4 + rand() * 13, i % 2 ? '#d7d16c' : '#777b37', .10 + rand() * .10, (rand() - .5) * 1.0);
             }
         } else if (type === 'necronCity') {
             // Carnac: land first, nearly edge-to-edge. The clipped silhouette is
@@ -1951,23 +2335,58 @@ const FSView = {
                 patch(x, y, 2 + rand() * 2, 2 + rand() * 2, type === 'hive' ? '#ed7748' : '#73d4c6', .45, 0);
             }
         } else if (type === 'volcanic') {
-            // The already-successful dark basalt palette and narrow glowing lava cracks.
-            for (let i = 0; i < 20; i++) {
-                const x = rand() * size, y = rand() * size;
-                patch(x, y, 20 + rand() * 64, 10 + rand() * 34, profile ? (i % 2 ? profile.shadow : profile.land) : (i % 2 ? '#171b21' : '#744238'), .2 + rand() * .16, rand() * Math.PI);
+            // Basalt is land: solid dark plates with cooled, ashen rims. The fire
+            // is not a scatter of orange zigzags — it follows a few connected
+            // rivers and pools, so the world reads as a molten place.
+            for (let i = 0; i < 8; i++) {
+                const x = 40 + rand() * 432, y = 34 + rand() * 444;
+                if (Math.hypot(x - R, y - R) > R - 58) continue;
+                brushLand(x, y, 52 + rand() * 78, i % 3 === 0 ? (profile ? profile.land : '#5a3329') : (profile ? profile.shadow : '#171b21'), {
+                    angle: (rand() - .5) * 1.5, aspect: .50 + rand() * .26, alpha: .72 + rand() * .16,
+                    shelf: '#08070a', light: profile ? profile.land : '#6b3a2e', dark: '#08070a', relief: 6,
+                });
             }
-            for (let i = 0; i < 12; i++) {
-                let x = 34 + rand() * 440, y = 34 + rand() * 440;
-                ctx.globalAlpha = .62; ctx.strokeStyle = '#ee7839'; ctx.lineWidth = 2 + rand() * 3; ctx.lineCap = 'round';
-                ctx.beginPath(); ctx.moveTo(x, y);
-                for (let j = 0; j < 5; j++) { x += (rand() - .5) * 76; y += (rand() - .5) * 70; ctx.lineTo(x, y); }
-                ctx.stroke();
+            // Broad heat under the crust: warm pools and one connected flow.
+            for (let i = 0; i < 5; i++) {
+                const x = R + (rand() - .5) * 220, y = R + (rand() - .5) * 220;
+                const glow = ctx.createRadialGradient(x, y, 0, x, y, 52 + rand() * 42);
+                glow.addColorStop(0, 'rgba(255,140,64,.22)');
+                glow.addColorStop(1, 'rgba(255,140,64,0)');
+                ctx.globalAlpha = 1; ctx.fillStyle = glow;
+                ctx.beginPath(); ctx.arc(x, y, 90, 0, Math.PI * 2); ctx.fill();
+            }
+            // Naraka's own fire is painted by its signature at the eastern limb;
+            // every other volcanic world gets three winding flows of its own.
+            if (!profile || profile.motif !== 'lava-limb') {
+                ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+                for (let i = 0; i < 3; i++) {
+                    const a0 = rand() * Math.PI * 2, len = 110 + rand() * 130;
+                    const x0 = R + Math.cos(a0) * (R - 60), y0 = R + Math.sin(a0) * (R - 60);
+                    const a1 = a0 + Math.PI + (rand() - .5) * 1.2;
+                    const x1 = R + Math.cos(a1) * len * .55, y1 = R + Math.sin(a1) * len * .55;
+                    const c1x = R + Math.cos(a0 + .5) * len, c1y = R + Math.sin(a0 + .5) * len;
+                    const c2x = R + Math.cos(a1 - .4) * len * .8, c2y = R + Math.sin(a1 - .4) * len * .8;
+                    ctx.beginPath(); ctx.moveTo(x0, y0);
+                    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x1, y1);
+                    ctx.globalAlpha = .22; ctx.strokeStyle = '#ff5a20'; ctx.lineWidth = 9 + rand() * 4; ctx.stroke();
+                    ctx.globalAlpha = .72; ctx.strokeStyle = profile ? profile.accent : '#ff8a3d'; ctx.lineWidth = 2.2 + rand() * 1.4; ctx.stroke();
+                }
             }
         } else if (type === 'organic' || type === 'bioship') {
-            // Fleshy terrain is built from the same soft patches as continents.
-            for (let i = 0; i < 22; i++) {
-                const x = 20 + rand() * 472, y = 20 + rand() * 472;
-                patch(x, y, 22 + rand() * 65, 12 + rand() * 34, profile ? (i % 3 ? profile.land : profile.light) : (i % 3 ? '#6e744e' : '#a35d5a'), .2 + rand() * .18, rand() * Math.PI);
+            // Fleshy terrain: coherent growths with a cuticle rim, not floating
+            // veils. The hue changes by world, the silhouette stays solid.
+            let growths = fsLandSpots(rand, 1, R, size, 80, 106);
+            growths = fsLandSpots(rand, 3, R, size, 38, 66, growths);
+            for (const [i, spot] of growths.entries()) {
+                brushLand(spot.x, spot.y, spot.s, profile ? (i % 3 ? profile.land : fsShade(profile.land, 1.12)) : (i % 3 ? '#6e744e' : '#a35d5a'), {
+                    angle: (rand() - .5) * 1.5, aspect: .55 + rand() * .25, alpha: .88 + rand() * .08,
+                    shelf: profile ? profile.shadow : '#221a16', light: profile ? profile.light : '#c08b73',
+                    dark: profile ? profile.shadow : '#3a2b22', relief: 6,
+                });
+            }
+            for (let i = 0; i < 20; i++) {
+                const x = 26 + rand() * 460, y = 26 + rand() * 460;
+                patch(x, y, 4 + rand() * 12, 2 + rand() * 6, profile ? (i % 2 ? profile.accent : profile.shadow) : '#8a5a4d', .06 + rand() * .06, rand() * Math.PI);
             }
             if (type === 'bioship') {
                 // Low-contrast carapace and soft fin marks, fused into the painted surface.
@@ -1998,16 +2417,9 @@ const FSView = {
         // cloud layer still gives soft, moving weather without painting lines
         // over continents, cities or rifts.
         ctx.globalAlpha = 1;
-        const light = ctx.createLinearGradient(0, 0, size, size);
-        light.addColorStop(0, 'rgba(255,247,230,.22)'); light.addColorStop(.5, 'rgba(255,255,255,0)'); light.addColorStop(1, 'rgba(2,6,12,.55)');
-        ctx.fillStyle = light; ctx.fillRect(0, 0, size, size);
-        // Broad soft ovals back the full north/south stat groups. Keep the old
-        // rounded style; only their height is increased so glyphs do not hang off.
-        ctx.globalAlpha = type === 'polar' || type === 'ice' ? .34 : .38;
-        ctx.fillStyle = '#edf3e6';
-        ctx.beginPath(); ctx.ellipse(R, R * .15, R * .82, R * .27, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(R, size - R * .15, R * .84, R * .28, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 1;
+        // A body, not a sticker: a real cap only where there is ice, a warm
+        // highlight from the table light and a terminator that closes the limb.
+        fsPaintGlobe(ctx, size, type, profile, rand);
         this.drawPlanetPoles(ctx, size, world);
         ctx.globalAlpha = .55; ctx.strokeStyle = 'rgba(226,244,255,.75)'; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.arc(R, R, R - 5, 0, Math.PI * 2); ctx.stroke();
@@ -2025,21 +2437,65 @@ const FSView = {
         const type = this.worldType(name, null, tile);
         // Even a dry or built-over world keeps a few high, thin clouds: the
         // disc should feel alive rather than like a printed sticker.
-        const count = ({ terran: 14, ringed: 9, polar: 12, ocean: 18, storm: 27, gas: 25, ice: 8, organic: 6 })[type] || 6;
+        const count = ({ terran: 8, ringed: 6, polar: 7, ocean: 9, storm: 12, gas: 12, ice: 5, organic: 4, volcanic: 2, hive: 3, necron: 2, necronCity: 2 })[type] || 4;
         const tex = new BABYLON.DynamicTexture('fs-planet-clouds-' + (tile || 'world') + '-' + name + (variant ? '-high' : ''), { width: size, height: size }, view.scene, true);
         tex.hasAlpha = true;
         const ctx = /** @type {any} */ (tex.getContext());
         ctx.clearRect(0, 0, size, size);
         ctx.save();
         ctx.beginPath(); ctx.arc(R, R, R - 3, 0, Math.PI * 2); ctx.clip();
+        // Long feathered belts first: the same broad structure that makes the
+        // banded worlds read at token size, but soft enough for an atmosphere.
+        if (['terran', 'ringed', 'polar', 'ocean', 'storm', 'ice'].includes(type)) {
+            for (let b = 0; b < 3; b++) {
+                const cy = 84 + b * 160 + (rand() - .5) * 36;
+                const phase = rand() * Math.PI * 2;
+                for (let k = 0; k < 10; k++) {
+                    const x = 34 + (size - 68) * k / 9;
+                    const y = cy + Math.sin(k * .52 + phase) * (18 + b * 5);
+                    const p = (13 + rand() * 9) * (type === 'storm' ? 1.25 : 1);
+                    fsCloudPuff(ctx, x, y, p * (1.5 + rand() * .8), p * (.45 + rand() * .25),
+                        .12 + rand() * .18, '#f7fdff', .14 + rand() * .10);
+                }
+            }
+        }
+        // A deck of discrete cloud clusters. Each cluster is a handful of
+        // overlapping puffs with a bright core, so the two decks visibly turn
+        // without ever looking like paint smeared over the continents.
         for (let i = 0; i < count; i++) {
-            const y = 40 + rand() * (size - 80), h = 8 + rand() * (type === 'gas' || type === 'storm' ? 31 : 18);
-            ctx.globalAlpha = .045 + rand() * (type === 'gas' || type === 'storm' ? .12 : .075);
-            ctx.fillStyle = profile ? profile.light : '#f2fbff';
-            ctx.beginPath();
-            ctx.ellipse(rand() * size, y, 50 + rand() * (type === 'gas' ? 150 : 100), h,
-                (rand() - .5) * (type === 'gas' ? .16 : .5), 0, Math.PI * 2);
-            ctx.fill();
+            const rr = (R - 26) * Math.sqrt((i + .75) / count);
+            const angle = i * 2.399963229728653 + (rand() - .5) * .5;
+            const cx = R + Math.cos(angle) * rr, cy = R + Math.sin(angle) * rr;
+            const big = type === 'gas' || type === 'storm';
+            const flat = type === 'gas';
+            // Built-up, molten and dry worlds breathe ash, smog or thin dust —
+            // never white cotton on bare rock.
+            const ash = ['volcanic', 'hive', 'necron', 'necronCity', 'acid', 'rocky', 'dwarf', 'belted', 'craftworld'].includes(type);
+            const puff = (flat ? 40 : big ? 27 : 18) + rand() * (flat ? 36 : big ? 20 : 13);
+            const puffs = flat ? 2 : 4 + Math.floor(rand() * 2);
+            const rot = flat ? 0 : (rand() - .5) * 1.1;
+            for (let j = 0; j < puffs; j++) {
+                const dusty = type === 'rocky' || type === 'dwarf' || type === 'belted' || type === 'craftworld';
+                // Weather is white, whatever the ground colour is: beige clouds
+                // over blue water read as dirty fog. Dry rock gets pale dust.
+                const color = ash ? (dusty ? '#d8d2c4' : '#4a3a36') : '#f7fdff';
+                const alpha = ash ? (.022 + rand() * (dusty ? .03 : .04)) : (flat ? .045 + rand() * .05 : .32 + rand() * (big ? .12 : .16));
+                if (flat) {
+                    // Gas giants get long, low haze over their belts.
+                    const a2 = rand() * Math.PI * 2, d = rand() * puff * 1.6;
+                    fsCloudPuff(ctx, cx + Math.cos(a2) * d, cy + Math.sin(a2) * d * .42,
+                        puff * .92, puff * (.16 + rand() * .10), a2 * .12, color, alpha);
+                } else {
+                    // A cluster is a chain of puffs along one axis: a cloud with a
+                    // bright middle and thin ends, not a single round fog patch.
+                    const along = (j - (puffs - 1) / 2) * puff * .52;
+                    const across = (rand() - .5) * puff * .5;
+                    const x = cx + Math.cos(rot) * along - Math.sin(rot) * across;
+                    const y = cy + Math.sin(rot) * along + Math.cos(rot) * across;
+                    fsCloudPuff(ctx, x, y, puff * (.52 + rand() * .36), puff * (.28 + rand() * .22),
+                        rot + (rand() - .5) * .24, color, alpha);
+                }
+            }
         }
         ctx.restore();
         tex.update(false);
@@ -2455,7 +2911,7 @@ const FSView = {
         const clouds = new BABYLON.StandardMaterial('fs-planet-cloud-mat-' + materialKey, view.scene);
         const cloudTex = this.planetCloudTexture(view, name, tile);
         clouds.diffuseTexture = cloudTex; clouds.opacityTexture = cloudTex;
-        clouds.useAlphaFromDiffuseTexture = true; clouds.alpha = .72;
+        clouds.useAlphaFromDiffuseTexture = true; clouds.alpha = .95;
         clouds.backFaceCulling = false; clouds.disableLighting = true;
         clouds.specularColor = BABYLON.Color3.Black();
         // A second, thinner veil drifts the other way. The two layers never
@@ -2463,7 +2919,7 @@ const FSView = {
         const clouds2 = new BABYLON.StandardMaterial('fs-planet-cloud2-mat-' + materialKey, view.scene);
         const cloudTex2 = this.planetCloudTexture(view, name, tile, 1);
         clouds2.diffuseTexture = cloudTex2; clouds2.opacityTexture = cloudTex2;
-        clouds2.useAlphaFromDiffuseTexture = true; clouds2.alpha = .42;
+        clouds2.useAlphaFromDiffuseTexture = true; clouds2.alpha = .62;
         clouds2.backFaceCulling = false; clouds2.disableLighting = true;
         clouds2.specularColor = BABYLON.Color3.Black();
         const rim = new BABYLON.StandardMaterial('fs-planet-rim-' + materialKey, view.scene);

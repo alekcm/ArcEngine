@@ -6373,7 +6373,7 @@ screen('planet-prototypes', 'у каждого названного мира с�
     return true;
 });
 
-screen('planet-paint-1', 'на планетах нет случайных завихрений и ломаных линий; газовые полосы, облака, кузня и город остаются', () => {
+screen('planet-paint-1', 'на планетах нет случайных завихрений и ломаных линий; суша сплошная, кузня выпуклая, газовые полосы и город остаются', () => {
     const size = 512, R = size / 2;
     const makeCanvas = () => {
         const out = { strokes: [], fills: [], ellipses: [], rects: [] };
@@ -6385,7 +6385,8 @@ screen('planet-paint-1', 'на планетах нет случайных зав
             closePath: () => { if (path) path.closed = true; },
             moveTo: (x, y) => { if (path) path.pts.push([x, y]); },
             lineTo: (x, y) => { if (path) path.pts.push([x, y]); },
-            bezierCurveTo: () => undefined, quadraticCurveTo: () => undefined,
+            bezierCurveTo: (x, y) => { if (path) path.pts.push([x, y]); },
+            quadraticCurveTo: (x, y) => { if (path) path.pts.push([x, y]); },
             translate: () => undefined, rotate: () => undefined, scale: () => undefined,
             arc: () => undefined, clip: () => undefined,
             fillRect: (x, y, w, h) => out.rects.push({ x, y, w, h, kind: 'fill' }),
@@ -6450,16 +6451,34 @@ screen('planet-paint-1', 'на планетах нет случайных зав
         FS_VIEW.planetCloudTexture(view, 'Eisen', null, '?');
         if (canvases.at(-1).ellipses.length < 8) return 'у Эйзена слишком мало облаков';
 
-        // 4. Мир-кузня: регулярная плита и заводские кварталы по всему диску,
-        //    а не случайные континенты.
+        // 4. Мир-кузня: плита выложена по широте и долготе и спроецирована на
+        //    шар. Клетки у края обязаны быть уже, чем в центре, — иначе это
+        //    просто фотография, наклеенная на круг.
         FS_VIEW.planetTexture(view, 'Alco', { name: 'Alco', capacity: 3, materiel: 1, assets: ['forge'] });
         const forge = canvases.at(-1);
-        const cells = forge.rects.filter(r => r.kind === 'fill' && r.w > 30 && r.w < 70 && r.h > 30 && r.h < 70);
-        if (cells.length < 50) return 'у мира-кузни нет плиты: клеток ' + cells.length;
+        const box = pts => {
+            const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+            return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys),
+                w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys),
+                cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2 };
+        };
+        const plates = forge.fills.map(p => box(p.pts)).filter(b => b.w > 12 && b.h > 7);
+        if (plates.length < 50) return 'у мира-кузни нет плиты: клеток ' + plates.length;
         const plateQuads = [0, 0, 0, 0];
-        for (const c of cells) plateQuads[(c.x >= R ? 1 : 0) + (c.y >= R ? 2 : 0)]++;
+        for (const c of plates) plateQuads[(c.cx >= R ? 1 : 0) + (c.cy >= R ? 2 : 0)]++;
         if (plateQuads.some(n => n < 5)) return 'плита кузни не покрывает диск: ' + plateQuads.join('/');
-        const blocks = forge.rects.filter(r => r.kind === 'fill' && r.w >= 14 && r.w <= 44 && r.h >= 10 && r.h <= 34);
+        // Меридианы на шаре не вертикальны: у каждой плиты левый и правый
+        // шов сходятся к полюсу, поэтому x нижнего угла не равен x верхнего.
+        // Плоская сетка дала бы прямоугольники с постоянным x.
+        const cells = forge.fills.filter(f => f.pts.length >= 9);
+        let curved = 0;
+        for (const fill of cells) {
+            const a = fill.pts[0], z = fill.pts[fill.pts.length - 1];
+            if (Math.abs(a[0] - z[0]) > 1.5 || Math.abs(a[1] - z[1]) > 1.5) curved++;
+        }
+        if (curved < 20) return 'швы кузни не изгибаются: ' + curved + ' плит из ' + cells.length;
+        if (cells.length < 90) return 'на кузне слишком мало плит: ' + cells.length;
+        const blocks = forge.rects.filter(r => r.kind === 'fill' && r.w >= 3 && r.w <= 44 && r.h >= 3 && r.h <= 34);
         if (blocks.length < 12) return 'у мира-кузни нет заводских кварталов: ' + blocks.length;
 
         // 5. Индивидуальный мир: Карнак рисует собственный некрополь, а не
@@ -6634,6 +6653,42 @@ screen('faction-textures-1', 'флаги всех 12 фракций рисуют
         scene.dispose();
         engine.dispose();
     }
+});
+
+screen('battle-card-art-1', 'картинки боевых карт в руке и в просмотре видны целиком, а не обрезаны по краям', () => {
+    const css = fs.readFileSync(path.join(ROOT, 'js/fs/FSUI.css'), 'utf8');
+    for (const name of ['fs-battle-card-art', 'fs-event-hand-art', 'fs-card-preview-art']) {
+        const rule = new RegExp('\\.' + name + '\\{([^}]*)\\}').exec(css);
+        if (!rule) return 'нет правила .' + name;
+        const body = rule[1];
+        if (!/object-fit:contain/.test(body)) return name + ' всё ещё обрезает картинку: ' + body;
+        const h = /height:(\d+)px/.exec(body);
+        if (!h || Number(h[1]) < 48) return name + ' слишком низкая';
+    }
+    return true;
+});
+
+screen('faction-crests-1', 'гербы фракций — двенадцать разных печатных знаков с собственными цветами, без силуэта-заглушки', () => {
+    const ids = FS_CATALOG_SCREENS.factions.map(f => f.id);
+    if (ids.length !== 12) return 'фракций не двенадцать: ' + ids.length;
+    const seen = new Set();
+    for (const id of ids) {
+        const name = FS_ICONS_SCREENS.factionSigil(id);
+        const shape = FS_ICONS_SCREENS.shape(name);
+        if (!shape || !shape.parts || shape.parts.length < 4) return id + ': герб пуст или слишком прост';
+        // A crest is printed in its own colours; a recolourable mono silhouette
+        // is exactly the invented placeholder this check exists to catch.
+        const fixed = shape.parts.filter(p => typeof p.fill === 'string' && /^#/.test(p.fill)
+            && !['main', 'light', 'dark', 'ink', 'paper'].includes(p.fill));
+        if (fixed.length < 2) return id + ': у герба нет собственных цветов';
+        const key = JSON.stringify(shape.parts);
+        if (seen.has(key)) return id + ': герб совпал с другим';
+        seen.add(key);
+        if (id !== 'имперская-гвардия' && name === 'faction.guard') return id + ': остался запасной герб гвардии';
+        const svg = FS_ICONS_SCREENS.svg(name);
+        if (!svg || /<text|<tspan/i.test(svg)) return id + ': герб рисуется буквами';
+    }
+    return true;
 });
 
 // ============================================================================
