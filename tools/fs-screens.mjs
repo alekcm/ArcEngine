@@ -6338,6 +6338,22 @@ screen('faction-unit-models-2', 'FSModelLoaders разбирает Хелебо�
 //  Обе картины рисуются на 2D-холсте, поэтому подменяем DynamicTexture
 //  записывающей заглушкой и смотрим, куда легли пути и эллипсы.
 // ============================================================================
+screen('planet-prototypes', 'у каждого названного мира свой рецепт: Карнак — некронский город, Ан Торрен Туз — мир с поясом обломков', () => {
+    const expected = { Zandirea: 'polar', Fendris: 'acid', Carnac: 'necronCity', Isthar: 'ice', Pyrrhia: 'necron', 'An Torren Tooth': 'belted' };
+    for (const [name, type] of Object.entries(expected)) {
+        const got = FS_VIEW.worldType(name);
+        if (got !== type) return name + ' классифицирован как ' + got + ', ждали ' + type;
+    }
+    const profiles = vm.runInContext('FS_PLANET_PROFILES', ctx);
+    if (!profiles || !profiles['carnac']) return 'у Карнака нет собственного рецепта поверхности';
+    if (!profiles['an torren tooth']) return 'у Ан Торрен Туз нет собственного рецепта поверхности';
+    if (profiles['carnac'].motif !== 'necropolis-rings') return 'у Карнака потерян рисунок некрополя: ' + profiles['carnac'].motif;
+    if (profiles['an torren tooth'].motif !== 'impact-basin-debris') return 'у Ан Торрен Туз потерян пояс обломков: ' + profiles['an torren tooth'].motif;
+    if (FS_VIEW.worldDiameter('Isthar') !== FS_VIEW.PLANET_D) return 'Isthar ошибочно уменьшен до карлика';
+    if (!(FS_VIEW.worldDiameter('Uzbull') < FS_VIEW.PLANET_D)) return 'карликовый Uzbull не уменьшен';
+    return true;
+});
+
 screen('planet-paint-1', 'погода, полосы газовых миров и облака покрывают всю планету, а не собираются в центр', () => {
     const size = 512, R = size / 2;
     const makeCanvas = () => {
@@ -6350,7 +6366,8 @@ screen('planet-paint-1', 'погода, полосы газовых миров �
             closePath: () => { if (path) path.closed = true; },
             moveTo: (x, y) => { if (path) path.pts.push([x, y]); },
             lineTo: (x, y) => { if (path) path.pts.push([x, y]); },
-            bezierCurveTo: () => undefined,
+            bezierCurveTo: () => undefined, quadraticCurveTo: () => undefined,
+            translate: () => undefined, rotate: () => undefined, scale: () => undefined,
             arc: () => undefined, clip: () => undefined,
             fillRect: (x, y, w, h) => out.rects.push({ x, y, w, h, kind: 'fill' }),
             strokeRect: (x, y, w, h) => out.rects.push({ x, y, w, h, kind: 'stroke' }),
@@ -6425,6 +6442,15 @@ screen('planet-paint-1', 'погода, полосы газовых миров �
         if (plateQuads.some(n => n < 5)) return 'плита кузни не покрывает диск: ' + plateQuads.join('/');
         const blocks = forge.rects.filter(r => r.kind === 'fill' && r.w >= 14 && r.w <= 44 && r.h >= 10 && r.h <= 34);
         if (blocks.length < 12) return 'у мира-кузни нет заводских кварталов: ' + blocks.length;
+
+        // 5. Индивидуальный мир: Карнак рисует собственный некрополь, а не
+        //    общий набор континентов. Рецепт должен давать плотную застройку.
+        FS_VIEW.planetTexture(view, 'Carnac', null, '13A');
+        const carnac = canvases.at(-1);
+        if (carnac.rects.length < 100) return 'у Карнака слишком мало городских кварталов: ' + carnac.rects.length;
+        FS_VIEW.planetTexture(view, 'An Torren Tooth', null, '11A');
+        const torren = canvases.at(-1);
+        if (!torren.fills.length) return 'у Ан Торрен Туз нет поверхности';
         return true;
     } finally {
         ctx.BABYLON.DynamicTexture = saved;
