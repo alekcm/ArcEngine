@@ -376,6 +376,7 @@ const EURules = {
                     actor, qseq: 0, question: null, memory: { root: {} }, tasks, steps: [] };
                 result = { ...outcome, ...scriptRun(state) };
             }
+            if (result?.ok && !state.contentEvent && state.phase === 'play') queueAdvancedElection(state);
             if (result?.ok && state.hreElectionQueue?.length && !state.contentEvent) {
                 // Non-scripted callers (e.g. a mortality table command) still
                 // resolve the same saved procedure, never a second voting rule.
@@ -1421,6 +1422,8 @@ EURules.add('nextPhase', {
             // Entering the Action Phase hands the first Turn to the First Player.
             state.turn.phase = next;
             state.turn.step = next === 'income' ? 'open' : '';
+            if (next === 'action') imperialSolidarityPhase2(state);
+            if (next === 'peace') queueAdvancedElection(state, 'peace');
             // §4.3: Phase 3 is walked once per Round, so its marks start clean.
             if (next === 'peace') {
                 const ottRules = scenarioOf(state)?.rules?.ottomanBotRules;
@@ -1582,10 +1585,11 @@ EURules.add('warOnNpr', {
             casus: !!cmd.casus,
         }]);
         state.warSeq = (state.warSeq || 0) + 1;
+        const solidarity = imperialSolidarityWars(state, mat, cmd.realm);
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'war', data: { seat: ctx.seat, realm: cmd.realm, npr: true,
-            casus: !!cmd.casus, stability, next: turned.data.seat } } };
+            casus: !!cmd.casus, stability, next: turned.data.seat, ...(solidarity.length ? { solidarity } : {}) } } };
     },
 });
 
@@ -1865,11 +1869,20 @@ function nprInvasion(state,id,atWar) {
     const unrest=[];
     const tokens=Object.values(state.mats).filter(m=>warBetween(state,id,m.id)).flatMap(m=>phase3Rows(state,m,chosen,null).map(r=>({mat:m,row:r})));
     for(const item of tokens.sort((a,b)=>a.row.name.localeCompare(b.row.name)).slice(0,2)){item.row.token.unrest=true;unrest.push({town:item.row.name,area:chosen});}
-    const units=Math.ceil(sources.reduce((n,p)=>n+p.tax+EUNpr.extraManpower(state,p.name),0)/2);
+    let units=Math.ceil(sources.reduce((n,p)=>n+p.tax+EUNpr.extraManpower(state,p.name),0)/2);
+    // OR18: an invasion from the NPR Emperor brings Imperial Authority more Units.
+    if(optionalRule(state,'OR18')&&nprEmperorId(state)===id)units+=Math.max(0,state.nprEmpire?.imperialAuthority||0);
     setRebelCount(state,chosen,rebelCount(state,chosen)+units);
     return {ok:true,npr:id,area:chosen,units,unrest,why:'столица → Core → сухопутное соседство → случайная ничья'};
 }
 
+/** A Scenario's printed Optional Rule (Book IV: OR17–OR19 of S4-05). */
+function optionalRule(state, code) { return (scenarioOf(state)?.rules?.optionalRules || []).includes(code); }
+/** The id of an Emperor nobody plays (§18.8), or null when a seat holds the title. */
+function nprEmperorId(state) {
+    if (state.hreReligion === 'dissolved') return null;
+    return Object.values(state.mats || {}).some(m => m && m.emperor) ? null : state.nprEmpire?.id || null;
+}
 /** The Realm that is Holy Roman Emperor now, or null (§18.1, one holder). */
 function emperorMat(state) {
     if (state.hreReligion === 'dissolved') return null;
@@ -8616,6 +8629,19 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
                     for (const token of mat.vassals.filter(t => t.name === row.name)) { token.realm = row.npr || id; token.capital = row.capital; }
                     detail.kept.push(row.name);
                 }
+                if (term === 'annexation' && optionalRule(state, 'OR18') && !mat.bot && realmHreMember(state, id)) {
+                    // OR18 Phase 3D: a PR Fully Annexing an HRE Member loses 1 Influence
+                    // in HRE Areas per Tax Value gained — taken from its fullest HRE Areas.
+                    const tax = land.filter(p => detail.kept.includes(p.name)).reduce((n, p) => n + (p.tax ?? (p.size === 'large' ? 2 : 1)), 0);
+                    const lost = [];
+                    for (let i = 0; i < tax; i++) {
+                        const rows = (mat.influence || []).filter(c => c.value > 0 && !c.imperial && EUGeography.area(c.area, state)?.hre !== 'outside' && !areaLeftHre(state, EUGeography.areaName(c.area, state)))
+                            .sort((x, y) => y.value - x.value);
+                        if (!rows[0]) break;
+                        applyTokenStep(state, mat, { field: 'influence', area: rows[0].area, amount: -1 }); lost.push(EUGeography.areaName(rows[0].area, state));
+                    }
+                    detail.solidarityInfluence = { tax, lost };
+                }
                 const survives = botPlan && term === 'annexation' && EUSiege.realmProvinces(state, id).length > 0;
                 const field = term === 'annexation' ? 'annexed' : 'vassalized';
                 if (!survives) mat[field] = [...new Set([...(mat[field] || []), id])];
@@ -8909,6 +8935,8 @@ function finishBattle(state, battle, atk, def, opts = {}) {
     else if (defLeft && !atkLeft) winner = battle.defender < 0 ? null : battle.defender;
     if (opts.retreated) winner = atkLeft ? battle.attacker : null;
     battle.winner = winner;
+    // OR18: "Increase Imperial Authority by 1 if the defenders win the Battle."
+    if (battle.solidarity && defLeft && !atkLeft && nprEmperorId(state)) battle.solidarityAuthority = moveAuthority(state, 1)?.after ?? null;
     const actor = state.mats[battle.attacker];
     if (actor?.bot) { actor.botChart = null; actor.botRoll = null; actor.hasTakenTurn = true;
         if (state.turn.final && actor.eventsTaken >= eventsNeeded(state)) actor.hasPassed = true; }
@@ -10627,14 +10655,14 @@ function queueImperialElection(state, mat) {
     if (!imperialElectionReason(state, mat)) (state.hreElectionQueue ||= []).push({ emperor: mat.id });
 }
 function takeImperialElectionTasks(state) {
-    return (state.hreElectionQueue || []).splice(0).map(e => ({ who: e.emperor, scope: 'root',
-        step: { op: 'imperialElection' } }));
+    return (state.hreElectionQueue || []).splice(0).map(e => e.advanced ? { who: e.who, scope: 'root', step: { op: 'advancedElection', triggers: e.triggers } }
+        : { who: e.emperor, scope: 'root', step: { op: 'imperialElection' } });
 }
 function runQueuedImperialElections(state) {
     const tasks = takeImperialElectionTasks(state);
     if (!tasks.length) return { ok: true };
     state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'election', id: 'ELECTION:' + (state.seq + 1),
-        title: 'Имперские выборы', actor: seatOfRealm(state, tasks[0].who),
+        title: 'Имперские выборы', actor: seatOfRealm(state, tasks[0].who) ?? 0,
         tasks, qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [] };
     return scriptRun(state);
 }
@@ -10737,6 +10765,162 @@ function scriptImperialElection(state, task) {
  * @param {number} roll a printed d6 face, 1-6
  * @returns {{roll:number, before:number, after:number, said:string}|null}
  */
+/** OR17: merge two NPRs (with their Vassals) into one DNPR. The colour is the
+ * DNPR colour of the stronger DNPR among them, else the first free colour; the
+ * stronger Realm keeps its name as the DNPR's identity. */
+function mergeNprs(state, a, b) {
+    if (!a || !b || a === b || !EUNpr.isNpr(state, a) || !EUNpr.isNpr(state, b)) return null;
+    state.dnpr = state.dnpr || {}; state.dnprLand = state.dnprLand || {};
+    const colourOf = id => Object.keys(state.dnpr).find(c => state.dnpr[c] === id) || null;
+    const strength = id => EUNpr.strength(state, id);
+    const dnprs = [a, b].filter(colourOf).sort((x, y) => strength(y) - strength(x));
+    const survivor = dnprs[0] || [a, b].sort((x, y) => strength(y) - strength(x))[0];
+    const other = survivor === a ? b : a;
+    const colour = colourOf(survivor) || ['pink', 'blue', 'green', 'orange', 'yellow', 'violet'].find(c => !state.dnpr[c]) || 'pink';
+    const absorbed = EUNpr.allProvinces(state, other).map(p => p.name);
+    for (const c of Object.keys(state.dnpr)) if (state.dnpr[c] === other) delete state.dnpr[c];
+    state.dnpr[colour] = survivor;
+    for (const name of absorbed) state.dnprLand[name] = survivor;
+    for (const [name, owner] of Object.entries(state.dnprLand)) if (owner === other) state.dnprLand[name] = survivor;
+    if (!colourOf(survivor) || dnprs.length === 0) for (const p of EUNpr.allProvinces(state, survivor)) state.dnprLand[p.name] = survivor;
+    // Wars, Alliances and Truces of the absorbed Realm follow the DNPR.
+    for (const w of state.wars || []) { if (w.attacker === other) w.attacker = survivor; if (w.defender === other) w.defender = survivor; }
+    for (const m of Object.values(state.mats || {})) {
+        if ((m.alliances || []).includes(other)) m.alliances = [...new Set(m.alliances.filter(id => id !== other).concat(survivor))];
+        if ((m.marriages || []).includes(other)) m.marriages = [...new Set(m.marriages.filter(id => id !== other).concat(survivor))];
+        if ((m.casusBelli || []).includes(other)) m.casusBelli = [...new Set(m.casusBelli.filter(id => id !== other).concat(survivor))];
+    }
+    for (const t of state.truces || []) for (const k of ['a', 'b']) if (t[k] === other) t[k] = survivor;
+    return { survivor, absorbed: other, colour, provinces: absorbed };
+}
+/** OR18: a human PR Declaring War on an HRE Member NPR must also, if possible,
+ * Declare War on 2 other HRE Members whose Capital is in the target's Capital
+ * Area — those it holds a CB (CB token or Claim) against, strongest first. */
+function imperialSolidarityWars(state, mat, target) {
+    if (!optionalRule(state, 'OR18') || mat.bot || !realmHreMember(state, target)) return [];
+    const area = electionCapitalArea(state, target);
+    if (!area) return [];
+    const cb = id => (mat.casusBelli || []).includes(id) || (mat.claims || []).some(a => EUNpr.areaNames(state, id).includes(a));
+    const others = EUNpr.realms(state).map(r => r.id).filter(id => id !== target && EUNpr.isNpr(state, id) && EUNpr.provinces(state, id).length
+        && realmHreMember(state, id) && electionCapitalArea(state, id) === area && cb(id)
+        && !warBetween(state, mat.id, id) && !hasToken(mat, 'alliances', id) && !truceBetween(state, state.turn.round, mat.id, id) && mat.vassalsOf !== id)
+        .sort((x, y) => EUNpr.baseTax(state, y) - EUNpr.baseTax(state, x)).slice(0, 2);
+    for (const id of others) {
+        state.wars.push({ id: 'war-' + ((state.warSeq || 0) + 1), attacker: mat.id, defender: id, npr: true,
+            since: { age: state.turn.age, round: state.turn.round }, casus: true, solidarity: true });
+        state.warSeq = (state.warSeq || 0) + 1;
+    }
+    return others;
+}
+/** OR18, start of Phase 2: a human PR holding 3+ non-Core Provinces (Owned or
+ * Occupied) in an original HRE Area without a Guarantee (Claim) there is
+ * attacked by an NPR Emperor, or gets a CB token from a PR Emperor. */
+function imperialSolidarityPhase2(state) {
+    if (!optionalRule(state, 'OR18') || state.hreReligion === 'dissolved') return [];
+    const emperor = emperorMat(state); if (!emperor) return [];
+    const npr = nprEmperorId(state), hits = [];
+    const provinces = EUSiege.provinces(state);
+    for (const mat of Object.values(state.mats || {})) {
+        if (!mat || mat.bot || mat.emperor) continue;
+        const held = provinces.filter(p => (p.owner === mat.id && p.kind !== 'vassal' || p.occupiedBy?.realm === mat.id)
+            && EUGeography.area(p.area, state)?.hre !== 'outside' && !missionIsCore(state, p.name, mat.id, true));
+        const areas = [...new Set(held.map(p => p.area))].filter(a => held.filter(p => p.area === a).length >= 3 && !(mat.claims || []).includes(a));
+        if (!areas.length) continue;
+        if (npr) {
+            if (scriptWarAllowed(state, npr, mat.id)) { applyFactWar(state, { who: npr, target: mat.id }); state.wars[state.wars.length - 1].npr = true; hits.push({ realm: mat.id, areas, war: npr }); }
+        } else if (matOf(state, emperor.id)) { emperor.casusBelli = [...new Set([...(emperor.casusBelli || []), mat.id])]; hits.push({ realm: mat.id, areas, cb: emperor.id }); }
+    }
+    if (hits.length) EURules.log(state, { kind: 'imperialSolidarity', data: { hits } }, null);
+    return hits;
+}
+/** OR19 "Advanced Imperial Elections": with an NPR or Bot Emperor, an Election
+ * is held at once when ›Austria does not Control Wien at the start of Phase 3,
+ * Imperial Authority reaches 1 or 0, or neither Westphalia nor Rhineland keeps
+ * an NPR Capital. Each trigger fires at most once per Round. */
+function queueAdvancedElection(state, phaseStart = null) {
+    if (!optionalRule(state, 'OR19') || state.phase !== 'play' || state.hreReligion === 'dissolved') return false;
+    const emperor = emperorMat(state); if (!emperor) return false;
+    const npr = nprEmperorId(state), bot = !npr && matOf(state, emperor.id)?.bot;
+    if (!npr && !bot) return false;
+    const seen = state.or19Triggers ||= {}, round = state.turn.age + '.' + state.turn.round, triggers = [];
+    const austria = matOf(state, 'austria');
+    const wien = EUGeography.provinceName('Wien', state) || 'Wien';
+    const controls = austria ? (austria.towns || []).some(t => t.name === wien && !t.occupiedBy) : EUNpr.allProvinces(state, 'austria').some(p => p.name === wien && !Object.values(state.mats || {}).some(m => (m?.occupied || []).some(o => o.name === wien)));
+    if (phaseStart === 'peace' && !controls) triggers.push('wien');
+    if ((Number(emperor.imperialAuthority) || 0) <= 1) triggers.push('authority');
+    const seats = ['WESTPHALIA', 'RHINELAND'].map(a => EUGeography.areaName(a, state));
+    if (!EUNpr.realms(state).some(r => EUNpr.isNpr(state, r.id) && EUNpr.provinces(state, r.id).length && seats.includes(electionCapitalArea(state, r.id)))) triggers.push('capitals');
+    const fresh = triggers.filter(t => seen[t] !== round);
+    if (!fresh.length) return false;
+    for (const t of fresh) seen[t] = round;
+    const voter = Object.values(state.mats).find(m => m && !m.bot) || Object.values(state.mats)[0];
+    (state.hreElectionQueue ||= []).push({ emperor: emperor.id, advanced: true, triggers: fresh, who: voter.id });
+    return true;
+}
+/** OR19 vote control: Capital → automatic; no NPR Capital and a single PR with
+ * a Vassal → that PR; otherwise most Influence (incl. Imperial), ties abstain. */
+function advancedElectors(state) {
+    const provinces = EUSiege.provinces(state), mats = Object.values(state.mats || {}).filter(Boolean);
+    return [...new Set([...EURulesData.HRE.ELECTOR_AREAS, ...(state.extraElectorAreas || [])])].filter(a => !areaLeftHre(state, a) && !EURules.isOffLimits(state, a)).map(area => {
+        const capital = mats.find(m => electionCapitalArea(state, m) === area && (m.towns || []).some(t => t.area === area));
+        if (capital) return { area, realm: capital.id, why: 'столица PR' };
+        const rows = provinces.filter(p => p.area === area);
+        const nprCapital = rows.some(p => p.seat < 0 && electionCapitalArea(state, p.npr) === area);
+        const vassalOwners = [...new Set(rows.filter(p => p.kind === 'vassal' && p.seat >= 0).map(p => p.owner))];
+        if (!nprCapital && vassalOwners.length === 1) return { area, realm: vassalOwners[0], why: 'единственная PR с вассалом' };
+        const high = Math.max(0, ...mats.map(m => effectiveInfluence(state, m, area)));
+        const top = mats.filter(m => effectiveInfluence(state, m, area) === high);
+        if (!high || top.length !== 1) return { area, realm: null, why: high ? 'ничья по влиянию: область не голосует' : 'нет влияния' };
+        return { area, realm: top[0].id, why: 'наибольшее влияние: ' + high };
+    });
+}
+function scriptAdvancedElection(state, task) {
+    const s = task.step;
+    if (s.op !== 'advancedElection') return false;
+    const emperor = emperorMat(state);
+    if (!emperor || state.hreReligion === 'dissolved') return true;
+    const official = state.hreReligion === undefined ? 'catholic' : state.hreReligion;
+    const eligible = Object.values(state.mats || {}).filter(m => m && !m.npr && (!official || (official === 'catholic' ? CATHOLIC_FAMILY.includes(m.religion) : m.religion === official))).map(m => m.id);
+    const electors = s.electors || advancedElectors(state);
+    const log = data => EURules.log(state, { kind: 'election', data: { advanced: true, triggers: s.triggers || [], previous: emperor.id, electors, ...data } }, null);
+    if (!eligible.length) { const moved = moveAuthority(state, -EURulesData.HRE.ELECTION_NOBODY); log({ emperor: emperor.id, votes: [], ia: moved?.after, reason: 'нет подходящих PR: титул остаётся, власть уменьшается' }); return true; }
+    const voters = [...new Set(electors.map(e => e.realm).filter(Boolean))];
+    const votes = s.votes || {};
+    const next = voters.find(id => !(id in votes));
+    if (next) {
+        const mat = matOf(state, next), count = electors.filter(e => e.realm === next).length;
+        if (mat?.bot) {
+            // A Bot backs itself when eligible, else the eligible PR with most Influence in Elector Areas.
+            const pick = eligible.includes(next) ? next : eligible.map(id => ({ id, n: electors.reduce((n, e) => n + effectiveInfluence(state, matOf(state, id), e.area), 0) })).sort((x, y) => y.n - x.n)[0].id;
+            scriptQueue(state, [{ ...s, electors, votes: { ...votes, [next]: pick } }], task); return true;
+        }
+        scriptQuestion(state, { ...task, who: next, step: { ...s, label: 'Имперские выборы (OR19): ' + realmTitle(next) + ' отдаёт ' + count + ' голос(а)' } }, 'choice',
+            eligible.map(id => ({ id, label: realmTitle(id), steps: [{ ...s, electors, votes: { ...votes, [next]: id } }] }))); return true;
+    }
+    const tally = eligible.map(id => ({ id, votes: electors.filter(e => e.realm && votes[e.realm] === id).length }));
+    const top = Math.max(0, ...tally.map(t => t.votes)), leaders = tally.filter(t => t.votes === top);
+    const ballot = electors.map(e => ({ area: e.area, voter: e.realm, realm: e.realm ? votes[e.realm] : null, why: e.why }));
+    if (!top || leaders.length !== 1) { log({ emperor: emperor.id, votes: ballot, tally, reason: 'ничья: император остаётся' }); return true; }
+    const winner = matOf(state, leaders[0].id);
+    if (!winner || winner.id === emperor.id) { log({ emperor: emperor.id, votes: ballot, tally }); return true; }
+    const authority = Number(emperor.imperialAuthority) || 0, old = matOf(state, emperor.id);
+    if (old) {
+        const gray = (old.influence || []).filter(i => i.imperial); old.influence = (old.influence || []).filter(i => !i.imperial);
+        winner.influence = (winner.influence || []).concat(gray); old.emperor = false; old.imperialAuthority = 0;
+        if (old.emperorDefence) { clearImperialManpower(state, old); old.emperorDefence = false; }
+    }
+    state.nprEmpire = null; winner.emperor = true; winner.imperialAuthority = authority;
+    const moved = moveAuthority(state, authority < EURulesData.HRE.ELECTION_FLOOR ? 1 : 0);
+    log({ emperor: winner.id, votes: ballot, tally, ia: moved?.after });
+    // The new Emperor may add an Elector Area (%) while there are 5 or fewer, and must while there are 3 or fewer.
+    const electorsNow = [...new Set([...EURulesData.HRE.ELECTOR_AREAS, ...(state.extraElectorAreas || [])])].filter(a => !areaLeftHre(state, a));
+    if (electorsNow.length <= 5) {
+        const options = EUGeography.snapshot(state).areas.filter(a => a.hre !== 'outside' && !areaLeftHre(state, a.name) && !electorsNow.includes(a.name) && !EURules.isOffLimits(state, a.name)).map(a => a.name);
+        if (options.length) scriptQueue(state, [{ op: 'choice', label: 'Новый император: добавить область выборщика', optional: electorsNow.length > 3,
+            choices: [...(electorsNow.length > 3 ? [{ id: 'no', label: 'Не добавлять', steps: [] }] : []), ...options.map(a => ({ id: a, label: a, steps: [{ op: 'electorArea', area: a }] }))] }], task, winner.id);
+    }
+    return true;
+}
 function nprEmperorRoll(state, roll) {
     const emperor = emperorMat(state);
     if (!emperor) return null;
@@ -15791,7 +15975,8 @@ function scriptSelectForEffect(state, task) {
     let selector = s.selector;
     if (s.op === 'unrest') selector = { ...selector, [s.remove ? 'unrest' : 'calm']: true };
     let rows = scriptSelect(state, task, selector);
-    if (s.op === 'relation') rows = rows.filter(r => s.type === 'alliance' ? allianceGainEligible(state, mat, r.id, s)
+    if (s.op === 'relation') rows = rows.filter(r => s.type === 'alliance' ? (!mat && optionalRule(state, 'OR17') && EUNpr.isNpr(state, task.who)
+        ? EUNpr.isNpr(state, r.id) && r.id !== task.who && EUNpr.provinces(state, r.id).length > 0 : allianceGainEligible(state, mat, r.id, s))
         : marriageGainEligible(state, mat, r.id));
     if (s.op === 'influence') rows = rows.filter(r => s.amount < 0 || s.amount === 'all'
         ? influenceIn(mat || {}, r.id) > 0
@@ -15936,6 +16121,7 @@ function scriptRun(state) {
         if (scriptCtaResolution(state, task)) continue;
         if (scriptPhaseProcedure(state, task)) continue;
         if (scriptImperialElection(state, task)) continue;
+        if (scriptAdvancedElection(state, task)) continue;
         if (scriptTradeSettlement(state, task)) continue;
         if (scriptBattleEffect(state, task)) continue;
         if (scriptScenario(state, task)) continue;
@@ -16137,6 +16323,11 @@ function scriptExecuteSelection(state, task, selected) {
     if (s.op === 'select') { mem[s.key] = selected; return; }
     const rows = scriptSelectForEffect(state, task);
     const gainSelector = s.op === 'relation' ? relationGainSelector(state, task) : null;
+    if (s.op === 'relation' && !mat && s.type === 'alliance' && optionalRule(state, 'OR17') && EUNpr.isNpr(state, task.who)) {
+        // OR17 "NPR Alliances": two NPRs an Event allies merge into one DNPR.
+        for (const id of selected) if (EUNpr.isNpr(state, id)) { const merged = mergeNprs(state, task.who, id); if (merged) p.steps.push({ op: 'mergeNprs', ...merged }); }
+        mem.last = selected; return;
+    }
     if (s.op === 'relation') {
         mem.lastRealm = null;
         // §16.3: the client may select targets, not reorder the recipients'
@@ -21989,6 +22180,19 @@ function initializeBattleSides(state,b) {
         const raw=consumeNprCapacity(state,r.id,b.where,b.sea),active=Object.values(state.mats).some(m=>(m.activeAllies||[]).some(a=>(a.realm||a)===r.id));
         const count=!b.sea&&active?Math.ceil(raw/2):raw;
         if(count)b.sides[side].factions.push({id:'npr:'+r.id,realm:r.id,seat:-1,kind:'npr',count});
+    }
+    // S4-05 Optional Rule 18 "Imperial Solidarity": an NPR Emperor backs HRE
+    // Member NPRs against an outside PR with 2 × Imperial Authority Units, and
+    // defends itself against an HRE Member PR with Imperial Authority more.
+    if(optionalRule(state,'OR18')&&!b.sea&&!b.rebel){
+        const emp=nprEmperorId(state),ia=Math.max(0,state.nprEmpire?.imperialAuthority||0);
+        if(emp&&ia>0){
+            const atkInHre=capitalInHre(state,atk)===true;
+            const memberNpr=b.sides[1].factions.some(f=>f.seat<0&&f.realm!==emp&&realmHreMember(state,f.realm));
+            if(memberNpr&&!atkInHre){b.sides[1].factions.push({id:'imperial-solidarity',realm:emp,seat:-1,kind:'npr',count:2*ia});b.solidarity=true;}
+            const self=b.sides[1].factions.find(f=>f.seat<0&&f.realm===emp);
+            if(self&&atkInHre)self.count+=ia;
+        }
     }
     // A legacy saved NPR Battle has already committed its printed force.
     if(!b.sides[1].factions.length&&b.defender<0&&b.nprUnits)b.sides[1].factions.push({id:'npr:'+b.npr,realm:b.npr,seat:-1,kind:b.rebel?'rebel':'npr',count:b.nprUnits-(b.nprHits||0)});

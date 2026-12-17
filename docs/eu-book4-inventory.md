@@ -87,7 +87,7 @@ Age I, хотя транскрипция печатает также необя�
 | S4-02 | Сверить Speed Scenario, пас, Curia и белые PS; 3-player и вариант с Bot требуют отдельной инвентаризации и поддержки/проверки. |
 | S4-03 | Доска Asian Continent: Yarkand/Tibet, границы, Tax/faith, миграция save; общая Event-only HRE adjacency, а не только 23A-4; одно-/трёхэпохальный, 3-player/solo и 5-player варианты. |
 | S4-04 | HRE/Italy off-map, ёмкости и соседство Main Flag, Roma Cardinal; Even Faster и 3-player варианты. |
-| S4-05 | HRE/Italy и off-map; OR17–OR19 и Imperial Solidarity заданы в конфигурации, но наличие имён в конфигурации само по себе не исполняет правила — нужен аудит и реализация недостающих процедур. Опциональные колоды эпох II–III, 5-player, Imperial Favors и 7-player варианты. |
+| S4-05 | HRE/Italy и off-map; OR17–OR19 и Imperial Solidarity исполняются движком (`optionalRule`, `mergeNprs`, `imperialSolidarityWars/Phase2`, `queueAdvancedElection`; тесты `tests/eu-s4-05-optional-rules.test.mjs`), приближения — в limitations. Опциональные колоды эпох II–III, 5-player, Imperial Favors и 7-player варианты. |
 | S4-06 | Сверить замену дохода на Prestige, очки портов/слотов, исключение стартовых владений и торговую колоду; 4-player вариант. |
 | S4-07 | Сверить команды, перенос ограничений Interregnum, Event Battlegrounds и победу с правилами Team и вариантом S1-05 из книги IV. |
 | S4-08 | Сверить все особые процедуры OttomanBot: Siege Assault, DNPR expansion, Prestige, уничтожение и победа, колоды; Flavor Pack вариант и миссионное исключение. |

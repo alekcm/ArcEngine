@@ -99,6 +99,41 @@ be subjugated or have their capital occupied`, also fails on the base commit
 - Three legacy-path tests (`eu-effects`, `eu-events`, `eu-tokens`) were moved
   from 369B/118-1/122-1 (now scripted) to unscripted 433-1/219-1/202-3; the
   legacy behaviour they assert is unchanged.
-- Priority 3–4 items of the handoff (S4-05 OR17–OR19 / Imperial Solidarity,
-  7-player setups, new Bot schemes and RAID, direct Trade Node/Area adjacency,
-  off-map PR recruitment and land adjacency) were not implemented in this pass.
+- S4-05 Optional Rules 17–19 are now executed by the engine
+  (`optionalRule(state, code)` reads `scenario.rules.optionalRules`; tests in
+  `tests/eu-s4-05-optional-rules.test.mjs`), with these approximations:
+  - OR17 "NPR Alliances": an Event Alliance between two NPRs (an NPR `who`
+    with a `relation`/`alliance` gain and an NPR target) calls `mergeNprs()`:
+    the weaker Realm's Provinces are mapped onto the stronger via `dnprLand`,
+    the DNPR colour is the stronger existing DNPR's, else the first free one.
+    Alliances/Wars/Truces/CBs naming the absorbed Realm are renamed. Event
+    text that allies two NPRs by name through other ops (e.g. `relationCommit`
+    from a PR) does not merge.
+  - OR18 "Imperial Solidarity": (a) an NPR Emperor adds a `imperial-solidarity`
+    faction of 2 × IA Units to a Land Battle where an HRE Member NPR defends
+    against a PR whose Capital is outside the HRE, and IA extra Units when it
+    defends itself against an HRE-Capital PR; a won solidarity Battle gives
+    IA +1 (`battle.solidarityAuthority`); NPR invasions (`nprInvasion`) add IA
+    Units. (b) `warOnNpr` on an HRE Member NPR also declares on up to 2 other
+    Member NPRs of the same Capital Area against which the PR holds a CB token
+    or a Claim in that Area (treated as the "Guarantee"), logged as
+    `solidarity`. (c) At the start of Phase 2 (`imperialSolidarityPhase2`) a PR
+    holding 3+ non-Core Provinces in an HRE Area without a Claim there is at
+    War with the NPR Emperor (or gets a CB from a PR Emperor). (d) Fully
+    Annexing an HRE Member costs the Victor 1 Influence in HRE Areas per Tax
+    gained (`detail.solidarityInfluence`). Influence to lose is taken from the
+    highest HRE Areas, not chosen by the player. The DD "Guarantee" marker is
+    modelled as a Claim on the Area.
+  - OR19 "Advanced Imperial Elections": `queueAdvancedElection()` fires once
+    per trigger per Round for an NPR/Bot Emperor: Wien not Controlled by
+    ›Austria at the start of Phase 3, IA ≤ 1, or no NPR Capital left in
+    Westphalia/Rhineland. Electors (`advancedElectors`) are controlled by a PR
+    Capital, else by the only PR with a Vassal in an Area without NPR Capital,
+    else by most Influence (ties abstain). Humans vote through a `choice`
+    question, Bots back themselves or the most influential eligible PR; a tie
+    keeps the Emperor; the winner takes the title and IA (+1 if below the
+    Election floor) and may add an Elector Area (`electorArea`) while ≤ 5
+    exist (must while ≤ 3). The NPR Emperor die (§18.8) is unchanged.
+- Remaining Priority 3–4 items (7-player setups, new Bot schemes and RAID,
+  direct Trade Node/Area adjacency, off-map PR recruitment and land
+  adjacency) were not implemented in this pass.
