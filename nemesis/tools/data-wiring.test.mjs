@@ -28,9 +28,21 @@ test('WIRE-01: every Character / Common / Computer card reaches OPS[\'card.<effe
     }
     for (const [id, c] of Object.entries(COMPUTER_CARDS)) if (c && c.effect) effects.add(c.effect);
     // Reaction cards (Stop It!, Duck and Cover, Sentinel, …) have no standalone op: they are found in
-    // hand by name inside the reaction wiring, so a literal reference is the correct evidence.
-    const missing = [...effects].filter(e => !OPS['card.' + e] && !literal(e));
+    // hand by name inside the reaction wiring, so a literal reference is the correct evidence — but
+    // such a card must be flagged `reaction`, otherwise the menu would offer it as a normal action
+    // and the engine would answer «эффект не реализован».
+    const reactions = new Map();
+    for (const ch of Object.values(CHARACTERS)) {
+        for (const [id, c] of Object.entries(ch.cards || {})) reactions.set(c.effect || id, !!c.reaction || !!c.reactionToo);
+    }
+    const missing = [], unflagged = [];
+    for (const e of effects) {
+        if (OPS['card.' + e]) continue;
+        if (!literal(e)) missing.push(e);
+        else if (!reactions.get(e)) unflagged.push(e);
+    }
     assert.deepEqual(missing, [], 'cards without a handler: ' + missing.join(', '));
+    assert.deepEqual(unflagged, [], 'reaction-only cards that are not flagged as reactions: ' + unflagged.join(', '));
 });
 
 test('WIRE-02: every Item has an interpreter case for its printed use', () => {
