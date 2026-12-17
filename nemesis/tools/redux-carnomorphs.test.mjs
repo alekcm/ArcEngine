@@ -72,6 +72,7 @@ test('RXSET-ARMOR-02 Tactical Armor reduces one point total across a multi-part 
 
 test('RXSET-ARMOR-01 Tactical Armor reduces Health loss from a Redux Carnomorph Attack', () => {
     const s = game(), p = s.players[0]; p.health = 10;
+    p.hand = [];   // the dealt hand is random; a Reaction card would ask before the Attack resolves
     p.armor = { uid: 'tactical-armor', item: 'tacticalArmor' };
     const it = { uid: 'armor-test-shambler', type: 'shambler', room: p.room, hits: 0 };
     s.intruders = { [it.uid]: it }; s.attackDeck = ['rxAtk-bash-0']; s.attackDiscard = [];

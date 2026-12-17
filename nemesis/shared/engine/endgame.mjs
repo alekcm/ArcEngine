@@ -210,9 +210,13 @@ export function checkObjective(state, p, def, destination) {
     const engines = state.secret.engines.filter(e => e.working).length;
     const last = state.finishOrder.length ? state.finishOrder[state.finishOrder.length - 1] : null;
     const finishedLast = last === p.id;
-    // Objectives print the imperative ("Проанализируйте…"): the analysis must be made by the
-    // character who holds the card. `p.analyzed` is written by the Lab action only.
-    const analyzed = type => !!p.analyzed?.[type];
+    // Cards that need an analysed Object say "… must be Analyzed" without naming a character, and
+    // the rulebook settles it (rules p. 12, "Изучение слабостей Чужих"): «Не имеет значения, кто
+    // Изучит Слабость, для выполнения этой Цели достаточно, чтобы Слабость была Изучена.» So the
+    // analysis is table-wide: any character's Lab action counts. `p.analyzed` is written by the Lab
+    // action only; `analyzedEgg` is the older per-character flag kept for saved games.
+    const analyzed = type => state.players.some(o => !!o.analyzed?.[type])
+        || (type === 'egg' && state.players.some(o => !!o.analyzedEgg));
     switch (def.check) {
         case 'bff': return (escaped && othersOnBoardAlive.length >= 1) || (hibernating && othersAlive.some(o => o.status === 'hibernating'));
         case 'disclosure': return p.knowledgeActive && hasHeavy('carcass');
@@ -230,9 +234,12 @@ export function checkObjective(state, p, def, destination) {
         case 'pristine': return arrived === 'earth' && (fires <= 1 || engines === 3);
         case 'pursuit': return p.knowledgeActive && p.knowledge >= 8;   // "have the maximum Knowledge" = 8
         case 'quarantine': return arrived === 'mars' || (arrived === 'earth' && nestDestroyed);
-        case 'trophyHunter': return bossDead || hasHeavy('charCorpse');
+        // "a Red Character Corpse": the token of a dead Character (who != null). The blue crew
+        // Corpse token (charCorpse without `who`, lying in the Hibernatorium in the original game)
+        // is a different object and does not satisfy this Objective.
+        case 'trophyHunter': return bossDead || p.heavy.some(h => h.type === 'charCorpse' && h.who != null);
         case 'veniVidiVici': return signal && nestDestroyed;
-        case 'abOvo': return analyzed('egg') || !!p.analyzedEgg;
+        case 'abOvo': return analyzed('egg');
         case 'alienCoverUp': return signal && !othersAlive.some(o => o.knowledge >= 7);
         case 'bugHunt': return (state.carcassCount || 0) >= 4;
         case 'seat': {

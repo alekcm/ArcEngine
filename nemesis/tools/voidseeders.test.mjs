@@ -203,6 +203,7 @@ test('a companion can interrupt a panic effect, without increasing madness', () 
 
 test('panic card selections are private, survive JSON, and discard only the selected weapon ammunition', () => {
     let s = fresh(), p = s.players[0]; p.madness = 3;
+    s.players[1].hand = [];   // keep the random starting hand from offering an Interruption reaction
     p.items.push({ uid: 'second-gun', item: 'handgun', ammo: 2 });
     panic(s, 'voidPanic5');
     assert.equal(s.prompt.kind, 'choice'); assert.equal(s.prompt.secret, true);

@@ -6,6 +6,8 @@
 
 > **Статус документа (сверка продолжается, 2026-12-16).** Этот реестр накопительный: прежние `S`/`T` — утверждения о расхождениях в момент их обнаружения, а не доказательство текущего состояния. Для каждого устаревшего вывода требуется повторная проверка текущих данных, обработчика и соответствующего теста. Старые ссылки на ветки, базу и сводку 94/94 удалены: они не описывают текущую рабочую ветку. `R` означает частично проверенную реализацию; `U` — открытый вопрос источника/физического состава; см. определения ниже.
 >
+> **Сверка 2026-12-17 (раунд 3 — цели).** Оба листа целей (`ObjectiveDeck_Personal.png`, `ObjectiveDeck_Corporate.png`, по 14 карт в сетке 7×2) прочитаны покадрово и сопоставлены с `OBJECTIVES` в `cards.mjs`. Исправлено: (1) все 28 карт получили печатный значок минимального числа игроков (`minPlayers`), раньше он стоял лишь у 13 — колода целей теперь фильтруется по правилу 2.4 шаг 22; (2) условия «…must be Analyzed» (Ab Ovo, Necroscopy, Emergency Post-mortem) снова табличные — правила, стр. 12: «Не имеет значения, кто Изучит Слабость, для выполнения этой Цели достаточно, чтобы Слабость была Изучена»; (3) Trophy Hunter принимает только **красный** труп персонажа (`charCorpse` с `who != null`), синий жетон экипажа больше не засчитывается; (4) текст Pursuit of Science исправлен («максимальное значение знания (8)», правило 17.1: «Knowledge cannot exceed 8»), из Bug Hunt убрана выдуманная приписка «убейте не менее 4 взрослых/дронов». Новые сценарии — `OBJ-06…OBJ-19` в `nemesis/tools/audit.test.mjs`.
+>
 > **Сверено на текущем коде этой ветки:** глобальные условия Ab Ovo, Emergency Post-mortem и Necroscopy учитывают анализ другим персонажем; Highest Bidder учитывает надетую Support Armor (`OBJ-02/04/05` в `nemesis/tools/audit.test.mjs`). Проверены/покрыты текущими тестами Smart Rifle (новый `ITEM-14`), Sonic Gun (`ITEM-12`), Tactical Hatchet (`ITEM-13`), Bounty Hunter Gun, Old Six Shooter и Cartridge. Эти статусы не означают завершение остальных сотен строк: ниже сохраняются только еще не подтверждённые отметки и точные границы проверки.
 
 ## Как читать таблицы
@@ -380,6 +382,8 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 
 Общая ошибка финальной инфекции (`END-03`) может изменить состав survivors и результат **любой** цели. Таблица сравнивает непосредственные условия, а не сертифицирует весь endgame.
 
+**Значки минимального числа игроков (сверено с печатью 2026-12-17).** Personal: BFF 4+, Disclosure 2+, Disposing 2+, Post-mortem 2+, Heroic Escape 4+, Highest Bidder 3+, Hoarder 2+, Insurance Fraud 2+, Oldest Friend 2+, Pristine 5+, Pursuit 2+, Quarantine 3+, Trophy Hunter 5+, Veni Vidi Vici 2+. Corporate: Ab Ovo 2+, Alien Cover-up 5+, Bug Hunt 4+, Contract 5+, Extreme Field Biology 2+, Fortune 3+, Greener 2+, Harsh 3+, Hostile 4+, Necroscopy 2+, Priceless 2+, Priority One 2+, Perfect Specimen 2+, Right Moment 2+. Все 28 значений перенесены в `OBJECTIVES[*].minPlayers`; `setup.finish` фильтрует колоды по правилу 2.4 шаг 22, а для партии с одним игроком берёт колоду целиком (соло/кооп играется отдельной колодой целей, которую движок не моделирует). Проверка — `OBJ-07`.
+
 ### Personal
 
 | Оригинал / ID | Сверка |
@@ -387,32 +391,32 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 | Best Friends Forever / `bff` | **OK в `OBJ-03`**: персонаж в Hibernation не погибает от не-Earth destination и сохраняет цель при дружественном hibernation. **C** остаётся: «on board» в Pod-ветке требует согласовать перевод/область. |
 | Disclosure / `disclosure` | **R**: active Knowledge + Carcass в руках представлены |
 | Disposing the Evidence / `disposing` | **R**: Signal + destroyed Ship представлены |
-| Emergency Post-mortem / `postMortem` | **OK после исправления**: активное знание владельца цели + **его собственный** анализ синего трупа (карта в повелительном наклонении). Покрыто `OBJ-04` в `audit.test.mjs`; синий `charCorpse` нормализуется к типу `corpse` |
+| Emergency Post-mortem / `postMortem` | **OK после исправления 2026-12-17**: на карте «Activate your Knowledge token. The Blue Character Corpse Heavy Object **must be Analyzed**» — жетон знания активирует сам владелец, а анализ засчитывается любой (правила, стр. 12). Predicate: `p.knowledgeActive` + анализ типа `corpse` любым персонажем; красный `charCorpse` (`who != null`) не подходит. `OBJ-04` проверяет чужой анализ, синий и красный труп, а также личный жетон знания. |
 | Heroic Escape / `heroicEscape` | **R/C**: last finisher / Pod + other survivor; история finishOrder есть, «on board» неоднозначно, не сертифицировано |
 | The Highest Bidder / `highestBidder` | **OK после исправления**: Pod-ветка учитывает Support Armor в `p.armor` наряду с `p.items`; `OBJ-05` проверяет отсутствие/наличие брони, лишний carried Item и отдельный Venus exception. |
 | Hoarder / `hoarder` | **R**: 5 non-start Items, по одному G/R/Y, Escape Pod; armor включена, все дополнительные места/неактивные Quest Items не проверены |
 | Insurance Fraud / `insuranceFraud` | **R**: Pod + Deep Space **OR** Signal + destroyed Ship представлены |
 | The Oldest Friend / `oldestFriend` | **R**: Signal + Earth **OR** sole survivor представлены |
 | Pristine Condition / `pristine` | **R**: Earth + ≤1 Fire **OR** Earth +3 working Engines представлены |
-| Pursuit of Science / `pursuit` | **OK в `OBJ-01`**: Knowledge 7 не выигрывает только потому, что выше другого Character; requirement — максимальное доступное Knowledge (8). Граничный сценарий с Knowledge 8 проверяется отдельно. |
+| Pursuit of Science / `pursuit` | **OK**: карта требует «your Character must have max Knowledge», правило 17.1 — «Knowledge cannot exceed 8», поэтому порог 8, а не «больше всех». `OBJ-01` (7 при конкуренте) плюс отдельная граница 8; текст карты в данных исправлен 2026-12-17. |
 | Quarantine / `quarantine` | **R**: Mars exception / Earth + destroyed Nest представлены; отдельно все final destination случаи не сертифицированы |
-| Trophy Hunter / `trophyHunter` | **R**: Queen killed **OR** Red Character Corpse в руках; факт Queen kill может быть испорчен Conviction (`FEAT-03`) |
+| Trophy Hunter / `trophyHunter` | **OK после исправления 2026-12-17**: «The Queen must be killed. OR Finish the game with a **Red** Character Corpse Heavy Object (in a Hand Slot)». Прежний код принимал любой `charCorpse`, в том числе синий жетон экипажа из Гибернатории в оригинальном режиме, — теперь требуется `who != null`. `OBJ-06`. Факт Queen kill может быть испорчен Conviction (`FEAT-03`). |
 | Veni, Vidi, Vici / `veniVidiVici` | **OK в `END-02` dependency**: `destroyShip` sets `nestDestroyed`; the objective predicate still requires Signal. A direct objective-level test is not present. |
 
 ### Corporate
 
 | Оригинал / ID | Сверка |
 |---|---|
-| Ab Ovo / `abOvo` | **OK после исправления**: проверяется **личный** анализ Egg владельцем цели (`p.analyzed.egg` / `p.analyzedEgg`); чужой анализ не засчитывается. `OBJ-02/02b` содержат отрицательные и положительный сценарии, в том числе когда адаптаций уже нет. |
+| Ab Ovo / `abOvo` | **OK после исправления 2026-12-17**: карта «An Egg Heavy Object **must be Analyzed**» — анализ засчитывается независимо от того, кто его сделал (правила, стр. 12). `OBJ-02` проверяет анализ яйца другим персонажем, `OBJ-02b` — анализ без оставшихся адаптаций (флаг `analyzedEgg`). |
 | Alien Cover-up / `alienCoverUp` | **R**: Signal и ни один другой survivor с ≥7 Knowledge; predicate отражает именно 7+, не active token |
-| Bug Hunt / `bugHunt` | **U**: оригинал требует **все доступные** Carcasses на Ship/в руках/сброшены; код предположил 4 и использует `carcassCount`. Соответствие физическому запасу 4 и всем способам получения/удаления Carcass отдельно не доказано |
+| Bug Hunt / `bugHunt` | **R/U**: карта — «Finish the game with all available Intruder Carcasses placed on the Ship, carried by a Character, or discarded»; код считает `carcassCount >= 4` и не различает сброшенные туши и туши, погибшие вместе с кораблём. `OBJ-15` фиксирует порог 4; выдуманная приписка «убейте не менее 4 взрослых/дронов» из текста удалена 2026-12-17 |
 | Corporate Contract / `contract` | **R**: Player 5 не выживает либо sole survivor; если владелец Player 5 — только второй вариант. Все player-count/перенумерации не сертифицированы |
 | Extreme Field Biology / `extremeBiology` | **R**: ≥2 discarded Adaptations; reward/очередь/выбор Adaptation требуют исправления A01 |
 | Fortune Favors the Bold / `fortune` | **R**: Venus со своим safety exception **OR** Signal + destroyed Ship представлены |
 | Greener Pastures / `greener` | **R**: аналог Corporate Contract для Player 2 |
 | Harsh Termination / `harsh` | **R**: аналог для Player 3 |
 | Hostile Takeover / `hostile` | **R**: аналог для Player 4 |
-| Necroscopy / `necroscopy` | **OK после исправления**: Signal + **личный** анализ Carcass владельцем цели; `OBJ-04` проверяет, что чужой анализ не засчитывается. |
+| Necroscopy / `necroscopy` | **OK после исправления 2026-12-17**: «Send the Signal AND a Carcass Heavy Object **must be Analyzed**» — сигнал отправляет владелец, анализ туши засчитывается любой. `OBJ-04`. |
 | Priceless Knowledge / `priceless` | **R**: active Knowledge + Ship not destroyed представлены |
 | Priority One / `priorityOne` | **R**: Earth + Queen not killed + Nest not destroyed **OR** sole survivor predicate is represented. Conviction's Queen path now runs Queen Health (`FEAT-03`); final endgame combinations are not fully tested. |
 | The Perfect Specimen / `perfectSpecimen` | **R**: Egg в руках + (Pod **OR** active Knowledge) представлены |

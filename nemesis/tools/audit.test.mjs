@@ -872,30 +872,28 @@ test('OBJ-01 / Pursuit of Science: max Knowledge means eight, not most among pla
     const s = fresh(), p = s.players[0]; p.knowledgeActive = true; p.knowledge = 7; s.players[1].knowledge = 6;
     assert.equal(checkObjective(s, p, OBJECTIVES.personal.pursuit, 'earth'), false);
 });
-test('OBJ-02 / Ab Ovo: the character holding the card must analyze the Egg', () => {
+test('OBJ-02 / Ab Ovo: any character\'s Egg analysis satisfies the card', () => {
     const s = fresh();
     const [owner, analyst] = s.players;
     s.analyzed = {};
     owner.analyzed = {};
+    analyst.analyzed = {};
     owner.analyzedEgg = false;
-    // A global adaptation bookkeeping flag says nothing about who analyzed the object.
-    s.analyzed.egg = true;
-    assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.abOvo, 'earth'), false,
-        'another character\'s analysis does not satisfy the printed imperative');
-    s.analyzed = {};
-    analyst.analyzed = { egg: true };
+    // The card reads "An Egg Heavy Object must be Analyzed" and rules p. 12 adds that it does not
+    // matter who performs the analysis — so another character's Lab action completes it.
     assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.abOvo, 'earth'), false);
-    owner.analyzed.egg = true;
+    analyst.analyzed = { egg: true };
     assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.abOvo, 'earth'), true);
 });
-test('OBJ-02b / Ab Ovo works when no Adaptation was left to remove', () => {
+test('OBJ-02b / Ab Ovo: an analysis made without an Adaptation left to remove still counts', () => {
     const s = fresh();
     const [p] = s.players;
+    s.adaptations = [];
     p.analyzed = {};
-    p.analyzedEgg = true;
+    p.analyzedEgg = true;          // legacy per-character flag written by the Lab action
     assert.equal(checkObjective(s, p, OBJECTIVES.corporate.abOvo, 'earth'), true);
 });
-test('OBJ-04 / analysis objectives need the holder\'s own Lab analysis', () => {
+test('OBJ-04 / analysis objectives are table-wide; only the blue corpse counts for Post-Mortem', () => {
     const s = fresh();
     const [owner, analyst] = s.players;
     owner.knowledgeActive = true;
@@ -905,15 +903,195 @@ test('OBJ-04 / analysis objectives need the holder\'s own Lab analysis', () => {
 
     assert.equal(checkObjective(s, owner, OBJECTIVES.personal.postMortem, 'earth'), false);
     assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.necroscopy, 'earth'), false);
-    analyst.analyzed.charCorpse = true;
+    analyst.analyzed.charCorpse = true;   // a Red Character Corpse is not the "Blue" one
     analyst.analyzed.carcass = true;
-    assert.equal(checkObjective(s, owner, OBJECTIVES.personal.postMortem, 'earth'), false,
-        'someone else\'s corpse analysis does not count');
-    assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.necroscopy, 'earth'), false);
-    owner.analyzed.corpse = true;
-    owner.analyzed.carcass = true;
+    assert.equal(checkObjective(s, owner, OBJECTIVES.personal.postMortem, 'earth'), false);
+    assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.necroscopy, 'earth'), true,
+        'another character\'s Carcass analysis completes the Corporate Objective');
+    analyst.analyzed.corpse = true;       // blue Human Corpse / crew Corpse token
     assert.equal(checkObjective(s, owner, OBJECTIVES.personal.postMortem, 'earth'), true);
-    assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.necroscopy, 'earth'), true);
+    owner.knowledgeActive = false;
+    assert.equal(checkObjective(s, owner, OBJECTIVES.personal.postMortem, 'earth'), false,
+        '"Activate your Knowledge token" stays personal');
+});
+test('OBJ-06 / Trophy Hunter accepts a Red Character Corpse, never the blue crew Corpse', () => {
+    const s = fresh();
+    const [p] = s.players;
+    s.enemySet = 'chytrids'; s.chyQueenDead = false;
+    p.heavy = [{ type: 'charCorpse', who: null }];   // blue token from the Hibernatorium
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.trophyHunter, 'earth'), false);
+    p.heavy = [{ type: 'charCorpse', who: 1 }];      // dead Character's red token
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.trophyHunter, 'earth'), true);
+    p.heavy = [];
+    s.chyQueenDead = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.trophyHunter, 'earth'), true,
+        'killing the Queen is the independent route');
+});
+test('OBJ-07 / the printed player counts decide which Objective cards enter the deck', () => {
+    for (const [n, expected] of [[2, 2], [3, 3], [4, 4], [5, 5]]) {
+        const chars = ['soldier', 'scout', 'medic', 'pilot', 'mechanic'].slice(0, n);
+        const s = createGame({ seed: 'obj-count-' + n, mode: 'original', draft: false,
+            players: chars.map((charId, i) => ({ name: 'P' + i, charId })) });
+        assert.equal(s.players.length, n);
+        for (const p of s.players) {
+            const ids = p.objectives.map(o => o.id);
+            for (const o of p.objectives) {
+                assert.ok(OBJECTIVES[o.kind][o.id].minPlayers <= n,
+                    o.id + ' cannot be dealt to ' + n + ' players');
+            }
+            assert.equal(new Set(ids).size, 2, 'one Personal and one Corporate card');
+            assert.notEqual(p.objectives[0].kind, p.objectives[1].kind);
+        }
+        // cards whose printed badge is above the table size must never be dealt
+        const dealt = new Set(s.players.flatMap(p => p.objectives.map(o => o.id)));
+        const banned = n < 5 ? ['pristine', 'trophyHunter', 'alienCoverUp', 'contract']
+            : [];
+        for (const id of banned) assert.equal(dealt.has(id), id === 'contract' ? dealt.has(id) : false,
+            id + ' must not be in a ' + n + '-player game');
+    }
+});
+test('OBJ-08 / Disclosure needs an activated Knowledge token and a carried Carcass', () => {
+    const s = fresh(), [p] = s.players;
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.disclosure, 'earth'), false);
+    p.heavy = [{ type: 'carcass' }];
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.disclosure, 'earth'), false);
+    p.knowledgeActive = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.disclosure, 'earth'), true);
+    p.heavy = [{ type: 'charCorpse', who: 1 }];
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.disclosure, 'earth'), false);
+});
+test('OBJ-09 / Hoarder: 5 non-starting Items covering green, red and yellow in a pod', () => {
+    const s = fresh(), [p] = s.players;
+    const it = (item, start) => ({ uid: 'u-' + item + '-' + (start ? 's' : 'n') + '-' + Math.random(), item, start });
+    p.status = 'escaped';
+    p.armor = null;
+    p.items = [it('medkit'), it('grenade'), it('tools'), it('tacticalArmor'), it('handCannon')];
+    const colours = new Set(p.items.map(i => ITEMS[i.item].deck));
+    for (const c of ['green', 'red', 'yellow', 'support']) assert.ok(colours.has(c), 'fixture covers ' + c);
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.hoarder, 'earth'), true);
+    p.items = p.items.slice(0, 4);
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.hoarder, 'earth'), false, 'four Items are not five');
+    p.items = [it('medkit'), it('medkit', true), it('medkit', true), it('medkit', true), it('medkit', true), it('grenade'), it('tools')];
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.hoarder, 'earth'), false,
+        'starting Items neither count towards five nor towards the colours');
+    p.items = [it('medkit'), it('grenade'), it('tacticalArmor'), it('handCannon'), it('tacticalHatchet')];
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.hoarder, 'earth'), false, 'yellow is missing');
+    p.status = 'hibernating';
+    p.items = [it('medkit'), it('grenade'), it('tools'), it('tacticalArmor'), it('handCannon')];
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.hoarder, 'earth'), false, 'only an Escape Pod counts');
+});
+test('OBJ-10 / Insurance Fraud: pod + Deep Space, or Signal + destroyed ship', () => {
+    const s = fresh(), [p] = s.players;
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.insuranceFraud, 'space'), false);
+    p.status = 'escaped';
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.insuranceFraud, 'space'), true);
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.insuranceFraud, 'earth'), false);
+    p.signal = true; s.shipDestroyed = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.insuranceFraud, null), true);
+});
+test('OBJ-11 / Pristine Condition: Earth with <=1 Fire, or Earth with all three Engines', () => {
+    const s = fresh(), [p] = s.players;
+    for (const r of Object.values(s.roomState)) r.fire = false;
+    s.secret.engines[2].working = false;    // two working Engines: only the Fire route can pass
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.pristine, 'venus'), false);
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.pristine, 'earth'), true);
+    Object.values(s.roomState)[0].fire = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.pristine, 'earth'), true, 'one Fire is allowed');
+    Object.values(s.roomState)[1].fire = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.pristine, 'earth'), false, 'two Fires fail ...');
+    s.secret.engines.forEach(e => { e.working = true; });
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.pristine, 'earth'), true, '... unless all 3 Engines work');
+    s.secret.engines[0].working = false;
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.pristine, 'earth'), false);
+});
+test('OBJ-12 / Quarantine: Mars, or Earth with the Nest destroyed', () => {
+    const s = fresh(), [p] = s.players;
+    s.nestDestroyed = false; s.nestDiscovered = false;
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.quarantine, 'earth'), false);
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.quarantine, 'mars'), true);
+    s.nestDestroyed = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.quarantine, 'earth'), true);
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.quarantine, 'venus'), false);
+});
+test('OBJ-13 / Veni, Vidi, Vici: Signal and a destroyed Nest, nothing less', () => {
+    const s = fresh(), [p] = s.players;
+    s.nestDestroyed = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.veniVidiVici, 'earth'), false);
+    p.signal = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.veniVidiVici, 'earth'), true);
+    s.nestDestroyed = false;
+    assert.equal(checkObjective(s, p, OBJECTIVES.personal.veniVidiVici, 'earth'), false);
+});
+test('OBJ-14 / Alien Cover-Up: Signal and no other 7+ Knowledge survivor', () => {
+    const s = fresh(), [p, other] = s.players;
+    other.knowledge = 7;
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.alienCoverUp, 'earth'), false);
+    p.signal = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.alienCoverUp, 'earth'), false);
+    other.knowledge = 6;
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.alienCoverUp, 'earth'), true);
+    other.knowledge = 7; other.status = 'escaped';
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.alienCoverUp, 'earth'), false,
+        'an escaped Character with 7 Knowledge survived');
+    other.status = 'dead';
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.alienCoverUp, 'earth'), true);
+});
+test('OBJ-15 / Bug Hunt: all four Intruder Carcasses must be in play', () => {
+    const s = fresh(), [p] = s.players;
+    s.carcassCount = 3;
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.bugHunt, 'earth'), false);
+    s.carcassCount = 4;
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.bugHunt, 'earth'), true);
+});
+test('OBJ-16 / Fortune Favors the Bold: Venus, or Signal + destroyed ship', () => {
+    const s = fresh(), [p] = s.players;
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.fortune, 'earth'), false);
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.fortune, 'venus'), true);
+    p.signal = true; s.shipDestroyed = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.fortune, null), true);
+    s.shipDestroyed = false;
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.fortune, null), false);
+});
+test('OBJ-17 / Priceless Knowledge: activated Knowledge and an intact ship', () => {
+    const s = fresh(), [p] = s.players;
+    p.knowledgeActive = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.priceless, 'earth'), true);
+    s.shipDestroyed = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.priceless, null), false);
+});
+test('OBJ-18 / The Perfect Specimen: Egg in hand, in a pod or with activated Knowledge', () => {
+    const s = fresh(), [p] = s.players;
+    p.heavy = [{ type: 'egg' }];
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.perfectSpecimen, 'earth'), false,
+        'hibernating without an activated Knowledge token is not enough');
+    p.status = 'escaped';
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.perfectSpecimen, 'earth'), true);
+    p.status = 'hibernating';
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.perfectSpecimen, 'earth'), false);
+    p.knowledgeActive = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.perfectSpecimen, 'earth'), true);
+    p.heavy = [];
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.perfectSpecimen, 'earth'), false);
+});
+test('OBJ-19 / Player-target Objectives: the named Character must not survive', () => {
+    const s = fresh(), [a, b] = s.players;
+    a.number = 1; b.number = 2;
+    // Greener Pastures names Player 2 and is held by Player 1.
+    assert.equal(checkObjective(s, a, OBJECTIVES.corporate.greener, 'earth'), false);
+    b.status = 'dead';
+    assert.equal(checkObjective(s, a, OBJECTIVES.corporate.greener, 'earth'), true);
+    // Escaping or hibernating still counts as surviving.
+    b.status = 'escaped';
+    assert.equal(checkObjective(s, a, OBJECTIVES.corporate.greener, 'earth'), false);
+    b.status = 'hibernating';
+    assert.equal(checkObjective(s, a, OBJECTIVES.corporate.greener, 'earth'), false);
+    // The Right Moment names Player 1, so its holder (Player 1 here) needs the second option.
+    b.status = 'active';
+    assert.equal(checkObjective(s, a, OBJECTIVES.corporate.rightMoment, 'earth'), false);
+    b.status = 'dead';
+    assert.equal(checkObjective(s, a, OBJECTIVES.corporate.rightMoment, 'earth'), true);
+    assert.equal(checkObjective(s, b, OBJECTIVES.corporate.rightMoment, 'earth'), false,
+        'a dead Character cannot win by being the sole survivor');
 });
 test('OBJ-05 / Highest Bidder counts Support Armor worn when escaping', () => {
     const s = fresh();

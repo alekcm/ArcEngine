@@ -295,7 +295,13 @@ function assignCharacter(state, p, charId) {
 }
 OPS['setup.finish'] = (state) => {
     const n = state.players.length;
-    const fits = kind => Object.keys(OBJECTIVES[kind]).filter(k => (OBJECTIVES[kind][k].minPlayers || 1) <= n);
+    // Redux 2.4 step 22: «Remove Objective cards intended for more players than are taking part.»
+    // Solo/co-op uses its own Objective deck (a different component this engine does not model),
+    // so with a single player the multiplayer deck is used unfiltered instead of being emptied.
+    const fits = kind => {
+        const keys = Object.keys(OBJECTIVES[kind]);
+        return n <= 1 ? keys : keys.filter(k => (OBJECTIVES[kind][k].minPlayers || 1) <= n);
+    };
     const personal = shuffle(state, fits('personal'));
     const corporate = shuffle(state, fits('corporate'));
     for (const p of state.players) {
