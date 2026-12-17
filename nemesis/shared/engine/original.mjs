@@ -13,6 +13,8 @@ import { NOISE_DIE, COMBAT_DIE, BLUE_DIE, intruderLabel, log, next, roll, remove
     noiseDieFor, ORIGINAL_INTRUDERS, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, recordTurretEntry } from './core.mjs';
 import { INTRUDER_NAMES, ITEMS, EVENT_CARDS } from '../data/cards.mjs';
 import { burnChytrids } from './chytrids.mjs';
+import { VOID_LIMITS } from '../data/voidseeders.mjs';
+import { voidPowerCheck } from './voidseeders.mjs';
 import { ORIGINAL_ATTACK_BY_ID, ORIGINAL_EVENT_BY_ID } from '../data/original-cards.mjs';
 import { shuffle } from '../rng.mjs';
 
@@ -245,6 +247,14 @@ export function originalDealHits(state, p, it, hits, mod, opts = {}) {
 /** Wounds dealt without a die (fire, explosions, items): apply, then run the death/retreat check. */
 export function originalApplyWounds(state, it, n) {
     if (!state.intruders[it.uid] || !(n > 0)) return false;
+    // Voidseeder Nightmares and Lairs have their own toughness procedure (p. 5): two cards for a
+    // Lurker using the lowest value, two for a Creeper/Lair using the highest, one for a Whisperer,
+    // and an arrow that repels instead of killing. Without this branch fire damage never resolved,
+    // because the classic intruder table has no Nightmare rows at all.
+    if (state.enemySet === 'voidseeders' && Object.hasOwn(VOID_LIMITS, it.type)) {
+        const check = voidPowerCheck(state, it, n);
+        return !!(check && check.result === 'killed');
+    }
     addWounds(state, it, n);
     log(state, INTRUDER_NAMES[it.type] + ' получает ' + n + ' ран. (всего ' + it.hits + ').', 'combat');
     const check = originalDeathCheck(state, it);

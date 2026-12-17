@@ -674,3 +674,45 @@ test('VOID-SET-13 exploration tokens also lie in the three Engine Rooms and turn
     assert.equal(s.roomState[engine.id].itemsLeft, undefined, 'no Search counter in Engine Rooms');
     assert.equal(s.roomState[engine.id].tokenRevealed, true);
 });
+
+test('VOID-SET-14 fire damages Nightmares and Lairs through their own toughness procedure', () => {
+    const s = fresh('void-fire');
+    const p = s.players[0];
+    const roomId = Object.keys(s.ship.rooms).find(id => id !== p.room && s.ship.rooms[id].kind !== 'engine');
+    p.room = Object.keys(s.ship.rooms).find(id => id !== roomId);
+    const lair = spawnVoid(s, 'lair', roomId);
+    s.roomState[roomId].fire = true;
+    // Two attack cards: 3 and 6. A Lair uses the HIGHEST value, so 4 hits do not destroy it…
+    s.attackDeck = ['voidAttack7', 'voidAttack1']; s.attackDiscard = [];
+    s.queue = [{ op: 'original.fireDamage' }];
+    run(s);
+    assert.equal(s.intruders[lair.uid].hits, 1, 'fire adds one hit marker to the Lair');
+    assert.equal(s.attackDiscard.length, 2, 'the Lair check drew two attack cards');
+    // The highest toughness on the two cards is 6, so the Lair needs six hit markers in total.
+    for (let i = 0; i < 6 && s.intruders[lair.uid]; i++) {
+        s.attackDeck = ['voidAttack7', 'voidAttack1']; s.attackDiscard = [];
+        s.queue = [{ op: 'original.fireDamage' }];
+        s.prompt = null; s.resume = null;
+        run(s);
+    }
+    assert.equal(s.intruders[lair.uid], undefined, 'the Lair is destroyed once its hits reach the highest toughness');
+    assert.ok(s.roomState[roomId].objects.some(o => o.type === 'carcass'), 'a burned Lair still leaves a Carcass');
+});
+
+test('VOID-SET-15 an arrow on a fire check repels a Nightmare instead of killing it', () => {
+    const s = fresh('void-fire-arrow');
+    const p = s.players[0];
+    const roomId = Object.keys(s.ship.rooms).find(id => id !== p.room && s.ship.rooms[id].kind !== 'engine');
+    p.room = Object.keys(s.ship.rooms).find(id => id !== roomId);
+    for (const r of Object.values(s.roomState)) r.fire = false;
+    const whisperer = spawnVoid(s, 'whisperer', roomId);
+    s.roomState[roomId].fire = true;
+    // Whisperer draws ONE card; a retreat arrow makes it retreat instead of taking the hit.
+    s.attackDeck = ['voidAttack12']; s.attackDiscard = [];   // toughness 'retreat'
+    s.queue = [{ op: 'original.fireDamage' }];
+    s.prompt = null; s.resume = null;
+    run(s);
+    const after = s.intruders[whisperer.uid];
+    assert.ok(after, 'the Whisperer is not killed by an arrow');
+    assert.notEqual(after.room, roomId, 'the arrow repels it');
+});
