@@ -763,3 +763,53 @@ test('S4-03 events treat the three printed Areas as land-adjacent to the off-map
     P.R.setFaith(P.s, 'PRUSSIA', 'protestant');
     assert.ok(!P.get('religiousMigrationAreas')(P.s).includes('PRUSSIA'));
 });
+
+test('Roma control transfers its Cardinal and prevents further regular Cardinals', () => {
+    const P = contentTable(['france', 'castile'], 'S2-01'), [f, c] = [P.s.mats[0], P.s.mats[1]];
+    f.religion = c.religion = 'catholic';
+    f.towns = [{ name: 'Roma', area: 'CENTRAL ITALY', size: 'large' }]; f.vassals = [];
+    c.towns = []; c.vassals = [];
+    P.s.curia = { track: ['france', 'castile', 'france'], roma: 'castile', actions: 0, round: '', crusade: null };
+    const previous = P.State.clone(P.s); previous.mats[0].towns = [];
+    P.get('synchronizeRomaCardinal')(P.s, previous);
+    assert.equal(P.s.curia.roma, 'france');
+    assert.equal(P.s.curia.track.filter(x => x === 'france').length, 0);
+    assert.equal(P.run({ t: 'cardinal', realm: 'france' }).ok, false);
+    const beforeOccupation = P.State.clone(P.s);
+    f.towns[0].occupiedBy = { realm: 'castile', seat: 1, size: 'large' };
+    P.get('synchronizeRomaCardinal')(P.s, beforeOccupation);
+    assert.equal(P.s.curia.roma, 'castile');
+    assert.equal(P.s.curia.track.filter(x => x === 'castile').length, 0);
+});
+
+test('S4-04 Papal States may retain regular Cardinals while owning Roma', () => {
+    const P = contentTable(['papal-states', 'florence'], 'S4-04'), papal = P.s.mats[0];
+    papal.towns = [{ name: 'Roma', area: 'CENTRAL ITALY', size: 'large' }];
+    papal.religion = 'catholic'; P.s.curia = { track: ['papal-states', 'florence'], roma: null };
+    P.get('synchronizeRomaCardinal')(P.s, P.State.clone(P.s));
+    assert.equal(P.s.curia.roma, null);
+    assert.equal(P.s.curia.track[0], 'papal-states');
+});
+
+test('Battleground control respects a legacy separate Rebel Town marker', () => {
+    const P = contentTable(['austria'], ''), mat = P.s.mats[0];
+    mat.towns = [{ name: 'Wien', area: 'AUSTRIA', size: 'large' }]; mat.vassals = [];
+    mat.rebels = [{ name: 'Wien', area: 'AUSTRIA' }];
+    const rows = P.get('scoreBattleground')(P.s, 'AUSTRIA', P.get('EURulesData').POWER_STRUGGLE);
+    assert.ok(!rows.some(r => r.why.startsWith('налог')));
+});
+
+test('Religious Migrations only treats Owned Provinces as part of the Realm', () => {
+    const P = contentTable(['france', 'austria'], ''), [f, a] = [P.s.mats[0], P.s.mats[1]];
+    f.towns = [{ name: 'Paris', area: 'SEINE', size: 'large' },
+        { name: 'Lyon', area: 'BURGUNDY', size: 'small', occupiedBy: { realm: 'austria', seat: 1 } }];
+    f.vassals = [{ name: 'Praha', area: 'BOHEMIA', size: 'large' }];
+    f.rebels = []; f.colonies = []; a.towns = []; a.vassals = [];
+    let areas = P.get('migrationOwnedAreas')(P.s, 'france');
+    assert.ok(areas.includes('SEINE'));
+    assert.ok(!areas.includes('BURGUNDY'));
+    assert.ok(!areas.includes('BOHEMIA'));
+    f.towns[0].rebel = { units: 1 };
+    areas = P.get('migrationOwnedAreas')(P.s, 'france');
+    assert.ok(!areas.includes('SEINE'));
+});

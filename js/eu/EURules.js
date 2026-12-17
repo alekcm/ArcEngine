@@ -383,7 +383,7 @@ const EURules = {
                 result = { ...outcome, ...runQueuedImperialElections(state) };
             }
             if (result?.ok !== false) {
-                scriptReads.delete(state); scenarioAfterCommand(state, name); awardOttomanTotalVictories(state); scenarioInstantVictory(state);
+                scriptReads.delete(state); synchronizeRomaCardinal(state, snapshot); scenarioAfterCommand(state, name); awardOttomanTotalVictories(state); scenarioInstantVictory(state);
                 if (state.turn.phase === 'peace' && peaceResolutionSaved(state)) {
                     syncPeaceResolution(state);
                     const resolution = peaceResolutionInfo(state);
@@ -2255,6 +2255,50 @@ EURules.curiaController = function curiaController(state) {
     };
 };
 
+/** The Roma slot is unavailable in the special Papal-States PR setup. */
+function romaSlotEnabled(state) {
+    const rules = scenarioOf(state)?.rules || {};
+    return rules.features?.curia !== false && !rules.sejm
+        && !(rules.noRomaCardinal && matOf(state, 'papal-states'));
+}
+
+/** A Rebel-controlled Province is not controlled by its lawful owner. */
+function romaControllingPR(state) {
+    if (!romaSlotEnabled(state)) return null;
+    const row = EUSiege.province(state, 'Roma');
+    if (!row) return null;
+    if (Object.values(state.mats || {}).some(m => m && ((m.rebels || []).some(r => (r.name || r) === 'Roma')
+        || (m.rebelTowns || []).some(r => (r.name || r) === 'Roma')))) return null;
+    const id = row.occupiedBy?.realm || EUSiege.lawfulRealm(state, row);
+    const mat = matOf(state, id);
+    return mat && EURulesData.CURIA.CATHOLIC.includes(String(mat.religion || '').toLowerCase()) ? id : null;
+}
+
+/** §19.1: a change of control immediately displaces the Roma Cardinal and
+ * removes the controlling PR's regular Cardinals. A departure does not invent
+ * a new claimant: an Alliance only makes a PR eligible to take the slot. */
+function synchronizeRomaCardinal(state, previous) {
+    if (state.phase !== 'play' || !state.curia || !romaSlotEnabled(state)) return;
+    // Most commands cannot affect Roma. Avoid rebuilding the full Province census
+    // twice for every click; compare the ownership/occupation and religion inputs.
+    const fingerprint = s => JSON.stringify({ scenario: s.opts?.scenario, phase: s.phase,
+        mats: Object.values(s.mats || {}).filter(Boolean).map(m => ({ id: m.id, religion: m.religion,
+            towns: (m.towns || []).filter(t => t.name === 'Roma'),
+            vassals: (m.vassals || []).filter(t => t.name === 'Roma'),
+            occupied: (m.occupied || []).filter(t => t.name === 'Roma'),
+            rebels: (m.rebels || []).filter(t => (t.name || t) === 'Roma'),
+            rebelTowns: (m.rebelTowns || []).filter(t => (t.name || t) === 'Roma') })),
+        holdings: s.nprHoldings, overlords: s.nprOverlords, dynamic: s.dnprLand?.Roma });
+    if (previous && fingerprint(previous) === fingerprint(state)) { syncCardinalCounts(state); return; }
+    const old = previous?.phase === 'play' ? romaControllingPR(previous) : null;
+    const owner = romaControllingPR(state), curia = curiaOf(state);
+    if (owner && (owner !== old || curia.roma !== owner)) {
+        curia.roma = owner;
+        curia.track = curia.track.map(id => id === owner ? null : id);
+    } else if (!owner && old && curia.roma === old) curia.roma = null;
+    syncCardinalCounts(state);
+}
+
 /**
  * §19.1: a new Cardinal goes into slot 1, every Cardinal already on the track is
  * slid one place right, and the one in the rightmost slot of the track goes home
@@ -2262,7 +2306,7 @@ EURules.curiaController = function curiaController(state) {
  * @returns {{realm: string, slot: number, slid: number, returned: string|null}}
  */
 function gainCardinal(state, realm) {
-    if (scenarioOf(state)?.id === 'S1-02' && realm === 'papal-states') return { realm, slot: 0, slid: 0, returned: null };
+    if (scenarioOf(state)?.id === 'S1-02' && realm === 'papal-states' || romaControllingPR(state) === realm) return { realm, slot: 0, slid: 0, returned: null };
     const curia = curiaOf(state);
     const slots = EURules.curiaSlots(state);
     curia.track = curia.track.slice(0, slots);
@@ -2324,6 +2368,7 @@ EURules.add('cardinal', {
         const catholic = EURulesData.CURIA.CATHOLIC.includes(String(target.religion || '').toLowerCase());
         const isSejm = !!scenarioOf(state)?.rules?.sejm;
         if (count > 0 && scenarioOf(state)?.id === 'S1-02' && target.id === 'papal-states') return { ok: false, reason: 'Папская область контролирует только Roma Cardinal в этом сценарии' };
+        if (count > 0 && romaControllingPR(state) === target.id) return { ok: false, reason: 'контролирующая Roma держава не может получать других кардиналов' };
         if (count > 0 && !catholic && !isSejm) {
             // §19: "Only PRs whose State Religion is Catholic may have Cardinals".
             return { ok: false, reason: 'кардиналы бывают только у католических держав' };
@@ -3174,7 +3219,8 @@ function liberateProvince(state, row, colour = null) {
     if (receiver) scriptGrantProvince(state, owner, row, { kind: 'town', replace: true, unrest: false });
     else {
         if (!core) { state.dnpr[colour] = owner; (state.dnprLand ||= {})[row.name] = owner; }
-        if (state.nprHoldings?.[owner] && !state.nprHoldings[owner].includes(row.name)) state.nprHoldings[owner].push(row.name);
+        if (state.nprHoldings?.[owner] && !state.nprHoldings[owner].some(p => (p.name || p) === row.name))
+            state.nprHoldings[owner].push({ name: row.name, area: row.area, size: row.size, tax: EUSiege.taxValue(row) });
         (state.nprOverlords ||= {})[owner] = null;
     }
     scriptReads.delete(state);
@@ -16485,10 +16531,17 @@ function scriptUnits(state, task) {
 /** 23A-4: normal HRE Areas and land neighbours, plus scenario-only
  * neighbours when the HRE itself is off the board (S4-03). */
 function religiousMigrationAreas(state) {
-    const hre = EUGeography.snapshot(state).areas.filter(a => a.hre !== 'outside' && !areaLeftHre(state, a.name)).map(a => a.name);
+    const hre = EUGeography.snapshot(state).areas.filter(a => a.hre !== 'outside' && !areaLeftHre(state, a.name)
+        && !EURules.isOffLimits(state, a.name)).map(a => a.name);
     const names = new Set([...hre, ...scriptAdjacent(state, hre, false), ...(scenarioOf(state)?.rules?.hreAdjacentForEvents || [])]);
     return [...names].filter(a => EUGeography.area(a, state) && !EURules.isOffLimits(state, a)
         && EURules.faithOf(a, state) !== 'protestant');
+}
+/** §2: an Area belongs to a Realm only through an Owned Province; Vassals,
+ * Rebel Towns and occupied Provinces are not Owned (§9.8). */
+function migrationOwnedAreas(state, realm) {
+    return [...new Set(EUSiege.provinces(state).filter(p => p.owner === realm
+        && ['town', 'colony'].includes(p.kind) && !p.occupiedBy && !struggleRebelProvince(state, p)).map(p => p.area))];
 }
 function scriptSpecialEffect(state, task) {
     const s = task.step, mat = matOf(state, task.who), p = state.contentEvent, mem = scriptMemory(state, task);
@@ -16876,7 +16929,7 @@ function scriptComplexEffect(state, task) {
         } else {
             const first = mem.migrationFirst?.[0], second = mem.migrationSecond?.[0];
             if (second) EURules.setFaith(state, second, 'counter-reformed');
-            const mine = mat ? scriptAreas(state, mat.id) : [];
+            const mine = mat ? migrationOwnedAreas(state, mat.id) : [];
             const affected = [first, second].filter(a => a && mine.includes(a));
             if (affected.length) {
                 const options = [];
@@ -18577,7 +18630,7 @@ function applyCardinalDies(state) {
 }
 function syncCardinalCounts(state) {
     const curia = curiaOf(state);
-    for (const mat of Object.values(state.mats)) mat.cardinals = curia.track.filter(id => id === mat.id).length + Number(curia.roma === mat.id);
+    for (const mat of Object.values(state.mats || {})) if (mat) mat.cardinals = curia.track.filter(id => id === mat.id).length + Number(curia.roma === mat.id);
 }
 
 /**
@@ -18865,17 +18918,19 @@ function struggleStartingProvinces(state, mat) {
     return new Set([...towns, ...vassals].map(p => p.name));
 }
 
+function struggleRebelProvince(state, p) {
+    const owner = matOf(state, p.owner);
+    return !!owner && ([...(owner.towns || []), ...(owner.vassals || []), ...(owner.colonies || [])]
+        .some(t => (t.name || t.area) === p.name && t.rebel)
+        || [...(owner.rebels || []), ...(owner.rebelTowns || [])].some(t => (t.name || t) === p.name));
+}
+
 function scoreBattleground(state, area, cfg, card = null, board = null) {
     const rows = [], key = String(area || '').toUpperCase();
     if (!key) return rows;
     const seated = matsAtTable(state), provinces = board || EUSiege.provinces(state);
     const inArea = provinces.filter(p => String(p.area || '').toUpperCase() === key);
-    const rebel = p => {
-        const owner = matOf(state, p.owner);
-        return !!owner && [...(owner.towns || []), ...(owner.vassals || []), ...(owner.colonies || [])]
-            .some(t => (t.name || t.area) === p.name && t.rebel);
-    };
-    const controller = p => p.occupiedBy?.realm || (!rebel(p) ? EUSiege.lawfulRealm(state, p) : null);
+    const controller = p => p.occupiedBy?.realm || (!struggleRebelProvince(state, p) ? EUSiege.lawfulRealm(state, p) : null);
     const areaRow = EUGeography.area(key, state);
     for (const { mat } of seated) {
         if (card?.id === 'PSB-9' && Object.values(EUGeography.snapshot(state).provinces)
@@ -18955,7 +19010,7 @@ function scorePowerStruggles(state) {
                 if (initialTax == null) continue; // Legacy saves without their original tax cannot be inferred safely.
                 const scoredTax = board.filter(p => areas.includes(p.area) && !starting.has(p.name)
                     && (p.occupiedBy?.realm === mat.id || (!p.occupiedBy && p.owner === mat.id && ['town', 'colony'].includes(p.kind)
-                        && ![...(mat.towns || []), ...(mat.colonies || [])].some(t => (t.name || t.area) === p.name && t.rebel)))
+                        && !struggleRebelProvince(state, p)))
                     && (p.occupiedBy || p.kind === 'town' || p.kind === 'colony'))
                     .reduce((n, p) => n + EUSiege.taxValue(p), 0);
                 const passes = scoredTax >= initialTax * cfg.DEFYING_DESTINY_AGE_MULTIPLIER[state.turn.age];
@@ -18986,9 +19041,7 @@ function scorePowerStruggles(state) {
                 for (const p of board) {
                     const faces = (EUGeography.port(p.name, state)?.seas || []).some(z => zones.has(z));
                     if (!faces || start.has(p.name)) continue;
-                    const owner = matOf(state, p.owner);
-                    const rebel = owner && [...(owner.towns || []), ...(owner.vassals || [])].some(t => t.name === p.name && t.rebel);
-                    const controller = p.occupiedBy?.realm || (!rebel ? EUSiege.lawfulRealm(state, p) : null);
+                    const controller = p.occupiedBy?.realm || (!struggleRebelProvince(state, p) ? EUSiege.lawfulRealm(state, p) : null);
                     if (controller === mat.id) ports += EUSiege.taxValue(p) / (p.kind === 'vassal' && !p.occupiedBy ? cfg.BARBARY_PORT_DIVISOR : 1);
                 }
                 const merchants = (state.trade?.merchants?.[seat] || []).filter(m => nodes.has(tradeNodeId(state, m.node))).length;
@@ -19628,6 +19681,7 @@ EURules.add('playCard', {
                 if (!CATHOLIC_FAMILY.includes(missionRealmFaith(state, mat.id))) return { ok: false, reason: 'кардинал требует католической религии' };
                 const id = scenarioOf(state)?.id === 'S1-02' && mat.id === 'papal-states' ? cmd.realm : mat.id;
                 if (!id || id === 'papal-states' && scenarioOf(state)?.id === 'S1-02' || !matOf(state, id) || !CATHOLIC_FAMILY.includes(missionRealmFaith(state, id))) return { ok: false, reason: 'выберите другую католическую PR для кардинала' };
+                if (romaControllingPR(state) === id) return { ok: false, reason: 'контролирующая Roma держава не может получать других кардиналов' };
                 gainCardinal(state, id); syncCardinalCounts(state);
             } else if (mode === 'convert') {
                 const area = EUGeography.areaName(cmd.area, state);
