@@ -279,37 +279,53 @@ screen('lobby-8', 'в сетке фракций стоят их настоящи
     // The «?» opens the memo for its own army, not the whole catalogue.
     asks[0][1].click();
     if (picked.length) return '«?» на плитке заодно выбрал фракцию: ' + picked.join();
-    let own = FSUI.modernRoot.children.find(c => /fs-faction-help-overlay/.test(c.className));
+    let own = nodesWithClass(FSUI.modernRoot, 'fs-faction-help-pop')[0];
     if (!own) return '«?» на плитке не открыл памятку';
+    if (nodesWithClass(FSUI.modernRoot, 'fs-faction-help-overlay').length) return 'памятка снова открылась отдельным окном поверх игры';
+    if (!FSUI.lobbyHelpHost || !FSUI.lobbyHelpHost.children.includes(own)) return 'памятка не привязана к панели фракций';
+    if (!/is-single/.test(own.className)) return 'памятка с плитки не стала компактной';
     const ownRows = [];
     (function walk(n) { if (/fs-faction-help-row/.test(n.className || '')) ownRows.push(n); for (const c of n.children || []) walk(c); })(own);
     if (ownRows.length !== 1) return 'памятка с плитки показывает не одну фракцию: ' + ownRows.length;
     if (!textsOf(own).join(' ').includes(asks[0][0].name)) return 'памятка с плитки не называет её фракцию';
     if (!/Как играть:/.test(textsOf(own).join(' '))) return 'у личной памятки нет заголовка фракции';
-    if (typeof own.remove === 'function') own.remove();
-    if (FSUI.modernRoot.children.includes(own)) FSUI.modernRoot.removeChild(own);
+    // Another «?» replaces the note instead of stacking a second window.
+    asks[1][1].click();
+    const switched = nodesWithClass(FSUI.modernRoot, 'fs-faction-help-pop');
+    if (switched.length !== 1) return 'вторая памятка легла поверх первой: ' + switched.length;
+    if (!textsOf(switched[0]).join(' ').includes(asks[1][0].name)) return 'вторая памятка говорит о первой фракции';
+    own = switched[0];
+    if (FSUI.lobbyHelpHost && FSUI.lobbyHelpHost.children.includes(own)) FSUI.lobbyHelpHost.removeChild(own);
     const help = buttons.find(b => /Как играть/.test(textsOf(b).join(' ')));
     if (!help) return 'рядом с фракциями нет кнопки «Как играть»';
     help.click();
-    const overlay = FSUI.modernRoot.children.find(c => /fs-faction-help-overlay/.test(c.className));
+    const overlay = nodesWithClass(FSUI.modernRoot, 'fs-faction-help-pop')[0];
     if (!overlay) return 'памятка не открылась';
     const rows = [];
     (function walk(n) { if (/fs-faction-help-row/.test(n.className || '')) rows.push(n); for (const c of n.children || []) walk(c); })(overlay);
     if (rows.length !== all.length) return 'в памятке не все фракции: ' + rows.length;
+    const popRule = cssRules('js/fs/FSUI.css').find(([sel]) => sel === '.fs-faction-help-pop');
+    if (!popRule || !/position:absolute/.test(popRule[1]) || /inset:0/.test(popRule[1])) return 'памятка снова занимает весь экран';
+    if (!/max-height/.test(popRule[1]) || !/border-radius/.test(popRule[1])) return 'памятка не выглядит всплывашкой';
     const text = textsOf(overlay).join(' ');
-    if (!/Армия массы/.test(text)) return 'в памятке нет стиля Имперской гвардии';
-    if (!/Армия точного удара/.test(text)) return 'в памятке нет стиля Эльдар';
-    if (!/Армия веры и крепости/.test(text)) return 'в памятке нет стиля Сестёр битвы';
+    if (!/двенадцати/.test(text)) return 'в памятке нет стиля Имперской гвардии';
+    if (!/высокого боя/.test(text)) return 'в памятке нет стиля Эльдар';
+    if (!/высокой моралью/.test(text)) return 'в памятке нет стиля Сестёр битвы';
     if (!/Как играть за фракции/.test(text)) return 'у памятки нет заголовка';
+    if (!/Цены и командные уровни отрядов у фракций общие/.test(text)) return 'памятка не объясняет, что цены и уровни у фракций общие';
     const briefs = Object.values(FSUI.factionBriefs);
     if (briefs.length !== 12) return 'памятка заполнена не для всех двенадцати фракций';
     // Новичку нужен обзор армии, а не описание одной карты или одной механики:
-    // три предложения о характере, силе и цене, без названий карт в кавычках.
+    // три предложения о характере, силе и способности, без названий карт в кавычках.
     for (const brief of briefs) {
         if (String(brief).length < 180) return 'слишком короткая памятка: ' + brief;
         if ((String(brief).match(/[.!?](?:\s|$)/g) || []).length < 3) return 'памятка не объясняет стиль тремя фразами: ' + brief;
         if (/«|»/.test(brief)) return 'памятка называет конкретную карту или механику: ' + brief;
     }
+    const necrons = FSUI.factionBriefs['некроны'] || '';
+    if (!/прочн/i.test(necrons)) return 'некроны описаны без своей прочности';
+    if (!/постройк/i.test(necrons)) return 'некроны описаны без своей способности';
+    if (/дорог/i.test(necrons)) return 'у некронов снова выдуманная дорогая цена: ' + necrons;
     return true;
 });
 
@@ -6731,6 +6747,18 @@ screen('ship-world-1', 'корабль-улей и крафтворлд — эт
         const sunken = shipMarks.Sunken, emilien = shipMarks.Emilien;
         if (sunken.fills === emilien.fills && sunken.strokes === emilien.strokes && sunken.arcs === emilien.arcs) {
             return 'Санкен и Эмилиен рисуются одинаково';
+        }
+        // The visible face is a painted picture in the same muted style as the
+        // planets; the procedural drawing is only a fallback.
+        const art = {
+            'Hive Fleet Leviathan': 'docs/forbidden-stars/ship-art/leviathan.jpg',
+            'Sunken': 'docs/forbidden-stars/ship-art/sunken.jpg',
+            'Emilien': 'docs/forbidden-stars/ship-art/emilien.jpg',
+        };
+        if (new Set(Object.values(art)).size !== 3) return 'у трёх кораблей общий файл арта';
+        for (const [name, file] of Object.entries(art)) {
+            if (FS_VIEW.shipWorldArt(name) !== file) return name + ': неверный файл арта';
+            if (!fs.existsSync(path.join(ROOT, file))) return name + ': файла арта нет — ' + file;
         }
         // На карте система-корабль — обычный планетный диск с нарисованным лицом.
         const app = { location: { terrain: { heightAt: () => 0 }, view: {} } };

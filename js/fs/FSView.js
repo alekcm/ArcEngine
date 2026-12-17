@@ -2701,10 +2701,42 @@ const FSView = {
         return /hive|leviathan/i.test(name || '') ? 'tyranid' : 'eldar';
     },
 
-    // A capital ship is a painted face on the world slot, not a 3D hull. The
-    // canvas draws the silhouette from above in the same palette as the fleet,
-    // keeps the command dossier on a plate at the foot and is sampled by the
-    // ordinary world disc — units stand on it exactly as on a planet.
+    // Painted capital-ship faces, made in the same muted oil language as the
+    // planets. The procedure below remains as a placeholder and a fallback if
+    // an image is unavailable, but the visible art is the painting.
+    shipWorldArt(name) {
+        const n = name || '';
+        if (/hive fleet|hive ship|leviathan/i.test(n)) return 'docs/forbidden-stars/ship-art/leviathan.jpg';
+        if (/sunken/i.test(n)) return 'docs/forbidden-stars/ship-art/sunken.jpg';
+        if (/emilien|craftworld|world ship/i.test(n)) return 'docs/forbidden-stars/ship-art/emilien.jpg';
+        return null;
+    },
+
+    // The painting is square with white corners: clip it to the round piece,
+    // shade the lower edge and print the same dossier the planets carry.
+    paintShipWorldPainting(ctx, size, world, img) {
+        const R = size / 2;
+        ctx.clearRect(0, 0, size, size);
+        ctx.save();
+        ctx.beginPath(); ctx.arc(R, R, R - 3, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(img, 0, 0, size, size);
+        const shade = ctx.createLinearGradient(0, size * .78, 0, size);
+        shade.addColorStop(0, 'rgba(2,6,9,0)');
+        shade.addColorStop(1, 'rgba(2,6,9,.68)');
+        ctx.fillStyle = shade; ctx.fillRect(0, size * .74, size, size * .26);
+        ctx.restore();
+        ctx.save();
+        ctx.beginPath(); ctx.arc(R, R, R - 3, 0, Math.PI * 2); ctx.clip();
+        this.drawWorldDossier(ctx, R, 466, world, { icon: 34, chip: 32, gap: 8, font: 36 });
+        ctx.globalAlpha = .52; ctx.strokeStyle = 'rgba(226,244,255,.72)'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(R, R, R - 5, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        ctx.globalAlpha = 1;
+    },
+
+    // A capital ship is a painted face on the world slot, not a 3D hull. It is
+    // built from the same soft brush masses, grain and globe light as the
+    // planets: a clean vector silhouette read as a cartoon next to them.
     shipWorldTexture(view, name, world, tile) {
         const size = 512, R = size / 2;
         const style = this.shipStyle(name);
@@ -2718,16 +2750,48 @@ const FSView = {
         tex.hasAlpha = false;
         const ctx = /** @type {any} */ (tex.getContext());
         ctx.clearRect(0, 0, size, size);
+        // A tiny generator for the loading placeholder, before the seeded one.
+        let seed0 = 17;
+        for (let i = 0; i < name.length; i++) seed0 = (seed0 * 37 + name.charCodeAt(i)) >>> 0;
+        const rand0 = () => { seed0 = (seed0 * 1664525 + 1013904223) >>> 0; return seed0 / 4294967296; };
+        // The painted face replaces the procedural placeholder as soon as it
+        // loads; a test context or a missing file simply keeps the fallback.
+        const art = this.shipWorldArt(name);
+        if (art && typeof Image !== 'undefined') {
+            const img = new Image();
+            img.onload = () => {
+                try { this.paintShipWorldPainting(ctx, size, world, img); tex.update(false); } catch (e) { void e; }
+            };
+            img.src = art;
+            // While the painting loads, show a dark piece of space with the
+            // dossier — never the old vector shield. If the file is missing the
+            // texture simply stays this quiet placeholder.
+            const space = ctx.createRadialGradient(R * .78, R * .7, 16, R, R, R);
+            space.addColorStop(0, '#1c3036'); space.addColorStop(.6, '#0c1a20'); space.addColorStop(1, '#04090d');
+            ctx.save(); ctx.beginPath(); ctx.arc(R, R, R - 3, 0, Math.PI * 2); ctx.clip();
+            ctx.fillStyle = space; ctx.fillRect(0, 0, size, size);
+            for (let i = 0; i < 26; i++) {
+                const a = rand0() * Math.PI * 2, d = Math.sqrt(rand0()) * (R - 20);
+                ctx.globalAlpha = .12 + rand0() * .26; ctx.fillStyle = '#cfe4e4';
+                ctx.beginPath(); ctx.arc(R + Math.cos(a) * d, R + Math.sin(a) * d, .6 + rand0() * 1.4, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            this.drawWorldDossier(ctx, R, 466, world, { icon: 34, chip: 32, gap: 8, font: 36 });
+            ctx.globalAlpha = .5; ctx.strokeStyle = 'rgba(226,244,255,.7)'; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.arc(R, R, R - 5, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore(); ctx.globalAlpha = 1;
+            tex.update(false);
+            return tex;
+        }
         let seed = 0;
         for (let i = 0; i < name.length; i++) seed = (seed * 31 + name.charCodeAt(i)) >>> 0;
         const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-        const poly = (pts, fill, stroke, width) => {
-            ctx.beginPath();
-            pts.forEach(([x, y], i) => { if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
-            ctx.closePath();
-            if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-            if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width || 2; ctx.stroke(); }
+        const patch = (x, y, rx, ry, fill, alpha, angle) => {
+            ctx.globalAlpha = alpha; ctx.fillStyle = fill;
+            ctx.beginPath(); ctx.ellipse(x, y, rx, ry, angle || 0, 0, Math.PI * 2); ctx.fill();
         };
+        const soft = (x, y, rx, ry, color, alpha, rot) =>
+            fsCloudPuff(ctx, x, y, rx, ry, rot || 0, color, alpha);
         const line = (pts, stroke, width, alpha) => {
             ctx.save(); ctx.globalAlpha = alpha == null ? 1 : alpha;
             ctx.strokeStyle = stroke; ctx.lineWidth = width || 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -2735,169 +2799,237 @@ const FSView = {
             pts.forEach(([x, y], i) => { if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
             ctx.stroke(); ctx.restore();
         };
+        // A painted body: overlapping lobes share one soft coast, then broad
+        // light and shadow washes and grain are clipped inside it. No hard
+        // vector outline remains, only the place where the brush stopped.
+        const paintMass = (shapes, o) => {
+            ctx.save();
+            if (o.shelf) {
+                ctx.save(); ctx.translate(o.sx || 4, o.sy || 6);
+                fsTraceLandUnion(ctx, shapes);
+                ctx.globalAlpha = o.shelfAlpha == null ? .34 : o.shelfAlpha; ctx.fillStyle = o.shelf; ctx.fill();
+                ctx.restore();
+            }
+            fsTraceLandUnion(ctx, shapes);
+            const g = ctx.createLinearGradient(o.gx0, o.gy0, o.gx1, o.gy1);
+            for (const [at, color] of o.stops) g.addColorStop(at, color);
+            ctx.globalAlpha = o.alpha == null ? .97 : o.alpha; ctx.fillStyle = g; ctx.fill();
+            if (o.edge) {
+                fsTraceLandUnion(ctx, shapes);
+                ctx.globalAlpha = .16; ctx.strokeStyle = o.edge; ctx.lineWidth = 5; ctx.stroke();
+            }
+            ctx.save(); fsTraceLandUnion(ctx, shapes); ctx.clip();
+            if (o.light) soft(o.lx == null ? R - 26 : o.lx, o.ly == null ? 176 : o.ly,
+                o.lr || 104, (o.lr || 104) * .72, o.light, o.lightAlpha || .22, -.3);
+            if (o.shade) soft(o.sx2 == null ? R + 34 : o.sx2, o.sy2 == null ? 320 : o.sy2,
+                o.sr || 92, (o.sr || 92) * .66, o.shade, o.shadeAlpha || .22, .4);
+            for (let i = 0; i < (o.grain || 40); i++) {
+                const bx = o.bx0 + rand() * (o.bx1 - o.bx0), by = o.by0 + rand() * (o.by1 - o.by0);
+                patch(bx, by, 1 + rand() * 3.4, .7 + rand() * 2,
+                    i % 3 ? (o.light || o.edge) : (o.shade || o.edge), .035 + rand() * .07, rand() * Math.PI);
+            }
+            ctx.restore();
+            ctx.restore();
+        };
+        const rough = (pts, jitter) => pts.map(([x, y]) => [x + (rand() - .5) * jitter, y + (rand() - .5) * jitter]);
+
         ctx.save();
         ctx.beginPath(); ctx.arc(R, R, R - 3, 0, Math.PI * 2); ctx.clip();
-        // Deep space behind the hull: a cool dark globe, not a flat card.
-        const space = ctx.createRadialGradient(R * .86, R * .72, 18, R, R, R);
-        space.addColorStop(0, tyranid ? '#2d2036' : '#173c49');
-        space.addColorStop(.55, tyranid ? '#1b1322' : '#0c2630');
-        space.addColorStop(1, tyranid ? '#08050b' : '#040d13');
-        ctx.fillStyle = space; ctx.fillRect(0, 0, size, size);
-        for (let i = 0; i < 54; i++) {
-            ctx.globalAlpha = .10 + rand() * .38;
-            ctx.fillStyle = i % 7 ? '#dfeaf2' : (tyranid ? '#b7f0a0' : '#9fe9ff');
-            ctx.beginPath(); ctx.arc(16 + rand() * (size - 32), 16 + rand() * (size - 32),
-                .7 + rand() * 1.7, 0, Math.PI * 2); ctx.fill();
+        // Deep space is part of the piece: a dark, breathing nebula that the
+        // globe light will later fall on, not a flat starfield behind a sticker.
+        const space = ctx.createRadialGradient(R * .82, R * .72, 20, R, R, R);
+        if (tyranid) {
+            space.addColorStop(0, '#332239'); space.addColorStop(.48, '#241829');
+            space.addColorStop(.78, '#160f1c'); space.addColorStop(1, '#08050b');
+        } else if (sunken) {
+            space.addColorStop(0, '#21463f'); space.addColorStop(.48, '#15312f');
+            space.addColorStop(.78, '#0b1d1e'); space.addColorStop(1, '#040b0d');
+        } else {
+            space.addColorStop(0, '#21454c'); space.addColorStop(.48, '#153139');
+            space.addColorStop(.78, '#0b1c24'); space.addColorStop(1, '#040c12');
         }
-        ctx.globalAlpha = 1;
-        // A quiet halo under the piece lifts it off the black.
-        ctx.save();
-        ctx.shadowColor = tyranid ? 'rgba(126,238,110,.34)' : 'rgba(121,225,255,.30)';
-        ctx.shadowBlur = 34;
-        ctx.beginPath(); ctx.ellipse(R, R + 8, 152, 194, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,.01)'; ctx.fill();
-        ctx.restore();
+        ctx.globalAlpha = 1; ctx.fillStyle = space; ctx.fillRect(0, 0, size, size);
+        // Broad, low-contrast clouds of gas behind the hull.
+        for (let i = 0; i < 9; i++) {
+            const a = i * 2.399963 + .4, d = 46 + rand() * 160;
+            soft(R + Math.cos(a) * d, R + Math.sin(a) * d * .82, 70 + rand() * 90, 30 + rand() * 50,
+                i % 3 === 0 ? (tyranid ? '#8d5d96' : sunken ? '#7da58a' : '#8fb9c8')
+                    : (tyranid ? '#4b2d58' : '#1d5361'), .028 + rand() * .035, a);
+        }
+        // Stars stay sparse and soft: a planet face has no hard pixels either.
+        for (let i = 0; i < 34; i++) {
+            const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * (R - 18);
+            const x = R + Math.cos(a) * d, y = R + Math.sin(a) * d;
+            patch(x, y, .6 + rand() * 1.5, .5 + rand() * 1.2,
+                i % 7 ? '#dce8ea' : (tyranid ? '#c6e6b4' : '#b7e5ec'), .16 + rand() * .30, 0);
+        }
 
         if (tyranid) {
-            // Bone tendrils trail behind the living hull.
-            for (const side of [-1, 1]) {
+            // Membrane wings are soft, veined masses behind the chitin body.
+            const wing = [
+                rough([[244, 154], [198, 124], [156, 116], [122, 166], [128, 238], [166, 302],
+                    [206, 334], [240, 336]], 4),
+                rough([[268, 154], [314, 124], [356, 116], [390, 166], [384, 238], [346, 302],
+                    [306, 334], [272, 336]], 4),
+            ];
+            paintMass(wing, {
+                shelf: '#100916', shelfAlpha: .42, gx0: R, gy0: 108, gx1: R, gy1: 350,
+                stops: [[0, 'rgba(113,61,112,.86)'], [.55, 'rgba(73,39,84,.88)'], [1, 'rgba(34,20,44,.90)']],
+                edge: '#cbbd9f', light: '#c9a9c6', lightAlpha: .15, shade: '#1a0e20', shadeAlpha: .25,
+                lx: R - 70, ly: 174, lr: 96, sx2: R + 90, sy2: 292, sr: 92,
+                grain: 46, bx0: 104, bx1: 408, by0: 132, by1: 352,
+            });
+            // Long veins follow the wing instead of looking like drawn rods.
+            for (const dir of [-1, 1]) {
                 for (let i = 0; i < 3; i++) {
-                    const x0 = R + side * (58 + i * 26), y0 = 328 + i * 16;
-                    line([[x0, y0], [x0 + side * (16 + i * 8), y0 + 54], [x0 - side * 18, y0 + 92]],
-                        i % 2 ? '#cdbf9d' : '#8e7a67', 3.4 - i * .5, .72);
+                    line([[R + dir * (52 + i * 14), 188 + i * 26], [R + dir * (120 + i * 15), 216 + i * 30],
+                        [R + dir * (154 + i * 10), 294 + i * 18]],
+                        i % 2 ? 'rgba(201,185,158,.26)' : 'rgba(28,16,34,.40)', 2.2 + i * .4, .8);
                 }
             }
-            // Membrane wings, then the chitin body over them.
-            const wingL = [[256, 148], [150, 102], [126, 178], [154, 286], [212, 338], [242, 288]];
-            const wingR = wingL.map(([x, y]) => [size - x, y]);
-            for (const pts of [wingL, wingR]) {
-                const g = ctx.createLinearGradient(pts[1][0], pts[1][1], pts[4][0], pts[4][1]);
-                g.addColorStop(0, 'rgba(111,65,120,.92)'); g.addColorStop(1, 'rgba(42,23,52,.94)');
-                poly(pts, g, 'rgba(205,191,157,.50)', 3);
-            }
-            const body = [[256, 56], [300, 112], [326, 184], [318, 262], [286, 342], [262, 430],
-                [250, 430], [226, 342], [194, 262], [186, 184], [212, 112]];
-            const bg = ctx.createLinearGradient(180, 80, 330, 420);
-            bg.addColorStop(0, '#7f517f'); bg.addColorStop(.45, '#5b355f'); bg.addColorStop(1, '#30203a');
-            poly(body, bg, 'rgba(13,8,16,.88)', 5);
-            // A pale dorsal spine and ribs: one connected body, not floating plates.
-            poly([[256, 74], [270, 140], [276, 236], [268, 340], [256, 404], [244, 340], [236, 236], [242, 140]],
-                'rgba(205,191,157,.88)', 'rgba(44,28,30,.45)', 2);
+            // The body: a broad chitin mass with a bone ridge, never a flat shield.
+            const body = [rough([[256, 48], [278, 92], [292, 152], [302, 220], [294, 286],
+                [277, 344], [264, 428], [248, 428], [235, 344], [218, 286], [210, 220],
+                [220, 152], [234, 92]], 4)];
+            paintMass(body, {
+                shelf: '#0b060e', shelfAlpha: .46, gx0: R - 50, gy0: 90, gx1: R + 60, gy1: 410,
+                stops: [[0, 'rgba(126,85,127,.96)'], [.42, 'rgba(84,49,94,.97)'], [.78, 'rgba(54,33,65,.98)'], [1, 'rgba(31,20,41,.98)']],
+                edge: '#cdbf9d', light: '#d4b4cf', lightAlpha: .20, shade: '#1b0f22', shadeAlpha: .28,
+                lx: R - 32, ly: 168, lr: 68, sx2: R + 40, sy2: 322, sr: 64,
+                grain: 58, bx0: R - 72, bx1: R + 72, by0: 120, by1: 408,
+            });
+            // Ribs are short soft shadows under the bone ridge.
             for (let i = 0; i < 6; i++) {
-                const y = 132 + i * 43, half = 52 - i * 3;
-                line([[256 - half, y], [256, y + 12], [256 + half, y]], 'rgba(24,13,28,.75)', 3.2, .75);
-                line([[256 - half + 4, y + 4], [256 - half + 16, y + 18]], 'rgba(205,191,157,.46)', 2, .55);
-                line([[256 + half - 4, y + 4], [256 + half - 16, y + 18]], 'rgba(205,191,157,.46)', 2, .55);
+                const y = 172 + i * 38, half = 46 - i * 3;
+                line([[R - half, y], [R, y + 11], [R + half, y]], 'rgba(23,13,28,.48)', 3.4, .7);
             }
-            // The head: a bone maw with two green eyes.
-            poly([[256, 46], [286, 76], [276, 120], [256, 142], [236, 120], [226, 76]],
-                '#cdbf9d', 'rgba(38,23,34,.85)', 3);
-            poly([[246, 92], [256, 126], [266, 92]], 'rgba(31,18,28,.9)');
-            ctx.fillStyle = '#a8ff8a';
-            for (const x of [242, 270]) { ctx.beginPath(); ctx.arc(x, 84, 4.4, 0, Math.PI * 2); ctx.fill(); }
-            for (let i = 0; i < 9; i++) {
-                const x = R + (rand() - .5) * 148, y = 178 + rand() * 190;
-                ctx.globalAlpha = .45 + rand() * .4; ctx.fillStyle = '#a8ff8a';
-                ctx.beginPath(); ctx.arc(x, y, 2 + rand() * 3, 0, Math.PI * 2); ctx.fill();
+            // The dorsal ridge is painted in segments, not one uniform stripe.
+            for (let i = 0; i < 8; i++) {
+                const t = i / 7;
+                patch(R - 2 + Math.sin(i * 1.7) * 5, 112 + t * 276, 10 - t * 4, 18 - t * 5,
+                    i % 3 ? '#cbbd9f' : '#a99a80', .62 - t * .18, .04);
+            }
+            // Bone maw and quiet green eyes.
+            const head = [rough([[256, 62], [276, 84], [282, 108], [262, 132], [250, 132],
+                [230, 108], [236, 84]], 2.5)];
+            paintMass(head, {
+                gx0: R - 28, gy0: 70, gx1: R + 24, gy1: 138,
+                stops: [[0, '#e1d5b8'], [.58, '#c8b89a'], [1, '#8e7d68']],
+                edge: '#5a4d42', light: '#fff4d6', lightAlpha: .25, shade: '#493b33', shadeAlpha: .25,
+                lx: R - 16, ly: 86, lr: 26, sx2: R + 18, sy2: 118, sr: 24, grain: 20,
+                bx0: R - 32, bx1: R + 32, by0: 72, by1: 136,
+            });
+            patch(R, 116, 13, 10, 'rgba(28,16,24,.82)', .9, 0);
+            for (const x of [R - 12, R + 12]) {
+                patch(x, 94, 6, 4, '#b9e98a', .32, 0);
+                patch(x, 94, 2.6, 2.2, '#d7ffb0', .85, 0);
             }
         } else {
-            // Solar sails first: two pale translucent blades behind the hull.
-            for (const side of [-1, 1]) {
-                const pts = side < 0
-                    ? (sunken ? [[238, 144], [104, 96], [116, 196], [150, 300], [214, 318]]
-                        : [[238, 144], [112, 78], [92, 172], [130, 284], [212, 306]])
-                    : (sunken ? [[274, 144], [408, 96], [396, 196], [362, 300], [298, 318]]
-                        : [[274, 144], [400, 78], [420, 172], [382, 284], [300, 306]]);
-                const g = ctx.createLinearGradient(256, 90, side < 0 ? 100 : 412, 290);
-                if (sunken) {
-                    g.addColorStop(0, 'rgba(166,214,190,.84)'); g.addColorStop(1, 'rgba(38,96,86,.62)');
-                } else {
-                    g.addColorStop(0, 'rgba(223,241,250,.92)'); g.addColorStop(1, 'rgba(112,206,224,.58)');
+            // Solar sails: broad translucent sheets with feathered, torn edges.
+            const sail = [
+                rough(sunken
+                    ? [[242, 160], [206, 136], [166, 126], [138, 170], [146, 224], [178, 276], [218, 314], [238, 326]]
+                    : [[242, 160], [204, 122], [160, 100], [126, 142], [132, 210], [162, 266], [210, 304], [238, 322]], 3),
+                rough(sunken
+                    ? [[270, 160], [306, 136], [346, 126], [374, 170], [366, 224], [334, 276], [294, 314], [274, 326]]
+                    : [[270, 160], [308, 122], [352, 100], [386, 142], [380, 210], [350, 266], [302, 304], [274, 322]], 3),
+            ];
+            paintMass(sail, {
+                shelf: sunken ? '#071315' : '#07141b', shelfAlpha: .32,
+                gx0: R, gy0: 84, gx1: R, gy1: 332,
+                stops: sunken
+                    ? [[0, 'rgba(170,211,187,.58)'], [.5, 'rgba(96,151,132,.50)'], [1, 'rgba(34,75,72,.58)']]
+                    : [[0, 'rgba(216,233,236,.62)'], [.5, 'rgba(139,193,202,.44)'], [1, 'rgba(54,105,124,.52)']],
+                edge: sunken ? '#b7d7c3' : '#e2f4f7', light: '#f3ffff', lightAlpha: .18,
+                shade: sunken ? '#204943' : '#1c4e5e', shadeAlpha: .20,
+                lx: R - 72, ly: 158, lr: 88, sx2: R + 96, sy2: 270, sr: 84,
+                grain: 40, bx0: 76, bx1: 436, by0: 106, by1: 324,
+            });
+            // Sail ribs and torn trailing edges, all low-contrast.
+            for (const dir of [-1, 1]) {
+                for (let i = 0; i < 3; i++) {
+                    line([[R + dir * 28, 160 + i * 18], [R + dir * (112 + i * 12), 122 + i * 42],
+                        [R + dir * (156 + i * 6), 224 + i * 34]],
+                        sunken ? 'rgba(76,127,108,.34)' : 'rgba(101,170,185,.32)', 1.8, .75);
                 }
-                poly(pts, g, sunken ? 'rgba(174,222,196,.50)' : 'rgba(228,246,255,.62)', 2.5);
-                line([[256, 152], [side < 0 ? 112 : 400, 104], [side < 0 ? 100 : 412, 184]],
-                    sunken ? 'rgba(56,130,112,.52)' : 'rgba(84,160,178,.55)', 2, .7);
                 if (sunken) {
-                    // Torn reefs run off the sail's trailing edge.
-                    line([[side < 0 ? 118 : 394, 196], [side < 0 ? 146 : 366, 258], [side < 0 ? 160 : 352, 330]],
-                        'rgba(96,143,121,.62)', 2.4, .8);
+                    for (let i = 0; i < 4; i++) {
+                        line([[R + dir * (146 + i * 5), 268 + i * 12], [R + dir * (160 + i * 7), 310 + i * 18],
+                            [R + dir * (150 + i * 3), 342 + i * 12]], 'rgba(77,127,107,.28)', 2.2, .7);
+                    }
                 }
             }
-            // The wraithbone hull: a long spearhead with a broad city deck.
-            const hull = [[256, 50], [298, 108], [322, 174], [338, 226], [318, 292], [288, 350], [264, 430],
-                [248, 430], [224, 350], [194, 292], [174, 226], [190, 174], [214, 108]];
-            const hg = ctx.createLinearGradient(170, 70, 342, 430);
+            // The wraithbone hull: a long, tapered mass with a soft city light.
+            const hull = [rough([[256, 42], [280, 86], [296, 146], [306, 208], [302, 262],
+                [288, 314], [272, 368], [260, 428], [252, 428], [240, 368], [224, 314],
+                [210, 262], [206, 208], [216, 146], [232, 86]], 3.5)];
+            paintMass(hull, {
+                shelf: sunken ? '#071716' : '#0b1218', shelfAlpha: .38,
+                gx0: R - 62, gy0: 84, gx1: R + 54, gy1: 430,
+                stops: sunken
+                    ? [[0, '#d3e1cf'], [.45, '#a8c0aa'], [.78, '#7c9684'], [1, '#516b60']]
+                    : [[0, '#efe6d0'], [.45, '#d8ceb7'], [.78, '#b3a893'], [1, '#857d6e']],
+                light: '#fff8e6', lightAlpha: .24,
+                shade: sunken ? '#334f45' : '#655d51', shadeAlpha: .32,
+                lx: R - 34, ly: 158, lr: 64, sx2: R + 40, sy2: 332, sr: 60,
+                grain: 62, bx0: R - 68, bx1: R + 68, by0: 100, by1: 424,
+            });
+            // A dark deck is painted into the bone, not laid on as a flat panel.
+            const deck = [rough([[256, 96], [278, 150], [290, 212], [280, 270], [264, 334],
+                [248, 334], [232, 270], [222, 212], [234, 150]], 2.5)];
+            paintMass(deck, {
+                gx0: R - 32, gy0: 170, gx1: R + 30, gy1: 352,
+                stops: sunken
+                    ? [[0, 'rgba(28,75,66,.78)'], [1, 'rgba(8,37,36,.88)']]
+                    : [[0, 'rgba(44,108,112,.78)'], [1, 'rgba(13,49,60,.88)']],
+                light: sunken ? '#8fd5bd' : '#b7ebef',
+                lightAlpha: .12, shade: '#071316', shadeAlpha: .22, grain: 28,
+                bx0: R - 34, bx1: R + 34, by0: 176, by1: 346,
+            });
+            // The spine and dome: soft highlights, one quiet gold line.
+            for (let i = 0; i < 6; i++) {
+                patch(R + Math.sin(i * 1.9) * 3, 160 + i * 38, 3.4, 22,
+                    sunken ? '#b9d7bf' : '#f2e7cf', .30, 0);
+            }
+            soft(R, 144, 38, 32, sunken ? '#b7dcc5' : '#dff4f7', .42, -.2);
+            soft(R - 5, 138, 20, 16, '#ffffff', .20, 0);
+            // City lights and the keel, small and warm like a planet's settlements.
+            for (let i = 0; i < 22; i++) {
+                patch(R + (rand() - .5) * 58, 182 + rand() * 200, .8 + rand() * 1.6, .7 + rand() * 1.2,
+                    i % 4 ? (sunken ? '#8fe3c1' : '#ffd48f') : '#f6e7b0', .30 + rand() * .35, 0);
+            }
             if (sunken) {
-                hg.addColorStop(0, '#d9e8d8'); hg.addColorStop(.48, '#a9c1ad'); hg.addColorStop(1, '#6f8a7b');
-            } else {
-                hg.addColorStop(0, '#fbf6e6'); hg.addColorStop(.48, '#e7dfc9'); hg.addColorStop(1, '#b9b09a');
-            }
-            poly(hull, hg, 'rgba(30,42,36,.92)', 4);
-            // A dark teal deck inset, trimmed in gold, keeps it from reading as a bone blob.
-            poly([[256, 92], [286, 146], [302, 216], [284, 286], [260, 348], [252, 348], [228, 286], [210, 216], [226, 146]],
-                sunken ? 'rgba(20,58,54,.92)' : 'rgba(28,81,88,.88)',
-                sunken ? 'rgba(158,181,133,.70)' : 'rgba(221,182,105,.78)', 3);
-            for (let i = 0; i < 5; i++) {
-                const y = 164 + i * 42;
-                line([[214, y], [298, y]], sunken ? 'rgba(156,212,186,.26)' : 'rgba(194,240,238,.30)', 1.6, .8);
-            }
-            // Gold ribs along the hull and one glowing keel.
-            for (const side of [-1, 1]) {
-                line([[256, 60], [256 + side * 40, 120], [256 + side * 62, 206], [256 + side * 46, 292], [256 + side * 14, 414]],
-                    sunken ? 'rgba(158,181,133,.52)' : 'rgba(221,182,105,.55)', 2, .85);
-            }
-            line([[256, 92], [256, 408]], sunken ? 'rgba(120,226,190,.68)' : 'rgba(143,232,255,.72)', 3.4, .8);
-            // The dome and the forward spire.
-            const dome = ctx.createRadialGradient(246, 128, 3, 256, 136, 32);
-            if (sunken) {
-                dome.addColorStop(0, '#e8fff2'); dome.addColorStop(.42, '#9dcdb7'); dome.addColorStop(1, '#3d7064');
-            } else {
-                dome.addColorStop(0, '#f8fbff'); dome.addColorStop(.42, '#cfeaf2'); dome.addColorStop(1, '#6b9aa4');
-            }
-            ctx.beginPath(); ctx.arc(256, 136, 29, 0, Math.PI * 2); ctx.fillStyle = dome; ctx.fill();
-            ctx.strokeStyle = sunken ? 'rgba(158,181,133,.85)' : 'rgba(221,182,105,.85)'; ctx.lineWidth = 3; ctx.stroke();
-            poly([[242, 356], [256, 424], [270, 356]], sunken ? '#bcd3b8' : '#ecdfbd', 'rgba(42,52,44,.8)', 2);
-            ctx.fillStyle = sunken ? '#7fe8bd' : '#8fe8ff';
-            for (let i = 0; i < (sunken ? 4 : 7); i++) {
-                const y = 170 + i * (sunken ? 38 : 26);
-                ctx.beginPath(); ctx.arc(256, y, 3.2, 0, Math.PI * 2); ctx.fill();
-            }
-            if (sunken) {
-                // Weed and broken coral hang from the keel: the world ship sank
-                // once and grew over, which no other craftworld shares.
+                // Weed hangs from the keel: this world ship sank and grew over.
                 for (let i = 0; i < 7; i++) {
-                    const x = 206 + i * 17;
-                    line([[x, 402], [x + (i % 2 ? 10 : -7), 442], [x + (i % 2 ? 4 : -2), 486]],
-                        i % 2 ? 'rgba(78,142,116,.72)' : 'rgba(48,104,88,.76)', 2.2 + (i % 3) * .5, .8);
-                }
-                for (let i = 0; i < 5; i++) {
-                    const x = 196 + rand() * 120, y = 412 + rand() * 22;
-                    ctx.globalAlpha = .55 + rand() * .3; ctx.fillStyle = '#b8e6c9';
-                    ctx.beginPath(); ctx.arc(x, y, 1.8 + rand() * 2.4, 0, Math.PI * 2); ctx.fill();
-                }
-            } else {
-                for (let i = 0; i < 18; i++) {
-                    const x = 218 + rand() * 76, y = 156 + rand() * 190;
-                    ctx.globalAlpha = .55 + rand() * .4; ctx.fillStyle = '#ffd98a';
-                    ctx.beginPath(); ctx.arc(x, y, 1.4 + rand() * 1.8, 0, Math.PI * 2); ctx.fill();
+                    const x = 208 + i * 16;
+                    line([[x, 404], [x + (i % 2 ? 9 : -6), 442], [x + (i % 2 ? 4 : -2), 482]],
+                        i % 2 ? 'rgba(70,128,104,.55)' : 'rgba(41,91,78,.62)', 2 + (i % 3) * .5, .8);
                 }
             }
         }
+        // A last pass of atmosphere and film grain ties the face to the planets:
+        // broad, very low-contrast veils cross both the hull and the space.
+        for (let i = 0; i < 16; i++) {
+            const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * 210;
+            soft(R + Math.cos(a) * d, R + Math.sin(a) * d * .9, 54 + rand() * 88, 20 + rand() * 42,
+                i % 3 ? (tyranid ? '#c9a7cf' : sunken ? '#a9d0b8' : '#c2e1e8')
+                    : (tyranid ? '#2a1832' : '#102b33'), .022 + rand() * .028, a * .3);
+        }
+        for (let i = 0; i < 360; i++) {
+            const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * (R - 14);
+            patch(R + Math.cos(a) * d, R + Math.sin(a) * d, .35 + rand() * 1.1, .3 + rand() * .9,
+                i % 5 ? 'rgba(235,244,240,.55)' : 'rgba(5,10,12,.65)', .022 + rand() * .05, rand() * Math.PI);
+        }
+        // The same upper-left light and closing night as the planets. This is
+        // what stops a ship from reading as a bright cut-out on a black card.
+        fsPaintGlobe(ctx, size, tyranid ? 'bioship' : 'craftworld',
+            { light: tyranid ? '#cdbf9d' : (sunken ? '#9ed3c4' : '#a9dbcb') }, rand);
+        // The dossier sits straight on the paint like a world's south cap;
+        // there is no black plaque that would make the ship a different object.
+        soft(R, 470, 150, 36, '#02070a', .28, 0);
+        this.drawWorldDossier(ctx, R, 466, world, { icon: 34, chip: 32, gap: 8, font: 36 });
         ctx.globalAlpha = 1;
         ctx.restore();
-        // The command dossier: the same icons as a world's south cap, on a dark
-        // plate that belongs to the painted face.
-        ctx.fillStyle = 'rgba(6,10,14,.90)';
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(40, 444, 432, 54, 13); else ctx.rect(40, 444, 432, 54);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(212,177,104,.62)'; ctx.lineWidth = 2;
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(40, 444, 432, 54, 13); else ctx.rect(40, 444, 432, 54);
-        ctx.stroke();
-        this.drawWorldDossier(ctx, R, 471, world, { icon: 30, chip: 28, gap: 7, font: 32 });
-        // A quiet rim closes the piece on the table.
-        ctx.globalAlpha = .55; ctx.strokeStyle = tyranid ? 'rgba(170,236,160,.66)' : 'rgba(194,240,255,.74)';
-        ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(R, R, R - 5, 0, Math.PI * 2); ctx.stroke();
         tex.update(false);
         return tex;
     },

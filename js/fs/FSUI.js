@@ -1800,9 +1800,11 @@ const FSUI = {
         help.type = 'button';
         help.append(this.el('span', 'fs-faction-help-mark', '?'), this.el('span', '', 'Как играть'));
         help.title = 'Короткая памятка: чем играет каждая фракция';
-        help.addEventListener('click', () => this.openFactionHelp(info.factions || []));
+        help.addEventListener('click', () => this.openFactionHelp(info.factions || [], '', help));
         factionHead.append(help);
         body.append(factionHead);
+        this.lobbyHelpHost = body;
+        this.lobbyHelpPop = null;
         const grid = this.el('div', 'fs-faction-grid');
         (info.factions || []).forEach((f, i) => {
             // A faction taken by somebody else stays open: several players may
@@ -1832,7 +1834,7 @@ const FSUI = {
             const openMemo = ev => {
                 if (ev && ev.stopPropagation) ev.stopPropagation();
                 if (ev && ev.preventDefault) ev.preventDefault();
-                this.openFactionHelp(info.factions || [], f.id);
+                this.openFactionHelp(info.factions || [], f.id, ask);
             };
             ask.addEventListener('click', openMemo);
             ask.addEventListener('keydown', ev => {
@@ -1921,49 +1923,57 @@ const FSUI = {
         }
     },
 
-    // The short field manual of the twelve armies. Each note is the same
-    // promise the faction sheet makes: what the army does better than anybody
-    // else and what it pays for that. Written for a player who has just opened
-    // the lobby and has not read a single card yet.
+    // The short field manual of the twelve armies. Costs and command levels are
+    // the same for everybody, so each note names the actual stat profile, the
+    // starting force and the printed faction ability — the things that really
+    // differ between the sheets. Numbers and abilities are taken from
+    // docs/forbidden-stars/02-factions.md (and the generated FSData.js), not
+    // from general Warhammer flavour.
     factionBriefs: {
-        'имперская-гвардия': 'Армия массы, окопов и тяжёлой техники. Дешёвые пехотинцы занимают миры и держат гарнизоны, а танки и артиллерия превращают открытый бой в огневой мешок. Гвардия прощает потери и умеет обороняться, но перебрасывает силы медленно и уступает в манёвре.',
-        'некроны': 'Медленная, почти неубиваемая армия. Немногочисленные отряды дороги, зато прочны и бьют тяжело; занятый мир быстро становится крепостью. Некроны не любят спешку и распылённость: им нужно собрать силы в один кулак и дать им время.',
-        'тираниды': 'Живой рой, который наступает волнами. Дешёвые твари заполняют поле и не жалеют себя, крупные биоформы продавливают оборону, а потери для роя — обычная цена. Тиранидам труднее удерживать много миров сразу: их сила в напоре и численности, а не в обороне.',
-        'эльдары': 'Армия точного удара. Быстрые и хрупкие отряды, сильные стрелки и хороший манёвр позволяют ударить в слабое место и уйти до ответа. Эльдары плохо выдерживают долгий обмен ударами: им нужны инициатива, дистанция и расчёт.',
-        'космодесант-хаоса': 'Наступление на двух скоростях. Дешёвые культисты занимают плацдармы и первыми принимают удар, а элитные десантники, машины и титаны наносят решающий удар. Хаос силён контрастом массы и элиты, но требует терпения: дорогие отряды нельзя тратить зря.',
-        'орки': 'Драка ради драки. Много прочных и агрессивных бойцов, тяжёлая техника и огромные машины; орки лезут вперёд и берут числом и напором. Тонкий манёвр и дальний расчёт — не их сильная сторона, зато в ближнем бою они чувствуют себя дома.',
-        'космодесант': 'Малая, но очень сильная армия. Каждый отряд — универсальный ветеран, способный и стрелять, и драться, а флот и тяжёлая техника поддерживают удар с орбиты. Десант не может позволить себе потери, поэтому побеждает концентрацией сил и точным выбором цели.',
-        'империя-тау': 'Армия огня и подготовки. Дальнобойные отряды и сильный флот расстреливают противника на дистанции, а гибкие решения позволяют подстроиться под угрозу. В ближнем бою Тау хрупки, поэтому им важно не подпускать врага и заранее выбирать линию огня.',
-        'инквизиция': 'Армия давления и наказания. Инквизиция бьёт по слабым местам, ломает планы и заставляет противника ошибаться, жертвуя малым ради большого. Она требует расчёта и не прощает безрассудства, зато умеет выигрывать там, где противник не ждёт.',
-        'темные-эльдары': 'Хищный рейд. Быстрые, хрупкие отряды живут за счёт добычи: чем больше чужих и ничейных миров рядом, тем сильнее набег. Тёмные эльдары не держат строй и не любят честного обмена ударами — они берут скоростью, жадностью и внезапностью.',
-        'сестры-битвы': 'Армия веры и крепости. Стойкая пехота с высокой моралью, мощные корабли и постройки позволяют занять мир и превратить его в бастион. Сестры сильны в обороне и контратаке, но им трудно распылять силы на многие фронты.',
-        'адептус-механикус': 'Промышленная война. Много техники, тяжёлых машин и титанов, сильная экономика и умение строить там, где идёт бой. Механикус побеждает логистикой и огневой мощью, но дорогая армия требует времени на развёртывание.',
+        'имперская-гвардия': 'Пехота, которая держит мир числом, и тяжёлая техника, которая его отбивает. Гвардейцев можно держать до двенадцати — больше, чем любых других пехотинцев, — а огрины, танки и линкоры добавляют прочность и огонь. На приказе доминирования гвардия разворачивает у фабрики сразу несколько наземных отрядов со скидкой, поэтому ей важно удержать мир с фабрикой и накопить силы.',
+        'некроны': 'Прочная армия, которая не столько бежит вперёд, сколько не даёт себя выбить. Воины при обычной цене имеют бой 2 и прочность 3, а высокие тиры дают ещё больше прочности, но их запас мал: монолитов до двух, Ктан один. Способность перебрасывает любое число отрядов из одного мира в дружественный мир с постройкой, поэтому некроны стягивают силы к своим крепостям и заставляют противника штурмовать прочную оборону.',
+        'тираниды': 'Рой, который выигрывает числом и готов платить потерями. Гаунты — массовая пехота, пожиратели — дешёвые корабли, воины и карнифексы добавляют бой, а био-титан бьёт на 5 и входит в число самых сильных титанов. На доминировании рой получает дополнительный ресурс и может держать до четырёх жетонов, поэтому быстрее восстанавливает армию после боёв, но нижние тиры у роя хрупкие.',
+        'эльдары': 'Армия высокого боя и низкой прочности нижних тиров. Аспектные воины бьют на 2 при прочности 1, фрегаты — на 3, исследователи пустоты — на 4, но даже титан не становится крепче. Способность переносит отряд из активной системы в любой дружественный мир, поэтому эльдары собирают удар в одном месте и уходят, а не держат долгий обмен.',
+        'космодесант-хаоса': 'Масса культистов и ударная элита. Культистов можно держать до девяти, космодесант Хаоса бьёт на 3, а крейсеры и титаны — на 4; прочность растёт от пехоты к машинам. Способность перебрасывает культиста в соседний дружественный или никем не контролируемый мир, поэтому Хаос сначала занимает плацдармы дешёвой пехотой, а потом подводит туда тяжёлые отряды.',
+        'орки': 'Много прочных бойцов и тяжёлая техника. Бойзов можно держать до девяти, нобзы имеют прочность 4, батлвагоны — 5, а гарганты и килл-круизеры — 6; старт даёт сразу четырёх бойзов. Способность покупает отряд прямо в дружественный мир активной системы, поэтому орки быстро набивают нужный мир войсками и давят массой, хотя их мораль ниже, чем у элитных армий.',
+        'космодесант': 'Армия высокой морали и универсальных отрядов. Скаутов на старте четыре, они дают заслон, космодесант бьёт на 2 при прочности 3 и морали 3, а баржи и титаны добавляют прочности и огня. Способность за материю превращает скаутов в космодесант, а космодесант — в ленд-рейдер, поэтому десант наращивает элиту из уже стоящих отрядов, но не может позволить себе лишние потери.',
+        'империя-тау': 'Армия высокого боя и низкой прочности, которая побеждает подготовкой. Воины огня бьют на 2 при прочности 1, бронекостюмы — на 3, танки и линкоры — на 4–5, но часть кораблей хрупкая. В системе со своими силами Тау тянет четыре карты событий и разыгрывает одну, поэтому может подстроиться под угрозу и выбрать момент лучше противника.',
+        'инквизиция': 'Армия давления, которая ломает противника до боя. Штурмовики и крейсеры бьют на 2, караул и вилькирии — на 3–4, а чёрные корабли прочны; элиты мало. Способность деморализует вражеский корабль или наземный отряд уровня не выше второго в соседней системе, деморализуя для этого собственный корабль или штурмовик, поэтому инквизиция выбивает ключевые силы на расстоянии, но платит за это своими немногочисленными войсками.',
+        'темные-эльдары': 'Рейдеры без наземного отряда второго уровня. Воины и ведьмы бьют на 2–3 при небольшой прочности, а крейсеры и гаснущие солнца дают 3–5; зато кораблей можно держать много. Способность приносит жетон подкрепления за каждый неконтролируемый или вражеский мир в активной системе, где стоит ваш недеморализованный корабль, и перебрасывает корабль, поэтому тёмные эльдары живут набегами и не держат строй.',
+        'сестры-битвы': 'Стойкая армия с высокой моралью и сильным флотом. Сестры битвы и ренетентии дают много морали, танки Экзорцист бьют на 4, а гранд-крейсеры — на 6, лучший бой среди кораблей. Способность покупает постройку в дружественный мир активной системы, поэтому сёстры быстро закрепляются на мире и превращают его в бастион.',
+        'адептус-механикус': 'Армия техники и производства. Скитарии многочисленны, катафроны и онагры дают прочную технику, а тяжёлые титаны — бой 3 при прочности 5; старт включает титана. Способность передвигает фабрику в этот или соседний мир, поэтому Механикус может ставить производство ближе к фронту и выигрывать экономикой, но зависит от фабрик и тяжёлых машин.',
     },
 
-    // The «? Как играть» sheet of the lobby. It opens over the card and closes
-    // by its button; the faction grid underneath stays untouched.
-    openFactionHelp(factions, factionId) {
+    // The «? Как играть» note of the lobby. It is a small popover beside the
+    // trigger, not a separate screen: the faction grid stays visible and the
+    // player can compare armies without losing his place.
+    openFactionHelp(factions, factionId, anchor) {
         const root = this.modernRoot;
         if (!root) return;
+        const host = (this.lobbyHelpHost && this.lobbyHelpHost.append) ? this.lobbyHelpHost : root;
+        const old = this.lobbyHelpPop || (host.querySelector ? host.querySelector('.fs-faction-help-pop') : null);
+        if (old) {
+            if (typeof old.remove === 'function') old.remove();
+            if (host.children && host.children.includes(old) && host.removeChild) host.removeChild(old);
+        }
         const all = factions || [];
         const focus = factionId ? all.filter(f => f.id === factionId) : all;
         const single = focus.length === 1 && factionId ? focus[0] : null;
-        const old = root.querySelector ? root.querySelector('.fs-faction-help-overlay') : null;
-        if (old && typeof old.remove === 'function') old.remove();
-        const overlay = this.el('div', 'fs-faction-help-overlay');
-        const pane = this.el('div', 'fs-faction-help-pane');
+        const pop = this.el('div', 'fs-faction-help-pop' + (single ? ' is-single' : ''));
+        pop.setAttribute('role', 'dialog');
+        pop.setAttribute('aria-label', single ? 'Как играть за фракцию ' + (single.name || single.id) : 'Как играть за фракции');
         const head = this.el('div', 'fs-faction-help-head');
         const titles = this.el('div');
         titles.append(this.el('h3', '', single ? 'Как играть: ' + (single.name || single.id) : 'Как играть за фракции'));
         titles.append(this.el('p', '', single
-            ? 'Кратко: роль армии, её сильная сторона и цена, которой она за это платит.'
-            : 'Короткая памятка: чем силён каждый флот и за что он платит. Выберите фракцию по вкусу — стиль важнее цвета.'));
+            ? 'Коротко: чем эта армия отличается характеристиками, стартовыми силами и способностью.'
+            : 'Цены и командные уровни отрядов у фракций общие. Отличаются боевые значения, прочность, мораль, стартовые силы, способности и колоды.'));
         head.append(titles);
         const close = this.el('button', 'fs-faction-help-close', '×');
         close.type = 'button'; close.title = 'Закрыть памятку';
-        close.addEventListener('click', () => { if (typeof overlay.remove === 'function') overlay.remove(); });
+        close.addEventListener('click', () => { if (typeof pop.remove === 'function') pop.remove(); if (this.lobbyHelpPop === pop) this.lobbyHelpPop = null; });
         head.append(close);
-        pane.append(head);
+        pop.append(head);
         const list = this.el('div', 'fs-faction-help-list');
         for (const f of focus) {
             const row = this.el('div', 'fs-faction-help-row');
@@ -1975,12 +1985,27 @@ const FSUI = {
             row.append(crest, text);
             list.append(row);
         }
-        pane.append(list);
-        overlay.append(pane);
-        overlay.addEventListener('click', e => {
-            if (e && e.target === overlay && typeof overlay.remove === 'function') overlay.remove();
-        });
-        root.append(overlay);
+        pop.append(list);
+        host.append(pop);
+        this.lobbyHelpPop = pop;
+        // Place the note next to its trigger. The lobby body is the positioning
+        // context, so the note scrolls with the faction grid instead of floating
+        // over the whole game screen.
+        if (anchor && anchor.getBoundingClientRect && host.getBoundingClientRect) {
+            const r = anchor.getBoundingClientRect(), h = host.getBoundingClientRect();
+            const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+            const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+            const width = Math.min(single ? 340 : 390, Math.max(240, h.width - 24));
+            pop.style.width = width + 'px';
+            const height = Math.min(pop.offsetHeight || 360, vh - 24);
+            let left = r.left - h.left + host.scrollLeft;
+            left = Math.max(8, Math.min(left, h.width - width - 8));
+            let top = r.bottom - h.top + host.scrollTop + 8;
+            if (r.bottom + height + 16 > vh) top = r.top - h.top + host.scrollTop - height - 8;
+            const visibleBottom = host.scrollTop + h.height - height - 8;
+            top = Math.max(host.scrollTop + 8, Math.min(top, Math.max(host.scrollTop + 8, visibleBottom)));
+            pop.style.left = left + 'px'; pop.style.top = top + 'px';
+        }
     },
 
     // --- the model tuner (lobby mode «models») --------------------------------
