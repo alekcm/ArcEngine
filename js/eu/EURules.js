@@ -16252,6 +16252,7 @@ function scriptGrantProvince(state, who, row, step) {
     if (row.territory) mat.colonies.push({ area: row.area, type: step.size || row.size || 'small', unrest: !!step.unrest });
     else {
         const token = { name: row.name, area: row.area, size: step.size || row.size || 'small', capital: false, unrest: !!step.unrest };
+        if (step.provisional && state.contentEvent) token.partition = state.contentEvent.id;
         if (step.kind === 'vassal' && !mat.bot) {
             for (let i = 0; i < (token.size === 'large' ? EURulesData.ECONOMY.VASSAL_PAIR : 1); i++) mat.vassals.push({ ...token, ...(vassalRealm ? { realm: vassalRealm } : {}) });
             // §11.2: the Overlord can retain their Marriage, other PRs cannot.

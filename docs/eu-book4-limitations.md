@@ -16,9 +16,6 @@ changes. Automatic handling is not proof that a rule is correct.
   card, in particular the following approximations in `scriptDdExtra`
   (`EURules.js`):
   - `personalUnion` (269B A) offers married NPRs only, not married Vassals;
-  - `partitionSettle` (44A-3) expects Towns marked `partition`, which the
-    Town placement of the A option does not yet set, so the "2+ PRs" removal
-    does not fire;
   - `jointActivation` (460B B) grants two independent Activations instead of a
     common destination;
   - `iceAgeAid` (34A-4) uses the Event's affected list for "lost Towns";
