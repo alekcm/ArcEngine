@@ -830,6 +830,11 @@ const FSView = {
     // coast, etc.) at its own hand-placed focal point and orientation.
     drawPlanetSignature(ctx, size, p, rand, patch) {
         if (!p) return;
+        // Not every surveyed cue is a landform. Thin decorative scribbles
+        // (storm eddies, ice fractures, machine circuits, wind shelves) made
+        // the worlds look like tangled wire at board zoom. Keep only built-up
+        // cities, molten rifts, craters and broad filled land/sea shapes.
+        if (/wraithbone|sulfur|sand-arc|ash-ribbon|marbled|orbital-forge|wire|cage|graticule|ice|polar|frost|glacier|crag|storm|maelstrom|vortex|spiral|gyre|current|wind|shelf|rift|scar|ridge|fold|fault|diagonal|tooth|night-terminator|bioship|filigree|fleck|circuit|etched|cyan|plate|machine|organic|vein|eye|band|giant/i.test(p.motif)) return;
         const R = size / 2, x = p.x * size, y = p.y * size, a = p.angle || 0;
         const light = p.light, land = p.land, dark = p.shadow, accent = p.accent;
         const stroke = (color, alpha, width, fn) => {
@@ -1578,25 +1583,8 @@ const FSView = {
                 ctx.beginPath(); ctx.ellipse(R, cy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
             }
         }
-        // Weather: thin waves spread evenly from pole to pole. Each one crosses
-        // the whole face, so the pattern reads as a planet-wide current and not
-        // as a single tangle of lines. A forge world gets smoke-brown streaks.
-        const weather = forge ? 10 : 18;
-        for (let i = 0; i < weather; i++) {
-            const y = size * (i + .5) / weather + (rand() - .5) * size / weather * .5;
-            const amp = 3 + rand() * 8;
-            const period = .8 + rand() * 1.7;
-            const phase = rand() * Math.PI * 2;
-            ctx.globalAlpha = (forge ? .025 : .05) + rand() * (forge ? .05 : .1);
-            ctx.strokeStyle = forge ? '#c9b79e' : '#e8f7ff'; ctx.lineWidth = .9 + rand() * 2.2;
-            ctx.beginPath();
-            for (let k = 0; k <= 56; k++) {
-                const x = size * k / 56;
-                const yy = y + Math.sin(x / size * Math.PI * 2 * period + phase) * amp;
-                if (!k) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
-            }
-            ctx.stroke();
-        }
+        // No decorative weather strokes: the surface stays clean. Cloud work
+        // lives in the separate, soft cloud layer.
         // Lit from the top-left: a planet reads as a body, not as a sticker.
         ctx.globalAlpha = 1;
         const light = ctx.createLinearGradient(0, 0, size, size);
@@ -1719,10 +1707,6 @@ const FSView = {
                 ctx.bezierCurveTo(420, cy + h * .92, 360, cy - h * .02, 275, cy + h * .38);
                 ctx.bezierCurveTo(174, cy + h * .82, 105, cy - h * .05, -20, cy + h * .5);
                 ctx.closePath(); ctx.fill();
-                ctx.globalAlpha = .18; ctx.strokeStyle = i % 2 ? profile.light : profile.shadow; ctx.lineWidth = 3;
-                ctx.beginPath(); ctx.moveTo(-12, cy + h * .52);
-                ctx.bezierCurveTo(125, cy + h * .08, 205, cy + h * .91, 310, cy + h * .45);
-                ctx.bezierCurveTo(395, cy + h * .1, 456, cy + h * .86, 524, cy + h * .32); ctx.stroke();
             }
         } else if (type === 'terran' || type === 'ringed') {
             // Blue water and several connected green / ochre landmasses.
@@ -1781,15 +1765,9 @@ const FSView = {
                 const x = rand() * size, y = 24 + rand() * 464;
                 patch(x, y, 42 + rand() * 118, 5 + rand() * 16, profile ? (i % 4 ? profile.light : profile.accent) : (i % 4 ? '#78b7c1' : '#c0d9d5'), .09 + rand() * .11, (rand() - .5) * .6);
             }
-            if (type === 'storm') {
-                // Displaced, broken eddies across the weather field. Avoid the
-                // old single bullseye in the centre that made every storm world
-                // look like a target.
-                for (const [dx, dy, rx, ry, turn] of [[-104, -82, 67, 24, -.3], [92, -6, 54, 20, .24], [-36, 112, 42, 16, -.16]]) {
-                    ctx.globalAlpha = .16; ctx.strokeStyle = profile ? profile.light : '#d0e4e2'; ctx.lineWidth = 11;
-                    ctx.beginPath(); ctx.ellipse(R + dx, R + dy, rx, ry, turn, .2, Math.PI * 1.48); ctx.stroke();
-                }
-            } else {
+            // The water is painted with broad patches only: no eddy outlines
+            // that read as broken lines over the planet.
+            if (type !== 'storm') {
                 for (let i = 0; i < 3; i++) patch(72 + rand() * 368, 76 + rand() * 360, 18 + rand() * 24, 8 + rand() * 10, '#b9d7cd', .16, rand());
             }
         } else if (type === 'ice') {
@@ -2007,35 +1985,9 @@ const FSView = {
         // the exact landform/composition cue seen on that world's survey sheet.
         this.drawPlanetSignature(ctx, size, profile, rand, patch);
 
-        // Gentle atmosphere and surface reflection preserve the previous miniature look.
-        if (['terran', 'ringed', 'polar', 'ocean', 'storm', 'ice', 'gas', 'organic', 'bioship', 'craftworld', 'acid'].includes(type)) {
-            for (let i = 0; i < (type === 'gas' ? 24 : 18); i++) {
-                const y = 20 + rand() * (size - 40);
-                ctx.globalAlpha = .035 + rand() * (type === 'gas' ? .09 : .07);
-                ctx.fillStyle = type === 'acid' ? '#e0dc8e' : '#e8f7ff';
-                ctx.beginPath(); ctx.ellipse(rand() * size, y, 55 + rand() * 105, 5 + rand() * 16, (rand() - .5) * .35, 0, Math.PI * 2); ctx.fill();
-            }
-        }
-        // The same even latitude weather as the ordinary worlds: every line
-        // crosses the whole face, so a profiled world does not lose its weather
-        // when it gains its individual landform.
-        if (['terran', 'ringed', 'polar', 'ocean', 'storm', 'ice', 'gas', 'organic', 'bioship', 'craftworld', 'acid'].includes(type)) {
-            const weather = type === 'gas' ? 12 : 14;
-            for (let i = 0; i < weather; i++) {
-                const y = size * (i + .5) / weather + (rand() - .5) * size / weather * .45;
-                const amp = 3 + rand() * 8, period = .8 + rand() * 1.7, phase = rand() * Math.PI * 2;
-                ctx.globalAlpha = .035 + rand() * .075;
-                ctx.strokeStyle = type === 'acid' ? '#e0dc8e' : '#e8f7ff';
-                ctx.lineWidth = .9 + rand() * 2;
-                ctx.beginPath();
-                for (let k = 0; k <= 56; k++) {
-                    const x = size * k / 56;
-                    const yy = y + Math.sin(x / size * Math.PI * 2 * period + phase) * amp;
-                    if (!k) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
-                }
-                ctx.stroke();
-            }
-        }
+        // The surface carries no decorative weather scribbles. The separate
+        // cloud layer still gives soft, moving weather without painting lines
+        // over continents, cities or rifts.
         ctx.globalAlpha = 1;
         const light = ctx.createLinearGradient(0, 0, size, size);
         light.addColorStop(0, 'rgba(255,247,230,.22)'); light.addColorStop(.5, 'rgba(255,255,255,0)'); light.addColorStop(1, 'rgba(2,6,12,.55)');

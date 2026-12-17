@@ -6373,7 +6373,7 @@ screen('planet-prototypes', 'у каждого названного мира с�
     return true;
 });
 
-screen('planet-paint-1', 'погода, полосы газовых миров и облака покрывают всю планету, а не собираются в центр', () => {
+screen('planet-paint-1', 'на планетах нет случайных завихрений и ломаных линий; газовые полосы, облака, кузня и город остаются', () => {
     const size = 512, R = size / 2;
     const makeCanvas = () => {
         const out = { strokes: [], fills: [], ellipses: [], rects: [] };
@@ -6414,17 +6414,11 @@ screen('planet-paint-1', 'погода, полосы газовых миров �
     };
     const view = { scene: null, planetMaterials: new Map() };
     try {
-        // 1. Обычный мир: тонкие волны идут от края до края и разложены по
-        //    всей высоте диска, а не сбиваются в одну пачку.
+        // 1. Обычный мир: поверхность больше не покрыта декоративными
+        //    синусоидами и случайными линиями.
         FS_VIEW.planetTexture(view, 'Testworld', null);
-        const weather = canvases.at(-1).strokes.filter(p => p.pts.length >= 40);
-        if (weather.length < 16) return 'волн слишком мало: ' + weather.length;
-        for (const wave of weather) {
-            const xs = wave.pts.map(p => p[0]);
-            if (Math.min(...xs) > 2 || Math.max(...xs) < size - 2) return 'волна не проходит через всю планету: x ' + Math.min(...xs) + '…' + Math.max(...xs);
-        }
-        const ys = weather.map(p => p.pts[0][1]);
-        if (Math.min(...ys) > 40 || Math.max(...ys) < size - 40) return 'волны собрались в полосе: y ' + Math.min(...ys) + '…' + Math.max(...ys);
+        const lines = canvases.at(-1).strokes.filter(p => p.pts.length >= 20);
+        if (lines.length) return 'на обычном мире остались случайные линии: ' + lines.length;
 
         // 2. Газовый мир: каждая полоса — длинная волна через весь диск,
         //    полосы покрывают почти всю высоту.
@@ -6470,6 +6464,17 @@ screen('planet-paint-1', 'погода, полосы газовых миров �
         FS_VIEW.planetTexture(view, 'An Torren Tooth', null, '11A');
         const torren = canvases.at(-1);
         if (!torren.fills.length) return 'у Ан Торрен Туз нет поверхности';
+
+        // 6. Eisен и Dysunn попадали в случайные ледяные трещины и штормовые
+        //    дуги. Теперь у них только широкая фактура поверхности.
+        FS_VIEW.planetTexture(view, 'Eisen', null, '?');
+        if (canvases.at(-1).strokes.some(p => p.pts.length >= 20)) return 'у Eisen остались случайные ломаные линии';
+        FS_VIEW.planetTexture(view, 'Dysunn', null, '?');
+        if (canvases.at(-1).strokes.some(p => p.pts.length >= 20)) return 'у Dysunn остались случайные завихрения';
+
+        // 7. Настоящий рельеф не трогаем: лавовые разломы Нараки остаются.
+        FS_VIEW.planetTexture(view, 'Naraka', null, '?');
+        if (!canvases.at(-1).strokes.length) return 'у Нараки пропали лавовые разломы';
         return true;
     } finally {
         ctx.BABYLON.DynamicTexture = saved;
