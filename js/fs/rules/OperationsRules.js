@@ -112,12 +112,11 @@ class OperationsRules {
         // the still-in-play plan instead of his next order later in the round.
         const offerKey = OrderScheme.key(state, seat, sys.id, sys.tokens.length);
         const scheme = OrderScheme.of(state);
-        if (!scheme.asked(offerKey)) {
-            scheme.offer(offerKey);
-            if (this.maybeScheme(state, seat, 'operations',
+        if (!scheme.asked(offerKey)
+            && this.maybeScheme(state, seat, 'operations',
                 { kind: 'event', ctx: { operationScheme: true } }, { instead: true })) {
-                return { ok: true, pending: true };
-            }
+            scheme.offer(offerKey);
+            return { ok: true, pending: true };
         }
         // The player may put the token on his event deck instead of resolving it.
         if (cmd.toEventDeck) {
@@ -129,6 +128,18 @@ class OperationsRules {
             this.engine.log(state, seat, p.name + ' отложил приказ на колоду событий' + (deck === p ? '' : ' игрока ' + deck.name) + '.');
             this.nextTurn(state);
             return { ok: true };
+        }
+        // «Перед тем как раскрыть приказ во время фазы действий…» («Гнездо
+        // выводка», «Военный совет», «Псионическая война»): the plan is used
+        // BEFORE the reveal, and the order is still revealed afterwards. It is
+        // offered at every reveal, not only at the first one of the phase.
+        const preKey = 'before:' + offerKey;
+        if (!scheme.asked(preKey) && !scheme.asked(offerKey)
+            && this.maybeScheme(state, seat, 'operations', {
+                kind: 'order', ctx: { resumeOrderReveal: { seat, system: sys.id } },
+            }, { beforeOrder: true })) {
+            scheme.offer(preKey);
+            return { ok: true, pending: true };
         }
         sys.tokens.pop();
         top.faceUp = true;
@@ -550,9 +561,19 @@ class OperationsRules {
         // of the schemes of the START of the operations phase, and lasts only
         // for the turn on which it was offered.
         if (trigger === 'operations') {
-            schemes = opts && opts.instead
-                ? schemes.filter(s => s.insteadOfOrder)
-                : schemes.filter(s => !s.insteadOfOrder);
+            if (opts && opts.beforeOrder) schemes = schemes.filter(s => !s.insteadOfOrder);
+            else if (opts && opts.instead) schemes = schemes.filter(s => s.insteadOfOrder);
+            else schemes = schemes.filter(s => !s.insteadOfOrder);
+            // «… деморализовать 1 отряд противника в системе, где есть хотя бы
+            // 1 ваш отряд» («Отрава Нургла»): a plan that has no such foe at all
+            // is not offered — accepting it would burn the card for nothing.
+            if (opts && opts.instead) {
+                const mine = new Set(state.units.filter(u => u.seat === seat && !u.routed).map(u => u.system));
+                const hasTarget = state.units.some(u => u.seat !== seat
+                    && Teams.of(state).isFoe(seat, u.seat) && mine.has(u.system));
+                schemes = schemes.filter(s => !(s.steps || []).some(x => x && x.op === 'route' && x.sameSystemMine)
+                    || hasTarget);
+            }
         }
         // «В начале последнего раунда битвы вы можете сбросить эту карту»
         // («Несокрушимая вера»): only the last round opens that window.

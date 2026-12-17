@@ -432,6 +432,8 @@ class SetupRules {
         const sys = this.createSystemFromTile(state, tile, seat, cell.row, cell.col, rotation);
         state.systems.push(sys);
         board.placeTile(seat, sys.id, tileIndex);
+        // The notice of the previous reveal belongs to the previous tile.
+        board.record.lastRequisition = null;
         this.engine.log(state, seat, state.players[seat].name + ' разместил систему ' + tile.id + '.');
         // In Blitz each tile placement opens a public requisition choice before
         // the owner places his initial forces on this system.

@@ -1832,6 +1832,31 @@ const TABLE = [
         new: "const low = view.material('tok-under-' + faceName + '-' + faction + '-face', color);",
         why: "жетоны разных приказов одной фракции делят нижний материал и показывают знак последнего",
     },
+    // --- знамёна фракций: цвет и рисунок на жетонах
+    {
+        check: "faction-flags-1", file: "js/fs/FSView.js",
+        old: "        const color = this.factionColor(o.faction) || ownerColor || '#e3b64f';",
+        new: "        const color = ownerColor || this.factionColor(o.faction) || '#e3b64f';",
+        why: "жетон цели красится краской игрока, а не цветом фракции",
+    },
+    {
+        check: "faction-flags-1", file: "js/fs/FSView.js",
+        old: "        plinth.parent = root; plinth.position.y = 1.5; plinth.material = base;",
+        new: "        plinth.parent = root; plinth.position.y = 1.5; plinth.material = gold;",
+        why: "подставка жетона цели осталась бронзовой, а флаг — цветной",
+    },
+    {
+        check: "faction-flags-1", file: "js/fs/FSView.js",
+        old: "            emblem.material = this.factionEmblemMaterial(view, o.faction);",
+        new: "            emblem.material = this.factionFlagMaterial(view, o.faction, color);",
+        why: "на флаге жетона цели нет иконки фракции",
+    },
+    {
+        check: "faction-flags-1", file: "js/fs/FSView.js",
+        old: "                : this.factionTexture(view, faction);",
+        new: "                : this.factionTexture(view, 'орки');",
+        why: "закрытый жетон приказа показывает чужой флаг",
+    },
     // --- Коалиция: лобби, матовые фигуры, краска меток
     {
         check: "coal-matte-1", file: "js/fs/FSView.js",
@@ -1847,21 +1872,21 @@ const TABLE = [
     },
     {
         check: "coal-matte-1", file: "js/fs/FSView.js",
-        old: "        const gem = view.material('objective-' + o.faction, this.factionColor(o.faction), { emissive: !view.matte });",
-        new: "        const gem = view.material('objective-' + o.faction, this.factionColor(o.faction), { emissive: true });",
-        why: "камни жетонов целей командной партии светятся",
+        old: "        const gem = view.material('objective-' + o.faction + '-' + color, color);",
+        new: "        const gem = view.material('objective-' + o.faction + '-' + color, color, { emissive: true });",
+        why: "камни жетонов целей светятся",
     },
     {
         check: "coal-matte-1", file: "js/fs/FSView.js",
-        old: "        cloth.material = view.material('flag-cloth-' + ownerColor, ownerColor, { emissive: !view.matte });",
-        new: "        cloth.material = view.material('flag-cloth-' + ownerColor, ownerColor, { emissive: true });",
-        why: "флаги командной партии светятся",
+        old: "        cloth.material = this.factionFlagMaterial(view, o.faction, color);",
+        new: "        cloth.material = this.factionFlagMaterial(view, o.faction, color); cloth.material.emissiveColor = BABYLON.Color3.FromHexString(color).scale(.6);",
+        why: "флаги жетонов целей светятся",
     },
     {
         check: "coal-matte-1", file: "js/fs/FSView.js",
-        old: "            body.material = view.material('tok-body-' + color, color, { emissive: !view.matte });",
+        old: "            body.material = view.material('tok-body-' + color, color);",
         new: "            body.material = view.material('tok-body-' + color, color, { emissive: true });",
-        why: "жетоны приказов командной партии светятся",
+        why: "жетоны приказов светятся",
     },
     {
         check: "coal-matte-1", file: "js/fs/FSView.js",

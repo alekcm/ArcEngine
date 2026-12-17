@@ -290,7 +290,7 @@ const TABLE = [
     {
         card: 'Благословение Бога-Машины', faction: MECH,
         file: 'js/fs/rules/DeployRules.js',
-        old: 'const cost = Math.max(0, (stats.cost || 0) - (o.cache ? FS_RULES_CONFIG.CACHE_VALUE : 0));',
+        old: 'const cost = Math.max(0, printed - (o.cache ? FS_RULES_CONFIG.CACHE_VALUE : 0));',
         new: 'const cost = Math.max(0, (stats.cost || 0) - (o.cache ? 1 : 0));',
         why: 'полученный жетон запасов уменьшает цену постройки на 2, а не на 1',
     },
@@ -491,7 +491,7 @@ const TABLE = [
         card: 'Смена военного производства', faction: IG,
         file: 'js/fs/FSEffects.js',
         old: 'R.player(state, seat).gainMateriel(a.world.materiel || 0);',
-        new: '/*мутация: материя мира не приходит*/',
+        new: 'R.player(state, seat).gainMateriel(0);',
         why: '«материалы этого мира»',
     },
     {
@@ -562,7 +562,7 @@ const TABLE = [
     {
         card: 'За Императора!', faction: IG,
         file: 'js/fs/effects/FSDiceSteps.js',
-        old: 'if (liveIndex(s2, i)) turn.put(s2, i, R.rollDice(state, 1)[0]);',
+        old: 'turn.put(s2, i, face);',
         new: '/*мутация: переброс кубика ничего не меняет*/',
         why: '«Перебросьте 1 `any cube`»',
     },
@@ -748,8 +748,8 @@ const TABLE = [
     {
         card: 'Воин фланги', faction: NEC,
         file: 'js/fs/effects/ask/FSDiceAsks.js',
-        old: '            turn.add(dSide, step.kind === \'any\' ? R.rollDice(state, 1)[0] : step.kind);',
-        new: '            /*мутация: кубик не добавляется*/\n            turn.add(dSide, \'att\');',
+        old: '                turn.add(dSide, step.kind);',
+        new: '                /*мутация: кубик не добавляется*/',
         why: '«получите 1 `morale cube`»',
     },
     {
@@ -784,8 +784,8 @@ const TABLE = [
     {
         card: 'Огневая поддержка', faction: IG,
         file: 'js/fs/effects/FSDiceSteps.js',
-        old: '        for (const i of (answer.dice || [])) {\n            if (liveIndex(s2, i)) turn.put(s2, i, R.rollDice(state, 1)[0]);',
-        new: '        for (const i of []) {\n            if (liveIndex(s2, i)) turn.put(s2, i, R.rollDice(state, 1)[0]);',
+        old: '            turn.put(s2, i, face);',
+        new: '            /*мутация: выбранный кубик не перебрасывается*/',
         why: '«перебросьте 1 `def. cube`» — грань кубика меняется',
     },
     {
@@ -849,8 +849,8 @@ const TABLE = [
     {
         card: 'Врата вечности', faction: NEC,
         file: 'js/fs/effects/FSMoveSteps.js',
-        old: "        R.board(state).moveUnit(u, area, { seat });\n        return null;\n    }\n\n    static route(effects, f) {",
-        new: "        /*мутация: отряд остаётся на месте*/\n        return null;\n    }\n\n    static route(effects, f) {",
+        old: '        R.board(state).moveUnit(u, area, { seat });\n        step.done = true;',
+        new: '        /*мутация: отряд остаётся на месте*/\n        step.done = true;',
         why: '«взять … отряд … и поместить его в любой мир … с Монолитом»',
     },
     {
@@ -877,8 +877,8 @@ const TABLE = [
     {
         card: 'Атакующие протоколы', faction: NEC,
         file: 'js/fs/effects/ask/FSDiceAsks.js',
-        old: '            turn.add(dSide, step.kind === \'any\' ? R.rollDice(state, 1)[0] : step.kind);',
-        new: '            /*мутация: кубик не добавляется*/\n            turn.add(dSide, \'att\');',
+        old: '                turn.add(dSide, step.kind);',
+        new: '                /*мутация: кубик не добавляется*/',
         why: '«2 `att.` на карте и 1 кубик боевого духа от Воина»',
     },
     {

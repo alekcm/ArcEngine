@@ -204,8 +204,10 @@ class FSBot {
         this.tried = new Set();
         this.attempts = {};
         // What the bot remembers of its own party: the plan of the round, the
-        // grudges, the orders it laid face down, the tokens it has collected.
-        this.memory = { plan: null, grudges: {}, placed: {}, objectives: 0, battles: new Set(), lines: 0 };
+        // grudges, the orders it laid face down, the tokens it has collected,
+        // and the systems where it has already fought without gaining anything.
+        this.memory = { plan: null, grudges: {}, placed: {}, objectives: 0, battles: new Set(), lines: 0,
+            fight: null, fights: new Map(), boughtRound: 0, bought: 0 };
         /** @type {any} the character once resolved against the faction of the seat */
         this.resolved = null;
         /** @type {((label: string, candidates: any[], pick: any) => void) | null} a hook of the tools that watch the bot think */
@@ -264,6 +266,9 @@ class FSBot {
     /** The next command of this seat, or null when it is not this seat's turn. */
     next(view) {
         if (!this.acts(view)) return null;
+        // Before choosing, look at what happened since the last look: a battle
+        // that ended is remembered by its field and by what it cost.
+        this.observe(view);
         this.character(view);
         const step = this.withLine(view, this.decide(view));
         // A «finish» this seat has already pressed: the order waits for the teammate, and
@@ -271,6 +276,126 @@ class FSBot {
         if (step && FS_BOT.FINISH_LABELS.includes(step.label) && view.order
             && OrderContext.of(view.order).finished(this.seat)) return null;
         return step;
+    }
+
+    // --- the memory of battles ------------------------------------------------
+
+    /**
+     * The battle the bot is in and the battles it has already seen: a bot that
+     * fights two rounds in one system without taking it must try something
+     * else, instead of feeding the same fire with fresh units.
+     */
+    observe(view) {
+        const c = view.combat;
+        if (!c) {
+            if (this.memory.fight) this.finishFight(view);
+            return;
+        }
+        const field = BattleField.of(c);
+        const key = field.system + ':' + field.pos;
+        const current = this.memory.fight;
+        // A new combat object, or the same system after a battle that ended
+        // between two views: close the old record first.
+        if (current && (current.c !== c || current.key !== key)) this.finishFight(view);
+        if (this.memory.fight) {
+            // A long battle is fought round after round in the same place: each
+            // of those rounds counts as a try of the same dead end.
+            this.memory.fight.rounds.add(GamePhase.of(view).round);
+            return;
+        }
+        const teams = Teams.of(view);
+        const here = view.units.filter(u => u.system === field.system && u.area === field.pos);
+        const own = here.filter(u => u.seat === this.seat);
+        const enemy = here.filter(u => teams.isFoe(this.seat, u.seat));
+        const token = (view.objectives || []).some(o => o.system === field.system && o.area === field.pos
+            && teams.sameTeam(this.R.objectiveOwnerSeat(view, o), this.seat));
+        this.memory.fight = {
+            c, key, system: field.system, pos: field.pos,
+            round: GamePhase.of(view).round,
+            side: CombatSides.sideOf(c, this.seat),
+            ownIds: own.map(u => u.id), enemyIds: enemy.map(u => u.id),
+            token, controlBefore: this.R.control(view, this.seat, field.system, field.pos),
+            rounds: new Set([GamePhase.of(view).round]), started: true,
+        };
+    }
+
+    /** Close the record of the battle and remember whether it changed the map. */
+    finishFight(view) {
+        const B = this.brain;
+        const rec = this.memory.fight;
+        this.memory.fight = null;
+        if (!rec || !rec.started) return;
+        // The units that stood in the battle are the only ones that count as
+        // losses here: fresh units that came later are a new story.
+        const alive = new Set(view.units.map(u => u.id));
+        const ownLost = rec.ownIds.filter(id => !alive.has(id)).length;
+        const enemyLost = rec.enemyIds.filter(id => !alive.has(id)).length;
+        const controlAfter = this.R.control(view, this.seat, rec.system, rec.pos);
+        const gained = rec.controlBefore !== 'friendly' && controlAfter === 'friendly';
+        const held = rec.controlBefore === 'friendly' && controlAfter === 'friendly';
+        const fights = this.memory.fights;
+        const prev = fights.get(rec.system);
+        const entry = prev || { system: rec.system, pos: rec.pos, token: false, rounds: new Set(),
+            battles: 0, gained: 0, losses: 0, enemyLosses: 0, lastRound: 0, futile: false };
+        entry.pos = rec.pos;
+        entry.token = !!rec.token;
+        if (gained) {
+            // Taking the world is progress: the dead end is forgotten.
+            entry.rounds.clear();
+            entry.battles = 0;
+            entry.losses = 0;
+            entry.enemyLosses = 0;
+            entry.gained++;
+            entry.futile = false;
+        } else {
+            const rounds = [...(rec.rounds || [rec.round])].sort((a, b) => a - b);
+            // Only a run of consecutive rounds is a dead end: a fight that was
+            // left and taken up again two rounds later is a new decision.
+            if (entry.lastRound && rounds.length && rounds[0] - entry.lastRound > 1) {
+                entry.rounds.clear();
+                entry.battles = 0;
+                entry.losses = 0;
+                entry.enemyLosses = 0;
+            }
+            for (const round of rounds) entry.rounds.add(round);
+            entry.battles++;
+            entry.losses += ownLost;
+            entry.enemyLosses += enemyLost;
+            // The bot is the one who attacked, not the one who defended, and
+            // the fight did not take the area. Two such rounds (or two
+            // attacks in one round) are a dead end; an objective token is not
+            // a dead end while it can still be won.
+            const repeatedInRound = entry.battles >= B.STALEMATE_ATTACKS;
+            entry.futile = !entry.token && rec.side === 'attacker' && !gained && !held
+                && (entry.rounds.size >= B.STALEMATE_ROUNDS || repeatedInRound);
+        }
+        entry.lastRound = Math.max(rec.round, ...(rec.rounds || []));
+        fights.set(rec.system, entry);
+    }
+
+    /**
+     * The battle record of a system while its dead end is still remembered:
+     * full strength in the round it happened, half after one round, gone after
+     * two.
+     */
+    staleAt(view, system) {
+        const rec = this.memory.fights.get(system);
+        if (!rec || !rec.futile) return null;
+        const round = GamePhase.of(view).round || 0;
+        const age = round - rec.lastRound;
+        if (age >= this.brain.STALEMATE_COOLDOWN) return null;
+        const weight = age >= 1 ? this.brain.STALEMATE_WEAKEN : 1;
+        return Object.assign({}, rec, { weight });
+    }
+
+    /** The dead ends that still bias this round: the plan turns away from them. */
+    staleSystems(view) {
+        const out = [];
+        for (const [system] of this.memory.fights) {
+            const rec = this.staleAt(view, system);
+            if (rec) out.push({ system, rec });
+        }
+        return out;
     }
 
     /**
@@ -350,7 +475,7 @@ class FSBot {
         const captured = (me.objectives || 0) > m.objectives;
         m.objectives = me.objectives || 0;
         const lineKind = captured && botChance(rnd, 0.8) ? 'capture' : (changed ? (pick.trigger || pick.kind) : (botChance(rnd, 0.35) ? pick.kind : ''));
-        m.plan = { round, kind: pick.kind, foe: pick.foe === undefined ? null : pick.foe, target: pick.target || null, trigger: pick.trigger || null,
+        m.plan = { round, kind: pick.kind, foe: pick.foe === undefined ? null : pick.foe, target: pick.target || null, targetDefence: pick.targetDefence === undefined ? null : pick.targetDefence, trigger: pick.trigger || null,
             changed, line: lineKind ? FS_BOT_PERSONAS.line(this.character(view).faction, this.character(view).id, lineKind, rnd) : '', said: false };
         return m.plan;
     }
@@ -369,22 +494,42 @@ class FSBot {
         const teams = Teams.of(view);
         const endgame = roundsLeft <= 2 || progress >= 0.65;
         const out = [];
+        // A round after a purchase is a round to put the new units to work:
+        // another ordinary battle is not what the materiel was bought for.
+        const boughtRecently = !endgame && this.memory.boughtRound > 0
+            && GamePhase.of(view).round - this.memory.boughtRound <= 1;
+        const staleRecords = new Map(this.staleSystems(view).map(x => [x.system, x.rec]));
+        const stale = new Set(staleRecords.keys());
+        const staleWeight = system => (staleRecords.get(system) || {}).weight || 0;
+        const staleMax = stale.size ? Math.max(...[...staleRecords.values()].map(r => r.weight || 0)) : 0;
         // Grab: the cheapest of my tokens that are not mine yet — the steps to
-        // it and the army on it, against my own army.
+        // it and the army on it, against my own army. An empty world is much
+        // cheaper than a defended one: a token two marches away is a better
+        // plan than a battle one march away for nothing.
         const myPower = B.sidePower(view, seat);
-        const cost = t => (Number.isFinite(t.steps) ? t.steps : 6) * 1.5 + (t.defence > 0 ? 2 + t.defence / Math.max(1, myPower) * 6 : 0);
+        const empty = t => !(t.defence > 0);
+        const cost = t => {
+            let c = (Number.isFinite(t.steps) ? t.steps : 6) * (empty(t) ? 1.1 : 1.5);
+            c += empty(t) ? 0 : 4 + t.defence / Math.max(1, myPower) * 7;
+            if (!empty(t) && stale.has(t.system)) c += 4 * staleWeight(t.system);
+            return c;
+        };
         const open = targets.filter(t => t.control !== 'friendly').sort((a, b) => cost(a) - cost(b));
         const nearest = open[0] || null;
-        let grab = 8 * w.objective * (0.7 + progress);
+        let grab = 10 * w.objective * (0.7 + progress);
         let grabTrigger = null;
         if (nearest) {
-            grab += Math.max(0, 6 - cost(nearest));
-            if (nearest.defence <= 0 && nearest.steps <= 1) { grab += 3 * (trig.exposed || 1); grabTrigger = 'exposed'; }
+            grab += Math.max(0, 7 - cost(nearest));
+            if (empty(nearest) && nearest.steps <= 2) { grab += 4 * (trig.exposed || 1); grabTrigger = 'exposed'; }
+            if (empty(nearest) && nearest.steps <= 1) grab += 2;
+            if (stale.has(nearest.system)) grab -= 2 * staleWeight(nearest.system);
         }
         if (endgame) { grab += 6 * (trig.endgame || 1); grabTrigger = 'endgame'; }
         const target = nearest ? nearest.id : null;
-        out.push({ kind: 'grab', target, score: grab, trigger: grabTrigger });
-        // Attack: one of the foes (a teammate is never attacked).
+        out.push({ kind: 'grab', target, targetDefence: nearest ? nearest.defence : null, score: grab, trigger: grabTrigger });
+        // Attack: one of the foes (a teammate is never attacked). A battle that
+        // is merely a battle is worth less than a token that is close and open:
+        // the ordinary fights stay on the table, but not before the victory.
         for (const p of view.players) {
             if (!teams.isFoe(seat, p.seat) || p.eliminated) continue;
             let s = 5 * w.aggression * tempo;
@@ -393,11 +538,16 @@ class FSBot {
             if (grudge > 0.4) { s += grudge * 3 * (trig.grudge || 1); trigger = 'grudge'; }
             if (leaders.includes(p.seat)) { s += 4 * (trig.leader || 1) * (1 + progress); trigger = 'leader'; }
             let steps = Infinity;
-            for (const sys of B.systemsOf(view, p.seat)) steps = Math.min(steps, B.partnersReach(view, seat, sys).steps);
+            const theirSystems = B.systemsOf(view, p.seat);
+            for (const sys of theirSystems) steps = Math.min(steps, B.partnersReach(view, seat, sys).steps);
             if (Number.isFinite(steps)) s += Math.max(0, 3 - steps);
             else s -= 4;
             const theirPower = B.sidePower(view, p.seat);
             s += (myPower - theirPower) * 0.3 * w.risk;
+            // A foe whose systems are all dead ends is not worth another army.
+            if (theirSystems.size && [...theirSystems].every(sys => stale.has(sys))) s -= 5 * staleMax;
+            // The new army needs a purpose, not a random fire to feed.
+            if (boughtRecently && !leaders.includes(p.seat)) s -= 2;
             out.push({ kind: 'attack', foe: p.seat, target, score: s, trigger });
         }
         // Defend: the tokens of the others on my worlds, under a threat.
@@ -405,11 +555,17 @@ class FSBot {
         for (const x of exposed) if (x.mine && x.threat.near > x.defence) threat += x.threat.near - x.defence;
         let d = 3 * w.turtle + threat * 1.2 * w.turtle;
         if (endgame && exposed.some(x => x.mine)) d += 3 * (trig.endgame || 1);
-        out.push({ kind: 'defend', target, score: d });
-        // Build: the economy, while the party is young.
+        let defendTrigger = null;
+        if (stale.size) { d += 3 * staleMax; defendTrigger = 'regroup'; }
+        out.push({ kind: 'defend', target, score: d, trigger: defendTrigger });
+        // Build: the economy, while the party is young. It stops being the
+        // first answer when an open token is already within a march or two.
         const cities = R.player(view, seat).cities();
         let b = 4 * w.greed * (1.2 - progress) + ((me.materiel || 0) >= 8 ? 2 : 0) + (cities < (ch.build.cities || 2) ? 2 * w.tech : 0);
         if (endgame) b -= 4;
+        if (nearest && empty(nearest) && nearest.steps <= 2 && staleWeight(nearest.system) < 1) b -= 3;
+        if (stale.size) b += staleMax;
+        if (boughtRecently) b += 1;
         out.push({ kind: 'build', target, score: b });
         return out;
     }
@@ -495,9 +651,7 @@ class FSBot {
                 break;
             case 'areas': {
                 const key = q.answerKey || 'area';
-                // «Массовое Производство»: the factory whose world holds the two units it makes.
-                const roomy = q.op === 'guardDeploy' ? opts.filter(a => this.roomAt(view, a.system, a.pos) >= 2) : [];
-                out.push({ [key]: botPick(rnd, roomy.length ? roomy : opts) }, { [key]: first }, { area: first }, { no: true });
+                out.push({ [key]: this.areaAnswer(view, q, opts, rnd) }, { [key]: first }, { area: first }, { no: true });
                 break;
             }
             case 'systems':
@@ -540,12 +694,48 @@ class FSBot {
         return best;
     }
 
+    /**
+     * Would the steps of an ability put units into areas that cannot hold them?
+     * A free unit above the printed capacity is destroyed at the end of the
+     * round, so an optional ability is better left alone.
+     */
+    stepsWouldSpill(view, steps) {
+        const R = this.R, seat = this.seat;
+        const walk = list => {
+            for (const step of [].concat(list || [])) {
+                if (!step || typeof step !== 'object') continue;
+                if (['placeUnit', 'placeFree', 'placeReinforcement', 'teleport'].includes(step.op)) {
+                    const n = Math.max(1, Number(step.n) || 1);
+                    const cityOnly = step.dest === 'friendlyWorldWithCityActive';
+                    const structureOnly = step.dest === 'friendlyWorldWithStructureActive';
+                    const voidOnly = step.dest === 'friendlyVoidActive' || step.dest === 'otherVoidActive';
+                    let roomy = false;
+                    for (const sys of view.systems) {
+                        for (const area of sys.areas) {
+                            if (cityOnly && !view.structures.some(st => st.seat === seat && st.type === 'city'
+                                && st.system === sys.id && st.area === area.pos)) continue;
+                            if (structureOnly && !view.structures.some(st => st.seat === seat
+                                && st.system === sys.id && st.area === area.pos)) continue;
+                            if (voidOnly ? area.world : !area.world) continue;
+                            if (this.roomAt(view, sys.id, area.pos) >= n) roomy = true;
+                        }
+                    }
+                    if (!roomy) return true;
+                }
+                if (walk(step.steps || step.options || step.then)) return true;
+            }
+            return false;
+        };
+        return walk(steps);
+    }
+
     /** The ability of the faction: yes, unless the character has a reason to save. */
     abilityAnswer(view, q, rnd) {
         const w = this.character(view).w;
         // The orks buy a unit at every domination; the greedy ones save sometimes.
-        const p = botChance(rnd, Math.min(0.95, 0.6 + 0.2 * w.aggression)) ? { yes: true } : { no: true };
-        return p;
+        const answer = botChance(rnd, Math.min(0.95, 0.6 + 0.2 * w.aggression)) ? { yes: true } : { no: true };
+        if (answer.yes && this.stepsWouldSpill(view, Question.of(view).steps)) return { no: true };
+        return answer;
     }
 
     /**
@@ -606,9 +796,9 @@ class FSBot {
 
     /** How many more units of the bot's team an area holds before its capacity is exceeded: the check counts every piece standing there, the allies' too. */
     roomAt(view, system, pos) {
-        const teams = Teams.of(view);
-        const mine = this.R.unitsAt(view, system, pos).filter(u => teams.sameTeam(u.seat, this.seat));
-        return this.printedCapacity(view, system, pos) - mine.length;
+        // Every piece standing on the area counts against the printed skulls,
+        // the foe's too: the check at the end of the round does not care whose.
+        return this.printedCapacity(view, system, pos) - this.R.unitsAt(view, system, pos).length;
     }
 
     /**
@@ -618,11 +808,62 @@ class FSBot {
      */
     spill(view, system, pos, arriving) {
         const R = this.R, B = this.brain, teams = Teams.of(view);
-        const there = R.unitsAt(view, system, pos).filter(u => teams.sameTeam(u.seat, this.seat));
+        const there = R.unitsAt(view, system, pos);
         const all = there.map(u => R.unitOf(view, u)).concat(arriving);
         const over = Math.max(0, all.length - this.printedCapacity(view, system, pos));
         const loss = all.map(def => B.unitValue(def)).sort((x, y) => x - y).slice(0, over).reduce((sum, v) => sum + v, 0);
         return { over, loss };
+    }
+
+    /**
+     * The area a card asks for: never one that would overflow — a placement
+     * above the printed capacity destroys the cheapest of the units standing
+     * there, and that is the bot's own army. Among the areas that hold the
+     * arrivals, the token and the plan first, the economy next.
+     */
+    areaAnswer(view, q, opts, rnd) {
+        if (!opts.length) return undefined;
+        const R = this.R, B = this.brain, seat = this.seat;
+        // A move of «any number» names no count in the question: the units
+        // already chosen are in the stash of the pending question, the safe
+        // reading is that many pieces.
+        const record = Question.of(view).record;
+        const chosen = record && record.stash && Array.isArray(record.stash.units) ? record.stash.units.length : 0;
+        const n = Math.max(chosen || 0, Number(q.n) || 0, q.op === 'guardDeploy' ? 2 : 1);
+        const source = q.answerKey === 'source' || q.stage === 'source';
+        const placing = !source && ['placeUnit', 'placeFree', 'placeReinforcement', 'teleport', 'moveUnit', 'moveUnits',
+            'warpGateMove', 'evacuate', 'retreat', 'strikeRetreatOffer', 'guardDeploy'].includes(q.op);
+        const plan = this.memory.plan;
+        const target = plan && plan.target ? (view.objectives || []).find(o => o.id === plan.target) : null;
+        const targetSystem = target ? target.system : null;
+        const candidates = opts.map(a => {
+            let s = 0;
+            const room = this.roomAt(view, a.system, a.pos);
+            if (placing && room < n) s -= 25 + (n - room) * 8;
+            // The tokens of my side are the reason the party is played at all.
+            if (this.ownTokenAt(view, a.system, a.pos)) s += 10;
+            if (targetSystem && a.system === targetSystem) s += 6;
+            if (plan && plan.kind === 'defend' && this.ownTokenAt(view, a.system, a.pos)) s += 4;
+            // A world with a factory or a city feeds the next round.
+            if (view.structures.some(st => st.seat === seat && st.system === a.system && st.area === a.pos)) s += 2;
+            const world = R.area(R.system(view, a.system), a.pos);
+            if (world && world.world) s += 0.5;
+            // A defended world is a place to land if the landing is contested by
+            // nobody: the bot values it, but only while it holds the arrivals.
+            const there = R.unitsAt(view, a.system, a.pos);
+            if (there.some(u => Teams.of(view).isFoe(seat, u.seat))) s -= 1;
+            if (q.op === 'retreat' || q.op === 'strikeRetreatOffer' || q.op === 'evacuate') {
+                const spill = this.spill(view, a.system, a.pos, new Array(n).fill(null));
+                s -= spill.loss * 2 + spill.over * 3;
+            }
+            return { a, score: s };
+        });
+        // A roomy area is always better than a full one: the units above the
+        // printed capacity are destroyed, and they are the bot's own. Only when
+        // no option holds the arrivals does the least bad one stay.
+        const safe = placing ? candidates.filter(c => this.roomAt(view, c.a.system, c.a.pos) >= n) : [];
+        const pick = this.choose(rnd, safe.length ? safe : candidates, 'area');
+        return pick ? pick.a : botPick(rnd, opts);
     }
 
     /**
@@ -760,7 +1001,14 @@ class FSBot {
             case 'unit-pair': return 3.2;
             case 'combat-upgrade': return 2.4;
             case 'holdfields': return 1.7;
-            case 'prepare': return (p.eventHand || []).length ? 2 : 0.4;
+            // Prepare chooses from the whole Event deck, which the view carries
+            // as a size only (its names are hidden information); during setup
+            // the deck may not be created yet, but every faction has its cards.
+            case 'prepare': {
+                const deck = p.decks && p.decks.event;
+                const size = p.eventDeckInitialized ? (Array.isArray(deck) ? deck.length : Number(deck) || 0) : 8;
+                return size > 0 ? 2 : 0.4;
+            }
             default: return 1;
         }
     }
@@ -797,7 +1045,10 @@ class FSBot {
             const icons = upgrade && upgrade.icons || {};
             return 2 + (icons.att || 0) + (icons.def || 0) + (icons.morale || 0) * 0.7;
         }
-        if (option.kind === 'prepare') return 1.5;
+        if (option.kind === 'prepare') {
+            const event = FS_CATALOG.card('events', view.players[this.seat].faction, option.event);
+            return 1.5 + (event && event.text ? this.brain.textWorth(event.text) * 0.15 : 0);
+        }
         if (option.kind === 'swap') return 1.2;
         return 1;
     }
@@ -834,7 +1085,11 @@ class FSBot {
             const cards = (me.requisitions || []).map(id => FS_REQUISITIONS.card(id)).filter(Boolean);
             const candidates = cards.map(card => {
                 const options = R.requisitionOptions(view, seat, card.id);
-                const unavailable = options.length ? 0 : -10;
+                // An automatic card (materiel, assets, Holdfields) and Prepare
+                // resolve without a list of targets; only a card that is
+                // waiting for a target can be out of reach right now.
+                const automatic = ['materiel', 'asset', 'holdfields', 'prepare'].includes(card.effect);
+                const unavailable = options.length || automatic ? 0 : -10;
                 return { card, options, score: unavailable + this.requisitionCardScore(view, card) + options.length * 0.15 + rnd() * 0.25 };
             });
             const pick = this.choose(rnd, candidates, 'requisitionChoice');
@@ -1330,11 +1585,17 @@ class FSBot {
             }
             // A free world to take, a token to move towards.
             if (land > 0) score += Math.min(4, f.worldsFree) * 0.8;
-            if (!f.myTargets.length && !f.foePower && plan.target) {
+            // The road to the token: an order in the system next to the target
+            // gathers the army there this round, and the next round it takes
+            // the world. This is what makes a token two marches away worth the
+            // trip instead of a battle next door.
+            if (!f.myTargets.length && plan.target && land > 0) {
                 const target = (view.objectives || []).find(o => o.id === plan.target);
                 if (target) {
                     const d = B.distances(view, sys.id).get(target.system);
-                    if (d !== undefined && land > 0) score += Math.max(0, 3 - d) * w.objective;
+                    const open = plan.targetDefence !== null && plan.targetDefence !== undefined
+                        ? plan.targetDefence <= 0 : false;
+                    if (d !== undefined && d <= 1) score += (open ? (d === 0 ? 9 : 8) : 3) * w.objective + (open ? 2 : 0);
                     if (d !== undefined && d <= 1 && fleet > 0 && land <= 0) score += 1.5;  // a bridge of ships towards the token
                 }
             }
@@ -1344,6 +1605,10 @@ class FSBot {
             if (f.theirTokens.some(t => t.mine) && f.foeNear > f.side.power) score += 3 * w.turtle + (plan.kind === 'defend' ? 3 : 0);
             // Covering a token of another player delays his order: the cunning like it.
             if (f.topFoe !== null && ch.persona.cover) score += 2;
+            // A system where two battles already bought nothing is not worth
+            // another advance; a token there is still a reason to try.
+            const stale = this.staleAt(view, sys.id);
+            if (stale) score -= (f.myTargets.length ? B.STALEMATE_TOKEN_PENALTY : B.STALEMATE_PENALTY) * stale.weight;
             return score + 1;
         }
         if (kind === 'deploy') {
@@ -1363,6 +1628,13 @@ class FSBot {
             if (materiel + R.materielIncome(view, seat) > 12) score += 4;
             if (!budget.deploys && materiel >= 6) score += 3;
             if (ch.persona.horde) score += 1.5;
+            // Developing near the road to the token is work for the plan, not a
+            // separate hobby: the factory that feeds the coming march.
+            if (plan.kind === 'grab' && plan.target) {
+                const target = (view.objectives || []).find(o => o.id === plan.target);
+                const d = target ? B.distances(view, sys.id).get(target.system) : undefined;
+                if (d !== undefined && d <= 2) score += 1.5 * w.objective;
+            }
             return score;
         }
         if (kind === 'strategize') {
@@ -1461,7 +1733,11 @@ class FSBot {
     }
 
     useUpgrade(view, rnd, kind) {
-        const { fresh, key, strike } = this.cardsToPlay(view, kind);
+        // A card that puts units on a full world would only feed the trim at
+        // the end of the round: the bot buys such a card for a later time.
+        const playable = this.cardsToPlay(view, kind);
+        const fresh = playable.fresh.filter(u => !this.upgradeWouldSpill(view, u.card));
+        const { key, strike } = playable;
         if (!fresh.length) return null;
         // An upgrade is a card bought to be used: the only reason to keep it is
         // an order where it does nothing (an advance without an enemy in reach).
@@ -1615,12 +1891,17 @@ class FSBot {
         const candidates = [{ moves: null, score: 1 }];  // staying is always on the table
         const targetSystem = plan.target ? ((view.objectives || []).find(o => o.id === plan.target) || {}).system : null;
         const distToTarget = targetSystem ? B.distances(view, targetSystem) : null;
+        const targetEmpty = plan.targetDefence !== null && plan.targetDefence !== undefined
+            ? plan.targetDefence <= 0 : false;
         for (const area of sys.areas) {
             const hostile = this.enemyAt(view, sys.id, area.pos);
             if (hostile && contestedKey && contestedKey !== sys.id + ':' + area.pos) continue;
             const can = units.filter(u => R.canMove(view, seat, u, { system: sys.id, pos: area.pos }).ok && this.wayOpen(order, active, u));
             if (!can.length) continue;
-            const capacity = R.capacity(view, sys.id, area.pos);
+            // The printed capacity, not a temporary bonus of an order: the
+            // check at the end of the round counts the printed skulls, and
+            // every unit above them is destroyed.
+            const capacity = this.printedCapacity(view, sys.id, area.pos);
             const teams = Teams.of(view);
             const already = R.unitsAt(view, sys.id, area.pos).filter(u => teams.sameTeam(u.seat, seat));
             // What stands above the capacity of the area after the battle is
@@ -1683,7 +1964,7 @@ class FSBot {
                 const key = group.map(u => u.id).sort().join(',');
                 if (seen.has(key)) continue;
                 seen.add(key);
-                const score = this.marchWorth(view, sys, area, group, already, hostile, { w, ch, plan, tempo, distToTarget });
+                const score = this.marchWorth(view, sys, area, group, already, hostile, { w, ch, plan, tempo, distToTarget, targetEmpty });
                 candidates.push({ moves: group.map(u => ({ unit: u.id, system: sys.id, pos: area.pos })), hostile, score });
             }
         }
@@ -1694,7 +1975,7 @@ class FSBot {
     /** The worth of one group entering one area, in materiel. */
     marchWorth(view, sys, area, group, already, hostile, ctx) {
         const R = this.R, B = this.brain, seat = this.seat;
-        const { w, ch, plan, tempo, distToTarget } = ctx;
+        const { w, ch, plan, tempo, distToTarget, targetEmpty } = ctx;
         const defs = group.map(u => R.unitOf(view, u));
         const groupPower = defs.reduce((s, d) => s + B.unitPower(d), 0);
         const groupValue = defs.reduce((s, d) => s + B.unitValue(d), 0);
@@ -1714,6 +1995,11 @@ class FSBot {
             }
             const myPower = groupPower + B.powerOf(view, already);
             const odds = B.odds(myPower, theirPower, true);
+            // No token, no cheap reason to lose a whole group: the bot keeps
+            // its army for a fight it can win. A defence is always allowed,
+            // and an objective — the bot's own or the enemy's — is worth a risk.
+            if (!myToken && !theirToken && plan.kind !== 'defend'
+                && group.length >= B.WIPE_MIN_GROUP && odds < B.WIPE_BELOW) return -Infinity;
             let prize = theirValue * 0.8 + (area.world ? (area.world.materiel || 0) * 1.5 : 0);
             if (myToken && area.world) prize += 20 * objW;
             if (theirToken && area.world) prize += 6;
@@ -1721,15 +2007,20 @@ class FSBot {
             score += odds * prize - (1 - odds) * risk / Math.max(0.5, w.risk);
             // A won battle leaves the area above its capacity destroying the cheapest
             // units: the surplus pays only where it makes the win surer.
-            const over = already.length + group.length - R.capacity(view, sys.id, area.pos);
+            const over = already.length + group.length - this.printedCapacity(view, sys.id, area.pos);
             if (over > 0) {
                 const values = group.concat(already).map(u => B.unitValue(R.unitOf(view, u))).sort((a, b) => a - b);
                 score -= odds * values.slice(0, over).reduce((sum, v) => sum + v, 0);
             }
             score += (w.aggression - 1) * 3 * tempo;
-            if (odds < 0.35) score -= 6 / Math.max(0.5, w.risk);
-            if (plan.kind === 'attack' && foes.includes(plan.foe)) score += 3;
+            // A hopeless ordinary battle is not a heroic gesture; a token
+            // fight is another matter entirely.
+            if (!myToken && !theirToken && odds < 0.35) score -= 8 / Math.max(0.5, w.risk);
+            if (plan.kind === 'attack' && foes.includes(plan.foe)) score += 2;
             if (plan.kind === 'grab' && myToken) score += 3;
+            // The same dead end for the third round: stop feeding it.
+            const stale = this.staleAt(view, sys.id);
+            if (stale) score -= (myToken ? B.STALEMATE_TOKEN_PENALTY : B.STALEMATE_PENALTY) * stale.weight;
             // The void: a battle of ships has no world to win — only when they block the way.
             if (!area.world) score -= 2;
         } else {
@@ -1760,11 +2051,20 @@ class FSBot {
                 }
                 score += troopsTouch ? interest : interest * 0.2;
             }
-            // Closer to the target of the plan.
+            // Closer to the target of the plan: every system of the road is a
+            // real prize, not a detour. A token two marches away is reached by
+            // these small steps, one order at a time.
             if (distToTarget) {
                 const from = group[0];
                 const before = distToTarget.get(from.system), after = distToTarget.get(sys.id);
-                if (before !== undefined && after !== undefined && after < before) score += (before - after) * 2 * objW;
+                if (before !== undefined && after !== undefined && after < before) {
+                    // A road to an open token is worth taking; a road to a
+                    // defended one is only a small preference, otherwise the
+                    // bot would walk past a necessary battle.
+                    const step = targetEmpty ? (5 + 2 * (GamePhase.of(view).progress || 0)) : 2;
+                    score += (before - after) * step * objW;
+                    if (targetEmpty && plan.kind === 'grab') score += 2 * objW;
+                }
             }
         }
         // What the group leaves behind: a world that nobody of mine holds any
@@ -1920,6 +2220,10 @@ class FSBot {
             candidates.push({ reserve: true, score: best.score });
         }
         const pick = this.choose(rnd, candidates, 'buyUnit');
+        if (pick && (pick.unit || pick.structure)) {
+            this.memory.boughtRound = GamePhase.of(view).round;
+            this.memory.bought++;
+        }
         return pick && (pick.unit || pick.structure) ? pick : null;
     }
 
@@ -2070,10 +2374,41 @@ class FSBot {
             let score = 2.5 + B.textWorth(card.text) * 0.5;
             if (ch.likes.orders.includes(card.name)) score += 3;
             if (card.order === 'orbital' && !ch.persona.strikes) score -= 1;
+            // An upgrade that puts a unit on a world has nowhere to put it
+            // when every such world is full: buying it would destroy the
+            // cheapest of the bot's own units at the end of the round.
+            if (this.upgradeWouldSpill(view, card)) score -= 12;
             const price = R.cardPrice(view, seat, card);
             out.push({ kind: 'order', name: card.name, score: score * w.tech - price * 0.4, price });
         }
         return out.sort((a, b) => b.score - a.score);
+    }
+
+    /** Does this order upgrade put units where the bot has no room for them? */
+    upgradeWouldSpill(view, card) {
+        const R = this.R, seat = this.seat;
+        let steps = [];
+        try {
+            steps = FS_EFFECTS.parse(card.text || '', { kind: 'order', faction: R.faction(view, seat) }) || [];
+        } catch (e) {
+            return false;
+        }
+        const walk = list => {
+            for (const step of [].concat(list || [])) {
+                if (!step || typeof step !== 'object') continue;
+                if (['placeUnit', 'placeFree', 'placeReinforcement', 'teleport'].includes(step.op)) {
+                    const n = Math.max(1, Number(step.n) || 1);
+                    const cityOnly = step.dest === 'friendlyWorldWithCityActive';
+                    const room = view.structures.some(st => st.seat === seat
+                        && (st.type === 'city' || st.type === 'factory')
+                        && this.roomAt(view, st.system, st.area) >= n);
+                    if (cityOnly && !room) return true;
+                }
+                if (walk(step.steps || step.options || step.then)) return true;
+            }
+            return false;
+        };
+        return walk(steps);
     }
 
     strategize(view, rnd, order) {
@@ -2187,7 +2522,11 @@ class FSBot {
                 const odds = B.odds(mine, theirs, side === 'attacker');
                 const closeness = 1 - Math.min(1, Math.abs(odds - 0.5) * 2.2);
                 const myToken = (view.objectives || []).some(o => o.system === field.system && o.area === field.pos && Teams.of(view).sameTeam(R.objectiveOwnerSeat(view, o), seat));
-                const stake = 1 + (myToken ? 1 : 0) + (side === 'defender' ? 0.5 : 0);
+                const theirToken = (view.objectives || []).some(o => o.system === field.system && o.area === field.pos && Teams.of(view).isFoe(seat, R.objectiveOwnerSeat(view, o)));
+                const stale = this.staleAt(view, field.system);
+                let stake = 1 + (myToken ? 1 : 0) + (side === 'defender' ? 0.5 : 0);
+                // A free unit is not a reason to feed a dead-end battle.
+                if (stale && !myToken) stake *= 1 - 0.55 * stale.weight;
                 const candidates = [];
                 for (let k = 0; k <= max; k++) candidates.push({ count: k, score: k * 1.4 * closeness * stake - k * (0.8 + 0.4 * w.turtle) * 0.6 });
                 count = (this.choose(rnd, candidates, 'reinforce') || { count: 0 }).count;

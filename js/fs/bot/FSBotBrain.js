@@ -395,6 +395,24 @@ const FSBotBrain = {
     /** A battle over the own token may be fed this many units above the capacity of the world: a couple of warriors for a sure win. */
     TOKEN_SURPLUS: 2,
 
+    /** A group of this size (or more) that attacks without any token at odds below this is not sent: it would die for nothing. */
+    WIPE_MIN_GROUP: 2,
+    WIPE_BELOW: 0.45,
+
+    /** A system where this many rounds passed without a gain is a dead end: the bot changes its plan there. */
+    STALEMATE_ROUNDS: 2,
+
+    /** This many attacks of one round are a dead end even before the rounds pass. */
+    STALEMATE_ATTACKS: 2,
+
+    /** One round after the dead end the memory is half as strong; after this many rounds it is gone. */
+    STALEMATE_COOLDOWN: 2,
+    STALEMATE_WEAKEN: 0.5,
+
+    /** What another battle in a dead-end system costs, in materiel: a token fight is still worth something. */
+    STALEMATE_PENALTY: 14,
+    STALEMATE_TOKEN_PENALTY: 5,
+
     /** What a card that leads out of a battle not yet lost costs, in materiel: ten is never taken while the hand holds another card. */
     EXIT_CARD_PENALTY: 10,
 

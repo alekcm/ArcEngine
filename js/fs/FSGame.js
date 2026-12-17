@@ -33,7 +33,7 @@ const DICE_VERBS = {
 const FS_TEST_MODES = [
     { id: 'game', icon: 'ui.menu', title: 'Обычная игра', text: 'Сборка галактики с нуля и партия по сети: 2–4 игрока.' },
     { id: 'map', icon: 'ui.card', title: 'Готовая карта', text: 'Галактика уже собрана, 1 на 1: игра начинается с планирования. Вы играете за обоих.' },
-    { id: 'battle', icon: 'cube.att', title: 'Тест боя', text: 'Наземный или космический бой: выберите свои отряды и карты в колоде.' },
+    { id: 'battle', icon: 'icon.att', title: 'Тест боя', text: 'Наземный или космический бой: выберите свои отряды и карты в колоде.' },
     { id: 'models', icon: 'mark.ground', title: 'Настройка моделей', text: 'Поворот передней стороны и размер миниатюр: модели стоят друг против друга, как в бою.' },
 ];
 
@@ -82,6 +82,10 @@ class FSGame {
         /** @type {any} */ this.warn = '';
         // Марш в переполненную область ждёт подтверждения.
         /** @type {any} */ this.overflow = null;
+        // The two-step choice of a requisition upgrade (Veterancy/Efficient):
+        // the card picked in the first list whose pair is chosen in the second.
+        this.requisitionKey = '';
+        this.requisitionUpgrade = '';
         /** @type {any} */ this.deployOverflow = null;
         /** @type {string[]} */ this.trimPick = [];
         // The mouse-first play: the pieces picked on the board, the sector under
@@ -637,6 +641,7 @@ class FSGame {
         FSUI.show('fsLobby', false);
         // The ghost storms of the pending move: where the storm may go now.
         this.updateStormGhosts();
+        this.updateSetupStormSlots();
         FSView.update(this.app, this.view, view);
         // The camera never moves on its own between state refreshes — not on an
         // order, not on a purchase, not on a refund. It stays where the player left it.
@@ -672,6 +677,10 @@ class FSGame {
                 } else if (this.pending.pos && !option.areas.includes(this.pending.pos)) {
                     this.pending.pos = null; FSView.clearGhost(this.view);
                 }
+            }
+            if (this.mode === 'setupStorm' && this.pending && this.pending.key) {
+                const free = FS_RULES.setupStormEdges(view).some(e => e.key === this.pending.key);
+                if (!free) { this.mode = 'idle'; this.pending = null; this.updateSetupStormSlots(); }
             }
         }
         if (view.phase === 'setup' && this.mode === 'placeTile') this.highlightSetupCells();
@@ -918,6 +927,9 @@ class FSGame {
         }
         if (board.is(BoardSetup.REQUISITION)) {
             const cards = (s.players[me].requisitions || []).map(id => FS_REQUISITIONS.card(id)).filter(Boolean);
+            // The board tells the player whether a card has anything to do right
+            // now: a card without a target is discarded without effect.
+            const hints = new Map((setup.requisitionHints || []).map(hint => [hint.card, hint.resolvable]));
             ctx.text = 'Откройте и разрешите одну из своих реквизиций до размещения начальных сил.';
             ctx.status = this.status || 'Выбранная карта станет открытой для всех игроков.';
             ctx.cardChoices = {
@@ -925,6 +937,10 @@ class FSGame {
                 choices: cards.map(card => ({
                     name: card.name,
                     detail: { kind: 'Реквизиция · ' + (FS_REQUISITIONS.suit(card.suit) || {}).translation, name: card.name, text: card.text },
+                    note: hints.has(card.id)
+                        ? (hints.get(card.id) ? 'Разыграется сразу после выбора.' : 'Сейчас разыграть нечем — карта будет сброшена без эффекта.')
+                        : '',
+                    noteWarn: hints.has(card.id) && !hints.get(card.id),
                     onClick: () => this.net.cmd({ type: 'selectRequisition', card: card.id }),
                 })),
             };
@@ -934,20 +950,120 @@ class FSGame {
             const pending = setup.pendingRequisition;
             const card = pending && FS_REQUISITIONS.card(pending.card);
             const options = setup.requisitionOptions || [];
-            ctx.text = card ? 'Выберите способ разрешить открытую реквизицию «' + card.name + '».'
-                : 'Выберите доступный способ разрешить реквизицию.';
-            ctx.status = this.status || 'Если выполнить карту невозможно, она сбрасывается без эффекта.';
-            if (card) ctx.previewCard = { kind: 'Реквизиция', name: card.name, text: card.text, okLabel: 'Открыта' };
-            for (let choice = 0; choice < options.length; choice++) {
-                const option = options[choice];
-                ctx.actions.push({
-                    kind: 'pick', icon: option.kind === 'unit' || option.kind === 'unit-pair' ? 'mark.ground'
-                        : option.kind === 'structure' ? 'mark.city' : 'ui.card',
-                    label: option.label,
-                    hint: card ? card.text : '',
-                    onClick: () => this.net.cmd({ type: 'resolveRequisition', choice }),
-                });
+            const faction = s.players[me].faction;
+            // A new card is a new choice: the upgrade picked for the old one
+            // must not leak into this one.
+            const key = pending ? pending.card + '@' + pending.system : '';
+            if (this.requisitionKey !== key) {
+                this.requisitionKey = key;
+                this.requisitionUpgrade = '';
             }
+            if (card) ctx.previewCard = { kind: 'Реквизиция', name: card.name, text: card.text, okLabel: 'Открыта' };
+            // Every requisition is resolved from the same vertical list of full
+            // cards; a purchase is two lists — the upgrade, then the pair it
+            // replaces — instead of a wall of «card (replace pair «card»)»
+            // buttons squeezed into the pick grid.
+            const upgradeKinds = ['efficient', 'combat-upgrade'];
+            if (card && upgradeKinds.includes(card.effect) && options.some(option => option.card)) {
+                const groups = new Map();
+                options.forEach((option, index) => {
+                    if (!option.card) return;
+                    if (!groups.has(option.card)) groups.set(option.card, []);
+                    groups.get(option.card).push({ option, index });
+                });
+                const deck = card.effect === 'combat-upgrade' ? 'combat' : 'orders';
+                const kindLabel = deck === 'combat' ? 'Боевое улучшение' : 'Улучшение приказа';
+                if (this.requisitionUpgrade && groups.has(this.requisitionUpgrade)) {
+                    const picked = this.requisitionUpgrade;
+                    const pickedCard = FS_CATALOG.card(deck, faction, picked);
+                    const pairOptions = groups.get(picked).filter(entry => entry.option.remove);
+                    if (pairOptions.length) {
+                        ctx.text = '«' + picked + '» заменит в боевой колоде пару одинаковых карт. Выберите, какую пару убрать.';
+                        ctx.status = this.status || 'Новая карта входит в колоду двумя копиями, убранная пара уходит в стопку улучшений.';
+                        if (pickedCard) ctx.previewCard = Object.assign(FS_CARDS.detail(picked, faction, deck), { okLabel: 'Бесплатно' });
+                        ctx.cardChoices = {
+                            title: 'Что заменит «' + picked + '»',
+                            choices: pairOptions.map(({ option, index }) => ({
+                                name: option.remove,
+                                detail: FS_CARDS.detail(option.remove, faction, 'combat'),
+                                note: 'Уйдёт из колоды — пара уступает место «' + picked + '».',
+                                onClick: () => this.net.cmd({ type: 'resolveRequisition', choice: index }),
+                            })),
+                        };
+                        ctx.actions.push({ kind: 'chip', icon: 'ui.undo', label: 'Выбрать другое улучшение',
+                            onClick: () => { this.requisitionUpgrade = ''; this.refresh(); } });
+                        return;
+                    }
+                    // The list changed underneath (an older view): back to the cards.
+                    this.requisitionUpgrade = '';
+                }
+                ctx.text = card.effect === 'combat-upgrade'
+                    ? 'Выберите боевое улучшение, которое получите бесплатно.'
+                    : 'Выберите улучшение приказа, которое получите бесплатно; жетон приказа ляжет на колоду событий.';
+                ctx.status = this.status || (card.effect === 'combat-upgrade'
+                    ? 'Затем выберите пару одинаковых карт, которую заменит улучшение.'
+                    : 'Улучшение встанет рядом с планшетом, жетон приказа — на колоду событий.');
+                const ordered = [...groups.keys()].sort((a, b) => {
+                    const ca = FS_CATALOG.card(deck, faction, a);
+                    const cb = FS_CATALOG.card(deck, faction, b);
+                    return (Number((ca && ca.kl) || 0) - Number((cb && cb.kl) || 0))
+                        || (Number((ca && ca.cost) || 0) - Number((cb && cb.cost) || 0))
+                        || String(a).localeCompare(String(b), 'ru');
+                });
+                ctx.cardChoices = {
+                    title: kindLabel + ' · уровень командования 0',
+                    choices: ordered.map(name => {
+                        const entries = groups.get(name);
+                        const needsPair = entries.some(entry => entry.option.remove);
+                        return {
+                            name,
+                            detail: FS_CARDS.detail(name, faction, deck),
+                            note: needsPair ? 'Сначала выберите улучшение, потом — пару, которую оно заменит.' : '',
+                            onClick: () => {
+                                if (needsPair) {
+                                    this.requisitionUpgrade = name;
+                                    this.status = '';
+                                    this.refresh();
+                                    return;
+                                }
+                                this.net.cmd({ type: 'resolveRequisition', choice: entries[0].index });
+                            },
+                        };
+                    }),
+                };
+                return;
+            }
+            if (card && card.effect === 'prepare') {
+                ctx.text = 'Выберите карту события: она ляжет наверх колоды и придёт первой в первом раунде.';
+                ctx.status = this.status || 'До разрешения событий первого раунда колода не перемешивается.';
+                ctx.cardChoices = {
+                    title: 'Ваши карты событий',
+                    choices: options.map((option, index) => ({
+                        name: option.event,
+                        detail: FS_CARDS.detail(option.event, faction, 'event'),
+                        onClick: () => this.net.cmd({ type: 'resolveRequisition', choice: index }),
+                    })),
+                };
+                return;
+            }
+            const targetKinds = {
+                structure: 'Постройка', unit: 'Отряд', 'unit-pair': 'Отряды',
+                rout: 'Деморализация', swap: 'Обмен системами',
+            };
+            ctx.text = card ? 'Выберите, как разрешить реквизицию «' + card.name + '».'
+                : 'Выберите доступный способ разрешить реквизицию.';
+            ctx.status = this.status || 'Здесь только цели, доступные сейчас: карта без цели сбрасывается без эффекта.';
+            ctx.cardChoices = {
+                title: card ? card.name : 'Реквизиция',
+                choices: options.map((option, index) => ({
+                    name: option.label,
+                    detail: {
+                        kind: 'Цель · ' + (targetKinds[option.kind] || 'Выбор'),
+                        name: option.label,
+                    },
+                    onClick: () => this.net.cmd({ type: 'resolveRequisition', choice: index }),
+                })),
+            };
             return;
         }
         if (board.is(BoardSetup.FORCES)) {
@@ -957,6 +1073,13 @@ class FSGame {
             ctx.text = 'Система ' + (sys ? sys.tile : '') + ': выберите фигуру и щёлкните по сектору.';
             ctx.status = this.status || (this.mode === 'setupUnit' || this.mode === 'setupStructure'
                 ? 'Щёлкните по подсвеченному сектору.' : 'Фигуры можно ставить подряд.');
+            // What the reveal of the requisition just did stays on screen while
+            // the forces are placed: an automatic card must not vanish silently.
+            const last = setup.lastRequisition;
+            if (last && last.seat === me) {
+                ctx.note = 'Реквизиция «' + last.name + '»: '
+                    + (last.discarded ? 'разыграть было нечем — сброшена без эффекта.' : last.text);
+            }
             // The pick buttons already show the remaining count of each piece.
             const structureNames = { factory: 'Фабрика', bastion: 'Бастион', city: 'Город' };
             for (const [id, count] of Object.entries(initial.units)) {
@@ -1028,18 +1151,33 @@ class FSGame {
             return;
         }
         if (board.is(BoardSetup.STORMS)) {
-            const sys = this.pending && this.mode === 'setupStorm' && Board.of(s).system(this.pending.system);
-            ctx.text = 'Щёлкните по системе на карте, затем по стороне.';
-            ctx.status = this.status || (sys ? 'Система ' + sys.tile + ': выберите сторону.' : 'Щёлкните по системе.');
-            if (sys) {
-                // The legal sides come from the rules (setupStormSides): the
-                // panel does not re-derive them from the storm edges itself.
-                for (const side of FS_RULES.setupStormSides(s, sys.id)) {
-                    ctx.actions.push({
-                        kind: 'pick', icon: 'ui.storm', label: TileGeometry.sideName(side),
-                        onClick: () => this.net.cmd({ type: 'setupStorm', system: sys.id, side }),
-                    });
-                }
+            const picked = this.mode === 'setupStorm' && this.pending && this.pending.key ? this.pending : null;
+            ctx.text = picked
+                ? 'Место выбрано. Подтвердите постановку шторма.'
+                : 'Щёлкните по месту на границе, где встанет шторм.';
+            ctx.status = this.status || '';
+            if (picked) {
+                const sys = Board.of(s).system(picked.system);
+                const where = sys ? 'Система ' + sys.tile + ', ' + TileGeometry.sideName(picked.side) : 'Выбранная граница';
+                ctx.status = 'Шторм: ' + where + '.';
+                ctx.actions.push({
+                    kind: 'primary', icon: 'ui.check', label: 'Подтвердить',
+                    onClick: () => {
+                        this.net.cmd({ type: 'setupStorm', system: picked.system, side: picked.side });
+                        this.mode = 'idle'; this.pending = null; this.updateSetupStormSlots();
+                        if (this.app && this.view && this.view.tiles) FSView.update(this.app, this.view, this.state);
+                        this.refresh();
+                    },
+                });
+                ctx.actions.push({
+                    kind: 'secondary', label: 'Отмена',
+                    onClick: () => {
+                        this.mode = 'idle'; this.pending = null;
+                        this.updateSetupStormSlots();
+                        if (this.app && this.view && this.view.tiles) FSView.update(this.app, this.view, this.state);
+                        this.refresh();
+                    },
+                });
             }
             return;
         }
@@ -1182,6 +1320,9 @@ class FSGame {
         const s = this.state, board = s ? BoardSetup.of(s) : null, setup = board && board.record;
         const me = Seat.of(s).me;
         if (!setup || !setup.myTurn) return;
+        // The storms are picked on their own border markers (updateSetupStormSlots),
+        // not by lighting the whole tile.
+        if (this.mode === 'setupStorm') { FSView.clearHighlights(this.view); return; }
         const sys = Board.of(s).system((this.mode === 'setupStorm' ? this.pending.system : board.currentSystem));
         if (!sys) return;
         let areas = [];
@@ -2121,7 +2262,7 @@ class FSGame {
         const selUsable = !!selRow && !selRow.locked && !noUnits;
         ctx.leftActions = [
             {
-                icon: 'cube.att',
+                icon: 'icon.att',
                 kind: combatBought ? 'refund' : 'confirm',
                 label: combatBought ? 'Отменить выбор боевой карты ' + combatName : 'Подтвердить выбор боевой карты',
                 enabled: combatBought ? true : selUsable && !!selRow && selRow.kind === 'combat' && pairValid,
@@ -2323,7 +2464,7 @@ class FSGame {
                 });
                 ctx.handTitle = 'Карта вскрыта для шторма';
                 ctx.hand = topName ? [{
-                    icon: 'cube.morale', count: 1, label: topName,
+                    icon: 'icon.morale', count: 1, label: topName,
                     kind: 'ВСКРЫТА ДЛЯ ШТОРМА',
                     hint: (topData && topData.text) || '',
                     onClick: () => FSUI.showEventConfirm(wide('Понятно'), () => this.refresh()),
@@ -2362,7 +2503,7 @@ class FSGame {
             choices.title = 'Выберите карту события — полная информация';
             ctx.cardChoices = choices;
             ctx.hand = choices.map(c => ({
-                icon: c.detail.type === 'scheme' ? 'asset.materiel' : 'cube.morale',
+                icon: c.detail.type === 'scheme' ? 'asset.materiel' : 'icon.morale',
                 count: c.count, label: c.name, kind: c.detail.type === 'scheme' ? 'ПЛАН' : 'ТАКТИКА',
                 hint: c.hint,
                 onClick: () => this.net.cmd({ type: 'drawEvent', card: c.name }),
@@ -3001,8 +3142,11 @@ class FSGame {
                 }
             }
             if (!(q.options || []).includes(id)) { this.status = 'Эта цель не подходит.'; this.refresh(); return true; }
+            // A click answers only a question for exactly one unit. Several
+            // units, or «любое количество», are ticked and confirmed with the
+            // button — the first click must not spend the effect.
+            if (FS_EFFECTS.unitAnswerIsClick(pending)) { send({ units: [id] }); return true; }
             const n = q.n || 1;
-            if (n <= 1) { send({ units: [id] }); return true; }
             const list = (this.effectPick = this.effectPick || []);
             const i = list.indexOf(id);
             if (i >= 0) list.splice(i, 1);
@@ -3347,7 +3491,7 @@ class FSGame {
                 }
                 if (q.op === 'avoid') {
                     ctx.actions.push({
-                        kind: 'primary', icon: 'cube.morale',
+                        kind: 'primary', icon: 'icon.morale',
                         label: 'Да — потратить кубик',
                         onClick: () => send({ dice: (q.options || []).slice(0, q.n || 1) }),
                     });
@@ -3919,6 +4063,23 @@ class FSGame {
         this.refresh();
     }
 
+    // The free borders of the map-composition phase: the storm markers the
+    // player clicks. They exist only on that player's own turn.
+    updateSetupStormSlots() {
+        if (!this.view) return;
+        this.view.setupStormSlots = [];
+        this.view.setupStormPending = null;
+        const s = this.state;
+        if (!s || s.phase !== 'setup' || !s.setup) return;
+        const board = BoardSetup.of(s);
+        if (!board.is(BoardSetup.STORMS) || !board.record.myTurn) return;
+        this.view.setupStormSlots = FS_RULES.setupStormEdges(s) || [];
+        if (this.mode === 'setupStorm' && this.pending && this.pending.key
+            && this.view.setupStormSlots.some(e => e.key === this.pending.key)) {
+            this.view.setupStormPending = this.pending.key;
+        }
+    }
+
     // Where may the pending storm go — the green ghosts of the move.
     // Recomputed on every click that may change the selection: the server only
     // speaks when a command is sent, and picking a storm is not a command.
@@ -3964,7 +4125,7 @@ class FSGame {
             this.pending = null;
             this.status = '';
             this.updateStormGhosts();
-            if (typeof FSView !== 'undefined' && this.app && this.view) FSView.update(this.app, this.view, this.state);
+            if (typeof FSView !== 'undefined' && this.app && this.view && this.view.tiles) FSView.update(this.app, this.view, this.state);
             this.refresh();
             return;
         }
@@ -3981,7 +4142,7 @@ class FSGame {
         this.pending = { storm: meta.storm };
         this.status = '';
         this.updateStormGhosts();
-        if (typeof FSView !== 'undefined' && this.app && this.view) FSView.update(this.app, this.view, this.state);
+        if (typeof FSView !== 'undefined' && this.app && this.view && this.view.tiles) FSView.update(this.app, this.view, this.state);
         this.refresh();
     }
 
@@ -4037,10 +4198,15 @@ class FSGame {
         // A click not consumed by the question must not fall through to the
         // suspended combat, order or setup (including on the waiting seat).
         if (s.pending) return;
-        // The board assembly: the storm is placed on a system.
-        if (s.phase === 'setup' && BoardSetup.of(s).record.myTurn && BoardSetup.of(s).is(BoardSetup.STORMS) && meta.system) {
-            this.status = ''; this.mode = 'setupStorm'; this.pending = { system: meta.system };
-            this.highlightSetupTargets(); this.refresh(); return;
+        // The board assembly: a click on the exact border picks it; the panel
+        // then asks for confirmation. No tile + side chooser any more.
+        if (s.phase === 'setup' && BoardSetup.of(s).record.myTurn
+            && BoardSetup.of(s).is(BoardSetup.STORMS) && meta.fs === 'setup-storm-slot') {
+            this.status = ''; this.mode = 'setupStorm';
+            this.pending = { system: meta.system, side: meta.side, key: meta.key };
+            this.updateSetupStormSlots();
+            FSView.update(this.app, this.view, this.state);
+            this.refresh(); return;
         }
         // The movement lives on the board itself.
         if (this.mode === 'move') { this.clickMove(meta, target); return; }

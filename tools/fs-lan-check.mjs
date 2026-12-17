@@ -22,7 +22,7 @@ import url from 'node:url';
 import { createEngineContext } from './fs-engine.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
-import { lanAddresses, pickInvite, inviteLink, portMatches, openPort, firstFreePort, addressKind, PORT_LINE as FS_PORT_LINE } from './fs-net-address.mjs';
+import { lanAddresses, pickInvite, inviteLink, portMatches, openPort, ensureFirewallPort, firstFreePort, addressKind, PORT_LINE as FS_PORT_LINE } from './fs-net-address.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const FS_TEST_ENGINE = createEngineContext();
@@ -1254,6 +1254,13 @@ try {
     // would create a rule literally named "FS" and no friend would get in.
     assert.ok(added.split('\n').some(line => line.split('|').includes('name=FS LAN 8080')),
         'имя правила — один аргумент «name=FS LAN 8080», а не «name=» и слова по отдельности');
+    // A successful `netsh add` exit code is not proof the policy accepted the
+    // rule. Simulate a silent no-op and require the decision helper to report
+    // failure instead of claiming the port was opened.
+    fs.rmSync(record, { force: true });
+    netshSays('exit 0', { ignoreAdd: true });
+    const refusedAdd = await withFakeNetsh(() => ensureFirewallPort(8080, { windows: true, admin: true }));
+    assert.equal(refusedAdd.state, 'failed', 'если правило не появилось, это не «открыто»');
     // 2. The launch says nothing about the firewall. Whatever netsh answers —
     // rule there, rule missing, netsh missing — the console must not mention a
     // port: the host saw «не удалось открыть порт» on a machine where the port
@@ -1377,15 +1384,20 @@ try {
 } catch (error) {
     console.error('  LAN: FAIL — ' + (error && error.stack || error));
     process.exitCode = 1;
-    // A failing assertion must not leave the check hanging: an open probe socket
-    // or a pending connection kept the process alive for two minutes, and the
-    // mutation runner (30 s budget) then saw "timeout" instead of "caught".
-    process.exit(1);
+    // Do not call process.exit here: that skips `finally` and leaks the server
+    // for every caught mutation. Let cleanup close sockets and stop the child;
+    // the recorded exit code still makes the test fail normally.
 } finally {
     for (const client of clients) client.socket.destroy();
     if (server) {
-        server.child.stdin.write('q\n');
+        if (server.child.exitCode === null && server.child.stdin.writable) server.child.stdin.write('q\n');
         await Promise.race([new Promise(resolve => server.child.once('exit', resolve)), delay(2000)]);
-        if (server.child.exitCode === null) server.child.kill('SIGTERM');
+        if (server.child.exitCode === null) {
+            server.child.kill('SIGTERM');
+            await Promise.race([new Promise(resolve => server.child.once('exit', resolve)), delay(500)]);
+        }
     }
+    // Close any ancillary sockets or assertion timers left by an aborted LAN
+    // scenario, but only after the server and all tracked clients were cleaned.
+    if (process.exitCode) process.exit(process.exitCode);
 }

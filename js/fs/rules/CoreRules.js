@@ -557,6 +557,18 @@ class CoreRules {
             if (copy.setup.stage === BoardSetup.REQUISITION_EFFECT && pendingRequisition && pendingRequisition.seat === seat) {
                 copy.setup.requisitionOptions = this.engine.requisitionOptions(state, seat, pendingRequisition.card);
             }
+            // Whether each of the player's own closed Requisitions can be
+            // resolved right now. The cards are public knowledge to their owner
+            // and the board is public to everybody, so this only saves him from
+            // revealing a card that is bound to be discarded without effect.
+            copy.setup.requisitionHints = [];
+            if (copy.setup.stage === BoardSetup.REQUISITION && copy.setup.turn === seat) {
+                for (const id of (state.players[seat].requisitions || [])) {
+                    const requisition = FS_REQUISITIONS.card(id);
+                    if (!requisition) continue;
+                    copy.setup.requisitionHints.push({ card: id, resolvable: !!this.engine.requisitionCanResolve(state, seat, requisition) });
+                }
+            }
             if (copy.setup.blitzDraft) {
                 const draft = copy.setup.blitzDraft;
                 draft.cardHandCount = (draft.cardHand || []).length;

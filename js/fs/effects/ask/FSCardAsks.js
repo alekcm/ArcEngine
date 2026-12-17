@@ -5,7 +5,7 @@
 // окружение — параметр effects и рамка шага f (FSStepContext).
 
 class CardAsks {
-    static ops = ['playCard', 'playAnyCard', 'playEvent', 'playTopCard', 'drawCombatCards', 'discardCard', 'discardFoeCard', 'discardFoeTop', 'discardFoeStaged', 'peekFoeCard', 'repeatCard', 'activateEvents', 'activateDrawnEvent', 'returnActivatedEvent', 'drawEvents', 'chooseEventAbility', 'lookEvents', 'sequence', 'choice', 'chooseFoe', 'chooseWorld', 'chooseSystem', 'foeAllow', 'require', 'note', 'scheme', 'trigger', 'preAdvance', 'limitedOrder', 'guardDeploy', 'once', 'icons', 'onDiscard', 'discardHand'];
+    static ops = ['playCard', 'playAnyCard', 'playEvent', 'playTopCard', 'drawCombatCards', 'discardCard', 'discardFoeCard', 'discardFoeTop', 'discardFoeStaged', 'peekFoeCard', 'repeatCard', 'activateEvents', 'activateDrawnEvent', 'returnActivatedEvent', 'drawEvents', 'chooseEventAbility', 'lookEvents', 'sequence', 'choice', 'chooseFoe', 'chooseWorld', 'chooseSystem', 'foeAllow', 'require', 'note', 'scheme', 'trigger', 'preAdvance', 'limitedOrder', 'guardDeploy', 'once', 'icons', 'onDiscard', 'discardHand', 'disableFoeUpgrade'];
 
     // «сбросьте 1 карту из вашей руки» («Фанатичное рвение», «Луизианское
     // гостеприимство»): the owner names the card; its «чтобы» follows the
@@ -106,6 +106,22 @@ class CardAsks {
         // the hand is paid by the card he has just lost.
         effects.cardDiscarded(R, state, loser, name, f.ctx);
         return null;
+    }
+
+    // «… выбрать и перевернуть улучшение приказа вашего противника, сделав
+    // его непригодным к использованию в этом раунде» («Псионическая война»):
+    // the card of the foe is turned over; `used` is the flag the rules already
+    // read for an order upgrade spent this round.
+    static disableFoeUpgrade(effects, f) {
+        const { state, seat } = f;
+        const options = [];
+        for (const p2 of state.players) {
+            if (!Teams.of(state).isFoe(seat, p2.seat)) continue;
+            for (const u of p2.upgrades || []) if (!u.used && !options.includes(u.name)) options.push(u.name);
+        }
+        if (!options.length) return null;
+        return { question: { kind: 'cards', who: seat, op: 'disableFoeUpgrade', options,
+            text: 'Какое улучшение приказа противника перевернуть?' } };
     }
 
     static discardFoeCard(effects, f) {

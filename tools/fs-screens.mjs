@@ -142,6 +142,7 @@ const CAMERA = vm.runInContext('CameraController', ctx);
 const FS_GAME = vm.runInContext('FSGame', ctx);
 const BOARD_SETUP = vm.runInContext('BoardSetup', ctx);
 const FS_CATALOG_SCREENS = vm.runInContext('FS_CATALOG', ctx);
+const FS_ICONS_SCREENS = vm.runInContext('FSIcons', ctx);
 const FS_BOT_SCREENS = vm.runInContext('FS_BOT', ctx);
 FSUI.modernRoot = el();
 
@@ -1636,6 +1637,192 @@ screen('blitz-draft-ui-1', 'карты стартового драфта вид�
     return true;
 });
 
+/**
+ * A Blitz party right after the first tile: the seat either reveals one card of
+ * its hand (the default) or looks at its closed Requisitions. The client is real
+ * (FSGame.panelSetup), the commands only recorded — the engine is asked to
+ * accept the sent command separately.
+ */
+function blitzRequisitionFixture(cardId, opts) {
+    const o = opts || {};
+    const live = FS_RULES.newGame({ seed: o.seed || 321, rounds: 5, players: SEAT_PLAYERS, interactiveSetup: true });
+    let guard = 0;
+    while (live.setup && [BOARD_SETUP.DRAFT_SUIT, BOARD_SETUP.DRAFT_CARD].includes(live.setup.stage)) {
+        if (++guard > 200) throw new Error('драфт реквизиций не завершился');
+        const chooser = live.setup.turn;
+        const cmd = live.setup.stage === BOARD_SETUP.DRAFT_SUIT
+            ? { type: 'chooseRequisitionSuit', suit: live.setup.blitzDraft.availableSuits[0] }
+            : { type: 'chooseRequisitionCard', index: 0 };
+        const res = FS_RULES.apply(live, chooser, cmd);
+        if (!res.ok) throw new Error('драфт отклонён: ' + res.error);
+    }
+    const seat = live.setup.turn;
+    const tileId = live.setup.hands[seat][0];
+    const tile = FS_CATALOG_SCREENS.tileFaces(tileId)[0];
+    const cell = FS_RULES.setupLegalCells(live)[0];
+    const placed = FS_RULES.apply(live, seat, {
+        type: 'placeSystemTile', tile: tile.id, rotation: 0, row: cell.row, col: cell.col,
+    });
+    if (!placed.ok) throw new Error('тайл не выложен: ' + placed.error);
+    if (o.cards) live.players[seat].requisitions = o.cards.slice();
+    if (cardId) {
+        live.players[seat].requisitions = [cardId];
+        const selected = FS_RULES.apply(live, seat, { type: 'selectRequisition', card: cardId });
+        if (!selected.ok) throw new Error('реквизиция не открыта: ' + selected.error);
+    }
+    const view = FS_RULES.view(live, seat);
+    const sent = [];
+    const game = Object.create(FS_GAME.prototype);
+    Object.assign(game, {
+        state: view, mode: 'idle', status: '', pending: null,
+        requisitionKey: '', requisitionUpgrade: '',
+        net: { cmd: cmd => { sent.push(JSON.parse(JSON.stringify(cmd))); return true; } },
+        refresh: () => {},
+    });
+    const panel = () => {
+        const out = { title: '', text: '', status: '', warn: '', note: '', actions: [], mode: 'idle' };
+        game.panelSetup(game.state, out);
+        return out;
+    };
+    return { live, seat, view, game, sent, panel };
+}
+
+screen('blitz-requisition-ui-1', 'каждая реквизиция — полные карты в списке; покупка улучшения идёт двумя шагами, а не стеной кнопок', () => {
+    const f = blitzRequisitionFixture('veterancy');
+    if (f.view.setup.stage !== BOARD_SETUP.REQUISITION_EFFECT) return 'Veterancy не открыла выбор улучшения';
+    let panel = f.panel();
+    if (!panel.cardChoices || !Array.isArray(panel.cardChoices.choices)) return 'панель не показала улучшения';
+    const options = f.view.setup.requisitionOptions || [];
+    const names = [...new Set(options.map(o => o.card))];
+    if (panel.cardChoices.choices.length !== names.length) return 'в списке ' + panel.cardChoices.choices.length
+        + ' карт вместо ' + names.length + ' разных улучшений (плоский список из ' + options.length + ' вариантов)';
+    FSUI.update(f.view, panel);
+    const cards = nodesWithClass(FSUI.modernRoot, 'fs-card-choice');
+    if (cards.length !== names.length) return 'на экране ' + cards.length + ' карт вместо ' + names.length;
+    for (let i = 0; i < cards.length; i++) {
+        const shown = panel.cardChoices.choices[i].name;
+        if (cards[i].tagName !== 'BUTTON') return 'карта ' + shown + ' не нажимается';
+        const text = textsOf(cards[i]);
+        if (!text.includes(shown)) return 'не показано имя улучшения ' + shown;
+        const full = options.filter(x => x.card === shown).length;
+        if (full > 1 && text.some(t => /заменить пару/.test(t))) return 'на карте всё ещё напечатан плоский вариант «заменить пару»';
+    }
+    cards[0].click();
+    if (f.sent.length) return 'клик по улучшению сразу разрешил карту, не спросив пару';
+    if (!f.game.requisitionUpgrade) return 'выбранное улучшение не запомнилось';
+    panel = f.panel();
+    if (!panel.cardChoices || !panel.cardChoices.choices.length) return 'панель не спросила заменяемую пару';
+    const picked = f.game.requisitionUpgrade;
+    const expected = options.filter(o => o.card === picked).map(o => o.remove);
+    if (panel.cardChoices.choices.length !== expected.length) return 'пар ' + panel.cardChoices.choices.length + ' вместо ' + expected.length;
+    FSUI.update(f.view, panel);
+    const pairs = nodesWithClass(FSUI.modernRoot, 'fs-card-choice');
+    if (pairs.length !== expected.length) return 'на экране ' + pairs.length + ' пар вместо ' + expected.length;
+    if (!textsOf(pairs[0]).some(t => expected.includes(t))) return 'пара названа не так, как в колоде: ' + textsOf(pairs[0]).join(' | ');
+    const removed = expected[0];
+    pairs[0].click();
+    if (f.sent.length !== 1 || f.sent[0].type !== 'resolveRequisition' || typeof f.sent[0].choice !== 'number')
+        return 'второй шаг отправил не resolveRequisition: ' + JSON.stringify(f.sent);
+    const result = FS_RULES.apply(f.live, f.seat, f.sent[0]);
+    if (!result.ok) return 'сервер не принял выбранную пару: ' + result.error;
+    // A combat upgrade is not a «used once» order card: it enters the combat
+    // deck as two copies, and the pair it replaced leaves the deck.
+    const deck = f.live.players[f.seat].decks.combat;
+    const copies = name => deck.filter(n => n === name).length;
+    if (deck.length !== 10) return 'в боевой колоде ' + deck.length + ' карт вместо десяти';
+    if (copies(picked) !== 2) return 'улучшение «' + picked + '» вошло в колоду ' + copies(picked) + ' раз(а)';
+    if (copies(removed) !== 0) return 'заменённая пара «' + removed + '» осталась в колоде';
+    return true;
+});
+
+screen('blitz-requisition-ui-2', 'бесплатное улучшение приказа показано целой картой и разыгрывается одним кликом', () => {
+    const f = blitzRequisitionFixture('efficient');
+    if (f.view.setup.stage !== BOARD_SETUP.REQUISITION_EFFECT) return 'Efficient не открыла выбор улучшения';
+    const panel = f.panel();
+    if (!panel.cardChoices || !panel.cardChoices.choices.length) return 'панель не показала улучшения приказа';
+    FSUI.update(f.view, panel);
+    const cards = nodesWithClass(FSUI.modernRoot, 'fs-card-choice');
+    if (cards.length !== panel.cardChoices.choices.length) return 'карт на экране меньше, чем в панели';
+    for (const [i, choice] of panel.cardChoices.choices.entries()) {
+        const text = textsOf(cards[i]);
+        if (!text.includes(choice.name)) return 'нет имени улучшения ' + choice.name;
+        if (text.join(' ').length < 30) return 'у улучшения ' + choice.name + ' нет текста карты';
+    }
+    cards[0].click();
+    if (f.sent.length !== 1 || f.sent[0].type !== 'resolveRequisition') return 'клик не отправил разрешение';
+    const result = FS_RULES.apply(f.live, f.seat, f.sent[0]);
+    if (!result.ok) return 'сервер не принял улучшение приказа: ' + result.error;
+    const p = f.live.players[f.seat];
+    if (!p.upgrades.length) return 'улучшение приказа не куплено';
+    if (!p.eventTokens) return 'жетон приказа не лёг на колоду событий';
+    return true;
+});
+
+screen('blitz-requisition-ui-3', 'Prepare показывает всю колоду событий целиком, а не пустую руку', () => {
+    const f = blitzRequisitionFixture('prepare');
+    if (f.view.setup.stage !== BOARD_SETUP.REQUISITION_EFFECT) return 'Prepare не открыла выбор события';
+    const panel = f.panel();
+    if (!panel.cardChoices || !panel.cardChoices.choices.length) return 'панель не показала ни одной карты события';
+    const deck = f.live.players[f.seat].decks.event.slice();
+    const picked = deck[2];
+    if (panel.cardChoices.choices.length !== deck.length) return 'в списке ' + panel.cardChoices.choices.length
+        + ' карт вместо ' + deck.length + ' в колоде';
+    FSUI.update(f.view, panel);
+    const cards = nodesWithClass(FSUI.modernRoot, 'fs-card-choice');
+    for (let i = 0; i < cards.length; i++) {
+        const text = textsOf(cards[i]);
+        if (!text.includes(deck[i])) return 'не показана карта события ' + deck[i];
+        if (text.join(' ').length < 20) return 'у события ' + deck[i] + ' нет текста';
+    }
+    const pick = 2;
+    cards[pick].click();
+    if (f.sent.length !== 1 || f.sent[0].type !== 'resolveRequisition' || f.sent[0].choice !== pick)
+        return 'клик отправил не ту карту: ' + JSON.stringify(f.sent);
+    const result = FS_RULES.apply(f.live, f.seat, f.sent[0]);
+    if (!result.ok) return 'сервер не принял Prepare: ' + result.error;
+    if (f.live.players[f.seat].decks.event[0] !== picked) return 'выбранное событие не легло наверх колоды';
+    if (f.live.players[f.seat].noEventShuffleRound !== 1) return 'перемешивание первого раунда не отключено';
+    return true;
+});
+
+screen('blitz-requisition-ui-4', 'цели отрядов и построек — список на всю ширину, клик отправляет выбранную цель', () => {
+    const f = blitzRequisitionFixture('detachment');
+    if (f.view.setup.stage !== BOARD_SETUP.REQUISITION_EFFECT) return 'Detachment не открыла выбор мира';
+    const panel = f.panel();
+    const options = f.view.setup.requisitionOptions || [];
+    if (!panel.cardChoices || panel.cardChoices.choices.length !== options.length)
+        return 'панель показала не все цели';
+    FSUI.update(f.view, panel);
+    const cards = nodesWithClass(FSUI.modernRoot, 'fs-card-choice');
+    if (cards.length !== options.length) return 'на экране ' + cards.length + ' целей вместо ' + options.length;
+    if (nodesWithClass(FSUI.modernRoot, 'fs-pick').length) return 'цели всё ещё squeezed в сетке кнопок';
+    for (let i = 0; i < cards.length; i++) {
+        if (!textsOf(cards[i]).includes(options[i].label)) return 'цель ' + options[i].label + ' не подписана';
+    }
+    cards[0].click();
+    if (f.sent.length !== 1 || f.sent[0].choice !== 0) return 'клик отправил неверную цель';
+    const result = FS_RULES.apply(f.live, f.seat, f.sent[0]);
+    if (!result.ok) return 'сервер не принял цель: ' + result.error;
+    return true;
+});
+
+screen('blitz-requisition-ui-5', 'закрытая реквизиция предупреждает, что разыграть её нечем; разыгранная — напоминает эффект', () => {
+    const f = blitzRequisitionFixture('', { cards: ['astronomic-flux', 'supplies'] });
+    if (f.view.setup.stage !== BOARD_SETUP.REQUISITION) return 'игрок не получил выбор закрытой реквизиции';
+    const panel = f.panel();
+    const choices = panel.cardChoices && panel.cardChoices.choices || [];
+    const flux = choices.find(c => c.name === 'Astronomic Flux');
+    const supplies = choices.find(c => c.name === 'Supplies');
+    if (!flux || !supplies) return 'в панели нет обеих закрытых карт';
+    if (!flux.noteWarn || !/сброшена без эффекта/.test(flux.note || '')) return 'у неразыгрываемой карты нет предупреждения';
+    if (supplies.noteWarn || !/Разыграется/.test(supplies.note || '')) return 'у разыгрываемой карты неверная подсказка';
+    const auto = blitzRequisitionFixture('supplies');
+    const forces = auto.panel();
+    if (!/Supplies/.test(forces.note || '')) return 'после автоматической реквизиции нет напоминания о ней';
+    if (!/матери/.test(forces.note || '')) return 'напоминание не называет эффект: ' + forces.note;
+    return true;
+});
+
 screen('setup-ui-1', 'обе стороны каждого физического тайла показаны рядом и каждая нажимается', () => {
     const f = setupFixture(), p = f.panel();
     FSUI.update(f.view, p);
@@ -2111,7 +2298,7 @@ screen('combat-played-1', 'счёт боя показывает открытые
         if (!textsOf(mineCards[0]).includes('Натиск') || !textsOf(mineCards[1]).includes('Тактическое отступление')
             || !textsOf(foeCards[0]).includes('Оборона позиции')) return 'названия сыгранных карт не совпадают';
         const icons = nodesWithClass(mineCards[0], 'fs-ico-svg').map(icon => icon.getAttribute('data-icon'));
-        if (!icons.includes('cube.att') || !icons.includes('cube.morale')) return 'у карты не показаны значки атаки и морали';
+        if (!icons.includes('icon.att') || !icons.includes('icon.morale')) return 'у карты не показаны значки атаки и морали';
         const closed = nodesWithClass(mine, 'fs-battle-chip').find(chip => chip.classList.contains('is-closed'));
         if (!closed || !textsOf(closed).includes('карта закрыта')) return 'не показана закрытая карта';
         if (textsOf(closed).some(text => /Натиск|Тактическое отступление/.test(text))) return 'название закрытой карты раскрыто';
@@ -5227,6 +5414,12 @@ function boardScene(check) {
                 dice: JSON.stringify([...v.diePositions].map(([k, p]) => [k, round(p.x), round(p.y), round(p.z)]).sort()),
                 anchors: JSON.stringify((v.reinforceAnchors || []).map(a => [a.side, a.index, a.routed, round(a.x), round(a.y), round(a.z)]).sort()),
                 chips: JSON.stringify((v.unitChips || []).map(c => [c.key, round(c.x), round(c.y), round(c.z), c.root ? c.root.name : '']).sort()),
+                // Combat pieces (attack/defence discs included) are retained in
+                // `pieces`, not necessarily in the board marker list. Compare
+                // their actual world transforms so a stale signature cannot
+                // leave a token behind after its row moves.
+                pieces: JSON.stringify([...(v.pieces || new Map()).entries()].map(([key, rec]) => [key,
+                    (rec.markers || []).map(m => look(m.mesh)).sort((a, b) => a.name.localeCompare(b.name))]).sort((a, b) => a[0].localeCompare(b[0]))),
             });
             const differ = (a, b, where) => {
                 if (a === null || typeof a !== 'object') return a === b ? null : where + ': ' + String(a).slice(0, 120) + ' ≠ ' + String(b).slice(0, 120);
@@ -5362,7 +5555,9 @@ screen('view-keep-1', 'неизменное на столе не строитс�
         }
         // 8. Тайл сдвинулся: стол меряется заново, и всё, что стоит на тайлах, встаёт по-новому, как у свежего вида.
         view.stormPending = null;
-        s1.col += 3;
+        // Move the tile that actually carries attack/defence markers; moving an
+        // empty tile would let a stale marker pass unnoticed.
+        s0.col += 3;
         show();
         issue = differ(board(view), fresh(st), 'после сдвига тайла');
         if (issue) return issue;
@@ -5376,7 +5571,7 @@ screen('view-keep-2', 'на каждом шаге партии с боем до�
         const R = FS_RULES;
         const st = R.newGame({ seed: 6, rounds: 8, players: [{ faction: 'орки', name: 'P0' }, { faction: 'космодесант', name: 'P1' }], interactiveSetup: false });
         const bots = st.players.map(p => FS_BOT_SCREENS.create({ seat: p.seat, seed: 'view-keep-2', level: 'veteran', persona: null }));
-        let fights = 0, dice = 0, tokens = 0;
+        let fights = 0, dice = 0, tokens = 0, tokensShifted = false;
         for (let step = 1; step <= 70; step++) {
             const seat = R.activeSeat(st);
             const move = bots[seat].next(R.view(st, seat));
@@ -5387,6 +5582,9 @@ screen('view-keep-2', 'на каждом шаге партии с боем до�
             // Подкрепления и перевёрнутые жетоны в бою: партия до них за 70 шагов не доходит.
             if (json.combat) {
                 fights++;
+                // Include actual card-gained combat cubes so the board has the
+                // attack/defence discs whose position signature is under test.
+                json.combat.tokens = { attacker: { att: 1, def: 1 }, defender: { att: 0, def: 0 } };
                 json.combat.reinforce = { attacker: 1 + step % 3, defender: step % 2 };
                 json.combat.reinforceFlipped = { attacker: step % 2 ? [0] : [], defender: [] };
                 const d = json.combat.dice || {};
@@ -5401,6 +5599,25 @@ screen('view-keep-2', 'на каждом шаге партии с боем до�
             };
             let issue = compare('', json);
             if (issue) return issue;
+            // Shift the actual combat tile while attack/defence tokens are on it.
+            // This must invalidate their position signature and agree with a
+            // freshly built view; otherwise stale tokens can remain behind.
+            if (json.combat && !tokensShifted) {
+                const shifted = JSON.parse(JSON.stringify(json));
+                const battleTile = shifted.systems.find(sys => sys.id === shifted.combat.system);
+                if (!battleTile) return 'бой без системы для проверки сдвига жетонов';
+                battleTile.col += 3;
+                const probeEntry = [...view.pieces.entries()].find(([key]) => key.startsWith('cube:'));
+                const probeKey = probeEntry && probeEntry[0];
+                const probe = probeEntry && probeEntry[1];
+                if (!probe) return 'боевой жетон атаки/защиты не создан для проверки сдвига';
+                const beforeSig = probe.sig;
+                issue = compare(', сдвиг боевой системы', shifted);
+                if (issue) return issue;
+                const afterSig = view.pieces.get(probeKey)?.sig;
+                if (afterSig === beforeSig) return 'подпись боевого жетона не учитывает сдвиг его позиции';
+                tokensShifted = true;
+            }
             // Следующий раунд с теми же гранями на тех же местах: кубик снова летит, как у пересобранного вида.
             if (json.combat && ((json.combat.dice || {}).attacker || []).length) {
                 const again = JSON.parse(JSON.stringify(json));
@@ -5499,7 +5716,55 @@ screen('view-keep-3', 'кубик летит в том же узле, пока �
     });
 });
 
-screen('coal-matte-1', 'фигуры командной партии матовые, без свечения: флаги, жетоны целей, жетоны приказов и запасные отряды не светятся; в обычной партии светятся, как прежде', () => {
+screen('faction-flags-1', 'у каждой фракции свой флаг-иконка; закрытый жетон приказа показывает его, а жетон цели — знамя цвета фракции на подставке того же цвета', () => {
+    const factionIds = FS_CATALOG_SCREENS.factions.map(f => f.id);
+    const sigils = factionIds.map(id => FS_ICONS_SCREENS.factionSigil(id));
+    if (new Set(sigils).size !== factionIds.length) return 'у фракций повторяются иконки: ' + sigils.join(', ');
+    for (const id of factionIds) if (!FS_ICONS_SCREENS.svg(FS_ICONS_SCREENS.factionSigil(id))) return id + ': иконка не рисуется';
+    return boardScene(({ scene, view, app }) => {
+        const st = party('faction-flags');
+        // Make the players' paints deliberately different from the faction
+        // colours: the objective token must still be faction-coloured.
+        st.players.forEach((p, i) => { p.color = i % 2 ? '#ff00ff' : '#00ffff'; });
+        const sys = st.systems.find(s => s.areas.some(a => a.world));
+        const owner = st.players.find(p => p.faction === 'имперская-гвардия') || st.players[0];
+        sys.tokens.push({ seat: owner.seat, order: 'advance', faceUp: false });
+        FS_VIEW.update(app, view, st);
+
+        for (const o of st.objectives) {
+            const plinth = scene.getMeshByName('fs-objective-plinth-' + o.id);
+            const face = scene.getMeshByName('fs-objective-face-' + o.id);
+            const cloth = scene.getMeshByName('fs-objective-flagcloth-' + o.id);
+            const emblem = scene.getMeshByName('fs-objective-flagemblem-' + o.id + '-1');
+            if (!plinth || !face || !cloth || !emblem) return 'жетон цели ' + o.id + ' собран не полностью';
+            const color = String(FS_CATALOG_SCREENS.factionColor(o.faction)).toLowerCase();
+            const paint = mesh => String(mesh.material && mesh.material.diffuseColor.toHexString()).toLowerCase();
+            if (paint(plinth) !== color) return o.faction + ': подставка ' + paint(plinth) + ' вместо ' + color;
+            if (paint(face) !== color) return o.faction + ': медальон ' + paint(face) + ' вместо ' + color;
+            if (paint(cloth) !== color) return o.faction + ': флаг ' + paint(cloth) + ' вместо ' + color;
+            if (!emblem.material.diffuseTexture || emblem.material.diffuseTexture.name !== 'fs-objective-flag-' + o.faction) {
+                return o.faction + ': на флаге нет иконки фракции';
+            }
+            for (const mesh of [plinth, face, cloth, emblem]) {
+                const e = mesh.material.emissiveColor;
+                if (e && e.r + e.g + e.b > 0.001) return o.faction + ': жетон цели светится';
+            }
+        }
+
+        const top = scene.getMeshByName('fs-tok-top-' + sys.id + '-' + (sys.tokens.length - 1));
+        if (!top || !top.material.diffuseTexture) return 'у закрытого жетона приказа нет лица';
+        if (top.material.diffuseTexture.name !== 'fs-faction-' + owner.faction) {
+            return 'закрытый жетон приказа показывает не флаг фракции: ' + top.material.diffuseTexture.name;
+        }
+        const body = scene.getMeshByName('fs-tok-body-' + sys.id + '-' + (sys.tokens.length - 1));
+        if (body && body.material.emissiveColor && body.material.emissiveColor.r + body.material.emissiveColor.g + body.material.emissiveColor.b > 0.001) {
+            return 'жетон приказа светится';
+        }
+        return true;
+    });
+});
+
+screen('coal-matte-1', 'фигуры командной партии матовые, без свечения; в обычной партии светятся только отряды, а жетоны приказов и целей — никогда', () => {
     const four = ['эльдары', 'орки', 'некроны', 'тираниды'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
     // What the player would see of the pieces of a table: every material of the flags, the objective gems, the order
     // tokens and the fallback unit meshes, and how many of them give light of their own.
@@ -5507,7 +5772,7 @@ screen('coal-matte-1', 'фигуры командной партии матов�
         const sys = state.systems.find(s => s.areas.some(a => a.world));
         sys.tokens.push({ seat: 0, order: 'advance', faceUp: false }, { seat: 1, order: 'dominate', faceUp: true });
         FS_VIEW.update(app, view, state);
-        const pieces = scene.materials.filter(m => /^fs-(flag-cloth|tok-body|objective|unit\d|unit-engine)/.test(m.name));
+        const pieces = scene.materials.filter(m => /^fs-(flag-cloth|flag-emblem|tok-body|objective|unit\d|unit-engine)/.test(m.name));
         const kinds = new Set(pieces.map(m => m.name.replace(/^fs-/, '').replace(/[-\d].*$/, '')));
         const glows = pieces.filter(m => m.emissiveColor && m.emissiveColor.r + m.emissiveColor.g + m.emissiveColor.b > 0.001);
         return { kinds: [...kinds].sort(), glows: glows.map(m => m.name), matte: !!view.matte };
@@ -5521,9 +5786,10 @@ screen('coal-matte-1', 'фигуры командной партии матов�
     }
     const ffa = lights(FS_RULES.newReadyGame({ seed: 'coal-matte', players: four }));
     if (ffa.matte) return 'обычная партия помечена матовой';
-    if (!ffa.glows.some(n => /flag-cloth/.test(n)) || !ffa.glows.some(n => /tok-body/.test(n)) || !ffa.glows.some(n => /objective/.test(n))
-        || !ffa.glows.some(n => /unit\d/.test(n)) || !ffa.glows.some(n => /unit-engine/.test(n))) {
-        return 'в обычной партии фигуры перестали светиться: ' + ffa.glows.join(', ');
+    const litTokens = ffa.glows.filter(n => /flag-cloth|flag-emblem|tok-body|objective/.test(n));
+    if (litTokens.length) return 'жетоны приказов и целей светятся и в обычной партии: ' + litTokens.join(', ');
+    if (!ffa.glows.some(n => /unit\d/.test(n)) || !ffa.glows.some(n => /unit-engine/.test(n))) {
+        return 'в обычной партии отряды перестали светиться: ' + ffa.glows.join(', ');
     }
     return true;
 });
@@ -6069,6 +6335,253 @@ screen('faction-unit-models-2', 'FSModelLoaders разбирает Хелебо�
             throw e;
         }
     });
+});
+
+// ============================================================================
+//  Планетные текстуры: линии и завихрения должны жить по всей планете.
+//  Обе картины рисуются на 2D-холсте, поэтому подменяем DynamicTexture
+//  записывающей заглушкой и смотрим, куда легли пути и эллипсы.
+// ============================================================================
+screen('planet-paint-1', 'погода, полосы газовых миров и облака покрывают всю планету, а не собираются в центр', () => {
+    const size = 512, R = size / 2;
+    const makeCanvas = () => {
+        const out = { strokes: [], fills: [], ellipses: [], rects: [] };
+        let path = null;
+        const gradient = () => ({ addColorStop: () => undefined });
+        const c2d = {
+            clearRect: () => undefined, save: () => undefined, restore: () => undefined,
+            beginPath: () => { path = { pts: [] }; },
+            closePath: () => { if (path) path.closed = true; },
+            moveTo: (x, y) => { if (path) path.pts.push([x, y]); },
+            lineTo: (x, y) => { if (path) path.pts.push([x, y]); },
+            bezierCurveTo: () => undefined,
+            arc: () => undefined, clip: () => undefined,
+            fillRect: (x, y, w, h) => out.rects.push({ x, y, w, h, kind: 'fill' }),
+            strokeRect: (x, y, w, h) => out.rects.push({ x, y, w, h, kind: 'stroke' }),
+            ellipse: (x, y, rx, ry, rot) => out.ellipses.push({ x, y, rx, ry, rot }),
+            fill: () => { if (path) out.fills.push(path); path = null; },
+            stroke: () => { if (path) out.strokes.push(path); path = null; },
+            createRadialGradient: gradient, createLinearGradient: gradient,
+            measureText: () => ({ width: 0 }), fillText: () => undefined, strokeText: () => undefined,
+            setLineDash: () => undefined,
+        };
+        return { out, c2d };
+    };
+    const saved = ctx.BABYLON.DynamicTexture;
+    const icons = vm.runInContext('FSIcons', ctx);
+    const savedIcon = icons && icons.canvas;
+    if (icons) icons.canvas = () => undefined;
+    const canvases = [];
+    ctx.BABYLON.DynamicTexture = function () {
+        const made = makeCanvas();
+        canvases.push(made.out);
+        this.hasAlpha = false;
+        this.getContext = () => made.c2d;
+        this.update = () => undefined;
+        this.vScale = 1; this.vOffset = 0;
+    };
+    const view = { scene: null, planetMaterials: new Map() };
+    try {
+        // 1. Обычный мир: тонкие волны идут от края до края и разложены по
+        //    всей высоте диска, а не сбиваются в одну пачку.
+        FS_VIEW.planetTexture(view, 'Testworld', null);
+        const weather = canvases.at(-1).strokes.filter(p => p.pts.length >= 40);
+        if (weather.length < 16) return 'волн слишком мало: ' + weather.length;
+        for (const wave of weather) {
+            const xs = wave.pts.map(p => p[0]);
+            if (Math.min(...xs) > 2 || Math.max(...xs) < size - 2) return 'волна не проходит через всю планету: x ' + Math.min(...xs) + '…' + Math.max(...xs);
+        }
+        const ys = weather.map(p => p.pts[0][1]);
+        if (Math.min(...ys) > 40 || Math.max(...ys) < size - 40) return 'волны собрались в полосе: y ' + Math.min(...ys) + '…' + Math.max(...ys);
+
+        // 2. Газовый мир: каждая полоса — длинная волна через весь диск,
+        //    полосы покрывают почти всю высоту.
+        FS_VIEW.planetTexture(view, 'Vigilus', null);
+        const bands = canvases.at(-1).fills.filter(p => p.pts.length >= 100);
+        if (bands.length < 10) return 'полос газового мира слишком мало: ' + bands.length;
+        for (const band of bands) {
+            const xs = band.pts.map(p => p[0]);
+            if (Math.min(...xs) > 2 || Math.max(...xs) < size - 2) return 'полоса не проходит через всю планету';
+        }
+        const bandYs = bands.map(p => p.pts[0][1]);
+        if (Math.min(...bandYs) > 40 || Math.max(...bandYs) < size - 40) return 'полосы собрались в середине: y ' + Math.min(...bandYs) + '…' + Math.max(...bandYs);
+
+        // 3. Облака: центры распределены по площади диска, а не сидят клубком
+        //    в середине; край тоже получает свою погоду.
+        FS_VIEW.planetCloudTexture(view, 'Testcloud');
+        const clouds = canvases.at(-1).ellipses;
+        if (clouds.length < 24) return 'облаков слишком мало: ' + clouds.length;
+        const radii = clouds.map(c => Math.hypot(c.x - R, c.y - R));
+        if (Math.max(...radii) < R * .78) return 'облака не доходят до края: максимум ' + Math.round(Math.max(...radii));
+        if (radii.filter(r => r < R * .25).length > 3) return 'облака сбились в клубок в середине';
+        const quadrants = [0, 0, 0, 0];
+        for (const c of clouds) quadrants[(c.x >= R ? 1 : 0) + (c.y >= R ? 2 : 0)]++;
+        if (quadrants.some(n => n < 3)) return 'облака не во всех четвертях: ' + quadrants.join('/');
+
+        // 4. Мир-кузня: регулярная плита и заводские кварталы по всему диску,
+        //    а не случайные континенты.
+        FS_VIEW.planetTexture(view, 'Alco', { name: 'Alco', capacity: 3, materiel: 1, assets: ['forge'] });
+        const forge = canvases.at(-1);
+        const cells = forge.rects.filter(r => r.kind === 'fill' && r.w > 30 && r.w < 70 && r.h > 30 && r.h < 70);
+        if (cells.length < 50) return 'у мира-кузни нет плиты: клеток ' + cells.length;
+        const plateQuads = [0, 0, 0, 0];
+        for (const c of cells) plateQuads[(c.x >= R ? 1 : 0) + (c.y >= R ? 2 : 0)]++;
+        if (plateQuads.some(n => n < 5)) return 'плита кузни не покрывает диск: ' + plateQuads.join('/');
+        const blocks = forge.rects.filter(r => r.kind === 'fill' && r.w >= 14 && r.w <= 44 && r.h >= 10 && r.h <= 34);
+        if (blocks.length < 12) return 'у мира-кузни нет заводских кварталов: ' + blocks.length;
+        return true;
+    } finally {
+        ctx.BABYLON.DynamicTexture = saved;
+        if (icons) icons.canvas = savedIcon;
+    }
+});
+
+// ============================================================================
+//  Миры-корабли: столица-улей Тиранид и крафтворлд Эльдар — это корпус,
+//  а не круглая планета. Проверяем силуэт, палубу и табличку с данными мира.
+// ============================================================================
+screen('ship-world-1', 'корабль-улей и крафтворлд строятся корпусом, а не планетным диском', () => {
+    if (!realBabylon) realBabylon = createRequire(import.meta.url)(path.join(ROOT, 'libs/babylon.js'));
+    const B = realBabylon;
+    const oldBabylon = ctx.BABYLON;
+    ctx.BABYLON = B;
+    let World3D;
+    try { World3D = vm.runInContext('World3D', ctx); } catch (e) {
+        vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/World3D.js'), 'utf8'), ctx, { filename: 'js/World3D.js' });
+        World3D = vm.runInContext('World3D', ctx);
+    }
+    const savedAdd = World3D.addObject;
+    World3D.addObject = () => undefined;
+    const icons = vm.runInContext('FSIcons', ctx);
+    const savedIcon = icons && icons.canvas;
+    if (icons) icons.canvas = () => undefined;
+    const engine = new B.NullEngine();
+    const scene = new B.Scene(engine);
+    const fakeCtx = {
+        clearRect: () => undefined, fillRect: () => undefined, strokeRect: () => undefined,
+        save: () => undefined, restore: () => undefined,
+        beginPath: () => undefined, closePath: () => undefined, moveTo: () => undefined,
+        lineTo: () => undefined, arc: () => undefined, ellipse: () => undefined,
+        fill: () => undefined, stroke: () => undefined, rect: () => undefined,
+        createLinearGradient: () => ({ addColorStop: () => undefined }),
+        createRadialGradient: () => ({ addColorStop: () => undefined }),
+        measureText: () => ({ width: 0 }), fillText: () => undefined, strokeText: () => undefined,
+        set font(v) { this._font = v; }, get font() { return this._font; },
+    };
+    const savedDT = B.DynamicTexture;
+    B.DynamicTexture = function () {
+        this.hasAlpha = false;
+        this.getContext = () => fakeCtx;
+        this.update = () => undefined;
+    };
+    const view = {
+        scene, materials: new Map(),
+        material(name, hex, opts) {
+            const key = name + '|' + hex + '|' + JSON.stringify(opts || {});
+            if (!this.materials.has(key)) {
+                const m = new B.StandardMaterial('test-' + key, scene);
+                m.diffuseColor = B.Color3.FromHexString(hex);
+                if (opts && opts.emissive) m.emissiveColor = B.Color3.FromHexString(hex).scale(.6);
+                if (opts && opts.alpha != null) m.alpha = opts.alpha;
+                this.materials.set(key, m);
+            }
+            return this.materials.get(key);
+        },
+    };
+    try {
+        if (FS_VIEW.isShipWorld('Alco', { assets: ['forge'] })) return 'обычный мир принят за корабль';
+        for (const [name, style] of [['Hive Fleet Leviathan', 'tyranid'], ['Sunken', 'eldar']]) {
+            if (!FS_VIEW.isShipWorld(name, { assets: [] })) return name + ' не признан миром-кораблём';
+            if (FS_VIEW.shipStyle(name) !== style) return name + ': неверный стиль ' + FS_VIEW.shipStyle(name);
+            const rec = FS_VIEW.createShipWorld({ location: { view: {} } }, view, 'test-' + style, name,
+                { name, capacity: 4, materiel: 2, assets: ['forge'] });
+            if (!rec.root || !rec.mesh || !rec.layers) return name + ': корабль не собрался';
+            if (rec.mesh.getTotalVertices() < 20 || rec.mesh.getTotalIndices() < 100) return name + ': у корпуса нет геометрии (' + rec.mesh.getTotalVertices() + '/' + rec.mesh.getTotalIndices() + ')';
+            if (rec.layers.length < 8) return name + ': слишком мало частей корпуса: ' + rec.layers.length;
+            if (rec.clouds !== null) return name + ': у корабля остались планетные облака';
+            if (!rec.layers.some(m => /plate/.test(m.name))) return name + ': нет таблички с данными мира';
+            const box = rec.mesh.getBoundingInfo().boundingBox;
+            const width = box.maximumWorld.x - box.minimumWorld.x;
+            const length = box.maximumWorld.z - box.minimumWorld.z;
+            if (width < 60 || length < 80) return name + ': корпус меньше мира: ' + Math.round(width) + '×' + Math.round(length);
+            if (Math.abs(box.maximumWorld.y - FS_VIEW.PLANET_H) > .1) return name + ': палуба не на высоте мира';
+        }
+        // И на карте: система-корабль не строит диск, облака и ореол, а корпус
+        // получает данные мира и остаётся единственной точкой нажатия.
+        const app = { location: { terrain: { heightAt: () => 0 }, view: {} } };
+        const mapView = {
+            scene, materials: view.materials, planets: new Map(),
+            material: (...args) => view.material(...args),
+        };
+        const world = { name: 'Hive Fleet Leviathan', capacity: 4, materiel: 2, assets: ['forge'] };
+        FS_VIEW.updatePlanets(app, mapView, {
+            systems: [{ id: 'sys', row: 0, col: 0, areas: [{ pos: 'TL', world }] }],
+        });
+        const placed = mapView.planets.get('sys:TL');
+        if (!placed || !placed.ship) return 'корабль не попал на карту';
+        if (!placed.root || !placed.mesh.name.startsWith('fs-ship-hull')) return 'на карте построен не корпус';
+        if (mapView.planets.get('sys:TL').mesh.name.startsWith('fs-world-')) return 'корабль нарисован планетным диском';
+        if (placed.layers.some(m => /fs-world-(body|clouds|halo)/.test(m.name))) return 'у корабля остались части планеты';
+        if (!placed.mesh.isPickable) return 'корпус корабля не нажимается';
+        if (placed.mesh.metadata.ship !== true || placed.mesh.metadata.world !== world.name) return 'у корпуса нет данных мира';
+        if (!placed.layers.filter(m => m !== placed.mesh).every(m => !m.isPickable)) return 'части корпуса перехватывают нажатие';
+        if (Math.abs(placed.root.position.y - 6.5) > 1e-6) return 'корабль стоит не на столе: ' + placed.root.position.y;
+        return true;
+    } finally {
+        B.DynamicTexture = savedDT;
+        World3D.addObject = savedAdd;
+        if (icons) icons.canvas = savedIcon;
+        ctx.BABYLON = oldBabylon;
+        scene.dispose();
+        engine.dispose();
+    }
+});
+
+// ============================================================================
+//  Флаги фракций: лицо закрытого жетона приказа и полотно флага цели рисуются
+//  векторами, без буквенных сокращений и без шрифта вообще.
+// ============================================================================
+screen('faction-textures-1', 'флаги всех 12 фракций рисуются векторами, без двухбуквенных подписей', () => {
+    if (!realBabylon) realBabylon = createRequire(import.meta.url)(path.join(ROOT, 'libs/babylon.js'));
+    const B = realBabylon;
+    const oldBabylon = ctx.BABYLON;
+    ctx.BABYLON = B;
+    const engine = new B.NullEngine();
+    const scene = new B.Scene(engine);
+    const drawn = [];
+    const brush = new Proxy(function () {}, {
+        get: (target, key) => {
+            if (key === 'fillText' || key === 'strokeText') return (...args) => drawn.push([key, ...args]);
+            if (key === 'measureText') return () => ({ width: 10 });
+            if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => brush;
+            return () => brush;
+        },
+        set: () => true,
+        apply: () => brush,
+    });
+    const savedTexture = B.DynamicTexture;
+    B.DynamicTexture = function (name) {
+        this.name = name;
+        this.hasAlpha = false;
+        this.getContext = () => brush;
+        this.update = () => undefined;
+    };
+    const view = { scene, factionTex: new Map(), factionFlagTex: new Map() };
+    try {
+        for (const f of FS_CATALOG_SCREENS.factions) {
+            const face = FS_VIEW.factionTexture(view, f.id);
+            const flag = FS_VIEW.factionFlagTexture(view, f.id);
+            if (!face || !flag) return f.id + ': флаг не создался';
+        }
+        if (drawn.length) return 'на флаге появилась буквенная подпись: ' + drawn.slice(0, 3).join('|');
+        if (view.factionTex.size !== FS_CATALOG_SCREENS.factions.length) return 'не у всех фракций свой жетон';
+        return true;
+    } finally {
+        B.DynamicTexture = savedTexture;
+        ctx.BABYLON = oldBabylon;
+        scene.dispose();
+        engine.dispose();
+    }
 });
 
 // ============================================================================

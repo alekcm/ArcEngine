@@ -395,15 +395,18 @@ function answerViaClient(st) {
  * Возвращает null, если стороны выбирать негде.
  */
 function stormSidesPanels(st, seat) {
-    const sys = st.systems.find(s => FS_RULES.setupStormSides(st, s.id).length);
-    if (!sys) return null;
+    // The border is picked on the board; once picked, the panel must offer
+    // «Подтвердить». The panel no longer lists tile sides.
+    const edge = FS_RULES.setupStormEdges(st)[0];
+    if (!edge || !edge.system || !edge.side) return null;
+    const sys = st.systems.find(s => s.id === edge.system);
     const view = FS_RULES.view(st, seat);
     const game = clientFor(view);
     const sent = [];
     game.net = { cmd: (c) => { sent.push(c); }, undo: nothing, on: nothing };
     game.refresh = nothing;
     game.mode = 'setupStorm';
-    game.pending = { system: sys.id };
+    game.pending = { system: edge.system, side: edge.side, key: edge.key };
     const ctxPanel = {
         title: '', text: '', status: '', warn: '', actions: [], mode: game.mode,
         setupCellSelected: false, compass: 0, battle: null, tokens: null, hand: null,
@@ -599,7 +602,7 @@ function walkGame(st, tag, maxSteps = 700) {
                     empty.push(label + ' (место ' + seat + ')');
                 }
             }
-            // Стадия штормов: стороны после выбора системы на доске.
+            // Стадия штормов: граница выбрана на доске, панель ждёт подтверждения.
             if (st.phase === 'setup' && BOARD_SETUP.of(st).active
                 && BOARD_SETUP.of(st).stage === BOARD_SETUP.STORMS) {
                 const seat = BOARD_SETUP.of(st).turn;
@@ -741,8 +744,17 @@ check('переполнение: игрок убирает лишнее, вто�
     if (!FS_RULES.trimQueue(st).blocked(0)) throw new Error('очередь переполнения не заблокировала игрока');
     for (const seat of [0, 1]) {
         const panel = renderFork(st, seat, 'переполнение');
-        if (seat === 0 && !pressables(panel).length) {
-            throw new Error('игроку нечего нажать при переполнении');
+        if (seat === 0) {
+            const own = st.units.filter(u => u.seat === seat && u.system === sys.id && u.area === pos);
+            const choices = pressables(panel);
+            if (!choices.length) throw new Error('игроку нечего нажать при переполнении');
+            if (!panel.status.includes('отрядов ' + own.length)) {
+                throw new Error('панель считает не свои отряды: ожидали ' + own.length + ', получили «' + panel.status + '»');
+            }
+            const ownName = FS_RULES.unitOf(FS_RULES.view(st, seat), own[0]);
+            if (!choices.some(a => String(a.label || '').includes(ownName.name))) {
+                throw new Error('панель не предлагает собственный отряд: ' + choices.map(a => a.label).join(', '));
+            }
         }
     }
     const unit = st.units.find(u => u.seat === 0);

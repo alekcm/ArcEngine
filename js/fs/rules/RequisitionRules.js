@@ -115,9 +115,14 @@ class RequisitionRules {
         if (!card || at < 0) return { ok: false, error: 'Эта реквизиция не принадлежит игроку.' };
         player.requisitions.splice(at, 1);
         this.engine.log(state, seat, player.name + ' открывает реквизицию «' + card.name + '».');
+        // «Prepare» chooses one of the player's own Event cards; during setup no
+        // hand has been drawn yet, so the Event deck itself is the choice. It is
+        // created (and shuffled) here, at the reveal, exactly once.
+        if (card.effect === 'prepare') this.engine.initializeEventDeck(state, seat);
 
         if (!this.requisitionCanResolve(state, seat, card)) {
             this.engine.log(state, seat, 'Реквизицию «' + card.name + '» нельзя разрешить сейчас: она сброшена без эффекта.');
+            board.record.lastRequisition = { seat, card: card.id, name: card.name, text: card.text, discarded: true };
             board.setStage(BoardSetup.FORCES);
             return { ok: true };
         }
@@ -137,6 +142,14 @@ class RequisitionRules {
         if (card.effect === 'materiel') return player.materiel < player.materielMax;
         if (card.effect === 'asset') return player.hasRoomFor(card.asset);
         if (card.effect === 'holdfields') return true;
+        if (card.effect === 'prepare') {
+            // A deck that has not been created yet still holds every Event card
+            // of the faction: the reveal creates it and the player chooses there.
+            const data = player.data;
+            if (!data.eventDeckInitialized) return true;
+            const deck = data.decks && data.decks.event;
+            return Array.isArray(deck) ? deck.length > 0 : (Number(deck) || 0) > 0;
+        }
         return this.requisitionOptions(state, seat, card.id).length > 0;
     }
 
@@ -155,6 +168,7 @@ class RequisitionRules {
             p.holdfieldsRound = 1;
             this.engine.log(state, seat, p.name + ' защищает свои дружественные миры от орбитальных ударов в первом раунде.');
         }
+        BoardSetup.of(state).record.lastRequisition = { seat, card: card.id, name: card.name, text: card.text, discarded: false };
     }
 
     /** A world/system's printed label for the setup choice list. */
@@ -420,12 +434,19 @@ class RequisitionRules {
                 return this.upgradeOptions(state, seat, false);
             case 'combat-upgrade':
                 return this.upgradeOptions(state, seat, true);
-            case 'prepare':
-                return (p.eventHand || []).map((name, handIndex) => {
-                    const event = FS_CATALOG.cardNamed('events', name);
-                    return { kind: 'prepare', event: name, handIndex,
+            case 'prepare': {
+                // The whole Event deck is the choice: the player sees his own
+                // cards and puts one of them on top (no hand exists at setup).
+                // A view carries only the deck size, so a reader of a view gets
+                // no options — the server hands them to the owner on the reveal.
+                const deck = p.decks && p.decks.event;
+                if (!Array.isArray(deck)) return [];
+                return deck.map((name, deckIndex) => {
+                    const event = FS_CATALOG.card('events', p.faction, name) || FS_CATALOG.cardNamed('events', name);
+                    return { kind: 'prepare', event: name, deckIndex,
                         label: 'Событие · ' + (event ? event.name : name) };
                 });
+            }
             default:
                 return [];
         }
@@ -447,6 +468,7 @@ class RequisitionRules {
         const result = this.applyRequisitionChoice(state, seat, card, option);
         if (!result.ok) return result;
         board.record.pendingRequisition = null;
+        board.record.lastRequisition = { seat, card: card.id, name: card.name, text: card.text, discarded: false };
         board.setStage(BoardSetup.FORCES);
         this.engine.log(state, seat, state.players[seat].name + ' разрешил реквизицию «' + card.name + '».');
         return { ok: true };
@@ -524,14 +546,17 @@ class RequisitionRules {
             return { ok: true };
         }
         if (option.kind === 'prepare') {
-            const hand = p.eventHand || [];
-            const at = Number(option.handIndex);
-            if (!Number.isInteger(at) || at < 0 || at >= hand.length || hand[at] !== option.event)
-                return { ok: false, error: 'Эта карта события больше не в руке.' };
-            const name = hand.splice(at, 1)[0];
-            p.noEventShuffleRound = 1;
             this.engine.initializeEventDeck(state, seat);
-            p.decks.event = [name].concat((p.decks.event || []).filter(n => n !== name));
+            const deck = p.decks && p.decks.event;
+            const at = Number(option.deckIndex);
+            if (!Array.isArray(deck) || !Number.isInteger(at) || at < 0 || at >= deck.length || deck[at] !== option.event)
+                return { ok: false, error: 'Эта карта события больше не в колоде.' };
+            const name = deck.splice(at, 1)[0];
+            // «Do not shuffle your Event Deck before drawing and resolving Event
+            // cards during the first round»: the shuffle-back rule honours this.
+            p.noEventShuffleRound = GamePhase.of(state).round;
+            deck.unshift(name);
+            this.engine.log(state, seat, p.name + ' кладёт событие «' + name + '» наверх колоды событий.');
             return { ok: true };
         }
         return { ok: false, error: 'Неизвестный эффект реквизиции.' };
