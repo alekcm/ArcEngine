@@ -129,7 +129,7 @@ OPS['item.use'] = (state, step) => {
     const choose = (title, options, op, extra) => ask(state, { kind: 'choice', player: p.id, title, options, cancel: false }, { op, player: p.id, uid: inst.uid, then: back, ...extra });
     // Synthetic (printed): "You can only restore or discard Serious Wounds using your Self-Repair
     // card. You cannot use 🩹 Items on yourself." — a healing card does nothing for the Android.
-    const needleAmmoSource = ['reagent', 'stimulants'].includes(inst.item);
+    const needleAmmoSource = inst.item === 'reagent';
     const needleGun = needleAmmoSource
         ? p.items.find(i => i.item === 'needleGun' && i.ammo < ITEMS.needleGun.weapon.max && canLoadWith('needleGun', inst.item))
         : null;
@@ -281,7 +281,7 @@ OPS['item.use'] = (state, step) => {
             consume();
             const opts = [];
             if (room(state, p.room).fire) opts.push({ id: 'fire', label: 'Потушить огонь' });
-            for (const i of intrudersIn(state, p.room).filter(i => isAdultEquivalent(state, i))) opts.push({ id: 'i:' + i.uid, label: 'Отогнать: ' + intruderLabel(state, i) });
+            for (const i of intrudersIn(state, p.room)) opts.push({ id: 'i:' + i.uid, label: 'Отогнать: ' + intruderLabel(state, i) });
             if (!opts.length) { next(state, back); return; }
             choose('Огнетушитель', opts, 'item.extinguisher');
             return;
@@ -338,11 +338,15 @@ OPS['item.use'] = (state, step) => {
             return;
         }
         case 'engEquip': {
-            const rs = room(state, p.room);
+            // Printed: "Discard a ⚙ or a 🔥. OR Open or Close 1 Door." — no Room restriction on the
+            // token, and the Door may be anywhere on the Ship.
             const opts = [];
-            if (rs.malfunction) opts.push({ id: 'malf', label: 'Убрать поломку в комнате' });
-            if (rs.fire) opts.push({ id: 'fire', label: 'Потушить пожар в комнате' });
-            opts.push({ id: 'door', label: 'Открыть/закрыть дверь' });
+            for (const [id, rs] of Object.entries(state.roomState)) if (rs.malfunction)
+                opts.push({ id: 'malf:' + id, label: 'Убрать поломку: ' + roomName(state, id) });
+            for (const [id, rs] of Object.entries(state.roomState)) if (rs.fire)
+                opts.push({ id: 'fire:' + id, label: 'Потушить пожар: ' + roomName(state, id) });
+            if (Object.values(state.ship.corridors).some(c => c.door !== 'destroyed')) opts.push({ id: 'door', label: 'Открыть/закрыть дверь' });
+            if (!opts.length) { log(state, '«' + def.name + '»: нет поломки, пожара или целой двери.', 'minor'); next(state, back); return; }
             choose('Инженерный набор', opts, 'item.engEquip');
             return;
         }
@@ -360,9 +364,19 @@ OPS['item.use'] = (state, step) => {
 
 OPS['item.engEquip'] = (state, step) => {
     const p = player(state, step.player);
-    if (step.answer === 'malf') { removeMalfunction(state, p.room); next(state, step.then); return; }
-    if (step.answer === 'fire') { removeFire(state, p.room); next(state, step.then); return; }
+    const tok = String(step.answer || '');
+    if (tok === 'malf' || tok.startsWith('malf:')) {
+        const id = tok.startsWith('malf:') ? tok.slice(5) : p.room;
+        if (state.roomState[id]?.malfunction) removeMalfunction(state, id); else log(state, 'В этой комнате нет поломки.', 'minor');
+        next(state, step.then); return;
+    }
+    if (tok === 'fire' || tok.startsWith('fire:')) {
+        const id = tok.startsWith('fire:') ? tok.slice(5) : p.room;
+        if (state.roomState[id]?.fire) removeFire(state, id); else log(state, 'В этой комнате нет пожара.', 'minor');
+        next(state, step.then); return;
+    }
     const cors = Object.values(state.ship.corridors).filter(c => c.door !== 'destroyed');
+    if (!cors.length) { const own = p.items.find(i => i.uid === step.uid); log(state, '«' + (own ? ITEMS[own.item].name : 'Инженерный набор') + '»: целых дверей не осталось.', 'minor'); next(state, step.then); return; }
     ask(state, { kind: 'choice', player: p.id, title: 'Какую дверь переключить?', options: cors.map(c => ({ id: c.id, label: c.id + ' (' + (c.door === 'closed' ? 'закрыта' : 'открыта') + ')' })) }, { op: 'item.toggleDoor', player: p.id, then: step.then });
 };
 OPS['item.secRoom'] = (state, step) => {

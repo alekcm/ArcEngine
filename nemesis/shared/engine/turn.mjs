@@ -217,8 +217,8 @@ function cardRequirement(state, p, d) {
         case 'fdSafety': return playersInRoom(state, p.room).length > 1 ? '' : 'Нет другого персонажа в комнате';
         case 'fdDamage': return Object.values(state.roomState).some(r => r.malfunction)
             || state.ship.rooms[p.room].kind === 'engine'
-            || Object.values(state.ship.corridors).some(c => c.id !== 'tech' && c.door !== undefined && c.door !== 'destroyed')
-            ? '' : 'Нет поломки, двигателя или целой двери для действия';
+            || Object.values(state.ship.corridors).some(c => c.id !== 'tech' && c.door !== undefined)
+            ? '' : 'Нет поломки, двигателя или двери для действия';
         case 'ingenuity': return '';
         case 'recharge': return p.items.some(i => i.item === 'smartGun') ? '' : 'Нет умного пистолета';
         case 'reload': return p.items.some(i => i.item === 'sixShooter') ? '' : 'Нет шестизарядника';
@@ -290,7 +290,8 @@ export function itemRequirement(state, p, it) {
                 const t = tileOf(state, r); return t && ROOM_TILES[t].items.includes('red');
             }) ? '' : 'Нет разведанной комнаты с военным снаряжением';
         case 'engEquip':
-            return rs.malfunction || rs.fire || Object.values(state.ship.corridors).some(c => c.door !== 'destroyed')
+            return Object.values(state.roomState).some(r => r.malfunction || r.fire)
+                || Object.values(state.ship.corridors).some(c => c.door !== 'destroyed')
                 ? '' : 'Нет поломки, пожара или доступной двери';
         case 'repelAdult':
             return intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i)) ? '' : 'В комнате нет взрослого чужого';
@@ -304,7 +305,7 @@ export function itemRequirement(state, p, it) {
         }
         case 'secControl': return Object.keys(state.ship.rooms).some(r => intrudersIn(state, r).length && tileOf(state, r) && ROOM_TILES[tileOf(state, r)].items.includes('red')) ? '' : 'Нет комнаты с военным снаряжением и чужими';
         case 'reagent': return '';
-        case 'extinguisher': return rs.fire || intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i)) ? '' : 'В комнате нет пожара или взрослого чужого';
+        case 'extinguisher': return rs.fire || intrudersIn(state, p.room).length ? '' : 'В комнате нет пожара или чужого';
         case 'taser': {
             const targets = taserTargets(state, p);
             // Using the item costs one card (two with a Hand wound); a lone user
@@ -314,8 +315,11 @@ export function itemRequirement(state, p, it) {
         }
         case 'medkit': case 'woundOrHeal2': {
             if (p.charId === 'android') return 'Синтетик не может лечиться этим предметом';
-            const canTreatWound = p.wounds.length > 0 || (origWounds(state) && (p.light || 0) > 0);
-            return canTreatWound || p.health < maxAllowedHealth(p) ? '' : 'Нет травмы или здоровья для лечения';
+            // 14.8: a healing Item may also target another consenting Character in the room, so the
+            // user's own board is not the only place a treatable Wound or missing Health can be.
+            const canTreat = o => o.wounds.length > 0 || (origWounds(state) && (o.light || 0) > 0) || o.health < maxAllowedHealth(o);
+            const targets = [p, ...playersInRoom(state, p.room).filter(o => o.id !== p.id)];
+            return targets.some(o => o.status === 'active' && canTreat(o)) ? '' : 'Нет травмы или здоровья для лечения';
         }
         case 'autodoc': return p.charId === 'android' ? 'Синтетик не может использовать Автодок' : '';
         case 'removeContam1': case 'sampleJar': return p.hand.some(isContam) ? '' : 'Нет заражений в руке';

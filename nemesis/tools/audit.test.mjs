@@ -374,6 +374,20 @@ test('ITEM-ENG-01 / Engineering Equipment may toggle a Door anywhere on the Ship
     choose(s, far.id);
     assert.equal(s.ship.corridors[far.id].door, 'open');
 });
+test('ITEM-ENG-02 / Engineering Equipment discards a Malfunction or Fire token in any Room', () => {
+    const s = fresh(), p = s.players[0];
+    const equipment = inst(s, 'engineeringEquipment');
+    p.items.push(equipment);
+    const far = Object.keys(s.ship.rooms).find(id => id !== p.room);
+    s.roomState[far].malfunction = true;
+    s.roomState[far].fire = true;
+    execute(s, { op: 'item.use', player: p.id, uid: equipment.uid, then: { op: 'noop' } });
+    assert.ok(s.prompt.options.some(o => o.id === 'malf:' + far));
+    assert.ok(s.prompt.options.some(o => o.id === 'fire:' + far));
+    choose(s, 'fire:' + far);
+    assert.equal(s.roomState[far].fire, false);
+    assert.equal(s.roomState[far].malfunction, true, 'only the chosen token is removed');
+});
 test('ITEM-01 / Medkit: remove a serious wound AND restore three health in the same use', () => {
     const s = fresh(), p = s.players[0];
     p.health = 2; p.wounds = ['eyes']; p.items = [inst(s, 'medkit')];
@@ -858,24 +872,32 @@ test('OBJ-01 / Pursuit of Science: max Knowledge means eight, not most among pla
     const s = fresh(), p = s.players[0]; p.knowledgeActive = true; p.knowledge = 7; s.players[1].knowledge = 6;
     assert.equal(checkObjective(s, p, OBJECTIVES.personal.pursuit, 'earth'), false);
 });
-test('OBJ-02 / Ab Ovo: an Egg analyzed by another character satisfies the printed global condition', () => {
+test('OBJ-02 / Ab Ovo: the character holding the card must analyze the Egg', () => {
     const s = fresh();
     const [owner, analyst] = s.players;
     s.analyzed = {};
     owner.analyzed = {};
-    analyst.analyzed = { charCorpse: true };
+    owner.analyzedEgg = false;
+    // A global adaptation bookkeeping flag says nothing about who analyzed the object.
+    s.analyzed.egg = true;
     assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.abOvo, 'earth'), false,
-        'analyzed corpses do not count as an analyzed Egg');
-    analyst.analyzed = {};
-    assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.abOvo, 'earth'), false,
-        'the objective is not met before anyone analyzes an Egg');
-    analyst.analyzed.egg = true;
+        'another character\'s analysis does not satisfy the printed imperative');
+    s.analyzed = {};
+    analyst.analyzed = { egg: true };
+    assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.abOvo, 'earth'), false);
+    owner.analyzed.egg = true;
     assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.abOvo, 'earth'), true);
 });
-test('OBJ-04 / analysis objectives are satisfied by another character\'s Lab analysis', () => {
+test('OBJ-02b / Ab Ovo works when no Adaptation was left to remove', () => {
+    const s = fresh();
+    const [p] = s.players;
+    p.analyzed = {};
+    p.analyzedEgg = true;
+    assert.equal(checkObjective(s, p, OBJECTIVES.corporate.abOvo, 'earth'), true);
+});
+test('OBJ-04 / analysis objectives need the holder\'s own Lab analysis', () => {
     const s = fresh();
     const [owner, analyst] = s.players;
-    s.analyzed = {};
     owner.knowledgeActive = true;
     owner.signal = true;
     owner.analyzed = {};
@@ -885,10 +907,13 @@ test('OBJ-04 / analysis objectives are satisfied by another character\'s Lab ana
     assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.necroscopy, 'earth'), false);
     analyst.analyzed.charCorpse = true;
     analyst.analyzed.carcass = true;
-    assert.equal(checkObjective(s, owner, OBJECTIVES.personal.postMortem, 'earth'), true,
-        'the blue corpse can be analyzed by any character');
-    assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.necroscopy, 'earth'), true,
-        'the carcass can be analyzed by any character');
+    assert.equal(checkObjective(s, owner, OBJECTIVES.personal.postMortem, 'earth'), false,
+        'someone else\'s corpse analysis does not count');
+    assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.necroscopy, 'earth'), false);
+    owner.analyzed.corpse = true;
+    owner.analyzed.carcass = true;
+    assert.equal(checkObjective(s, owner, OBJECTIVES.personal.postMortem, 'earth'), true);
+    assert.equal(checkObjective(s, owner, OBJECTIVES.corporate.necroscopy, 'earth'), true);
 });
 test('OBJ-05 / Highest Bidder counts Support Armor worn when escaping', () => {
     const s = fresh();
@@ -969,17 +994,24 @@ test('FD-11 / Damage Expertise removes a Malfunction in a different room', () =>
     choose(s, 'malf:002');
     assert.equal(s.roomState['002'].malfunction, false);
 });
-test('FD-10 / Damage Expertise cannot close a destroyed Door or treat one as a legal target', () => {
+test('FD-10 / Damage Expertise can close a destroyed Door ("Destroyed Doors can be Closed")', () => {
     const s = fresh(), p = s.players[0]; p.hand = ['field.damageExpertise#0'];
     for (const rs of Object.values(s.roomState)) rs.malfunction = false;
     for (const corridor of Object.values(s.ship.corridors)) corridor.door = 'destroyed';
-    assert.equal(buildMenu(s, p).cards.find(c => c.id === 'field.damageExpertise#0').enabled, false,
-        'destroyed Doors are not a legal target for Damage Expertise');
-    execute(s, { op: 'card.fdDamage.pick', player: p.id, answer: 'door:' + Object.keys(s.ship.corridors)[0] });
-    assert.equal(Object.values(s.ship.corridors).every(c => c.door === 'destroyed'), true,
-        'even a stale or forged selection cannot close a destroyed Door');
+    assert.equal(buildMenu(s, p).cards.find(c => c.id === 'field.damageExpertise#0').enabled, true,
+        'destroyed Doors are a legal target for Damage Expertise');
+    execute(s, { op: 'card.fdDamage', player: p.id });
+    const target = Object.values(s.ship.corridors).find(c => c.id !== 'tech');
+    assert.ok(s.prompt.options.some(o => o.id === 'fix:' + target.id));
+    choose(s, 'fix:' + target.id);
+    assert.equal(target.door, 'closed');
+    assert.equal(Object.values(s.ship.corridors).filter(c => c.id !== 'tech' && c.door !== 'destroyed').length, 1,
+        'only the chosen Door is repaired');
+    // A forged stale selection cannot restore an intact Door through the destroyed-Door path.
+    execute(s, { op: 'card.fdDamage.pick', player: p.id, answer: 'fix:' + target.id });
+    assert.equal(target.door, 'closed');
 });
-test('FD-10b / Damage Expertise still toggles an intact Door anywhere on the Ship', () => {
+test('FD-10b / Damage Expertise toggles an intact Door anywhere on the Ship', () => {
     const s = fresh(), p = s.players[0]; p.hand = ['field.damageExpertise#0'];
     for (const rs of Object.values(s.roomState)) rs.malfunction = false;
     for (const corridor of Object.values(s.ship.corridors)) corridor.door = 'destroyed';
@@ -1700,7 +1732,7 @@ test('CARD-04 / weapons that print "can only be loaded by …" refuse everything
     assert.equal(canLoadWith('sixShooter', 'cartridge'), true);
     assert.equal(canLoadWith('needleGun', 'armory'), false);
     assert.equal(canLoadWith('needleGun', 'reagent'), true);
-    assert.equal(canLoadWith('needleGun', 'stimulants'), true);
+    assert.equal(canLoadWith('needleGun', 'stimulants'), false, 'Stimulants are not a printed reload source');
     assert.equal(canLoadWith('needleGun', 'caffeine'), false);
     assert.equal(canLoadWith('grenadeLauncher', 'grenade'), true);
     for (const source of ['armory', 'cables', 'energyCharge', 'itShouldWork', 'computer'])
@@ -1719,19 +1751,20 @@ test('CARD-04c / Reagent can load one Needle Gun round instead of placing Fire',
     assert.equal(s.itemDiscard.yellow.filter(key => key === 'reagent').length, 1);
     assert.equal(s.roomState[p.room].fire, false, 'loading replaces the normal Fire effect');
 });
-test('CARD-04d / Stimulants can load one Needle Gun round instead of drawing/healing', () => {
+test('CARD-04d / Stimulants do not load the Needle Gun and keep their printed draw effect', () => {
     const s = fresh(['medic', 'soldier']), p = s.players[0];
     const gun = inst(s, 'needleGun', { ammo: 0 }), stimulants = inst(s, 'stimulants');
     p.items = [gun, stimulants];
     const deckBefore = p.deck.length, handBefore = p.hand.length;
     execute(s, { op: 'item.use', player: p.id, uid: stimulants.uid, then: { op: 'noop' } });
-    assert.ok(s.prompt.options.some(option => option.id === 'load'), 'the alternate loading effect is offered');
-    choose(s, 'load');
-    assert.equal(gun.ammo, 1);
+    assert.equal(s.prompt.kind, 'choice');
+    assert.equal(s.prompt.options.some(option => option.id === 'load'), false, 'no Needle Gun loading mode');
+    choose(s, 'draw');
+    assert.equal(gun.ammo, 0);
     assert.equal(p.items.includes(stimulants), false, 'the one-use Stimulants are spent');
     assert.equal(s.itemDiscard.green.filter(key => key === 'stimulants').length, 1);
-    assert.equal(p.hand.length, handBefore, 'the normal draw effect was replaced');
-    assert.equal(p.deck.length, deckBefore);
+    assert.equal(p.hand.length, handBefore + 2, 'the printed Draw 2 resolves');
+    assert.equal(p.deck.length, deckBefore - 2);
 });
 test('CARD-04e / choosing Reagent’s normal mode still places Fire with a Needle Gun present', () => {
     const s = fresh(['medic', 'soldier']), p = s.players[0];
@@ -1765,26 +1798,16 @@ test('CARD-04f / Caffeine Pills do not load the Needle Gun and resolve their pri
     assert.equal(p.hand.length, handBefore + 3, 'the printed Draw 3 resolves');
     assert.equal(p.deck.length, deckBefore - 3);
 });
-test('CARD-04g / Android can use stimulant items as ammo; the normal effect remains draw-only', () => {
-    const loaded = fresh(['android', 'medic']), android = loaded.players[0];
-    const gun = inst(loaded, 'needleGun', { ammo: 0 }), stimulants = inst(loaded, 'stimulants');
+test('CARD-04g / Android cannot use healing Items on itself and never gains a loading mode', () => {
+    const s = fresh(['android', 'medic']), android = s.players[0];
+    const gun = inst(s, 'needleGun', { ammo: 0 }), stimulants = inst(s, 'stimulants');
     android.health = 4; android.items = [gun, stimulants];
     const handBefore = android.hand.length;
-    execute(loaded, { op: 'item.use', player: android.id, uid: stimulants.uid, then: { op: 'noop' } });
-    choose(loaded, 'load');
-    assert.equal(gun.ammo, 1);
-    assert.equal(android.health, 4);
-    assert.equal(android.hand.length, handBefore, 'choosing ammo does not draw');
-
-    const normal = fresh(['android', 'medic']), synthetic = normal.players[0];
-    const normalGun = inst(normal, 'needleGun', { ammo: 0 }), normalStimulants = inst(normal, 'stimulants');
-    synthetic.health = 4; synthetic.items = [normalGun, normalStimulants];
-    const normalHand = synthetic.hand.length;
-    execute(normal, { op: 'item.use', player: synthetic.id, uid: normalStimulants.uid, then: { op: 'noop' } });
-    choose(normal, 'effect');
-    assert.equal(normalGun.ammo, 0);
-    assert.equal(synthetic.health, 4, 'Android still cannot choose the healing effect');
-    assert.equal(synthetic.hand.length, normalHand + 2, 'Android takes its printed replacement draw');
+    execute(s, { op: 'item.use', player: android.id, uid: stimulants.uid, then: { op: 'noop' } });
+    assert.notEqual(s.prompt.kind, 'choice', 'Synthetic takes the replacement draw without a menu');
+    assert.equal(gun.ammo, 0);
+    assert.equal(android.health, 4, 'Android cannot heal itself with Items');
+    assert.equal(android.hand.length, handBefore + 2, 'Synthetic draws 2 instead');
 });
 test('CARD-04b / Six Shooter Cartridge is a one-use item that refills the Old Six Shooter', () => {
     const s = fresh(['captain', 'soldier']), p = s.players[0];

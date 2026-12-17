@@ -40,9 +40,9 @@ test('MECH-WEAPON-02: Weapons with loadOnly restrictions refuse invalid reload s
     assert.equal(canLoadWith('nailGun', 'energyCharge'), false);
     assert.equal(canLoadWith('nailGun', 'cables'), false);
 
-    // Needle Gun loads with Reagent or the Stimulants Item; Caffeine Pills are a separate card.
+    // Printed on the Needle Gun: it can only be loaded with a Reagent or a Significant Item.
     assert.equal(canLoadWith('needleGun', 'reagent'), true);
-    assert.equal(canLoadWith('needleGun', 'stimulants'), true);
+    assert.equal(canLoadWith('needleGun', 'stimulants'), false);
     assert.equal(canLoadWith('needleGun', 'caffeine'), false);
     assert.equal(canLoadWith('needleGun', 'armory'), false);
     assert.equal(canLoadWith('needleGun', 'energyCharge'), false);

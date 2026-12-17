@@ -5,6 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+// Resolve client files against this test file so the suite works from any CWD.
+const clientFile = rel => fileURLToPath(new URL('../client/' + rel, import.meta.url));
 
 test('PLANS-01: Nemesis Plans (Чертежи «Немезиды») prompts player to choose 2 unexplored rooms', async () => {
     const { createGame } = await import('../shared/engine/setup.mjs');
@@ -46,20 +49,20 @@ test('PLANS-01: Nemesis Plans (Чертежи «Немезиды») prompts play
 });
 
 test('FS-01: Fullscreen button exists at top-left and toggles fullscreen', () => {
-    const html = fs.readFileSync('nemesis/client/index.html', 'utf8');
+    const html = fs.readFileSync(clientFile('index.html'), 'utf8');
     assert.match(html, /<div id="topbar">\s*<button id="fsBtn"/, 'fsBtn is at the start of topbar (top-left)');
 
-    const appJs = fs.readFileSync('nemesis/client/app.js', 'utf8');
+    const appJs = fs.readFileSync(clientFile('app.js'), 'utf8');
     assert.match(appJs, /\$\('fsBtn'\)\.onclick/, 'app.js wires up fsBtn click handler');
     assert.match(appJs, /requestFullscreen/, 'app.js invokes requestFullscreen');
 });
 
 test('BANNER-01: Center-screen text notification shows when player turn starts', () => {
-    const appJs = fs.readFileSync('nemesis/client/app.js', 'utf8');
+    const appJs = fs.readFileSync(clientFile('app.js'), 'utf8');
     assert.match(appJs, /showCenterTurnBanner\(/, 'app.js defines and calls showCenterTurnBanner');
     assert.match(appJs, /turnCenterBanner/, 'creates turnCenterBanner element');
 
-    const css = fs.readFileSync('nemesis/client/style.css', 'utf8');
+    const css = fs.readFileSync(clientFile('style.css'), 'utf8');
     assert.match(css, /\.turn-center-banner\s*\{[^}]*position:\s*fixed;[^}]*top:\s*50%;[^}]*left:\s*50%;/, 'turn banner centered on screen in CSS');
 });
 
@@ -83,7 +86,7 @@ test('ROT-01: Intruder rotation faces character who attacks it or whom it attack
     assert.equal(v.lastCombatAction.player, p.id);
     assert.equal(v.lastCombatAction.intruder, 'it_test');
 
-    const sceneJs = fs.readFileSync('nemesis/client/scene3d.js', 'utf8');
+    const sceneJs = fs.readFileSync(clientFile('scene3d.js'), 'utf8');
     assert.match(sceneJs, /view\.lastCombatAction/, 'scene3d.js inspects view.lastCombatAction for intruder rotation');
     assert.match(sceneJs, /Math\.atan2\(/, 'computes facing angle towards combat target');
 });
@@ -129,9 +132,9 @@ test('SCAN-01: Emotion Scanner allows choosing player in neighbouring room, show
     assert.equal(p2.discard[p2.discard.length - 1], 'android.protocolOverride#0', 'Card moved to target discard');
 
     // UI elements check
-    const appJs = fs.readFileSync('nemesis/client/app.js', 'utf8');
+    const appJs = fs.readFileSync(clientFile('app.js'), 'utf8');
     assert.match(appJs, /scannedCardModal/, 'Client app manages scannedCardModal for center-screen card text');
-    const css = fs.readFileSync('nemesis/client/style.css', 'utf8');
+    const css = fs.readFileSync(clientFile('style.css'), 'utf8');
     assert.match(css, /\.scanned-card-modal/, 'CSS styles centered scanned-card modal');
 });
 
@@ -155,7 +158,7 @@ test('DIFF-01: Difficulty editor in lobby configures or disables alien adaptatio
     assert.equal(stateDef.adaptations.length, 3, 'Default 3 adaptations');
 
     // HTML lobby check
-    const html = fs.readFileSync('nemesis/client/index.html', 'utf8');
+    const html = fs.readFileSync(clientFile('index.html'), 'utf8');
     assert.match(html, /id="adaptSelect"/, 'adaptSelect present in hostSettings');
 });
 
@@ -179,7 +182,7 @@ test('DIFF-02: Noise die variant is a d10 without encounter faces', async () => 
     assert.equal(state.noiseVariant, true, 'noiseVariant saved in state');
 
     // HTML lobby check
-    const html = fs.readFileSync('nemesis/client/index.html', 'utf8');
+    const html = fs.readFileSync(clientFile('index.html'), 'utf8');
     assert.match(html, /id="noiseDieSelect"/, 'noiseDieSelect present in hostSettings');
 });
 

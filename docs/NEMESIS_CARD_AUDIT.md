@@ -98,10 +98,10 @@
 | Adrenaline Injection / `adrenaline` | 3 | **R**: оригинал действительно Draw 2, любое число Actions за этот Turn, Pass последним. Базовая ветка есть; комбинации с Interruption/последним персонажем не проверены |
 | Antiseptic / `antiseptic` | 3 | **ITEM-AUDIT-02** verifies one Contamination is removed without scanning, the item is consumed, and the separate Slime marker is preserved. Other mode interactions remain **R**. |
 | Autodoc / `autodoc` | 3 | **R**: сбросить руку **и Action deck**, убрать все Contamination из discard, Larva, затем Pass. Ветка существует; не следует переносить на неё вывод о Surgery автоматически |
-| Caffeine Pills / `caffeine` | 3 | **T — `CARD-04f`**: Caffeine Pills are a separate Green Item, not the `Stimulants` card accepted by Needle Gun. They resolve their printed Draw 3 and cannot be spent to load the gun. Android/hand-cap/reshuffle boundaries remain **R**. |
+| Caffeine Pills / `caffeine` | 3 | **T — `CARD-04f`**: Caffeine Pills are a separate Green Item and resolve their printed Draw 3. They cannot be spent to load the Needle Gun. Android/hand-cap/reshuffle boundaries remain **R**. |
 | Medical Stapler / `stapler` | 7 | **ITEM-REQUIREMENTS-05** verifies the menu requires either a healable Wound or missing Health and disables the Item for Android; OR resolution branches remain **R**. |
 | Medkit / `medkit` | 5 | **ITEM-01/REQUIREMENTS-05** verify combined Wound+3 HP resolution, menu gating when no heal target exists, and Android Synthetic exclusion. Other target/Original wound combinations remain **R**. |
-| Stimulants / `stimulants` | 3 | **T — `CARD-04d/04g`**: when carrying a partially loaded Needle Gun, this card offers its regular Draw 2 / Heal 2 effect or spends itself to load 1 round instead. Android may choose loading while the normal Stimulants effect remains draw-only. Caffeine Pills are a separate Item and do not qualify (`CARD-04f`). Other Android/target combinations remain **R**. |
+| Stimulants / `stimulants` | 3 | **T — `CARD-04d/04g`**: the printed Needle Gun reload source is a Reagent or a Significant Item, so Stimulants keep their Draw 2 / Heal 2 effect and never load the gun. Android draws 2 automatically (Synthetic). Other Android/target combinations remain **R**. |
 | Synthetic Food / `synthFood` | 3 | **ITEM-REQUIREMENTS-04** verifies the menu requires an Adult-equivalent target; Repel→Noise resolution and Fearless/target-order branches remain **R**. |
 
 **OK по коду:** Medkit/Medical Stapler используют `healChoice` с выбором другого Character и его согласием (`rooms.mjs:195–222`). Нельзя объявлять эти окна отсутствующими. Другие лечебные ветки не унифицированы: например, Stimulants heal напрямую восстанавливает только владельца (`items.mjs:287–291`); полная применимость раздела 14.8 требует отдельных сценариев. Для Android ограничение лечения Green Items подтверждено `CARD-06`; Self-Repair остаётся его основным способом лечения. Явное исключение Respite сохранено отдельно.
@@ -155,7 +155,7 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 | 6 | BF Gun / `bfGun` | **T — `SUPPORT-BFGUN-01`**: the +1 Hit is keyed to a natural 5; a natural 4 changed to 5 by Hardened Carapace no longer triggers it, while a natural 5 still does. Other combat modifiers/ranks remain **R**. |
 | 7 | Biohazard Armor / `biohazardArmor` | **R**: Contamination → −1 HP есть; случаи HP0 требуют исправления `HP-01` |
 | 8 | Drum Mag Rifle / `drumMagRifle` | **R**: 7 ammo, special effect нет; общий Shoot требует отдельной сертификации |
-| 9 | Engineering Equipment / `engineeringEquipment` | **OK по напечатанной области**: “Open or Close 1 Door” не ограничивает комнату; общий выбор корабельных дверей совпадает. `ITEM-ENG-01` проверяет не-соседнюю дверь; Not in Combat restriction остаётся отдельным условием. |
+| 9 | Engineering Equipment / `engineeringEquipment` | **OK по напечатанной области**: «Discard a Malfunction or a Fire» и «Open or Close 1 Door» не ограничивают комнату; выбор токена и двери по всему кораблю (`ITEM-ENG-01/02`). Not in Combat restriction остаётся отдельным условием. |
 | 10 | Flamethrower / `flamethrower` | **R**: no ammo и Fire по специальным результатам представлены; все symbol/modified-result случаи не сертифицированы |
 | 11 | Gatling Gun / `gatlingGun` | **R**: оба Hand slots, +2 ammo → +2 Hits есть; переполнение/передача — общие дефекты вместимости |
 | 12 | Grenade Launcher / `grenadeLauncher` | **OK в проверенных ограничениях/эффекте**: обычного single-target Shoot нет (`ITEM-02`), Armory без Grenade не заряжает (`ITEM-03`), выстрел даёт Crit всем Intruders (`ITEM-10`), Autoloader Belt не подменяет Grenade charge (`SUPPORT-BELT-07`). Полный поток замены Grenade/reload и все особые цели ещё не сертифицированы. |
@@ -189,7 +189,7 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 | Cuffs (Convict) | **OK по старту и flip**: 6 markers (`START-01`); последний marker переворачивает карту с различным результатом для Original/Redux (`CONVICT-CUFFS-02`, `blueprints-ui.test.mjs`). Остальные Hand-slot, Heavy, передача/сброс и взаимодействия с Pipe требуют сценарной сверки. |
 | Smart Gun (Hacker) | **OK в обоих решениях**: игрок оставляет первый бросок или принимает один финальный переброс (`START-06`); definition property не даёт постоянный +1 (`START-03`). Комбинации natural/special outcomes отдельно не исчерпаны. |
 | Janitor Gun | **OK по данным зарядки**: max 5 и `loadOnly: 'tools'` допускают только Tools/It Should Work (`CARD-04`, `START-08`). Полный расход/перезарядка на реальных ходах не проверены отдельной матрицей. |
-| Medic Gun / `needleGun` | **T — `CARD-03/04/04c–g`**: max 2, Repel instead of a normal Shot for 1 ammo; Reagent or the Stimulants card may each load 1 round instead of resolving their normal one-use effect. Caffeine Pills are explicitly excluded and retain their Draw 3 (`CARD-04f`). Other carry/target timing and special combat contexts remain **R**. |
+| Medic Gun / `needleGun` | **T — `CARD-03/04/04c–g/04h`**: max 2, Repel instead of a normal Shot for 1 ammo; a Reagent may load 1 round instead of placing Fire. The card's second source is a Significant Item, which the engine does not model, so other cards (Stimulants, Caffeine) never load it. Other carry/target timing and special combat contexts remain **R**. |
 | Mechanic's Sawed-Off | **R**: max 2 и first Shot in Turn +1 Hit представлены |
 | Scientist's Pistol | **OK в проверенном аспекте**: отдельное оружие `scientistPistol` есть; натуральная 2 превращается в результат 6 (`CARD-01`, дополнительный `START-09`). Полный тест всех перечисленных граней / модификаторов не выполнен. |
 | Lab Rat's Gun | **OK в проверенном аспекте**: `labRatGun` имеет max3 и отдельные модификаторы 2/3; `CARD-02` проверяет natural 3 → 4. Повторное поведение символов/других модификаторов не сертифицировано. |
@@ -247,7 +247,7 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 | Circle Strafe / `circleStrafe` | **OK in `FD-03`**: the Larva Attack window offers Circle Strafe and prevents the Attack; `combat-attack-routing.test.mjs` checks optional Shoot when a weapon is available. Other ranks/contexts and follow-up windows are not exhaustive. |
 | Containment / `containment` | **FD-13/19** verify adjacent-door toggling and the actual turn route spending Containment to play Restoration during Combat. Other No-Combat action/item branches remain **R**. |
 | Critical Analysis / `criticalAnalysis` | **FD-12** verifies the Event route and selected top/bottom order; Attack-deck selection, deck exhaustion and all ordering permutations remain **R**. |
-| Damage Expertise / `damageExpertise` | **FD-08/10/10b/10c/11** verify empty-target handling, global Malfunction removal, Engine toggling only in an Engine Room, and toggling an intact Door elsewhere; destroyed Doors are excluded both from the action menu and from the resolver, as the card explicitly forbids closing them. Other state combinations are not exhaustively covered. |
+| Damage Expertise / `damageExpertise` | **FD-08/10/10b/10c/11** verify empty-target handling, global Malfunction removal, Engine toggling only in an Engine Room, toggling an intact Door elsewhere and closing a destroyed Door (`fix:`), which the card explicitly allows. Other state combinations are not exhaustively covered. |
 | Evasive Maneuvering / `evasiveManeuvering` | **OK-12/FD-14/WOUND-01** check the printed extra discard, one prevented escape Attack, no Noise, and Knee/Leg movement surcharge on the real card route. Multi-attacker ordering and destination edge cases remain **R**. |
 | Hunker Down / `hunkerDown` | **OK-12/FD-15** check the extra discard separately; clearing nearby Noise, closing a Door and forcing the optional-discard Pass are exercised. Multiple Door/empty-hand cases remain **R**. |
 | Precision Shot / `precisionShot` | **OK in `FD-06`**: the actual Shoot flow now presents both Combat die results and resolves the player's selected face; bonus Hit remains on the Shot. Weapon-specific side effects and rare target/variant combinations are not exhaustive. |
@@ -387,7 +387,7 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 | Best Friends Forever / `bff` | **OK в `OBJ-03`**: персонаж в Hibernation не погибает от не-Earth destination и сохраняет цель при дружественном hibernation. **C** остаётся: «on board» в Pod-ветке требует согласовать перевод/область. |
 | Disclosure / `disclosure` | **R**: active Knowledge + Carcass в руках представлены |
 | Disposing the Evidence / `disposing` | **R**: Signal + destroyed Ship представлены |
-| Emergency Post-mortem / `postMortem` | **OK после исправления**: активное знание владельца цели + факт анализа синего трупа любым персонажем. Покрыто `OBJ-04` в `audit.test.mjs`; `charCorpse` нормализуется к типу `corpse` |
+| Emergency Post-mortem / `postMortem` | **OK после исправления**: активное знание владельца цели + **его собственный** анализ синего трупа (карта в повелительном наклонении). Покрыто `OBJ-04` в `audit.test.mjs`; синий `charCorpse` нормализуется к типу `corpse` |
 | Heroic Escape / `heroicEscape` | **R/C**: last finisher / Pod + other survivor; история finishOrder есть, «on board» неоднозначно, не сертифицировано |
 | The Highest Bidder / `highestBidder` | **OK после исправления**: Pod-ветка учитывает Support Armor в `p.armor` наряду с `p.items`; `OBJ-05` проверяет отсутствие/наличие брони, лишний carried Item и отдельный Venus exception. |
 | Hoarder / `hoarder` | **R**: 5 non-start Items, по одному G/R/Y, Escape Pod; armor включена, все дополнительные места/неактивные Quest Items не проверены |
@@ -403,7 +403,7 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 
 | Оригинал / ID | Сверка |
 |---|---|
-| Ab Ovo / `abOvo` | **OK после исправления**: проверяется факт анализа Egg любым персонажем, а не личный `p.analyzed.egg`; `OBJ-02` содержит отрицательные и положительный сценарии. |
+| Ab Ovo / `abOvo` | **OK после исправления**: проверяется **личный** анализ Egg владельцем цели (`p.analyzed.egg` / `p.analyzedEgg`); чужой анализ не засчитывается. `OBJ-02/02b` содержат отрицательные и положительный сценарии, в том числе когда адаптаций уже нет. |
 | Alien Cover-up / `alienCoverUp` | **R**: Signal и ни один другой survivor с ≥7 Knowledge; predicate отражает именно 7+, не active token |
 | Bug Hunt / `bugHunt` | **U**: оригинал требует **все доступные** Carcasses на Ship/в руках/сброшены; код предположил 4 и использует `carcassCount`. Соответствие физическому запасу 4 и всем способам получения/удаления Carcass отдельно не доказано |
 | Corporate Contract / `contract` | **R**: Player 5 не выживает либо sole survivor; если владелец Player 5 — только второй вариант. Все player-count/перенумерации не сертифицированы |
@@ -412,7 +412,7 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 | Greener Pastures / `greener` | **R**: аналог Corporate Contract для Player 2 |
 | Harsh Termination / `harsh` | **R**: аналог для Player 3 |
 | Hostile Takeover / `hostile` | **R**: аналог для Player 4 |
-| Necroscopy / `necroscopy` | **OK после исправления**: Signal + факт анализа Carcass любым персонажем; `OBJ-04` проверяет чужой анализ Carcass и отрицательный исход до анализа. `charCorpse` нормализуется отдельно для синего Character Corpse. |
+| Necroscopy / `necroscopy` | **OK после исправления**: Signal + **личный** анализ Carcass владельцем цели; `OBJ-04` проверяет, что чужой анализ не засчитывается. |
 | Priceless Knowledge / `priceless` | **R**: active Knowledge + Ship not destroyed представлены |
 | Priority One / `priorityOne` | **R**: Earth + Queen not killed + Nest not destroyed **OR** sole survivor predicate is represented. Conviction's Queen path now runs Queen Health (`FEAT-03`); final endgame combinations are not fully tested. |
 | The Perfect Specimen / `perfectSpecimen` | **R**: Egg в руках + (Pod **OR** active Knowledge) представлены |
@@ -610,7 +610,7 @@ Scientist starts with dedicated `scientistPistol` and Wheelchair (`START-07/09/1
 
 Оригинал: [ActionDeck_Medic](../Nemesis/Колоды/4C3B78EA1ED758144BC75AD631528EA2777A7ECB_ActionDeck_Medic.png); определения: [cards.mjs:398](../nemesis/shared/data/cards.mjs#L398).
 
-Medic starts with a dedicated `needleGun` and Surgery Kit Quest (`START-07`, `QUEST-AUDIT-05`); the gun's Repel mode and Reagent/Stimulants alternate loading are covered by `CARD-03/04c/04d/04g`. `CARD-04f` verifies Caffeine Pills retain their normal Draw 3 and are not an accepted loading source. Healing exceptions are audited separately.
+Medic starts with a dedicated `needleGun` and Surgery Kit Quest (`START-07`, `QUEST-AUDIT-05`); the gun's Repel mode and the Reagent alternate loading are covered by `CARD-03/04c`. `CARD-04d/04f` verify that Stimulants and Caffeine Pills keep their printed effects and never load the gun. Healing exceptions are audited separately.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|

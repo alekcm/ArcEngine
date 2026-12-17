@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import { ENEMY_SETS, enemySetsFor, enemySetName, enemySetAllowed, isReduxCarnomorphs, initialExpansionBag } from '../shared/dlc.mjs';
 import { RX_CARNOMORPH_TOKENS, RX_CARNOMORPH_ATTACK_CARDS, RX_CARNOMORPH_EVENT_CARDS,
@@ -407,7 +408,7 @@ test('RXSET-14 Sharpened Senses is offered only for movement noise rolls', () =>
 });
 
 test('RXSET-07 every Redux card has a stable id and extracted illustration', () => {
-    const art = path => existsSync('nemesis/client/art/' + path);
+    const art = path => existsSync(fileURLToPath(new URL('../client/art/' + path, import.meta.url)));
     const attacks = byId(RX_CARNOMORPH_ATTACK_CARDS);
     for (const c of Object.values(attacks)) {
         assert.equal(art('carnomorph/redux/attack/' + c.effect + '.jpg'), true, c.id);

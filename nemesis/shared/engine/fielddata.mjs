@@ -155,8 +155,9 @@ OPS['card.fdDamage'] = (state, step) => {
         opts.push({ id: 'malf:' + id, label: 'Убрать поломку: ' + roomName(state, id) });
     if (state.ship.rooms[p.room].kind === 'engine') opts.push({ id: 'engine', label: 'Починить/сломать двигатель в вашей комнате' });
     for (const c of Object.values(state.ship.corridors)) {
-        // Damage Expertise explicitly cannot close destroyed Doors; it can only toggle an intact Door.
-        if (c.id === 'tech' || c.door === undefined || c.door === 'destroyed') continue;
+        if (c.id === 'tech' || c.door === undefined) continue;
+        // Printed: "Open or Close 1 Door. Destroyed Doors can be Closed using this Action."
+        if (c.door === 'destroyed') { opts.push({ id: 'fix:' + c.id, label: 'Закрыть уничтоженную дверь ' + c.id }); continue; }
         opts.push({ id: 'door:' + c.id, label: 'Дверь ' + c.id + (c.door === 'closed' ? ' — открыть' : ' — закрыть') });
     }
     if (!opts.length) { log(state, pname(p) + ': нет допустимой цели для «Опыта ремонта».', 'minor'); next(state, BACK); return; }
@@ -164,6 +165,12 @@ OPS['card.fdDamage'] = (state, step) => {
 };
 OPS['card.fdDamage.pick'] = (state, step) => {
     const answer = String(step.answer);
+    if (answer.startsWith('fix:')) {
+        const c = state.ship.corridors[answer.slice(4)];
+        if (!c || c.id === 'tech' || c.door !== 'destroyed') { log(state, 'Эту дверь нельзя восстановить.', 'minor'); next(state, BACK); return; }
+        c.door = 'closed';
+        log(state, 'Дверь ' + c.id + ' восстановлена и закрыта.', 'event'); next(state, BACK); return;
+    }
     if (answer.startsWith('door:')) {
         const c = state.ship.corridors[answer.slice(5)];
         if (!c || c.id === 'tech' || c.door === undefined || c.door === 'destroyed') {

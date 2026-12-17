@@ -400,7 +400,11 @@ OPS['room.lab'] = (state, step) => {
     if (!h) { next(state, step.then); return; }
     if (!origBase) gainKnowledge(state, p, 2);
     if (h.type === 'egg') p.analyzedEgg = true;
-    p.analyzed = p.analyzed || {}; p.analyzed[h.type] = true;
+    // The blue Crew Corpse token and the plain Human Corpse are the same object type for the
+    // printed analysis objectives ("проанализируйте человеческий труп"); the red Character
+    // Corpse (who != null) is a different token and does not satisfy them.
+    const analyzedType = h.type === 'charCorpse' && h.who == null ? 'corpse' : h.type;
+    p.analyzed = p.analyzed || {}; p.analyzed[analyzedType] = true;
     log(state, pname(p) + ' анализирует объект «' + objName(h) + '».', 'good');
     analyzeAdaptation(state, p, h.type, step.then);
 };

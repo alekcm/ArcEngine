@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+// Client assets resolve against this test file, not the process CWD.
+const asset = p => fileURLToPath(new URL(p.startsWith('/client/') ? '..' + p : '../../' + p.replace(/^\.\//, ''), import.meta.url));
 import { parseObj, MODEL_SOURCES } from '../client/intruder-models.js';
 
 test('provided Carnomorph and Voidseeder OBJ miniatures and textures parse and fit table scale', () => {
     assert.equal(Object.keys(MODEL_SOURCES).length,12);
     for(const [type, source] of Object.entries(MODEL_SOURCES)) {
-        assert.ok(existsSync((source.texture || source.bump).startsWith('/client/') ? 'nemesis'+(source.texture || source.bump) : '.'+(source.texture || source.bump)),type); const obj=readFileSync(source.obj.startsWith('/client/') ? 'nemesis'+source.obj : '.'+source.obj,'utf8'); const mesh=parseObj(obj,source.height);
+        assert.ok(existsSync(asset(source.texture || source.bump)),type); const obj=readFileSync(asset(source.obj),'utf8'); const mesh=parseObj(obj,source.height);
         assert.ok(mesh.positions.length>1000,type);assert.ok(mesh.indices.length>1000,type);
         assert.equal(mesh.positions.length % 3,0);assert.equal(mesh.uvs.length,mesh.positions.length/3*2);
         assert.ok(mesh.indices.every(i=>i>=0 && i<mesh.positions.length/3),type);

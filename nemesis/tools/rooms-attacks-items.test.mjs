@@ -302,24 +302,19 @@ test('ITEM-REQUIREMENTS-04: movement and target-specific Items are disabled with
     state.queue = [{ op: 'item.use', player: p.id, uid: glowstick.uid }]; state.prompt = null; engine.run(state);
     assert.deepEqual(state.prompt.options.map(o => o.id), ['move', 'melee']);
 });
-test('SUPPORT-EXTINGUISHER-01: Fire Extinguisher Repels only an Adult-equivalent Intruder', () => {
-    const state = createGame({ seed: 'extinguisher-adult-only', players: [{ name: 'P', charId: 'soldier' }] });
-    const p = state.players[0], item = { uid: 'adult-extinguisher', item: 'extinguisher', broken: false };
+test('SUPPORT-EXTINGUISHER-01: Fire Extinguisher repels any Intruder in the Room', () => {
+    const state = createGame({ seed: 'extinguisher-any-intruder', players: [{ name: 'P', charId: 'soldier' }] });
+    const p = state.players[0], item = { uid: 'extinguisher', item: 'extinguisher', broken: false };
     state.adaptations = [];
     p.items = [item];
     const larva = { uid: 'ext-larva', type: 'larva', room: p.room, hits: 0 };
     state.intruders = { [larva.uid]: larva };
-    assert.equal(buildMenu(state, p).items.find(option => option.uid === item.uid).enabled, false,
-        'a Larva alone is not a legal target for the printed Adult-only branch');
-    const adult = { uid: 'ext-adult', type: 'adult', room: p.room, hits: 0 };
-    state.intruders[adult.uid] = adult;
-    for (const exit of state.ship.rooms[p.room].exits) state.ship.corridors[exit.corridor].door = 'open';
-    assert.equal(buildMenu(state, p).items.find(option => option.uid === item.uid).enabled, true);
+    assert.equal(buildMenu(state, p).items.find(option => option.uid === item.uid).enabled, true,
+        'the printed card says "Выберите Чужого", not "взрослого"');
     state.queue = [{ op: 'item.use', player: p.id, uid: item.uid }]; state.prompt = null; engine.run(state);
-    assert.deepEqual(state.prompt.options.map(option => option.id), ['i:' + adult.uid]);
-    engine.answer(state, p.id, state.prompt.id, 'i:' + adult.uid); engine.run(state);
-    assert.notEqual(adult.room, p.room, 'the Adult is repelled');
-    assert.equal(larva.room, p.room, 'the Larva remains in the Room');
+    assert.deepEqual(state.prompt.options.map(option => option.id), ['i:' + larva.uid]);
+    engine.answer(state, p.id, state.prompt.id, 'i:' + larva.uid); engine.run(state);
+    assert.notEqual(larva.room, p.room, 'the Larva is repelled');
 });
 test('ITEM-REQUIREMENTS-05: healing Items require a healable target and obey Android Synthetic', () => {
     const state = createGame({ seed: 'test-item-heal-requirements', players: [{ name: 'P', charId: 'soldier' }] });
@@ -342,6 +337,17 @@ test('ITEM-REQUIREMENTS-05: healing Items require a healable target and obey And
     assert.equal(menu.find(i => i.uid === medkit.uid).enabled, false);
     assert.equal(menu.find(i => i.uid === stapler.uid).enabled, false);
     assert.equal(menu.find(i => i.uid === 'auto').enabled, false);
+});
+test('ITEM-REQUIREMENTS-05b: a healing Item stays usable when only another Character needs it', () => {
+    const state = createGame({ seed: 'test-item-heal-other', players: [{ name: 'P', charId: 'soldier' }, { name: 'Q', charId: 'medic' }] });
+    const [p, q] = state.players;
+    q.room = p.room;
+    const medkit = { uid: 'med-other', item: 'medkit', broken: false };
+    p.items = [medkit]; p.health = 10; p.wounds = []; q.health = 10; q.wounds = [];
+    assert.equal(buildMenu(state, p).items.find(i => i.uid === medkit.uid).enabled, false);
+    q.wounds = ['bleeding'];
+    assert.equal(buildMenu(state, p).items.find(i => i.uid === medkit.uid).enabled, true,
+        'the wounded companion in the room is a legal target for the Medkit');
 });
 test('ITEM-UTILITY-VEST-01: the free second Item list rechecks live room requirements', () => {
     const state = createGame({ seed: 'test-utility-vest-eligibility', players: [{ name: 'P', charId: 'soldier' }] });
@@ -508,7 +514,7 @@ test('ITEM-AUDIT-04: Support deck items work per card text (Engineering Equipmen
     state.prompt = null;
     state.queue = [{ op: 'item.use', player: p.id, uid: 'ee1' }];
     engine.run(state);
-    engine.answer(state, p.id, state.prompt.id, 'malf');
+    engine.answer(state, p.id, state.prompt.id, 'malf:' + p.room);
     assert.equal(state.roomState[p.room].malfunction, false, 'Engineering equipment fixed malfunction');
     assert.ok(p.items.some(i => i.uid === 'ee1'), 'Engineering equipment is reusable (not consumed)');
 });
