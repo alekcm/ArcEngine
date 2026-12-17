@@ -435,6 +435,9 @@ const EURulesData = {
         // DD Idea "Government Bonds" (positive Stability): 7 Loans, and 10 Ducats
         // of the Treasury are ignored for Corruption in Phase 4C.
         LOAN_LIMIT_GOVERNMENT_BONDS: 7,
+        // Idea "National Bank" (Age III): 8 Ducats per Loan, 9 to repay.
+        NATIONAL_BANK_LOAN: 8,
+        NATIONAL_BANK_REPAY: 9,
         GOVERNMENT_BONDS_IGNORED: 10,
         BANKRUPTCY_STABILITY: -3,
         BANKRUPTCY_PRESTIGE: -5,
@@ -535,6 +538,9 @@ const EURulesData = {
         MERCENARY_PER_TURN: 3,
         // DD Idea "Grand Army": MC counts as 4 higher during Recruit Actions.
         GRAND_ARMY_MC: 4,
+        // Idea "Mass Conscription": 6 Manpower per Military Power; "Serfdom": 4 per Unrest.
+        MASS_CONSCRIPTION_REFRESH: 6,
+        SERFDOM_REFRESH_PER_UNREST: 4,
         // DD Idea "Marcher Lords": 1 Allied Infantry per 2 Vassal tokens, at most 4.
         MARCHER_LORDS_MAX: 4,
         // One Ship may be built in each Port you own, per Turn (2 in a Large Port).
@@ -607,6 +613,8 @@ const EURulesData = {
         BASE_DICE: 3,
         // DD Idea "Superior Firepower" (Age III): 4 Artillery dice replace the basic 3.
         SUPERIOR_FIREPOWER_DICE: 4,
+        // Idea "Glorious Arms": 2 Prestige when the beaten PR Enemy fielded 3+ Units.
+        GLORIOUS_ARMS_UNITS: 3,
         // The six faces of each Battle Die, by kind (read from the die sheets).
         // infantry: one filled Infantry icon (a hit); infantryDouble: a filled
         // Infantry icon with an outlined one; cavalry: a horse; artillery: a cannon.
@@ -1114,6 +1122,8 @@ const EURulesData = {
         // §05 "Trade (1 Diplomatic Power)": the Action costs 1, and draws 3 cards.
         ACTION_POWER: 1,
         DRAW: 3,
+        // Idea "Shrewd Trade Practices": 4 Trade Cards instead of 3.
+        SHREWD_DRAW: 4,
         // §12.6 the Trade Nodes of the Distant Continents (DD 265B, 365B, 42A-3).
         DISTANT_NODES: ['n-america', 's-america', 'ivory-coast', 'indian-ocean', 'east-indies', 'china-japan'],
         // §05 step 2: "discard them all, collect 2 Ducats, and skip the rest".

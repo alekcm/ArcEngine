@@ -49,6 +49,9 @@ const EURules = {
     scenarioOf: null,
     mercenaryLeaderEligible: null,
     loanLimitOf: null,
+    loanDucatsOf: null,
+    loanRepayOf: null,
+    stabilityIncreaseCost: null,
     isOffLimits: null,
     missionChoiceOf: null,
     provinceChoiceOf: null,
@@ -1220,8 +1223,8 @@ EURules.add('takeLoan', {
             return { ok: false, reason: `в казне уже ${loanLimitOf(mat)}+ жетонов процентов: новые займы запрещены` };
         }
         mat.interest.push({ from: state.turn.round });
-        mat.ducats += EURulesData.ECONOMY.LOAN_DUCATS;
-        return { ok: true, log: { kind: 'loan', data: { ducats: EURulesData.ECONOMY.LOAN_DUCATS } } };
+        mat.ducats += loanDucatsOf(mat);
+        return { ok: true, log: { kind: 'loan', data: { ducats: loanDucatsOf(mat) } } };
     },
 });
 
@@ -1234,7 +1237,7 @@ EURules.add('repayLoan', {
         if (!gate.mat) return { ok: false, reason: gate.error };
         const mat = gate.mat;
         if (!mat.interest.length) return { ok: false, reason: 'займов нет' };
-        const cost = EURulesData.ECONOMY.LOAN_REPAY;
+        const cost = loanRepayOf(mat);
         if (mat.ducats < cost) return { ok: false, reason: `нужно ${cost} дукатов` };
         mat.ducats -= cost;
         mat.interest.pop();
@@ -1296,7 +1299,9 @@ EURules.add('collect', {
                 gained, debt } } };
         }
 
-        let ducats = round1(mat.ducats + budget.total);
+        // "Bureaucracy": 2 Ducats extra, plus 1 per full 10 Ducats of Base Tax Income.
+        const bureaucracy = hasContentIdea(mat, 'Bureaucracy') ? 2 + Math.floor((EUBudget.taxIncome(mat).ducats || 0) / 10) : 0;
+        let ducats = round1(mat.ducats + budget.total + bureaucracy);
         const scCollect = scenarioOf(state)?.rules || {};
         if (scCollect.extraTaxInterestRealm === mat.id
             && (scCollect.extraTaxIncome?.[mat.id] || 0) > EUBudget.taxIncome(mat).ducats) {
@@ -1308,7 +1313,7 @@ EURules.add('collect', {
         const forced = [];
         while (ducats < 0 && mat.interest.length < loanLimitOf(mat)) {
             mat.interest.push({ from: state.turn.round, forced: true });
-            ducats = round1(ducats + EURulesData.ECONOMY.LOAN_DUCATS);
+            ducats = round1(ducats + loanDucatsOf(mat));
             forced.push(state.turn.round);
         }
         mat.ducats = ducats;
@@ -2866,7 +2871,7 @@ function payRebelResult(state, mat, result) {
                 return { paid: 'bankrupt', amount: left };
             }
             mat.interest.push({ from: state.turn.round, reason: 'rebel' });
-            mat.ducats = round1(mat.ducats + EURulesData.ECONOMY.LOAN_DUCATS);
+            mat.ducats = round1(mat.ducats + loanDucatsOf(mat));
             const take = Math.min(left, mat.ducats);
             mat.ducats = round1(mat.ducats - take);
             left = round1(left - take);
@@ -3830,8 +3835,8 @@ EURules.add('disband', {
  * moved from Exhausted to Available; a Minor Action, so it does not take the Turn.
  */
 EURules.add('refreshManpower', {
-    hint: 'восстановить уставшие отряды: 1 военная власть за 3 (без траты хода)',
-    fields: { count: 'int' },
+    hint: 'восстановить уставшие отряды: 1 военная власть за 3 (без траты хода); Serfdom — беспокойство вместо власти',
+    fields: { count: 'int', unrestTowns: 'array?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -3839,7 +3844,22 @@ EURules.add('refreshManpower', {
         const reserve = EUBudget.reserve(mat);
         const count = Math.max(1, Math.min(cmd.count | 0, reserve.exhausted));
         if (!count) return { ok: false, reason: 'уставших отрядов нет' };
-        const steps = Math.ceil(count / EURulesData.ARMY.REFRESH_PER_POWER);
+        // "Serfdom": Unrest instead of Military Power, 4 Manpower per Unrest gained.
+        if (hasContentIdea(mat, 'Serfdom')) {
+            const names = Array.isArray(cmd.unrestTowns) ? cmd.unrestTowns.map(String) : [];
+            const needed = Math.ceil(count / EURulesData.ARMY.SERFDOM_REFRESH_PER_UNREST);
+            const towns = names.map(n => (mat.towns || []).find(t => t.name === n && !t.unrest && !t.occupiedBy && !t.rebel) || null);
+            if (names.length !== needed || towns.some(t => !t) || new Set(names).size !== names.length) {
+                return { ok: false, reason: `Serfdom: укажите ${needed} своих спокойных городов для беспокойства` };
+            }
+            for (const t of towns) t.unrest = true;
+            mat.manpowerExhausted = reserve.exhausted - count;
+            mat.manpowerAvailable = reserve.available + count;
+            return { ok: true, log: { kind: 'refresh', data: { count, power: 0, unrest: names } } };
+        }
+        // "Mass Conscription" (Age IV): 6 Manpower per Military Power instead of 3.
+        const per = hasContentIdea(mat, 'Mass Conscription') ? EURulesData.ARMY.MASS_CONSCRIPTION_REFRESH : EURulesData.ARMY.REFRESH_PER_POWER;
+        const steps = Math.ceil(count / per);
         const cost = steps * EURulesData.ARMY.RECRUIT_MP;
         if (mat.monarch.mil < cost) return { ok: false, reason: `нужно ${cost} военной власти` };
         mat.monarch.mil -= cost;
@@ -4403,6 +4423,7 @@ EURules.add('research', {
         if (face.age && face.age > state.turn.age) {
             return { ok: false, reason: `идея появляется в эпохе ${face.age}` };
         }
+        if (face.title === 'Serfdom' && hasContentIdea(mat, 'Mass Conscription')) return { ok: false, reason: 'Mass Conscription: Serfdom исследовать нельзя' };
         const power = face.deck;                       // the Idea's own Monarch Power
         if ((mat.monarch[power] || 0) < face.cost) {
             return { ok: false, reason: `нужно ${face.cost} власти (${power})` };
@@ -4441,6 +4462,7 @@ EURules.add('research', {
             if (otherMat) otherMat.prestige = (otherMat.prestige || 0) + EURulesData.IDEAS.PRESTIGE_EARLIER;
         }
         if (face.title === 'Cabinet') queueCabinetMarriage(state, mat);
+        ideaResearched(state, mat, face);
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'research', data: {
@@ -5551,6 +5573,7 @@ function rewardResearch(state, mat, step) {
     const face = ideaFaces(state).find(f => f.title === step.idea);
     if (!face) return { ok: false, reason: 'идея не найдена: ' + step.idea };
     if ((mat.ideas || []).includes(face.id)) return step.allowKnown ? { ok: true, skipped: true } : { ok: false, reason: 'эта идея уже исследована' };
+    if (face.title === 'Serfdom' && hasContentIdea(mat, 'Mass Conscription')) return { ok: false, reason: 'Mass Conscription: Serfdom исследовать нельзя' };
     if (face.age && face.age > state.turn.age) return { ok: false, reason: 'эта идея ещё не доступна в текущей эпохе' };
     const seat = Number(Object.keys(state.mats).find(k => state.mats[k] === mat)), book = ideaDisplay(state);
     if (!(book.display[face.deck] || []).includes(face.id)) {
@@ -5571,7 +5594,29 @@ function rewardResearch(state, mat, step) {
     mat.prestige += prestige.mine;
     for (const other of prestige.earlier) if (state.mats[other]) state.mats[other].prestige += EURulesData.IDEAS.PRESTIGE_EARLIER;
     if (face.title === 'Cabinet') queueCabinetMarriage(state, mat);
+    ideaResearched(state, mat, face);
     return { ok: true };
+}
+/** Printed consequences of a Research shared by both paths: "Free Trade" gains a
+ * third Merchant (in the supply, to be placed by a Trade Action) and is lost on
+ * researching "Mercantilism"; "Mass Conscription" discards "Serfdom". */
+function ideaResearched(state, mat, face) {
+    const seat = Object.keys(state.mats).find(k => state.mats[k] === mat), book = state.ideas || ideaDisplay(state);
+    const drop = title => {
+        const id = (mat.ideas || []).find(x => ideaFace(x)?.title === title);
+        if (!id) return;
+        mat.ideas = mat.ideas.filter(x => x !== id);
+        if (book.researched) book.researched[id] = (book.researched[id] || []).filter(s => String(s) !== String(seat));
+    };
+    if (face.title === 'Free Trade') {
+        const merchants = merchantTable(state, true)[seat] || [];
+        if (merchants.length === EURulesData.MISSIONS.MERCHANTS_MAX - 1) {
+            merchants.push({ id: 'm' + seat + '-' + (merchants.length + 1), node: null });
+            state.trade.merchants[seat] = merchants;
+        }
+    }
+    if (face.title === 'Mercantilism') drop('Free Trade');
+    if (face.title === 'Mass Conscription') drop('Serfdom');
 }
 
 function rewardAppoint(state, mat, step) {
@@ -5792,6 +5837,22 @@ function marcherLords(state, mat) {
     mat.alliedManpower = reserve.alliedAvailable - count;
     return count;
 }
+/** "National Bank" (Age III Idea): a Loan gives 8 Ducats and costs 9 to repay. */
+function loanDucatsOf(mat) { return mat && hasContentIdea(mat, 'National Bank') ? EURulesData.ECONOMY.NATIONAL_BANK_LOAN : EURulesData.ECONOMY.LOAN_DUCATS; }
+function loanRepayOf(mat) { return mat && hasContentIdea(mat, 'National Bank') ? EURulesData.ECONOMY.NATIONAL_BANK_REPAY : EURulesData.ECONOMY.LOAN_REPAY; }
+EURules.loanDucatsOf = loanDucatsOf; EURules.loanRepayOf = loanRepayOf;
+/** The Administrative Power one step of Stability costs now: §5.3 base plus current
+ * Stability, 1 less for the Papal Controller (§19.2), for an Orthodox Realm stepping
+ * -1→0 or 0→+1 (§15), and with the "Church Attendance Duty" Idea. */
+function stabilityIncreaseCost(state, mat) {
+    const stab = mat.stability || 0;
+    let cost = EURulesData.STABILITY.INCREASE_BASE + stab;
+    if (EURules.curiaController(state)?.realm === mat.id) cost -= EURulesData.CURIA.STABILITY_DISCOUNT;
+    if (mat.religion === 'orthodox' && (stab === -1 || stab === 0)) cost -= EURulesData.RELIGION.ORTHODOX_STABILITY_DISCOUNT;
+    if (hasContentIdea(mat, 'Church Attendance Duty')) cost -= 1;
+    return Math.max(0, cost);
+}
+EURules.stabilityIncreaseCost = stabilityIncreaseCost;
 /** DD "Government Bonds" (Age III Idea): with positive Stability, up to 7 Loans. */
 function loanLimitOf(mat) {
     return mat && hasContentIdea(mat, 'Government Bonds') && (mat.stability || 0) > 0
@@ -5886,7 +5947,7 @@ function forceDucats(state, mat, amount) {
     mat.ducats -= amount;
     while (mat.ducats < 0 && mat.interest.length < loanLimitOf(mat)) {
         mat.interest.push({ from: state.turn.round, forced: true });
-        mat.ducats += EURulesData.ECONOMY.LOAN_DUCATS;
+        mat.ducats += loanDucatsOf(mat);
     }
     if (mat.ducats < 0) bankrupt(state, mat);
 }
@@ -6596,8 +6657,7 @@ EURules.add('increaseStability', {
         if ((mat.stability || 0) >= cfg.MAX) {
             return { ok: false, reason: 'стабильность уже на пределе ' + cfg.MAX };
         }
-        const power = cfg.INCREASE_BASE + (mat.stability || 0);
-        if (power < 0) return { ok: false, reason: 'повышение не стоит ничего: так быть не должно' };
+        const power = stabilityIncreaseCost(state, mat);
         if ((mat.monarch.adm || 0) < power) {
             return { ok: false, reason: `нужно ${power} административной власти` };
         }
@@ -6686,7 +6746,8 @@ EURules.add('fabricateClaims', {
             for (const key of powerStruggleAreas(state, up)) bg.add(String(key).toUpperCase());
         }
         const cfg = EURulesData.POWER_STRUGGLE;
-        const each = bg.has(area) ? cfg.CLAIM_DIP_COST : EURulesData.FABRICATE.DIP_PER_CLAIM;
+        // "Pride and Glory": one Claim per Diplomatic Power spent.
+        const each = bg.has(area) ? cfg.CLAIM_DIP_COST : hasContentIdea(mat, 'Pride and Glory') ? 1 : EURulesData.FABRICATE.DIP_PER_CLAIM;
         const dip = count * each;
         if ((mat.monarch.dip || 0) < dip) {
             return { ok: false, reason: `нужно ${dip} дипломатии (щитов ${count} по ${each})` };
@@ -6828,8 +6889,10 @@ EURules.add('colonize', {
         }
         const pool = mat.colonists || 0;
         if (mat.bot && pool < EURulesData.BOT.COLONIZE_MIN) return { ok: false, reason: 'боту нужны как минимум два колониста' };
-        const useColonists = mat.bot ? Math.min(pool, EURulesData.BOT.COLONIZE_BONUS_COST) : Math.max(0, Math.min(pool, K.C.COLONIZE_COST, cmd.colonists | 0));
-        const useAdmin = mat.bot ? 0 : K.C.COLONIZE_COST - useColonists;
+        // "Colonization Policy": the Action costs 1 Administrative Power or 1 Colonist less.
+        const colonizeCost = K.C.COLONIZE_COST - (hasContentIdea(mat, 'Colonization Policy') ? 1 : 0);
+        const useColonists = mat.bot ? Math.min(pool, EURulesData.BOT.COLONIZE_BONUS_COST) : Math.max(0, Math.min(pool, colonizeCost, cmd.colonists | 0));
+        const useAdmin = mat.bot ? 0 : colonizeCost - useColonists;
         if ((mat.monarch.adm || 0) < useAdmin) {
             return { ok: false, reason: `нужно ${useAdmin} административной власти (или больше колонистов)` };
         }
@@ -6876,15 +6939,18 @@ EURules.add('convertArea', {
         const check = EURules.convertCheck(state, mat.id, area);
         if (!check.ok) return { ok: false, reason: check.reason };
         const target = check.from;
-        const power = Math.max(0, EURulesData.RELIGION.CONVERT_POWER
+        // "Inquisition": Convert Area costs 1 Administrative Power and 1 Ducat less.
+        const inquisition = hasContentIdea(mat, 'Inquisition') ? 1 : 0;
+        const power = Math.max(0, EURulesData.RELIGION.CONVERT_POWER - inquisition
             - (mat.religion === 'protestant' ? EURulesData.RELIGION.PROTESTANT_CONVERT_DISCOUNT : 0));
+        const convertDucats = Math.max(0, EURulesData.RELIGION.CONVERT_DUCATS - inquisition);
         if (mat.monarch.adm < power) return { ok: false, reason: 'нужно ' + power + ' админ. силы' };
-        if (mat.ducats < EURulesData.RELIGION.CONVERT_DUCATS) {
-            return { ok: false, reason: 'нужно ' + EURulesData.RELIGION.CONVERT_DUCATS + ' дукатов' };
+        if (mat.ducats < convertDucats) {
+            return { ok: false, reason: 'нужно ' + convertDucats + ' дукатов' };
         }
         mat.monarch.adm -= power;
         if (check.influence) applyTokenStep(state, mat, { field: 'influence', area, amount: -check.influence });
-        mat.ducats = round1(mat.ducats - EURulesData.RELIGION.CONVERT_DUCATS);
+        mat.ducats = round1(mat.ducats - convertDucats);
         EURules.setFaith(state, area, mat.religion);
         // "add Unrest to 1 of your affected Towns, and roll Rebel Dice for all your
         // Unrest in the affected Area(s)."
@@ -6894,7 +6960,7 @@ EURules.add('convertArea', {
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'religion', data: {
             seat: ctx.seat, action: 'convertArea', area, from: target, to: mat.religion,
-            power, ducats: EURulesData.RELIGION.CONVERT_DUCATS, unrest: unrest.added,
+            power, ducats: convertDucats, unrest: unrest.added,
             rebel: rolled.ok ? rolled : null, next: turned.data.seat } } };
     },
 });
@@ -9052,6 +9118,12 @@ function finishBattle(state, battle, atk, def, opts = {}) {
     if (winner !== null && winner >= 0) {
         const loserSeat = winner === battle.attacker ? battle.defender : battle.attacker;
         const loserMat = loserSeat >= 0 ? state.mats[loserSeat] : null;
+        // "Glorious Arms": 2 Prestige for winning a Land Battle where a PR Enemy fielded 3+ Units.
+        const winnerMat = state.mats[winner];
+        if (!battle.sea && loserMat && !battle.gloriousArms && hasContentIdea(winnerMat, 'Glorious Arms')
+            && ((battle.strength || {})[loserSeat] || 0) >= EURulesData.WAR.GLORIOUS_ARMS_UNITS) {
+            addPrestige(winnerMat, 2); battle.gloriousArms = true;
+        }
         const ottRules = scenarioOf(state)?.rules?.ottomanBotRules;
         if (ottRules && loserMat && loserMat.bot && loserMat.id === 'ottomans') {
             const pts = battle.sea ? (ottRules.navalPrestige || 0) : (ottRules.landPrestige || 0);
@@ -21208,7 +21280,7 @@ EURules.add('trade', {
         }
         const cards = [];
         const spec = state.contentEvent?.executing?.action === 'trade' ? state.contentEvent.executing.spec || {} : {};
-        const drawCount = spec.draw || EURulesData.TRADE.DRAW;
+        const drawCount = spec.draw || (hasContentIdea(mat, 'Shrewd Trade Practices') ? EURulesData.TRADE.SHREWD_DRAW : EURulesData.TRADE.DRAW);
         const distantNode = n => EURulesData.TRADE.DISTANT_NODES.includes(n.id);
         for (let attempt = 0; attempt < (spec.redrawIfNone ? 2 : 1); attempt++) {
             if (attempt) { for (const id of cards.splice(0)) state.tradeDeck.discard.push(id); }
@@ -22170,6 +22242,13 @@ function scriptPhaseProcedure(state, task) {
                     ...(influenceIn(m,area)>0 ? [{id:'influence:'+area,label:'Снять 1 влияние · '+area,steps:[{op:'influence',amount:-1,selector:{kind:'areas',names:[area]}}]}] : []),
                     ...(phase3Rows(state,m,area,'vassal').length ? [{id:'unrest:'+area,label:'Беспокойство вассала · '+area,steps:[{op:'phaseUnrest',kind:'vassal',area,left:1}]}] : [])]);
                 if (choices.length) who([{op:'choice',label:'Религиозное разномыслие вассалов: одна область',choices}]);
+            }
+            // "Constitutional Monarchy": at the start of Phase 3, 1 Diplomatic Power at Peace,
+            // and 1 Stability as well when every adjacent Opponent is at Peace too.
+            if (s.stage === 'A' && hasGovernmentForm(m,'Constitutional Monarchy') && realmAtPeace(state,m)) {
+                const mine = new Set(scriptAreas(state,m.id)), near = new Set([...mine].flatMap(a => state.adjacency?.[a] || []));
+                const calm = Object.values(state.mats).filter(o => o && o !== m && scriptAreas(state,o.id).some(a => mine.has(a) || near.has(a))).every(o => realmAtPeace(state,o));
+                who([{ op:'gain', values: calm ? { dip: 1, stability: 1 } : { dip: 1 } }]);
             }
             // DD "Steppe Horde": 2 Unrest in 3A when at Peace, none in 3H for being at War.
             if (s.stage === 'A' && hasGovernmentForm(m,'Steppe Horde') && realmAtPeace(state,m)) who([{op:'phaseUnrest',kind:'town',left:2}]);

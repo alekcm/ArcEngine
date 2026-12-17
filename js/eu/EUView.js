@@ -594,12 +594,12 @@ const EUView = {
                 const stabCfg = EURulesData.STABILITY;
                 return {
                     loans: (mat.interest || []).length,
-                    loanDucats: EURulesData.ECONOMY.LOAN_DUCATS,
-                    loanRepay: EURulesData.ECONOMY.LOAN_REPAY,
+                    loanDucats: EURules.loanDucatsOf ? EURules.loanDucatsOf(mat) : EURulesData.ECONOMY.LOAN_DUCATS,
+                    loanRepay: EURules.loanRepayOf ? EURules.loanRepayOf(mat) : EURulesData.ECONOMY.LOAN_REPAY,
                     loanLimit: EURules.loanLimitOf ? EURules.loanLimitOf(mat) : EURulesData.ECONOMY.LOAN_LIMIT,
                     stability: stab,
                     stabilityMax: stabCfg.MAX,
-                    stabilityCost: stab >= stabCfg.MAX ? null : Math.max(1, stabCfg.INCREASE_BASE + stab),
+                    stabilityCost: stab >= stabCfg.MAX ? null : (EURules.stabilityIncreaseCost ? EURules.stabilityIncreaseCost(state, mat) : Math.max(1, stabCfg.INCREASE_BASE + stab)),
                     navalMP: EURulesData.NAVAL.ACTIVATION_MP,
                     fabricateDip: EURulesData.FABRICATE.DIP_PER_CLAIM,
                     exploreDip: EURulesData.COLONIES.EXPLORE_DIP,

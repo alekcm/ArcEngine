@@ -137,17 +137,36 @@ changes. Automatic handling is not proof that a rule is correct.
   left to the table because an unused CB costs Prestige in 3A), Republic's
   Phase 1A Ruler swap, the "Instant effect" lines of Transcontinental Unity /
   Guarantor / Trade Privileges / Superior Firepower, and Grand Army's +4 MC as
-  a per-Area rather than pooled bonus. Most base-game Idea passives remain
-  unenforced as well (only Absolute Monarchy, Cabinet, Cannons, Mercantilism
-  (bots), Revolutionary Regime, Tolerance, Scientific Revolution, Quest for the
-  New World, Line Infantry, Military Drill, Noble Knights, Tercios have hooks);
-  the card text is shown to the player.
+  a per-Area rather than pooled bonus.
+- Base-game Idea passives (not Book IV, but audited alongside). Enforced
+  (`tests/eu-idea-passives.test.mjs` and older suites): Absolute Monarchy,
+  Cabinet, Cannons, Mercantilism (bots), Revolutionary Regime, Tolerance,
+  Scientific Revolution, Quest for the New World, Line Infantry, Military
+  Drill, Noble Knights, Tercios/Janissaries, and now Bureaucracy (Phase 4B
+  +2 +1/10 Base Tax), Church Attendance Duty (−1 ADM on Increase Stability —
+  the same helper `stabilityIncreaseCost` now also applies the §19.2 Papal
+  Controller and §15 Orthodox discounts, which the basic Action had ignored),
+  National Bank (8/9 Ducat Loans; the "fewer Interest from Events / none
+  from Gold cards" line is not enforced), Mass Conscription (6 per Power; no
+  Serfdom research), Serfdom (`refreshManpower {unrestTowns}` — Unrest
+  instead of Power, 4 per Unrest; the 3G extra Unrest per Rebel Town is not
+  enforced), Colonization Policy (−1 cost), Inquisition (−1 ADM/−1 Ducat on
+  Convert Area; not on the *Man of the Church* card), Pride and Glory (1 Claim
+  per DIP; the Sea-Zone placement is not enforced), Shrewd Trade Practices
+  (4 Trade Cards), Glorious Arms (+2 Prestige), Constitutional Monarchy (3A:
+  +1 DIP at Peace, +1 Stability when all adjacent Opponents are at Peace),
+  Free Trade (third Merchant into the supply on Research; lost when
+  Mercantilism is researched — `ideaResearched` hook shared by the Action and
+  the Event path), Mass Conscription discarding Serfdom.
+  Still unenforced: Deus Vult (permanent Holy War CB, Mercenary discount),
+  Benign Diplomas, Efficient Spies, Trade Companies, Defensive Mentality, Industrial Revolution's end-of-Phase-2 free
+  action, and most "Instant effect" lines. The card text is shown to the player.
 
 ## Verification
 
 Final run of this pass (types via `tsc -p tsconfig.json`, every
 `tests/*.test.mjs` file run one by one with `node --test`): types are clean;
-98 test files, 1720 tests, all pass. The earlier failure `HRE and Italy off-map
+99 test files, 1727 tests, all pass. The earlier failure `HRE and Italy off-map
 powers cannot be subjugated or have their capital occupied` is fixed:
 `peaceTermReason` now refuses Full Annexation of an off-map Realm (its Main
 Flag cannot be Sieged, HRE/Italy p. 11).
