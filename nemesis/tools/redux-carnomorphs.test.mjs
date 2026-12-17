@@ -452,3 +452,25 @@ test('RXSET-07 every Redux card has a stable id and extracted illustration', () 
         'the printed one-card Contamination face is in the Butcher deck');
     assert.equal(RX_CARNOMORPH_BUTCHER_CARDS.length, 12);
 });
+
+test('RXSET-EVENT-SHEET the 20 Redux Event cards follow the printed sheet row by row', () => {
+    // Read off `CarnoEventDeck.png` (4 rows x 5 cards, left to right, top to bottom):
+    // movement band of every card and its finish policy.
+    const sheet = [
+        ['airlockGlitch', 'corridor', 1], ['ammoMeltdown', 'corridor', 2], ['beastOnProwl', 'closest'],
+        ['bulkheadsOpen', 'closest'], ['chemicalFire', 'corridor', 2],
+        ['damagingFire', 'closest'], ['podEjection', 'corridor', 3], ['generatorOverheats', 'none'],
+        ['malfunction', 'corridor', 4], ['markedPrey', 'corridor', 1],
+        ['quarantine', 'closest'], ['rampantMutation', 'none'], ['rampantMutationB', 'none'],
+        ['reawakening', 'corridor', 4], ['reawakeningB', 'closest'],
+        ['scavengingBiomatter', 'closest'], ['shortCircuit', 'closest'], ['stalking', 'closestTwice'],
+        ['structuralWeakness', 'corridor', 3], ['systemFailure', 'closest'],
+    ];
+    assert.equal(RX_CARNOMORPH_EVENT_CARDS.length, 20);
+    RX_CARNOMORPH_EVENT_CARDS.forEach((card, i) => {
+        const [effect, type, num] = sheet[i];
+        assert.equal(card.effect, effect, 'card ' + (i + 1) + ' effect');
+        assert.equal(card.move.type, type, card.effect + ': movement band');
+        if (num !== undefined) assert.equal(card.move.num, num, card.effect + ': corridor number');
+    });
+});
