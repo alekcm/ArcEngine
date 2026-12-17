@@ -286,12 +286,12 @@ test('Боты: «чего нет в сборке» названо причин�
 
 // --- the Targeting Charts (p. 6, boards/bot-targeting-*) --------------------
 
-test('Цели: 21 держава, две схемы, START и рёбра прочитаны из буклета', () => {
+test('Цели: 21 держава базы + 8 ботов DD, две схемы, START и рёбра прочитаны из буклета', () => {
     const P = page();
     const book = P.Data && P.Book;
     const T = P.Target;
     const all = P.All.targeting.bots;
-    assert.equal(all.length, 21, 'держав с таблицами целей');
+    assert.equal(all.length, 21 + 8, 'держав с таблицами целей: 21 базовой игры и 8 New Bot Realms из DD');
     for (const bot of all) {
         assert.ok(bot.military && bot.military.start === 'START', bot.id + ': военная схема без START');
         assert.ok(bot.diplomatic && bot.diplomatic.start === 'START', bot.id + ': дипломатическая без START');
@@ -1022,7 +1022,7 @@ test('Колода: у каждой державы свои 20 карт, изъ�
                 bot.id + ': эпоха ' + age + ' изымает четыре карты');
         }
         const first = P.Bot.deckFor(bot.id, 1);
-        assert.equal(first.deck.length, bots.length - 1, bot.id + ': колода — 24 минус четыре');
+        assert.equal(first.deck.length, P.Bot.deck().length - P.Data.BOT.AGE_ROMAN.length, bot.id + ': колода — 24 минус четыре');
         assert.ok(first.removed.every(id => P.Bot.deck().some(c => c.id === id)), bot.id + ': изъятые карты есть в буклете');
         assert.ok(first.deck.every(id => !first.removed.includes(id)), bot.id + ': изъятое в колоде не осталось');
         decks.set(bot.id, first.deck.join(','));

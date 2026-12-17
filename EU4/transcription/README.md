@@ -32,7 +32,7 @@
 | Миссии | Generic — 40 позиций; Secondary Realms — 24; восемь фракционных листов по 12 | `cards/missions-*` |
 | Ideas, Milestones, Power Struggles | 30 базовых Ideas; 64 Milestones; 10 лиц Power Struggles | `cards/ideas-*`, `cards/milestones-*`, `cards/power-struggles-fronts.md` |
 | Базовый старт 1444 | 17 карточек, с размерами городов, вариантами, ограничениями и правителями | `cards/setup-1444-*` |
-| Колода и таблицы ботов | 24 изображения карт; 21 комплект Military/Diplomatic Targeting Charts | `cards/bot-deck.md`, `boards/bot-targeting-*` |
+| Колода и таблицы ботов | 24 изображения карт; 21 комплект Military/Diplomatic Targeting Charts базовой игры + 8 ботов DD (`boards/bot-targeting-dd-*`) | `cards/bot-deck.md`, `boards/bot-targeting-*` |
 | Памятка держав и планшеты | Три страницы Realm Player Aid; Status Mat и видимые части Player/Bot Mats | `boards/realm-player-aid-*`, `boards/status-and-player-mats.md` |
 | Сценарии I–III | Введения, правила, стартовые условия, колоды и варианты: S1-00–S1-06, S2-01–S2-07, S3-01–S3-08 | `scenarios/` |
 | DD: Action + Trade Overview | 10 Administrative, 10 Diplomatic, 10 Military, 4 Trade | `cards/dd-*-action-cards.md`, `cards/dd-trade-cards.md` |

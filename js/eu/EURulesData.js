@@ -161,6 +161,9 @@ const EURulesData = {
         // SpainBot", "Brandenburg/PrussiaBot"); a Scenario may seat it under
         // another. The chart is found by the Realm it names, then through these
         // printed aliases — a name in the booklet, not a guess about the map.
+        // A chart's spelling of a Realm the boards print otherwise (DD ItalyBot:
+        // ">Mantova" is the boards' Mantua). Printed names only, never guesses.
+        CHART_NAME_ALIAS: { mantova: 'mantua', 'p-l commonwealth': 'poland', commonwealth: 'poland' },
         CHART_ALIAS: {
             kalmar: ['denmark', 'sweden'],
             'castilebot': ['castile'],

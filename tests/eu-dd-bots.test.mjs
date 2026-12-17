@@ -60,10 +60,38 @@ test('CLEANSE HERESY: +1 Manpower, a shield on an adjacent Area of another faith
     assert.equal(r2.result.log.data.developed, 'Danzig');
 });
 
-test('a DD Bot gets its printed +1 Manpower at setup; the bot plan plays RAID when no chart exists', () => {
-    const P = contentTable(['tunis', 'castile'], 'S4-01'), s = P.s, B = P.get('EUBot');
+test('a DD Bot gets its printed +1 Manpower at setup; the bot plan plays RAID when its chart rolls "6 → RAID*"', () => {
+    const P = contentTable(['tunis', 'castile'], 'S4-01'), s = P.s, B = P.get('EUBot'), T = P.get('EUBotTarget');
     s.bots[0] = { realm: 'tunis', level: 'normal' }; s.mats[0].bot = true; s.mats[0].botChart = 'military';
     s.turn.phase = 'action'; s.turn.seat = 0;
-    const step = B.militaryPlan(s, 0); assert.equal(step.step, 'raid');
+    // DD p. 25, BarbaryBot Military chart: "6 → RAID*" — ›Tunis plays BarbaryBot's chart.
+    const chart = T.chart('tunis', 'military'); assert.ok(chart, 'BarbaryBot chart found for ›Tunis');
+    assert.equal(T.branch(chart, 'START', 6), 'RAID*');
+    s.mats[0].botRoll = { chart: 'military', die: 6, name: 'RAID*' };
+    const step = B.militaryPlan(s, 0); assert.equal(step.step, 'raid', step.why);
     assert.equal(B.militaryMove(s, 0, step).cmd.t, 'botRaid');
+    // Another face is an ordinary target of the printed chart (2–3 → >Granada).
+    s.mats[0].botRoll = { chart: 'military', die: 2, name: '>Granada' };
+    assert.notEqual(B.militaryPlan(s, 0).step, 'raid');
+    // TeutonicBot: "6 → *CLEANSE HERESY".
+    assert.equal(T.branch(T.chart('teutonic-order', 'military'), 'START', 6), '*CLEANSE HERESY');
+    assert.equal(T.parse('*CLEANSE HERESY').name, 'cleanseHeresy');
+});
+
+test('DD charts: the eight New Bot Realms resolve by their Realm ids, with the DD node shapes', () => {
+    const P = contentTable(['bavaria', 'castile'], 'S4-05'), s = P.s, T = P.get('EUBotTarget');
+    s.mats[0].bot = true;
+    for (const [realm, bot] of [['saxony', 'GermanyBot'], ['milan', 'ItalyBot'], ['crimea', 'HordeBot'], ['morocco', 'BarbaryBot'],
+        ['norway', 'NorwayBot'], ['scotland', 'ScotlandBot'], ['persia', 'PersiaBot'], ['teutonic-order', 'TeutonicBot']]) {
+        const row = P.get('EU_DATA').targeting.bots.find(b => b.name === bot);
+        assert.ok(row && T.chart(realm, 'military') === row.military && T.chart(realm, 'diplomatic') === row.diplomatic, realm + ' → ' + bot);
+    }
+    // "Realm in Bot's Capital Area" (GermanyBot): another Realm with land in the Bot's own Capital Area.
+    assert.equal(T.parse("Realm in Bot's Capital Area").type, 'capital');
+    const r = T.resolve(s, s.mats[0], T.chart('bavaria', 'military'), 2, { rnd: () => 0 });
+    assert.equal(r.name, "Realm in Bot's Capital Area"); assert.ok(r.target && r.target !== 'bavaria', r.why);
+    assert.deepEqual(JSON.parse(JSON.stringify(T.parse('1-Tax NPR in Moscow & Ryazan'))), { type: 'npr-area', name: 'Moscow & Ryazan', deluxe: false, maxTax: 1 });
+    assert.equal(T.parse('NPR adjacent by land to Algiers').type, 'npr-adjacent');
+    assert.equal(T.realmOf(s, T.parse('>Mantova')), 'mantua');
+    assert.equal(T.realmOf(s, T.parse('>Castile/Spain')), 'castile');
 });

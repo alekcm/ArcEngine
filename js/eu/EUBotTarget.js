@@ -38,8 +38,13 @@ const EUBotTarget = {
         // The Realm's own chart first; a Scenario may seat it under a spelling the
         // chart does not use ("Ottomans" vs "OttomanBot"), so the printed aliases
         // are tried next.
+        // DD pp. 24–27: a "New Bot Realm" chart is printed for a group of Realms
+        // (GermanyBot for ›Bavaria/›Saxony …); the dd-variants row names them.
+        const dd = (EU_DATA && EU_DATA.bots && EU_DATA.bots.ddBots) || [];
+        const ddRow = dd.find(b => b.id === id || (b.realms || []).includes(id)) || null;
         const row = book.find(b => b.id === id)
             || book.find(b => (EURulesData.BOT.CHART_ALIAS[b.id] || []).includes(id))
+            || (ddRow && book.find(b => b.id === ddRow.id))
             || null;
         if (!row) return null;
         return row[kind === 'diplomatic' ? 'diplomatic' : 'military'] || null;
@@ -89,15 +94,28 @@ const EUBotTarget = {
      *   "Owner of Navarra"   -> { type: 'owner', name: 'Navarra' }
      *   "Realm in Andalucia" -> { type: 'area', name: 'Andalucia' }
      *   "All NPRs in Ireland" -> { type: 'nprs', name: 'Ireland', group: true }
-     * @returns {{type:string, name:string, deluxe:boolean, group?:boolean, condition?:string}|null}
+     * @returns {{type:string, name:string, deluxe:boolean, group?:boolean, condition?:string, maxTax?:number, land?:boolean}|null}
      */
     parse(name) {
         const raw = String(name || '').trim();
         if (!raw) return null;
         const deluxe = /\*$/.test(raw);
         const text = raw.replace(/\*+$/, '').trim();
+        // DD pp. 24–27: "RAID*" / "*CLEANSE HERESY" — a printed special Military
+        // Action in place of a target, not a Realm.
+        const special = /^\*?\s*(RAID|CLEANSE HERESY)\s*\*?$/i.exec(text.replace(/^\*/, ''));
+        if (special) return { type: 'special', name: /raid/i.test(special[1]) ? 'raid' : 'cleanseHeresy', deluxe: false };
+        // "Realm in Bot's Capital Area" / "Realm in own Capital Area" (GermanyBot).
+        if (/^Realm in (?:Bot's|own) Capital Area$/i.test(text)) return { type: 'capital', name: '', deluxe };
+        // "NPR in Ireland" / "1-Tax NPR in Moscow & Ryazan": an NPR of the Area,
+        // the printed Tax cap kept as printed.
+        let m = /^(?:(\d)-Tax )?NPR in\s+(.+)$/i.exec(text);
+        if (m) return { type: 'npr-area', name: m[2].trim(), deluxe, ...(m[1] ? { maxTax: Number(m[1]) } : {}) };
+        // "NPR adjacent to Leon" / "NPR adjacent by land to Algiers".
+        m = /^NPR adjacent(?: by land)? to\s+(.+)$/i.exec(text);
+        if (m) return { type: 'npr-adjacent', name: m[1].trim(), deluxe, land: /by land/i.test(text) };
         // "All NPRs in Ireland": a group of Realms, printed as one result.
-        let m = /^All NPRs in\s+(.+)$/i.exec(text);
+        m = /^All NPRs in\s+(.+)$/i.exec(text);
         if (m) return { type: 'nprs', name: m[1].trim(), deluxe, group: true };
         m = /^>\s*(.+)$/.exec(text);
         if (m) {
@@ -145,7 +163,9 @@ const EUBotTarget = {
      * @returns {string|null}
      */
     realmInArea(state, area, rnd) {
-        const want = String(area || '').toUpperCase();
+        // "Mac. & Thrace", "E. Ukraine": the chart abbreviates; the map's own
+        // name list answers which Area is meant, or the raw name stands.
+        const want = String(EUGeography.areaName(area, state) || area || '').toUpperCase();
         if (!want) return null;
         const found = [];
         for (const mat of Object.values(state.mats || {})) {
@@ -288,6 +308,11 @@ EUBotTarget.resolve = function resolve(state, mat, chart, die, opts) {
     const first = EUBotTarget.branch(chart, 'START', die);
     if (first) {
         path.push('START: ' + die + ' → ' + first);
+        // DD: "6 → RAID*" / "6 → *CLEANSE HERESY" is the printed Action itself.
+        const sp = EUBotTarget.parse(first);
+        if (sp && sp.type === 'special') {
+            return { target: null, name: first, die, why: 'особое действие', path, special: sp.name };
+        }
         const got = tryName(first);
         if (got.check.ok) {
             return { target: got.realm, name: first, die, why: '', path };
@@ -426,8 +451,62 @@ EUBotTarget.ownerOfCapital = function ownerOfCapital(state, realmId) {
 /** A parsed target name -> the Realm id it names, by the printed target types. */
 EUBotTarget.realmOf = function realmOf(state, parsed, rnd, mat, valid) {
     if (!parsed) return null;
-    if (parsed.type === 'owner') return EUBotTarget.ownerOf(state, parsed.name);
+    if (parsed.type === 'special') return null;
+    // `valid` answers either as the page's {ok, why} or as a plain yes/no.
+    const okBy = id => { if (!valid) return true; const v = valid(id); return v && typeof v === 'object' ? !!v.ok : !!v; };
+    const byName = name => {
+        const want = String(name || '').trim().toLowerCase();
+        const alias = EURulesData.BOT.CHART_NAME_ALIAS[want] || want;
+        const realm = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r =>
+            String(r.name).toLowerCase() === alias
+            || r.id === alias.replace(/[^a-z]+/g, '-'));
+        return realm ? realm.id : null;
+    };
+    if (parsed.type === 'owner') {
+        // "Owner of Muscovy" (PersiaBot): a Realm's name where a Province is
+        // usual — the holder of its Capital Area, else the Realm itself.
+        const owner = EUBotTarget.ownerOf(state, parsed.name);
+        if (owner) return owner;
+        const realm = byName(parsed.name);
+        return realm ? (EUBotTarget.ownerOfCapital(state, realm) || realm) : null;
+    }
     if (parsed.type === 'area') return EUBotTarget.realmInArea(state, parsed.name, rnd);
+    // "Realm in Bot's Capital Area": the Bot's own Capital Area, read on the map.
+    if (parsed.type === 'capital') {
+        if (!mat) return null;
+        const book = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r => r.id === mat.id);
+        const area = EUGeography.capitalArea(book, state)
+            || (EUNpr.areaNames(state, mat.id) || [])[0] || null;
+        if (!area) return null;
+        const ids = EUBotTarget.realmsInArea(state, area).filter(id => id !== mat.id)
+            .filter(okBy);
+        return ids.length ? ids[Math.floor((rnd ? rnd() : 0) * ids.length)] : null;
+    }
+    // "NPR in Ireland" / "1-Tax NPR in Moscow & Ryazan": an NPR holding the Area,
+    // the lowest Base Tax first when the chart caps it, then random.
+    if (parsed.type === 'npr-area') {
+        const want = String(EUGeography.areaName(parsed.name, state) || parsed.name).toUpperCase();
+        let ids = EUBotTarget.nprIds(state).filter(id => EUBotTarget.areasOf(state, id).includes(want));
+        if (parsed.maxTax) {
+            const capped = ids.filter(id => EUNpr.baseTax(state, id) <= parsed.maxTax);
+            if (capped.length) ids = capped;
+        }
+        ids = ids.filter(okBy);
+        return ids.length ? ids.sort()[Math.floor((rnd ? rnd() : 0) * ids.length)] : null;
+    }
+    // "NPR adjacent to Leon" / "NPR adjacent by land to Algiers": an NPR whose
+    // land touches the named Area (a Province's Area when a Province is named).
+    if (parsed.type === 'npr-adjacent') {
+        const province = EUGeography.province(parsed.name, state);
+        const area = province ? province.area : EUGeography.areaName(parsed.name, state);
+        if (!area) return null;
+        const graph = state.adjacency || EUGeography.adjacency(state);
+        const near = new Set((graph[area] || []).map(a => String(a).toUpperCase()));
+        const ids = EUBotTarget.nprIds(state)
+            .filter(id => EUBotTarget.areasOf(state, id).some(a => near.has(a)))
+            .filter(okBy);
+        return ids.length ? ids.sort()[Math.floor((rnd ? rnd() : 0) * ids.length)] : null;
+    }
     // "All NPRs in [Area]": the group of Realms the boards print as holding land
     // there — a printed result, answered by a list rather than by one Realm id.
     if (parsed.type === 'nprs') {
@@ -444,10 +523,28 @@ EUBotTarget.realmOf = function realmOf(state, parsed, rnd, mat, valid) {
         if (!neighbour) return null;
         return neighbour;
     }
-    // ">Venice": the Realm itself, by its printed name.
-    const realm = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r =>
-        String(r.name).toLowerCase() === parsed.name.toLowerCase()
-        || r.id === parsed.name.toLowerCase().replace(/[^a-z]+/g, '-'));
-    return realm ? realm.id : null;
+    // ">Venice": the Realm itself, by its printed name. ">Castile/Spain",
+    // ">Poland/P-L Commonwealth": the two names of one seat across the Ages —
+    // the first of them the boards know.
+    const direct = byName(parsed.name);
+    if (direct) return direct;
+    for (const part of String(parsed.name).split('/')) {
+        const hit = byName(part);
+        if (hit) return hit;
+    }
+    return null;
+};
+
+/** Every Realm with land in an Area: seats by their Towns, NPRs by the boards. */
+EUBotTarget.realmsInArea = function realmsInArea(state, area) {
+    const want = String(EUGeography.areaName(area, state) || area || '').toUpperCase();
+    const out = [];
+    for (const m of Object.values(state.mats || {})) {
+        if (m && (m.towns || []).some(t => String(t.area || t.name).toUpperCase() === want)) out.push(m.id);
+    }
+    for (const id of EUBotTarget.nprIds(state)) {
+        if (!out.includes(id) && EUBotTarget.areasOf(state, id).includes(want)) out.push(id);
+    }
+    return out;
 };
 

@@ -524,10 +524,10 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
         //    the Invalid Targets procedure when the roll lands on a Realm the page
         //    excludes. Nothing of ours is preferred: the die decides.
         const chart = EUBotTarget.chart(mat.id, 'military');
-        // DD p. 24–27: HordeBot/BarbaryBot RAID and TeutonicBot CLEANSE HERESY
-        // are printed "instead of a normal Military Action". Their targeting
-        // flowcharts are not transcribed, so the printed special Action is the
-        // one Military Action this build can play for them.
+        // DD pp. 24–27: HordeBot/BarbaryBot RAID and TeutonicBot CLEANSE HERESY
+        // are printed "instead of a normal Military Action" as the die face 6 of
+        // their Military chart; without a chart the printed special Action is
+        // the one Military Action this build can play for them.
         const dd = EUBot.ddBot(mat.id);
         if (!chart && dd?.raid) return { step: 'raid', page: PAGE.MILITARY, why: dd.name + ': RAID вместо обычного военного действия' };
         if (!chart && dd?.cleanseHeresy) return { step: 'cleanseHeresy', page: PAGE.MILITARY, why: dd.name + ': CLEANSE HERESY вместо обычного военного действия' };
@@ -540,6 +540,9 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
         if (!picked) return { step: 'end', page: PAGE.MILITARY, why: NO_CHART };
         const { die, rolled } = picked;
         const line = 'бросок ' + die + ' → ' + rolled.name;
+        // "6 → RAID*" / "6 → *CLEANSE HERESY": the die chose the printed special Action.
+        if (rolled.special === 'raid' && dd?.raid) return { step: 'raid', page: PAGE.MILITARY, die, why: line };
+        if (rolled.special === 'cleanseHeresy' && dd?.cleanseHeresy) return { step: 'cleanseHeresy', page: PAGE.MILITARY, die, why: line };
         if (!rolled.target) {
             return { step: 'end', page: PAGE.MILITARY, die, why: line + ': ' + rolled.why };
         }

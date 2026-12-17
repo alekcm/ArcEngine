@@ -444,13 +444,13 @@
     },
     {
       "raw": "Unrest",
-      "count": 339,
+      "count": 342,
       "kind": "icon",
       "icon": "unrest",
       "files": [
-        "boards/status-and-player-mats.md",
-        "cards/actions-administrative-row01.md",
-        "cards/actions-administrative-rows02-03.md"
+        "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+        "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md",
+        "boards/status-and-player-mats.md"
       ]
     },
     {
@@ -466,13 +466,13 @@
     },
     {
       "raw": "Town",
-      "count": 306,
+      "count": 310,
       "kind": "icon",
       "icon": "town",
       "files": [
         "boards/bot-targeting-austria-england-france.md",
-        "cards/actions-administrative-row01.md",
-        "cards/actions-administrative-rows02-03.md"
+        "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+        "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md"
       ]
     },
     {
@@ -488,24 +488,24 @@
     },
     {
       "raw": "Trade Node",
-      "count": 286,
+      "count": 293,
       "kind": "icon",
       "icon": "trade-node",
       "files": [
         "boards/bot-targeting-aragon-portugal-castile.md",
-        "boards/bot-targeting-denmark-sweden-kalmar.md",
-        "boards/bot-targeting-hungary-burgundy-brandenburg.md"
+        "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+        "boards/bot-targeting-denmark-sweden-kalmar.md"
       ]
     },
     {
       "raw": "Influence",
-      "count": 285,
+      "count": 286,
       "kind": "icon",
       "icon": "influence",
       "files": [
         "boards/bot-targeting-aragon-portugal-castile.md",
-        "boards/bot-targeting-denmark-sweden-kalmar.md",
-        "boards/bot-targeting-hungary-burgundy-brandenburg.md"
+        "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+        "boards/bot-targeting-denmark-sweden-kalmar.md"
       ]
     },
     {
@@ -521,13 +521,13 @@
     },
     {
       "raw": "Prestige",
-      "count": 278,
+      "count": 280,
       "kind": "icon",
       "icon": "prestige",
       "files": [
+        "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
         "boards/status-and-player-mats.md",
-        "cards/actions-administrative-row04.md",
-        "cards/actions-diplomatic-rows03-04.md"
+        "cards/actions-administrative-row04.md"
       ]
     },
     {
@@ -575,6 +575,17 @@
       ]
     },
     {
+      "raw": "Manpower",
+      "count": 165,
+      "kind": "icon",
+      "icon": "manpower",
+      "files": [
+        "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+        "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md",
+        "boards/bot-targeting-hungary-burgundy-brandenburg.md"
+      ]
+    },
+    {
       "raw": "Royal Marriage",
       "count": 164,
       "kind": "icon",
@@ -594,17 +605,6 @@
         "boards/status-and-player-mats.md",
         "cards/bot-deck.md",
         "rules/solo-bot-01-03-setup-sequence-choices.md"
-      ]
-    },
-    {
-      "raw": "Manpower",
-      "count": 147,
-      "kind": "icon",
-      "icon": "manpower",
-      "files": [
-        "boards/bot-targeting-hungary-burgundy-brandenburg.md",
-        "boards/bot-targeting-netherlands-poland-muscovy.md",
-        "boards/bot-targeting-novgorod-lithuania-bohemia.md"
       ]
     },
     {
@@ -664,13 +664,13 @@
     },
     {
       "raw": "Vassal token",
-      "count": 57,
+      "count": 59,
       "kind": "icon",
       "icon": "vassal-token",
       "files": [
+        "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
         "cards/actions-diplomatic-rows03-04.md",
-        "cards/dd-administrative-action-cards.md",
-        "cards/dd-events-age-1-general.md"
+        "cards/dd-administrative-action-cards.md"
       ]
     },
     {

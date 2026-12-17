@@ -10318,13 +10318,13 @@ const EU_DATA = {
         },
         {
           "raw": "Unrest",
-          "count": 339,
+          "count": 342,
           "kind": "icon",
           "icon": "unrest",
           "files": [
-            "boards/status-and-player-mats.md",
-            "cards/actions-administrative-row01.md",
-            "cards/actions-administrative-rows02-03.md"
+            "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+            "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md",
+            "boards/status-and-player-mats.md"
           ]
         },
         {
@@ -10340,13 +10340,13 @@ const EU_DATA = {
         },
         {
           "raw": "Town",
-          "count": 306,
+          "count": 310,
           "kind": "icon",
           "icon": "town",
           "files": [
             "boards/bot-targeting-austria-england-france.md",
-            "cards/actions-administrative-row01.md",
-            "cards/actions-administrative-rows02-03.md"
+            "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+            "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md"
           ]
         },
         {
@@ -10362,24 +10362,24 @@ const EU_DATA = {
         },
         {
           "raw": "Trade Node",
-          "count": 286,
+          "count": 293,
           "kind": "icon",
           "icon": "trade-node",
           "files": [
             "boards/bot-targeting-aragon-portugal-castile.md",
-            "boards/bot-targeting-denmark-sweden-kalmar.md",
-            "boards/bot-targeting-hungary-burgundy-brandenburg.md"
+            "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+            "boards/bot-targeting-denmark-sweden-kalmar.md"
           ]
         },
         {
           "raw": "Influence",
-          "count": 285,
+          "count": 286,
           "kind": "icon",
           "icon": "influence",
           "files": [
             "boards/bot-targeting-aragon-portugal-castile.md",
-            "boards/bot-targeting-denmark-sweden-kalmar.md",
-            "boards/bot-targeting-hungary-burgundy-brandenburg.md"
+            "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+            "boards/bot-targeting-denmark-sweden-kalmar.md"
           ]
         },
         {
@@ -10395,13 +10395,13 @@ const EU_DATA = {
         },
         {
           "raw": "Prestige",
-          "count": 278,
+          "count": 280,
           "kind": "icon",
           "icon": "prestige",
           "files": [
+            "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
             "boards/status-and-player-mats.md",
-            "cards/actions-administrative-row04.md",
-            "cards/actions-diplomatic-rows03-04.md"
+            "cards/actions-administrative-row04.md"
           ]
         },
         {
@@ -10449,6 +10449,17 @@ const EU_DATA = {
           ]
         },
         {
+          "raw": "Manpower",
+          "count": 165,
+          "kind": "icon",
+          "icon": "manpower",
+          "files": [
+            "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+            "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md",
+            "boards/bot-targeting-hungary-burgundy-brandenburg.md"
+          ]
+        },
+        {
           "raw": "Royal Marriage",
           "count": 164,
           "kind": "icon",
@@ -10468,17 +10479,6 @@ const EU_DATA = {
             "boards/status-and-player-mats.md",
             "cards/bot-deck.md",
             "rules/solo-bot-01-03-setup-sequence-choices.md"
-          ]
-        },
-        {
-          "raw": "Manpower",
-          "count": 147,
-          "kind": "icon",
-          "icon": "manpower",
-          "files": [
-            "boards/bot-targeting-hungary-burgundy-brandenburg.md",
-            "boards/bot-targeting-netherlands-poland-muscovy.md",
-            "boards/bot-targeting-novgorod-lithuania-bohemia.md"
           ]
         },
         {
@@ -10538,13 +10538,13 @@ const EU_DATA = {
         },
         {
           "raw": "Vassal token",
-          "count": 57,
+          "count": 59,
           "kind": "icon",
           "icon": "vassal-token",
           "files": [
+            "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
             "cards/actions-diplomatic-rows03-04.md",
-            "cards/dd-administrative-action-cards.md",
-            "cards/dd-events-age-1-general.md"
+            "cards/dd-administrative-action-cards.md"
           ]
         },
         {
@@ -155871,6 +155871,4618 @@ const EU_DATA = {
             ]
           },
           "source": "boards/bot-targeting-austria-england-france.md"
+        },
+        {
+          "id": "germany",
+          "name": "GermanyBot",
+          "setupCards": [
+            "019-1",
+            "019-2 or 032-1",
+            "032-2."
+          ],
+          "military": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1
+                  ],
+                  "to": "Realm in Rhineland"
+                },
+                {
+                  "rolls": [
+                    2,
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Bot's Capital Area"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Westphalia"
+                }
+              ],
+              "Realm in Rhineland": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Switzerland"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Bavaria & Swabia"
+                }
+              ],
+              "Realm in Bot's Capital Area": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Rhineland"
+                },
+                {
+                  "rolls": [
+                    3
+                  ],
+                  "to": "Realm in Bavaria & Swabia"
+                },
+                {
+                  "rolls": [
+                    4
+                  ],
+                  "to": "Realm in Saxony"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Westphalia"
+                }
+              ],
+              "Realm in Westphalia": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Lower Saxony"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Liege"
+                }
+              ],
+              "Realm in Bavaria & Swabia": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Switzerland"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Bohemia"
+                }
+              ],
+              "Realm in Saxony": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Bohemia"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Brandenburg"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Lower Saxony"
+                }
+              ],
+              "Realm in Switzerland": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Savoie"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Lombardy"
+                }
+              ],
+              "Realm in Lower Saxony": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Saxony"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Brandenburg"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Pomerania"
+                }
+              ],
+              ">Liege": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Netherlands"
+                }
+              ],
+              ">Bohemia": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Austria"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Brandenburg"
+                }
+              ],
+              ">Brandenburg": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Austria"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Teutonic Order"
+                }
+              ],
+              "Realm in Pomerania": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Brandenburg"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Teutonic Order"
+                }
+              ],
+              "Owner of Savoie": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Seine"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Languedoc"
+                }
+              ],
+              "Realm in Lombardy": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Languedoc"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in C. Italy"
+                }
+              ],
+              "Realm in Seine": [],
+              "Realm in Languedoc": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Seine"
+                }
+              ],
+              "Realm in C. Italy": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Seine"
+                }
+              ],
+              ">Austria": [],
+              ">Teutonic Order": [
+                {
+                  "rolls": null,
+                  "to": ">Poland/P-L Commonwealth"
+                }
+              ],
+              ">Poland/P-L Commonwealth": [],
+              "Realm in Netherlands": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Flanders & Wallonia"
+                }
+              ],
+              "Realm in Flanders & Wallonia": [
+                {
+                  "rolls": null,
+                  "to": ">Austria"
+                }
+              ]
+            }
+          },
+          "diplomatic": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1
+                  ],
+                  "to": ">France"
+                },
+                {
+                  "rolls": [
+                    2,
+                    3,
+                    4
+                  ],
+                  "to": "Realm in own Capital Area"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Austria"
+                }
+              ],
+              ">France": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Bavaria & Swabia"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Rhineland"
+                }
+              ],
+              "Realm in own Capital Area": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Westphalia"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Bohemia"
+                }
+              ],
+              ">Austria": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "to": ">Bohemia"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Saxony"
+                }
+              ],
+              "Realm in Bavaria & Swabia": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Flanders & Wall"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Switzerland"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Rhineland"
+                }
+              ],
+              "Realm in Rhineland": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Bavaria & Swabia"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Switzerland"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Westphalia"
+                }
+              ],
+              "Realm in Westphalia": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Rhineland"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Flanders & Wall"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Lower Saxony"
+                }
+              ],
+              ">Bohemia": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Pomerania"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Brandenburg/Prussia"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Hungary"
+                }
+              ],
+              "Realm in Saxony": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Bohemia"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Hungary"
+                }
+              ],
+              "Realm in Switzerland": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Lombardy"
+                }
+              ],
+              "Realm in Flanders & Wall": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Netherlands"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Burgundy"
+                }
+              ],
+              "Realm in Lower Saxony": [
+                {
+                  "rolls": null,
+                  "to": ">Denmark"
+                }
+              ],
+              ">Hungary": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Wielkopolska"
+                }
+              ],
+              "Realm in Pomerania": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Denmark"
+                },
+                {
+                  "rolls": [
+                    3
+                  ],
+                  "to": "Realm in Prussia"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Brandenburg/Prussia"
+                }
+              ],
+              ">Brandenburg/Prussia": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Pomerania"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Prussia"
+                }
+              ],
+              ">Denmark": [
+                {
+                  "rolls": null,
+                  "to": ">Sweden"
+                }
+              ],
+              "Realm in Prussia": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Wielkopolska"
+                }
+              ],
+              "Realm in Netherlands": [
+                {
+                  "rolls": null,
+                  "to": ">England"
+                }
+              ],
+              "Realm in Burgundy": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Aragon"
+                }
+              ],
+              ">England": [],
+              "Realm in Aragon": [],
+              "Realm in Lombardy": [
+                {
+                  "rolls": null,
+                  "to": "Realm in C. Italy"
+                }
+              ],
+              "Realm in C. Italy": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Aragon"
+                }
+              ],
+              ">Sweden": [],
+              "Realm in Wielkopolska": [
+                {
+                  "rolls": null,
+                  "to": ">Sweden"
+                }
+              ]
+            }
+          },
+          "removed": {
+            "I": [
+              "09",
+              "10",
+              "11",
+              "12"
+            ],
+            "II": [
+              "10",
+              "11",
+              "12",
+              "17"
+            ],
+            "III": [
+              "10",
+              "11",
+              "12",
+              "14"
+            ],
+            "IV": [
+              "11",
+              "12",
+              "14",
+              "19"
+            ]
+          },
+          "source": "boards/bot-targeting-dd-germany-italy-horde-barbary.md"
+        },
+        {
+          "id": "italy",
+          "name": "ItalyBot",
+          "setupCards": [
+            "022-1",
+            "022-2 or 026-1",
+            "026-2 or 012-1",
+            "012-2 or 031-1",
+            "031-2."
+          ],
+          "military": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Mantova"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Siena"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Ferrara"
+                }
+              ],
+              ">Mantova": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Switzerland"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Lombardy"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Central Italy"
+                }
+              ],
+              ">Siena": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Corsica & Sard"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Central Italy"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Naples"
+                }
+              ],
+              ">Ferrara": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Naples"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Central Italy"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Ragusa"
+                }
+              ],
+              "Realm in Switzerland": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Sicily"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Lombardy"
+                }
+              ],
+              "Realm in Lombardy": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Corsica & Sard"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Venice"
+                }
+              ],
+              "Realm in Central Italy": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Sicily"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Venice"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Naples"
+                }
+              ],
+              "Realm in Corsica & Sard": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Owner of Provence"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Algiers"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Sicily"
+                }
+              ],
+              ">Naples": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Albania"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Ragusa"
+                }
+              ],
+              ">Ragusa": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Albania"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Bosnia"
+                }
+              ],
+              "Realm in Sicily": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Algiers"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Tunis"
+                }
+              ],
+              ">Venice": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Serbia & Alb"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Hungary"
+                }
+              ],
+              ">Albania": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Serbia & Alb"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Bosnia"
+                }
+              ],
+              ">Bosnia": [
+                {
+                  "rolls": null,
+                  "to": ">Hungary"
+                }
+              ],
+              "Owner of Provence": [
+                {
+                  "rolls": null,
+                  "to": ">France"
+                }
+              ],
+              "Realm in Algiers": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Valencia"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Qahirah"
+                }
+              ],
+              "Owner of Tunis": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Qahirah"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Mac & Thrace"
+                }
+              ],
+              "Realm in Serbia & Alb": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Mac & Thrace"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Hungary"
+                }
+              ],
+              ">Hungary": [
+                {
+                  "rolls": null,
+                  "to": ">Austria"
+                }
+              ],
+              ">Austria": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Mac & Thrace"
+                }
+              ],
+              "Realm in Mac & Thrace": [],
+              ">France": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Valencia"
+                }
+              ],
+              "Owner of Valencia": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Qahirah"
+                }
+              ],
+              "Owner of Qahirah": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Mac & Thrace"
+                }
+              ]
+            }
+          },
+          "diplomatic": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Lombardy"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in C. Italy"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Venice"
+                }
+              ],
+              "Realm in Lombardy": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Aragon"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Provence"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Switzerland"
+                }
+              ],
+              "Realm in C. Italy": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Switzerland"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Dalmatia"
+                }
+              ],
+              ">Venice": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Dalmatia"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Hungary"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Bavaria"
+                }
+              ],
+              ">Aragon": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Portugal"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">France"
+                }
+              ],
+              ">Provence": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">France"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Burgundy"
+                }
+              ],
+              ">Switzerland": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Provence"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Burgundy"
+                }
+              ],
+              ">Dalmatia": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Bosnia"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Hungary"
+                }
+              ],
+              ">Hungary": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Ottomans"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Austria"
+                }
+              ],
+              ">Bavaria": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Hungary"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Austria"
+                }
+              ],
+              ">Portugal": [
+                {
+                  "rolls": null,
+                  "to": ">Castile"
+                }
+              ],
+              ">France": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Castile"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Netherlands"
+                }
+              ],
+              ">Burgundy": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Netherlands"
+                }
+              ],
+              ">Castile": [],
+              "Realm in Netherlands": [],
+              ">Bosnia": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Ottomans"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Hungary"
+                }
+              ],
+              ">Austria": [],
+              ">Ottomans": []
+            }
+          },
+          "removed": {
+            "I": [
+              "04",
+              "05",
+              "11",
+              "12"
+            ],
+            "II": [
+              "04",
+              "11",
+              "12",
+              "16"
+            ],
+            "III": [
+              "11",
+              "12",
+              "17",
+              "22"
+            ],
+            "IV": [
+              "11",
+              "12",
+              "16",
+              "21"
+            ]
+          },
+          "source": "boards/bot-targeting-dd-germany-italy-horde-barbary.md"
+        },
+        {
+          "id": "horde",
+          "name": "HordeBot",
+          "setupCards": [
+            "023-1."
+          ],
+          "military": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Kazan"
+                },
+                {
+                  "rolls": [
+                    3
+                  ],
+                  "to": "1-Tax NPR in Moscow & Ryazan"
+                },
+                {
+                  "rolls": [
+                    4
+                  ],
+                  "to": "Realm in Circassia"
+                },
+                {
+                  "rolls": [
+                    5
+                  ],
+                  "to": "Realm in Caucasus"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": "RAID*"
+                }
+              ],
+              ">Kazan": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Nogai"
+                },
+                {
+                  "rolls": [
+                    4
+                  ],
+                  "to": "Realm in Perm"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "1-Tax NPR in Moscow & Ryazan"
+                }
+              ],
+              "1-Tax NPR in Moscow & Ryazan": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Kazan"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Perm"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Central Russia"
+                }
+              ],
+              "Realm in Circassia": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in E. Ukraine"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Crimea"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Transcaucasia"
+                }
+              ],
+              "Realm in Caucasus": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Crimea"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Transcaucasia"
+                }
+              ],
+              "RAID*": [],
+              ">Nogai": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Owner of Tyumen"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Owner of Samarkand"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Kazan"
+                }
+              ],
+              "Realm in Perm": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Nogai"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Central Russia"
+                }
+              ],
+              "Realm in Central Russia": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Perm"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Moskva"
+                }
+              ],
+              "Owner of Tyumen": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Chagatai"
+                }
+              ],
+              "Owner of Samarkand": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Herat"
+                }
+              ],
+              "Owner of Moskva": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Novgorod"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Lithuania"
+                }
+              ],
+              "Owner of Novgorod": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Lithuania"
+                }
+              ],
+              "Realm in Lithuania": [
+                {
+                  "rolls": null,
+                  "to": ">Poland/P-L Commonwealth"
+                }
+              ],
+              "Realm in E. Ukraine": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Lithuania"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Poland/P-L Commonwealth"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Moldavia"
+                }
+              ],
+              "Realm in Crimea": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in E. Ukraine"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Moldavia"
+                }
+              ],
+              "Realm in Transcaucasia": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Isfahan"
+                }
+              ],
+              "Realm in Moldavia": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in E. Ukraine"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Poland/P-L Commonwealth"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Thrace & Macedonia"
+                }
+              ],
+              "Owner of Isfahan": [],
+              ">Poland/P-L Commonwealth": [],
+              "Realm in Thrace & Macedonia": [],
+              "Owner of Chagatai": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Mongolia"
+                }
+              ],
+              "Owner of Mongolia": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Xi'an"
+                }
+              ],
+              "Owner of Xi'an": [],
+              "Owner of Herat": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Isfahan"
+                }
+              ]
+            }
+          },
+          "diplomatic": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Crimea"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Transcaucasia"
+                },
+                {
+                  "rolls": [
+                    5
+                  ],
+                  "to": ">Novgorod"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": ">Kazan"
+                }
+              ],
+              ">Crimea": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Hungary"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Circassia"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Transcaucasia"
+                }
+              ],
+              "Realm in Transcaucasia": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Crimea"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Circassia"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Kurdistan"
+                }
+              ],
+              ">Novgorod": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Sweden"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Moscow & Ryazan"
+                }
+              ],
+              ">Kazan": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Moscow & Ryazan"
+                }
+              ],
+              ">Hungary": [
+                {
+                  "rolls": null,
+                  "to": ">Venice"
+                }
+              ],
+              "Realm in Circassia": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Mamluks"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Kurdistan"
+                }
+              ],
+              "Realm in Kurdistan": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Circassia"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Mamluks"
+                }
+              ],
+              ">Mamluks": [],
+              ">Venice": [
+                {
+                  "rolls": null,
+                  "to": ">Mamluks"
+                }
+              ],
+              ">Sweden": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Prussia"
+                }
+              ],
+              "Realm in Moscow & Ryazan": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Moldavia"
+                }
+              ],
+              "Realm in Prussia": [],
+              "Realm in Moldavia": []
+            }
+          },
+          "removed": {
+            "I": [
+              "09",
+              "10",
+              "11",
+              "12"
+            ],
+            "II": [
+              "09",
+              "10",
+              "11",
+              "12"
+            ],
+            "III": [
+              "10",
+              "11",
+              "12",
+              "14"
+            ],
+            "IV": [
+              "10",
+              "11",
+              "12",
+              "14"
+            ]
+          },
+          "source": "boards/bot-targeting-dd-germany-italy-horde-barbary.md"
+        },
+        {
+          "id": "barbary",
+          "name": "BarbaryBot",
+          "setupCards": [
+            "027-1",
+            "027-2 or 035-1",
+            "035-2."
+          ],
+          "military": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1
+                  ],
+                  "to": "Owner of Ceuta"
+                },
+                {
+                  "rolls": [
+                    2,
+                    3
+                  ],
+                  "to": ">Granada"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5
+                  ],
+                  "to": "Realm in Algiers"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": "RAID*"
+                }
+              ],
+              "Owner of Ceuta": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Macaronesia"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Tangiers"
+                }
+              ],
+              ">Granada": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Macaronesia"
+                },
+                {
+                  "rolls": [
+                    3
+                  ],
+                  "to": "Owner of Tangiers"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5
+                  ],
+                  "to": "Realm in Corsica & Sar"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": "Realm in Algiers"
+                }
+              ],
+              "Realm in Algiers": [
+                {
+                  "rolls": [
+                    1
+                  ],
+                  "to": ">Granada"
+                },
+                {
+                  "rolls": [
+                    2
+                  ],
+                  "to": "Realm in Corsica & Sar"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4,
+                    5
+                  ],
+                  "to": ">Djerid"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": "Owner of Bangazi"
+                }
+              ],
+              "RAID*": [],
+              "Realm in Macaronesia": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Owner of Lisboa"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Owner of Madrid"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Tangiers"
+                }
+              ],
+              "Owner of Tangiers": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Macaronesia"
+                },
+                {
+                  "rolls": [
+                    3
+                  ],
+                  "to": "Owner of Lisboa"
+                },
+                {
+                  "rolls": [
+                    4
+                  ],
+                  "to": "Owner of Madrid"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Mesina"
+                }
+              ],
+              "Realm in Corsica & Sar": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Valencia"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Mesina"
+                }
+              ],
+              ">Djerid": [
+                {
+                  "rolls": null,
+                  "to": ">Timbuktu"
+                }
+              ],
+              "Owner of Bangazi": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Qahirah"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Aegean Arch"
+                }
+              ],
+              "Owner of Lisboa": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Valencia"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Madrid"
+                }
+              ],
+              "Owner of Madrid": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Lisboa"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Valencia"
+                }
+              ],
+              "Owner of Mesina": [
+                {
+                  "rolls": null,
+                  "to": "Realm in C. Italy"
+                }
+              ],
+              "Owner of Valencia": [
+                {
+                  "rolls": null,
+                  "to": "Realm in C. Italy"
+                }
+              ],
+              "Realm in C. Italy": [],
+              ">Timbuktu": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Songhai"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Mali"
+                }
+              ],
+              "Owner of Songhai": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Mali"
+                }
+              ],
+              "Owner of Mali": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Mac & Thrace"
+                }
+              ],
+              "Realm in Mac & Thrace": [],
+              "Owner of Qahirah": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Mac & Thrace"
+                }
+              ],
+              "Realm in Aegean Arch": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Mac & Thrace"
+                }
+              ]
+            }
+          },
+          "diplomatic": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1
+                  ],
+                  "to": "Realm in N. Morocco"
+                },
+                {
+                  "rolls": [
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Algiers"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5
+                  ],
+                  "to": ">Granada"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": ">Genoa"
+                }
+              ],
+              "Realm in N. Morocco": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Navarra"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "NPR adjacent by land to Algiers"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Algiers"
+                }
+              ],
+              "Realm in Algiers": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in N. Morocco"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "NPR adjacent by land to Algiers"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Granada"
+                }
+              ],
+              ">Granada": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Algiers"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Provence"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Mamluks"
+                }
+              ],
+              ">Genoa": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Lombardy"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in C. Italy"
+                }
+              ],
+              ">Navarra": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "NPR adjacent to Leon"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Montpellier"
+                }
+              ],
+              "NPR adjacent by land to Algiers": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "NPR adjacent to Leon"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Owner of Montpellier"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Mamluks"
+                }
+              ],
+              ">Provence": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Owner of Montpellier"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Savoy"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Lombardy"
+                }
+              ],
+              ">Mamluks": [
+                {
+                  "rolls": null,
+                  "to": ">Ottomans"
+                }
+              ],
+              "Realm in Lombardy": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Provence"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Savoy"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in C. Italy"
+                }
+              ],
+              "Realm in C. Italy": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Mamluks"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Napoli"
+                }
+              ],
+              "NPR adjacent to Leon": [
+                {
+                  "rolls": null,
+                  "to": ">France"
+                }
+              ],
+              "Owner of Montpellier": [
+                {
+                  "rolls": null,
+                  "to": ">France"
+                }
+              ],
+              ">Savoy": [
+                {
+                  "rolls": null,
+                  "to": ">France"
+                }
+              ],
+              "Owner of Napoli": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Creta"
+                }
+              ],
+              ">France": [
+                {
+                  "rolls": null,
+                  "to": "NPR adjacent to English Ch"
+                }
+              ],
+              "NPR adjacent to English Ch": [],
+              ">Ottomans": [],
+              "Owner of Creta": [
+                {
+                  "rolls": null,
+                  "to": ">Mamluks"
+                }
+              ]
+            }
+          },
+          "removed": {
+            "I": [
+              "07",
+              "12",
+              "14",
+              "15"
+            ],
+            "II": [
+              "08",
+              "18",
+              "19",
+              "22"
+            ],
+            "III": [
+              "14",
+              "15",
+              "17",
+              "19"
+            ],
+            "IV": [
+              "14",
+              "19",
+              "20",
+              "21"
+            ]
+          },
+          "source": "boards/bot-targeting-dd-germany-italy-horde-barbary.md"
+        },
+        {
+          "id": "norway",
+          "name": "NorwayBot",
+          "setupCards": [
+            "028-1."
+          ],
+          "military": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Sweden"
+                },
+                {
+                  "rolls": [
+                    3
+                  ],
+                  "to": ">Denmark"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5
+                  ],
+                  "to": ">Scotland"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": "Realm in Ireland"
+                }
+              ],
+              ">Sweden": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Estonia & Livonia"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Prussia"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Denmark"
+                }
+              ],
+              ">Denmark": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Sweden"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Prussia"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Pomerania"
+                }
+              ],
+              ">Scotland": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Netherlands"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Northumbria"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Ireland"
+                }
+              ],
+              "Realm in Ireland": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Scotland"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Northumbria"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Canada"
+                }
+              ],
+              "Realm in Estonia & Livonia": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Karelia"
+                }
+              ],
+              "Realm in Prussia": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Estonia & Livonia"
+                }
+              ],
+              "Realm in Pomerania": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Prussia"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in L. Saxony"
+                }
+              ],
+              "Realm in L. Saxony": [
+                {
+                  "rolls": null,
+                  "to": ">Brandenburg/Prussia"
+                }
+              ],
+              "Realm in Karelia": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Novgorod"
+                }
+              ],
+              "Realm in Novgorod": [
+                {
+                  "rolls": null,
+                  "to": ">Muscovy/Russia"
+                }
+              ],
+              ">Muscovy/Russia": [],
+              ">Brandenburg/Prussia": [
+                {
+                  "rolls": null,
+                  "to": ">Austria"
+                }
+              ],
+              ">Austria": [],
+              "Realm in Netherlands": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in L. Saxony"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Seine"
+                }
+              ],
+              "Realm in Northumbria": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">England"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Canada"
+                }
+              ],
+              "Owner of Canada": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">England"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Antilles"
+                }
+              ],
+              ">England": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Netherlands"
+                },
+                {
+                  "rolls": [
+                    4
+                  ],
+                  "to": "Realm in Seine"
+                },
+                {
+                  "rolls": [
+                    5
+                  ],
+                  "to": "Owner of Cape of Good Hope"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": "Owner of Antilles"
+                }
+              ],
+              "Owner of Antilles": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Cape of Good Hope"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Gold Coast"
+                }
+              ],
+              "Realm in Seine": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Galicia"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Portugal"
+                }
+              ],
+              "Owner of Cape of Good Hope": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Goa"
+                }
+              ],
+              "Owner of Gold Coast": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Goa"
+                }
+              ],
+              "Owner of Galicia": [],
+              ">Portugal": [],
+              "Owner of Goa": []
+            }
+          },
+          "diplomatic": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1
+                  ],
+                  "to": ">Scotland"
+                },
+                {
+                  "rolls": [
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Netherlands"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5
+                  ],
+                  "to": ">Denmark"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": ">Sweden"
+                }
+              ],
+              ">Scotland": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">England"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Lower Saxony"
+                }
+              ],
+              "Realm in Netherlands": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Lower Saxony"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Pomerania"
+                }
+              ],
+              ">Denmark": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Pomerania"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Estonia & Liv"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Sweden"
+                }
+              ],
+              ">Sweden": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Estonia & Liv"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Novgorod"
+                }
+              ],
+              ">England": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Brittany & Norm"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Burgundy"
+                }
+              ],
+              "Realm in Lower Saxony": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Brittany & Norm"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Burgundy"
+                }
+              ],
+              "Realm in Pomerania": [
+                {
+                  "rolls": null,
+                  "to": ">Teutonic Order"
+                }
+              ],
+              "Realm in Estonia & Liv": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Lithuania"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Novgorod"
+                }
+              ],
+              ">Novgorod": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Estonia & Liv"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Muscovy"
+                }
+              ],
+              "Realm in Brittany & Norm": [
+                {
+                  "rolls": null,
+                  "to": ">France"
+                }
+              ],
+              ">Burgundy": [
+                {
+                  "rolls": null,
+                  "to": ">France"
+                }
+              ],
+              ">France": [],
+              ">Teutonic Order": [
+                {
+                  "rolls": null,
+                  "to": ">Poland/P-L Commonwealth"
+                }
+              ],
+              ">Poland/P-L Commonwealth": [
+                {
+                  "rolls": null,
+                  "to": ">Austria"
+                }
+              ],
+              ">Austria": [],
+              ">Lithuania": [
+                {
+                  "rolls": null,
+                  "to": ">Teutonic Order"
+                }
+              ],
+              ">Muscovy": [
+                {
+                  "rolls": null,
+                  "to": ">Lithuania"
+                }
+              ]
+            }
+          },
+          "removed": {
+            "I": [
+              "03",
+              "04",
+              "12",
+              "16"
+            ],
+            "II": [
+              "04",
+              "08",
+              "18",
+              "22"
+            ],
+            "III": [
+              "14",
+              "16",
+              "17",
+              "23"
+            ],
+            "IV": [
+              "14",
+              "18",
+              "19",
+              "21"
+            ]
+          },
+          "source": "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md"
+        },
+        {
+          "id": "scotland",
+          "name": "ScotlandBot",
+          "setupCards": [
+            "033-1",
+            "033-2."
+          ],
+          "military": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Ireland"
+                },
+                {
+                  "rolls": [
+                    4
+                  ],
+                  "to": ">Brittany"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Bergenhus"
+                }
+              ],
+              "Realm in Ireland": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Virginia"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Northumbria"
+                }
+              ],
+              ">Brittany": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "to": "Owner of New England"
+                },
+                {
+                  "rolls": [
+                    5
+                  ],
+                  "to": ">England"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": "Realm in Netherlands"
+                }
+              ],
+              "Owner of Bergenhus": [
+                {
+                  "rolls": [
+                    1
+                  ],
+                  "to": "Realm in Northumbria"
+                },
+                {
+                  "rolls": [
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Jutland"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Akershus"
+                }
+              ],
+              "Owner of Virginia": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Antilles"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of New England"
+                }
+              ],
+              "Realm in Northumbria": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Flanders & Wall"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Netherlands"
+                }
+              ],
+              "Owner of New England": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Canada"
+                }
+              ],
+              ">England": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of New England"
+                },
+                {
+                  "rolls": [
+                    4
+                  ],
+                  "to": ">France"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Flanders & Wall"
+                }
+              ],
+              "Realm in Netherlands": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Flanders & Wall"
+                }
+              ],
+              "Realm in Jutland": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Götaland & Skåne"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of København"
+                }
+              ],
+              "Owner of Akershus": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Götaland & Skåne"
+                }
+              ],
+              "Owner of Antilles": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Gold Coast"
+                }
+              ],
+              "Realm in Flanders & Wall": [],
+              ">France": [],
+              "Realm in Götaland & Skåne": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Stockholm"
+                }
+              ],
+              "Owner of København": [],
+              "Owner of Gold Coast": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Cape of Good Hope"
+                }
+              ],
+              "Owner of Cape of Good Hope": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Deccan"
+                }
+              ],
+              "Owner of Deccan": [],
+              "Owner of Canada": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Cape of Good Hope"
+                }
+              ],
+              "Owner of Stockholm": [
+                {
+                  "rolls": null,
+                  "to": "Owner of København"
+                }
+              ]
+            }
+          },
+          "diplomatic": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Pomerania"
+                },
+                {
+                  "rolls": [
+                    3
+                  ],
+                  "to": ">Brittany"
+                },
+                {
+                  "rolls": [
+                    4
+                  ],
+                  "to": "NPR in Ireland"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Denmark"
+                }
+              ],
+              "Realm in Pomerania": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Austria"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Brittany"
+                }
+              ],
+              ">Brittany": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Pomerania"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Castile/Spain"
+                }
+              ],
+              "NPR in Ireland": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Norway"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Denmark"
+                }
+              ],
+              ">Denmark": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Norway"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Lower Saxony"
+                }
+              ],
+              ">Austria": [
+                {
+                  "rolls": null,
+                  "to": ">Castile/Spain"
+                }
+              ],
+              ">Castile/Spain": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Aragon"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Portugal"
+                }
+              ],
+              "Realm in Aragon": [
+                {
+                  "rolls": null,
+                  "to": ">Portugal"
+                }
+              ],
+              ">Portugal": [],
+              ">Norway": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Sweden"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Netherlands"
+                }
+              ],
+              "Realm in Lower Saxony": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Netherlands"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Saxony"
+                }
+              ],
+              ">Sweden": [],
+              "Realm in Netherlands": [],
+              "Realm in Saxony": []
+            }
+          },
+          "removed": {
+            "I": [
+              "02",
+              "07",
+              "12",
+              "20"
+            ],
+            "II": [
+              "02",
+              "07",
+              "18",
+              "22"
+            ],
+            "III": [
+              "14",
+              "15",
+              "17",
+              "20"
+            ],
+            "IV": [
+              "14",
+              "16",
+              "19",
+              "21"
+            ]
+          },
+          "source": "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md"
+        },
+        {
+          "id": "persia",
+          "name": "PersiaBot",
+          "setupCards": [
+            "030-1",
+            "030-2."
+          ],
+          "military": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Kurdistan"
+                },
+                {
+                  "rolls": [
+                    3
+                  ],
+                  "to": "Realm in Caucasus"
+                },
+                {
+                  "rolls": [
+                    4
+                  ],
+                  "to": ">Georgia"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Isfahan"
+                }
+              ],
+              "Realm in Kurdistan": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Karaman"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Rum"
+                }
+              ],
+              "Realm in Caucasus": [
+                {
+                  "rolls": [
+                    1
+                  ],
+                  "to": "Realm in Rum"
+                },
+                {
+                  "rolls": [
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Circassia"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Astrakhan"
+                }
+              ],
+              ">Georgia": [
+                {
+                  "rolls": [
+                    1
+                  ],
+                  "to": "Realm in Caucasus"
+                },
+                {
+                  "rolls": [
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Circassia"
+                },
+                {
+                  "rolls": [
+                    4
+                  ],
+                  "to": "Owner of Astrakhan"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Isfahan"
+                }
+              ],
+              "Owner of Isfahan": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Owner of Herat"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Owner of Fars"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Basra"
+                }
+              ],
+              "Realm in Karaman": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Syria"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Macedonia & Thrace"
+                }
+              ],
+              "Realm in Rum": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Macedonia & Thrace"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Crimea"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Georgia"
+                }
+              ],
+              "Realm in Circassia": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Crimea"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Astrakhan"
+                }
+              ],
+              "Owner of Astrakhan": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Crimea"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Nogai"
+                }
+              ],
+              "Owner of Herat": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Owner of Samarkand"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Owner of Balkh"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Baluchistan"
+                }
+              ],
+              "Owner of Fars": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Baluchistan"
+                }
+              ],
+              "Owner of Basra": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Baluchistan"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Hormuz"
+                }
+              ],
+              "Realm in Syria": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Qahirah"
+                }
+              ],
+              "Realm in Macedonia & Thrace": [],
+              "Realm in Crimea": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Macedonia & Thrace"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in W. Ukraine"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Muscovy"
+                }
+              ],
+              "Owner of Nogai": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Samarkand"
+                }
+              ],
+              "Owner of Samarkand": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Kazakhstan"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Balkh"
+                }
+              ],
+              "Owner of Balkh": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Delhi"
+                }
+              ],
+              "Owner of Baluchistan": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Owner of Balkh"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Gujarat"
+                }
+              ],
+              "Owner of Hormuz": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Gujarat"
+                }
+              ],
+              "Owner of Qahirah": [],
+              "Realm in W. Ukraine": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Macedonia & Thrace"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Owner of Muscovy"
+                }
+              ],
+              "Owner of Muscovy": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Chagatai"
+                }
+              ],
+              "Owner of Kazakhstan": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Chagatai"
+                }
+              ],
+              "Owner of Gujarat": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Delhi"
+                }
+              ],
+              "Owner of Chagatai": [],
+              "Owner of Delhi": [
+                {
+                  "rolls": null,
+                  "to": "Owner of Bengal"
+                }
+              ],
+              "Owner of Bengal": []
+            }
+          },
+          "diplomatic": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Aq Qoyunlu"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Crimea"
+                },
+                {
+                  "rolls": [
+                    5
+                  ],
+                  "to": "Realm in Moldavia"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": ">Great Horde"
+                }
+              ],
+              ">Aq Qoyunlu": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Karaman"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Circassia"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Crimea"
+                }
+              ],
+              ">Crimea": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Aq Qoyunlu"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4,
+                    5
+                  ],
+                  "to": "Realm in Circassia"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": "Realm in E. Ukraine"
+                }
+              ],
+              "Realm in Moldavia": [
+                {
+                  "rolls": null,
+                  "to": "Realm in E. Ukraine"
+                }
+              ],
+              ">Great Horde": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Novgorod"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Kazan"
+                }
+              ],
+              "Realm in Karaman": [
+                {
+                  "rolls": null,
+                  "to": ">Mamluks"
+                }
+              ],
+              "Realm in Circassia": [
+                {
+                  "rolls": null,
+                  "to": ">Venice"
+                }
+              ],
+              "Realm in E. Ukraine": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Hungary"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Prussia"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Novgorod"
+                }
+              ],
+              ">Novgorod": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in E. Ukraine"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Moscow & Ryazan"
+                }
+              ],
+              ">Kazan": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Moscow & Ryazan"
+                }
+              ],
+              ">Mamluks": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Ottomans"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Venice"
+                }
+              ],
+              ">Venice": [],
+              ">Ottomans": [],
+              ">Hungary": [
+                {
+                  "rolls": null,
+                  "to": ">Ottomans"
+                }
+              ],
+              "Realm in Prussia": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Moscow & Ryazan"
+                }
+              ],
+              "Realm in Moscow & Ryazan": []
+            }
+          },
+          "removed": {
+            "I": [
+              "09",
+              "10",
+              "11",
+              "12"
+            ],
+            "II": [
+              "10",
+              "11",
+              "12",
+              "14"
+            ],
+            "III": [
+              "11",
+              "12",
+              "14",
+              "17"
+            ],
+            "IV": [
+              "11",
+              "12",
+              "14",
+              "18"
+            ]
+          },
+          "source": "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md"
+        },
+        {
+          "id": "teutonic",
+          "name": "TeutonicBot",
+          "setupCards": [
+            "034-1."
+          ],
+          "military": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Riga"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5
+                  ],
+                  "to": ">Livonian Order"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": "*CLEANSE HERESY"
+                }
+              ],
+              ">Riga": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Owner of Poznań"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Götaland & Skåne"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Livonian Order"
+                }
+              ],
+              ">Livonian Order": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Riga"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Finland"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Karelia"
+                }
+              ],
+              "*CLEANSE HERESY": [],
+              "Owner of Poznań": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Mazovia & Mal"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Lithuania"
+                }
+              ],
+              "Realm in Götaland & Skåne": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Sweden"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Lithuania"
+                }
+              ],
+              "Realm in Finland": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Sweden"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Novgorod"
+                }
+              ],
+              "Realm in Karelia": [
+                {
+                  "rolls": null,
+                  "to": ">Novgorod"
+                }
+              ],
+              "Realm in Mazovia & Mal": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Hungary"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Brandenburg/Prussia"
+                }
+              ],
+              ">Lithuania": [
+                {
+                  "rolls": null,
+                  "to": ">Novgorod"
+                }
+              ],
+              ">Sweden": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Pomerania"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Denmark"
+                }
+              ],
+              ">Novgorod": [
+                {
+                  "rolls": null,
+                  "to": "Realm in Moscow & Ryazan"
+                }
+              ],
+              "Realm in Moscow & Ryazan": [],
+              ">Hungary": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Austria"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Bohemia"
+                }
+              ],
+              ">Brandenburg/Prussia": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Austria"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Bohemia"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": "Realm in Pomerania"
+                }
+              ],
+              "Realm in Pomerania": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Brandenburg/Prussia"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Norway"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Denmark"
+                }
+              ],
+              ">Denmark": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": "Realm in Pomerania"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Norway"
+                }
+              ],
+              ">Austria": [],
+              ">Bohemia": [
+                {
+                  "rolls": null,
+                  "to": ">Austria"
+                }
+              ],
+              ">Norway": []
+            }
+          },
+          "diplomatic": {
+            "start": "START",
+            "nodes": {
+              "START": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Brandenburg"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4,
+                    5
+                  ],
+                  "to": ">Livonian Order"
+                },
+                {
+                  "rolls": [
+                    6
+                  ],
+                  "to": ">Riga"
+                }
+              ],
+              ">Brandenburg": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "to": "Realm in Pomerania"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Hungary"
+                }
+              ],
+              ">Livonian Order": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Hungary"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Denmark"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Sweden"
+                }
+              ],
+              ">Riga": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Denmark"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Sweden"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Novgorod"
+                }
+              ],
+              "Realm in Pomerania": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Saxony"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Bohemia"
+                }
+              ],
+              ">Hungary": [
+                {
+                  "rolls": null,
+                  "to": ">Bohemia"
+                }
+              ],
+              ">Denmark": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Bohemia"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Austria"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Poland"
+                }
+              ],
+              ">Sweden": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Poland"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Lithuania"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Novgorod"
+                }
+              ],
+              ">Novgorod": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Sweden"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Lithuania"
+                }
+              ],
+              ">Saxony": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": "Realm in Lower Saxony"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Bavaria"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Austria"
+                }
+              ],
+              ">Bohemia": [
+                {
+                  "rolls": [
+                    1,
+                    2
+                  ],
+                  "to": ">Bavaria"
+                },
+                {
+                  "rolls": [
+                    3,
+                    4
+                  ],
+                  "to": ">Austria"
+                },
+                {
+                  "rolls": [
+                    5,
+                    6
+                  ],
+                  "to": ">Poland"
+                }
+              ],
+              ">Austria": [],
+              ">Poland": [
+                {
+                  "rolls": null,
+                  "to": ">Austria"
+                }
+              ],
+              ">Lithuania": [
+                {
+                  "rolls": [
+                    1,
+                    2,
+                    3
+                  ],
+                  "to": ">Poland"
+                },
+                {
+                  "rolls": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "to": ">Norway"
+                }
+              ],
+              "Realm in Lower Saxony": [],
+              ">Bavaria": [
+                {
+                  "rolls": null,
+                  "to": ">Austria"
+                }
+              ],
+              ">Norway": []
+            }
+          },
+          "removed": {
+            "I": [
+              "05",
+              "10",
+              "11",
+              "12"
+            ],
+            "II": [
+              "06",
+              "11",
+              "12",
+              "14"
+            ],
+            "III": [
+              "10",
+              "11",
+              "12",
+              "20"
+            ],
+            "IV": [
+              "11",
+              "12",
+              "18",
+              "21"
+            ]
+          },
+          "source": "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md"
         },
         {
           "id": "denmark",

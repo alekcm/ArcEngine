@@ -157,7 +157,7 @@ Alternatively, you can add ›Netherlands (light blue, 2nd in Turn order, Cardin
 
 ## New Bot Realms (стр. 1087–1129)
 
-The eight new Bot Realms below are given with their printed setup cards, Bot Deck removals, Manpower recommendations and RAID rules. Each Bot's Military and Diplomatic Targeting Chart is a flowchart diagram in the booklet (pp. 24–27) and is not transcribed to text here; consult the printed chart for targeting. *(Пробел неустраним — нет PDF; см. реестр индекса, аномалия 3.)*
+The eight new Bot Realms below are given with their printed setup cards, Bot Deck removals, Manpower recommendations and RAID rules. Each Bot's Military and Diplomatic Targeting Chart is a flowchart diagram in the booklet (pp. 24–27); the charts are transcribed from the PDF (`EU_Scenarios_DD-2025-09-22.pdf`, PDF pp. 13–14) in `boards/bot-targeting-dd-germany-italy-horde-barbary.md` and `boards/bot-targeting-dd-norway-scotland-persia-teutonic.md`. *(Пробел закрыт — см. реестр индекса, аномалия 3.)*
 
 | Bot | Realm(s) | Setup Card(s) | Manpower | Bot Deck removals (Age I / II / III / IV\*) |
 |---|---|---|---|---|
