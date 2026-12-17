@@ -608,6 +608,15 @@ OPS['pod.sitDecide'] = (state, step) => {
 // ---------------------------------------------------------------------------------------------
 // Computer action
 // ---------------------------------------------------------------------------------------------
+function consumeBreachAllowance(step, field) {
+    if (!step || typeof step !== 'object') return;
+    if (step.op === 'feat.breach.next' && Number.isInteger(step[field])) {
+        step[field] = Math.max(0, step[field] - 1);
+        return;
+    }
+    consumeBreachAllowance(step.then, field);
+}
+
 OPS['computer.start'] = (state, step) => {
     const p = player(state, step.player);
     const card = state.computerCard;
@@ -615,7 +624,8 @@ OPS['computer.start'] = (state, step) => {
     if (!card) { next(state, back); return; }
     log(state, pname(p) + ' использует компьютер: «' + COMPUTER_CARDS[card].name + '».', 'action');
     if (card === 'lockdown') {
-        if (state.noLockdownMalf) state.noLockdownMalf--; else placeMalfunction(state, p.room, 'блокировка');
+        if (state.noLockdownMalf) { state.noLockdownMalf--; consumeBreachAllowance(back, 'lockdownLeft'); }
+        else placeMalfunction(state, p.room, 'блокировка');
         state.computerDeck.push(...state.computerDiscard.splice(0), card); shuffle(state, state.computerDeck); state.computerCard = null;
         revealComputerCard(state, true);   // 16.2: Lockdown revealed right after reshuffling goes to the bottom
         log(state, 'Колода компьютера перемешана. Новая карта: «' + COMPUTER_CARDS[state.computerCard].name + '».', 'info');
@@ -691,7 +701,7 @@ OPS['computer.option'] = (state, step) => {
         }
         case 'know':
             if (state.noComputerCost > 0) {   // Feat Breach: ignore additional Action card costs
-                state.noComputerCost--;
+                state.noComputerCost--; consumeBreachAllowance(done, 'costLeft');
                 gainKnowledge(state, p, 1);
                 next(state, done); return;
             }
@@ -721,7 +731,7 @@ OPS['computer.option'] = (state, step) => {
             return;
         case 'item':
             if (state.noComputerCost > 0) {
-                state.noComputerCost--;
+                state.noComputerCost--; consumeBreachAllowance(done, 'costLeft');
                 ask(state, { kind: 'choice', player: p.id, title: 'Из какой колоды взять предмет?', options: ['green', 'red', 'yellow'].map(d => ({ id: d, label: ({ green: 'Зелёная', red: 'Красная', yellow: 'Жёлтая' })[d] + ' (' + state.itemDecks[d].length + ')', disabled: !state.itemDecks[d].length && !(state.itemDiscard[d] || []).length })) },
                     { op: 'computer.itemDeck', player: p.id, then: done });
                 return;
@@ -794,7 +804,8 @@ OPS['computer.done'] = (state, step) => {
     // 16.2: a Lockdown revealed AFTER a Computer Action is resolved right away: a malfunction in
     // the acting room, the Computer deck is shuffled and a new card is revealed.
     if (state.computerCard === 'lockdown') {
-        if (state.noLockdownMalf) state.noLockdownMalf--; else placeMalfunction(state, p.room, 'блокировка');
+        if (state.noLockdownMalf) { state.noLockdownMalf--; consumeBreachAllowance(step.then, 'lockdownLeft'); }
+        else placeMalfunction(state, p.room, 'блокировка');
         state.computerDeck.push(...state.computerDiscard.splice(0), state.computerCard);
         state.computerCard = null;
         shuffle(state, state.computerDeck);

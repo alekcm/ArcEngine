@@ -5,6 +5,7 @@ import { ITEMS, dropLocked } from '../data/cards.mjs';
 import { OPS, ask, next, log, player, pname, room, tileOf, playersInRoom, turnOrder, intrudersIn, isContam,
     discardCard, drawCards, removeCardFromGame, cardDef, fx, loseHealth, gainWound, healthSections, killPlayer, placeFire, placeMalfunction, handSlots, dropHeavy } from './core.mjs';
 import { alterMadness } from './voidseeders.mjs';
+import { availableAmmo, spendAmmo } from './combat.mjs';
 
 const supported = new Set(['apathy', 'rage', 'hallucinations', 'bloodlust', 'pyromania', 'defeatism', 'selfHarm', 'heartAttack', 'destruction', 'hopelessness', 'madness', 'bandages', 'sabotage', 'blindFlee']);
 export function panicSupported(card) { return !!card && supported.has(card.effect); }
@@ -17,7 +18,7 @@ function canApply(state, p, card) {
     switch (card.effect) {
         case 'rage': return !rs.malfunction && t !== 'nest' && t !== 'contaminated';
         case 'pyromania': return !rs.fire;
-        case 'hallucinations': return p.items.some(i => ITEMS[i.item]?.weapon && (i.ammo || 0) > 0);
+        case 'hallucinations': return p.items.some(i => ITEMS[i.item]?.weapon && availableAmmo(p, i) > 0);
         case 'destruction': return discardableHeavy(state, p).length > 0;
         case 'hopelessness': return !!(p.deck.length || p.discard.length);
         case 'madness': return !intrudersIn(state, p.room).length && state.ship.rooms[p.room].exits.some(e => intrudersIn(state, e.to).length);
@@ -103,10 +104,10 @@ OPS['void.panicApply'] = (state, step) => {
             for (const o of playersInRoom(state, p.room)) alterMadness(state, o, 1);
             break;
         case 'hallucinations': {
-            const items = p.items.filter(i => ITEMS[i.item]?.weapon && (i.ammo || 0) > 0);
+            const items = p.items.filter(i => ITEMS[i.item]?.weapon && availableAmmo(p, i) > 0);
             if (!items.length) { next(state, then); return; }
             ask(state, { kind: 'choice', secret: true, player: p.id, title: 'Галлюцинации: выберите оружие, чтобы сбросить боеприпасы',
-                options: items.map(it => ({ id: it.uid, label: ITEMS[it.item].name + ' · патронов: ' + it.ammo })) },
+                options: items.map(it => ({ id: it.uid, label: ITEMS[it.item].name + ' · патронов: ' + availableAmmo(p, it) })) },
                 { op: 'void.panicAmmo', player: p.id, then });
             return;
         }
@@ -136,7 +137,7 @@ OPS['void.apathyChoice'] = (state, step) => {
 };
 OPS['void.panicAmmo'] = (state, step) => {
     const p = player(state, step.player), item = p.items.find(i => i.uid === step.answer);
-    if (item && ITEMS[item.item]?.weapon) { item.ammo = 0; log(state, pname(p) + ': боеприпасы «' + ITEMS[item.item].name + '» сброшены.', 'event'); }
+    if (item && ITEMS[item.item]?.weapon) { spendAmmo(p, item, availableAmmo(p, item)); log(state, pname(p) + ': боеприпасы «' + ITEMS[item.item].name + '» сброшены.', 'event'); }
     next(state, finish(step));
 };
 OPS['void.panicDrop'] = (state, step) => {

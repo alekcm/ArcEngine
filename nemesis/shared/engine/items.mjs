@@ -69,17 +69,6 @@ OPS['item.keepMore'] = (state, step) => {
     step.cards.forEach(c => state.itemDecks[ITEMS[c].deck].push(c));
     next(state, step.then);
 };
-/** Utility Vest: the 'item' action may use a second item for free. */
-OPS['vest.second'] = (state, step) => {
-    const p = player(state, step.player);
-    const back = { op: 'turn.choose' };
-    if (step.answer === 'none') { next(state, back); return; }
-    if (step.answer) { next(state, { op: 'item.use', player: p.id, uid: step.answer, then: back }); return; }
-    if (p.status !== 'active') { next(state, back); return; }
-    const opts = p.items.filter(i => ITEMS[i.item].use && !i.broken && i.uid !== step.used).map(i => ({ id: i.uid, item: i.item, label: ITEMS[i.item].name, desc: ITEMS[i.item].text }));
-    if (!opts.length) { next(state, back); return; }
-    ask(state, { kind: 'choice', player: p.id, title: 'Разгрузочный жилет: использовать второй предмет бесплатно?', options: [{ id: 'none', label: 'Нет' }, ...opts] }, step);
-};
 OPS['item.freeUse'] = (state, step) => {
     const p = player(state, step.player);
     if (step.answer === 'yes') {
@@ -140,6 +129,16 @@ OPS['item.use'] = (state, step) => {
     const choose = (title, options, op, extra) => ask(state, { kind: 'choice', player: p.id, title, options, cancel: false }, { op, player: p.id, uid: inst.uid, then: back, ...extra });
     // Synthetic (printed): "You can only restore or discard Serious Wounds using your Self-Repair
     // card. You cannot use 🩹 Items on yourself." — a healing card does nothing for the Android.
+    const needleAmmoSource = ['reagent', 'stimulants'].includes(inst.item);
+    const needleGun = needleAmmoSource
+        ? p.items.find(i => i.item === 'needleGun' && i.ammo < ITEMS.needleGun.weapon.max && canLoadWith('needleGun', inst.item))
+        : null;
+    if (needleGun && !step.itemMode) {
+        ask(state, { kind: 'choice', player: p.id, title: 'Использовать «' + def.name + '» как обычно или зарядить Игольник?',
+            options: [{ id: 'effect', label: 'Обычный эффект «' + def.name + '»' }, { id: 'load', label: 'Зарядить Игольник (+1 патрон)' }] },
+            { op: 'item.needleLoadChoice', player: p.id, uid: inst.uid, needleUid: needleGun.uid, then: back });
+        return;
+    }
     if (p.charId === 'android' && ['medkit', 'woundOrHeal2', 'autodoc'].includes(def.use)) {
         log(state, pname(p) + ': «Синтетик» — карты лечения на себе не работают, нужна «Самопочинка».', 'minor');
         next(state, back); return;
@@ -183,7 +182,7 @@ OPS['item.use'] = (state, step) => {
             consume();
             if (inst.item === 'stapler') removeSlime(state, p);
             healChoice(state, p, 2, back); return;
-        case 'removeContam1': consume(); removeOneContam(state, p); removeSlime(state, p); next(state, back); return;
+        case 'removeContam1': consume(); removeOneContam(state, p); next(state, back); return;
         case 'adrenaline': consume(); drawCards(state, p, 2); p.adrenalineTurn = true; log(state, pname(p) + ': любое число действий в этом ходу!', 'good'); next(state, back); return;
         case 'supportCrate': consume(); keepOneOf(state, p, drawSupport(state, 3), 'support', back); return;
         case 'toggleSelfDestruct': consume(); if (state.selfDestruct > 0) stopSelfDestruct(state); else startSelfDestruct(state); next(state, back); return;
@@ -201,9 +200,11 @@ OPS['item.use'] = (state, step) => {
         case 'flashbangMove': consume(); next(state, { op: 'move.start', player: p.id, noAttacks: true, then: back }); return;
         case 'energyCharge': {
             consume();
-            const opts = [{ id: 'door', label: 'Открыть/закрыть дверь' }];
+            const opts = [];
+            if (Object.values(state.ship.corridors).some(c => c.door !== 'destroyed')) opts.push({ id: 'door', label: 'Открыть/закрыть дверь' });
             for (const w of p.items.filter(i => ITEMS[i.item].weapon && i.ammo < ITEMS[i.item].weapon.max && !ITEMS[i.item].weapon.grenadeOnly && canLoadWith(i.item, 'energyCharge'))) opts.push({ id: 'w:' + w.uid, label: 'Зарядить (+3): ' + ITEMS[w.item].name });
             for (const w of [...p.items, p.armor].filter(i => i && ITEMS[i.item].ammoMax && i.ammo < ITEMS[i.item].ammoMax)) opts.push({ id: 'w:' + w.uid, label: 'Зарядить (+3): ' + ITEMS[w.item].name });
+            if (!opts.length) { log(state, 'Нет двери или оружия для энергозаряда.', 'minor'); next(state, back); return; }
             choose('Энергозаряд', opts, 'item.energy');
             return;
         }
@@ -255,13 +256,13 @@ OPS['item.use'] = (state, step) => {
             const opts = [];
             if (room(state, p.room).malfunction) opts.push({ id: 'malf', label: 'Устранить поломку в комнате' });
             if (state.ship.rooms[p.room].kind === 'engine') opts.push({ id: 'engine', label: 'Починить/сломать двигатель' });
-            if (def.use === 'ductTape') {
+            if (def.use === 'ductTape' && heavyCount(p) >= 2) {
                 opts.push({ id: 'tape', label: 'Склеить 2 тяжёлых предмета (+1 к вместимости рук)' });
             }
             // Printed on Tools: "you may activate your Quest Item ignoring its activation requirement".
             if (def.use === 'tools') {
                 const quest = (p.quests || []).find(q => !q.open);
-                opts.push({ id: 'quest', label: 'Активировать квестовый предмет' + (quest ? ': «' + ITEMS[quest.item].name + '»' : '') + ' (игнорируя требование)' });
+                if (quest) opts.push({ id: 'quest', label: 'Активировать квестовый предмет: «' + ITEMS[quest.item].name + '» (игнорируя требование)' });
             }
             if (!opts.length) { log(state, 'Нечего чинить здесь.', 'minor'); next(state, back); return; }
             choose(def.name, opts, 'item.repair');
@@ -280,7 +281,7 @@ OPS['item.use'] = (state, step) => {
             consume();
             const opts = [];
             if (room(state, p.room).fire) opts.push({ id: 'fire', label: 'Потушить огонь' });
-            for (const i of intrudersIn(state, p.room)) opts.push({ id: 'i:' + i.uid, label: 'Отогнать: ' + intruderLabel(state, i) });
+            for (const i of intrudersIn(state, p.room).filter(i => isAdultEquivalent(state, i))) opts.push({ id: 'i:' + i.uid, label: 'Отогнать: ' + intruderLabel(state, i) });
             if (!opts.length) { next(state, back); return; }
             choose('Огнетушитель', opts, 'item.extinguisher');
             return;
@@ -294,8 +295,11 @@ OPS['item.use'] = (state, step) => {
         }
         case 'glowstick': {
             consume();
-            const opts = [{ id: 'move', label: 'Перейти в неразведанную комнату без шума' }];
+            const canMove = state.ship.rooms[p.room].exits.some(e => state.ship.corridors[e.corridor].door !== 'closed' && !room(state, e.to).explored);
+            const opts = [];
+            if (canMove) opts.push({ id: 'move', label: 'Перейти в неразведанную комнату без шума' });
             if (hasAttackTarget(state, p.room)) opts.push({ id: 'melee', label: 'Ближний бой без заражения и ответа' });
+            if (!opts.length) { log(state, 'Для химического фонаря нет допустимого эффекта.', 'minor'); next(state, back); return; }
             choose('Химический фонарь', opts, 'item.glowstick');
             return;
         }
@@ -393,6 +397,20 @@ OPS['item.repelAdult'] = (state, step) => {
     if (it && repelIntruder(state, it)) next(state, { op: 'noise.roll', player: p.id, room: it.room }, step.then); else next(state, step.then);
 };
 OPS['item.repelOnly'] = (state, step) => { const it = state.intruders[step.answer]; if (it) repelIntruder(state, it); next(state, step.then); };
+OPS['item.needleLoadChoice'] = (state, step) => {
+    const p = player(state, step.player), item = p.items.find(i => i.uid === step.uid), gun = p.items.find(i => i.uid === step.needleUid);
+    const source = item?.item;
+    if (step.answer === 'load' && item && gun && source && canLoadWith('needleGun', source)
+        && gun.ammo < ITEMS.needleGun.weapon.max && ITEMS[item.item].oneUse) {
+        gun.ammo++;
+        p.items = p.items.filter(i => i !== item);
+        (state.itemDiscard[ITEMS[item.item].deck] = state.itemDiscard[ITEMS[item.item].deck] || []).push(item.item);
+        log(state, '«' + ITEMS.needleGun.name + '» заряжен картой «' + ITEMS[item.item].name + '»: ' + gun.ammo + '/' + ITEMS.needleGun.weapon.max + '.', 'good');
+        next(state, step.then);
+        return;
+    }
+    next(state, { op: 'item.use', player: p.id, uid: step.uid, itemMode: 'normal', then: step.then });
+};
 OPS['item.simpleChoice'] = (state, step) => {
     const p = player(state, step.player);
     if (step.answer === 'draw') drawCards(state, p, 2); else restoreHealth(state, p, 2);

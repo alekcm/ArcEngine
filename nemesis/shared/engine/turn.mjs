@@ -3,13 +3,14 @@ import { isAdultEquivalent, hasAttackTarget, taserTargets, robotEnergy, spendRob
 
 import { OPS, ask, next, later, log, player, pname, removeCardFromGame, intrudersIn, inCombat, turnOrder, cardDef, isContam, payableCards,
     discardCard, payCost, tileOf, room, roomName, handLimit, heavyCount, loseHealth, gainContamination, drawCards, restoreHealth,
-    HEAVY_NAMES, itemDef, healthState, activePlayers, fx, playersInRoom, corridorsOf, computerHere, HIBERNATION_TIME } from './core.mjs';
+    HEAVY_NAMES, itemDef, healthState, activePlayers, fx, playersInRoom, corridorsOf, computerHere, HIBERNATION_TIME,
+    maxAllowedHealth, origWounds } from './core.mjs';
 import { isReduxCarnomorphs } from '../dlc.mjs';
 import { repairOptions } from './actions.mjs';
-import { ITEMS, dropLocked, CHARACTERS, OBJECTIVES, WOUNDS, FEATS, objectiveTextOf, hasOpenQuest } from '../data/cards.mjs';
+import { ITEMS, dropLocked, CHARACTERS, OBJECTIVES, WOUNDS, FEATS, objectiveTextOf, hasOpenQuest, canLoadWith } from '../data/cards.mjs';
 import { ROOM_TILES } from '../ship.mjs';
 import { tileName } from '../ship.mjs';
-import { canFire } from './combat.mjs';
+import { canFire, availableAmmo } from './combat.mjs';
 import { mutationActionAvailability } from './carnomorph-mutations.mjs';
 import { isOriginal, originalDrawPhase } from './original.mjs';
 import { intruderPlayerPhaseStart, isIntruderPlayer } from './intruder-player.mjs';
@@ -151,7 +152,7 @@ export function buildMenu(state, p) {
         if (req) return { id: c, enabled: false, reason: req };
         // Containment is spent to lift the restriction and cannot also pay this card's cost.
         const available = payable - (d.noCombat && combat && containment && containment !== c ? 1 : 0);
-        const enough = available >= (d.cost || 1) + extraCost(d);
+        const enough = available >= (d.cost || 1) + extraCost(state, p, d);
         return { id: c, enabled: enough, reason: enough ? '' : 'Не хватает карт' };
     });
     const items = [...p.items, ...(p.armor ? [p.armor] : [])].filter(i => ITEMS[i.item].use).map(i => {
@@ -165,8 +166,15 @@ export function buildMenu(state, p) {
     return { actions, cards, items };
 }
 
-function extraCost(d) {
-    return ({ coveringFire: 1, forcingFire: 1, scavenging: 1, techCorridors: 1, duckAndCover: 1, neurotoxicGas: 1, feelOfDark: 1, facilityTour: 1, fdEvasive: 1, fdHunker: 1, fdQuickHands: 1, fdReposition: 1 })[d.effect] || 0;
+function extraCost(state, p, d) {
+    const printed = ({ coveringFire: 1, forcingFire: 1, scavenging: 1, techCorridors: 1, duckAndCover: 1, neurotoxicGas: 1, feelOfDark: 1, facilityTour: 1, fdEvasive: 1, fdHunker: 1, fdQuickHands: 1, fdReposition: 1 })[d.effect] || 0;
+    // These Field Data effects always move the Character. Serious Wounds add their printed
+    // surcharge to any Action that moves: Knee on the first Move this round, Leg when leaving
+    // a room containing Intruders. Basic Move actions calculate the same surcharge separately.
+    if (d.effect === 'fdEvasive' || d.effect === 'fdReposition')
+        return printed + (p.wounds.includes('knee') && !p.movedThisRound ? 1 : 0)
+            + (p.wounds.includes('leg') && inCombat(state, p) ? 1 : 0);
+    return printed;
 }
 
 function cardRequirement(state, p, d) {
@@ -191,22 +199,30 @@ function cardRequirement(state, p, d) {
         }
         case 'weakSpot': return hasAttackTarget(state, p.room) ? '' : 'Нет цели для атаки';
         case 'scoutAdrenaline': return inCombat(state, p) ? '' : 'Только в комнате с чужим';
-        case 'coveringFire': return p.items.some(i => ITEMS[i.item].weapon && i.ammo >= 2 && !i.broken) ? '' : 'Нужно 2 патрона';
-        case 'forcingFire': return p.items.some(i => ITEMS[i.item].weapon && i.ammo >= 1 && !i.broken) ? (intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i)) ? '' : 'Нет взрослого чужого') : 'Нужен патрон';
+        case 'coveringFire': return p.items.some(i => ITEMS[i.item].weapon && availableAmmo(p, i) >= 2 && !i.broken) ? '' : 'Нужно 2 патрона';
+        case 'forcingFire': return p.items.some(i => ITEMS[i.item].weapon && availableAmmo(p, i) >= 1 && !i.broken) ? (intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i)) ? '' : 'Нет взрослого чужого') : 'Нужен патрон';
         case 'myLittleFriend': return p.items.some(i => i.item === 'soldierGun' && !i.broken) ? '' : 'Нет винтовки солдата';
         case 'distraction': return p.items.length ? '' : 'Нет предмета для сброса';
         case 'techCorridors': return state.ship.rooms[p.room].tech ? '' : 'Нет входа в тех. коридоры';
         case 'fdPrecision': return hasAttackTarget(state, p.room) && p.items.some(i => canFire(p, i)) ? '' : 'Нужно оружие и чужой';
         case 'fdAsymptomatic': return p.hand.some(isContam) ? '' : 'Нет заражений в руке';
-        case 'fdInsight': return intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i)) || tileOf(state, p.room) === 'nest' ? '' : 'Нет взрослого и это не Гнездо';
+        case 'fdInsight': {
+            const hasNest = tileOf(state, p.room) === 'nest';
+            const hasAdult = intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i));
+            // Repelling costs an extra Action card after the card itself is played; Nest use does not.
+            return hasNest || (hasAdult && payableCards(p).length >= 2) ? '' : 'Нет допустимого эффекта или карты для доплаты';
+        }
         case 'fdQuickHands': return tile && ROOM_TILES[tile].items.length ? '' : 'В комнате нет предметов';
         case 'fdReposition': return state.ship.rooms[p.room].exits.some(e => state.ship.corridors[e.corridor].door !== 'closed' && intrudersIn(state, e.to).length) ? '' : 'Нет чужого в соседней комнате';
         case 'fdSafety': return playersInRoom(state, p.room).length > 1 ? '' : 'Нет другого персонажа в комнате';
-        case 'fdDamage': return repairOptions(state, p, true).length ? '' : 'Нечего чинить';
+        case 'fdDamage': return Object.values(state.roomState).some(r => r.malfunction)
+            || state.ship.rooms[p.room].kind === 'engine'
+            || Object.values(state.ship.corridors).some(c => c.id !== 'tech' && c.door !== undefined && c.door !== 'destroyed')
+            ? '' : 'Нет поломки, двигателя или целой двери для действия';
         case 'ingenuity': return '';
         case 'recharge': return p.items.some(i => i.item === 'smartGun') ? '' : 'Нет умного пистолета';
         case 'reload': return p.items.some(i => i.item === 'sixShooter') ? '' : 'Нет шестизарядника';
-        case 'fanning': return p.items.some(i => i.item === 'sixShooter' && i.ammo > 0 && !i.broken) ? (inCombat(state, p) ? '' : 'Нет чужих') : 'Шестизарядник пуст';
+        case 'fanning': return p.items.some(i => i.item === 'sixShooter' && availableAmmo(p, i) > 0 && !i.broken) ? (inCombat(state, p) ? '' : 'Нет чужих') : 'Шестизарядник пуст';
         case 'bash': return hasAttackTarget(state, p.room) ? '' : 'Нет цели для атаки';
         case 'roboticPunch': return inCombat(state, p) ? '' : 'Нет чужих';
         case 'shriek': return intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i)) ? '' : 'Нет взрослого чужого';
@@ -217,7 +233,7 @@ function cardRequirement(state, p, d) {
         }
         case 'neurotoxicGas': return p.items.some(i => ITEMS[i.item].deck === 'green') ? '' : 'Нужен зелёный предмет';
         case 'catchThis': return p.items.some(i => ITEMS[i.item].kind === 'heavy' && !dropLocked(i.item)) ? '' : 'Нет тяжёлого предмета';
-        case 'tacticalMove': return p.items.some(i => ITEMS[i.item].weapon && i.ammo > 0 && !i.broken) ? '' : 'Нужен патрон';
+        case 'tacticalMove': return p.items.some(i => ITEMS[i.item].weapon && availableAmmo(p, i) > 0 && !i.broken) ? '' : 'Нужен патрон';
         case 'intimidate': return state.players.some(o => o.id !== p.id && o.status === 'active' && o.room === p.room && !o.pod) ? '' : 'Нет других персонажей';
         case 'determination': return rs.malfunction || rs.fire ? 'Поломка или огонь в комнате' : '';
         case 'intranet': case 'riskAssessment': return computerHere(state, p) && !rs.malfunction ? '' : 'Нужен компьютер без поломки';
@@ -236,9 +252,48 @@ export function itemRequirement(state, p, it) {
     const d = ITEMS[it.item], rs = room(state, p.room), tile = tileOf(state, p.room);
     const comp = tile && ROOM_TILES[tile].computer;
     switch (d.use) {
-        case 'selfDestructKey': case 'logCodes': case 'engineKey':
+        case 'selfDestructKey': case 'toggleSelfDestruct': case 'logCodes': case 'engineKey':
             if (d.use === 'engineKey') return '';
             return comp && !rs.malfunction ? '' : 'Только у компьютера без поломки';
+        case 'cables': {
+            const reloadable = p.items.some(i => ITEMS[i.item].weapon && i.ammo < ITEMS[i.item].weapon.max && canLoadWith(i.item, 'cables'));
+            return reloadable || (computerHere(state, p) && rs.malfunction) ? '' : 'Нет оружия для зарядки или неисправного компьютера';
+        }
+        case 'ductTape':
+            return rs.malfunction || state.ship.rooms[p.room].kind === 'engine' || heavyCount(p) >= 2
+                ? '' : 'Нечего ремонтировать/склеивать';
+        case 'tools':
+            return rs.malfunction || state.ship.rooms[p.room].kind === 'engine' || (p.quests || []).some(q => !q.open)
+                ? '' : 'Нет ремонта, двигателя или закрытого квестового предмета';
+        case 'cartridge': {
+            const gun = p.items.find(i => i.item === 'sixShooter');
+            return gun && gun.ammo < ITEMS.sixShooter.weapon.max ? '' : 'Нет незаряженного Старого шестизарядника';
+        }
+        case 'flashbangMove':
+            return state.ship.rooms[p.room].exits.some(e => state.ship.corridors[e.corridor].door !== 'closed')
+                ? '' : 'Нет доступного коридора для перемещения';
+        case 'glowstick':
+            return hasAttackTarget(state, p.room) || state.ship.rooms[p.room].exits.some(e =>
+                state.ship.corridors[e.corridor].door !== 'closed' && !room(state, e.to).explored)
+                ? '' : 'Нет цели для ближнего боя или неразведанной комнаты';
+        case 'energyCharge': {
+            const canOpenDoor = Object.values(state.ship.corridors).some(c => c.door !== 'destroyed');
+            const canReloadWeapon = p.items.some(i => ITEMS[i.item].weapon && i.ammo < ITEMS[i.item].weapon.max
+                && !ITEMS[i.item].weapon.grenadeOnly && canLoadWith(i.item, 'energyCharge'))
+                || [...p.items, p.armor].some(i => i && ITEMS[i.item].ammoMax && i.ammo < ITEMS[i.item].ammoMax);
+            return canOpenDoor || canReloadWeapon ? '' : 'Нет двери или оружия для энергозаряда';
+        }
+        case 'nemesisPlans':
+            return Object.keys(state.ship.rooms).some(r => !room(state, r).explored) ? '' : 'Все комнаты уже разведаны';
+        case 'detonator':
+            return Object.keys(state.ship.rooms).some(r => {
+                const t = tileOf(state, r); return t && ROOM_TILES[t].items.includes('red');
+            }) ? '' : 'Нет разведанной комнаты с военным снаряжением';
+        case 'engEquip':
+            return rs.malfunction || rs.fire || Object.values(state.ship.corridors).some(c => c.door !== 'destroyed')
+                ? '' : 'Нет поломки, пожара или доступной двери';
+        case 'repelAdult':
+            return intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i)) ? '' : 'В комнате нет взрослого чужого';
         case 'evacKey': return tile === 'evacA' || tile === 'evacB' ? '' : 'Только в эвакуационном отсеке';
         case 'techPlan': return state.ship.rooms[p.room].tech ? '' : 'Нужен вход в тех. коридоры';
         case 'probeArm': return !intrudersIn(state, p.room).length ? 'В комнате нет чужих' : (it.charge ?? ITEMS.probeArm.markers) <= 0 ? 'На предмете жетон поломки' : '';
@@ -248,7 +303,8 @@ export function itemRequirement(state, p, it) {
             return ok ? '' : 'Нет цели рядом';
         }
         case 'secControl': return Object.keys(state.ship.rooms).some(r => intrudersIn(state, r).length && tileOf(state, r) && ROOM_TILES[tileOf(state, r)].items.includes('red')) ? '' : 'Нет комнаты с военным снаряжением и чужими';
-        case 'repelAdult': case 'reagent': return '';
+        case 'reagent': return '';
+        case 'extinguisher': return rs.fire || intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i)) ? '' : 'В комнате нет пожара или взрослого чужого';
         case 'taser': {
             const targets = taserTargets(state, p);
             // Using the item costs one card (two with a Hand wound); a lone user
@@ -256,7 +312,12 @@ export function itemRequirement(state, p, it) {
             const cost = 1 + (p.wounds.includes('hand') ? 1 : 0);
             return targets.intruders.length || targets.players.some(o => o.id !== p.id || o.hand.length > cost) ? '' : 'Нет цели в комнате';
         }
-        case 'medkit': case 'woundOrHeal2': return '';
+        case 'medkit': case 'woundOrHeal2': {
+            if (p.charId === 'android') return 'Синтетик не может лечиться этим предметом';
+            const canTreatWound = p.wounds.length > 0 || (origWounds(state) && (p.light || 0) > 0);
+            return canTreatWound || p.health < maxAllowedHealth(p) ? '' : 'Нет травмы или здоровья для лечения';
+        }
+        case 'autodoc': return p.charId === 'android' ? 'Синтетик не может использовать Автодок' : '';
         case 'removeContam1': case 'sampleJar': return p.hand.some(isContam) ? '' : 'Нет заражений в руке';
         case 'wrench': return rs.malfunction || rs.fire ? '' : 'Нет поломки или огня';
         case 'pipeMelee': return inCombat(state, p) ? '' : 'Нет чужих';
@@ -268,6 +329,32 @@ export function itemRequirement(state, p, it) {
         default: return '';
     }
 }
+
+/** Utility Vest's free second Item use follows the same live requirements as the Item menu. */
+function vestSecondCandidates(state, p, used) {
+    const candidates = [...p.items, ...(p.armor ? [p.armor] : [])];
+    return candidates.filter(i => {
+        const d = ITEMS[i.item];
+        return i.uid !== used && !i.broken && d?.use && !itemRequirement(state, p, i)
+            && !(d.noCombat && inCombat(state, p) && !p.hand.some(c => (cardDef(state, c) || {}).reactionToo === 'containmentReaction'));
+    });
+}
+OPS['vest.second'] = (state, step) => {
+    const p = player(state, step.player), back = { op: 'turn.choose' };
+    if (step.answer === 'none' || p.status !== 'active') { next(state, back); return; }
+    if (step.answer) {
+        const inst = vestSecondCandidates(state, p, step.used).find(i => i.uid === step.answer);
+        if (!inst) { log(state, pname(p) + ': второй предмет сейчас использовать нельзя.', 'minor'); next(state, back); return; }
+        if (ITEMS[inst.item].noCombat && inCombat(state, p)) useContainment(state, p);
+        next(state, { op: 'item.use', player: p.id, uid: inst.uid, then: back });
+        return;
+    }
+    const opts = vestSecondCandidates(state, p, step.used).map(i => ({ id: i.uid, item: i.item,
+        label: ITEMS[i.item].name, desc: ITEMS[i.item].text }));
+    if (!opts.length) { next(state, back); return; }
+    ask(state, { kind: 'choice', player: p.id, title: 'Разгрузочный жилет: использовать второй предмет бесплатно?',
+        options: [{ id: 'none', label: 'Нет' }, ...opts] }, step);
+};
 
 OPS['turn.do'] = (state, step) => {
     const p = player(state, step.player);
@@ -286,7 +373,7 @@ OPS['turn.do'] = (state, step) => {
         log(state, pname(p) + ' играет карту «' + d.name + '».', 'action');
         if (d.robot) spendRobotEnergy(state, p);
         spend();
-        payCost(state, p, (d.cost || 1) - 1 + extraCost(d), interruptible(state, p, { op: 'card.effect', player: p.id, effect: d.effect, cardId: a.cardId }, 'играет карту «' + d.name + '»'), 'Доплата за карту «' + d.name + '»');
+        payCost(state, p, (d.cost || 1) - 1 + extraCost(state, p, d), interruptible(state, p, { op: 'card.effect', player: p.id, effect: d.effect, cardId: a.cardId }, 'играет карту «' + d.name + '»'), 'Доплата за карту «' + d.name + '»');
         return;
     }
     if (a.action === 'quest') {

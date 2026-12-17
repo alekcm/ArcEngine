@@ -40,8 +40,10 @@ test('MECH-WEAPON-02: Weapons with loadOnly restrictions refuse invalid reload s
     assert.equal(canLoadWith('nailGun', 'energyCharge'), false);
     assert.equal(canLoadWith('nailGun', 'cables'), false);
 
-    // Needle Gun only loads with reagent
+    // Needle Gun loads with Reagent or the Stimulants Item; Caffeine Pills are a separate card.
     assert.equal(canLoadWith('needleGun', 'reagent'), true);
+    assert.equal(canLoadWith('needleGun', 'stimulants'), true);
+    assert.equal(canLoadWith('needleGun', 'caffeine'), false);
     assert.equal(canLoadWith('needleGun', 'armory'), false);
     assert.equal(canLoadWith('needleGun', 'energyCharge'), false);
 
@@ -50,8 +52,11 @@ test('MECH-WEAPON-02: Weapons with loadOnly restrictions refuse invalid reload s
     assert.equal(canLoadWith('sixShooter', 'armory'), false);
     assert.equal(canLoadWith('sixShooter', 'cables'), false);
 
-    // Grenade Launcher only loads with grenade
+    // Grenade Launcher only loads with the Grenade item, not generic ammo sources
     assert.equal(ITEMS.grenadeLauncher.weapon.grenadeOnly, true);
+    assert.equal(canLoadWith('grenadeLauncher', 'grenade'), true);
+    for (const source of ['armory', 'cables', 'energyCharge', 'itShouldWork', 'computer'])
+        assert.equal(canLoadWith('grenadeLauncher', source), false);
 
     // Standard weapons load from Armory, Energy Charge, Cables
     assert.equal(canLoadWith('soldierGun', 'armory'), true);

@@ -1,0 +1,88 @@
+# Nemesis rules audit — handoff for continuation
+
+**Updated:** 2026-12-16 (UTC)
+**Repository:** `/home/user/ArcEngine`
+**Branch:** `arena/cd908100-arcengine` (active; keep working on this branch)
+**Base commit:** `43a77dd44b9c9de642f2afbe5929443889780b3f`
+**Purpose:** hand over exactly what was inspected, changed, and exercised in tests, plus the concrete remaining audit queue. This is not a claim that the Nemesis rules audit is complete.
+
+## Start here in the next chat
+
+1. Read this handoff, then `docs/NEMESIS_CARD_AUDIT.md` (20 sections; per-card/per-rule matrix and definitions of `R`/`U` are at its start). The matrix is the current inventory of card rows and remaining audit coverage; it is intentionally not a release sign-off.
+2. Inspect the committed diff from the base (`git show --stat --oneline HEAD`, then `git show --format= -- <path>` in short chunks). The diff is broad and had not yet been reviewed line-by-line against every printed source.
+3. Continue with the two explicitly open ammo-source questions below, then take each `R`/`U` row in the matrix through source → availability/menu → operation handler → state mutation → regression test. Do not turn a passing test into a rule citation.
+4. Preserve the existing branch and commit. Do not reset/revert the current worktree or switch branches.
+
+## Verified source correction: Field Data — Damage Expertise
+
+The local source image is `Nemesis/Колоды/00A1CBBC2294D86D0629AC2747E312B33939C95D_FieldDataDeck.png`. The printed Door instruction says: **“Open or Close 1 Door. Destroyed Doors cannot be Closed using this Action.”** The old implementation offered to close a destroyed Door, and `cards.mjs` described that forbidden effect as allowed. This was a confirmed rules bug, not a speculative test gap.
+
+Corrected in this turn:
+
+- `nemesis/shared/engine/fielddata.mjs`: offers only intact, actual Doors (no destroyed/tech/non-door corridor); resolver independently rejects destroyed Doors and malformed/stale Door answers; Malfunction removal rechecks that the marker still exists; Engine choice is accepted only in an Engine Room at resolution time.
+- `nemesis/shared/engine/turn.mjs`: menu availability does not count destroyed Doors as a valid target.
+- `nemesis/shared/data/cards.mjs`: corrected the visible Russian card text.
+- `nemesis/tools/audit.test.mjs`: `FD-10`, `FD-10b`, `FD-10c`, alongside `FD-08/11`, cover destroyed-only boards, forged selection, intact remote Door, Engine-room restriction, empty board and remote Malfunction.
+- `docs/NEMESIS_CARD_AUDIT.md`: corrected the card row and names the exact test coverage.
+
+The source and these tests were checked directly. They establish these tested cases only; the matrix identifies other rows/combinations needing source-and-handler review.
+
+## Sources personally inspected during this audit segment
+
+- **Field Data sheet:** the image above; exact Damage Expertise sentence recorded above. The same sheet was read as a 3×6 sheet, including Advance Tactics, Asymptomatic, Behavioral Insight, Circle Strafe, Containment, Critical Analysis, Evasive Maneuvering, Hunker Down, Precision Shot, Predictable Movements, Quick Hands, Rapid Response, Reposition, Resourceful, Restoration, Risk Prevention and Safety in Numbers. Specific behaviors with focused regression scenarios are listed below and cross-referenced in `NEMESIS_CARD_AUDIT.md`; merely reading the other card faces is not treated as proving every branch.
+- **Autoloader Belt:** local image `Nemesis/Колоды/B7F6D2AFED7A13162DB406115C75013ADC779379_ItemDeck_Support.png` was inspected. It says Belt markers count as ammunition in any weapon, and Energy Charge may reload the Belt. Implementation changes and focused test scenarios are listed below.
+- **Needle Gun / Caffeine Pills / Stimulants:** local card text/images and extracted local text were compared. Caffeine Pills and Stimulants are separate cards. The handoff cannot establish an authoritative general definition of the phrase/category “Stimulant Item” from those sources alone. Current code accepts the specific `stimulants` card plus Reagent and explicitly rejects Caffeine Pills; treat this exact classification as unresolved until the printed Needle Gun/reload rule or an authoritative rules source is checked at sufficient resolution. Tests presently encode the current interpretation; they are not proof of the category rule.
+- **Grenade Launcher:** card/data behavior was checked in the local implementation and reload paths. It needs its Grenade charge; generic ammo/reload sources are blocked by `canLoadWith`. `ITEM-03` and `SUPPORT-BELT-07` cover generic reload/Belt rejection; keep checking every caller of `canLoadWith` when continuing.
+
+## Change inventory in the committed work
+
+The complete patch is in this commit; this index explains its themes. Read the actual hunks before changing them.
+
+### Rule data and ordinary/Redux/Original mechanics
+
+- `nemesis/shared/data/cards.mjs`: Needle Gun text/source names and source validation (`Reagent`/`Stimulants`); `Grenade Launcher` restricted to `grenade`; Damage Expertise printed text corrected.
+- `nemesis/shared/engine/combat.mjs`, `actions.mjs`, `actions2.mjs`, `original-decks.mjs`, `void-panic.mjs`, and `turn.mjs`: centralized `availableAmmo()`/`spendAmmo()` use for Autoloader Belt across ordinary Shots, alternative ammo-cost actions, action menus, and Original deck actions. The current helper combines an item's ammo with Belt ammo, except Grenade Launcher; spending uses the weapon's own ammo first then the Belt. Normal `noAmmo` attacks do not spend Belt markers merely for attacking; action costs that explicitly require ammo may use Belt markers through a weapon. Relevant regression IDs: `SUPPORT-BELT-01/02/03/04/05/06/07/08/09/10/11`, `SUPPORT-BELT-10` (Original), plus `ITEM-03`. `SUPPORT-BELT-11` directly fires the no-ammo Flamethrower and asserts the normal Shot does not spend Belt markers.
+- The same combat/dispatch code also changes and tests: choose among multiple Riotgun Adults (`SUPPORT-RIOTGUN-01`); BF Gun checks the natural face (`SUPPORT-BFGUN-01`); Tactical Armor reduces one Health per whole Attack including Carnomorph/Chytrid multi-part damage (`RXSET-ARMOR-01/02`, `SUPPORT-ARMOR-CHY-01`); combat-roll choice for Precision Shot; weapon-specific shot routing; and defensive/reaction routing. See the dedicated tests and hunks rather than assuming every alternate weapon interaction is covered.
+- `nemesis/shared/engine/items.mjs` and `turn.mjs`: Needle Gun consumable loading branch; item availability based on actual target/room/weapon requirements; one-use item handling; Utility Vest's second-item menu rechecks current requirements; Wound/health and Android restrictions; Movement surcharge on Field Data cards; Item option constraints. Regression IDs include `CARD-04b/c/d/e/f/g/h`, `ITEM-REQUIREMENTS-01..05`, `ITEM-UTILITY-VEST-01`, `ITEM-ENGINE-KEY-01`, `ITEM-LOG-CODES-01`, `SUPPORT-EXTINGUISHER-01`, `ITEM-14`.
+- `nemesis/shared/engine/fielddata.mjs` plus `events.mjs`: Field Data action/reaction flows (notably Risk Prevention/Inconspicuous/Perimeter for Event-phase encounters, Reaction timing, Precision Shot choice, Room-targeted effects and Movement) with tests `FD-03..19` and `EVENT-06/07/07b/08`; exact per-test boundaries are in `audit.test.mjs` and the matrix.
+- `nemesis/shared/engine/events.mjs`: Event-phase Risk Prevention, Inconspicuous and Perimeter reaction chain, including the one-Action-card payment path. Tests: `EVENT-06`, `EVENT-07`, `EVENT-07b`, `EVENT-08`, `SUPPORT-PERIMETER-01`.
+- `nemesis/shared/engine/feats.mjs`/`rooms.mjs`: Feat choice and behavior scenarios, Perseverance replacement draws, Requisition, Damage Control, Rush/Traverse, and Hacker/Breach Computer allowance cleanup. Tests are listed under `FEAT-*`, `HACKER-MASTERPLAN-01`, `HACKER-NEURALINK-01`, `FEAT-06` in `audit.test.mjs`.
+- `nemesis/shared/engine/core.mjs`, `combat.mjs`, `carnomorphs.mjs`: Tactical Armor handling via `loseAttackHealth()` so its reduction is one point per Attack rather than once per damage sub-effect; covered in the three `RXSET-ARMOR-*` scenarios.
+- `nemesis/shared/engine/endgame.mjs`: Ab Ovo, Emergency Post-mortem and Necroscopy analysis flags can be satisfied by another Character; Highest Bidder counts Support Armor worn at escape. Tests: `OBJ-04/05` plus nearby objective audit scenarios.
+- `nemesis/shared/engine/original-decks.mjs`: shared-ammo costs for Original Soldier burst, Suppressing Fire, Medic Injection; tested in `nemesis/tools/original-decks.test.mjs` (`SUPPORT-BELT-04/06/10`).
+- `nemesis/shared/engine/dlc.test.mjs`, `redux-carnomorphs.test.mjs`, `combat-routing.test.mjs`, `combat-attack-routing.test.mjs`: added Carnomorph/Voidseeder routing, Mimicry eligibility, Attack target selection, reaction ordering/eligibility, Original vs expansion paths, and attack-deck recycling scenarios. The two `combat-*.test.mjs` files were new untracked files before this handoff commit; they are included in it.
+
+### Audit/documentation and tooling
+
+- `docs/NEMESIS_CARD_AUDIT.md`: broad rewrite of old verdicts/status boilerplate and the per-card matrix (sections 1–20). The preamble explicitly defines `T`, `S`, `R`, `U`; section 20 records what the matrix does not establish. Treat `R` as only partial handler inspection and `U` as unverified—not as “OK”. Continue correcting stale row claims when source review demonstrates it.
+- `nemesis/tools/audit.test.mjs`, `rooms-attacks-items.test.mjs`, `original-decks.test.mjs`, `redux-carnomorphs.test.mjs`, `dlc.test.mjs`, `cards-mechanics-audit.test.mjs`: added the named regression scenarios above; full filenames and names are searchable with `grep -n '^test(' nemesis/tools/*.test.mjs`.
+- `tools/mutation-check.mjs` and `tools/stryker.game.config.mjs`: added a reproducible optional Stryker mutation-testing launcher/config. **Mutation audit was not run.** It mutates `nemesis/shared/**/*.mjs`, runs most tests at concurrency 2 and excludes five harness/slow tests documented in the config. Run `node tools/mutation-check.mjs` if assessing mutation score; do not describe it as already passed.
+
+## Verification actually run against this commit's worktree
+
+- `node --test nemesis/tools/*.test.mjs` — **989 tests, 989 passed, 0 failed, 0 skipped** (2026-12-16; latest full run exited 0 after adding `SUPPORT-BELT-11`; the preceding 988-test run took ~150.1 s).
+- `node --test tests/*.test.mjs` — **117 tests, 117 passed, 0 failed, 0 skipped** (2026-12-16, ~1.9 s).
+- `node --test --test-name-pattern='FD-10|FD-08' nemesis/tools/audit.test.mjs` — **4 matched tests passed** after the final Damage Expertise changes.
+- `git diff --check` — passed after the last code/doc changes.
+- These are test-run results, not proof of full rule conformity. The primary-source reviews above and the exact checked cases are the evidence of rule claims.
+- Earlier historical totals (986, 985, etc.) are superseded by the current 988-test Nemesis run. Do not cite them as latest.
+
+## Exact outstanding queue (not yet cleared)
+
+These are actionable open items, not general disclaimers. The more granular row-by-row inventory is `docs/NEMESIS_CARD_AUDIT.md` sections 1–20; every remaining `R` or `U` entry there must stay on the worklist until its source, handler and relevant branches have been compared. Sections 19.1–19.18 list the individual Action cards.
+
+1. **Needle Gun source eligibility (priority):** settle whether “Stimulant Item” means only the specific Stimulants card or a broader class. Current data/tests hard-code the specific card, exclude Caffeine Pills, and allow Reagent; local evidence confirms Caffeine and Stimulants are distinct, but did not yield an authoritative general category rule. Inspect the high-resolution printed original/rulebook/source before deciding whether code or tests should change.
+2. **Autoloader Belt call-site closure (priority):** the card's shared-ammo statement is visible in the local image, and the listed regression tests exercise many consumers. Finish a code search and source-based checklist for every read/write of weapon `.ammo`, every ammo-cost action, normal vs alternative firing, `noAmmo` weapons, reload sources, broken weapons, and Grenade-only charge. Confirm no bypasses direct `i.ammo` instead of the shared API and no illegal path spends Belt markers. Existing test names above are a partial matrix, not evidence that every call site was checked.
+3. **Grenade Launcher source closure:** enumerate every `canLoadWith()` caller/alternate source and verify no generic source can load it, including direct Item-menu use, room reload, Energy Charge/Cables/Computer/Tools/“It Should Work”, and weapon/card paths. `ITEM-03`/`SUPPORT-BELT-07` cover the listed test cases only.
+4. **Finish line-by-line diff-to-primary-source review:** before adding this handoff, the working change contained 22 tracked modified files plus 4 new files; this commit adds this handoff as the 27th path. Touched engines include combat, card actions, items, turn/menu, events, feats, rooms, objectives/endgame, field data, Original decks, Carnomorph/Void panic. The test pass has not replaced a manual review of every hunk and its card/rule source.
+5. **Continue the per-card matrix, not only the modified cards:** sections 2–19 identify exact remaining `R`/`U` entries. In particular: all Attack/Queen Health effect branches; all Green/Red/Yellow/Support item alternatives and target/consumption boundaries; all 18 Quest Item activated sides; all Field Data and Feat branches; all Adaptations × weapon/Attack combinations; Serious Wounds; Events and Computer cards; all 28 objective predicates; all Room Action tile effects; all 182 Character Action cards. For each, test setup, success, refusal/invalid target, consumption/payment, continuation and cross-expansion branches against the card/rule source.
+6. **Specific global coverage not established by the current suite** (also listed in section 20): all physical deck copies for decks whose source sheet does not specify counts; Encounter token backs; all Room tile icons; Original adjacency graph; multiplayer UI/consent/privacy across all prompts; all destroyed/open/closed Door interactions; all weapon × adaptation × expansion combinations; endgame survival/escape matrices; and all outcomes when decks/tokens are exhausted. These are individually scoped tasks; do not report them as passed based on neighboring tests.
+7. **Mutation testing:** `node tools/mutation-check.mjs` has not been run. The standard behavioral suites above are green; no mutation score/result exists yet.
+
+## Commit / push
+
+All current Nemesis audit changes and this handoff are intended for the active branch `arena/cd908100-arcengine`. Commit them on that branch and push only `origin arena/cd908100-arcengine`. At handoff time, no work should be on another branch. After pushing, record the resulting commit hash and remote push status below.
+
+### Latest handoff commit
+
+The handoff file is included in the audit commit. Resolve its exact hash with `git log -1 --format=%H`; the push result is reported in the conversation that created it.

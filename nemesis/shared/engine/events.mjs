@@ -27,6 +27,16 @@ const eventById = (state, id) => state.enemySet === 'carnomorphs'
     : state.enemySet === 'voidseeders' ? VOID_EVENT_BY_ID[id]
         : state.enemySet === 'chytrids' ? CHYTRID_EVENT_BY_ID[id] : (ORIGINAL_EVENT_BY_ID[id] || EVENT_BY_ID[id]);
 
+function eventEncounterChain(state, p, encounter) {
+    let chain = encounter;
+    const dev = p.items.find(i => ITEMS[i.item].perimeter && !i.broken);
+    if (dev && payableCards(p).length)
+        chain = { op: 'perimeter.ask', player: p.id, uid: dev.uid, eventEncounter: true, then: chain };
+    for (const card of p.hand.filter(c => ['fdRisk', 'inconspicuous'].includes((cardDef(state, c) || {}).effect)))
+        chain = { op: 'risk.ask', player: p.id, card, eventEncounter: true, then: chain };
+    return chain;
+}
+
 const cap = (t) => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 /** What the intruders do on this card, in one line. */
 function moveLine(ev) {
@@ -162,7 +172,8 @@ OPS['event.effect'] = (state, step) => {
             case 'eggProtection': {
                 const nest = findRoomsByTile(state, 'nest')[0];
                 const targets = turnOrder(state).filter(p => p.status === 'active' && !p.pod && (p.room === nest || p.heavy.some(h => h.type === 'egg')));
-                next(state, ...targets.map(p => ({ op: 'encounter', room: p.room, player: p.id, reason: 'Событие «Защита кладки»: Контакт' })));
+                next(state, ...targets.map(p => eventEncounterChain(state, p,
+                    { op: 'encounter', room: p.room, player: p.id, reason: 'Событие «Защита кладки»: Контакт' })));
                 break;
             }
             case 'brood': {
@@ -465,12 +476,13 @@ OPS['event.noise'] = (state, step) => {
     //  * a Room with Malfunction or Fire (Damage, Short Circuit).
     // Characters already in Combat (intruders present in room) do NOT resolve Encounters or Noise rolls.
     const encounters = [];
+    const addEncounter = (p, encounter) => encounters.push(eventEncounterChain(state, p, encounter));
     if (ev.noise === 'noCards') {
         for (const p of turnOrder(state)) {
             if (p.status !== 'active' || p.pod) continue;
             if (inCombat(state, p)) continue;
             if (p.hand.some(c => !String(c).startsWith('contam#'))) continue;   // Contamination is not an Action card
-            encounters.push({ op: 'encounter', room: p.room, player: p.id, reason: 'Событие «' + ev.name + '»: в руке нет карт действий' });
+            addEncounter(p, { op: 'encounter', room: p.room, player: p.id, reason: 'Событие «' + ev.name + '»: в руке нет карт действий' });
         }
     } else if (ev.noise === 'fireMalf') {
         for (const p of turnOrder(state)) {
@@ -478,7 +490,7 @@ OPS['event.noise'] = (state, step) => {
             if (inCombat(state, p)) continue;
             const rs = room(state, p.room);
             if (!rs.fire && !rs.malfunction) continue;
-            encounters.push({ op: 'encounter', room: p.room, player: p.id, noSurprise: false,
+            addEncounter(p, { op: 'encounter', room: p.room, player: p.id, noSurprise: false,
                 reason: 'Событие «' + ev.name + '»: комната с поломкой или огнём' });
         }
     }
@@ -489,7 +501,7 @@ OPS['event.noise'] = (state, step) => {
         const crowded = ev.noise === 'all' && playersInRoom(state, p.room).length >= 3;   // 7.8 overcrowding
         if (inCombat(state, p) || crowded) continue;
         if (ev.noise !== 'all') continue;   // everything else has been answered above, as Encounters
-        const dev = p.items.find(i => ITEMS[i.item].perimeter && !i.broken && p.hand.length > 0);
+        const dev = p.items.find(i => ITEMS[i.item].perimeter && !i.broken && payableCards(p).length > 0);
         // Reactions that skip the roll: Risk Prevention (Field Data), Inconspicuous (Lab Rat), Perimeter device
         let chain = { op: 'noise.roll', player: p.id, room: p.room };
         if (dev) chain = { op: 'perimeter.ask', player: p.id, uid: dev.uid, then: chain };
@@ -509,10 +521,16 @@ OPS['event.noise'] = (state, step) => {
 OPS['risk.ask'] = (state, step) => {
     const p = player(state, step.player);
     const name = (cardDef(state, step.card) || {}).name || 'реакцию';
-    if (step.answer === 'yes' && p.hand.includes(step.card)) { discardCard(state, p, step.card); log(state, pname(p) + ' играет «' + name + '»: броска шума нет.', 'good'); return; }
+    if (step.answer === 'yes' && p.hand.includes(step.card)) {
+        discardCard(state, p, step.card);
+        log(state, pname(p) + ' играет «' + name + '»: ' + (step.eventEncounter ? 'встречи нет.' : 'броска шума нет.'), 'good');
+        return;
+    }
     if (step.answer) { next(state, step.then); return; }
     if (!p.hand.includes(step.card)) { next(state, step.then); return; }
-    ask(state, { kind: 'choice', reaction: true, player: p.id, title: 'Сыграть «' + name + '», чтобы не бросать шум?', options: [{ id: 'yes', label: 'Да' }, { id: 'no', label: 'Нет' }] }, step);
+    ask(state, { kind: 'choice', reaction: true, player: p.id,
+        title: 'Сыграть «' + name + '», чтобы ' + (step.eventEncounter ? 'не разыгрывать встречу?' : 'не бросать шум?'),
+        options: [{ id: 'yes', label: 'Да' }, { id: 'no', label: 'Нет' }] }, step);
 };
 OPS['perimeter.ask'] = (state, step) => {
     const p = player(state, step.player);
@@ -522,7 +540,7 @@ OPS['perimeter.ask'] = (state, step) => {
         // Printed: discard 1 Action card — no charges are tracked on this device.
         if (!payableCards(p).length) { log(state, pname(p) + ': нет карт действий для охранного периметра.', 'minor'); next(state, step.then); return; }
         payCost(state, p, 1, undefined, 'Охранный периметр: сбросьте 1 карту действия');
-        log(state, pname(p) + ': охранный периметр — броска шума нет.', 'good');
+        log(state, pname(p) + ': охранный периметр — ' + (step.eventEncounter ? 'встречи нет.' : 'броска шума нет.'), 'good');
         return;
     }
     if (step.answer) { next(state, step.then); return; }

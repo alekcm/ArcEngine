@@ -771,6 +771,9 @@ test('mimicry is offered before revealing an attack card, and infected solo igno
     const hp = p.health;
     next(s, { op: 'attack', intruder: it.uid, player: p.id, context: 'phase' }); run(s);
     assert.equal(s.prompt.kind, 'choice'); assert.equal(s.prompt.secret, true);
+    assert.equal(s.prompt.reaction, true, 'Mimicry is offered as an attack reaction');
+    assert.equal(s.prompt.title, 'Использовать мутацию перед атакой?');
+    assert.deepEqual(s.prompt.options.map(o => [o.id, o.label]), [['yes', 'Да'], ['no', 'Нет']]);
     assert.deepEqual(s.attackDeck, ['carnoAttack18']);
     assert.ok(answer(s, p.id, s.prompt.id, 'yes'));
     assert.ok(answer(s, p.id, s.prompt.id, ['contam#scan']));
@@ -778,8 +781,9 @@ test('mimicry is offered before revealing an attack card, and infected solo igno
     assert.deepEqual(s.attackDeck, ['carnoAttack18']); assert.deepEqual(s.attackDiscard, []);
 });
 
-test('clean solo mimicry resumes the original attack after scanning', () => {
+test('clean solo mimicry resumes the original attack after scanning despite a second Contamination card', () => {
     const s = mutationState('mimicry', false), p = s.players[0];
+    p.hand.push('contam#second'); s.secret.contamInfected['contam#second'] = false;
     const it = spawnCarnomorph(s, 'shambler', p.room); s.carnomorphAdaptations.shambler = null;
     s.attackDeck = ['carnoAttack18']; s.attackDiscard = [];
     const hp = p.health;
@@ -1070,6 +1074,9 @@ test('adult-targeting Redux effects address Shamblers only in Carnomorph games',
     s.prompt = null; s.resume = null;
     OPS['shoot.modeChosen'](s, { player: p.id, weapon: 'riot', answer: 'repel' });
     assert.equal(p.items.find(i => i.uid === 'riot').ammo, 2);
+    const repel = s.queue.shift();
+    assert.equal(repel.op, 'shoot.repelAdult');
+    OPS[repel.op](s, repel);
     assert.notEqual(shambler.room, r);
     s.queue = [];
     OPS['room.containment'](s, { player: p.id, answer: r });

@@ -617,7 +617,6 @@ OPS['pay.done'] = (state, step) => {
 // ---------------------------------------------------------------------------------------------
 export function loseHealth(state, p, n, reason) {
     if (p.status !== 'active') return;
-    if (p.armor && ITEMS[p.armor.item].heavyArmor && n > 0 && reason === 'атака') n = Math.max(0, n - 1);
     if (p.origWounds) { gainLightWound(state, p, n, reason); return; }
     for (let i = 0; i < n; i++) {
         p.health--;
@@ -631,6 +630,15 @@ export function loseHealth(state, p, n, reason) {
     if (n > 0) fx(state, { type: 'damage', player: p.id, n });
     log(state, pname(p) + ' теряет ' + n + ' здоровья' + (reason ? ' (' + reason + ')' : '') + ' — ' + HEALTH_STATE_NAMES[healthState(p)] + ', ' + Math.max(0, p.health) + ' HP.', 'bad');
     if (p.health <= 0) killPlayer(state, p, reason || 'ранения');
+}
+/** Tactical Armor reduces one Health point per Attack, not per damage sub-effect on that card. */
+export function loseAttackHealth(state, p, n, reason, attackStep = {}) {
+    if (p.status !== 'active') return;
+    if (p.armor && ITEMS[p.armor.item].heavyArmor && n > 0 && !attackStep._tacticalArmorApplied) {
+        n = Math.max(0, n - 1);
+        attackStep._tacticalArmorApplied = true;
+    }
+    loseHealth(state, p, n, reason);
 }
 export function restoreHealth(state, p, n) {
     if (p.origWounds) {

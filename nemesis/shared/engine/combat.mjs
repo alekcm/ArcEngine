@@ -1,7 +1,7 @@
 import { isAdultEquivalent, robotEnergy, spendRobotEnergy, ORIGINAL_FACE_TEXT } from './core.mjs';
 // combat.mjs — intruder attacks, shooting, melee, hits and the Queen's health deck.
 
-import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, healthState, loseHealth, gainWound,
+import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, healthState, loseHealth, loseAttackHealth, gainWound,
     gainContamination, killPlayer, discardCard, COMBAT_DIE, BLUE_DIE, roll, fmtRoll, needDice, fx, removeIntruder, intruderLabel, INTRUDER_RANK, combatDieFor, isOriginal, woundTotal,
     drawCards, placeFire, placeNoise, cardDef, orderIndex, hasAdapt, hasWeak, placeMalfunction, removeCardFromGame, infectLarva, heavyCount, handLimit,
     handSlots, dropHeavy, dieId, breakWeapon, isContam, giveSlime, drawBagToken, spawnIntruder, recordTurretEntry } from './core.mjs';
@@ -142,7 +142,9 @@ OPS['attack'] = (state, step) => {
     const find = eff => p.hand.find(c => (cardDef(state, c) || {}).effect === eff);
     const findR = eff => p.hand.find(c => (cardDef(state, c) || {}).reactionToo === eff);
     const nerves = find('preventAttack'), strafe = find('fdCircleStrafe'), panic = find('dontPanic'), deact = find('deactivation'), sentinel = find('sentinel');
-    const stopIt = find('stopIt') && robotEnergy(p) > 0 ? find('stopIt') : null;   // Robot icon: needs 1 Energy marker
+    const stopItCard = find('stopIt');
+    const stopItDef = stopItCard && cardDef(state, stopItCard);
+    const stopIt = stopItCard && (!stopItDef.robot || robotEnergy(p) > 0) ? stopItCard : null;
     const pher = findR('pheromonesReaction'), duck = findR('duckReaction');
     const opts = [];
     if (nerves) opts.push({ id: 'card', label: 'Сыграть «Стальные нервы»' });
@@ -157,7 +159,7 @@ OPS['attack'] = (state, step) => {
     if (isAdultEquivalent(state, it)) {
         for (const i of p.items) {
             const d = ITEMS[i.item];
-            if (d.preventAttack === 'allAmmo' && i.ammo > 0 && !i.broken) opts.push({ id: 'item:' + i.uid, label: '«' + d.name + '»: сбросить все патроны (' + i.ammo + ') — 1 ранение чужому' });
+            if (d.preventAttack === 'allAmmo' && availableAmmo(p, i) > 0 && !i.broken) opts.push({ id: 'item:' + i.uid, label: '«' + d.name + '»: сбросить все патроны (' + availableAmmo(p, i) + ') — 1 ранение чужому' });
             if (d.preventAttack === 'marker' && !i.broken) opts.push({ id: 'item:' + i.uid, label: '«' + d.name + '»: положить поломку' });
         }
     }
@@ -219,7 +221,7 @@ OPS['attack.reaction'] = (state, step) => {
     if (step.answer === 'sentinel' && step.sentinel) { play(step.sentinel, '«Страж»: Лайка предотвращает внезапную атаку.'); return; }
     if (step.answer === 'stopit' && step.stopIt) {
         removeCardFromGame(state, p, step.stopIt);
-        spendRobotEnergy(state, p);
+        if ((cardDef(state, step.stopIt) || {}).robot) spendRobotEnergy(state, p);
         log(state, pname(p) + ' играет «Stop It!»: карта убрана из игры, атака проигнорирована.', 'good');
         return;
     }
@@ -258,7 +260,7 @@ OPS['attack.reaction'] = (state, step) => {
     }
     if (String(step.answer).startsWith('item:')) {
         const i = p.items.find(x => x.uid === step.answer.slice(5));
-        if (i && ITEMS[i.item].preventAttack === 'allAmmo') { i.ammo = 0; if (it) applyHitsNoRoll(state, it, 1); }
+        if (i && ITEMS[i.item].preventAttack === 'allAmmo') { spendAmmo(p, i, availableAmmo(p, i)); if (it) applyHitsNoRoll(state, it, 1); }
         else if (i) i.broken = true;
         log(state, pname(p) + ': «' + ITEMS[i.item].name + '» — атака предотвращена.', 'good');
         return;
@@ -404,8 +406,8 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
         if (p.status !== 'active') return;
         const hs = healthState(p);
         switch (e.op) {
-            case 'dmg': loseHealth(state, p, e.n + (hasAdapt(state, 'razorAppendages') ? 1 : 0), 'атака'); break;
-            case 'rxDmg': loseHealth(state, p, e.n, 'атака карноморфа'); break;
+            case 'dmg': loseAttackHealth(state, p, e.n + (hasAdapt(state, 'razorAppendages') ? 1 : 0), 'атака', step); break;
+            case 'rxDmg': loseAttackHealth(state, p, e.n, 'атака карноморфа', step); break;
             case 'rxBite':
                 if (healthState(p) === 'heavy') killByAttack(state, p, 'укус карноморфа');
                 else gainWound(state, p, 1);
@@ -445,7 +447,7 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
                 placeMycelium(state, p.room);
                 if (p.status === 'active') {
                     if (woundTotal(p)) killByAttack(state, p, 'опутывание');
-                    else loseHealth(state, p, state.chyQueenSlots.filter(Boolean).length, 'опутывание');
+                    else loseAttackHealth(state, p, state.chyQueenSlots.filter(Boolean).length, 'опутывание', step);
                 }
                 break;
             case 'chyPseudopod':
@@ -476,7 +478,7 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
             case 'carnoMiss':
                 log(state, 'Атака карноморфа не попала.', 'good');
                 if (hasCarnomorphAdaptation(state, 'genomeError')) gainContamination(state, p, 1);
-                if (p.status === 'active' && hasCarnomorphAdaptation(state, 'tentacles')) loseHealth(state, p, 1, 'атака');
+                if (p.status === 'active' && hasCarnomorphAdaptation(state, 'tentacles')) loseAttackHealth(state, p, 1, 'атака', step);
                 break;
             case 'wound': gainWound(state, p, e.n); break;
             case 'contam': gainContamination(state, p, 1); break;
@@ -563,7 +565,7 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
         p.status === 'active' && !step._tentacleDone && (p.health < step._hp || p.wounds.length > step._w)) {
         step._tentacleDone = true;
         log(state, '🧬 Щупальце: цель теряет ещё 1 здоровье.', 'bad');
-        loseHealth(state, p, 1, 'щупальце карноморфа');
+        loseAttackHealth(state, p, 1, 'щупальце карноморфа', step);
     }
     const miss = effects.some(e => e.op === 'miss' || e.op === 'rxMiss' || e.op === 'origMiss' || e.op === 'carnoMiss' || e.op === 'voidMiss' || e.op === 'chyMiss');
     // Venomous: every non-miss attack contaminates if it did not already
@@ -628,18 +630,28 @@ OPS['shoot.start'] = (state, step) => {
     const picked = step.weapon ? weapons.find(w => w.uid === step.weapon) : null;
     if (picked) { next(state, { ...step, op: 'shoot.mode', weapon: picked.uid }); return; }
     if (weapons.length === 1) { next(state, { ...step, op: 'shoot.mode', weapon: weapons[0].uid }); return; }
-    ask(state, { kind: 'choice', player: p.id, title: 'Каким оружием стрелять?', options: weapons.map(w => ({ id: w.uid, item: w.item, label: ITEMS[w.item].name + (ITEMS[w.item].weapon.noAmmo ? '' : ' (патронов ' + w.ammo + ')') })) },
+    ask(state, { kind: 'choice', player: p.id, title: 'Каким оружием стрелять?', options: weapons.map(w => ({ id: w.uid, item: w.item, label: ITEMS[w.item].name + (ITEMS[w.item].weapon.noAmmo ? '' : ' (патронов ' + availableAmmo(p, w) + ')') })) },
         { ...step, op: 'shoot.weaponChosen' });
 };
 OPS['shoot.weaponChosen'] = (state, step) => next(state, { ...step, op: 'shoot.mode', weapon: step.answer, answer: undefined });
-/** Belt ammo (Autoloader Belt) counts for every weapon. */
+/** Belt ammo counts as ammo for weapons except the Grenade Launcher, which needs a Grenade charge. */
 export function beltAmmo(p) { return p.armor && ITEMS[p.armor.item].ammoMax ? p.armor.ammo : 0; }
+export function availableAmmo(p, w) {
+    const weapon = w && ITEMS[w.item] && ITEMS[w.item].weapon;
+    if (!weapon) return 0;
+    // The Grenade Launcher requires a Grenade charge; generic Belt rounds cannot load it.
+    return (w?.ammo || 0) + (weapon.grenadeOnly ? 0 : beltAmmo(p));
+}
 export function canFire(p, i) {
     const d = ITEMS[i.item];
-    return !!d.weapon && !i.broken && (d.weapon.noAmmo || i.ammo > 0 || beltAmmo(p) > 0);
+    return !!d.weapon && !i.broken && (d.weapon.noAmmo || availableAmmo(p, i) > 0);
 }
-function spendAmmo(p, w, n = 1) {
-    for (let k = 0; k < n; k++) { if (w.ammo > 0) w.ammo--; else if (beltAmmo(p) > 0) p.armor.ammo--; }
+export function spendAmmo(p, w, n = 1) {
+    if (!w || !ITEMS[w.item]?.weapon) return;
+    for (let k = 0; k < n; k++) {
+        if (w.ammo > 0) w.ammo--;
+        else if (!ITEMS[w.item].weapon.grenadeOnly && beltAmmo(p) > 0) p.armor.ammo--;
+    }
 }
 /** Weapon-specific firing modes (Gatling/SMG boost, Riotgun repel, Grenade Launcher blast). */
 OPS['shoot.mode'] = (state, step) => {
@@ -647,7 +659,7 @@ OPS['shoot.mode'] = (state, step) => {
     const w = p.items.find(i => i.uid === step.weapon);
     const wd = w ? ITEMS[w.item].weapon : null;
     if (!wd || step.mode) { next(state, { ...step, op: 'shoot.target' }); return; }
-    const ammo = w.ammo + beltAmmo(p);
+    const ammo = availableAmmo(p, w);
     if (wd.grenadeMode) {
         // Printed: "Instead of a normal Shot: …" — the Grenade Launcher has no single-target mode.
         ask(state, { kind: 'choice', player: p.id, title: '«' + ITEMS[w.item].name + '»: режим стрельбы',
@@ -669,11 +681,12 @@ OPS['shoot.modeChosen'] = (state, step) => {
     const then = step.then || { op: 'turn.choose' };
     const mode = step.answer;
     if (mode === 'repel') {
-        const it = intrudersIn(state, p.room).find(i => isAdultEquivalent(state, i));
+        const targets = intrudersIn(state, p.room).filter(i => isAdultEquivalent(state, i));
         spendAmmo(p, w, 2);
-        log(state, pname(p) + ' отгоняет взрослого выстрелом из «' + ITEMS[w.item].name + '».', 'combat');
-        if (it) repelIntruder(state, it);
-        next(state, then);
+        if (!targets.length) { next(state, then); return; }
+        if (targets.length === 1) { next(state, { op: 'shoot.repelAdult', player: p.id, target: targets[0].uid, weapon: w.uid, then }); return; }
+        ask(state, { kind: 'choice', player: p.id, title: 'Штурмовое ружьё: какого взрослого отогнать?', options: targets.map(i => ({ id: i.uid, label: intruderLabel(state, i) })) },
+            { op: 'shoot.repelAdult', player: p.id, weapon: w.uid, then });
         return;
     }
     if (mode === 'repelShot') {
@@ -693,6 +706,15 @@ OPS['shoot.modeChosen'] = (state, step) => {
     const extra = mode === 'boost' ? ITEMS[w.item].weapon.boost : null;
     if (extra) spendAmmo(p, w, extra.ammo);
     next(state, { ...step, op: 'shoot.target', mode, bonusHits: (step.bonusHits || 0) + (extra ? extra.hits : 0), answer: undefined });
+};
+OPS['shoot.repelAdult'] = (state, step) => {
+    const p = player(state, step.player);
+    const it = state.intruders[step.answer || step.target];
+    const then = step.then || { op: 'turn.choose' };
+    if (!it || !isAdultEquivalent(state, it) || it.room !== p.room) { next(state, then); return; }
+    log(state, pname(p) + ' отгоняет взрослого выстрелом из «Штурмового ружья».', 'combat');
+    repelIntruder(state, it);
+    next(state, then);
 };
 OPS['shoot.repelShot'] = (state, step) => {
     const p = player(state, step.player);
@@ -749,6 +771,21 @@ OPS['shoot.target'] = (state, step) => {
     ask(state, { kind: 'choice', player: p.id, title: 'В кого стрелять?', options: targets.map(t => ({ id:t.id, label:t.label + (t.room !== p.room ? ' ('+roomName(state,t.room)+', +1 ранение)' : '') })) }, { ...step, op:'shoot.targetChosen' });
 };
 OPS['shoot.targetChosen'] = (state, step) => next(state, { ...step, op: String(step.answer).startsWith('germ:') ? 'chy.germShoot' : 'shoot.fire', target:step.answer, answer:undefined });
+OPS['shoot.precisionSecond'] = (state, step) => {
+    const p = player(state, step.player);
+    const second = roll(state, step.blue ? BLUE_DIE : combatDieFor(state, p));
+    log(state, '🎲 Точный выстрел: выпало ' + fmtRoll(step.first) + ' и ' + fmtRoll(second) + '.', 'combat');
+    ask(state, { kind: 'choice', player: step.player, title: 'Точный выстрел: выберите результат боевого кубика',
+        options: [
+            { id: 'first', label: 'Первый: ' + fmtRoll(step.first) },
+            { id: 'second', label: 'Второй: ' + fmtRoll(second) },
+        ] }, { op: 'shoot.precisionChoose', player: step.player, first: step.first, second, step: step.step });
+};
+OPS['shoot.precisionChoose'] = (state, step) => {
+    const chosen = step.answer === 'second' ? step.second : step.first;
+    log(state, '🎯 Выбран результат ' + fmtRoll(chosen) + '.', 'combat');
+    next(state, { ...step.step, forcedRoll: chosen, rerollResolved: true, precisionResolved: true });
+};
 OPS['chy.germShoot'] = (state, step) => {
     const p=player(state,step.player), id=step.target.slice(5), w=p.items.find(i=>i.uid===step.weapon), rs=room(state,id), then=step.then || {op:'turn.choose'};
     if (!w || !rs || !rs.chyGerm || !canFire(p,w)) { next(state,then); return; }
@@ -758,6 +795,14 @@ OPS['chy.germShoot'] = (state, step) => {
         step.blue = dieName === 'blue'; const first=forcedRollOnce(state,step);
         ask(state,{kind:'choice',player:p.id,title:'Перебросить кубик боя? Второй результат окончателен.', options:[{id:'reroll',label:'Перебросить'},{id:'keep',label:'Оставить'}]},
             {op:'shoot.rerollAns',player:p.id,first,blue:step.blue,step:{...step}}); return;
+    }
+    if (step.chooseBetweenTwo && !step.precisionResolved) {
+        const first = step.forcedRoll !== undefined ? step.forcedRoll : roll(state, die);
+        const second = { op: 'shoot.precisionSecond', player: p.id, blue: dieName === 'blue',
+            first, step: { ...step, forcedRoll: undefined, rerollResolved: true } };
+        if (needDice(state, second, dieName, p.id, 'Точный выстрел: второй бросок боевого кубика')) return;
+        next(state, second);
+        return;
     }
     let natural=step.forcedRoll !== undefined ? step.forcedRoll : roll(state,die);
     if (step.bestOfTwo) {
@@ -793,7 +838,7 @@ OPS['chy.germShoot'] = (state, step) => {
         if(ups){ups.charge=Math.max(0,(ups.charge??ITEMS.ups.markers)-1);for(const i of [...p.items,...(p.quests||[])])if(i.item==='ups')i.charge=ups.charge;}
     }
     log(state, '🔫 Нарост получает '+hits+' ранений.', 'combat');
-    if(step.repeat && rs.chyGerm && w.ammo>0){ const again={...step};delete again.forcedRoll;delete again.rerollResolved;delete again.blue;next(state,again);return; }
+    if(step.repeat && rs.chyGerm && availableAmmo(p, w) > 0){ const again={...step};delete again.forcedRoll;delete again.rerollResolved;delete again.blue;next(state,again);return; }
     if(wd.critDiscard && natural==='crit' && p.hand.length){next(state,{op:'shoot.critDiscard',player:p.id,then});return;}
     next(state,then);
 };
@@ -807,7 +852,7 @@ OPS['shoot.fire'] = (state, step) => {
     const needsRoll = origBase || it.type !== 'larva';
     const sdie = shootDie(state,p), sdieId = dieId(sdie);
     if (sdieId === 'blue') step.blue = true;
-    if (needsRoll && !step.rerollResolved && needDice(state, step, sdieId, p.id, sdieId === 'blue' ? 'Бросок боя — выстрел (синий кубик)' : 'Бросок боя — выстрел')) return;
+    if (needsRoll && !step.rerollResolved && !step.precisionResolved && needDice(state, step, sdieId, p.id, sdieId === 'blue' ? 'Бросок боя — выстрел (синий кубик)' : 'Бросок боя — выстрел')) return;
     const def = ITEMS[w.item], wd = def.weapon;
     // Weapons that allow a reroll ("may reroll the first roll, accept the second result") turn it
     // into the player's decision. The first die is rolled here, before ammo is spent.
@@ -819,6 +864,14 @@ OPS['shoot.fire'] = (state, step) => {
             { op: 'shoot.rerollAns', player: p.id, first, blue: step.blue, step: { ...step, answer: undefined } });
         return;
     }
+    if (step.chooseBetweenTwo && needsRoll && !step.precisionResolved) {
+        const first = step.forcedRoll !== undefined ? step.forcedRoll : roll(state, sdie);
+        const second = { op: 'shoot.precisionSecond', player: p.id, blue: sdieId === 'blue',
+            first, step: { ...step, forcedRoll: undefined, rerollResolved: true } };
+        if (needDice(state, second, sdieId, p.id, 'Точный выстрел: второй бросок боевого кубика')) return;
+        next(state, second);
+        return;
+    }
     state.shotSeq = (state.shotSeq || 0) + 1;
     state.lastShot = { n: state.shotSeq, player: p.id, target: it.uid, room: it.room };
     state.combatSeq = (state.combatSeq || 0) + 1;
@@ -827,7 +880,7 @@ OPS['shoot.fire'] = (state, step) => {
     let hits = 1 + (step.bonusHits || 0) + (wd.bonusHit || 0) + (it.room !== p.room ? 1 : 0);
     if (wd.firstShotBonus && !p.firstShotUsed) { hits++; p.firstShotUsed = true; }
     let mod = (wd.plusOne ? 1 : 0) - (wd.minusOne ? 1 : 0) + (p.wounds.includes('eyes') ? 1 : 0) + (step.rollBonus || 0);
-    log(state, '🔫 ' + pname(p) + ' стреляет из «' + def.name + '» в ' + intruderLabel(state, it) + ' (патронов осталось ' + w.ammo + ').', 'combat');
+    log(state, '🔫 ' + pname(p) + ' стреляет из «' + def.name + '» в ' + intruderLabel(state, it) + ' (патронов осталось ' + availableAmmo(p, w) + ').', 'combat');
     dealHits(state, p, it, hits, mod, { weapon: w, retaliate: false, bestOfTwo: step.bestOfTwo, forcedRoll: step.forcedRoll, die: sdie });
     const rolled = state.lastCombatNatural;
     if (wd.fire) placeFire(state, p.room, 'огнемёт');
@@ -847,8 +900,8 @@ OPS['shoot.fire'] = (state, step) => {
             log(state, 'Ручная пушка: с ИБП сброшен 1 жетон (осталось ' + ups.charge + ').', 'minor');
         }
     }
-    if (step.repeat && state.intruders[it.uid] === undefined && w.ammo > 0 && intrudersIn(state, p.room).length) { next(state, { ...step, op: 'shoot.target', answer: undefined }); return; }
-    if (step.repeat && state.intruders[it.uid] !== undefined && w.ammo > 0) { next(state, { ...step, op: 'shoot.fire' }); return; }
+    if (step.repeat && state.intruders[it.uid] === undefined && availableAmmo(p, w) > 0 && intrudersIn(state, p.room).length) { next(state, { ...step, op: 'shoot.target', answer: undefined }); return; }
+    if (step.repeat && state.intruders[it.uid] !== undefined && availableAmmo(p, w) > 0) { next(state, { ...step, op: 'shoot.fire' }); return; }
     if (wd.critDiscard && rolled === 'crit' && p.hand.length) { next(state, { op: 'shoot.critDiscard', player: p.id, then }); return; }
     next(state, then);
 };
@@ -899,7 +952,7 @@ function chyRollScore(state, it, natural, wd, hits, mod) {
     if (hasAdapt(state, 'agile') && (result === 'crit' || result === 2)) result = 6;
     if (hasAdapt(state, 'hardenedCarapace') && typeof result === 'number') result++;
     if (natural === 6 && it.type === 'stinkhorn' && hasChyWeakness(state, 'predictableMovements')) result = 'crit';
-    const extra = wd.plusOn5 && result === 5 ? 1 : 0;
+    const extra = wd.plusOn5 && natural === 5 ? 1 : 0;
     const lethal = result === 'crit' || result + mod <= it.hits + hits + extra;
     return (lethal ? 10000 : 0) + extra * 100 - (result === 'crit' ? 0 : result + mod);
 }
@@ -983,7 +1036,7 @@ export function dealHits(state, p, it, hits, mod, opts = {}) {
     if (natural === 6 && it.type === 'adult' && hasWeak(state, 'weakSpots')) { r = 'crit'; log(state, '🎯 Уязвимые места: «6» против Взрослого считается КРИТом.', 'good'); }
     // The Convict's Pipe: a Melee Attack contaminates only on the faces the card names.
     if (opts.contamFaces && opts.contamFaces.includes(natural)) gainContamination(state, p, 1);
-    if (wd.plusOn5 && r === 5) { hits++; it.hits++; log(state, 'BF-пушка: «5» — дополнительное ранение.', 'combat'); }
+    if (wd.plusOn5 && natural === 5) { hits++; it.hits++; log(state, 'BF-пушка: «5» — дополнительное ранение.', 'combat'); }
     if (isReduxCarnomorphs(state)) {
         let val = r;
         if (hasCarnomorphAdaptation(state, 'agile') && (natural === 2 || natural === 'crit')) {

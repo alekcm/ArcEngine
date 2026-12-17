@@ -7,7 +7,7 @@ import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, r
 import { ITEMS, dropLocked, hasOpenQuest } from '../data/cards.mjs';
 import { ROOM_TILES } from '../ship.mjs';
 import { repelIntruder } from './intruders.mjs';
-import { dealHits, canFire } from './combat.mjs';
+import { dealHits, canFire, availableAmmo, spendAmmo } from './combat.mjs';
 import { search, drawSupport, keepOneOf } from './items.mjs';
 import { countAvailable } from './movement.mjs';
 import { removeChySpore, spawnChytrid } from './chytrids.mjs';
@@ -190,15 +190,15 @@ OPS['card.weakSpot.pick'] = (state, step) => {
 // ---------------------------------------------------------------------------------------------
 // Soldier
 // ---------------------------------------------------------------------------------------------
-function rangedWithAmmo(p, n) { return p.items.filter(i => ITEMS[i.item].weapon && i.ammo >= n); }
+function rangedWithAmmo(p, n) { return p.items.filter(i => ITEMS[i.item].weapon && availableAmmo(p, i) >= n); }
 OPS['card.coveringFire'] = (state, step) => {
     const p = player(state, step.player);
-    choice(state, p, 'Прикрывающий огонь: из какого оружия потратить 2 патрона?', rangedWithAmmo(p, 2).map(w => ({ id: w.uid, item: w.item, label: ITEMS[w.item].name + ' (' + w.ammo + ')' })), 'card.coveringFire.pick');
+    choice(state, p, 'Прикрывающий огонь: из какого оружия потратить 2 патрона?', rangedWithAmmo(p, 2).map(w => ({ id: w.uid, item: w.item, label: ITEMS[w.item].name + ' (' + availableAmmo(p, w) + ')' })), 'card.coveringFire.pick');
 };
 OPS['card.coveringFire.pick'] = (state, step) => {
     const p = player(state, step.player);
     const w = p.items.find(i => i.uid === step.answer);
-    if (w) w.ammo -= 2;
+    if (w) spendAmmo(p, w, 2);
     const companions = state.players.filter(o => o.id !== p.id && o.status === 'active' && o.room === p.room && !o.pod).map(o => ({ id: String(o.id), label: 'Взять с собой: ' + pname(o) }));
     if (companions.length) { ask(state, { kind: 'choice', player: p.id, title: 'Кого взять с собой?', options: [{ id: 'none', label: 'Никого' }, ...companions] }, { op: 'card.coveringFire.go', player: p.id }); return; }
     next(state, { op: 'move.start', player: p.id, noAttacks: true, then: BACK });
@@ -211,12 +211,12 @@ OPS['card.forcingFire'] = (state, step) => {
     const p = player(state, step.player);
     const adults = intrudersIn(state, p.room).filter(i => isAdultEquivalent(state, i));
     if (!adults.length) { log(state, 'Взрослых чужих нет.', 'minor'); next(state, BACK); return; }
-    choice(state, p, 'Подавляющий огонь: из какого оружия потратить 1 патрон?', rangedWithAmmo(p, 1).map(w => ({ id: w.uid, item: w.item, label: ITEMS[w.item].name + ' (' + w.ammo + ')' })), 'card.forcingFire.pick');
+    choice(state, p, 'Подавляющий огонь: из какого оружия потратить 1 патрон?', rangedWithAmmo(p, 1).map(w => ({ id: w.uid, item: w.item, label: ITEMS[w.item].name + ' (' + availableAmmo(p, w) + ')' })), 'card.forcingFire.pick');
 };
 OPS['card.forcingFire.pick'] = (state, step) => {
     const p = player(state, step.player);
     const w = p.items.find(i => i.uid === step.answer);
-    if (w) w.ammo -= 1;
+    if (w) spendAmmo(p, w, 1);
     const a = intrudersIn(state, p.room).find(i => isAdultEquivalent(state, i));
     if (a) repelIntruder(state, a);
     next(state, BACK);
@@ -227,7 +227,7 @@ OPS['card.myLittleFriend'] = (state, step) => {
     if (!gun) { log(state, 'Винтовки солдата нет.', 'minor'); next(state, BACK); return; }
     const opts = [];
     if (gun.ammo < ITEMS.soldierGun.weapon.max) opts.push({ id: 'load', label: 'Зарядить 1 патрон (' + gun.ammo + '/' + ITEMS.soldierGun.weapon.max + ')' });
-    if (gun.ammo > 0 && intrudersIn(state, p.room).length) opts.push({ id: 'burst', label: 'Стрелять очередью до конца патронов/чужих' });
+    if (canFire(p, gun) && intrudersIn(state, p.room).length) opts.push({ id: 'burst', label: 'Стрелять очередью до конца патронов/чужих' });
     choice(state, p, 'Моя крошка', opts, 'card.myLittleFriend.pick', { uid: gun.uid });
 };
 OPS['card.myLittleFriend.pick'] = (state, step) => {

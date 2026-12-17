@@ -13,7 +13,7 @@ import { ORIGINAL_EVENT_BY_ID } from '../data/original-cards.mjs';
 import { eventTextFor } from '../data/event-text.mjs';
 import { ROOM_TILES } from '../ship.mjs';
 import { repelIntruder } from './intruders.mjs';
-import { dealHits, applyHitsNoRoll } from './combat.mjs';
+import { dealHits, applyHitsNoRoll, canFire, availableAmmo, spendAmmo } from './combat.mjs';
 import { drawItem, giveItem, roomActionAvailable, objName } from './rooms.mjs';
 import { choice, doorOptions, repairOptions } from './actions.mjs';
 import { startSelfDestruct, stopSelfDestruct } from './events.mjs';
@@ -364,7 +364,7 @@ OPS['card.command.who'] = (state, step) => {
     if (step.draw !== false) drawCards(state, t, 1);
     const opts = [];
     if (!intrudersIn(state, t.room).length) opts.push({ id: 'move', label: 'Переместиться' });
-    if (intrudersIn(state, t.room).length && t.items.some(i => ITEMS[i.item].weapon && i.ammo > 0 && !i.broken)) opts.push({ id: 'shoot', label: 'Стрелять' });
+    if (intrudersIn(state, t.room).length && t.items.some(i => canFire(t, i))) opts.push({ id: 'shoot', label: 'Стрелять' });
     if (!opts.length) { log(state, pname(t) + ' не может выполнить приказ.', 'minor'); next(state, BACK); return; }
     ask(state, { kind: 'choice', player: p.id, title: 'Что делает ' + pname(t) + '?', options: opts }, { op: 'card.command.do', player: p.id, target: t.id, follow: step.follow });
 };
@@ -391,10 +391,10 @@ OPS['card.authority'] = (state, step) => OPS['card.command'](state, { ...step, e
 OPS['card.wouldYouKindly'] = (state, step) => OPS['card.command'](state, { ...step, effectOnlyRoom: true, effect: 'wouldYouKindly' });
 OPS['card.fanning'] = (state, step) => {
     const p = player(state, step.player); const g = p.items.find(i => i.item === 'sixShooter' && !i.broken);
-    if (!g || !g.ammo) { log(state, 'Шестизарядник пуст.', 'minor'); next(state, BACK); return; }
+    if (!g || availableAmmo(p, g) <= 0) { log(state, 'Шестизарядник пуст.', 'minor'); next(state, BACK); return; }
     const targets = intrudersIn(state, p.room);
     if (!targets.length) { next(state, BACK); return; }
-    const opts = []; for (let k = 1; k <= g.ammo; k++) opts.push({ id: String(k), label: k + ' патрон(ов) — ' + k + ' ранений' });
+    const opts = []; for (let k = 1; k <= availableAmmo(p, g); k++) opts.push({ id: String(k), label: k + ' патрон(ов) — ' + k + ' ранений' });
     ask(state, { kind: 'choice', player: p.id, title: 'Веер: сколько патронов потратить?', options: opts }, { op: 'card.fanning.n', player: p.id, uid: g.uid });
 };
 OPS['card.fanning.n'] = (state, step) => {
@@ -403,7 +403,7 @@ OPS['card.fanning.n'] = (state, step) => {
 };
 OPS['card.fanning.hit'] = (state, step) => {
     const p = player(state, step.player); const g = p.items.find(i => i.uid === step.uid); const it = state.intruders[step.answer];
-    if (g) g.ammo -= step.n;
+    if (g) spendAmmo(p, g, step.n);
     if (it) { log(state, '🔫 Веер: ' + step.n + ' выстрелов в ' + intruderLabel(state, it) + '.', 'combat'); dealHits(state, p, it, step.n, 0, { noRetaliation: true }); }
     next(state, BACK);
 };
@@ -934,17 +934,17 @@ OPS['laika.offer'] = (state, step) => {
 };
 OPS['card.tacticalMove'] = (state, step) => {
     const p = player(state, step.player);
-    const guns = p.items.filter(i => ITEMS[i.item].weapon && i.ammo > 0 && !i.broken);
+    const guns = p.items.filter(i => ITEMS[i.item].weapon && !i.broken && availableAmmo(p, i) > 0);
     if (!guns.length) { log(state, 'Нет патронов.', 'minor'); next(state, BACK); return; }
     const dests = neighbours(state, p.room).filter(r => state.ship.corridors[state.ship.rooms[p.room].exits.find(e => e.to === r).corridor].door !== 'closed');
     if (!dests.length) { log(state, 'Нет открытого прохода в соседнюю комнату.', 'minor'); next(state, BACK); return; }
     if (guns.length === 1) { OPS['card.tacticalMove.gun'](state, { ...step, answer: guns[0].uid, dests }); return; }
-    choice(state, p, 'Тактический манёвр: из какого оружия потратить патрон?', guns.map(g => ({ id: g.uid, item: g.item, label: ITEMS[g.item].name + ' (' + g.ammo + ')' })), 'card.tacticalMove.gun', { dests });
+    choice(state, p, 'Тактический манёвр: из какого оружия потратить патрон?', guns.map(g => ({ id: g.uid, item: g.item, label: ITEMS[g.item].name + ' (' + availableAmmo(p, g) + ')' })), 'card.tacticalMove.gun', { dests });
 };
 OPS['card.tacticalMove.gun'] = (state, step) => {
     const p = player(state, step.player); const w = p.items.find(i => i.uid === step.answer);
-    if (!w || !(w.ammo > 0)) { next(state, BACK); return; }
-    w.ammo--;
+    if (!w || availableAmmo(p, w) <= 0) { next(state, BACK); return; }
+    spendAmmo(p, w, 1);
     const intr = intrudersIn(state, p.room);
     if (intr.length > 1) { choice(state, p, 'Тактический манёвр: какого чужого увести с собой?', intr.map(i => ({ id: i.uid, label: intruderLabel(state, i) })), 'card.tacticalMove.intr', { dests: step.dests }); return; }
     OPS['card.tacticalMove.intr'](state, { ...step, answer: intr.length ? intr[0].uid : null });

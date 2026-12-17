@@ -5,6 +5,7 @@ import { killVoid } from './voidseeders.mjs';
 // resolves it immediately and removes it from the game.
 import { OPS, ask, next, log, player, pname, intrudersIn, room, roomName, drawCards, discardCard, isContam, askEngineKnown,
     restoreHealth, removeWound, gainKnowledge, removeFire, removeMalfunction, removeIntruder, intruderLabel, playersInRoom } from './core.mjs';
+import { KNOWLEDGE_MAX } from '../knowledge.mjs';
 import { repelIntruder } from './intruders.mjs';
 import { drawItem, giveItem } from './rooms.mjs';
 import { drawSupport, keepOneOf } from './items.mjs';
@@ -16,7 +17,6 @@ import { isReduxCarnomorphs } from '../dlc.mjs';
 const BREACH_ACTIONS = 3;
 const DAMAGE_CONTROL_TOKENS = 4;
 const PERSEVERANCE_DRAW = 3;
-const PERSEVERANCE_CAP = 10;
 const REQUISITION_DRAW = 3;
 const RESPITE_HEAL = 3;
 const REVELATION_KNOWLEDGE = 2;
@@ -75,12 +75,14 @@ OPS['feat.breach'] = (state, step) => {
     // "Ignore additional Action card costs" while resolving these Computer Actions.
     state.noComputerCost = (state.noComputerCost || 0) + BREACH_ACTIONS;
     state.noLockdownMalf = (state.noLockdownMalf || 0) + BREACH_ACTIONS;
-    next(state, { op: 'feat.breach.next', player: p.id, left: BREACH_ACTIONS, then: step.then });
+    next(state, { op: 'feat.breach.next', player: p.id, left: BREACH_ACTIONS,
+        costLeft: BREACH_ACTIONS, lockdownLeft: BREACH_ACTIONS, then: step.then });
 };
 OPS['feat.breach.next'] = (state, step) => {
     const p = player(state, step.player);
     if (step.answer === 'stop' || step.left <= 0 || p.status !== 'active') {
-        state.noLockdownMalf = Math.max(0, (state.noLockdownMalf || 0) - step.left);
+        state.noComputerCost = Math.max(0, (state.noComputerCost || 0) - (step.costLeft ?? 0));
+        state.noLockdownMalf = Math.max(0, (state.noLockdownMalf || 0) - (step.lockdownLeft ?? 0));
         next(state, step.then); return;
     }
     if (step.answer === 'go') {
@@ -213,12 +215,21 @@ OPS['feat.overpower'] = (state, step) => {
 // --- Perseverance: draw 3; each contamination drawn is discarded and replaced ---------------
 OPS['feat.perseverance'] = (state, step) => {
     const p = player(state, step.player);
-    let toDraw = PERSEVERANCE_DRAW, guard = 0;
-    while (toDraw > 0 && guard++ < PERSEVERANCE_CAP) {
-        if (!drawCards(state, p, 1, true)) break;
+    let toDraw = PERSEVERANCE_DRAW;
+    // A fixed attempt cap could stop before a clean Action card after a long run of Contamination.
+    // Count the clean cards available across both piles instead: Contamination-only leftovers cannot
+    // satisfy the printed draw and must not trigger an endless reshuffle/replacement loop.
+    let actionCardsLeft = [...p.deck, ...p.discard].filter(c => !isContam(c)).length;
+    while (toDraw > 0 && actionCardsLeft > 0) {
+        const handBefore = p.hand.length;
+        if (!drawCards(state, p, 1, true) || p.hand.length <= handBefore) break;
         const c = p.hand[p.hand.length - 1];
-        toDraw--;
-        if (isContam(c)) { discardCard(state, p, c); log(state, pname(p) + ' сбрасывает взятое заражение и берёт ещё карту.', 'minor'); toDraw++; }
+        if (isContam(c)) {
+            discardCard(state, p, c);
+            log(state, pname(p) + ' сбрасывает взятое заражение и берёт ещё карту.', 'minor');
+        } else {
+            toDraw--; actionCardsLeft--;
+        }
     }
     next(state, step.then);
 };
@@ -233,8 +244,8 @@ OPS['feat.requisition'] = (state, step) => {
 OPS['feat.respite'] = (state, step) => {
     const p = player(state, step.player);
     if (!p.wounds.length) { next(state, { op: 'feat.respite.heal', player: p.id, then: step.then }); return; }
-    ask(state, { kind: 'choice', player: p.id, title: 'Передышка: вылечить травму?',
-        options: [{ id: 'none', label: 'Не лечить травму' }, ...p.wounds.map(w => ({ id: w, label: WOUNDS[w].name }))] },
+    ask(state, { kind: 'choice', player: p.id, title: 'Передышка: сбросить серьёзную травму?',
+        options: [{ id: 'none', label: 'Не сбрасывать травму' }, ...p.wounds.map(w => ({ id: w, label: WOUNDS[w].name }))] },
         { op: 'feat.respite.wound', player: p.id, then: step.then });
 };
 OPS['feat.respite.wound'] = (state, step) => {
@@ -244,13 +255,25 @@ OPS['feat.respite.wound'] = (state, step) => {
 };
 OPS['feat.respite.heal'] = (state, step) => {
     const p = player(state, step.player);
-    restoreHealth(state, p, RESPITE_HEAL);
-    next(state, step.then);
+    if (step.answer === 'yes') { restoreHealth(state, p, RESPITE_HEAL); next(state, step.then); return; }
+    if (step.answer === 'no') { next(state, step.then); return; }
+    ask(state, { kind: 'choice', player: p.id, title: 'Передышка: восстановить до 3 здоровья?',
+        options: [{ id: 'yes', label: 'Восстановить 3' }, { id: 'no', label: 'Не лечить здоровье' }] },
+        { op: 'feat.respite.heal', player: p.id, then: step.then });
 };
 
 // --- Revelation --------------------------------------------------------------------------------
 OPS['feat.revelation'] = (state, step) => {
-    gainKnowledge(state, player(state, step.player), REVELATION_KNOWLEDGE);
+    const p = player(state, step.player);
+    const max = Math.min(REVELATION_KNOWLEDGE, Math.max(0, KNOWLEDGE_MAX - p.knowledge));
+    ask(state, { kind: 'choice', player: p.id, title: 'Откровение: сколько знаний получить (до ' + max + ')?',
+        options: Array.from({ length: max + 1 }, (_, n) => ({ id: String(n), label: String(n) })) },
+        { op: 'feat.revelation.amount', player: p.id, then: step.then });
+};
+OPS['feat.revelation.amount'] = (state, step) => {
+    const amount = Number(step.answer);
+    if (Number.isInteger(amount) && amount >= 0 && amount <= REVELATION_KNOWLEDGE)
+        gainKnowledge(state, player(state, step.player), amount);
     next(state, step.then);
 };
 

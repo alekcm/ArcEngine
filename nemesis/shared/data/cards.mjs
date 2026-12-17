@@ -221,7 +221,7 @@ export const ITEMS = {
     scientistPistol:{ deck: 'start', count: 0, name: 'Пистолет учёного', kind: 'heavy', weapon: { max: 3, facesTo: { 2: 6, crit: 6 } }, use: null,
                    text: 'Дальнобойное оружие, 3 патрона. Выстрел: результаты «2» и «✖» считаются «6».' },
     needleGun:   { deck: 'start', count: 0, name: 'Игольник', kind: 'heavy', weapon: { max: 2, repelShot: true }, loadOnly: 'reagent', use: null,
-                   text: 'Дальнобойное оружие, 2 патрона. Заряжается только «Регентом» или Значимыми предметами. Выстрел: вместо обычного выстрела отгоните 1 личинку или взрослого из комнаты.' },
+                   text: 'Дальнобойное оружие, 2 патрона. Заряжается только «Реагентом» или картой «Стимуляторы» вместо её обычного эффекта. Выстрел: вместо обычного выстрела отгоните 1 личинку или взрослого из комнаты.' },
     nailGun:     { deck: 'start', count: 0, name: 'Гвоздомёт', kind: 'heavy', weapon: { max: 5 }, loadOnly: 'tools', use: null,
                    text: 'Дальнобойное оружие, 5 патронов. Заряжается только картой уборщика «Должно сработать» или предметом «Инструменты».' },
     labRatGun:   { deck: 'start', count: 0, name: 'Пистолет подопытной', kind: 'heavy', weapon: { max: 3, facesPlus: [2, 3] }, use: null,
@@ -305,12 +305,15 @@ export const dropLocked = (key) => !!(ITEMS[key] && (ITEMS[key].quest || ITEMS[k
 export const LOAD_SOURCE_NAMES = {
     cartridge: 'Обойма шестизарядника',
     tools: 'Инструменты или «Должно работать»',
-    reagent: 'Реагент (или Значимый предмет)',
+    reagent: 'Реагент или карта «Стимуляторы»',
 };
 export function canLoadWith(key, source) {
     const d = ITEMS[key];
-    if (!d || !d.loadOnly) return true;
+    if (!d) return false;
+    if (d.weapon && d.weapon.grenadeOnly) return source === 'grenade';
+    if (!d.loadOnly) return true;
     if (d.loadOnly === 'tools') return source === 'tools' || source === 'itShouldWork';
+    if (d.loadOnly === 'reagent') return ['reagent', 'stimulants'].includes(source);
     return d.loadOnly === source;
 }
 
@@ -747,7 +750,7 @@ export const FIELD_DATA = {
     circleStrafe:        { name: 'Стрейф по кругу', cost: 1, reaction: true, effect: 'fdCircleStrafe', text: 'Реакция: когда вас атакует чужой — предотвратите атаку. Можете выстрелить в этого чужого.' },
     containment:         { name: 'Изоляция', cost: 1, effect: 'fdContainment', reactionToo: 'containmentReaction', text: 'Откройте и/или закройте любое число дверей в коридорах вашей комнаты. ИЛИ Реакция: выполняя действие с требованием «не в бою» в комнате с чужим — проигнорируйте это требование (карта сбрасывается автоматически).' },
     criticalAnalysis:    { name: 'Критический анализ', cost: 1, effect: 'fdAnalysis', text: 'Посмотрите 2 верхние карты колоды событий и верните каждую наверх или вниз. ИЛИ то же с 3 верхними картами колоды атак.' },
-    damageExpertise:     { name: 'Опыт ремонта', cost: 1, effect: 'fdDamage', noCombat: true, text: 'Уберите поломку. ИЛИ почините/сломайте двигатель в его комнате. ИЛИ откройте/закройте 1 дверь (уничтоженную можно закрыть).' },
+    damageExpertise:     { name: 'Опыт ремонта', cost: 1, effect: 'fdDamage', noCombat: true, text: 'Уберите поломку. ИЛИ почините/сломайте двигатель в комнате с ним. ИЛИ откройте/закройте 1 целую дверь. Уничтоженные двери нельзя закрыть этим действием.' },
     evasiveManeuvering:  { name: 'Манёвр уклонения', cost: 1, effect: 'fdEvasive', text: 'Сбросьте 1 карту: переместитесь без броска шума; при этом перемещении предотвратите 1 атаку чужого.' },
     hunkerDown:          { name: 'Затаиться', cost: 1, effect: 'fdHunker', noCombat: true, text: 'Сбросьте 1 карту. Уберите шум из всех коридоров вашей комнаты; можете закрыть любое число дверей вокруг. После этого вы обязаны спасовать.' },
     precisionShot:       { name: 'Точный выстрел', cost: 1, effect: 'fdPrecision', text: 'Выстрелите с +1 ранением; бросьте кубик боя дважды и выберите результат.' },

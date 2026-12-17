@@ -10,7 +10,7 @@ import { INTRUDER_NAMES } from '../data/cards.mjs';
 import { roomOfKind } from '../ship.mjs';
 import { faceValue } from './original.mjs';
 import { woundTotal, isOriginal } from './core.mjs';
-import { OPS, ask, log, next, intrudersIn, playersInRoom, room, roomName, tileOf, spawnIntruder, removeIntruder, loseHealth, gainContamination, killPlayer, turnOrder, corridorsOf, placeNoise, cardDef, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, fx } from './core.mjs';
+import { OPS, ask, log, next, intrudersIn, playersInRoom, room, roomName, tileOf, spawnIntruder, removeIntruder, loseAttackHealth, gainContamination, killPlayer, turnOrder, corridorsOf, placeNoise, cardDef, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, fx } from './core.mjs';
 
 const RANK = { butcher: 0, breeder: 1, shambler: 2, metagorger: 3 };
 const NEXT = { metagorger: 'shambler', shambler: 'breeder', breeder: 'butcher' };
@@ -496,7 +496,7 @@ OPS['carnomorph.metagorgerAttack'] = (state, step) => {
         return;
     }
     gainContamination(state, p, 1);
-    if (p.status === 'active') loseHealth(state, p, 1, 'атака');
+    if (p.status === 'active') loseAttackHealth(state, p, 1, 'атака', step);
     removeIntruder(state, it.uid, false);
     addCarnomorphToken(state, 'shambler');
 };

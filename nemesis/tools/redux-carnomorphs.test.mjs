@@ -6,7 +6,7 @@ import { ENEMY_SETS, enemySetsFor, enemySetName, enemySetAllowed, isReduxCarnomo
 import { RX_CARNOMORPH_TOKENS, RX_CARNOMORPH_ATTACK_CARDS, RX_CARNOMORPH_EVENT_CARDS,
     RX_CARNOMORPH_MUTATIONS, RX_CARNOMORPH_BUTCHER_CARDS } from '../shared/data/carnomorphs-redux.mjs';
 import { createGame } from '../shared/engine/setup.mjs';
-import { OPS, findRoomsByTile, tileOf, placeFire, heavyCount, handSlots } from '../shared/engine/core.mjs';
+import { OPS, findRoomsByTile, tileOf, placeFire, heavyCount, handSlots, run } from '../shared/engine/core.mjs';
 import { spawnCarnomorph, developCarnomorphBag, carnomorphAttackEffects, rxCarnomorphAttackEffects, mutationOptions } from '../shared/engine/carnomorphs.mjs';
 import { viewFor } from '../shared/view.mjs';
 import { roomOfKind, ROOM_TILES } from '../shared/ship.mjs';
@@ -59,6 +59,24 @@ test('RXSET-02 the Redux bag is random from the printed supply, with a reserve l
     assert.deepEqual(s.mutationDeck.slice().sort(), Object.keys(RX_CARNOMORPH_MUTATIONS).sort());
 });
 
+test('RXSET-ARMOR-02 Tactical Armor reduces one point total across a multi-part Attack', () => {
+    const s = game(), p = s.players[0]; p.health = 10; p.hand = [];
+    p.armor = { uid: 'tactical-armor-combined', item: 'tacticalArmor' };
+    s.carnomorphAdaptations = { revealed: 'tentacle' };
+    const it = { uid: 'armor-combined-shambler', type: 'shambler', room: p.room, hits: 0 };
+    s.intruders = { [it.uid]: it }; s.attackDeck = ['rxAtk-bash-0']; s.attackDiscard = [];
+    s.prompt = null; s.resume = null; s.queue = [{ op: 'attack', player: p.id, intruder: it.uid, context: 'phase' }]; run(s);
+    assert.equal(p.health, 8, '2 printed HP loss plus Tentacle’s 1 extra lose 2 after Tactical Armor reduces the Attack total by 1');
+});
+
+test('RXSET-ARMOR-01 Tactical Armor reduces Health loss from a Redux Carnomorph Attack', () => {
+    const s = game(), p = s.players[0]; p.health = 10;
+    p.armor = { uid: 'tactical-armor', item: 'tacticalArmor' };
+    const it = { uid: 'armor-test-shambler', type: 'shambler', room: p.room, hits: 0 };
+    s.intruders = { [it.uid]: it }; s.attackDeck = ['rxAtk-bash-0']; s.attackDiscard = [];
+    s.prompt = null; s.resume = null; s.queue = [{ op: 'attack', player: p.id, intruder: it.uid, context: 'phase' }]; run(s);
+    assert.equal(p.health, 9, 'the printed -1 applies to the two Health lost to the Attack');
+});
 test('RXSET-03 Redux bag development follows the base-game procedure with Carnomorph ranks', () => {
     const s = game();
     s.queue = [];
@@ -253,13 +271,15 @@ test('RXSET-10 Escape Master resolves a drawn card and still suffers the fleeing
     p.hand = []; p.discard = [];
     p.deck = ['soldier.rest#0', 'soldier.demolition#0'];
     const it = spawnCarnomorph(s, 'shambler', p.room);
-    s.queue = []; s.prompt = null; s.resume = null; s.pendingFleeAttacks = [];
+    s.queue = []; s.prompt = null; s.resume = null;
+    delete s.pendingFleeAttacks;
     const hp = p.health;
 
     OPS['attack'](s, { intruder: it.uid, player: p.id, context: 'escape', moving: true,
         dest: s.ship.rooms[p.room].exits[0].to, cardId: 'rxAtk-slash-0' });
     assert.equal(s.prompt.kind, 'cards');
     assert.equal(s.prompt.secret, true, 'the two drawn cards stay hidden from the table');
+    assert.equal(s.prompt.title, 'Мастер побега: выберите карту действия, которую разыграете вместо атаки');
     assert.deepEqual(s.prompt.cards.slice().sort(), ['soldier.demolition#0', 'soldier.rest#0']);
     assert.equal(p.hand.length, 0, 'both drawn cards are discarded after the choice');
     assert.equal(s.pendingFleeAttacks.length, 1);
@@ -275,6 +295,67 @@ test('RXSET-10 Escape Master resolves a drawn card and still suffers the fleeing
     assert.equal(s.pendingFleeAttacks.length, 0, 'the parked attack is replayed, not lost');
     assert.equal(p.health, hp - 1, 'the original attack still lands after the drawn card');
     assert.ok(p.discard.some(c => c.startsWith('contam#')), 'Slash still contaminates');
+});
+
+test('Escape Master hides its draw and only offers non-Contamination cards to play', () => {
+    const ordinary = game(), ordinaryPlayer = ordinary.players[0];
+    ordinaryPlayer.mutationCard = null;
+    ordinaryPlayer.hand = []; ordinaryPlayer.discard = []; ordinaryPlayer.deck = ['soldier.rest#0'];
+    const ordinaryTarget = spawnCarnomorph(ordinary, 'shambler', ordinaryPlayer.room);
+    ordinary.queue = []; ordinary.prompt = null; ordinary.resume = null;
+    OPS['attack'](ordinary, { intruder: ordinaryTarget.uid, player: ordinaryPlayer.id,
+        context: 'escape', moving: true, cardId: 'rxAtk-slash-0' });
+    assert.notEqual(ordinary.prompt?.kind, 'cards', 'moving alone does not activate Escape Master');
+    assert.deepEqual(ordinaryPlayer.deck, ['soldier.rest#0']);
+
+    const s = game(), p = s.players[0];
+    p.mutationCard = 'escapeMaster'; p.mutationRedux = true;
+    p.hand = []; p.discard = [];
+    p.deck = ['contam#escape', 'soldier.rest#0'];
+    s.secret.contamInfected['contam#escape'] = false;
+    const it = spawnCarnomorph(s, 'shambler', p.room);
+    s.queue = []; s.prompt = null; s.resume = null; s.pendingFleeAttacks = [];
+    const logStart = s.log.length;
+
+    OPS['attack'](s, { intruder: it.uid, player: p.id, context: 'escape', moving: true,
+        dest: s.ship.rooms[p.room].exits[0].to, cardId: 'rxAtk-slash-0' });
+
+    assert.equal(s.prompt.kind, 'cards');
+    assert.equal(s.prompt.secret, true);
+    assert.deepEqual(s.prompt.cards, ['soldier.rest#0']);
+    assert.deepEqual(p.discard, ['contam#escape', 'soldier.rest#0']);
+    assert.ok(!s.log.slice(logStart).some(entry => /берёт 2 карт/.test(entry.text)),
+        'the private Escape Master draw does not reveal a public draw message');
+});
+
+test('Escape Master skips non-moving and already-replayed attacks, and auto-resumes if it draws no Action cards', () => {
+    for (const { moving, escapeMasterOffered } of [
+        { moving: false, escapeMasterOffered: false },
+        { moving: true, escapeMasterOffered: true },
+    ]) {
+        const s = game(), p = s.players[0];
+        p.mutationCard = 'escapeMaster'; p.mutationRedux = true;
+        p.hand = []; p.discard = []; p.deck = ['soldier.rest#0'];
+        const it = spawnCarnomorph(s, 'shambler', p.room);
+        s.queue = []; s.prompt = null; s.resume = null; s.pendingFleeAttacks = [];
+        OPS['attack'](s, { intruder: it.uid, player: p.id, context: 'escape', moving,
+            escapeMasterOffered, cardId: 'rxAtk-slash-0' });
+        assert.notEqual(s.prompt?.kind, 'cards');
+        assert.deepEqual(p.deck, ['soldier.rest#0']);
+    }
+
+    const s = game(), p = s.players[0];
+    p.mutationCard = 'escapeMaster'; p.mutationRedux = true;
+    p.hand = []; p.discard = []; p.deck = ['contam#em1', 'contam#em2'];
+    s.secret.contamInfected.em1 = false;
+    s.secret.contamInfected.em2 = false;
+    const it = spawnCarnomorph(s, 'shambler', p.room);
+    s.queue = []; s.prompt = null; s.resume = null; s.pendingFleeAttacks = [];
+    OPS['attack'](s, { intruder: it.uid, player: p.id, context: 'escape', moving: true,
+        dest: s.ship.rooms[p.room].exits[0].to, cardId: 'rxAtk-slash-0' });
+    assert.equal(s.prompt, null, 'two Contamination cards do not create an impossible choice');
+    assert.equal(s.queue[0].escapeMasterOffered, true, 'the attack resumes instead of offering Escape Master again');
+    assert.deepEqual(s.pendingFleeAttacks, []);
 });
 
 test('RXSET-11 Redux fire destroys a Metagorger and only wounds larger Carnomorphs', () => {

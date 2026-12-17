@@ -4,7 +4,9 @@
 
 Это приложение к [постраничному аудиту правил](NEMESIS_AUDIT.md). Результаты воспроизводимых сценариев — в [протоколе тестов](NEMESIS_AUDIT_TEST_RESULTS.md), исходники — в `nemesis/tools/audit.test.mjs`.
 
-> **Статус документа.** Таблицы ниже — снимок аудита **до** исправлений (база `f3571bd`). Колонки с меткой **T** описывают, что именно было не так и каким тестом это ловилось; после правок в ветке `arena/d2b2103a-arcengine` все эти тесты проходят (**94/94**). Актуальные значения данных и перечень изменений — [NEMESIS_AUDIT.md](NEMESIS_AUDIT.md) §3 и [протокол](NEMESIS_AUDIT_TEST_RESULTS.md) §6. Уже приведено к оригиналу: 14 карт Королевы, 8 схем координат, стартовые 6/5/3, энергопистолет без патронов, Smart Gun с перебросом, Sentry с SMG, 12 карт CEO, иконки и Computer 21 комнаты, тех. входы и коридор Рубка → 002, Medkit «и/или», опциональная усиленная броня.
+> **Статус документа (сверка продолжается, 2026-12-16).** Этот реестр накопительный: прежние `S`/`T` — утверждения о расхождениях в момент их обнаружения, а не доказательство текущего состояния. Для каждого устаревшего вывода требуется повторная проверка текущих данных, обработчика и соответствующего теста. Старые ссылки на ветки, базу и сводку 94/94 удалены: они не описывают текущую рабочую ветку. `R` означает частично проверенную реализацию; `U` — открытый вопрос источника/физического состава; см. определения ниже.
+>
+> **Сверено на текущем коде этой ветки:** глобальные условия Ab Ovo, Emergency Post-mortem и Necroscopy учитывают анализ другим персонажем; Highest Bidder учитывает надетую Support Armor (`OBJ-02/04/05` в `nemesis/tools/audit.test.mjs`). Проверены/покрыты текущими тестами Smart Rifle (новый `ITEM-14`), Sonic Gun (`ITEM-12`), Tactical Hatchet (`ITEM-13`), Bounty Hunter Gun, Old Six Shooter и Cartridge. Эти статусы не означают завершение остальных сотен строк: ниже сохраняются только еще не подтверждённые отметки и точные границы проверки.
 
 ## Как читать таблицы
 
@@ -26,21 +28,21 @@
 | Колода / комплект | Оригинал / дополнительный источник | Реализация | Итог |
 |---|---|---|---|
 | Attack | 15 изображённых вариантов + ещё 5 Bite = **20** | 20, Bite ×6 | **OK**, `OK-01`; эффекты ниже |
-| Queen Health | 9 вариантов, **14 физических карт** по `Атака.txt` | 9 карт, каждый вариант по одному | **T**, `DECK-01` |
+| Queen Health | 9 вариантов, **14 физических карт** по `Атака.txt` | 14 карт с тиражами 1/2/3 как напечатано | **OK**, `DECK-01` (количество и copies; не все эффекты) |
 | Serious Wounds | 8 вариантов ×3 = **24** | 24 | **OK**, `OK-03`; эффекты ниже |
 | Green Items | 8 вариантов, **30** по `Атака.txt` | 30 с правильными тиражами | **OK** состава, `OK-02`; не всех эффектов |
 | Red Items | 10 вариантов, **30** по `Атака.txt` | 30 с правильными тиражами | **OK** состава, `OK-02`; не всех эффектов |
 | Yellow Items | 9 вариантов | 28 карт, все 9 названий | **R/U**: `Атака.txt` не задаёт тиражи жёлтых; физические тиражи не сертифицированы |
 | Support Equipment | 25 вариантов | 25, по одному | **R** состава; есть существенные ошибки эффектов |
-| Action, 18 персонажей | 17×10 + CEO×12 = **182** | 18×10 = **180** | **T**, `CARD-03`; у CEO отсутствуют две реакции |
+| Action, 18 персонажей | 17×10 + CEO×12 = **182** | **182** | **OK по числу карт**: `CARD-03` проверяет CEO 12 карт, включая две дополнительные реакции; их потоки покрыты `CEO-01/02` |
 | Field Data | 18 вариантов | 18 | **R** состава; эффекты неоднородны |
-| Feats | 12 вариантов, при подготовке 6 | 12 / в игре 6 | **OK** количества, `OK-04`; 3 ошибки эффекта ниже |
+| Feats | 12 вариантов, при подготовке 6 | 12 / в игре 6 | **OK** количества, `OK-04`; эффекты имеют разный уровень проверки, см. поимённые verdicts ниже |
 | Adaptations | 8 вариантов, при подготовке 3 | 8 / в игре 3 | **OK** количества, `OK-04`; не всех комбинаций |
 | Objectives | 14 Personal + 14 Corporate | 14 + 14, с фильтром числа игроков | **R** состава; ошибки predicates ниже; все ограничения по числу игроков не сертифицированы |
-| Quest Items | 18 двусторонних карт | Не соответствующий им набор упрощённых предметов/флагов | **S/T**, нет общей модели активации; `QUEST-01` |
-| Starter Items / пассивы | Листы `StarterItemDeck_Front_1/2`, связанные обороты | Часть заменена другими эффектами, часть отсутствует | **T/S**, `START-*`, `ANDROID-*` |
-| Contamination | `493A1E5B624CCC2F7586A861DBDE87587A06E29A_Contamination.jpg`, разделы правил 20/23 | Scan/Infection/Eclosion существуют | **OK** отдельных процедур; **U** физического состава/всех вероятностей; **T** Synthetic и финальной проверки |
-| Coordinates | 8 лицевых сторон `Nemesis3.0_Cards_Coordinates.jpg` | Только 4, из них 3 не напечатаны | **T**, `MAP-03`; также скрытая карта восстанавливается из seed (`INV-07`) |
+| Quest Items | 18 двусторонних карт | 18 character Quest slots, generic closed→open action and Tools bypass | **R/S**: shared activation lifecycle exists (`QUEST-01/02`); correctness of 18 printed activated sides/effects is still incomplete and requires per-card audit |
+| Starter Items / пассивы | Листы `StarterItemDeck_Front_1/2`, связанные обороты | Character setup data covers all 18; dedicated equipment and several passive hooks have scoped checks | **R**: setup inventory is not proof of every printed effect; see per-item statuses and open combinations (`START-*`, `ANDROID-*`) |
+| Contamination | `493A1E5B624CCC2F7586A861DBDE87587A06E29A_Contamination.jpg`, разделы правил 20/23 | Scan/Infection/Eclosion существуют | **OK** по отдельным процедурам (`ANDROID-01/02/03`, `END-03`); **U** физического состава/всех вероятностей и полного сквозного endgame |
+| Coordinates | 8 лицевых сторон `Nemesis3.0_Cards_Coordinates.jpg` | Все 8 распознаны и внесены | **OK** состава (`MAP-03`); отдельно остаётся публичное восстановление скрытой карты из seed (`INV-07`) |
 | Карты/памятки персонажей | 18 `CharacterTile_*`, Dashboard | 18 персонажей | **R**: подтверждено наличие; числовые параметры/все пассивы не сертифицированы |
 
 Данные: `nemesis/shared/data/cards.mjs:14–40, 94–112, 154–264, 279–651, 656–677, 681–813`; сборка колод: `nemesis/shared/engine/setup.mjs:10–64`.
@@ -52,13 +54,13 @@
 | Вариант | Ожидаемый напечатанный эффект | Verdict |
 |---|---|---|
 | Bite (`bite`) ×6 | Heavily Injured → смерть, иначе 1 Serious Wound | **OK** тиража; **R** основного эффекта; все защиты/массовые атаки не сертифицированы |
-| Blood Sense (`bloodSense`) | Adult −2 HP; Drone/Queen −2 HP и следует за перемещавшимся персонажем | **T**, `COMBAT-02`: follow теряет исходную комнату до окончания Move |
+| Blood Sense (`bloodSense`) | Adult −2 HP; Drone/Queen −2 HP и следует за перемещавшимся персонажем | **OK в `COMBAT-02`**: Intruder следует за перемещающимся персонажем в destination; все timing/destination variants не проверены |
 | Deadly Claws 1 (`claws1`) | Adult −1 HP; Drone: смерть/1/2 Wounds по состоянию; Queen −2 HP | **R**: соответствующие ветки в данных есть |
 | Deadly Claws 2 (`claws2`) | Adult −2 HP; Drone как выше; Queen −3 HP | **R** |
 | Deadly Claws 3 (`claws3`) | Adult −1 HP + Contamination; Drone как выше; Queen −2 HP + Contamination | **R** |
 | Fury 1 (`fury1`) | Adult −2 HP + Contamination; Drone/Queen: Heavily Injured в комнате погибают, остальные получают Wound | **R**; дополнительные условия реакций и очереди требуют сценариев |
 | Fury 2 (`fury2`) | Adult −1 HP + Contamination; Drone/Queen как выше | **R** |
-| Infecting (`infecting`) | Adult/Drone −2 HP; Queen даёт Contamination и Larva при отсутствии Larva | **R** основного эффекта; **T** отсутствие иммунитета Android (`ANDROID-02`) |
+| Infecting (`infecting`) | Adult/Drone −2 HP; Queen даёт Contamination и Larva при отсутствии Larva | **R** основного эффекта; Android immunity to Larva подтверждён `ANDROID-02`; сочетание именно этого Attack card с Android отдельно не тестировалось |
 | Miss (`miss`) | Нет эффекта; перемешать Attack deck | **R**; это не подтверждение всех модификаторов Adaptations |
 | Scratch 1 (`scratch1`) | −1 HP | **R** |
 | Scratch 2 (`scratch2`) | −1 HP + Contamination | **R** |
@@ -78,14 +80,14 @@
 | `q0pool`: discard 0, Queen returns to pool при атаке персонажа | 1 | 1 | **R** эффекта |
 | `q0draw`: discard 0, Characters в комнате draw 2 | 1 | 1 | **R** |
 | `q0repel`: discard 0, Repel Queen | 1 | 1 | **R** |
-| `q1repel`: discard 1, Repel Queen | **2** | **1** | **T**, `DECK-01` |
+| `q1repel`: discard 1, Repel Queen | **2** | **2** | **OK**, `DECK-01` |
 | `q1noise`: discard 1, Characters в комнате Noise roll | 1 | 1 | **R** |
-| `q2malf`: discard 2, Malfunction в комнате Queen | **3** | **1** | **T**, `DECK-01` |
-| `q2act`: discard 2, Activate Queen | **3** | **1** | **T**, `DECK-01` |
+| `q2malf`: discard 2, Malfunction в комнате Queen | **3** | **3** | **OK**, `DECK-01` |
+| `q2act`: discard 2, Activate Queen | **3** | **3** | **OK**, `DECK-01` |
 | `q3bag`: discard 3, до 3 Queen tokens в мешок при атаке персонажа | 1 | 1 | **R**; ограничение доступным запасом требует отдельного контроля |
 | `q3act`: discard 3, Activate Queen | 1 | 1 | **R** |
 
-**OK:** числовой Combat result ≤ накопленных Hits вызывает процедуру Queen (`OK-09`). **T:** Queen Health continuation может уступить место меню следующего действия (`QUEUE-02`). Комментарий «12» перед массивом не соответствует ни его фактической длине 9, ни требуемым 14 картам.
+**OK:** числовой Combat result ≤ накопленных Hits вызывает процедуру Queen (`OK-09`). **OK:** `DECK-01` проверяет 14 физических карт и все напечатанные copies; итоговый массив строится из 9 face definitions с нужными тиражами. **T** по Queen Health queue (`QUEUE-02`) оставлен отдельно: его resolution требует собственного сценарного подтверждения.
 
 ## 4. Green Items — все 8 вариантов
 
@@ -94,15 +96,15 @@
 | Оригинал / ID | Тираж | Сверка эффекта |
 |---|---:|---|
 | Adrenaline Injection / `adrenaline` | 3 | **R**: оригинал действительно Draw 2, любое число Actions за этот Turn, Pass последним. Базовая ветка есть; комбинации с Interruption/последним персонажем не проверены |
-| Antiseptic / `antiseptic` | 3 | **R**: убрать Contamination из руки без Scan; базовый handler есть |
+| Antiseptic / `antiseptic` | 3 | **ITEM-AUDIT-02** verifies one Contamination is removed without scanning, the item is consumed, and the separate Slime marker is preserved. Other mode interactions remain **R**. |
 | Autodoc / `autodoc` | 3 | **R**: сбросить руку **и Action deck**, убрать все Contamination из discard, Larva, затем Pass. Ветка существует; не следует переносить на неё вывод о Surgery автоматически |
-| Caffeine Pills / `caffeine` | 3 | **R**: Draw 3; общий добор Android не соответствует Synthetic |
-| Medical Stapler / `stapler` | 7 | **R**: Wound **OR** 2 HP; выбор OR предусмотрен |
-| Medkit / `medkit` | 5 | **T**, `ITEM-01`: оригинальное **AND/OR** заменено выбором только одного эффекта |
-| Stimulants / `stimulants` | 3 | **R**: Draw 2 **OR** 2 HP; базовый выбор есть |
-| Synthetic Food / `synthFood` | 3 | **R**: Repel 1 Adult, затем Noise в комнате, куда он переместился; базовая ветка есть, взаимодействия с Fearless/выбором Adult требуют сценариев |
+| Caffeine Pills / `caffeine` | 3 | **T — `CARD-04f`**: Caffeine Pills are a separate Green Item, not the `Stimulants` card accepted by Needle Gun. They resolve their printed Draw 3 and cannot be spent to load the gun. Android/hand-cap/reshuffle boundaries remain **R**. |
+| Medical Stapler / `stapler` | 7 | **ITEM-REQUIREMENTS-05** verifies the menu requires either a healable Wound or missing Health and disables the Item for Android; OR resolution branches remain **R**. |
+| Medkit / `medkit` | 5 | **ITEM-01/REQUIREMENTS-05** verify combined Wound+3 HP resolution, menu gating when no heal target exists, and Android Synthetic exclusion. Other target/Original wound combinations remain **R**. |
+| Stimulants / `stimulants` | 3 | **T — `CARD-04d/04g`**: when carrying a partially loaded Needle Gun, this card offers its regular Draw 2 / Heal 2 effect or spends itself to load 1 round instead. Android may choose loading while the normal Stimulants effect remains draw-only. Caffeine Pills are a separate Item and do not qualify (`CARD-04f`). Other Android/target combinations remain **R**. |
+| Synthetic Food / `synthFood` | 3 | **ITEM-REQUIREMENTS-04** verifies the menu requires an Adult-equivalent target; Repel→Noise resolution and Fearless/target-order branches remain **R**. |
 
-**OK по коду:** Medkit/Medical Stapler используют `healChoice` с выбором другого Character и его согласием (`rooms.mjs:195–222`). Нельзя объявлять эти окна отсутствующими. Другие лечебные ветки не унифицированы: например, Stimulants heal напрямую восстанавливает только владельца (`items.mjs:287–291`); полная применимость раздела 14.8 требует отдельных сценариев. Android не должен применять Green Items на себя и обычно лечится только Self-Repair; эти ограничения не реализованы (основной отчёт, A13). Явное исключение Respite сохранено отдельно.
+**OK по коду:** Medkit/Medical Stapler используют `healChoice` с выбором другого Character и его согласием (`rooms.mjs:195–222`). Нельзя объявлять эти окна отсутствующими. Другие лечебные ветки не унифицированы: например, Stimulants heal напрямую восстанавливает только владельца (`items.mjs:287–291`); полная применимость раздела 14.8 требует отдельных сценариев. Для Android ограничение лечения Green Items подтверждено `CARD-06`; Self-Repair остаётся его основным способом лечения. Явное исключение Respite сохранено отдельно.
 
 ## 5. Red Items — все 10 вариантов
 
@@ -110,16 +112,16 @@
 
 | Оригинал / ID | Тираж | Сверка эффекта |
 |---|---:|---|
-| Energy Charge / `energyCharge` | 10 | **OK**: именно **3** ammo, `OK-10`, а не ошибочно прочитанные 2. Альтернатива Open/Close Door есть. **S**: ограничения специальных оружий и Robot/UPS не реализованы полностью |
+| Energy Charge / `energyCharge` | 10 | **R**: +3 ammo and Open/Close Door are implemented; weapon selection filters through `canLoadWith('energyCharge')`. No focused matrix covers every special weapon/armor case. CEO Robot charge markers are handled by Robot abilities, not this ammo-loading path. |
 | Evacuation Key / `evacKey` | 1 | **R**: Lock/Unlock 1 Pod своей секции; не тождествен активированному Quest-предмету Convict |
-| Flashbang / `flashbang` | 3 | **R**: Move без Intruder Attacks; сопутствующие Noise и продолжения не сертифицированы |
+| Flashbang / `flashbang` | 3 | **ITEM-REQUIREMENTS-04** checks availability only when an open movement route exists. Actual no-Attack movement, Noise and continuation remain **R**. |
 | Grenade / `grenade` | 5 | **R**: 2 Hits всем Intruders, до 2 не переносимых Eggs, Characters −3 HP. Не путать с **Crit** у Grenade Launcher. Все условия цели/Noise в Nest не покрыты тестом |
 | Military Taser / `taser` | 3 | **R**: Repel 1 Intruder **OR** выбранный Character сбрасывает руку |
-| Personal Log Codes / `logCodes` | 1 | **R**: тайно просмотреть Objectives выбранного Character; помещение с исправным Computer. В игре есть общий дефект секретных prompts, `INV-02/03` |
-| Remote Detonator / `detonator` | 2 | **S**: оригинал — **любая комната с красным item icon**, Crit всем Intruders, Characters −3 HP. Код требует ≥2 красных icons и даёт **3 Hits**, а текст данных говорит о трёх icons. `items.mjs:168–174, 348–355` |
+| Personal Log Codes / `logCodes` | 1 | **T — `ITEM-LOG-CODES-01`** verifies working-Computer gating and that the selected Character's Objective text is visible only to the user who played the Item. Other Objective states/card-count/privacy combinations remain **R**. |
+| Remote Detonator / `detonator` | 2 | **AUDIT-FIX-06/ITEM-REQUIREMENTS-04** verify the one-red-icon target and instant Intruder kill, and that play is blocked when no revealed eligible Room exists. Full Character damage and all target states remain **R**. |
 | Security Armor / `armor` | 3 | **R**: одноразовая отмена раскрытой Adult Attack есть. Доступность брони при Heavily Injured правильно ограничена (`ITEM-09`), но все окна этой реакции не сертифицированы |
-| Self-Destruct Key / `selfDestructKey` | 1 | **R**: запуск/остановка Autodestruct в исправной Computer Room; зависит от правильной карты помещений и Computer icons |
-| Support Crate / `supportCrate` | 1 | **R**: 3 Support → оставить 1, остальные вниз. **S**: немедленное бесплатное использование при получении не оформлено как полноценное отдельное окно; переполнение рук — `QUEUE-03` |
+| Self-Destruct Key / `selfDestructKey` | 1 | **ITEM-REQUIREMENTS-01/UTILITY-VEST-01** verify the action menu and Utility Vest's second-item list reject use away from a working Computer. The actual start/stop resolution remains **R**. |
+| Support Crate / `supportCrate` | 1 | **OK in `ITEM-SUPPORT-CRATE-01`**: gaining it offers an immediate free-use yes/no window, and accepting draws 3 Support and keeps 1. Heavy-item overflow remains a separate general queue concern (`QUEUE-03`). |
 
 Remote Detonator имеет напечатанный значок **Not in Combat**. Карточные ограничения этого вида нужно унифицировать, а не полагаться только на общий `itemRequirement`.
 
@@ -129,15 +131,15 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 
 | Оригинал / ID | Сверка |
 |---|---|
-| Cables / `cables` | **R/S**: полная зарядка и ремонт Computer + Computer Action предусмотрены; не соблюдены все исключения специальных starters/Robot |
-| Duct Tape / `ductTape` | **S**: нет напечатанного варианта объединить два Heavy Items в одном Hand slot; оставлены ремонт Malfunction/Engine |
-| Engine Key / `engineKey` | **R**: проверить Engine или Move в Engine Room и Pass; переход/атаки/сохранение приватности требуют комбинационных тестов |
-| Fire Extinguisher / `extinguisher` | **R**: убрать Fire или Repel 1 Intruder; все ограничения Repel не сертифицированы |
-| Glowstick / `glowstick` | **R**: Move в Unexplored Room без Noise либо melee без Contamination/ответа; базовые ветки есть |
+| Cables / `cables` | **ITEM-REQUIREMENTS-01** checks that play is blocked without a compatible loaded weapon target or a malfunctioning Computer, and enabled for the repair branch. Ammo amount, compatible-weapon matrix and Computer resolution remain **R**. |
+| Duct Tape / `ductTape` | **ITEM-REQUIREMENTS-02/AUDIT-FIX-14** verify the tape option requires 2 Heavy Items and raises hand capacity by 1. Actual bound-item lifecycle after dropping/trading, plus Malfunction/Engine branches, remains **R**. |
+| Engine Key / `engineKey` | **T — `ITEM-ENGINE-KEY-01`** verifies the Engine Room move branch and forced Pass. Computer/Engine-check alternatives, all destinations, and movement/exploration edge cases remain **R**. |
+| Fire Extinguisher / `extinguisher` | **T — `SUPPORT-EXTINGUISHER-01`**: availability and target selection require an Adult-equivalent Intruder, not a Larva; the printed Repel restriction is enforced. Fire suppression remains in the existing Yellow Item audit; other target ranks/DLC remain **R**. |
+| Glowstick / `glowstick` | **ITEM-REQUIREMENTS-04** verifies the action is blocked without an adjacent Unexplored Room or melee target, and the prompt shows only available branches. Noise/retaliation resolution remains **R**. |
 | Nemesis Plans / `nemesisPlans` | **R**: просмотр неразведанных комнат есть; все печатные альтернативы/количество и приватность не сертифицированы |
-| Reagent / `reagent` | **R**: Fire + Repel Adult. **S**: не реализована полноценная специальная зарядка Scientist Gun вместо обычного эффекта |
-| Technical Corridors Plan / `techPlan` | **S**: сам переход есть, но пользуется неверным списком Tech Entrances (`MAP-01`) |
-| Tools / `tools` | **T**, `QUEST-01`: отсутствует напечатанная альтернатива **Activate your Quest Item, ignore its requirements**. **S**: специальная зарядка Janitor Gun и ряд квестовых состояний не соответствуют оригиналу |
+| Reagent / `reagent` | **T — `CARD-04c`**: offers the printed Fire + Repel Adult effect or, instead, consumes Reagent to add 1 Needle Gun round. The loading branch spends the one-use card without placing Fire; when the gun is full, the normal effect proceeds without a reload prompt (`CARD-04h`). Other Reagent targets/effect edge cases remain **R**. |
+| Technical Corridors Plan / `techPlan` | **OK по списку входов**: использует проверенный набор Tech Entrances (`MAP-01`); route legality / continuation after Move остаются на отдельной сверке |
+| Tools / `tools` | **ITEM-REQUIREMENTS-02/QUEST-01/02** verify the menu requires a repair/Engine branch or closed Quest and offers the Quest option when present. Full lifecycle of all ignored requirements and weapon-loading path remains **R**. |
 
 ## 7. Support Equipment — все 25 вариантов
 
@@ -145,31 +147,31 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 
 | № | Оригинал / ID | Сверка |
 |---:|---|---|
-| 1 | Assault Rifle / `assaultRifle` | **T**, `ITEM-05/06`: natural 2 должен быть Crit, даже после изменения результата и против Queen; оба случая нарушены |
-| 2 | Assault Shotgun / `assaultShotgun` | **R**: all ammo → 1 Hit + Prevent Attack предусмотрено; допустимость при 0 ammo и все тайминги не сертифицированы |
-| 3 | Autoloader Belt / `autoloaderBelt` | **R**: 3 ammo, использовать как ammo своих оружий, заряжать Energy Charge; основные flags есть, все сочетания специальных оружий не проверены |
+| 1 | Assault Rifle / `assaultRifle` | **OK в проверенных случаях**: natural 2 остаётся Crit после Agile и против Queen (`ITEM-05/06`). Другие оружейные модификаторы не исчерпаны. |
+| 2 | Assault Shotgun / `assaultShotgun` | **T — `SUPPORT-BELT-05`**: zero magazine ammo with Autoloader Belt rounds still offers the reaction, consumes all shared ammo, prevents the Adult Attack and deals its 1 Hit. Without Belt, empty-ammo gating and other timing/rank combinations remain **R**. |
+| 3 | Autoloader Belt / `autoloaderBelt` | **T — `SUPPORT-BELT-01–10`**: Energy Charge reloads the Belt to its 3-ammo cap; normal/Command fire, both Soldier burst actions, `Fanning`, `Tactical Move`, Covering/Forcing/Suppressing Fire, Assault Shotgun's all-ammo reaction, Medic's Original Injection, and Void Panic's Hallucinations use shared rounds. Since the Belt says its markers count as ammo in **any** Weapon, an ammo payment may spend Belt rounds through an ammo-free Weapon (`SUPPORT-BELT-10`); ordinary shots from weapons that need no ammo still do not spend them. Belt rounds do not substitute for a Grenade Launcher’s Grenade charge (`SUPPORT-BELT-07`). Further weapon-mode combinations remain **R**. |
 | 4 | Automatic Shotgun / `automaticShotgun` | **R**: +1 Hit указан; все броски/модификаторы не сертифицированы |
-| 5 | Bayonet / `bayonet` | **S**: данные знают о совместном Hand slot, но `heavyCount` считает два предмета отдельно. Orange Malfunction/предотвращение атаки смоделированы упрощённо |
-| 6 | BF Gun / `bfGun` | **R**: дополнительный Hit без ещё одного Combat roll заявлен в данных; взаимодействия натурального/модифицированного результата не сертифицированы |
+| 5 | Bayonet / `bayonet` | **OK в проверенных случаях**: ranged weapon + Bayonet share a Hand slot (`core.mjs:431`); `AUDIT-FIX-08` checks Adult-only prevention and broken marker, routing tests check reaction exposure. Full intruder rank/weapon combinations remain untested. |
+| 6 | BF Gun / `bfGun` | **T — `SUPPORT-BFGUN-01`**: the +1 Hit is keyed to a natural 5; a natural 4 changed to 5 by Hardened Carapace no longer triggers it, while a natural 5 still does. Other combat modifiers/ranks remain **R**. |
 | 7 | Biohazard Armor / `biohazardArmor` | **R**: Contamination → −1 HP есть; случаи HP0 требуют исправления `HP-01` |
 | 8 | Drum Mag Rifle / `drumMagRifle` | **R**: 7 ammo, special effect нет; общий Shoot требует отдельной сертификации |
-| 9 | Engineering Equipment / `engineeringEquipment` | **S**: Door action получает глобальный выбор двери вместо области, установленной общим правилом Door Actions (раздел 19.1) |
+| 9 | Engineering Equipment / `engineeringEquipment` | **OK по напечатанной области**: “Open or Close 1 Door” не ограничивает комнату; общий выбор корабельных дверей совпадает. `ITEM-ENG-01` проверяет не-соседнюю дверь; Not in Combat restriction остаётся отдельным условием. |
 | 10 | Flamethrower / `flamethrower` | **R**: no ammo и Fire по специальным результатам представлены; все symbol/modified-result случаи не сертифицированы |
 | 11 | Gatling Gun / `gatlingGun` | **R**: оба Hand slots, +2 ammo → +2 Hits есть; переполнение/передача — общие дефекты вместимости |
-| 12 | Grenade Launcher / `grenadeLauncher` | **T**: нельзя обычный Shoot (`ITEM-02`), нельзя зарядка Armory (`ITEM-03`), эффект — **Crit всем Intruders**, не 1 Hit (`ITEM-10`). Печатная замена Grenade на reload также требует полного потока |
+| 12 | Grenade Launcher / `grenadeLauncher` | **OK в проверенных ограничениях/эффекте**: обычного single-target Shoot нет (`ITEM-02`), Armory без Grenade не заряжает (`ITEM-03`), выстрел даёт Crit всем Intruders (`ITEM-10`), Autoloader Belt не подменяет Grenade charge (`SUPPORT-BELT-07`). Полный поток замены Grenade/reload и все особые цели ещё не сертифицированы. |
 | 13 | Hand Cannon / `handCannon` | **R**: −1 к Shoot result представлен; Crit/miss/Queen-комбинации не сертифицированы |
-| 14 | Hardened Armor / `hardenedArmor` | **T**, `ITEM-08`: lose 2 HP **may**, а код автоматически заменяет Wound без решения игрока |
-| 15 | Perimeter Security Device / `perimeterDevice` | **T**, `ITEM-11`: предотвращение **Noise roll или Encounter в Event Phase** за **1 Action card**, а не за один из двух придуманных зарядов |
+| 14 | Hardened Armor / `hardenedArmor` | **OK в сценарии `ITEM-08`**: игрок выбирает, заменить ли Wound потерей 2 HP; автоматической подмены нет. Другие HP/Wound boundaries не сертифицированы. |
+| 15 | Perimeter Security Device / `perimeterDevice` | **T — `ITEM-11`, `SUPPORT-PERIMETER-01`**: paid prevention covers Event-phase Noise rolls and explicit Encounters before resolution, tested for fire/malfunction and the Original Redux Egg Protection effect; payment is one Action card, not a charge, and Contamination alone cannot pay. Other encounter-producing events and edge cases remain **R**. |
 | 16 | Plasma Gun / `plasmaGun` | **R**: no ammo, −2 HP за marker при специальных результатах, затем +marker; все natural/modified symbol случаи не сертифицированы |
-| 17 | Riotgun / `riotgun` | **R**: вместо обычного Shot можно 2 ammo → Repel Adult. Все режимы/оплата/выбор цели не сертифицированы |
-| 18 | Security System Control / `securityControl` | **S**: оригинал выбирает комнату с **красным item icon**; код — Fire/Malfunction. Оригинал ставит Orange Malfunction на предмет по напечатанному символу Combat die, код проверяет число 6. Текст «1 Hit» не передаёт полноценный Shoot |
-| 19 | Smart Rifle / `smartRifle` | **S**: оригинал **may reroll the first roll**, принять второй; код автоматически перебрасывает только неудачный результат (`combat.mjs:374–389`), без выбора игрока |
-| 20 | Sniper Rifle / `sniperRifle` | **T**, `ITEM-04`: базовое меню Shoot недоступно, когда Intruder есть только в соседней комнате |
-| 21 | Sonic Gun / `sonicGun` | **S**: оригинал при специальных результатах ставит **Malfunction в своей комнате**; данные/код подменяют это Noise. +1 к Shoot result отдельно представлен |
+| 17 | Riotgun / `riotgun` | **T — `SUPPORT-RIOTGUN-01`**: the non-shot mode spends 2 ammo and now asks the player which Adult to repel when several are present (it previously picked the first automatically). One-target/zero-target mode boundaries and special rank interactions remain **R**. |
+| 18 | Security System Control / `securityControl` | **OK по target filter**: выбирает комнату с красным ammo icon (`AUDIT-FIX-10`), а не Fire/Malfunction room. Остаток: код ставит `broken` при numeric 6 и разрешает полноценный Shoot; exact printed die symbol/Orange marker representation требуют source recheck. |
+| 19 | Smart Rifle / `smartRifle` | **OK после исправления**: игрок выбирает оставить первый бросок или перебросить его; второй результат обязателен. Проверка `ITEM-14` в `audit.test.mjs` покрывает оба ответа и момент расхода патрона. Прежняя пометка S устарела. |
+| 20 | Sniper Rifle / `sniperRifle` | **OK в сценарии `ITEM-04`**: базовый Shoot доступен, если единственная цель — в соседней комнате. Дальность и все соседние цели/перемещения не исчерпаны. |
+| 21 | Sonic Gun / `sonicGun` | **OK после исправления**: специальные результаты ставят Malfunction в комнате персонажа; +1 к результату броска применяется отдельно. Регрессия `ITEM-12` в `audit.test.mjs`; прежняя пометка S устарела |
 | 22 | Submachine Gun / `smg` | **R**: +1 ammo → +1 Hit представлен; не путать с ошибочным starter Sentry |
-| 23 | Tactical Armor / `tacticalArmor` | **R**: оригинал уменьшает потерю **HP** от Intruder Attack на 1; основная ветка уменьшения damage есть. Русское «ранение» двусмысленно и не должно означать −1 Hit чужому или отмену Wound |
-| 24 | Tactical Hatchet / `tacticalHatchet` | **S**: оригинал — **Crit вместо Combat roll**, затем Orange Malfunction. Код всё равно бросает die, назначает 2 Hits и запрещает retaliation; это не эквивалентно напечатанному эффекту |
-| 25 | Utility Vest / `utilityVest` | **R/S**: Search с выбором 2 и выбор второго Item предусмотрены (`items.mjs:59–67`). Список второго Item не фильтруется через `itemRequirement`; полное соблюдение условий Items, Hand Wound и квестов не сертифицировано |
+| 23 | Tactical Armor / `tacticalArmor` | **T — `RXSET-ARMOR-01/02`, `SUPPORT-ARMOR-CHY-01`**: one Health point is reduced once per Attack, including a multi-part Tentacle Attack, Redux Carnomorph `rxDmg`, and Chytrid Queen Entangle (which previously used a different reason string). It does not reduce Intruder Hits or cancel Serious Wounds; other attack-effect combinations remain **R**. |
+| 24 | Tactical Hatchet / `tacticalHatchet` | **OK после исправления**: ближняя атака наносит 2 Hits без броска, затем на оружие кладётся Orange Malfunction; проверка `ITEM-13` в `audit.test.mjs`. Прежняя пометка S устарела |
+| 25 | Utility Vest / `utilityVest` | **ITEM-UTILITY-VEST-01** verifies the free second-Item list rechecks a live room requirement (blocks Self-Destruct Key outside a working Computer while allowing Energy Charge). Search/second-use timing, No-Combat reaction and remaining item requirements need broader coverage (**R**). |
 
 ## 8. Starter Items и пассивы персонажей
 
@@ -177,30 +179,30 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 
 | Оригинал | Сверка |
 |---|---|
-| Android Gun | **T**, `START-02`: no ammo, спецрезультаты расходуют UPS marker. Не обычный трёхзарядный handgun с +1 |
-| Synthetic | **T**, `ANDROID-01/02`: Scan при доборе, убрать Contamination/заменить картой, −1 HP за infected; иммунитет Larva. **S**: только Self-Repair восстанавливает HP/убирает Wounds, Green на себя запрещены; общего соблюдения нет |
-| Bounty Hunter Gun | **S**: оригинал без special effect; `bountyRifle` получил не напечатанный +1 к Shoot result |
-| Laika | **T**, `INV-05`: Cannot be discarded нарушается Drop. **R**: движение/возврат/Noise-место слева от владельца частично есть; все случаи полного поведения не сертифицированы |
-| Captain's Old Six Shooter | **S**: заряжается только Reload/Cartridge, а обычные способы и Armory не ограничены для этого starter полностью. `firstShotBonus` в данных добавляет не напечатанный бонус первого Shot |
-| Six Shooter Cartridge | **S**: отдельного определения Cartridge в `ITEMS` нет. Возможность Reload картой действия не заменяет отдельный одноразовый предмет с оригинального листа |
-| Robot (CEO) | **T**, `START-01/05`: нужно 5 markers и начальный Body Wound; код даёт 3 markers и не даёт Body Wound. **S**: ignore Body Wounds while charged и полный refill Energy Charge/Cables не воспроизведены |
-| Cuffs (Convict) | **T**, `START-01`: 6 markers, не 3. **S**: Heavy/Cannot discard, flip последнего marker и освобождение Hand slot не смоделированы как на оригинале |
-| Smart Gun (Hacker) | **T**, `START-03`: свободный выбор reroll первого roll, не постоянный +1 |
-| Janitor Gun | **S**: max 5, special reload It Should Work/Tools; заменён другим лимитом и общими reload |
-| Medic Gun | **S**: special mode против Larva/Adult и reload Reagent/Stimulants не представлены полноценным starter; общий handgun не эквивалентен |
+| Android Gun | **OK в проверенных аспектах**: без патронов (`START-02`), а natural 2/Crit расходуют UPS marker согласно `armGun.weapon.upsOn` и combat handler. Проверены отдельно от полного набора Ammo/UPS ситуаций. |
+| Synthetic | **OK в проверенных ветках**: infected Contamination сканируется/удаляется при доборе (`ANDROID-01`), Larva не заражает Android (`ANDROID-02`), Green healing запрещён (`CARD-06`). Полный список разрешённых/запрещённых действий и все способы лечения Android не сертифицированы. |
+| Bounty Hunter Gun | **OK по данным**: `bountyRifle` не имеет специального модификатора; поведенческое покрытие общих выстрелов/действий Охотника проверяется отдельно |
+| Laika | **OK по Cannot be discarded**: свободный Drop не удаляет Laika (`INV-05`). Её движение/возврат, Noise и исключение при входе персонажа остаются частично проверенными (`R`). |
+| Captain's Old Six Shooter | **OK в проверенных аспектах**: нет бонуса первого выстрела; `loadOnly: 'cartridge'` блокирует прочие источники зарядки (`CARD-04`), стартовый боезапас соответствует максимуму (`START-08/08b`). Другие комбинации оружия не сертифицированы |
+| Six Shooter Cartridge | **CARD-04b/ITEM-REQUIREMENTS-03** verify full reload/one-use consumption, its exclusive loading source, and menu gating for a carried, not-yet-full Old Six Shooter. Other timing combinations remain **R**. |
+| Robot (CEO) | **OK по старту и проверенному пассиву**: 5 markers и начальный Body Wound (`START-01/05`); при заряде Body Wound не уменьшает добор (`CARD-07`). Полный набор способов расхода/восстановления энергии и всех эффектов Body Wounds остаётся на сверке. |
+| Cuffs (Convict) | **OK по старту и flip**: 6 markers (`START-01`); последний marker переворачивает карту с различным результатом для Original/Redux (`CONVICT-CUFFS-02`, `blueprints-ui.test.mjs`). Остальные Hand-slot, Heavy, передача/сброс и взаимодействия с Pipe требуют сценарной сверки. |
+| Smart Gun (Hacker) | **OK в обоих решениях**: игрок оставляет первый бросок или принимает один финальный переброс (`START-06`); definition property не даёт постоянный +1 (`START-03`). Комбинации natural/special outcomes отдельно не исчерпаны. |
+| Janitor Gun | **OK по данным зарядки**: max 5 и `loadOnly: 'tools'` допускают только Tools/It Should Work (`CARD-04`, `START-08`). Полный расход/перезарядка на реальных ходах не проверены отдельной матрицей. |
+| Medic Gun / `needleGun` | **T — `CARD-03/04/04c–g`**: max 2, Repel instead of a normal Shot for 1 ammo; Reagent or the Stimulants card may each load 1 round instead of resolving their normal one-use effect. Caffeine Pills are explicitly excluded and retain their Draw 3 (`CARD-04f`). Other carry/target timing and special combat contexts remain **R**. |
 | Mechanic's Sawed-Off | **R**: max 2 и first Shot in Turn +1 Hit представлены |
-| Scientist's Pistol | **S**: напечатанные 2/6 как Crit заменены обычным стартовым оружием |
-| Lab Rat's Gun | **S**: оригинал max3, +1 к отдельным напечатанным результатам; отдельного соответствующего оружия в данных нет |
-| Pilot's Shotgun | **S**: max2, после Shot ещё 1 Hit **каждому** Intruder в комнате без нового roll. Pilot получает Handgun вместо него; похожий `riotShotgun` (выдан Sentry) имеет max3 и spread лишь остальным целям |
-| UPS (Android) | **T**, `START-01`, `ANDROID-03`: 3 markers/max3, −1 при reshuffle, при 0 смерть; активированная сторона max5/+2. Код не воспроизводит жизненный цикл |
+| Scientist's Pistol | **OK в проверенном аспекте**: отдельное оружие `scientistPistol` есть; натуральная 2 превращается в результат 6 (`CARD-01`, дополнительный `START-09`). Полный тест всех перечисленных граней / модификаторов не выполнен. |
+| Lab Rat's Gun | **OK в проверенном аспекте**: `labRatGun` имеет max3 и отдельные модификаторы 2/3; `CARD-02` проверяет natural 3 → 4. Повторное поведение символов/других модификаторов не сертифицировано. |
+| Pilot's Shotgun | **OK в проверенном потоке**: Pilot начинает с `pilotShotgun` max2; после Shoot каждый другой Character в комнате получает Wound без второго Combat roll (`START-09b`). Weapon-rank interactions помимо этого остаются на сверке. |
+| UPS (Android) | **OK по проверенному циклу**: стартовые 3 markers (`START-01`), смерть при reshuffle с нулём (`ANDROID-03`), открытие в Generator (`START-11`); определение задаёт активацию +2/max5, код ограничивает refill этим пределом. Все способы расхода/зарядки и границы цикла ещё не исчерпаны сценариями. |
 | Handgun (`Front_2` ячейки 3 и 9) | **R**: оригинальное общее оружие max3, +1 к **Shoot result**, не дополнительный Hit; дополнительные выдаваемые оружия Pilot и Survivor надо отличать от этого starter |
 | Scout's Rifle | **R**: max4, при kill Draw 1, только раз за Turn — эти параметры представлены; полный сценарий с выбранным способом damage/Queen не сертифицирован |
-| Wheelchair (Scientist) | **S**: оригинальное взаимодействие с Leg/Knee Wounds не реализовано как самостоятельный passive |
-| Sentry's SMG | **T**, `START-04`: оригинал max5, можно ещё 1 ammo → +1 Hit; вместо него выдан shotgun |
-| Soldier's Gun | **R**: max6, first Shot in Turn +1 Hit представлены; My Little Friend не доходит до Shoot (`CARD-01`) |
+| Wheelchair (Scientist) | **OK в проверенном случае**: Armor slot сбрасывает Leg/Knee Serious Wound и сохраняет 1 HP loss (`START-10b` для Leg); Knee-vs-Leg разница отдельно не тестировалась. |
+| Sentry's SMG | **OK по стартовому оружию**: Sentry получает SMG max5 с опцией дополнительного ammo → +1 Hit (`START-04`, `START-07`, `START-09`). Все natural/special combat-result комбинации этого boost не сертифицированы. |
+| Soldier's Gun | **OK в `CARD-01`**: My Little Friend's firing branch reaches the shooting-roll prompt; max6 and first-Shot +1 Hit are represented. Exhaustion/continuation and special combat results still need coverage. |
 | Xenobiologist's Gun | **R/S**: max3, +1 Shoot result и special-result discard представлены; `shoot.critDiscard` предлагает всю руку, включая Contamination, вместо только Action cards |
-| Probe Arm | **S**: оригинал Orange Malfunction на Armor → 1 Hit +1 Tissue; код использует выдуманный запас зарядов/упрощённый предмет. Normal damage также должен проходить Combat check, если не действует исключение |
-| Survivor, дополнительные предметы | **S**: выдача любимого оружия автоматически на round 8 не заменяет активацию Quest Item в blue Time Track |
+| Probe Arm | **OK в проверенном handler**: Armour carries one malfunction marker, blocks reuse until removed, gives 1 Tissue and routes the 1 Hit through normal combat kill-check (`actions3.mjs`, `ITEM-07` pattern); no invented refill supply. Full tissue/Queen/rank cases require scenarios. |
+| Survivor, дополнительные предметы | **Сверено с текущей моделью**: `survivorFavorite` — закрытая Quest Item с `questBlue`, а не автоматическая выдача на фиксированном round 8; действия открытия и меню проверяют синюю зону (`items.mjs:544`, `turn.mjs:123`). Нужен отдельный сквозной тест тайм-трека/активации. |
 
 Наличие ID `oculobe`, `navTablet`, `mechTools`, `sampleJar` и т.п. в `ITEMS` **не** подтверждает соответствие одноимённому или отсутствующему Quest Item.
 
@@ -208,54 +210,54 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 
 Источник: `QuestItemDeck_Front_1/2`, `QuestItemDeck_Back_1/2`. На всех оборотах активация — **Action с дополнительным discard 1 Action card** и своим требованием. `Tools` позволяет активировать Quest, игнорируя требование. Это не обычный Use Item с произвольным мгновенным эффектом.
 
-**Общий verdict S/T:** нет единой модели `inactive → active`, всех способов активации/переворота и оригинальных активированных сторон. `QUEST-01` воспроизводит отсутствие нужной альтернативы Tools. В таблице **S** означает сравнение состояния/эффекта по исходникам, а не 18 независимо написанных поведенческих тестов.
+**Текущий статус:** единый closed→open lifecycle, `quest.open`, cost, slot placement и Tools-bypass существуют (`QUEST-01/02/04/06`). Это не подтверждает соответствие всех 18 напечатанных backs: поимённые ниже эффекты, пассивы, flips и дополнительные расходы ещё требуют сверки и отдельных поведенческих тестов.
 
 | № / персонаж | Quest Item | Напечатанное условие активации | Ключевой активированный эффект / расхождение |
 |---|---|---|---|
-| 1 Android | UPS / Upgraded UPS | Generator, без Intruder | **S/T**: +2 markers, max5; текущие markers/reshuffle/death неправильны |
-| 2 Bounty Hunter | Canine Upgrades | Surgery | **S**: расширение возможностей Laika, включая remote attacks/Search; полноценной активированной стороны нет |
-| 3 Captain | Intercom | Comms Room | **S**: глобальная область Authority/Motivation; не воспроизведена оригинальная активация |
-| 4 CEO | Ship Codes | Archives; вернуть removed Action cards, как предписывает оборот | **S**: начальный просмотр Corporate Objectives и активированная сторона не заменяются простым флагом Robot |
-| 5 Convict | Pipe | Любая комната | **S**: двусторонний Quest и его melee-эффект заменены упрощённым оружием/состояниями |
-| 6 Hacker | Cheat Codes | Evacuation Section A | **S**: нет соответствующего жизненного цикла Quest/активированной стороны |
-| 7 Janitor | Karcher | Fire Control | **S**: отсутствует оригинальная активированная сторона; случайные «tools» её не заменяют |
-| 8 Lab Rat | Bloody Camouflage | Nest | **S**: нет полноценной активации/пассивной маскировки |
-| 9 Mechanic | Plasma Torch | Любой Engine Room | **S**: работа с уничтоженными Doors не равна базовому `mechTools` |
-| 10 Medic | Surgery Kit | Иметь Green Item, выполнить требуемый расход | **S**: нет полного original Quest; доступность и эффекты лечения нельзя считать проверенными по First Aid |
-| 11 Pilot | Evacuation Key | Cockpit | **S**: это Quest с активированной стороной, а не обычный красный одноразовый Evacuation Key |
-| 12 Psychologist | Oculobe | Emergency Room | **S**: Connection tokens и глобальное взаимодействие картами отсутствуют; простое расширение до соседних комнат не эквивалентно |
-| 13 Scientist | Portable Device | Laboratory | **S**: свой Computer/оригинальное ограничение использования не заменяются планшетом проверки Engine |
-| 14 Scout | Motion Scanner | Иметь Energy Charge, выполнить требуемый расход | **S**: discard/reroll Noise по активированной стороне не представлены полным Quest |
-| 15 Sentry | Battle Suit | Evacuation Section B | **S**: end-of-turn heal / специальный blue-die эффект отсутствуют как активированное состояние |
-| 16 Soldier | Heavy Armor | Repository | **S**: особая замена Adult Attack на −1 HP не эквивалентна общему Tactical Armor |
-| 17 Survivor | Favorite Weapon | Любая комната, Time marker в blue part | **S**: принудительный unlock на фиксированном round 8 не равен выбору Action в допустимом временном диапазоне |
-| 18 Xenobiologist | Research Equipment | Computer Room без Malfunction | **S**: анализ объекта с пола, +2 Knowledge/выбор Adaptation и оригинальная активация отсутствуют в полном виде |
+| 1 Android | UPS / Upgraded UPS | Generator, без Intruder | **OK в пределах проверенных**: старт 3/max5, открытие и +2 path defined; `ANDROID-QUEST-01`, `ANDROID-03`, `START-11`. Все расходные sources/full activation flow требуют отдельного покрытия |
+| 2 Bounty Hunter | Canine Upgrades | Surgery | **OK в проверенных аспектах**: effect enables Search at Laika and remote attack-on-return; `QUEST-AUDIT-03`, `round29.test.mjs`. All passive timing/return causes not exhausted |
+| 3 Captain | Intercom | Comms Room | **OK в `CARD-08`**: Authority reaches a Character in another Room with open Intercom. Motivation counterpart is implemented but not separately exercised. |
+| 4 CEO | Ship Codes | Archives; вернуть removed Action cards, как предписывает оборот | **OK в `CARD-09`/`QUEST-AUDIT-04`**: one-use Quest offers pod removal, coordinate replacement/remote engine options and restores removed cards. All option boundary/time cases not exhausted. |
+| 5 Convict | Pipe | Любая комната | **OK в `CARD-15/16`**: Heavy melee weapon; Contamination on printed faces and burn/flip for +1 Hit are covered. Remaining weapon/Attack combinations are not exhaustive. |
+| 6 Hacker | Cheat Codes | Evacuation Section A | **R**: handler exposes the printed self-destruct, 3 Computer Actions, or up-to-5-Door choices; no dedicated end-to-end scenario for each option. |
+| 7 Janitor | Karcher | Fire Control | **OK в `CARD-14`**: Fire token moves from Room onto item; fire choice and no-fire boundary are checked. Repel branch has no full target matrix. |
+| 8 Lab Rat | Bloody Camouflage | Nest | **OK по activation gate**: requires Nest and no Intruders (`QUEST-AUDIT-01`); passive redirect is represented by `redirectAttack`. All eligible attacker/rank combinations need tests. |
+| 9 Mechanic | Plasma Torch | Любой Engine Room | **R**: Quest item has dedicated `torchDoor` handler that permits closing destroyed Doors (`actions2.mjs:1008–1014`); no direct test covers all adjacent Door states. |
+| 10 Medic | Surgery Kit | Иметь Green Item, выполнить требуемый расход | **OK в `QUEST-AUDIT-05`**: расход Green, selected Character, contamination cleanup, Larva removal, pass and one-use consumption are exercised. Full Original/Redux and target edge cases not exhausted. |
+| 11 Pilot | Evacuation Key | Cockpit | **R**: represented separately as `pilotEvacKey` Quest with Cockpit activation and Evac-section use gate; end-to-end lock/unlock scenario and comparison to Red Evac Key need explicit tests. |
+| 12 Psychologist | Oculobe | Emergency Room | **R**: open Quest creates Connection reach through `connectedTo`; Authority/Motivation, Emotion Scanner and cooperation handlers consult those tokens (`actions2.mjs`, `combat.mjs`). Complete cross-room consent/card matrix lacks a dedicated end-to-end suite. |
+| 13 Scientist | Portable Device | Laboratory | **OK в `CARD-13`**: its Room counts as a Computer Room; unlike `navTablet`, it is a passive Research Quest item. Activation/room-availability edge cases need separate tests. |
+| 14 Scout | Motion Scanner | Иметь Energy Charge, выполнить требуемый расход | **R**: active-side Noise reroll is implemented and `CARD-05` checks the reroll choice; the Quest Energy activation cost and full failed/kept roll paths need dedicated coverage. |
+| 15 Sentry | Battle Suit | Evacuation Section B | **OK в `CARD-11/12`**: wearer uses the printed Blue Combat die and ignores end-of-turn Fire HP loss; activation/other combat modifiers remain open. |
+| 16 Soldier | Heavy Armor | Repository | **R**: dedicated `adultGuard` property and `ARMOR-QUEEN-01` test cover prevention even against Queen; cost, all attack windows and Original/Redux boundaries need a full matrix. |
+| 17 Survivor | Favorite Weapon | Любая комната, Time marker в blue part | **R**: `questBlue` gate checks the Time track during activation; no dedicated test for exact blue-window boundaries and activation timing. |
+| 18 Xenobiologist | Research Equipment | Computer Room без Malfunction | **OK по core effect**: `CARD-10` analyzes a room Heavy Object for +2 Knowledge; `QUEST-AUDIT-02` checks Computer/no-Malfunction gate and consumption. Adaptation replacement branches not exhausted. |
 
-Для Ship Codes отдельно: **Just One More Thing** и **Stop It!** из ActionDeck CEO отсутствуют в коде; возврат removed cards не может восстановить несуществующие определения.
+Для Ship Codes отдельно: `ceo.justOneMoreThing` и `ceo.stopIt` теперь определены и покрыты `CARD-03`/`CEO-01/02`; само это не доказывает соответствие всех эффектов активированной стороны Ship Codes.
 
 ## 10. Field Data — все 18 вариантов
 
-Источник: `FieldDataDeck.png`; данные: `cards.mjs:656–677`; основной код: `engine/fielddata.mjs:25–263`, availability `turn.mjs:118–125`.
+Источник: `FieldDataDeck.png`; данные: `cards.mjs:743–761`; основной код: `engine/fielddata.mjs:30–300`, availability `turn.mjs:118–125`. Реакционные эффекты распределены между `combat.mjs`, `movement.mjs`, enemy Encounter modules и `events.mjs`; отсутствие обычного Action handler само по себе не означает отсутствия реакции.
 
 | Оригинал / ID | Сверка |
 |---|---|
-| Advance Tactics / `advanceTactics` | **R**: Shoot/Melee/Move, затем optional второй; основные ветки есть, все последовательности оплаты/Attack/Noise не сертифицированы |
-| Asymptomatic / `asymptomatic` | **R**: работа с Contamination предусмотрена; все разрешённые выборы/сброс не сертифицированы |
-| Behavioral Insight / `behavioralInsight` | **S**: Repel Adult / взять Egg есть, но в Repel-ветку добавлен Noise как у Synthetic Food, чего на Field Data не напечатано |
-| Circle Strafe / `circleStrafe` | **R/S**: реакция Prevent Attack + optional Shoot есть; Larva обходит общий reaction dispatcher (`COMBAT-01`) |
-| Containment / `containment` | **R**: двери и Not in Combat exception заведены; все базовые/комнатные/карточные действия этим исключением не сертифицированы |
-| Critical Analysis / `criticalAnalysis` | **R**: выбор Event/Attack и перекладка существуют; все последовательности top/bottom не покрыты тестом |
-| Damage Expertise / `damageExpertise` | **R**: repair / Engine / Door, включая destroyed Door; полный scope/все исключения не сертифицированы |
-| Evasive Maneuvering / `evasiveManeuvering` | **OK** дополнительного discard, `OK-12`; **R** всего перемещения/предотвращения атаки |
-| Hunker Down / `hunkerDown` | **OK** дополнительного discard, `OK-12`; **R** всех вариантов закрытия Doors и Pass |
-| Precision Shot / `precisionShot` | **S**: оригинал два roll и **выбрать один**; код выбирает «лучший» автоматически (`bestOfTwo`). Это не равно выбору при специальных последствиях оружия |
-| Predictable Movements / `predictableMovements` | **R**: отдельная реакция есть; вход при всех Encounter/movement/размещении Intruder и бросок на normal 1 Hit не сертифицированы |
-| Quick Hands / `quickHands` | **OK** дополнительного discard, `OK-12`; **S**: wrong Room item icons; немедленное использование/вместимость зависят от общей очереди |
-| Rapid Response / `rapidResponse` | **T**, `FD-02`: список one-card basic Actions не включает Computer |
-| Reposition / `reposition` | **OK** дополнительного discard, `OK-12`; **R** всех исключений движения/ответных эффектов |
-| Resourceful / `resourceful` | **R**: Draw 2 + discard Action/Contamination; полный выбор/Android не сертифицированы |
-| Restoration / `restoration` | **R**: heal или дополнительный discard → убрать Wound; целевые ограничения/получатель требуют сценариев |
-| Risk Prevention / `riskPrevention` | **R/S**: Noise/Encounter prevention имеется в общей инфраструктуре, но Event Encounter сейчас подменён Noise (`EVENT-03/04`); это меняет окна реакции |
+| Advance Tactics / `advanceTactics` | **R**: Shoot/Melee/Move then optional second action are implemented; the full action-target, payment, escape-Attack and Noise sequences remain uncertified. |
+| Asymptomatic / `asymptomatic` | **OK in `FD-05`**: removes one Contamination from hand without scanning and places it in the discard pile; test preserves its hidden infected flag. Empty-hand boundary and all other zones are outside this card's printed effect. |
+| Behavioral Insight / `behavioralInsight` | **FD-09** checks the conditional additional discard: Repel is unavailable unless one Action card remains after playing the card, while the Nest alternative stays available without that payment. Existing handler keeps Repel noise-free and resolves Nest without Noise; destination/exit edge cases remain open. |
+| Circle Strafe / `circleStrafe` | **OK in `FD-03`**: the Larva Attack window offers Circle Strafe and prevents the Attack; `combat-attack-routing.test.mjs` checks optional Shoot when a weapon is available. Other ranks/contexts and follow-up windows are not exhaustive. |
+| Containment / `containment` | **FD-13/19** verify adjacent-door toggling and the actual turn route spending Containment to play Restoration during Combat. Other No-Combat action/item branches remain **R**. |
+| Critical Analysis / `criticalAnalysis` | **FD-12** verifies the Event route and selected top/bottom order; Attack-deck selection, deck exhaustion and all ordering permutations remain **R**. |
+| Damage Expertise / `damageExpertise` | **FD-08/10/10b/10c/11** verify empty-target handling, global Malfunction removal, Engine toggling only in an Engine Room, and toggling an intact Door elsewhere; destroyed Doors are excluded both from the action menu and from the resolver, as the card explicitly forbids closing them. Other state combinations are not exhaustively covered. |
+| Evasive Maneuvering / `evasiveManeuvering` | **OK-12/FD-14/WOUND-01** check the printed extra discard, one prevented escape Attack, no Noise, and Knee/Leg movement surcharge on the real card route. Multi-attacker ordering and destination edge cases remain **R**. |
+| Hunker Down / `hunkerDown` | **OK-12/FD-15** check the extra discard separately; clearing nearby Noise, closing a Door and forcing the optional-discard Pass are exercised. Multiple Door/empty-hand cases remain **R**. |
+| Precision Shot / `precisionShot` | **OK in `FD-06`**: the actual Shoot flow now presents both Combat die results and resolves the player's selected face; bonus Hit remains on the Shot. Weapon-specific side effects and rare target/variant combinations are not exhaustive. |
+| Predictable Movements / `predictableMovements` | **OK in `FD-04` and `dlc.test.mjs`**: normal Encounter causes the card to deal 1 Hit before Surprise Attack; Carnomorph Encounter and Danger movement also have reaction scenarios. Exhaustive enemy-pack/rank combinations and simultaneous Intruder ordering remain open. |
+| Quick Hands / `quickHands` | **OK-12/FD-16** check the extra discard and the actual room-icon draw/keep path. Immediate-use legality, target slot, empty deck and overflow remain **R**. |
+| Rapid Response / `rapidResponse` | **OK в `FD-02`**: Computer доступен как basic one-card Action. Дополнительные оплаты/продолжение Draw не исчерпаны. |
+| Reposition / `reposition` | **OK-12/FD-17/WOUND-01** check the extra discard, adjacent swap through an open Door without Noise/escape Attack, closed-Door exclusion, and Leg surcharge when leaving a room with Intruders. Movement-follow and special-entry reactions remain **R**. |
+| Resourceful / `resourceful` | **FD-18** verifies drawing two and selecting a Contamination card to discard. Action-card selection, deck exhaustion and Android/Synthetic interactions remain **R**. |
+| Restoration / `restoration` | **FD-07** confirms no dead-end empty-target prompt and that the Wound branch is hidden without the additional Action-card payment. Full target/healing/wound matrix and queue timing remain **R**. |
+| Risk Prevention / `riskPrevention` | **OK в `EVENT-07/07b`**: the reaction now wraps Event Encounters from Fire/Malfunction events; accept cancels the Encounter, decline resolves it. Ordinary Event Noise-roll interception uses the same prompt. `noCards` encounters cannot co-occur with this card in hand because the reaction card itself counts as an Action card. Other chained-reaction order remains open. |
 | Safety in Numbers / `safetyInNumbers` | **OK**, `FD-01`: без другого Character меню запрещает карту; при наличии и достаточных картах разрешает. **R** всех последовательных выстрелов/добора до 7 |
 
 Не записываю Evasive/Hunker/Quick Hands/Reposition в «нет доплаты»: доплата уже централизована. Не записываю Safety in Numbers в «работает в одиночку»: проверка явно есть в `turn.mjs:124`, её подтверждает позитивная и негативная половина fixture.
@@ -266,18 +268,18 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 
 | Оригинал / ID | Сверка |
 |---|---|
-| Appropriation / `appropriation` | **R**: по 1 G/R/Y → оставить 2; все порядки выбора/секретность/вместимость не сертифицированы |
-| Breach / `breach` | **T**, `FEAT-02`: «ignore additional costs» не отменяет дополнительный discard выбранной Computer Action |
-| Conviction / `conviction` | **T**, `FEAT-03`: Crit против Queen должен запустить Queen Health, а не молча удалить Queen с поля |
-| Damage Control / `damageControl` | **R**: до 4 Fire/Malfunction, проверить Engine, поменять при Character в комнате; все выборы/секретность не сертифицированы |
-| Immunization / `immunization` | **R**: удалить Contamination из всех трёх зон и shuffle; все эффекты reshuffle/UPS не сертифицированы |
-| Overpower / `overpower` | **T**, `FEAT-01`: особое «даже если нельзя Repel» должно обходить Fearless, код не обходит |
-| Perseverance / `perseverance` | **R**: Draw 3 с заменой Contamination; ограничения повторов и сочетание с Synthetic требуют отдельных тестов |
-| Requisition / `requisition` | **R**: 3 Support → оставить 1, остальные вниз; hand overflow связан с `QUEUE-03` |
-| Respite / `respite` | **OK по источнику**: оригинал **явно разрешает Android игнорировать Synthetic**. Лечение Android этой Feat не объявляю багом. **R** полной процедуры AND/OR и выбора Wound |
-| Revelation / `revelation` | **S**: оригинал «up to 2 Knowledge», код всегда добавляет 2 без выбора меньшего количества; очередь активации также требует сценариев |
-| Rush / `rush` | **R**: 1–2 Move только в Explored Rooms, без Noise/Attacks; все ограничения Door/персонажей не сертифицированы |
-| Traverse / `traverse` | **S**: зависит от неверных Tech Entrances (`MAP-01`); остальной эффект требует полного сценария |
+| Appropriation / `appropriation` | **FEAT-09** checks one draw from each color, two retained and the remainder discarded. Exhausted-deck/armor-overflow paths remain **R**. |
+| Breach / `breach` | **FEAT-02/06** verify waived Computer Action cost and cleanup of unused cost/Lockdown allowances when stopping early or after a Lockdown. Full action-selection, nested effect and pool-exhaustion combinations remain **R**. |
+| Conviction / `conviction` | **OK в `FEAT-03`**: Crit против Queen проходит Queen Health resolution, не удаляет Queen молча. Все Queen-cards, replacements и варианты HP не исчерпаны тестом. |
+| Damage Control / `damageControl` | **FEAT-11/14** check a mixed Fire/Malfunction cleanup capped at four, changing a checked Engine with crew present, and private inspection without crew (no change option). Other token/Engine combinations remain **R**. |
+| Immunization / `immunization` | **FEAT-07/15** confirm Contamination removal from deck/discard/hand, reshuffle, and the actual Feat offer→pick→play route. UPS/empty-pile variants remain **R**. |
+| Overpower / `overpower` | **OK в `FEAT-01`**: напечатанное исключение позволяет Repel при Fearless; другие repel immunities не проверены. |
+| Perseverance / `perseverance` | **FEAT-08/16/17** confirm three Action draws despite ordinary Contamination, the Android Synthetic replacement path, and more than ten Contamination cards before clean draws. Pile exhaustion/re-shuffle and infected-card ordering remain **R**. |
+| Requisition / `requisition` | **FEAT-10** checks three Support draws, gaining one and returning unchosen cards to the deck bottom. Empty deck and item-capacity/armor swap paths remain **R**. |
+| Respite / `respite` | **FEAT-05** checks both OR-only branches and confirms the printed Android exception allows Serious Wound removal despite Synthetic; healing can be declined afterward. Other Wound/health caps and threshold interactions remain **R**. |
+| Revelation / `revelation` | **OK in `FEAT-04`**: choose 0–2 Knowledge, with options reduced at the Knowledge cap; the scenario confirms both a one-point choice and cap behavior. Threshold reward ordering is still shared-engine behavior, not fully exercised here. |
+| Rush / `rush` | **FEAT-12** checks an explored-room move from a non-Technical room with no Noise or escape Attack, plus the optional second-move choice. Closed-door and dead-end routes remain **R**. |
+| Traverse / `traverse` | **MAP-01/FEAT-13** check the Technical Corridor origin restriction, movement to another technical room, and absence of Noise/escape Attack. Full map topology and Intruder-follow/reaction combinations remain **R**. |
 
 ## 12. Adaptations — все 8 вариантов
 
@@ -285,9 +287,9 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 
 | Оригинал / ID | Сверка |
 |---|---|
-| Agile / `agile` | **R** базового преобразования результата; **T** совместимости с Assault Rifle: natural 2 не должен теряться (`ITEM-05`) |
-| Fearless / `fearless` | **R** обычного запрета Repel; **T** специального исключения Overpower (`FEAT-01`) |
-| Hardened Carapace / `hardenedCarapace` | **R**: +1 к natural numeric result представлен; все сочетания natural/special/оружия не сертифицированы |
+| Agile / `agile` | **OK в сочетании с Assault Rifle**: natural 2 сохраняется как Crit (`ITEM-05`); остальная natural/special-result матрица остаётся R. |
+| Fearless / `fearless` | **OK в исключении `FEAT-01`**: Overpower обходит запрет Fearless; общий scope других спецэффектов не проверен. |
+| Hardened Carapace / `hardenedCarapace` | **T — `SUPPORT-BFGUN-01`**: natural 4 modified to 5 does not trigger BF Gun's natural-5 bonus; the broader +1 result/natural/special-weapon matrix remains **R**. |
 | Hyper-Aggression / `hyperAggression` | **R**: атака при входе Intruder и выбор персонажа предусмотрены; все причины входа/телепортации/реакции не сертифицированы |
 | Ravenous / `ravenous` | **R**: повторная атака Adult/Drone на нужном шаге есть; все prevention/HP/Wound/retaliation случаи не сертифицированы |
 | Razor Appendages / `razorAppendages` | **R**: +1 HP loss, а не дополнительный Serious Wound; все ветки Attack effects не сертифицированы |
@@ -302,12 +304,12 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 |---|---|---|
 | Arm | 1 Hand slot; немедленно освободить лишний | **R/S**: hand limit учитывается, но немедленное выполнение ломается очередью/передачей (`QUEUE-03`, `INV-04`) |
 | Bleeding | Pass → −1 HP | **R** обычного Pass; все способы принудительного Pass не покрыты |
-| Body | На Drawing Action Cards step draw to 4 вместо 5 | **R** обычного round draw; **T/S** взаимодействия CEO/Robot (`START-05`) |
+| Body | На Drawing Action Cards step draw to 4 вместо 5 | **R** обычного round draw; Robot's charged Body Wound draw exception is checked (`CARD-07`). Other body-wound timing/CEO interactions need scenario coverage. |
 | Eyes | +1 ко всем Shoot results | **R** числового модификатора; все symbol/natural-result случаи требуют сценариев |
 | Guts | Pass → 1 Contamination | **R** обычного Pass; все специальные Pass и Synthetic не сертифицированы |
 | Hand | Use Item Action стоит ещё 1 Action card | **R** базовой стоимости; Utility Vest/немедленное использование/Feats не сертифицированы |
-| Knee | Первое Action, используемое для Move в Round, дороже на 1 | **R** обычного Move; все карточные Move и free movement не сертифицированы |
-| Leg | Любое Action, выводящее из комнаты с Intruder, дороже на 1 | **R** базового Move; все специальные способы выхода не сертифицированы |
+| Knee | Первое Action, используемое для Move в Round, дороже на 1 | **WOUND-01** checks first-Move surcharge on Evasive Maneuvering and its removal after a prior Move; other card/free-movement routes remain **R** |
+| Leg | Любое Action, выводящее из комнаты с Intruder, дороже на 1 | **WOUND-01** checks the surcharge on Evasive Maneuvering and Reposition from a room with Intruders; other movement-card/item/Quest routes remain **R** |
 
 ## 14. Event deck — все 20 вариантов
 
@@ -315,26 +317,26 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 
 | № | Оригинал / ID | Сверка |
 |---:|---|---|
-| 1 | Breaking In / `breakingIn` | **T**, `EVENT-02`: после нового Noise в Tech нельзя в тот же раз дополнительно раскладывать Noise по всем nearby Corridors |
-| 2 | Bulkheads Open / `bulkheadsOpen` | **T**, `EVENT-03/04`: отсутствие Action cards требует **Encounter**, не Noise roll; Contamination не Action card. **C**: порядок открытия Doors отличается в тексте раздела 4 и карты; фиксировать приоритет явно |
-| 3 | Damage / `damage` | **S/R**: no movement и Malfunction под Intruders представлены; напечатанный Encounter в комнате с Fire/Malfunction подменён общим `event.noise`, как у Bulkheads Open |
-| 4 | Damaging Fire / `damagingFire` | **S/R**: Fire/Malfunction/spread-ветка есть; финальный Encounter без Action cards подменён Noise. Все границы распространения и destruction не сертифицированы |
-| 5 | Egg Protection / `eggProtection` | **T**, `EVENT-05`: Drone добавляется один **на комнату с Eggs**, не на каждого carrying Character в ней. **S/R**: все варианты приоритета немедленной атаки не сертифицированы |
+| 1 | Breaking In / `breakingIn` | **OK в сценарии `EVENT-02`**: после нового Tech Noise повторно не распространяется в том же разрешении на nearby Corridors. Другие исходы броска не исчерпаны. |
+| 2 | Bulkheads Open / `bulkheadsOpen` | **OK в сценариях `EVENT-03/04`**: отсутствие обычных Action cards вызывает Encounter (не Noise roll); рука из одних Contamination считается без Action cards. **C** остаётся: исходники расходятся в порядке открытия Doors. |
+| 3 | Damage / `damage` | **R**: no movement/Malfunction под Intruders представлены; финальный Encounter для комнаты с Fire/Malfunction идёт через `event.noise` как Encounter (`EVENT-03b` проверяет combat-phase exclusion). Границы распространения/порядок не сертифицированы |
+| 4 | Damaging Fire / `damagingFire` | **R**: Fire/Malfunction/spread-ветка есть; Encounter без Action cards используется по общему `noCards` правилу (см. `EVENT-03/04`). Все границы распространения и destruction не сертифицированы |
+| 5 | Egg Protection / `eggProtection` | **OK в `EVENT-05`**: добавляется один Drone на комнату с Eggs, даже если там несколько Egg-carrying Characters. Очередь немедленных атак и все смежные состояния не сертифицированы. |
 | 6 | Evacuation Pod Ejection / `podEjection` | **R**: убрать Pod 1 либо Malfunction в Evac A/B; ветка есть, все состояния занятости/запуска Pod и последствия не сертифицированы |
 | 7 | Fire Wave / `fireWave` | **R**: от горящей комнаты с наименьшим номером Fire в neighboring Rooms; базовая ветка есть, полный scope/закрытые Doors/конец игры не сертифицированы |
 | 8 | Flammable Compounds / `flammable` | **R**: Fire в Hibernatorium либо соседних при уже имеющемся Fire; ветка есть, все граничные случаи не сертифицированы |
 | 9 | Generator Overheats / `generatorOverheats` | **R**: Malfunction в Generator либо старт Autodestruct, reshuffle; базовые ветки есть, все ограничения/неразведанная комната не сертифицированы |
-| 10 | Hatching / `hatching` | **S/R**: удалить Egg / Larva у Characters в Nest/рядом; условие отсутствия Action cards проверяется через всю руку и неверно учитывает Contamination. Android immunity — общий дефект A13 |
+| 10 | Hatching / `hatching` | **R**: удаление Egg/Larva у Characters в Nest/рядом реализовано; условие «нет Action cards» игнорирует Contamination, Android immunity учтён. Полный набор Nest/adjacent/lifecycle состояний не сертифицирован |
 | 11 | Leaving the Shell / `leavingShell` | **R**: отдельные Infection/Eclosion steps и reshuffle есть. `OK-06/07` подтверждают только основные процедуры, не все случаи этого Event/Android/порядка |
-| 12 | Life Support Failure / `lifeSupport` | **S**: room selector должен проверять 3 Green icons, код ≥2; сами Room icons тоже неверны |
+| 12 | Life Support Failure / `lifeSupport` | **OK по условию комнат**: selector требует 3 Green icons (`events.mjs:379`), а все 21 tile icons сверены; отдельный сценарий карты не найден. |
 | 13 | Lurking / `lurking` | **R**: снять Intruders без Character и вернуть tokens в bag; базовая ветка есть, распределение оборотов случайных tokens не сертифицировано |
 | 14 | Malfunction / `malfunction` | **R**: Malfunction в допустимой комнате с наименьшим номером; ветка есть, все room/pool exceptions не сертифицированы |
-| 15 | On the Hunt / `onTheHunt` | **S/R**: два последовательных движения есть; Encounter без Action cards заменён Noise, число Action cards неверно учитывает Contamination. Target tie-break — `EVENT-06` |
+| 15 | On the Hunt / `onTheHunt` | **R**: два последовательных движения есть; noCards Encounter обрабатывается общим правильным правилом (`EVENT-03/04`), а target tie-break покрыт `EVENT-06`. Все movement/Encounter варианты карты не сертифицированы |
 | 16 | Protect and Serve / `protectAndServe` | **R**: Drone у Queen без атаки либо tokens в мешок; базовая ветка есть, доступный запас и полный порядок не сертифицированы |
 | 17 | Scent of Prey / `scentOfPrey` | **R**: Wound → Noise в nearby Corridors; базовая ветка есть, весь scope/повторные Noise и event exceptions не покрыты |
-| 18 | Short Circuit / `shortCircuit` | **S**: нужно 3 Yellow icons, код ≥2; Encounter в Fire/Malfunction-комнате подменён Noise |
-| 19 | System Failure / `systemFailure` | **S**: нужно 3 Red icons, код ≥2; финальный Encounter/no Action cards также подменены общим Noise/hand.length |
-| 20 | The Queen Awakens / `queenAwakens` | **T**, `EVENT-01`: добавление Queen tokens не ограничено доступными 3 tokens; в fixture из 2 получается 5 |
+| 18 | Short Circuit / `shortCircuit` | **OK по условиям**: selector требует 3 Yellow icons (`events.mjs:394`); Encounter в Fire/Malfunction разрешается общим `fireMalf` Encounter path. Карта не имеет отдельного end-to-end теста. |
+| 19 | System Failure / `systemFailure` | **OK по условиям**: selector требует 3 Red icons (`events.mjs:395`); empty Action-hand проверяется отдельно от Contamination общим `noCards` resolver. Карта не имеет отдельного полного теста. |
+| 20 | The Queen Awakens / `queenAwakens` | **OK в сценарии `EVENT-01`**: добавляет Queen tokens только в пределах доступного запаса, не превышая limit. Все варианты наличия/исчерпания мешка не покрыты. |
 
 `EVENT-06` изолирует общее движение к ближайшему Character при tie: значок Action card на этих Events не включает Contamination. Это не отдельный тест каждой карты с таким движением.
 
@@ -364,11 +366,11 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 | Карта | Сверка |
 |---|---|
 | Computer Action A | **R**: Draw / secret Room+Exploration / Noise in unoccupied Room представлены; приватность отдельных prompts не сертифицирована |
-| Computer Action B | **T**, `COMPUTER-02`: discard Action card для Knowledge нельзя оплатить Contamination. Heal / repair Computer Room требуют отдельных сценариев |
-| Computer Action C | **R/S**: purge/ammo/door есть; ammo не соблюдает все специальные reload ограничения; purge/Repel выбор и очередь не сертифицированы |
-| Computer Action D | **R**: 2 Hits правильно вызывают `dealHits` (`rooms.mjs:497`), не `applyHitsNoRoll`; это не тот же дефект, что Field Experience. **S**: доплаты Knowledge/Item могут принимать Contamination, как в `COMPUTER-02` |
+| Computer Action B | **OK по оплате**, `COMPUTER-02`: Contamination не предлагается как discard для Knowledge. Heal/repair Computer Room требуют отдельных сценариев. |
+| Computer Action C | **R**: purge/ammo/door branches are implemented; ammo selection uses `canLoadWith('computer')`. Special-weapon coverage, Purge targets and continuation order lack a complete scenario matrix. |
+| Computer Action D | **R**: 2 Hits use `dealHits` (`rooms.mjs:497`); `know`/`item` payments use `payableCards`, excluding Contamination. This scope is reviewed in code; no direct Action D contamination-payment test. |
 | Computer Action E | **R**: remove non-nearby Noise / place Malfunction in Computer Room / Event top-bottom представлены; все scope/приватность не сертифицированы |
-| Lock-down | **T**, `COMPUTER-01`: раскрытый **после** Computer Action должен сработать сразу; текущая архитектура сохраняет до следующего Computer Action |
+| Lock-down | **OK в `COMPUTER-01`**: карта, раскрытая после Computer Action, немедленно размещает Malfunction/resolves effect и не остаётся наверху для следующего действия. Другие момент/комната не исчерпаны. |
 
 **C:** применимость общего Knowledge reward к Computer Action требует согласования источников, а не автоматического объявления double Knowledge багом. **C:** специальные Room Sheets разрешают использовать Computer при определённой Malfunction, основной текст 1/16 запрещает; см. основной отчёт. **T:** Computer Skills должен выполнять **Room Action**, а не одну из этих Computer Actions (`CARD-02`).
 
@@ -382,26 +384,26 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 
 | Оригинал / ID | Сверка |
 |---|---|
-| Best Friends Forever / `bff` | **T**, `OBJ-03`: явное исключение выживания при non-Earth destination друга по Hibernation не передаётся. **C**: «on board» в Pod-ветке требует согласовать перевод/область, не объявляю это отдельным доказанным багом |
+| Best Friends Forever / `bff` | **OK в `OBJ-03`**: персонаж в Hibernation не погибает от не-Earth destination и сохраняет цель при дружественном hibernation. **C** остаётся: «on board» в Pod-ветке требует согласовать перевод/область. |
 | Disclosure / `disclosure` | **R**: active Knowledge + Carcass в руках представлены |
 | Disposing the Evidence / `disposing` | **R**: Signal + destroyed Ship представлены |
-| Emergency Post-mortem / `postMortem` | **S**: напечатано «Blue Character Corpse **must be Analyzed**», без требования личного анализа; код проверяет личный `p.analyzed.corpse`. Тот же корень, что `OBJ-02`; отдельного теста этой карты нет |
+| Emergency Post-mortem / `postMortem` | **OK после исправления**: активное знание владельца цели + факт анализа синего трупа любым персонажем. Покрыто `OBJ-04` в `audit.test.mjs`; `charCorpse` нормализуется к типу `corpse` |
 | Heroic Escape / `heroicEscape` | **R/C**: last finisher / Pod + other survivor; история finishOrder есть, «on board» неоднозначно, не сертифицировано |
-| The Highest Bidder / `highestBidder` | **S**: в Pod-ветке проверяются только `p.items`, но надетая Support Armor хранится отдельно в `p.armor` и тоже является Item. Venus exception самого владельца в данных есть |
+| The Highest Bidder / `highestBidder` | **OK после исправления**: Pod-ветка учитывает Support Armor в `p.armor` наряду с `p.items`; `OBJ-05` проверяет отсутствие/наличие брони, лишний carried Item и отдельный Venus exception. |
 | Hoarder / `hoarder` | **R**: 5 non-start Items, по одному G/R/Y, Escape Pod; armor включена, все дополнительные места/неактивные Quest Items не проверены |
 | Insurance Fraud / `insuranceFraud` | **R**: Pod + Deep Space **OR** Signal + destroyed Ship представлены |
 | The Oldest Friend / `oldestFriend` | **R**: Signal + Earth **OR** sole survivor представлены |
 | Pristine Condition / `pristine` | **R**: Earth + ≤1 Fire **OR** Earth +3 working Engines представлены |
-| Pursuit of Science / `pursuit` | **T**, `OBJ-01`: **max Knowledge = 8**, а не «больше или равно всем игрокам» |
+| Pursuit of Science / `pursuit` | **OK в `OBJ-01`**: Knowledge 7 не выигрывает только потому, что выше другого Character; requirement — максимальное доступное Knowledge (8). Граничный сценарий с Knowledge 8 проверяется отдельно. |
 | Quarantine / `quarantine` | **R**: Mars exception / Earth + destroyed Nest представлены; отдельно все final destination случаи не сертифицированы |
 | Trophy Hunter / `trophyHunter` | **R**: Queen killed **OR** Red Character Corpse в руках; факт Queen kill может быть испорчен Conviction (`FEAT-03`) |
-| Veni, Vidi, Vici / `veniVidiVici` | **T/S**: Signal + destroyed Nest; состояние Nest неправильно после уничтожения Ship (`END-02`) |
+| Veni, Vidi, Vici / `veniVidiVici` | **OK в `END-02` dependency**: `destroyShip` sets `nestDestroyed`; the objective predicate still requires Signal. A direct objective-level test is not present. |
 
 ### Corporate
 
 | Оригинал / ID | Сверка |
 |---|---|
-| Ab Ovo / `abOvo` | **T**, `OBJ-02`: Egg **must be Analyzed**, не обязательно владельцем этой цели; код требует личный `p.analyzed.egg` |
+| Ab Ovo / `abOvo` | **OK после исправления**: проверяется факт анализа Egg любым персонажем, а не личный `p.analyzed.egg`; `OBJ-02` содержит отрицательные и положительный сценарии. |
 | Alien Cover-up / `alienCoverUp` | **R**: Signal и ни один другой survivor с ≥7 Knowledge; predicate отражает именно 7+, не active token |
 | Bug Hunt / `bugHunt` | **U**: оригинал требует **все доступные** Carcasses на Ship/в руках/сброшены; код предположил 4 и использует `carcassCount`. Соответствие физическому запасу 4 и всем способам получения/удаления Carcass отдельно не доказано |
 | Corporate Contract / `contract` | **R**: Player 5 не выживает либо sole survivor; если владелец Player 5 — только второй вариант. Все player-count/перенумерации не сертифицированы |
@@ -410,9 +412,9 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 | Greener Pastures / `greener` | **R**: аналог Corporate Contract для Player 2 |
 | Harsh Termination / `harsh` | **R**: аналог для Player 3 |
 | Hostile Takeover / `hostile` | **R**: аналог для Player 4 |
-| Necroscopy / `necroscopy` | **S**: Signal + Carcass **must be Analyzed**, а код требует личный `p.analyzed.carcass`; отдельного теста этой карты нет |
+| Necroscopy / `necroscopy` | **OK после исправления**: Signal + факт анализа Carcass любым персонажем; `OBJ-04` проверяет чужой анализ Carcass и отрицательный исход до анализа. `charCorpse` нормализуется отдельно для синего Character Corpse. |
 | Priceless Knowledge / `priceless` | **R**: active Knowledge + Ship not destroyed представлены |
-| Priority One / `priorityOne` | **R/S**: Earth + Queen not killed + Nest not destroyed **OR** sole survivor представлены; фиксация гибели Queen может быть испорчена Conviction (`FEAT-03`) |
+| Priority One / `priorityOne` | **R**: Earth + Queen not killed + Nest not destroyed **OR** sole survivor predicate is represented. Conviction's Queen path now runs Queen Health (`FEAT-03`); final endgame combinations are not fully tested. |
 | The Perfect Specimen / `perfectSpecimen` | **R**: Egg в руках + (Pod **OR** active Knowledge) представлены |
 | The Right Moment to Strike / `rightMoment` | **R**: аналог Corporate Contract для Player 1 |
 
@@ -423,15 +425,15 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 | Ячейка | A | B | C | D | Есть в коде |
 |---|---|---|---|---|---|
 | Верхняя 1 | Earth | Mars | Venus | Deep Space | Да, `coordA` |
-| Верхняя 2 | Earth | Deep Space | Mars | Venus | **Нет** |
-| Верхняя 3 | Deep Space | Earth | Venus | Mars | **Нет** |
-| Верхняя 4 | Venus | Earth | Deep Space | Mars | **Нет** |
-| Нижняя 1 | Mars | Venus | Earth | Deep Space | **Нет** |
-| Нижняя 2 | Deep Space | Mars | Earth | Venus | **Нет** |
-| Нижняя 3 | Mars | Venus | Deep Space | Earth | **Нет** |
-| Нижняя 4 | Venus | Deep Space | Mars | Earth | **Нет** |
+| Верхняя 2 | Earth | Deep Space | Mars | Venus | Да, `coordB` |
+| Верхняя 3 | Deep Space | Earth | Venus | Mars | Да, `coordC` |
+| Верхняя 4 | Venus | Earth | Deep Space | Mars | Да, `coordD` |
+| Нижняя 1 | Mars | Venus | Earth | Deep Space | Да, `coordE` |
+| Нижняя 2 | Deep Space | Mars | Earth | Venus | Да, `coordF` |
+| Нижняя 3 | Mars | Venus | Deep Space | Earth | Да, `coordG` |
+| Нижняя 4 | Venus | Deep Space | Mars | Earth | Да, `coordH` |
 
-**T**, `MAP-03`: только одна печатная перестановка представлена. Кодовые `coordB`, `coordC`, `coordD` — не три оставшиеся карты с изображения, а другие перестановки. Требуются все 8 исходных faces, не просто увеличение длины массива. Отдельный `INV-07` подтверждает, что текущая скрытая карта вычисляется из публичного seed.
+**OK по составу**, `MAP-03`: все 8 печатных перестановок представлены `coordA`–`coordH`; тест сравнивает полный набор signatures с лицами листа. Отдельный `INV-07` по-прежнему отмечает, что скрытая карта вычисляется из публичного seed; вопрос скрытости не относится к полноте состава.
 
 ## 18. Room tiles — все 21 оригинальный PNG
 
@@ -469,25 +471,24 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 
 ### Эффекты Room Actions
 
-- **T:** Surgery не сбрасывает все clean cards из Action deck (`ROOM-01`).
-- **T:** Laboratory не принимает Red Character Corpse как анализируемый Human Corpse (`ROOM-02`); выполнение целей с требованием именно Blue Corpse — другой, более узкий вопрос.
-- **T:** Airlock убивает раньше установленного конца Player Phase (`ROOM-03`).
-- **T:** Server ошибочно запрещает удалённую комнату с Malfunction вопреки явному исключению (`ROOM-04`).
-- **T:** обычный Room Action стоит 1 вместо 2 по Dashboard (`ACT-01`).
-- **S:** деградируют Search, Events, Synthesized Drugs, Engineering Equipment и все выборы по цвету/Computer.
-- **R/U:** остальные Room Actions прочитаны, но не сертифицированы во всех ветках; особенно выбор Doors, безопасное завершение Hibernation/Pod, callbacks после Attack/Encounter.
+- **OK** в протестированных сценариях: Surgery сбрасывает clean cards также из Action deck (`ROOM-01`).
+- **OK**: Laboratory принимает Character Corpse как анализируемый Heavy Object (`ROOM-02`); это не подтверждает автоматически все predicates Blue/Red Corpse.
+- **OK**: Airlock сохраняет цели живыми до конца Player Phase (`ROOM-03`).
+- **OK**: Server допускает удалённую целевую комнату с Malfunction (`ROOM-04`).
+- **OK**: обычный Room Action стоит 2 Action cards (`ACT-01`).
+- **R/U:** beyond these scenarios Room Actions не сертифицированы во всех ветках; следующий слой должен отдельно покрыть Search/overflow, Event callbacks, Synthesized Drugs, Engineering Equipment, выбор Doors и безопасное завершение Hibernation/Pod.
 
-## 19. Action decks — поимённый реестр всех 180 реализованных карт и двух пропущенных
+## 19. Action decks — поимённый реестр всех 182 реализованных карт
 
 В следующих таблицах каждая реализованная карта названа отдельно. Ключ соответствует `CHARACTERS[character].cards[key]` в `nemesis/shared/data/cards.mjs`. Ссылка в последнем столбце ведёт к найденному основному handler или к общей инфраструктуре реакций; наличие handler само по себе не является доказательством корректности.
 
 Общие **S/T**, которые нельзя исправить одной сменой текста карточки:
 
-- `Demolition` выбирает закрытые Doors глобально; обычные `Repairs` / `Fast Repairs`, напротив, используют локальный `repairOptions`. Ошибка этих Repairs не в глобальной дальности: у обычного Repairs не взимается дополнительный discard для Malfunction (`COST-02`).
-- `Interruption`: механизм действительно есть (`turn.mjs:179–207, 284–301`); текст данных «пока не автоматизирована» устарел. Все окна, включая Pass/предметы/цепочки реакций, не сертифицированы.
+- `Demolition` и `Engineering Equipment` выбирают Door глобально — это соответствует их напечатанному тексту без ограничения комнаты (`CARD-DEMO-01`, `ITEM-ENG-01`). Обычные `Repairs` / `Fast Repairs` используют локальный `repairOptions`; известная ошибка Repairs не в дальности: требуется дополнительный discard за Malfunction (`COST-02`).
+- `Interruption`: механизм и напечатанный эффект согласованы; `CARD-INTERRUPTION-01/02` проверяют cancellation карты/Item после оплаты и расход одноразового предмета. Pass, вложенные цепочки и timing-boundaries остаются непокрытыми.
 - `Computer Skills`: исполняет **Room Action**, не текущую Computer Action; `CARD-02` распространяется на все одноимённые карты.
-- `Duck and Cover`: у ряда персонажей дополнительная плата уже взята централизованно, но handler берёт её снова (`COST-01`); у Convict это вообще другая напечатанная реакция, отсутствующая в коде (`CARD-04`).
-- `Search`: исходный эффект выбора предмета не спасает от wrong Room icons, раскрытия Light Items и неверной очереди hand overflow.
+- `Duck and Cover`: проверенные пути берут дополнительную карту один раз (`COST-01`); у Convict отдельно проверено наличие напечатанной redirect reaction (`CARD-04`). Все target/timing комбинации не сертифицированы.
+- `Search`: Room icon sets сверены (`ROOM-05/06`), Light Item identities скрыты (`INV-01`); немедленное использование результата и hand-overflow по-прежнему требуют сценариев.
 - `Rest`: обычная Infection/убирание clean Contamination поддержаны; исключение Synthetic и все специальные combinations должны проверяться отдельно.
 - `Weak Spot`: бонус сам по себе представлен; это не подтверждает корректность оружия/Queen/реакций.
 
@@ -495,190 +496,190 @@ Remote Detonator имеет напечатанный значок **Not in Comba
 
 Оригинал: [ActionDeck_Soldier](../Nemesis/Колоды/2223870E61ACE2E7EF152E88F41DA8ABBFBF740B_ActionDeck_Soldier.png); определения: [cards.mjs:273](../nemesis/shared/data/cards.mjs#L273).
 
-Базовые Soldier Gun/Handgun выдаются; My Little Friend сломан, Quest Heavy Armor не смоделирован оригинальной активированной стороной.
+Soldier starts with the dedicated Soldier Gun; `CARD-01` confirms My Little Friend reaches the shooting-roll prompt. Heavy Armor is a Quest item with its own activation requirement; full end-to-end activation/effect coverage remains open.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
-| Прикрывающий огонь / `soldier.coveringFire` | **R**: расход 2 ammo, предотвращение escape-атак и возможность перемещения другого Character есть; согласие и все перемещения/двери не сертифицированы. | [actions.mjs:122](../nemesis/shared/engine/actions.mjs#L122) |
-| Подрыв / `soldier.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
-| Подавляющий огонь / `soldier.forcingFire` | **R**: напечатанный текст и базовая ветка рассмотрены; все решения, реакции, стоимость и продолжения не сертифицированы. | [actions.mjs:138](../nemesis/shared/engine/actions.mjs#L138) |
-| Вмешательство / `soldier.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
-| Моя крошка / `soldier.myLittleFriend` | **T**, `CARD-01`: load OR burst вместо load THEN Shoot; burst не передаёт ожидаемый `answer` и не доходит до выстрела. | [actions.mjs:152](../nemesis/shared/engine/actions.mjs#L152) |
-| Стальные нервы / `soldier.nervesOfSteel` | **T**, `COMBAT-01`: Larva заражает до общего окна предотвращения Intruder Attack. | [actions.mjs:99](../nemesis/shared/engine/actions.mjs#L99) |
-| Ремонт / `soldier.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Прикрывающий огонь / `soldier.coveringFire` | **T — `SUPPORT-BELT-09`** checks menu gating and spending 2 Autoloader Belt rounds from an empty Soldier Gun. Movement, companion consent, escape-attack and route combinations remain **R**. | [actions.mjs:122](../nemesis/shared/engine/actions.mjs#L122) |
+| Подрыв / `soldier.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Подавляющий огонь / `soldier.forcingFire` | **T — `SUPPORT-BELT-09`** checks the Action-menu requirement and spending a Belt round from an empty magazine to repel an Adult. All target/rank and follow-up branches remain **R**. | [actions.mjs:138](../nemesis/shared/engine/actions.mjs#L138) |
+| Вмешательство / `soldier.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Моя крошка / `soldier.myLittleFriend` | **OK в `CARD-01`**: burst choice доходит до dice prompt (shooting roll); тест подтверждает, что ветка больше не заканчивается после выбора. Остальные последовательности/Ammo/payment не исчерпаны. | [actions.mjs:152](../nemesis/shared/engine/actions.mjs#L152) |
+| Стальные нервы / `soldier.nervesOfSteel` | **OK в `COMBAT-01`**: Larva Attack предлагает окно Nerves of Steel до заражения; тест оставляет Character без Larva и показывает reaction prompt. Все одноимённые карты/Attack contexts не исчерпаны. | [actions.mjs:99](../nemesis/shared/engine/actions.mjs#L99) |
+| Ремонт / `soldier.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `soldier.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `soldier.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Поиск / `soldier.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
 | Уязвимое место / `soldier.weakSpot` | **R**: +1 Hit к Shoot/Melee представлен; weapon-specific, Queen и reaction combinations не сертифицированы. | [actions.mjs:106](../nemesis/shared/engine/actions.mjs#L106) |
 
 ### 19.2. Разведчица / Scout
 
 Оригинал: [ActionDeck_Scout](../Nemesis/Колоды/DCCB84E638013F4591960D1EAE05D07F410C64E8_ActionDeck_Scout.png); определения: [cards.mjs:293](../nemesis/shared/data/cards.mjs#L293).
 
-Scavenging оплачивается дважды; Motion Scanner не является полноценным двусторонним Quest.
+`scavenging` uses the centralized one-card surcharge (`COST-01`). Motion Scanner is a Quest Item; the Noise reroll is covered by `CARD-05`, while activation/active-side lifecycle remains open.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
 | Адреналин / `scout.adrenaline` | **R**: базовый handler существует; все ограничения Combat/добора/выбора карт и special equipment не сертифицированы. | [actions.mjs:171](../nemesis/shared/engine/actions.mjs#L171) |
-| Подрыв / `scout.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Подрыв / `scout.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
 | Отвлечение / `scout.distraction` | **R**: расход Item + Noise в соседней комнате есть; все допустимые предметы/ограничения/реакции не сертифицированы. | [actions.mjs:181](../nemesis/shared/engine/actions.mjs#L181) |
-| Вмешательство / `scout.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Вмешательство / `scout.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
 | Разведка / `scout.reconnaissance` | **R**: разведка есть; выбор Room/Exploration, приватность и отображение результата требуют полного сценария. | [actions.mjs:191](../nemesis/shared/engine/actions.mjs#L191) |
-| Ремонт / `scout.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Ремонт / `scout.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `scout.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Мародёрство / `scout.scavenging` | **T**, `COST-01`: дополнительная карта запрашивается второй раз после централизованной оплаты. | [actions.mjs:215](../nemesis/shared/engine/actions.mjs#L215) |
-| Поиск / `scout.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Мародёрство / `scout.scavenging` | **OK по проверенной оплате**, `COST-01`: дополнительная карта взимается один раз, без повторного запроса. | [actions.mjs:215](../nemesis/shared/engine/actions.mjs#L215) |
+| Поиск / `scout.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
 | Уязвимое место / `scout.weakSpot` | **R**: +1 Hit к Shoot/Melee представлен; weapon-specific, Queen и reaction combinations не сертифицированы. | [actions.mjs:106](../nemesis/shared/engine/actions.mjs#L106) |
 
 ### 19.3. Механик / Mechanic
 
 Оригинал: [ActionDeck_Mechanic](../Nemesis/Колоды/7FFA59CCCA02CD99A54AE38ED88C559D5AEB5A8A_ActionDeck_Mechanic.png); определения: [cards.mjs:314](../nemesis/shared/data/cards.mjs#L314).
 
-Несколько общих ошибок стоимости; Computer Skills вызывает не то действие; Plasma Torch подменён набором механика.
+Extra-card surcharges use the shared cost path (`COST-01/02`); Computer Skills is confirmed as a Room Action (`CARD-02`). Plasma Torch has a dedicated Quest handler; adjacent destroyed-Door/state boundaries still need testing.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
-| Компьютерные навыки / `mechanic.computerSkills` | **T**, `CARD-02`: нужен Room Action, вызывается Computer Action. Это общий handler всех одноимённых карт. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
-| Подрыв / `mechanic.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
-| Пригнуться / `mechanic.duckAndCover` | **T**, `COST-01`: двойная доплата. Redirect-реакция у Mechanic при этом определена. | [actions.mjs:236](../nemesis/shared/engine/actions.mjs#L236) |
+| Компьютерные навыки / `mechanic.computerSkills` | **OK по типу Action**, `CARD-02`: карта исполняет Room Action, не Computer Action; общий handler используется одноимёнными cards. Все персонажные ограничения остаются отдельно. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
+| Подрыв / `mechanic.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Пригнуться / `mechanic.duckAndCover` | **OK по проверенной оплате**, `COST-01`: дополнительный discard взимается один раз. Redirect-реакция у Mechanic при этом определена. | [actions.mjs:236](../nemesis/shared/engine/actions.mjs#L236) |
 | Быстрый ремонт / `mechanic.fastRepairs` | **R**: ремонт/Engine/Door-ветки есть; Door-выбор локальный. Все варианты ремонта equipment и персонажные исключения не сертифицированы. | [actions.mjs:239](../nemesis/shared/engine/actions.mjs#L239) |
 | Клин клином / `mechanic.fightFire` | **R**: работа с Fire/Item есть; все обязательные/добровольные расходы и предметы не сертифицированы. | [actions.mjs:240](../nemesis/shared/engine/actions.mjs#L240) |
 | Смекалка / `mechanic.ingenuity` | **R**: основные альтернативы есть; они используют упрощённые Starter/Quest Items, а не оригинальный Plasma Torch. | [actions.mjs:256](../nemesis/shared/engine/actions.mjs#L256) |
-| Вмешательство / `mechanic.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Вмешательство / `mechanic.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
 | Отдых / `mechanic.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `mechanic.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
-| Технические коридоры / `mechanic.technicalCorridors` | **T**, `COST-01`: двойная доплата; **T/S**: неверные Tech Entrances (`MAP-01`). | [actions.mjs:268](../nemesis/shared/engine/actions.mjs#L268) |
+| Поиск / `mechanic.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Технические коридоры / `mechanic.technicalCorridors` | **OK по проверенным аспектам**: `COST-01` — одна доплата, `MAP-01` — напечатанные Tech Entrances. Полный movement flow требует дополнительных сценариев. | [actions.mjs:268](../nemesis/shared/engine/actions.mjs#L268) |
 
 ### 19.4. Пилот / Pilot
 
 Оригинал: [ActionDeck_Pilot](../Nemesis/Колоды/1BB87B1F6AB26C22B1557864D751BE84D0B67763_ActionDeck_Pilot.png); определения: [cards.mjs:336](../nemesis/shared/data/cards.mjs#L336).
 
-Оригинальный Pilot Shotgun max2 не выдаётся: текущий loadout — Handgun + navTablet. Настоящий Quest Evacuation Key отсутствует.
+Pilot получает отдельный Pilot Shotgun max2 (`START-07/09`), а не Handgun; полный spread behavior требует сценария. Evacuation Key представлен Quest `pilotEvacKey`, но проверка полной активированной стороны/сравнение с обычным красным Evac Key остаётся открытым.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
-| Компьютерные навыки / `pilot.computerSkills` | **T**, `CARD-02`: нужен Room Action, вызывается Computer Action. Это общий handler всех одноимённых карт. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
-| Подрыв / `pilot.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Компьютерные навыки / `pilot.computerSkills` | **OK по типу Action**, `CARD-02`: карта исполняет Room Action, не Computer Action; общий handler используется одноимёнными cards. Все персонажные ограничения остаются отдельно. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
+| Подрыв / `pilot.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
 | Решимость / `pilot.determination` | **R**: добор/Knowledge-ветка найдена; все условия комнаты, лимиты и дополнительные эффекты не сертифицированы. | [actions2.mjs:46](../nemesis/shared/engine/actions2.mjs#L46) |
-| Вмешательство / `pilot.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Вмешательство / `pilot.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
 | Знание корабля / `pilot.knowledgeOfShip` | **R**: просмотр/знания заведены; все цели, дополнительные требования и секретность не сертифицированы. | [actions2.mjs:53](../nemesis/shared/engine/actions2.mjs#L53) |
 | Пилотирование / `pilot.piloting` | **R**: handler есть; все Escape Pod/разведка пути и endgame/реакции не сертифицированы. | [actions2.mjs:67](../nemesis/shared/engine/actions2.mjs#L67) |
-| Ремонт / `pilot.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Ремонт / `pilot.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `pilot.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `pilot.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Поиск / `pilot.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
 | Уязвимое место / `pilot.weakSpot` | **R**: +1 Hit к Shoot/Melee представлен; weapon-specific, Queen и reaction combinations не сертифицированы. | [actions.mjs:106](../nemesis/shared/engine/actions.mjs#L106) |
 
 ### 19.5. Хакер / Hacker
 
 Оригинал: [ActionDeck_Hacker](../Nemesis/Колоды/1E694056927631DC43D6E121343999ECB50D53C5_ActionDeck_Hacker.png); определения: [cards.mjs:356](../nemesis/shared/data/cards.mjs#L356).
 
-Smart Gun имеет неверный эффект; у Neuralink пропущено optional-reveal правило; Cheat Codes не смоделирован полноценным Quest.
+Smart Gun implements the printed first-roll/optional-reroll choice (`START-03/06`). Master Plan's Lock-down suppression and Neuralink's keep-current-card branch now have focused checks (`HACKER-MASTERPLAN-01`, `HACKER-NEURALINK-01`); Cheat Codes' full Quest lifecycle remains open.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
-| Компьютерные навыки / `hacker.computerSkills` | **T**, `CARD-02`: нужен Room Action, вызывается Computer Action. Это общий handler всех одноимённых карт. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
-| Подрыв / `hacker.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
-| Вмешательство / `hacker.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
-| Генеральный план / `hacker.masterPlan` | **R**: порядок Computer cards представлен; Lock-down по общему flow неверен (`COMPUTER-01`). | [actions2.mjs:86](../nemesis/shared/engine/actions2.mjs#L86) |
-| Нейроинтерфейс / `hacker.neuralink` | **S**: нет напечатанного выбора не раскрывать новую Computer card (`actions2.mjs:101–112`). | [actions2.mjs:99](../nemesis/shared/engine/actions2.mjs#L99) |
+| Компьютерные навыки / `hacker.computerSkills` | **OK по типу Action**, `CARD-02`: карта исполняет Room Action, не Computer Action; общий handler используется одноимёнными cards. Все персонажные ограничения остаются отдельно. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
+| Подрыв / `hacker.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Вмешательство / `hacker.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Генеральный план / `hacker.masterPlan` | **OK в `HACKER-MASTERPLAN-01`**: both Computer Actions suppress Lock-down Malfunctions, including when Lock-down is the active card. General reveal-after-action timing is separately checked in `COMPUTER-01`; all other card/reshuffle sequences remain open. | [actions2.mjs:86](../nemesis/shared/engine/actions2.mjs#L86) |
+| Нейроинтерфейс / `hacker.neuralink` | **OK в `HACKER-NEURALINK-01`**: after the Computer action, Keep preserves the current card and deck. Reveal branch and other action/timing combinations remain untested. | [actions2.mjs:99](../nemesis/shared/engine/actions2.mjs#L99) |
 | Переопределение / `hacker.override` | **R**: изменение Computer card предусмотрено; полная работа с Lock-down/колодой и дополнительными действиями не сертифицирована. | [actions2.mjs:104](../nemesis/shared/engine/actions2.mjs#L104) |
-| Подзарядка / `hacker.recharge` | **R/S**: зарядка есть, но сам Smart Gun имеет неверный effect (`START-03`); все ограничения special reload не сертифицированы. | [actions2.mjs:121](../nemesis/shared/engine/actions2.mjs#L121) |
-| Ремонт / `hacker.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Подзарядка / `hacker.recharge` | **R**: Smart Gun now has the printed reroll (no +1) and both Keep/Reroll branches (`START-03/06`). Recharge amount/cap and other action windows require separate tests. | [actions2.mjs:121](../nemesis/shared/engine/actions2.mjs#L121) |
+| Ремонт / `hacker.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `hacker.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `hacker.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Поиск / `hacker.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
 
 ### 19.6. Учёный / Scientist
 
 Оригинал: [ActionDeck_Scientist](../Nemesis/Колоды/2DBCBC00EC111DA60AFB5FEE7D33FD04CA8EB112_ActionDeck_Scientist.png); определения: [cards.mjs:376](../nemesis/shared/data/cards.mjs#L376).
 
-Scientist Pistol/Wheelchair заменены обычным Handgun; Portable Device не реализован как оригинальный Quest.
+Scientist starts with dedicated `scientistPistol` and Wheelchair (`START-07/09/10`, `CARD-01`). Portable Device exists as `portableDevice` Quest; exact printed Computer/activation/active side still requires per-card audit.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
-| Компьютерные навыки / `scientist.computerSkills` | **T**, `CARD-02`: нужен Room Action, вызывается Computer Action. Это общий handler всех одноимённых карт. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
+| Компьютерные навыки / `scientist.computerSkills` | **OK по типу Action**, `CARD-02`: карта исполняет Room Action, не Computer Action; общий handler используется одноимёнными cards. Все персонажные ограничения остаются отдельно. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
 | Соединение / `scientist.connection` | **R**: основной handler есть; все Engine/Room exceptions и стоимость не сертифицированы. | [actions2.mjs:134](../nemesis/shared/engine/actions2.mjs#L134) |
-| Подрыв / `scientist.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
-| Пригнуться / `scientist.duckAndCover` | **S**: напечатанная redirect-реакция отсутствует в определении, в отличие от Mechanic. Доплата действия также использует общий проблемный handler. | [actions.mjs:236](../nemesis/shared/engine/actions.mjs#L236) |
-| Вмешательство / `scientist.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Подрыв / `scientist.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Пригнуться / `scientist.duckAndCover` | **OK по данным и наличию реакции**: определение включает `reactionToo: 'duckReaction'` и напечатанный redirect, как у Mechanic. Проверка routing для Scientist отдельно не добавлена; payment проверяется через `COST-01` common handlers. | [actions.mjs:236](../nemesis/shared/engine/actions.mjs#L236) |
+| Вмешательство / `scientist.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
 | Интранет / `scientist.intranet` | **R**: удалённая Room-ветка есть; Computer icons неверны, все room-action exceptions не сертифицированы. | [actions2.mjs:148](../nemesis/shared/engine/actions2.mjs#L148) |
-| Ремонт / `scientist.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Ремонт / `scientist.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `scientist.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
 | Оценка рисков / `scientist.riskAssessment` | **R**: handler есть; все варианты и приватные сведения не сертифицированы. | [actions2.mjs:156](../nemesis/shared/engine/actions2.mjs#L156) |
-| Поиск / `scientist.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Поиск / `scientist.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
 
 ### 19.7. Медик / Medic
 
 Оригинал: [ActionDeck_Medic](../Nemesis/Колоды/4C3B78EA1ED758144BC75AD631528EA2777A7ECB_ActionDeck_Medic.png); определения: [cards.mjs:398](../nemesis/shared/data/cards.mjs#L398).
 
-Особый Medic Gun и Surgery Kit подменены Handgun/fieldKit; базовая инфраструктура лечения не обеспечивает все исключения.
+Medic starts with a dedicated `needleGun` and Surgery Kit Quest (`START-07`, `QUEST-AUDIT-05`); the gun's Repel mode and Reagent/Stimulants alternate loading are covered by `CARD-03/04c/04d/04g`. `CARD-04f` verifies Caffeine Pills retain their normal Draw 3 and are not an accepted loading source. Healing exceptions are audited separately.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
-| Компьютерные навыки / `medic.computerSkills` | **T**, `CARD-02`: нужен Room Action, вызывается Computer Action. Это общий handler всех одноимённых карт. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
-| Подрыв / `medic.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Компьютерные навыки / `medic.computerSkills` | **OK по типу Action**, `CARD-02`: карта исполняет Room Action, не Computer Action; общий handler используется одноимёнными cards. Все персонажные ограничения остаются отдельно. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
+| Подрыв / `medic.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
 | Полевая хирургия / `medic.fieldSurgery` | **R**: Wound/healing-ветка есть; все условия оплаты, согласия там, где оно требуется, и выбор получателя не сертифицированы. | [actions2.mjs:174](../nemesis/shared/engine/actions2.mjs#L174) |
 | Первая помощь / `medic.firstAid` | **R**: базовое лечение есть; Green item icons неверны, все room restrictions и Android exceptions не сертифицированы. | [actions2.mjs:192](../nemesis/shared/engine/actions2.mjs#L192) |
-| Вмешательство / `medic.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Вмешательство / `medic.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
 | Нейротоксин / `medic.neurotoxicGas` | **R**: расход Green Item и Move/Repel-ветки есть; все цели, порядок и отказ другого Character не сертифицированы. | [actions2.mjs:210](../nemesis/shared/engine/actions2.mjs#L210) |
-| Ремонт / `medic.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Ремонт / `medic.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `medic.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `medic.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Поиск / `medic.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
 | Стимуляторы / `medic.synthesizedDrugs` | **R**: возвращение passed Character в фазу/добор есть; условия Room icons неверны, все лимиты и очередь не сертифицированы. | [actions2.mjs:229](../nemesis/shared/engine/actions2.mjs#L229) |
 
 ### 19.8. Уборщик / Janitor
 
 Оригинал: [ActionDeck_Janitor](../Nemesis/Колоды/5A32844B8E7EC66689DC1CB3C578319809760314_ActionDeck_Janitor.png); определения: [cards.mjs:419](../nemesis/shared/data/cards.mjs#L419).
 
-Janitor Gun max5 со специальным reload заменён Handgun; Karcher подменён wrench.
+Janitor starts with the dedicated max-5 Janitor Gun and Karcher Quest item (`START-08`, `CARD-14`); full special reload and Karcher target branches still need coverage.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
 | Уборка / `janitor.cleanUp` | **R**: удаление room markers есть; все напечатанные ограничения/стоимость не сертифицированы. | [actions2.mjs:246](../nemesis/shared/engine/actions2.mjs#L246) |
-| Подрыв / `janitor.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
-| Пригнуться / `janitor.duckAndCover` | **S**: нет напечатанной redirect-реакции; общий action-handler имеет проблему повторной доплаты. | [actions.mjs:236](../nemesis/shared/engine/actions.mjs#L236) |
+| Подрыв / `janitor.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Пригнуться / `janitor.duckAndCover` | **OK по данным**: определение содержит печатную redirect-реакцию; `COST-01` проверяет однократную оплату дополнительной карты. Routing этого персонажа отдельно не сертифицирован. | [actions.mjs:236](../nemesis/shared/engine/actions.mjs#L236) |
 | Аварийный ключ / `janitor.emergencyKey` | **R**: handler есть; все Door/Room scope и дополнительные последствия не сертифицированы. | [actions2.mjs:258](../nemesis/shared/engine/actions2.mjs#L258) |
-| Вмешательство / `janitor.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
-| Должно работать / `janitor.itShouldWork` | **S/R**: исходный Janitor Gun max5 и special reload отсутствуют; работа с обычным handgun не подтверждает оригинальный эффект. | [actions2.mjs:271](../nemesis/shared/engine/actions2.mjs#L271) |
+| Вмешательство / `janitor.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Должно работать / `janitor.itShouldWork` | **OK по reload gate**: выбранное оружие проходит через `canLoadWith('itShouldWork')`; Janitor `nailGun` max5 допускает этот источник и получает +1 ammo. Fix-item / room branches остаются R. | [actions2.mjs:271](../nemesis/shared/engine/actions2.mjs#L271) |
 | План обслуживания / `janitor.maintenancePlan` | **R**: удалённое обслуживание есть; все расходы/выбор комнаты/Computer exceptions не сертифицированы. | [actions2.mjs:288](../nemesis/shared/engine/actions2.mjs#L288) |
-| Ремонт / `janitor.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Ремонт / `janitor.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `janitor.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `janitor.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Поиск / `janitor.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
 
 ### 19.9. Директор / CEO
 
 Оригинал: [ActionDeck_CEO](../Nemesis/Колоды/7541AB9F15C0551356BCC9B49C8E00A8D71C1A14_ActionDeck_CEO.png); определения: [cards.mjs:440](../nemesis/shared/data/cards.mjs#L440).
 
-Две Action cards пропущены, Robot 3 вместо 5 и нет стартового Body Wound; Ship Codes не реализован оригинальным Quest.
+В текущем наборе присутствуют обе дополнительные CEO Action cards; `CARD-03`, `CEO-01/02` проверяют их состав и основные потоки. Startup Robot содержит 5 markers и Body Wound (`START-01/05`). Полный жизненный цикл оригинального Ship Codes Quest остаётся отдельным открытым расхождением.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
-| Запасная батарея / `ceo.backupBattery` | **R/S**: refill есть, но Robot должен иметь max5, а не 3 (`START-01`); полный original refill не сертифицирован. | [actions2.mjs:305](../nemesis/shared/engine/actions2.mjs#L305) |
+| Запасная батарея / `ceo.backupBattery` | **R**: refill handler существует и Robot data max5 (`START-01`); конкретная сумма/предел и все marker states требуют end-to-end сценариев. | [actions2.mjs:305](../nemesis/shared/engine/actions2.mjs#L305) |
 | Приказ / `ceo.command` | **R**: используется общий Command/Authority handler; напечатанная область, выбор действия управляющим игроком и все альтернативы не сертифицированы. | [actions2.mjs:327](../nemesis/shared/engine/actions2.mjs#L327) |
-| Компьютерные навыки / `ceo.computerSkills` | **T**, `CARD-02`: нужен Room Action, вызывается Computer Action. Это общий handler всех одноимённых карт. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
-| Подрыв / `ceo.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Компьютерные навыки / `ceo.computerSkills` | **OK по типу Action**, `CARD-02`: карта исполняет Room Action, не Computer Action; общий handler используется одноимёнными cards. Все персонажные ограничения остаются отдельно. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
+| Подрыв / `ceo.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
 | Быстрый ремонт / `ceo.fastRepairs` | **R**: ремонт/Engine/Door-ветки есть; Door-выбор локальный. Все варианты ремонта equipment и персонажные исключения не сертифицированы. | [actions.mjs:239](../nemesis/shared/engine/actions.mjs#L239) |
-| Вмешательство / `ceo.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Вмешательство / `ceo.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
 | Защита / `ceo.protect` | **R**: реакция существует; все перемещения, Robot markers/Body Wound и Larva не сертифицированы. | [actions2.mjs:310](../nemesis/shared/engine/actions2.mjs#L310) |
 | Отдых / `ceo.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Удар робота / `ceo.roboticPunch` | **R**: marker/melee-ветка есть; начальный запас Robot неверен, Queen/kill-check и полный special effect не сертифицированы. | [actions2.mjs:311](../nemesis/shared/engine/actions2.mjs#L311) |
-| Поиск / `ceo.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
-| **Just One More Thing** / отсутствует | **T**, `CARD-03`: после Pass Draw 1, дополнительный Turn, затем обязательный Pass; оригинальная ячейка 7 | Нет определения/handler |
-| **Stop It!** / отсутствует | **T**, `CARD-03`: оригинальная реакция из ячейки 12 пропущена | Нет определения/handler |
+| Удар робота / `ceo.roboticPunch` | **R**: marker/melee-ветка есть, Robot starts with 5 (`START-01`); Queen/kill-check and optional extra-energy payment still need dedicated scenarios. | [actions2.mjs:311](../nemesis/shared/engine/actions2.mjs#L311) |
+| Поиск / `ceo.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| **Just One More Thing** / `ceo.justOneMoreThing` | **OK в проверенном потоке**: после Pass реакция добирает карту и запускает дополнительный Turn; `CEO-01` проверяет выбор/карты/смену prompt. Обязательный Pass после любого варианта дополнительного хода требует расширенных сценариев. | [cards.mjs:535](../nemesis/shared/data/cards.mjs#L535); `actions2.mjs` |
+| **Stop It!** / `ceo.stopIt` | **OK в проверенном потоке**: карта присутствует, реакция доступна после раскрытия Attack; `CEO-02` проверяет отмену, routing-тесты — Original без оплаты и Redux с оплатой Robot. Все другие реакции/модификаторы не сертифицированы. | [cards.mjs:540](../nemesis/shared/data/cards.mjs#L540); [combat.mjs](../nemesis/shared/engine/combat.mjs) |
 
 ### 19.10. Подопытная / LabRat
 
 Оригинал: [ActionDeck_LabRat](../Nemesis/Колоды/86CD09B177CE9F11B250ADCEE5B9A95025382305_ActionDeck_LabRat.png); определения: [cards.mjs:463](../nemesis/shared/data/cards.mjs#L463).
 
-Нет оригинального Lab Rat Gun; стартовый sampleJar не равен Bloody Camouflage.
+Lab Rat Gun представлен отдельным `labRatGun` (max3, `START-07/09`, natural 3 test `CARD-02`). Это не подтверждает соответствие Quest Bloody Camouflage активированной стороне.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
-| Подрыв / `labrat.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
-| Чувство темноты / `labrat.feelOfDark` | **T**, `COST-01`: дополнительный discard взимается дважды. | [actions2.mjs:391](../nemesis/shared/engine/actions2.mjs#L391) |
-| Незаметность / `labrat.inconspicuous` | **R**: специальная реакция есть; все причины Encounter, число Intruders и movement не сертифицированы. | [combat.mjs:28](../nemesis/shared/engine/combat.mjs#L28) |
-| Вмешательство / `labrat.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
-| Ремонт / `labrat.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Подрыв / `labrat.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Чувство темноты / `labrat.feelOfDark` | **OK по проверенной оплате**, `COST-01`: дополнительный discard взимается один раз. | [actions2.mjs:391](../nemesis/shared/engine/actions2.mjs#L391) |
+| Незаметность / `labrat.inconspicuous` | **OK в `EVENT-08`**: cancels the Event Encounter from a Fire/Malfunction room; the same shared `risk.ask` path is used for the Field Data Risk Prevention reaction. Other Encounter causes and all eligibility/timing edges remain open. | [events.mjs:462](../nemesis/shared/engine/events.mjs#L462) |
+| Вмешательство / `labrat.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Ремонт / `labrat.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `labrat.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `labrat.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Поиск / `labrat.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
 | Острый слух / `labrat.sensitiveHearing` | **R**: handler есть; полный выбор/секретность/Technical Entrances требуют проверки. | [actions2.mjs:392](../nemesis/shared/engine/actions2.mjs#L392) |
 | Визг / `labrat.shriek` | **R**: Repel/Noise-ветка есть; все ограничения/выбор Intruder и область Noise не сертифицированы. | [actions2.mjs:406](../nemesis/shared/engine/actions2.mjs#L406) |
 | Странный метаболизм / `labrat.weirdMetabolism` | **R**: работа с Contamination/Heavy Objects и восстановлением есть; все типы объектов/лимиты/альтернативы не сертифицированы. | [actions2.mjs:414](../nemesis/shared/engine/actions2.mjs#L414) |
@@ -687,17 +688,17 @@ Janitor Gun max5 со специальным reload заменён Handgun; Karc
 
 Оригинал: [ActionDeck_Sentry](../Nemesis/Колоды/947BCDCE10F15648984E0257D81D72ED02DD817D_ActionDeck_Sentry.png); определения: [cards.mjs:484](../nemesis/shared/data/cards.mjs#L484).
 
-Вместо Sentry SMG выдан riotShotgun; Facility Tour с двойной доплатой, Battle Suit не смоделирован.
+Sentry receives a dedicated SMG max5 with the printed optional extra-ammo/+1-Hit behavior (`START-04/07/09`); Battle Suit die and Fire-loss behavior are checked in `CARD-11/12`. Facility Tour's full costs and untested combat-result combinations remain open.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
 | План обороны / `sentry.defensePlan` | **R**: handler есть; полный выбор Event cards/порядок возврата/приватность не сертифицированы. | [actions2.mjs:435](../nemesis/shared/engine/actions2.mjs#L435) |
-| Подрыв / `sentry.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
-| Обход объекта / `sentry.facilityTour` | **T**, `COST-01`: дополнительный discard запрашивается повторно. | [actions2.mjs:451](../nemesis/shared/engine/actions2.mjs#L451) |
-| Вмешательство / `sentry.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
-| Ремонт / `sentry.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Подрыв / `sentry.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Обход объекта / `sentry.facilityTour` | **OK по проверенной оплате**, `COST-01`: дополнительный discard запрашивается один раз. | [actions2.mjs:451](../nemesis/shared/engine/actions2.mjs#L451) |
+| Вмешательство / `sentry.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Ремонт / `sentry.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `sentry.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `sentry.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Поиск / `sentry.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
 | Пульт охраны / `sentry.securityControl` | **R**: действия с Door/markers есть; полный scope/доплаты/боевые исключения не сертифицированы. | [actions2.mjs:460](../nemesis/shared/engine/actions2.mjs#L460) |
 | Оглушение / `sentry.stun` | **R**: handler есть; все special-effect symbols/цели/отключение оружия не сертифицированы. | [actions2.mjs:472](../nemesis/shared/engine/actions2.mjs#L472) |
 | Уязвимое место / `sentry.weakSpot` | **R**: +1 Hit к Shoot/Melee представлен; weapon-specific, Queen и reaction combinations не сертифицированы. | [actions.mjs:106](../nemesis/shared/engine/actions.mjs#L106) |
@@ -706,75 +707,75 @@ Janitor Gun max5 со специальным reload заменён Handgun; Karc
 
 Оригинал: [ActionDeck_Android](../Nemesis/Колоды/9DFD14339126502403B3E368361ADFF54D3003C0_ActionDeck_Android.png); определения: [cards.mjs:505](../nemesis/shared/data/cards.mjs#L505).
 
-Большие нарушения Synthetic/UPS/оружия (`ANDROID-*`, `START-*`); Deactivation имеет неверный тайминг.
+Synthetic restrictions, UPS opening/zero-charge death, Android Gun ammo, and Deactivation reaction timing have scoped checks (`ANDROID-*`, `START-*`, `CARD-05/06`). Remaining energy/refill, treatment and attack-context combinations are not exhaustive.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
 | Всегда готов / `android.alwaysPrepared` | **R**: временное подавление Intruders ради базового действия реализовано; восстановление состояния после вложенных Attack/Encounter/конца игры не сертифицировано. | [actions2.mjs:498](../nemesis/shared/engine/actions2.mjs#L498) |
-| Компьютерные навыки / `android.computerSkills` | **T**, `CARD-02`: нужен Room Action, вызывается Computer Action. Это общий handler всех одноимённых карт. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
-| Деактивация / `android.deactivation` | **T**, `CARD-05`: решение до раскрытия Attack card, хотя должно быть после. | [combat.mjs:28](../nemesis/shared/engine/combat.mjs#L28) |
-| Подрыв / `android.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Компьютерные навыки / `android.computerSkills` | **OK по типу Action**, `CARD-02`: карта исполняет Room Action, не Computer Action; общий handler используется одноимёнными cards. Все персонажные ограничения остаются отдельно. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
+| Деактивация / `android.deactivation` | **OK в `CARD-05`**: Attack card снимается с колоды до выбора реакции; scenario verifies reveal/order path. Остальные Attack/Deactivation outcomes не исчерпаны. | [combat.mjs:28](../nemesis/shared/engine/combat.mjs#L28) |
+| Подрыв / `android.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
 | Быстрый ремонт / `android.fastRepairs` | **R**: ремонт/Engine/Door-ветки есть; Door-выбор локальный. Все варианты ремонта equipment и персонажные исключения не сертифицированы. | [actions.mjs:239](../nemesis/shared/engine/actions.mjs#L239) |
-| Вмешательство / `android.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
-| Подзарядка / `android.powerUp` | **R/S**: зарядка существует, но полного исходного UPS/max3→max5 и жизненного цикла нет (`START-01`, `ANDROID-03`). | [actions2.mjs:522](../nemesis/shared/engine/actions2.mjs#L522) |
+| Вмешательство / `android.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Подзарядка / `android.powerUp` | **R**: UPS max3/max5 lifecycle, activation and death at zero are represented (`ANDROID-QUEST-01`, `ANDROID-03`, `START-11`); this card's exact +2/limit and all action windows need targeted tests. | [actions2.mjs:522](../nemesis/shared/engine/actions2.mjs#L522) |
 | Обход протокола / `android.protocolOverride` | **R**: расход UPS/эффект заведены; все напечатанные целевые ограничения/активированная UPS side не сертифицированы. | [actions2.mjs:536](../nemesis/shared/engine/actions2.mjs#L536) |
-| Поиск / `android.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Поиск / `android.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
 | Самопочинка / `android.selfRepair` | **R**: отдельный ремонт существует; обычное лечение не ограничено Synthetic, весь правильный набор разрешённых предметов и AND/OR требует сценариев. | [actions2.mjs:554](../nemesis/shared/engine/actions2.mjs#L554) |
 
 ### 19.13. Заключённый / Convict
 
 Оригинал: [ActionDeck_Convict](../Nemesis/Колоды/B2AC283975741A850DF481D6ADF3A9F20FF3E810_ActionDeck_Convict.png); определения: [cards.mjs:528](../nemesis/shared/data/cards.mjs#L528).
 
-Cuffs имеют 3 вместо 6 markers и неверный lifecycle; Duck and Cover не имеет оригинальной реакции.
+Cuffs start with 6 markers and the Original/Redux last-marker flip is checked (`START-01`, `CONVICT-CUFFS-02`); Duck and Cover exposes the printed redirect reaction (`CARD-04`). Other Cuffs/Pipe interactions and reaction targets remain open.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
-| Удар! / `convict.bash` | **R/S**: melee и Cuffs-ветка есть, но старт Cuffs 3 вместо 6 и нет оригинального flip/Hand-slot lifecycle (`START-01`). | [actions2.mjs:580](../nemesis/shared/engine/actions2.mjs#L580) |
+| Удар! / `convict.bash` | **R**: Cuffs start with 6 (`START-01`) and Original/Redux flip behavior exists (`CONVICT-CUFFS-02`); Bash's marker/extra-hit alternatives need targeted scenarios. | [actions2.mjs:580](../nemesis/shared/engine/actions2.mjs#L580) |
 | Лови! / `convict.catchThis` | **R**: расход Heavy Item/атака есть; все разрешённые Items/цели/kill-check не сертифицированы. | [actions2.mjs:586](../nemesis/shared/engine/actions2.mjs#L586) |
-| Подрыв / `convict.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
-| Пригнуться / `convict.duckAndCover` | **T**, `CARD-04`: отсутствует напечатанная реакция перенаправления Intruder Attack. | [actions.mjs:236](../nemesis/shared/engine/actions.mjs#L236) |
-| Вмешательство / `convict.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Подрыв / `convict.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Пригнуться / `convict.duckAndCover` | **OK по наличию**: карта определяет redirect и общий dispatcher показывает реакцию (`CARD-04`). Полное разрешение перенаправления/доплаты на реальной атаке требует отдельного теста. | [actions.mjs:236](../nemesis/shared/engine/actions.mjs#L236) |
+| Вмешательство / `convict.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
 | Запугивание / `convict.intimidate` | **R**: взаимодействие с Character есть; все разрешённые расходы/выборы/отказы не сертифицированы. | [actions2.mjs:596](../nemesis/shared/engine/actions2.mjs#L596) |
-| Ремонт / `convict.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Ремонт / `convict.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `convict.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `convict.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Поиск / `convict.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
 | Вспыльчивость / `convict.shortTemper` | **R**: реакция существует; все источники повреждений/выбор ответного эффекта не сертифицированы. | [actions2.mjs:613](../nemesis/shared/engine/actions2.mjs#L613) |
 
 ### 19.14. Психолог / Psych
 
 Оригинал: [ActionDeck_Psych](../Nemesis/Колоды/BA7E87F1D961D141890BF92902C1E72716413A5E_ActionDeck_Psych.png); определения: [cards.mjs:549](../nemesis/shared/data/cards.mjs#L549).
 
-Oculobe Connections/global targeting отсутствуют; одноимённый предмет лишь расширяет часть эффектов до соседних комнат.
+Oculobe Connections/global targeting уже представлены `connectedTo` и global-room handlers; проверять нужно полноту consent, grant, spend, expiry и все card types, а не отсутствие системы.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
-| Компьютерные навыки / `psych.computerSkills` | **T**, `CARD-02`: нужен Room Action, вызывается Computer Action. Это общий handler всех одноимённых карт. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
-| Подрыв / `psych.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Компьютерные навыки / `psych.computerSkills` | **OK по типу Action**, `CARD-02`: карта исполняет Room Action, не Computer Action; общий handler используется одноимёнными cards. Все персонажные ограничения остаются отдельно. | [actions.mjs:224](../nemesis/shared/engine/actions.mjs#L224) |
+| Подрыв / `psych.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
 | Без паники / `psych.dontPanic` | **R**: реакция существует; все допустимые источники/цели/окна не сертифицированы. | [combat.mjs:28](../nemesis/shared/engine/combat.mjs#L28) |
-| Сканер эмоций / `psych.emotionScanner` | **S/R**: Oculobe Connections отсутствуют; локальная/соседняя область не равна активированной глобальной сети. | [actions2.mjs:631](../nemesis/shared/engine/actions2.mjs#L631) |
-| Вмешательство / `psych.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
-| Помощь / `psych.lendAHand` | **S/R**: Connection tokens и полный выбор связанных Characters отсутствуют; все добровольные расходы/получатели не сертифицированы. | [actions2.mjs:648](../nemesis/shared/engine/actions2.mjs#L648) |
-| Ремонт / `psych.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Сканер эмоций / `psych.emotionScanner` | **R**: handler consults Oculobe `connectedTo` for cross-room target eligibility (`actions2.mjs:773–796`); full connected-token lifecycle and private reveal/consent cases need tests. | [actions2.mjs:631](../nemesis/shared/engine/actions2.mjs#L631) |
+| Вмешательство / `psych.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Помощь / `psych.lendAHand` | **R**: Oculobe handler grants Connection tokens when another Character accepts; payer/recipient choices and token lifecycle are implemented but not fully covered by scenario tests (`actions2.mjs:846–858`). | [actions2.mjs:648](../nemesis/shared/engine/actions2.mjs#L648) |
+| Ремонт / `psych.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `psych.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `psych.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
-| Будьте любезны / `psych.wouldYouKindly` | **R/S**: общий Command-подобный handler есть; оригинальная Oculobe-сеть/контролирующий выбор не сертифицированы. | [actions2.mjs:348](../nemesis/shared/engine/actions2.mjs#L348) |
+| Поиск / `psych.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Будьте любезны / `psych.wouldYouKindly` | **R**: handler exists and Oculobe `connectedTo` can permit global target reach; control/selection/consent and non-Oculobe paths are not fully tested. | [actions2.mjs:348](../nemesis/shared/engine/actions2.mjs#L348) |
 
 ### 19.15. Охотник за головами / BountyH
 
 Оригинал: [ActionDeck_BountyH](../Nemesis/Колоды/BBB4D9E6589EBAF573135459B8C091DD7B0B30E8_ActionDeck_BountyH.png); определения: [cards.mjs:570](../nemesis/shared/data/cards.mjs#L570).
 
-Bounty Rifle имеет не напечатанный +1; Laika можно выбросить вопреки запрету, Canine Upgrade не реализован.
+`bountyRifle` не имеет не напечатанного +1 (`START-09`); Laika защищена от свободного Drop (`INV-05`). `Canine Upgrades` есть как Quest и отдельный 1-Hit вариант проверен, но весь lifecycle remote attack/Search не сертифицирован.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
-| Подрыв / `bounty.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Подрыв / `bounty.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
 | Решимость / `bounty.determination` | **R**: добор/Knowledge-ветка найдена; все условия комнаты, лимиты и дополнительные эффекты не сертифицированы. | [actions2.mjs:46](../nemesis/shared/engine/actions2.mjs#L46) |
 | Вперёд, девочка! / `bounty.goGirl` | **R**: управление Laika есть; весь маршрут/число перемещений/возврат/Noise не сертифицированы. | [actions2.mjs:701](../nemesis/shared/engine/actions2.mjs#L701) |
-| Вмешательство / `bounty.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
-| Ремонт / `bounty.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Вмешательство / `bounty.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Ремонт / `bounty.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `bounty.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `bounty.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
-| Страж / `bounty.sentinel` | **R/S**: prevention-реакция есть, но общий Larva early-return обходит реакции (`COMBAT-01`); все Laika-условия не сертифицированы. | [combat.mjs:28](../nemesis/shared/engine/combat.mjs#L28) |
+| Поиск / `bounty.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Страж / `bounty.sentinel` | **R**: Sentinel reaction passes through the common reaction dispatcher, including Larva (`COMBAT-01`); Laika's on-board and all Surprise/phase windows need dedicated coverage. | [combat.mjs:28](../nemesis/shared/engine/combat.mjs#L28) |
 | Тактический манёвр / `bounty.tacticalMove` | **R**: Move/расход ammo/сопровождение Intruder представлены; все допустимые выборы и реакции не сертифицированы. | [actions2.mjs:717](../nemesis/shared/engine/actions2.mjs#L717) |
 | Уязвимое место / `bounty.weakSpot` | **R**: +1 Hit к Shoot/Melee представлен; weapon-specific, Queen и reaction combinations не сертифицированы. | [actions.mjs:106](../nemesis/shared/engine/actions.mjs#L106) |
 
@@ -782,63 +783,63 @@ Bounty Rifle имеет не напечатанный +1; Laika можно вы�
 
 Оригинал: [ActionDeck_Captain](../Nemesis/Колоды/F69F4A32D66D21E153355C9951B18A8A6BCA9DE4_ActionDeck_Captain.png); определения: [cards.mjs:591](../nemesis/shared/data/cards.mjs#L591).
 
-Authority получает лишний Draw; Six Shooter reload restrictions и Intercom activation не восстановлены.
+Authority reaches a remote Character through an open Intercom (`CARD-08`); Old Six Shooter is restricted to Cartridge reload (`CARD-04/04b`). Remaining choice/consent and Intercom activation boundaries are not exhaustive.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
-| Полномочия / `captain.authority` | **S**: общая Command-ветка добавляет не напечатанный Draw; дальнейшие choices передаются исполнителю вместо Captain. Нет исходной активированной Intercom side. | [actions2.mjs:327](../nemesis/shared/engine/actions2.mjs#L327) |
-| Прикрывающий огонь / `captain.coveringFire` | **R**: расход 2 ammo, предотвращение escape-атак и возможность перемещения другого Character есть; согласие и все перемещения/двери не сертифицированы. | [actions.mjs:122](../nemesis/shared/engine/actions.mjs#L122) |
-| Подрыв / `captain.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
-| Веер / `captain.fanning` | **R**: расход Six Shooter ammo/атака есть; распределение Hits, targets и kill-check/Queen требуют полного сценария. | [actions2.mjs:349](../nemesis/shared/engine/actions2.mjs#L349) |
-| Вмешательство / `captain.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
-| Мотивация / `captain.motivation` | **R/S**: добор/совместное действие есть; глобальная Intercom side отсутствует, весь выбор других Characters/отказ не сертифицирован. | [actions2.mjs:367](../nemesis/shared/engine/actions2.mjs#L367) |
+| Полномочия / `captain.authority` | **R**: Intercom expands Authority target to any Room, `CARD-08` verifies it; draw/choice ownership and refusal timing still require deeper scenarios. | [actions2.mjs:327](../nemesis/shared/engine/actions2.mjs#L327) |
+| Прикрывающий огонь / `captain.coveringFire` | **T — `SUPPORT-BELT-09`** exercises the shared-ammo payment from an empty magazine. Companion consent, escape-attack prevention and movement routes remain **R**. | [actions.mjs:122](../nemesis/shared/engine/actions.mjs#L122) |
+| Подрыв / `captain.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Веер / `captain.fanning` | **T — `SUPPORT-BELT-03`**: two rounds supplied by Autoloader Belt are spent for two Hits against the chosen Adult. Multi-target allocation, Queen and broader kill-check combinations remain **R**. | [actions2.mjs:349](../nemesis/shared/engine/actions2.mjs#L349) |
+| Вмешательство / `captain.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Мотивация / `captain.motivation` | **R**: Intercom global-room target path exists (`actions2.mjs:412–413`); target choice/consent and decline paths are not fully scenario-tested. | [actions2.mjs:367](../nemesis/shared/engine/actions2.mjs#L367) |
 | Перезарядка / `captain.reload` | **R**: особый refill Six Shooter есть; это не подтверждает соблюдение запрета других способов reload самого оружия. | [actions2.mjs:373](../nemesis/shared/engine/actions2.mjs#L373) |
-| Ремонт / `captain.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Ремонт / `captain.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `captain.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `captain.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Поиск / `captain.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
 
 ### 19.17. Выжившая / Survivor
 
 Оригинал: [ActionDeck_Survivor](../Nemesis/Колоды/9FA9FC49B860DC6F61A753CAF7F9F5291A0E4036_ActionDeck_Survivor.png); определения: [cards.mjs:612](../nemesis/shared/data/cards.mjs#L612).
 
-Favorite Weapon автоматически заменяет Handgun на round >=8, а не активируется Action в blue part Time Track.
+Favorite Weapon is a closed Quest gated by the blue Time-track window, not an automatic round-8 replacement (`items.mjs:544`, `turn.mjs:123`); exact boundary/activation timing still needs a direct scenario.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
 | Всегда готова / `survivor.alwaysPrepared` | **R**: временное подавление Intruders ради базового действия реализовано; восстановление состояния после вложенных Attack/Encounter/конца игры не сертифицировано. | [actions2.mjs:498](../nemesis/shared/engine/actions2.mjs#L498) |
-| Подрыв / `survivor.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Подрыв / `survivor.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
 | Отчаянная атака / `survivor.desperateAttack` | **R**: усиленный melee и discard Item против ответа есть; все последующие Attack/Queen/реакции не сертифицированы. | [actions3.mjs:54](../nemesis/shared/engine/actions3.mjs#L54) |
 | Отвлечение / `survivor.distraction` | **R**: расход Item + Noise в соседней комнате есть; все допустимые предметы/ограничения/реакции не сертифицированы. | [actions.mjs:181](../nemesis/shared/engine/actions.mjs#L181) |
-| Вмешательство / `survivor.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Вмешательство / `survivor.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
 | Упрямство / `survivor.obstinate` | **R**: draw по Wounds до 7 и обмен Item на лечение есть; все выбираемые Items/ограничения не сертифицированы. | [actions3.mjs:78](../nemesis/shared/engine/actions3.mjs#L78) |
-| Ремонт / `survivor.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Ремонт / `survivor.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `survivor.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `survivor.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
-| Вентиляция / `survivor.vents` | **R/S**: специальное движение есть; исходные Tech Entrances неверны (`MAP-01`), все Attack/Noise и Phantom-ветки не сертифицированы. | [actions3.mjs:96](../nemesis/shared/engine/actions3.mjs#L96) |
+| Поиск / `survivor.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Вентиляция / `survivor.vents` | **R**: специальное движение использует сверенный список Tech Entrances (`MAP-01`); все Attack/Noise и Phantom-ветки не сертифицированы. | [actions3.mjs:96](../nemesis/shared/engine/actions3.mjs#L96) |
 
 ### 19.18. Ксенобиолог / Xeno
 
 Оригинал: [ActionDeck_Xeno](../Nemesis/Колоды/5AAE828BF29DE3F3D002B8772E8B1EC190352777_ActionDeck_Xeno.png); определения: [cards.mjs:633](../nemesis/shared/data/cards.mjs#L633).
 
-Probe Arm Orange Malfunction подменён 3 зарядами; нормальные Hits ряда карт обходят Combat check; Research Equipment отсутствует как настоящий Quest.
+Probe Arm теперь отражает один Malfunction marker на Armor и проходит обычный damage kill-check (`actions3.mjs`, `ITEM-07` pattern); исследовательские Hits общего resolver требуют отдельной сверки. `researchEquipment` представлен Quest с активационными требованиями, но не сертифицированы его точные printed active effects.
 
 | Карта / ID | Поимённый verdict | Основной код |
 |---|---|---|
-| Подрыв / `xeno.demolition` | **S**: Door-ветка не ограничена adjacent Corridors, хотя обычное действие с Door локально (правило 19.1). | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
-| Полевой опыт / `xeno.fieldExperience` | **T**, `ITEM-07`: normal 1 Hit не проходит обычный Combat kill-check. | [actions3.mjs:117](../nemesis/shared/engine/actions3.mjs#L117) |
-| Вмешательство / `xeno.interruption` | **S/R**: реакция реализована, но текст «пока не автоматизирована» неверен; все окна и цепочки реакций не сертифицированы. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
-| Сверхразум / `xeno.overmind` | **R/S**: control/Probe Arm markers представлены, но сами Probe Arm states не оригинальные; все направления/входы/реакции не сертифицированы. | [actions3.mjs:127](../nemesis/shared/engine/actions3.mjs#L127) |
-| Феромоны / `xeno.pheromones` | **R/S**: реакция есть; общий Larva early-return обходит применимые реакции, все Tissue/Encounter cases не сертифицированы. | [actions3.mjs:158](../nemesis/shared/engine/actions3.mjs#L158) |
-| Ремонт / `xeno.repairs` | **T**, `COST-02`: снять Malfunction можно без напечатанного дополнительного discard. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
+| Подрыв / `xeno.demolition` | **OK по напечатанной области**: карта говорит “Destroy 1 Closed Door” без ограничения комнаты; общий handler предлагает любую закрытую дверь. `CARD-DEMO-01` проверяет не-соседний коридор; прочие door states не матрично покрыты. | [actions.mjs:85](../nemesis/shared/engine/actions.mjs#L85) |
+| Полевой опыт / `xeno.fieldExperience` | **OK в `ITEM-07`**: non-Fire 1 Hit вызывает обычный combat kill-check. Другие попадания/Intruder ranks остаются непроверенными. | [actions3.mjs:117](../nemesis/shared/engine/actions3.mjs#L117) |
+| Вмешательство / `xeno.interruption` | **OK in `CARD-INTERRUPTION-01/02`**: another active Character in the same Room may cancel a played card or Item after its cost; a one-use Item is still discarded. `Augmented Body` suppresses the window (`augmented-body.test.mjs`). Pass, timing edge cases and nested continuation chains remain open. | [turn.mjs:179](../nemesis/shared/engine/turn.mjs#L179) |
+| Сверхразум / `xeno.overmind` | **R**: Probe Arm malfunction marker can be removed and Intruder control is implemented; every direction, destination legality and reaction chain is not certified. | [actions3.mjs:127](../nemesis/shared/engine/actions3.mjs#L127) |
+| Феромоны / `xeno.pheromones` | **R**: reaction handler is reached through the shared Larva dispatcher; Tissue payment, eligible contexts and other Encounter cases are not exhaustively tested. | [actions3.mjs:158](../nemesis/shared/engine/actions3.mjs#L158) |
+| Ремонт / `xeno.repairs` | **OK по оплате**, `COST-02`: дополнительный discard за снятие Malfunction запрашивается; Door-ветка локальна. **OK по коду**: Door-ветка локальная (`actions.mjs:63–65`), не глобальная. | [actions.mjs:100](../nemesis/shared/engine/actions.mjs#L100) |
 | Отдых / `xeno.rest` | **R**: базовые Rest/Infection есть, `OK-06` подтверждает только обычную Infection; весь Rest и исключения персонажей не сертифицированы. | [actions.mjs:104](../nemesis/shared/engine/actions.mjs#L104) |
-| Поиск / `xeno.search` | **S/R**: обыск есть, но 18/21 Room item sets неверны; секретность Light Items — `INV-01`, overflow — `QUEUE-03`. | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
-| Вивисекция / `xeno.vivisection` | **S/R**: использует normal damage без обычного Combat check; Probe Arm/Tissue заменены упрощённой моделью. Отдельного теста этой карты нет. | [actions3.mjs:165](../nemesis/shared/engine/actions3.mjs#L165) |
-| План работ / `xeno.workspacePlan` | **R/S**: knowledge/Computer-ветка есть; неправильные Computer icons и очередь knowledge rewards, весь original Research Equipment lifecycle не сертифицированы. | [actions3.mjs:183](../nemesis/shared/engine/actions3.mjs#L183) |
+| Поиск / `xeno.search` | **OK по доступности Room item sets**: сверка всех 21 tiles — `ROOM-05/06`; `INV-01` подтверждает скрытие Light Item identities. Сценарии overflow при заполненной руке всё ещё требуют отдельного тестирования (`QUEUE-03`). | [actions.mjs:105](../nemesis/shared/engine/actions.mjs#L105) |
+| Вивисекция / `xeno.vivisection` | **OK по общему kill-check resolver**: Tissue damage и Probe Arm marker ветки передаются в `card.fieldExpHit` с обычной `dealHits` проверкой; прямого end-to-end теста именно `vivisection` ещё нет. Все выборы цели/Tissue count остаются R. | [actions3.mjs:165](../nemesis/shared/engine/actions3.mjs#L165) |
+| План работ / `xeno.workspacePlan` | **R**: Computer/Knowledge branches exist and room icon mapping is verified (`ROOM-05/06`); reward ordering and cross-checks with the separate Research Equipment Quest need targeted scenarios. | [actions3.mjs:183](../nemesis/shared/engine/actions3.mjs#L183) |
 
 ## 20. Что эта матрица не утверждает
 
-- 180 реализованных Action cards перечислены, но это **не 180 успешных сценариев**: метка R оставлена намеренно. Две отсутствующие CEO cards внесены отдельно, не подменены фиктивными ID.
-- Карта с корректным русским текстом может исполняться неверно, а карта с устаревшим текстом Interruption — иметь реально работающий механизм. Поэтому текст и поведение разделены.
+- **182** Action cards (17×10 + CEO×12) перечислены; `CARD-03` проверяет количество CEO, `CEO-01/02` — две дополнительные реакции. Реестр не равен 182 полным успешным сценариям: `R` намеренно ограничивает утверждение.
+- Карта с корректным русским текстом может исполняться неверно, а карта с устаревшим текстом Interruption — иметь работающий механизм. Поэтому текст и поведение разделены.
 - Не сертифицированы все комбинации оружий/Adaptations, consent, open/closed/destroyed Doors, финальная выживаемость и multiplayer UI.
-- Original adjacency graph, все физические тиражи неописанных в Атака.txt колод, обороты Encounter tokens и room icons Emergency требуют следующего слоя проверки. Доказанные MAP-01/02 не означают доказанную ошибку каждой связи графа.
-- Исправления gameplay в рамках этого аудита не вносились.
+- Original adjacency graph, все физические тиражи неописанных в `Атака.txt` колод, обороты Encounter tokens и room icons Emergency требуют отдельной проверки. Подтверждённое исправление одного набора карт/комнат не доказывает прочие варианты.
+- В ходе аудита внесены gameplay fixes и проверки; список текущей ветки — в `git diff`. Сверка документа остаётся незавершённой.

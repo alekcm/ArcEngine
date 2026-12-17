@@ -2,7 +2,7 @@ import { isAdultEquivalent, hasAttackTarget } from './core.mjs';
 // fielddata.mjs — the 18 Field Data cards (Nemesis Redux FieldDataDeck).
 import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, tileOf, restoreHealth, removeWound,
     removeMalfunction, drawCards, discardCard, isContam, payCost, clearNoiseAround, intruderLabel, turnOrder, drawLimit,
-    COMBAT_DIE, roll, fmtRoll, needDice, corridorsOf , computerHere } from './core.mjs';
+    COMBAT_DIE, roll, fmtRoll, needDice, corridorsOf, computerHere, payableCards, maxAllowedHealth } from './core.mjs';
 import { ITEMS, WOUNDS, EVENT_CARDS, ATTACK_CARDS } from '../data/cards.mjs';
 import { CARNOMORPH_ATTACK_CARDS } from '../data/carnomorphs.mjs';
 import { CARNOMORPH_EVENT_CARDS } from '../data/carnomorph-events.mjs';
@@ -50,7 +50,7 @@ OPS['card.fdAdvance.pick'] = (state, step) => {
 OPS['card.fdAsymptomatic'] = (state, step) => {
     const p = player(state, step.player);
     const c = p.hand.find(isContam);
-    if (c) { p.hand.splice(p.hand.indexOf(c), 1); log(state, pname(p) + ' убирает карту заражения без проверки.', 'good'); }
+    if (c) { discardCard(state, p, c); log(state, pname(p) + ' убирает карту заражения без проверки.', 'good'); }
     next(state, BACK);
 };
 
@@ -58,7 +58,8 @@ OPS['card.fdAsymptomatic'] = (state, step) => {
 OPS['card.fdInsight'] = (state, step) => {
     const p = player(state, step.player);
     const opts = [];
-    if (intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i))) opts.push({ id: 'repel', label: 'Сбросить 1 карту: отогнать взрослого' });
+    if (intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i)) && payableCards(p).length)
+        opts.push({ id: 'repel', label: 'Сбросить 1 карту: отогнать взрослого' });
     if (tileOf(state, p.room) === 'nest') opts.push({ id: 'nest', label: 'Использовать Гнездо (без броска шума)' });
     if (!opts.length) { next(state, BACK); return; }
     choose(state, p, 'Понимание поведения', opts, 'card.fdInsight.pick');
@@ -149,13 +150,41 @@ OPS['card.fdAnalysis.place'] = (state, step) => {
 // --- Damage Expertise ----------------------------------------------------------------------------
 OPS['card.fdDamage'] = (state, step) => {
     const p = player(state, step.player);
-    const opts = repairOptions(state, p, true);
-    for (const c of Object.values(state.ship.corridors)) if (c.door === 'destroyed') opts.push({ id: 'fix:' + c.id, label: 'Закрыть уничтоженную дверь ' + c.id });
+    const opts = [];
+    for (const [id, rs] of Object.entries(state.roomState)) if (rs.malfunction)
+        opts.push({ id: 'malf:' + id, label: 'Убрать поломку: ' + roomName(state, id) });
+    if (state.ship.rooms[p.room].kind === 'engine') opts.push({ id: 'engine', label: 'Починить/сломать двигатель в вашей комнате' });
+    for (const c of Object.values(state.ship.corridors)) {
+        // Damage Expertise explicitly cannot close destroyed Doors; it can only toggle an intact Door.
+        if (c.id === 'tech' || c.door === undefined || c.door === 'destroyed') continue;
+        opts.push({ id: 'door:' + c.id, label: 'Дверь ' + c.id + (c.door === 'closed' ? ' — открыть' : ' — закрыть') });
+    }
+    if (!opts.length) { log(state, pname(p) + ': нет допустимой цели для «Опыта ремонта».', 'minor'); next(state, BACK); return; }
     choose(state, p, 'Опыт ремонта', opts, 'card.fdDamage.pick');
 };
 OPS['card.fdDamage.pick'] = (state, step) => {
-    if (String(step.answer).startsWith('fix:')) { const c = state.ship.corridors[step.answer.slice(4)]; c.door = 'closed'; log(state, 'Дверь ' + c.id + ' восстановлена и закрыта.', 'event'); next(state, BACK); return; }
-    OPS['card.repairPick'](state, { ...step, then: BACK });
+    const answer = String(step.answer);
+    if (answer.startsWith('door:')) {
+        const c = state.ship.corridors[answer.slice(5)];
+        if (!c || c.id === 'tech' || c.door === undefined || c.door === 'destroyed') {
+            log(state, 'Эта дверь не может быть целью «Опыта ремонта».', 'minor'); next(state, BACK); return;
+        }
+        c.door = c.door === 'closed' ? 'open' : 'closed';
+        log(state, 'Дверь ' + c.id + ' теперь ' + (c.door === 'closed' ? 'закрыта' : 'открыта') + '.', 'event'); next(state, BACK); return;
+    }
+    if (answer.startsWith('malf:')) {
+        const id = answer.slice(5);
+        if (state.roomState[id]?.malfunction) removeMalfunction(state, id);
+        next(state, BACK); return;
+    }
+    if (answer === 'engine') {
+        const p = player(state, step.player);
+        if (state.ship.rooms[p.room].kind !== 'engine') {
+            log(state, 'Двигатель можно выбрать только в машинном отделении.', 'minor'); next(state, BACK); return;
+        }
+        next(state, { op: 'engine.toggle', player: p.id, then: BACK }); return;
+    }
+    log(state, 'Недопустимая цель для «Опыта ремонта».', 'minor'); next(state, BACK);
 };
 
 // --- Evasive Maneuvering --------------------------------------------------------------------------
@@ -171,8 +200,8 @@ OPS['card.fdHunker'] = (state, step) => {
     choose(state, p, 'Затаиться: закрыть дверь?', [...opts, { id: 'done', label: 'Готово — спасовать' }], 'card.fdHunker', { started: true });
 };
 
-// --- Precision Shot: +1 hit, roll twice choose one (best is kept automatically) ---------------------
-OPS['card.fdPrecision'] = (state, step) => next(state, { op: 'shoot.start', player: step.player, bonusHits: 1, bestOfTwo: true, then: BACK });
+// --- Precision Shot: +1 Hit; roll twice and let the player choose either result --------------------
+OPS['card.fdPrecision'] = (state, step) => next(state, { op: 'shoot.start', player: step.player, bonusHits: 1, chooseBetweenTwo: true, then: BACK });
 
 // --- Quick Hands -----------------------------------------------------------------------------------
 OPS['card.fdQuickHands'] = (state, step) => {
@@ -257,8 +286,11 @@ OPS['card.fdResourceful'] = (state, step) => {
 OPS['card.fdRestoration'] = (state, step) => {
     const p = player(state, step.player);
     const mates = playersInRoom(state, p.room);
-    const opts = mates.map(o => ({ id: 'heal:' + o.id, label: 'Восстановить 2 здоровья: ' + (o.id === p.id ? 'себе' : pname(o)) }));
-    for (const o of mates) for (const w of o.wounds) opts.push({ id: 'wound:' + o.id + ':' + w, label: 'Сбросить 1 карту — вылечить травму «' + WOUNDS[w].name + '» (' + (o.id === p.id ? 'себе' : pname(o)) + ')' });
+    const opts = mates.filter(o => o.origWounds ? (o.light || 0) > 0 : o.health < maxAllowedHealth(o))
+        .map(o => ({ id: 'heal:' + o.id, label: 'Восстановить 2 здоровья: ' + (o.id === p.id ? 'себе' : pname(o)) }));
+    if (payableCards(p).length) for (const o of mates) for (const w of o.wounds)
+        opts.push({ id: 'wound:' + o.id + ':' + w, label: 'Сбросить 1 карту — вылечить травму «' + WOUNDS[w].name + '» (' + (o.id === p.id ? 'себе' : pname(o)) + ')' });
+    if (!opts.length) { log(state, pname(p) + ': нет допустимой цели для «Восстановления».', 'minor'); next(state, BACK); return; }
     choose(state, p, 'Восстановление', opts, 'card.fdRestoration.pick');
 };
 OPS['card.fdRestoration.pick'] = (state, step) => {
@@ -286,7 +318,9 @@ OPS['card.fdSafety.shoot'] = (state, step) => {
     next(state, { op: 'shoot.start', player: first, then: { op: 'card.fdSafety.shoot', player: step.player, shooters: rest } });
 };
 
-// --- Reactions (played automatically when offered) ------------------------------------------------------
+// --- Reactions (these effects are dispatched by combat/movement/events, not as normal Actions) -----------
+// The shared action menu disables printed reaction cards; these fallbacks prevent a direct action-step
+// from silently substituting an unrelated effect. Their actual reaction windows live in the engines below.
 OPS['card.fdCircleStrafe'] = OPS['card.interruption'];
 OPS['card.fdPredictable'] = OPS['card.interruption'];
 OPS['card.fdRisk'] = OPS['card.interruption'];

@@ -210,13 +210,15 @@ export function checkObjective(state, p, def, destination) {
     const engines = state.secret.engines.filter(e => e.working).length;
     const last = state.finishOrder.length ? state.finishOrder[state.finishOrder.length - 1] : null;
     const finishedLast = last === p.id;
+    const analyzedByAnyone = type => !!state.analyzed?.[type] || state.players.some(o =>
+        !!o.analyzed?.[type] || (type === 'corpse' && !!o.analyzed?.charCorpse));
     switch (def.check) {
         case 'bff': return (escaped && othersOnBoardAlive.length >= 1) || (hibernating && othersAlive.some(o => o.status === 'hibernating'));
         case 'disclosure': return p.knowledgeActive && hasHeavy('carcass');
         case 'disposing': return signal && state.shipDestroyed;
-        case 'postMortem': return p.knowledgeActive && p.analyzed.corpse;
+        case 'postMortem': return p.knowledgeActive && analyzedByAnyone('corpse');
         case 'heroicEscape': return (finishedLast && othersAlive.length >= 1) || (escaped && othersOnBoardAlive.length >= 1);
-        case 'highestBidder': return arrived === 'venus' || (escaped && p.items.some(i => ITEMS[i.item].deck === 'support'));
+        case 'highestBidder': return arrived === 'venus' || (escaped && [...p.items, ...(p.armor ? [p.armor] : [])].some(i => ITEMS[i.item].deck === 'support'));
         case 'hoarder': {
             const its = [...p.items, ...(p.armor ? [p.armor] : [])].filter(i => !i.start);
             const col = c => its.some(i => ITEMS[i.item].deck === c);
@@ -229,7 +231,7 @@ export function checkObjective(state, p, def, destination) {
         case 'quarantine': return arrived === 'mars' || (arrived === 'earth' && nestDestroyed);
         case 'trophyHunter': return bossDead || hasHeavy('charCorpse');
         case 'veniVidiVici': return signal && nestDestroyed;
-        case 'abOvo': return !!(state.analyzed && state.analyzed.egg) || !!p.analyzed.egg;
+        case 'abOvo': return analyzedByAnyone('egg');
         case 'alienCoverUp': return signal && !othersAlive.some(o => o.knowledge >= 7);
         case 'bugHunt': return (state.carcassCount || 0) >= 4;
         case 'seat': {
@@ -239,7 +241,7 @@ export function checkObjective(state, p, def, destination) {
         }
         case 'extremeBiology': return state.enemySet === 'chytrids' ? (state.chyWeaknesses || []).length >= 2 : state.enemySet === 'voidseeders' ? (state.voidWeaknesses || []).length >= 2 : state.weaknessMode ? (state.weaknesses || []).length >= 2 : (state.adaptationsRemoved || 0) >= 2;
         case 'fortune': return arrived === 'venus' || (signal && state.shipDestroyed);
-        case 'necroscopy': return signal && p.analyzed.carcass;
+        case 'necroscopy': return signal && analyzedByAnyone('carcass');
         case 'priceless': return p.knowledgeActive && !state.shipDestroyed;
         case 'priorityOne': return (arrived === 'earth' && !bossDead && !nestDestroyed) || onlySurvivor;
         case 'perfectSpecimen': return hasHeavy('egg') && (escaped || p.knowledgeActive);

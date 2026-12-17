@@ -10,7 +10,7 @@ import { OPS, ask, next, log, player, pname, intrudersIn, room, roomName, drawCa
     placeMalfunction, removeMalfunction, computerHere, gainContamination, discardCard, roll, fmtRoll, combatDieFor,
     secretTile, askEngineKnown, intruderLabel, needDice, dieId } from './core.mjs';
 import { choice, doorOptions } from './actions.mjs';
-import { applyHitsNoRoll, canFire } from './combat.mjs';
+import { applyHitsNoRoll, canFire, availableAmmo, spendAmmo } from './combat.mjs';
 import { roomActionAvailable } from './rooms.mjs';
 import { ITEMS, COORDINATE_CARDS, DESTINATION_NAMES, WOUNDS, dropLocked } from '../data/cards.mjs';
 import { ROOM_TILES } from '../ship.mjs';
@@ -80,12 +80,12 @@ OPS['card.origDoorOrRoom.pick'] = (state, step) => {
 // Suppressing Fire / Covering Fire: 1 ammo, move yourself and/or a willing character without attacks.
 OPS['card.origSuppressingFire'] = (state, step) => {
     const p = player(state, step.player);
-    const guns = p.items.filter(i => ITEMS[i.item].weapon && i.ammo >= 1);
-    choice(state, p, 'Огонь на подавление: из какого оружия сбросить 1 боезапас?', guns.map(w => ({ id: w.uid, item: w.item, label: ITEMS[w.item].name + ' (' + w.ammo + ')' })), 'card.origSuppressingFire.gun');
+    const guns = p.items.filter(i => ITEMS[i.item].weapon && availableAmmo(p, i) >= 1);
+    choice(state, p, 'Огонь на подавление: из какого оружия сбросить 1 боезапас?', guns.map(w => ({ id: w.uid, item: w.item, label: ITEMS[w.item].name + ' (' + availableAmmo(p, w) + ')' })), 'card.origSuppressingFire.gun');
 };
 OPS['card.origSuppressingFire.gun'] = (state, step) => {
     const p = player(state, step.player);
-    const w = p.items.find(i => i.uid === step.answer); if (w) w.ammo -= 1;
+    const w = p.items.find(i => i.uid === step.answer); if (w) spendAmmo(p, w, 1);
     const comp = others(state, p, p.room).map(o => ({ id: String(o.id), label: 'Взять с собой: ' + pname(o) }));
     if (!comp.length) { next(state, { op: 'move.start', player: p.id, noAttacks: true, then: BACK }); return; }
     ask(state, { kind: 'choice', player: p.id, title: 'Кого переместить без атак чужих?', options: [{ id: 'self', label: 'Только себя' }, ...comp.map(c => ({ id: c.id, label: 'Себя и ' + pname(player(state, Number(c.id))) })), ...comp.map(c => ({ id: 'only:' + c.id, label: 'Только ' + pname(player(state, Number(c.id))) }))] },
@@ -229,10 +229,10 @@ OPS['card.origDraw1'] = (state, step) => { const p = player(state, step.player);
 // --- Soldier ---------------------------------------------------------------------------------------
 OPS['card.origBurstFire'] = (state, step) => {
     const p = player(state, step.player);
-    const rifle = p.items.find(i => i.item === 'soldierGun' && !i.broken && i.ammo > 0);
+    const rifle = p.items.find(i => i.item === 'soldierGun' && !i.broken && availableAmmo(p, i) > 0);
     if (!rifle) { log(state, 'Боевая винтовка пуста.', 'minor'); next(state, BACK); return; }
-    const spent = rifle.ammo;
-    rifle.ammo = 1;   // the Shot itself spends the last round
+    const spent = availableAmmo(p, rifle);
+    spendAmmo(p, rifle, spent - 1);   // reserve the final shared round for the Shot itself
     const bonus = Math.floor(spent / 2);
     log(state, pname(p) + ' стреляет очередью: сброшено ' + spent + ' ед. боезапаса (+' + bonus + ' ран.).', 'combat');
     next(state, { op: 'shoot.start', player: p.id, weapon: rifle.uid, bonusHits: bonus, then: BACK });
@@ -374,14 +374,14 @@ OPS['card.origBash'] = (state, step) => next(state, { op: 'melee.start', player:
 // --- Medic -----------------------------------------------------------------------------------------
 OPS['card.origInjection'] = (state, step) => {
     const p = player(state, step.player);
-    const gun = p.items.find(i => i.item === 'needleGun' && i.ammo > 0);
+    const gun = p.items.find(i => i.item === 'needleGun' && availableAmmo(p, i) > 0);
     if (!gun) { log(state, 'Инъектор пуст.', 'minor'); next(state, BACK); return; }
     const all = [p, ...others(state, p, p.room)];
     choice(state, p, 'Инъекция: кому?', all.map(o => ({ id: String(o.id), label: pname(o) })), 'card.origInjection.who', { gun: gun.uid });
 };
 OPS['card.origInjection.who'] = (state, step) => {
     const p = player(state, step.player); const t = player(state, Number(step.answer));
-    const gun = p.items.find(i => i.uid === step.gun); if (gun) gun.ammo -= 1;
+    const gun = p.items.find(i => i.uid === step.gun); if (gun) spendAmmo(p, gun, 1);
     const opts = [{ id: 'draw', label: pname(t) + ' берёт 3 карты действий' }];
     if (t.hand.length) opts.push({ id: 'contam', label: pname(t) + ' сбрасывает 1 карту и получает 1 заражение' });
     ask(state, { kind: 'choice', player: p.id, title: 'Инъекция: эффект', options: opts }, { op: 'card.origInjection.do', player: p.id, target: t.id });

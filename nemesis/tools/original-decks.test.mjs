@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../shared/engine/setup.mjs';
-import { OPS, run, cardDef, next } from '../shared/engine/core.mjs';
+import { OPS, run, cardDef, next, answer } from '../shared/engine/core.mjs';
 import { CHARACTERS } from '../shared/data/cards.mjs';
 import { ORIGINAL_CHARACTERS } from '../shared/data/original-characters.mjs';
 import { describeCard } from '../shared/view.mjs';
@@ -61,6 +61,49 @@ function fresh() {
 }
 /** Queue one step and drain it; the previous turn menu (a prompt) is dropped first. */
 function execute(s, step) { s.prompt = null; s.resume = null; s.queue = []; next(s, step); run(s); }
+
+test('SUPPORT-BELT-04 the Belt counts as shared ammo for Original Soldier Burst Fire', () => {
+    const s = createGame({ seed: 'original-belt-burst-fire', rules: 'original', players: [{ name: 'Soldier', charId: 'soldier' }] });
+    const p = s.players[0], rifle = p.items.find(i => i.item === 'soldierGun');
+    rifle.ammo = 0;
+    p.armor = { uid: 'original-burst-belt', item: 'autoloaderBelt', ammo: 3, broken: false };
+    s.intruders = { target: { uid: 'target', type: 'adult', room: p.room, hits: 0 } };
+    s.prompt = null; s.resume = null; s.queue = [];
+    next(s, { op: 'card.origBurstFire', player: p.id }); run(s);
+    assert.equal(s.prompt?.kind, 'dice', 'the Belt enables the Burst Fire shot with an empty magazine');
+    assert.equal(p.armor.ammo, 1, 'two of three shared rounds are discarded for the bonus; one is reserved for the shot');
+    assert.equal(answer(s, p.id, s.prompt.id, 'roll'), true); run(s);
+    assert.equal(rifle.ammo, 0);
+    assert.equal(p.armor.ammo, 0, 'the reserved final round is spent by the shot');
+});
+
+test('SUPPORT-BELT-10 shared Belt ammo pays the Original Suppressing Fire cost', () => {
+    const s = createGame({ seed: 'original-belt-suppressing-fire', rules: 'original', players: [{ name: 'Soldier', charId: 'soldier' }] });
+    const p = s.players[0], rifle = p.items.find(i => i.item === 'soldierGun'); rifle.ammo = 0;
+    p.armor = { uid: 'suppressing-belt', item: 'autoloaderBelt', ammo: 1, broken: false };
+    s.prompt = null; s.resume = null; s.queue = [];
+    next(s, { op: 'card.origSuppressingFire', player: p.id }); run(s);
+    assert.ok(s.prompt?.options.some(option => option.id === rifle.uid), 'shared ammo makes the Original card available');
+    assert.equal(answer(s, p.id, s.prompt.id, rifle.uid), true); run(s);
+    assert.equal(p.armor.ammo, 0);
+});
+
+test('SUPPORT-BELT-06 the Belt supplies ammo to the Original Medic Injection action', () => {
+    const s = createGame({ seed: 'original-belt-injection', rules: 'original', players: [
+        { name: 'Medic', charId: 'medic' }, { name: 'Soldier', charId: 'soldier' },
+    ] });
+    const medic = s.players.find(p => p.charId === 'medic');
+    const gun = medic.items.find(i => i.item === 'needleGun');
+    gun.ammo = 0;
+    medic.armor = { uid: 'injection-belt', item: 'autoloaderBelt', ammo: 1, broken: false };
+    s.prompt = null; s.resume = null; s.queue = [];
+    next(s, { op: 'card.origInjection', player: medic.id }); run(s);
+    assert.equal(s.prompt?.kind, 'choice', 'the Belt makes the empty Injector eligible');
+    const target = s.players.find(p => p.id !== medic.id);
+    assert.equal(answer(s, medic.id, s.prompt.id, String(target.id)), true); run(s);
+    assert.equal(medic.armor.ammo, 0, 'using the Injection spends the shared Belt round');
+    assert.ok(s.prompt?.options.some(option => option.id === 'draw'));
+});
 
 test('ORIG-DECK-03 a few original effects run: Motivation draws for the room, Reload loads the revolver, Repairs fixes the room', () => {
     const s = fresh();
