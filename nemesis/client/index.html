@@ -75,6 +75,12 @@
                             <option value="host" selected>Только ведущий</option>
                             <option value="all">Любой игрок</option>
                         </select></div>
+                    <div id="lairItemsRow" class="row hidden"><label for="lairItemsInput">Счётчики предметов у логов</label>
+                        <input id="lairItemsInput" maxlength="8" placeholder="2/3/3">
+                        <p class="hint">Число напечатано на самих жетонах «логово», а не в правилах. Три числа через «/».</p></div>
+                    <div id="carcassRow" class="row hidden"><label for="carcassInput">Запас туш чужих</label>
+                        <input id="carcassInput" maxlength="2" placeholder="4">
+                        <p class="hint">Сколько туш лежит в запасе: размер печатается на компонентах, а не на листах.</p></div>
                     <div class="row redux-only"><label>Кубик шума</label>
                         <select id="noiseDieSelect">
                             <option value="safe" selected>Стандарт — d10: без встреч (когти — Опасность, ✕ — Тишина)</option>

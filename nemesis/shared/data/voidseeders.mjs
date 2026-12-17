@@ -7,7 +7,7 @@ const all = VOID_TYPES, larger = ['whisperer', 'creeper', 'despoiler'];
 const attackDesigns = {
     frenzy: { name: 'Бешенство', targets: ['creeper', 'despoiler'], text: 'Все персонажи в отсеке с 2 тяжёлыми травмами погибают, остальные получают по 1 тяжёлой травме.' },
     intimidation: { name: 'Устрашение', targets: all, text: 'Персонаж получает карту инфекции и разыгрывает карту паники.' },
-    division: { name: 'Разделение', targets: ['lurker', 'whisperer'], text: 'В отсек помещается кошмар того же типа; он не атакует до конца текущего действия.' },
+    division: { name: 'Разделение', targets: all, text: 'В отсек помещается кошмар того же типа; он не атакует до конца текущего действия.' },
     devourMind: { name: 'Поглощение разума', targets: ['despoiler'], text: 'Персонаж с тяжёлой травмой погибает, иначе получает 2 тяжёлые травмы.' },
     cut: { name: 'Порез', targets: all, text: 'Персонаж получает 1 лёгкую рану и карту инфекции.' },
     horror: { name: 'Ужас', targets: ['creeper', 'despoiler'], text: 'Персонаж получает 1 тяжёлую травму и разыгрывает карту паники.' },
@@ -19,7 +19,12 @@ const attackRows = [
     ['cut', 4], ['cut', 'retreat'], ['cut', 5], ['cut', 6], ['horror', 4],
     ['horror', 'retreat'], ['bite', 'retreat'], ['bite', 2], ['bite', 3], ['bite', 4],
 ];
-const attackSheetOrder = [0,1,3,4,2,8,7,9,6,10,5,11,12,13,16,15,14,17,19,18];
+// The sheet «Сеятели Бездны - Атака.png» is 5 columns x 4 rows read left to right, top to
+// bottom, so card n of this table IS sheet position n. The target glyphs printed above each
+// title were read per card: crescent = таящийся, two lobes = шепчущий, three lobes =
+// крадущийся, three lobes in a ring = гнетущий (legend on p.1 of the Voidseeders rules and
+// the madness track, where 1 = таящийся, 2-3 = шепчущий, 4 = крадущийся, 5 = гнетущий).
+const attackSheetOrder = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19];
 export const VOID_ATTACK_CARDS = attackRows.map(([effect, toughness], index) => Object.freeze({
     id: 'voidAttack' + (index + 1), effect, toughness, ...attackDesigns[effect], sheetIndex: attackSheetOrder[index],
 }));
@@ -35,7 +40,7 @@ const panicDesigns = {
     bloodlust: { name: 'Жажда крови', text: 'Нанесите 1 тяжёлую рану каждому персонажу в отсеке, включая себя.' },
     pyromania: { name: 'Пироман', text: 'Положите огонь в ваш отсек, если его там нет.' },
     defeatism: { name: 'Пораженчество', text: 'Каждый персонаж в отсеке увеличивает свой уровень безумия на 1.' },
-    bandages: { name: 'Разрывая повязки', text: 'Потеряйте 1 здоровье. Затем получите 1 тяжёлую травму, если потеряно не менее 3/6/9 здоровья при 0/1/2 тяжёлых травмах соответственно.' },
+    bandages: { name: 'Разрывая повязки', text: 'Нанесите себе 1 лёгкую рану и откройте 1 перевязанную тяжёлую рану.' },
     sabotage: { name: 'Саботаж', text: 'Установите счётчик предметов в отсеке на 0.' },
     selfHarm: { name: 'Самоистязание', text: 'Нанесите себе 2 лёгкие раны.' },
     heartAttack: { name: 'Сердечный приступ', text: 'Ваш персонаж погибает.' },
@@ -89,7 +94,10 @@ const eventRows = [
     ['whisper', 'Шёпот', 2, [L,W], 'Откройте следующую карту и положите шум в коридоры указанного номера, ведущие в отсеки с персонажами; если там уже шум, разыграйте столкновение. Открытая карта сбрасывается.'],
     ['whisper', 'Шёпот', 3, [W,C], 'Откройте следующую карту и положите шум в коридоры указанного номера, ведущие в отсеки с персонажами; если там уже шум, разыграйте столкновение. Открытая карта сбрасывается.'],
 ];
-const eventSheetOrder = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,16,17,18,19,15];
+// The event sheet is 5 columns x 4 rows read left to right, top to bottom: the corridor badge of
+// every card (4,1,4,1,4 / 2,1,3,1,1 / 4,3,4,3,3 / 1,2,2,2,3) matches this table row for row, and
+// the bottom row reads «Паническая атака» three times followed by two «Шёпот» cards.
+const eventSheetOrder = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19];
 export const VOID_EVENT_CARDS = eventRows.map(([effect, name, num, types, text, finish], index) => Object.freeze({
     id: 'voidEvent' + (index + 1), effect, name, move: { type: 'corridor', num, types }, text,
     // Redux reads one noise band on every event card: each character rolls Noise in turn order.

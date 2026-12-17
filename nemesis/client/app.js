@@ -394,6 +394,21 @@ function renderLobby() {
         $('intruderPlayerSelect').value = L.settings.intruderPlayer ? '1' : '0';
         $('intruderPlayerSelect').disabled = !app.host || !available;
     }
+    // Two numbers that are printed on components rather than in a rulebook stay party parameters:
+    // the Lair item counters (Voidseeders) and the carcass supply (Carnomorphs).
+    if ($('lairItemsRow')) {
+        const available = !!pick && (pick.value === 'voidseeders' || pick.value === 'voidseedersRedux');
+        $('lairItemsRow').classList.toggle('hidden', !available);
+        const v = Array.isArray(L.settings.lairItems) ? L.settings.lairItems.join('/') : (L.settings.lairItems || '2/3/3');
+        if (document.activeElement !== $('lairItemsInput')) $('lairItemsInput').value = String(v);
+        $('lairItemsInput').disabled = !app.host || !available;
+    }
+    if ($('carcassRow')) {
+        const available = !!pick && (pick.value === 'carnomorphs' || pick.value === 'carnomorphsRedux');
+        $('carcassRow').classList.toggle('hidden', !available);
+        if (document.activeElement !== $('carcassInput')) $('carcassInput').value = String(L.settings.carcassSupply === undefined ? 4 : L.settings.carcassSupply);
+        $('carcassInput').disabled = !app.host || !available;
+    }
     if ($('adaptSelect')) $('adaptSelect').value = L.settings.adaptations !== undefined ? String(L.settings.adaptations) : '3';
     if ($('alienModeSelect')) $('alienModeSelect').value = L.settings.alienMode === 'weaknesses' ? 'weaknesses' : 'evolutions';
     if ($('noiseDieSelect')) $('noiseDieSelect').value = L.settings.noiseVariant ? 'safe' : 'standard';
@@ -653,6 +668,8 @@ const sendSettings = () => net.send({ t: 'lobby', settings: {
     noiseVariant: $('noiseDieSelect') ? $('noiseDieSelect').value === 'safe' : false,
     aftermathRooms: $('aftermathRoomsSelect') ? $('aftermathRoomsSelect').value === '1' : false,
     intruderPlayer: $('intruderPlayerSelect') ? $('intruderPlayerSelect').value === '1' : false,
+    lairItems: $('lairItemsInput') ? $('lairItemsInput').value : '2/3/3',
+    carcassSupply: $('carcassInput') ? $('carcassInput').value : '4',
 } });
 for (const el of document.querySelectorAll('#rulesPick .rules-opt')) {
     el.onclick = () => {
@@ -672,6 +689,8 @@ if ($('noiseDieSelect')) $('noiseDieSelect').onchange = sendSettings;
 if ($('aftermathRoomsSelect')) $('aftermathRoomsSelect').onchange = sendSettings;
 if ($('intruderPlayerSelect')) $('intruderPlayerSelect').onchange = sendSettings;
 if ($('undoAnyoneSelect')) $('undoAnyoneSelect').onchange = sendSettings;
+if ($('lairItemsInput')) $('lairItemsInput').onchange = sendSettings;
+if ($('carcassInput')) $('carcassInput').onchange = sendSettings;
 $('restartBtn').onclick = () => { if (app.host) net.send({ t: 'restart' }); else $('endOverlay').classList.add('hidden'); };
 
 // ---------------------------------------------------------------------------------------------

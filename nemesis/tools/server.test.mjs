@@ -469,6 +469,35 @@ test('SRV-DLC: packs can be selected through the socket, unknown IDs are ignored
     }
 });
 
+test('LOBBY-COMP-01: Lair item counters and the carcass supply are table parameters', async (t) => {
+    // Both numbers are printed on components rather than in a rulebook: the Lair counters sit on
+    // the three Voidseeder Lair tokens, the carcass supply on the Carnomorph tuck box. The lobby
+    // therefore carries them into `createGame`, and only values the engine can read get through.
+    const { child, port } = await startServer(pickPort());
+    t.after(() => { try { child.kill(); } catch { /* gone */ } });
+    const client = await wsClient(port); t.after(() => client.close());
+    client.send({ t: 'join', token: null, name: 'Автор' });
+    const joined = await waitFor(client, m => m?.t === 'lobby' && m.seats.length === 1, 'joined');
+    assert.equal(joined.settings.lairItems, '2/3/3', 'default Lair counters');
+    assert.equal(joined.settings.carcassSupply, '4', 'default carcass supply');
+    const set = async settings => {
+        const from = client.messages.length;
+        const reply = waitFor(client, m => client.messages.indexOf(m) >= from && m?.t === 'lobby', 'settings reply');
+        client.send({ t: 'lobby', settings });
+        return reply;
+    };
+    assert.equal((await set({ lairItems: '1/2/3' })).settings.lairItems, '1/2/3');
+    assert.equal((await set({ carcassSupply: '2' })).settings.carcassSupply, '2');
+    for (const bad of ['123', 'a/b/c', '1/2', '1/2/3/4', ''])
+        assert.equal((await set({ lairItems: bad })).settings.lairItems, '1/2/3', 'lairItems ' + JSON.stringify(bad));
+    for (const bad of ['', 'x', '-1', '100'])
+        assert.equal((await set({ carcassSupply: bad })).settings.carcassSupply, '2', 'carcassSupply ' + JSON.stringify(bad));
+    // and the server hands exactly those numbers to the engine
+    assert.match(SRC, /lairTokenItems: String\(game\.settings\.lairItems \|\| '2\/3\/3'\)\.split\('\/'\)\.map\(Number\)/,
+        'lairItems reaches createGame as three numbers');
+    assert.match(SRC, /carcassSupply: Number\(game\.settings\.carcassSupply\)/, 'carcassSupply reaches createGame');
+});
+
 test('DLC original model and Chytrid converted model are served without path escape', async () => {
     const { MODEL_SOURCES } = await import('../client/intruder-models.js');
     const { child, port } = await startServer(pickPort());

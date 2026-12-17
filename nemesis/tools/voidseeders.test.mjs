@@ -393,56 +393,72 @@ test('hopelessness keeps the existing hand private and removes only a newly draw
     assert.deepEqual(new Set(p.discard), new Set(['contam#88', 'soldier.shoot#0']));
 });
 
-test('tearing bandages applies damage before awarding at most one fitting serious wound', () => {
-    const cases = [
-        // Wounds, health before the damage, and whether a new wound fits afterward.
-        [[], 9, false], [[], 8, true], [[], 3, true],
-        [['eyes'], 6, false], [['eyes'], 5, true], [['eyes'], 2, true],
-        [['eyes', 'guts'], 3, false], [['eyes', 'guts'], 2, true],
-    ];
+test('tearing bandages prints the Voidseeder text: one light wound, open one dressed Serious Wound', () => {
+    // Sheet «Сеятели Пустоты - Паника», cards 11–12: «Нанесите себе 1 лёгкую рану и откройте
+    // 1 перевязанную тяжёлую рану.» The Redux wording (a NEW wound from lost-health thresholds)
+    // belongs to a different set and must not be served here.
     for (const id of ['voidPanic11', 'voidPanic12']) {
         const card = VOID_PANIC_CARDS.find(c => c.id === id);
-        assert.match(card.text, /3\/6\/9/);
-        for (const [wounds, health, fits] of cases) {
-            const s = fresh(), p = s.players[0]; inSetup(s);
-            p.madness = 2; p.health = health; p.wounds = wounds.slice(); p.armor = null;
-            s.woundDeck = ['leg', 'body']; s.woundDiscard = [];
-            panic(s, id);
-            assert.equal(p.health, health - 1, `${id}: ${wounds.length} wounds, ${health} HP`);
-            assert.equal(p.status, 'active');
-            assert.deepEqual(p.wounds, fits ? [...wounds, 'leg'] : wounds, `${id}: ${wounds.length} wounds, ${health} HP`);
-            assert.deepEqual(s.woundDeck, fits ? ['body'] : ['leg', 'body']);
-        }
+        assert.match(card.text, /лёгкую рану/);
+        assert.match(card.text, /перевязанную/);
+        assert.doesNotMatch(card.text, /3\/6\/9/);
     }
 });
 
-test('tearing bandages does not grant a wound after lethal damage or below the panic threshold', () => {
+test('tearing bandages without a dressed wound deals only the light wound and draws no card', () => {
     for (const id of ['voidPanic11', 'voidPanic12']) {
-        for (const wounds of [[], ['eyes', 'guts', 'body']]) {
-            const s = fresh(), p = s.players[0]; inSetup(s);
-            p.madness = 2; p.health = 1; p.wounds = wounds.slice(); p.armor = null;
-            s.woundDeck = ['leg'];
-            panic(s, id);
-            assert.equal(p.status, 'dead');
-            assert.deepEqual(p.wounds, wounds);
-            assert.deepEqual(s.woundDeck, ['leg']);
-        }
         const s = fresh(), p = s.players[0]; inSetup(s);
-        p.madness = 1; p.health = 8; p.wounds = [];
+        p.madness = 2; p.health = 8; p.wounds = ['eyes']; p.dressed = []; p.armor = null;
+        s.woundDeck = ['leg', 'body']; s.woundDiscard = [];
         panic(s, id);
-        assert.equal(p.health, 8);
-        assert.deepEqual(p.wounds, []);
-        assert.equal(p.madness, 2);
+        assert.equal(p.health, 7, id);
+        assert.deepEqual(p.wounds, ['eyes'], id);
+        assert.deepEqual(s.woundDeck, ['leg', 'body'], id);
+        assert.deepEqual(s.queue, [], id);
+        assert.match(s.log.map(l => l.text).join(' '), /перевязанных тяжёлых ран нет/);
     }
 });
 
-test('tearing bandages resolves wound consequences before its continuation', () => {
+test('tearing bandages re-opens a dressed wound instead of drawing a new card', () => {
     const s = fresh(), p = s.players[0]; inSetup(s);
-    p.madness = 2; p.health = 8; p.wounds = []; p.armor = null;
+    p.madness = 2; p.health = 7; p.wounds = ['eyes']; p.dressed = ['guts']; p.armor = null;
+    s.woundDeck = ['leg']; s.woundDiscard = [];
+    panic(s, 'voidPanic11');
+    assert.equal(p.health, 6);
+    assert.deepEqual(p.wounds, ['eyes', 'guts']);
+    assert.deepEqual(p.dressed, []);
+    assert.deepEqual(s.woundDeck, ['leg'], 'the wound deck is untouched: nothing new is dealt');
+});
+
+test('tearing bandages asks which dressed wound to open when several are re-bandageable', () => {
+    const s = fresh(), p = s.players[0]; inSetup(s);
+    p.madness = 2; p.health = 6; p.wounds = []; p.dressed = ['guts', 'leg']; p.armor = null;
     s.woundDeck = ['arm'];
-    OPS['void.panicApply'](s, { player: p.id, card: 'voidPanic11', then: { op: 'noop' } });
-    assert.deepEqual(p.wounds, ['arm']);
-    assert.deepEqual(s.queue.map(step => step.op), ['wound.armCheck', 'noop']);
+    panic(s, 'voidPanic12');
+    assert.equal(p.health, 5);
+    assert.equal(s.prompt.kind, 'choice');
+    assert.deepEqual(s.prompt.options.map(o => o.id).sort(), ['guts', 'leg']);
+    answer(s, p.id, s.prompt.id, 'leg'); run(s);
+    assert.deepEqual(p.wounds, ['leg']);
+    assert.deepEqual(p.dressed, ['guts']);
+    assert.deepEqual(s.woundDeck, ['arm']);
+});
+
+test('sabotage sets the room Search counter to zero and reports when there is none', () => {
+    let s = fresh(), p = s.players[0]; inSetup(s); p.madness = 2;
+    const rs = s.roomState[p.room]; rs.itemsLeft = 3; rs.itemsDepleted = false;
+    panic(s, 'voidPanic13');
+    assert.equal(rs.itemsLeft, 0);
+    assert.equal(rs.itemsDepleted, true);
+    assert.match(s.log.at(-1).text, /сброшен на 0/);
+
+    s = fresh(); p = s.players[0]; inSetup(s); p.madness = 2;
+    p.room = Object.keys(s.roomState).find(r => s.roomState[r].tile === 'nest') || p.room;
+    if (s.roomState[p.room].tile === 'nest') {
+        panic(s, 'voidPanic13');
+        assert.equal(s.roomState[p.room].itemsLeft, undefined);
+        assert.match(s.log.at(-1).text, /нет счётчика предметов/);
+    }
 });
 
 test('tearing bandages can still be interrupted before damage and trauma', () => {
@@ -458,11 +474,6 @@ test('tearing bandages can still be interrupted before damage and trauma', () =>
     assert.deepEqual(p.wounds, []);
     assert.deepEqual(s.woundDeck, ['leg']);
     assert.equal(p.madness, 2);
-});
-
-test('sabotage omits the missing item counter', () => {
-    const s = fresh(), p = s.players[0]; inSetup(s); p.madness = 2;
-    panic(s, 'voidPanic13'); assert.equal(p.madness, 2); assert.match(s.log.at(-1).text, /Счётчик предметов/);
 });
 
 test('Voidseeder phase advances time before attacks and fire, and lairs do not attack', () => {
@@ -610,14 +621,44 @@ test('panic illustrations map stable card IDs to the matching physical sheet cel
     for(const card of VOID_PANIC_CARDS)assert.equal(sheet[card.sheetIndex],card.effect,card.id);
 });
 
+test('VOID-SET-18: printed panic thresholds, read card by card off the sheet',()=>{
+    // «Сеятели Пустоты - Паника.png», 5x4: the diamond in the corner of every card carries the
+    // madness level below which the card is replaced by +1 madness instead of its effect.
+    const levels=[2,3,2,2,3,3,3,3,3,3,2,2,2,2,3,3,5,5,2,4];
+    const names=['Апатия','Безнадёжность','Безумство','Вспышка ярости','Галлюцинации','Галлюцинации','Жажда крови','Жажда крови','Пироман','Пораженчество','Разрывая повязки','Разрывая повязки','Саботаж','Саботаж','Самоистязание','Самоистязание','Сердечный приступ','Сердечный приступ','Слепое бегство','Уничтожение'];
+    for(const card of VOID_PANIC_CARDS){
+        assert.equal(card.level,levels[card.sheetIndex],card.id+' level');
+        assert.equal(card.name,names[card.sheetIndex],card.id+' name');
+    }
+    // «Разрывая повязки» and «Саботаж» carry the Voidseeder wording, not the Redux one.
+    assert.match(VOID_PANIC_CARDS[10].text,/перевязанную/);
+    assert.match(VOID_PANIC_CARDS[12].text,/счётчик предметов/i);
+});
+
 test('attack artwork follows physical sheet effect and toughness for every stable card ID',()=>{
-    const sheet=[['frenzy',6],['frenzy',2],['intimidation',4],['intimidation',2],['intimidation',2],['cut',4],['devourMind',5],['division',3],['intimidation',5],['division',3],['devourMind',4],['cut','retreat'],['cut',5],['cut',6],['bite','retreat'],['horror','retreat'],['horror',4],['bite',2],['bite',4],['bite',3]];
+    const sheet=[['frenzy',6],['frenzy',2],['intimidation',2],['intimidation',2],['intimidation',4],['intimidation',5],['division',3],['division',3],['devourMind',5],['devourMind',4],['cut',4],['cut','retreat'],['cut',5],['cut',6],['horror',4],['horror','retreat'],['bite','retreat'],['bite',2],['bite',3],['bite',4]];
     assert.equal(new Set(VOID_ATTACK_CARDS.map(c=>c.sheetIndex)).size,20);
     for(const card of VOID_ATTACK_CARDS)assert.deepEqual(sheet[card.sheetIndex],[card.effect,card.toughness],card.id);
 });
 
+test('VOID-SET-17: printed target glyphs of every attack card, read card by card',()=>{
+    // «Сеятели Бездны - Атака.png», 5x4 read left to right. Glyph legend (Voidseeders rules
+    // p.1 and the madness track, 1/2-3/4/5): crescent = таящийся, two-lobed swirl = шепчущий,
+    // three-lobed swirl = крадущийся, three lobes in a ring = гнетущий. «Бешенство» and
+    // «Ужас» show the three-lobed swirl plus the ringed one (both glyphs were cross-checked
+    // against the four-glyph «Устрашение» card); «Укус» adds the two-lobed swirl. A card
+    // without glyphs («Разделение», which duplicates the attacker) has no type restriction.
+    const L=['lurker'],W=['whisperer'],C=['creeper'],D=['despoiler'];
+    const all=[...L,...W,...C,...D], cd=[...C,...D], wcd=[...W,...C,...D];
+    const sheet=[cd,cd,all,all,all,all,all,all,D,D,all,all,all,all,cd,cd,wcd,wcd,wcd,wcd];
+    for(const card of VOID_ATTACK_CARDS)assert.deepEqual([...card.targets].sort(),[...sheet[card.sheetIndex]].sort(),card.id+' @'+card.sheetIndex);
+    // Retreat arrows: exactly the three cards whose badge is an arrow.
+    assert.deepEqual(VOID_ATTACK_CARDS.filter(c=>c.toughness==='retreat').map(c=>c.sheetIndex),[11,15,16]);
+});
+
 test('event art follows the physical sheet including movement number for stable IDs',()=>{
-    const sheet=[['agoraphobia',4],['autophobia',1],['autophobia',4],['fuelExplosion',1],['neurosis',4],['systemError',2],['hunt',1],['hunt',3],['hunt',1],['aiFailure',1],['generatorOverheat',4],['podEjection',3],['fireWall',4],['fear',3],['fear',3],['whisper',3],['panicAttack',1],['panicAttack',2],['panicAttack',2],['whisper',2]];
+    // Corridor badges read off the sheet, row by row: 4,1,4,1,4 / 2,1,3,1,1 / 4,3,4,3,3 / 1,2,2,2,3.
+    const sheet=[['agoraphobia',4],['autophobia',1],['autophobia',4],['fuelExplosion',1],['neurosis',4],['systemError',2],['hunt',1],['hunt',3],['hunt',1],['aiFailure',1],['generatorOverheat',4],['podEjection',3],['fireWall',4],['fear',3],['fear',3],['panicAttack',1],['panicAttack',2],['panicAttack',2],['whisper',2],['whisper',3]];
     assert.equal(new Set(VOID_EVENT_CARDS.map(c=>c.sheetIndex)).size,20);
     for(const card of VOID_EVENT_CARDS)assert.deepEqual(sheet[card.sheetIndex],[card.effect,card.move.num],card.id);
 });

@@ -1,7 +1,7 @@
 // Panic interpreter; effect continuations are serializable and private where appropriate.
 import { shuffle } from '../rng.mjs';
 import { VOID_PANIC_BY_ID, VOID_EVENT_BY_ID } from '../data/voidseeders.mjs';
-import { ITEMS, dropLocked } from '../data/cards.mjs';
+import { ITEMS, dropLocked, WOUNDS } from '../data/cards.mjs';
 import { OPS, ask, next, log, player, pname, room, tileOf, playersInRoom, turnOrder, intrudersIn, isContam,
     discardCard, drawCards, removeCardFromGame, cardDef, fx, loseHealth, gainWound, healthSections, killPlayer, placeFire, placeMalfunction, handSlots, dropHeavy } from './core.mjs';
 import { alterMadness } from './voidseeders.mjs';
@@ -46,6 +46,16 @@ OPS['void.panic'] = (state, step) => {
         then: { op: 'void.panicApply', player: p.id, card: id, then }, cancelTo: then });
 };
 
+OPS['void.reopenWound'] = (state, step) => {
+    const p = player(state, step.player), then = finish(step);
+    const w = step.wound || step.answer;
+    if (!p || p.status !== 'active' || !(p.dressed || []).includes(w)) { next(state, then); return; }
+    p.dressed.splice(p.dressed.indexOf(w), 1);
+    (p.wounds || (p.wounds = [])).push(w);
+    log(state, pname(p) + ': рана «' + WOUNDS[w].name + '» открыта заново.', 'bad');
+    next(state, then);
+};
+
 OPS['void.panicApply'] = (state, step) => {
     const p = player(state, step.player), card = VOID_PANIC_BY_ID[step.card], then = finish(step);
     if (!p || p.status !== 'active' || p.pod) { next(state, then); return; }
@@ -58,19 +68,36 @@ OPS['void.panicApply'] = (state, step) => {
         case 'rage': placeMalfunction(state, p.room, 'паника'); break;
         case 'pyromania': placeFire(state, p.room, 'паника'); break;
         case 'bandages': {
+            // Printed: «Нанесите себе 1 лёгкую рану и откройте 1 перевязанную тяжёлую рану.»
+            // A reopened card is the SAME Serious Wound becoming active again — it is moved out of
+            // `dressed` into `wounds`, not drawn from the wound deck.
             loseHealth(state, p, 1, 'паника: разрывая повязки');
-            // The next wound may cover a section only after the marker has passed it.
-            // Apply at most one wound even if several sections are already uncovered.
-            const wounds = p.wounds.length;
-            if (p.status === 'active' && wounds < 3 && p.health <= healthSections()[wounds + 1][0]) {
-                // Wound effects may queue mandatory choices; resolve them before continuing.
-                if (!state.shipDestroyed) next(state, then);
-                gainWound(state, p, 1);
+            if (p.status !== 'active') { next(state, then); return; }
+            const dressed = [...new Set(p.dressed || [])];
+            if (!dressed.length) {
+                log(state, 'Разрывая повязки: перевязанных тяжёлых ран нет.', 'minor');
+                next(state, then);
                 return;
             }
+            if (dressed.length === 1) {
+                next(state, { op: 'void.reopenWound', player: p.id, wound: dressed[0], then });
+                return;
+            }
+            ask(state, { kind: 'choice', player: p.id, title: 'Разрывая повязки: какую перевязанную рану открыть?',
+                options: dressed.map(w => ({ id: w, label: WOUNDS[w].name })) },
+                { op: 'void.reopenWound', player: p.id, then });
+            return;
+        }
+        case 'sabotage': {
+            // Printed: «Установите на 0 счётчик предметов в вашем отсеке.» — Voidseeders plays the
+            // original room tiles, so the counter exists (except in the Nest and in Engine Rooms).
+            const rs = room(state, p.room);
+            if (typeof rs.itemsLeft === 'number') {
+                log(state, 'Саботаж: счётчик предметов в отсеке ' + p.room + ' сброшен на 0 (было ' + rs.itemsLeft + ').', 'bad');
+                rs.itemsLeft = 0; rs.itemsDepleted = true;
+            } else log(state, 'Саботаж: в этом отсеке нет счётчика предметов.', 'minor');
             break;
         }
-        case 'sabotage': log(state, 'Счётчик предметов отсутствует в Redux: эффект паники пропущен.', 'minor'); break;
         case 'hopelessness': {
             const n = p.hand.length; drawCards(state, p, 3, true);
             const drawn = p.hand.slice(n), choices = drawn.filter(c => !isContam(c));
