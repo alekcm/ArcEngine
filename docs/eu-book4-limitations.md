@@ -131,9 +131,16 @@ changes. Automatic handling is not proof that a rule is correct.
   panel offers one button per deck; Change National Focus redraws as many
   cards as it discards), Marcher Lords (on `declareWar` each side entering the War from
   Peace gets 1 Allied Infantry per 2 Vassals, max 4, in its Capital Area from
-  the black pool — the card does not print a location). Not enforced:
-  Transcontinental Unity's Distant Core status (its instant develop is
-  applied), Far-Reaching Dynasty (Distant Royal
+  the black pool — the card does not print a location). Also: Transcontinental
+  Unity's Core status (`missionCoreOwner`: a Distant Province with the
+  Realm's Large, unoccupied Town and no DNPR token, bordering by land an Area
+  with a starting Core or a Core token — `touchesCore`), Far-Reaching Dynasty
+  (`farReachingPartner`: a Distant Realm bordering such a Core by land is a
+  Royal Marriage target when the Realm holds 1+ DIP in place of Influence; a
+  married partner may then be Subjugated, Diplomatic Power covering the
+  Influence the price lacks — `dipPaid` in the log; the other "DIP counts as
+  Influence" interactions, e.g. Call to Arms, are not extended). Not
+  enforced: the remaining line of Far-Reaching Dynasty (Distant Royal
   Marriages via Diplomatic Power), Guarantor (optional CB token on NPR wars —
   left to the table because an unused CB costs Prestige in 3A), Republic's
   Phase 1A Ruler swap, the "Instant effect" lines of Transcontinental Unity /

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { contentTable, success, finishChoices } from './eu-content-support.mjs';
 
-const give = (P, mat, title) => { const f = P.get('EU_DATA').ideas.ideas.find(i => i.title === title); assert.ok(f, title); mat.ideas = (mat.ideas || []).concat(f.id); };
+const give = (P, mat, title) => { const d = P.get('EU_DATA').ideas, f = [...d.ideas, ...(d.ddIdeas || [])].find(i => i.title === title); assert.ok(f, title); mat.ideas = (mat.ideas || []).concat(f.id); };
 
 test('Stability cost: base + Stability, −1 Church Attendance Duty, −1 Orthodox at −1/0', () => {
     const P = contentTable(['france'], ''), m = P.s.mats[0], cost = P.get('stabilityIncreaseCost');
@@ -315,4 +315,35 @@ test('The Ideas panel lists swap candidates only for a Scientific Revolution hol
     give(P, m, 'Scientific Revolution');
     const opts = P.View.build(s, 0).ideas.swapOptions, shown = P.get('ideaDisplay')(s).display;
     assert.ok(opts.dip.length > 0); assert.ok(opts.dip.every(o => !shown.dip.includes(o.id)));
+});
+
+test('Transcontinental Unity: a Large Distant Town bordering a starting Core by land counts as a Core Province', () => {
+    const P = contentTable(['castile'], ''), s = P.s, m = s.mats[0], core = P.get('missionCoreOwner');
+    s.adjacency['CASTILE'] = [...(s.adjacency['CASTILE'] || []), 'ADAL']; s.adjacency['ADAL'] = [...(s.adjacency['ADAL'] || []), 'CASTILE'];
+    m.towns.push({ name: 'Adal', area: 'ADAL', size: 'large', unrest: false });
+    assert.notEqual(core(s, 'Adal'), 'castile');
+    give(P, m, 'Transcontinental Unity');
+    assert.equal(core(s, 'Adal'), 'castile');
+    m.towns.find(t => t.name === 'Adal').size = 'small'; assert.notEqual(core(s, 'Adal'), 'castile');
+    m.towns.find(t => t.name === 'Adal').size = 'large'; s.dnprLand = { Adal: 'adal' }; assert.notEqual(core(s, 'Adal'), 'castile');
+});
+
+test('Far-Reaching Dynasty: a Distant Realm next to a Core may be married with DIP as Influence and later Subjugated paying DIP', () => {
+    const P = contentTable(['ottomans'], ''), s = P.s, m = s.mats[0];
+    const coreArea = m.towns.find(t => t.capital).area;
+    s.adjacency[coreArea] = [...(s.adjacency[coreArea] || []), 'ADAL']; s.adjacency['ADAL'] = [...(s.adjacency['ADAL'] || []), coreArea];
+    const face = P.get('EU_DATA').cards.cards.find(c => c.group === 'DIP-04'); assert.ok(face);
+    m.monarch.dip = 3; m.influence = []; m.marriages = []; s.areaFaiths = { ...(s.areaFaiths || {}), ADAL: 'muslim' };
+    const targets = () => [...P.get('relationCardTargets')(s, m, face)];
+    assert.equal(targets().includes('adal'), false);
+    give(P, m, 'Far-Reaching Dynasty');
+    assert.equal(P.get('farReachingPartner')(s, m, 'adal'), true);
+    assert.equal(targets().includes('adal'), true);
+    m.monarch.dip = 0; assert.equal(targets().includes('adal'), false, 'без DIP нет «влияния»');
+    // Subjugation of the Distant partner: Influence may be short, DIP covers the rest.
+    m.monarch.dip = 10; m.marriages = ['adal']; m.alliances = ['adal']; s.wars = [];
+    const plan = P.get('subjugation')(s, m, 'adal');
+    assert.equal(plan.error, undefined, plan.error); assert.equal(plan.far, true);
+    const r = P.run({ t: 'subjugate', realm: 'adal' }, 0); assert.equal(r.ok, true, r.reason);
+    assert.equal(r.result.log.data.dipPaid, plan.price); assert.equal(m.monarch.dip, 10 - plan.price);
 });

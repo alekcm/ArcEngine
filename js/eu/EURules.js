@@ -5480,12 +5480,31 @@ function missionIsCore(state, name, realm, original = false) {
     return owner === realm || !override && !!EU_DATA.geography.secondaryCores?.[realm]?.includes(EUGeography.provinceName(name, state));
 }
 const missionCoreBooks = new WeakMap();
+/** Does an Area border (by land) an Area holding a starting Core Province or a
+ *  Core token of the Realm? (DD "Transcontinental Unity", "Far-Reaching Dynasty"). */
+function touchesCore(state, mat, area) {
+    const key = EUGeography.areaName(area, state) || area;
+    for (const near of ((state.adjacency || {})[key] || [])) {
+        if ((mat.cores || []).some(a => EUGeography.areaName(a, state) === near)) return true;
+        if ((EUGeography.area(near, state)?.provinces || []).some(n => missionCoreOwner(state, n, true) === mat.id)) return true;
+    }
+    return false;
+}
 function missionCoreOwner(state, name, original) {
     const province = EUGeography.province(name, state);
     if (!province) return !original ? state.dnprLand?.[name] || null : null;
     if (!original) {
         for (const mat of Object.values(state.mats || {})) {
             if (mat && (mat.cores || []).some(a => EUGeography.areaName(a, state) === province.area)) return mat.id;
+        }
+        // DD "Transcontinental Unity": a Distant Province with the Realm's Large
+        // Town and no DNPR token is a Core when it borders a starting Core by land.
+        if (EUGeography.area(province.area, state)?.distant && !(state.dnprLand || {})[province.name]) {
+            for (const mat of Object.values(state.mats || {})) {
+                if (!mat || !hasContentIdea(mat, 'Transcontinental Unity')) continue;
+                const town = townOf(mat, province.name);
+                if (town && town.size === 'large' && !town.occupiedBy && touchesCore(state, mat, province.area)) return mat.id;
+            }
         }
         const dynamic = (state.dnprLand || {})[province.name];
         if (dynamic) return dynamic;
@@ -14025,13 +14044,14 @@ function subjugation(state, mat, id, mode = 'vassalize') {
     if (!EUNpr.isNpr(state, id)) return { error: 'подчиняют державу без игрока' };
     if (scenarioOf(state)?.rules?.hreItalyOffMap?.[id]) return { error: 'заочные державы нельзя подчинять' };
     if (mode === 'vassalize' && (id === 'papal-states' || emperorMat(state)?.id === id)) return { error: 'Папскую область и императора нельзя вассализировать' };
-    if (EUNpr.isDistant(state, id)) return { error: 'нельзя подчинять державу Дальних континентов' };
+    const far = farReachingPartner(state, mat, id) && marriageWith(mat, id);
+    if (EUNpr.isDistant(state, id) && !far) return { error: 'нельзя подчинять державу Дальних континентов' };
     if (missionRealmAtWar(state, mat.id) || missionRealmAtWar(state, id)) return { error: 'обе державы должны быть в мире' };
     const held = (mat.vassals || []).filter(v => (v.realm || missionCoreOwner(state, v.name, true)) === id);
     const mine = held.length > 0, allied = (mat.alliances || []).includes(id);
     if (!(mode === 'annex' && mine) && !allied) return { error: 'цель должна быть вашим союзником или вашим вассалом' };
     const provinces = mine && mode === 'annex' ? [...new Map(held.map(v => [v.name, { ...v, tax: v.size === 'large' ? 2 : 1 }])).values()] : EUNpr.provinces(state, id);
-    if (!provinces.length || provinces.some(p => EUGeography.area(p.area, state)?.distant || EURules.isOffLimits(state, p.area) || EURules.isOffLimits(state, p.name))) return { error: 'нет доступных провинций цели' };
+    if (!provinces.length || provinces.some(p => !far && EUGeography.area(p.area, state)?.distant || EURules.isOffLimits(state, p.area) || EURules.isOffLimits(state, p.name))) return { error: 'нет доступных провинций цели' };
     const tax = provinces.reduce((n, p) => n + p.tax + (mine ? 0 : EUNpr.extraManpower(state, p.name)), 0);
     if (mode === 'annex' && !mine && tax !== 1) return { error: 'аннексируют своего вассала или союзника с базовым налогом 1' };
     const dependents = mine ? [] : EUNpr.realms(state).filter(r => EUNpr.overlord(state, r.id) === id && EUNpr.provinces(state, r.id).length);
@@ -14042,8 +14062,8 @@ function subjugation(state, mat, id, mode = 'vassalize') {
     const areas = [...new Set(provinces.map(p => p.area))];
     const opponents = Object.values(state.mats).filter(m => m !== mat).reduce((n, m) => n + areas.reduce((v, a) => v + effectiveInfluence(state, m, a), 0), 0);
     const discount = subjugationDiscount(state, mat, areas), price = Math.max(0, tax + opponents - discount);
-    if (areas.reduce((n, a) => n + regularInfluence(mat, a), 0) < price) return { error: `нужно ${price} влияния в областях цели` };
-    return { provinces, dependents, price, tax, discount, opponents, areas, mine };
+    if (areas.reduce((n, a) => n + regularInfluence(mat, a), 0) + (far ? mat.monarch?.dip || 0 : 0) < price) return { error: `нужно ${price} влияния в областях цели` };
+    return { provinces, dependents, price, tax, discount, opponents, areas, mine, far: !!far };
 }
 EURules.add('subjugate', {
     hint: 'вассализировать союзника или аннексировать вассала картой Subjugate (§11.4)',
@@ -14067,9 +14087,14 @@ EURules.add('subjugate', {
                 for (const area of areas) if (counts[area]) removeRegularInfluence(mat, area, counts[area]);
                 return true;
             }
-            if(areas.reduce((n,a)=>n+regularInfluence(mat,a),0)<price)return false;
-            for(const a of areas){const n=Math.min(price,regularInfluence(mat,a));removeRegularInfluence(mat,a,n);price-=n;}return true;
+            const held = areas.reduce((n,a)=>n+regularInfluence(mat,a),0);
+            if(held<price && !(plan.far && held + (mat.monarch.dip || 0) >= price))return false;
+            for(const a of areas){const n=Math.min(price,regularInfluence(mat,a));removeRegularInfluence(mat,a,n);price-=n;}
+            // "Far-Reaching Dynasty": Diplomatic Power stands in for the missing Influence.
+            if(price>0){mat.monarch.dip-=price;dipPaid+=price;price=0;}
+            return true;
         };
+        let dipPaid = 0;
         if (!pay(plan.price, plan.areas, targets.pay)) return { ok: false, reason: 'не хватает выбранного влияния' };
         const inherited = [], released = [];
         for (const r of plan.dependents) {
@@ -14104,7 +14129,7 @@ EURules.add('subjugate', {
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'subjugate', data: { seat: ctx.seat, realm: id, mode, price: plan.price, tax: plan.tax, marriageDiscount: plan.discount, opponents: plan.opponents,
-            provinces: plan.provinces.map(p => p.name), inherited: inherited.map(r => r.id), released, next: turned.data.seat ?? null } } };
+            provinces: plan.provinces.map(p => p.name), inherited: inherited.map(r => r.id), released, dipPaid, next: turned.data.seat ?? null } } };
     },
 });
 
@@ -16254,6 +16279,13 @@ EURules.relationSupply = relationSupply;
 function allianceGainSupply(state, mat) { return relationSupply(state, mat, 'alliance'); }
 /** Marriage partners need compatible State Religion, not a guessed monarchy
  * requirement. §11.2 expressly allows one's own Vassal, never another's. */
+/** DD "Far-Reaching Dynasty": a Distant Realm adjacent by land to one of the
+ *  Realm's Core Provinces may be a Royal Marriage partner; the Realm's
+ *  Diplomatic Power stands in for Influence with such a partner. */
+function farReachingPartner(state, mat, id) {
+    return !!mat && hasContentIdea(mat, 'Far-Reaching Dynasty') && EUNpr.isDistant(state, id)
+        && scriptAreas(state, id).some(a => touchesCore(state, mat, a));
+}
 function marriageTargetEligible(state, mat, target) {
     const other = matOf(state, target), sc = scenarioOf(state);
     if (!mat || target === mat.id || marriageWith(mat, target) || other && marriageWith(other, mat.id)) return false;
@@ -21060,7 +21092,8 @@ function relationCardTargets(state, mat, face) {
     return EUNpr.realms(state).filter(r => EUNpr.isNpr(state, r.id) && scriptAreas(state, r.id).length
         && !scriptAreas(state, r.id).some(a => EURules.isOffLimits(state, a))
         && (face.group === 'DIP-04' ? marriageTargetEligible(state, mat, r.id) && !relationSupply(state, mat, 'marriage').needed
-            && relationInfluence(state, mat, r.id) >= EURulesData.DIPLO.MARRIAGE_MIN_INFLUENCE : scriptIndependent(state, r.id))).map(r => r.id);
+            && (relationInfluence(state, mat, r.id) >= EURulesData.DIPLO.MARRIAGE_MIN_INFLUENCE
+                || farReachingPartner(state, mat, r.id) && (mat.monarch?.dip || 0) >= EURulesData.DIPLO.MARRIAGE_MIN_INFLUENCE) : scriptIndependent(state, r.id))).map(r => r.id);
 }
 function newAllianceCubes(state, task) {
     const s = task.step, areas = scriptAreas(state, s.realm), add = s.stage === 'add';
