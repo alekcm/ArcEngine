@@ -1,18 +1,20 @@
-// Relief of the board: a height field computed from the painted Continent itself, so the 3D
-// mountains stand exactly where the artist drew them. Pure functions (no Babylon, no DOM): the
-// client feeds them the pixels of a region of continent.jpg, a node test can feed them anything.
+// Relief of the board: height fields for the 3D Continent. Pure functions (no Babylon, no DOM):
+// a node test can feed them anything.
 //
-// How a pixel becomes height:
-//   * the land stands a little above the table (`base`), so that the painted rivers can be cut
-//     into it; the plains swell into gentle hills (the painter's own shading of the grass plus a
-//     soft noise);
-//   * rivers — pale cool strokes that are thin and run through grass — become beds below the land;
-//     under a painted bridge the bed is carved explicitly (the bridge itself is not water);
-//   * "rock" — the cool grey-blue and white of the painted mountains (not green: grass, forest;
-//     not warm: roads, parchment, wood; not saturated: badges; never a river) — rises: a small
-//     blur shapes the slopes, a large one says how deep into a massif a point is, the painted
-//     light (blurred: raw, every brushstroke became a needle) adds the ridges;
-//   * the steepness is capped (limitSlope): a steeper face stretched the painting into streaks;
+// The board is built, not printed (the EU atlas approach): proceduralField() generates the field
+// from authored geography (terrain-data.mjs: peaks, rivers, sea/land outlines, city terraces,
+// location flat zones) — no scan is read. heightField() below is the legacy reader that computed
+// heights from the painting itself; it stays for the tests and as a reference, but the client no
+// longer calls it.
+//
+// How a vertex becomes height (proceduralField):
+//   * the land stands a little above the table (`base`), so that rivers can be cut into it; the
+//     plains swell into gentle hills (value noise);
+//   * mountain massifs rise where PEAKS stand (cones with ridged noise, summed and capped);
+//   * rivers are carved as beds below the land (and below the water level, so they flood);
+//   * the sea and the lakes sit a little under the land, the coast softened over a few cells;
+//   * level zones: location plates and badges (miniatures stand there), terraces for 3D cities;
+//   * the steepness is capped (limitSlope) and the board edge sinks into the table.
 //   * level zones: location plates and badges (read there, miniatures stand there), terraces for
 //     3D buildings, and the region edge that meets the flat board.
 
@@ -427,4 +429,154 @@ export function inpaint(rgba, w, h, mask, iters = 120, opt = {}) {
         const g = (rnd() - 0.5) * 18;   // a little grain, so a patch without a source is not a smear
         for (let c = 0; c < 3; c++) rgba[i * 4 + c] = Math.max(0, Math.min(255, buf[i * 3 + c] + g));
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Procedural field from authored geography (terrain-data.mjs). All coordinates are design
+// pixels of the 4096 x 3307 board frame; the grid is gw x gh cells of `step` pixels.
+// ---------------------------------------------------------------------------------------------
+
+/** Is (x, y) inside the polygon [[x, y]...] (any units)? */
+export function inPoly(pts, x, y) {
+    let c = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [xi, yi] = pts[i], [xj, yj] = pts[j];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+}
+
+/** Distance from (px, py) to the segment a-b (any units). */
+export function distToSeg(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+    let t = len2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
+
+/** Distance from (px, py) to a polyline [[x, y]...]. */
+export function distToPolyline(px, py, pts) {
+    let d = Infinity;
+    for (let i = 0; i + 1 < pts.length; i++) d = Math.min(d, distToSeg(px, py, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]));
+    return d;
+}
+
+/** Rasterises polygons onto a gw x gh grid of `step` design pixels: 1 inside any polygon. */
+export function fillPolys(gw, gh, step, polys) {
+    const mask = new Uint8Array(gw * gh);
+    for (const poly of polys || []) {
+        const ys = poly.map(p => p[1]);
+        const ya = Math.max(0, Math.floor(Math.min(...ys) / step)), yb = Math.min(gh - 1, Math.ceil(Math.max(...ys) / step));
+        for (let gy = ya; gy <= yb; gy++) {
+            const y = gy * step, xs = [];
+            for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                const [xi, yi] = poly[i], [xj, yj] = poly[j];
+                if ((yi > y) !== (yj > y)) xs.push(xi + (y - yi) * (xj - xi) / (yj - yi));
+            }
+            xs.sort((a, b) => a - b);
+            for (let q = 0; q + 1 < xs.length; q += 2) {
+                const x0 = Math.max(0, Math.ceil(xs[q] / step)), x1 = Math.min(gw - 1, Math.floor(xs[q + 1] / step));
+                for (let gx = x0; gx <= x1; gx++) mask[gy * gw + gx] = 1;
+            }
+        }
+    }
+    return mask;
+}
+
+/**
+ * Procedural height field of the whole board (heights in world units, row-major gw x gh).
+ * opt: { step (design px per cell, default 8), base, maxH, hills, riverDepth, slope (max rise
+ *   per cell), waterLevel, peaks: [[x, y, r, h]...], rivers: [{pts, w}...], sea: [[[x, y]...]],
+ *   land: [[[x, y]...]] (islands cut out of the sea), plateau: [{x, y, r, ry?, h, mound}...],
+ *   flat: [{x, y, rx, ry}...], edge (board-edge falloff in cells, default 9) }
+ */
+export function proceduralField(gw, gh, opt = {}) {
+    const step = opt.step ?? 8, base = opt.base ?? 0.045, maxH = opt.maxH ?? 0.3;
+    const hillsH = opt.hills ?? 0.028, depth = opt.riverDepth ?? 0.04;
+    const slopeMax = opt.slope ?? 0.05, waterLevel = opt.waterLevel ?? 0.033;
+    const n = gw * gh, out = new Float32Array(n);
+    const peaks = opt.peaks || [], rivers = opt.rivers || [];
+    // river bounding boxes: a vertex far from every segment of a river skips it
+    const riverBoxes = rivers.map(r => {
+        const xs = r.pts.map(p => p[0]), ys = r.pts.map(p => p[1]);
+        return { x0: Math.min(...xs) - r.w, x1: Math.max(...xs) + r.w, y0: Math.min(...ys) - r.w, y1: Math.max(...ys) + r.w, r };
+    });
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+        const x = gx * step, y = gy * step, i = gy * gw + gx;
+        // gentle hills of the plains (two noise scales, as in the legacy field)
+        const swell = valueNoise(x / 110, y / 110, 3) * 0.35 + valueNoise(x / 45, y / 45, 7) * 0.15;
+        // massifs: summed cones with ridged noise, capped at maxH
+        let m = 0;
+        for (const [px, py, r, h] of peaks) {
+            const d = Math.hypot(x - px, y - py);
+            if (d >= r) continue;
+            const cone = Math.pow(1 - d / r, 1.3);
+            const ridge = 0.75 + 0.25 * valueNoise(x / 60, y / 60, 11);
+            m += h * cone * ridge;
+        }
+        m = Math.min(maxH, m);
+        out[i] = base + hillsH * swell * (1 - m / maxH) + m;
+    }
+    // the sea and the lakes: level, a little under the land, the coast softened over a few cells
+    if ((opt.sea && opt.sea.length) || (opt.land && opt.land.length)) {
+        const sea = fillPolys(gw, gh, step, opt.sea || []);
+        if (opt.land && opt.land.length) {
+            const land = fillPolys(gw, gh, step, opt.land);
+            for (let i = 0; i < n; i++) if (land[i]) sea[i] = 0;
+        }
+        const soft = blur2(Float32Array.from(sea), gw, gh, 2), level = waterLevel - 0.02;
+        for (let i = 0; i < n; i++) if (soft[i] > 0) out[i] = out[i] + (level - out[i]) * smooth(0, 0.6, soft[i]);
+    }
+    // river beds: carved below the land (and below the water, so the rivers flood)
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+        const x = gx * step, y = gy * step, i = gy * gw + gx;
+        let bed = 0;
+        for (const b of riverBoxes) {
+            if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
+            const d = distToPolyline(x, y, b.r.pts);
+            bed = Math.max(bed, 1 - smooth(b.r.w * 0.35, b.r.w * 0.65, d));
+        }
+        if (bed > 0) out[i] -= depth * smooth(0.06, 0.3, bed);
+    }
+    // terraces of 3D cities (level at h over the footprint, a spur falling by `mound` per px)
+    const pd = (pl, x, y) => Math.hypot(x - pl.x, (y - pl.y) * (pl.ry ? pl.r / pl.ry : 1));
+    for (const pl of [].concat(opt.plateau || [])) {
+        const ms = pl.mound ?? 0.0035, R = pl.r + Math.max(0, pl.h) / ms + 1;
+        const gx0 = Math.max(0, Math.floor((pl.x - R) / step)), gx1 = Math.min(gw - 1, Math.ceil((pl.x + R) / step));
+        const gy0 = Math.max(0, Math.floor((pl.y - R) / step)), gy1 = Math.min(gh - 1, Math.ceil((pl.y + R) / step));
+        for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
+            const d = pd(pl, gx * step, gy * step), i = gy * gw + gx;
+            out[i] = d <= pl.r + 2 ? pl.h : Math.max(out[i], pl.h - ms * (d - pl.r - 2));
+        }
+    }
+    // level zones (location plates, badges, the spots where miniatures stand) — after the
+    // terraces, so a spur never lifts a plate; only a building's footprint itself is spared
+    const plats = [].concat(opt.plateau || []);
+    for (const f of opt.flat || []) {
+        const gx0 = Math.max(0, Math.floor((f.x - f.rx * 1.8) / step)), gx1 = Math.min(gw - 1, Math.ceil((f.x + f.rx * 1.8) / step));
+        const gy0 = Math.max(0, Math.floor((f.y - f.ry * 1.8) / step)), gy1 = Math.min(gh - 1, Math.ceil((f.y + f.ry * 1.8) / step));
+        for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
+            const x = gx * step, y = gy * step;
+            if (plats.some(pl => pd(pl, x, y) <= pl.r + 2)) continue;
+            const k = smooth(1, 1.8, Math.hypot((x - f.x) / f.rx, (y - f.y) / f.ry));
+            out[gy * gw + gx] = base + (out[gy * gw + gx] - base) * k;
+        }
+    }
+    let keep = null;
+    if (plats.length) {
+        keep = new Uint8Array(n);
+        for (const pl of plats) {
+            const gx0 = Math.max(0, Math.floor((pl.x - pl.r - 2) / step)), gx1 = Math.min(gw - 1, Math.ceil((pl.x + pl.r + 2) / step));
+            const gy0 = Math.max(0, Math.floor((pl.y - pl.r - 2) / step)), gy1 = Math.min(gh - 1, Math.ceil((pl.y + pl.r + 2) / step));
+            for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) if (pd(pl, gx * step, gy * step) <= pl.r + 2) keep[gy * gw + gx] = 1;
+        }
+    }
+    limitSlope(out, gw, gh, slopeMax, keep);
+    // the board edge sinks into the table
+    const edge = opt.edge ?? 9;
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+        const i = gy * gw + gx;
+        if (edge > 0) out[i] = Math.max(0, out[i] * smooth(0, edge, gx) * smooth(0, edge, gw - 1 - gx) * smooth(0, edge, gy) * smooth(0, edge, gh - 1 - gy));
+    }
+    return out;
 }

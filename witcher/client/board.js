@@ -4,7 +4,7 @@
 import { SCHOOLS } from '/shared/data/rules-data.mjs';
 import { MONSTER, LOC } from '/shared/engine/util.mjs';
 import { toonMaterial, inkMini } from './toon.js';
-import { Relief, BOARD_TOON } from './relief.js';
+import { Relief } from './relief.js';
 
 // Board pins: pixel coordinates of the location number badges on Игровой стол.jpg.
 const PINS = {
@@ -89,10 +89,9 @@ export class Board {
         this.pins = {};
         this.rings = {};
         for (const n of Object.keys(PINS)) this.buildPin(Number(n));
-        // Relief (relief.js): mountains, forests and Kaer Morhen in 3D over the painted board.
-        // Everything placed on the board takes its height from it (ground()); until the painting is
-        // read the board is flat, then resnap() lifts what already stands on it.
-        this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, url: 'assets/continent.jpg', pins: Object.entries(PINS).map(([n, p]) => [...pxImage(p), BANNER_RIGHT.has(+n)]) });
+        // The authored 3D atlas supplies the surface and the height of every game piece.
+        this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, pins: Object.entries(PINS).map(([n, p]) => [+n, ...pxImage(p), BANNER_RIGHT.has(+n)]) });
+        this.buildLocationSigns();
         this.relief.ready.then(() => this.resnap());
         this.witchers = {};   // seat -> { root, school }
         this.monsters = {};   // slot -> { root, mon, loc }
@@ -139,21 +138,49 @@ export class Board {
         tm.diffuseTexture = tex; tm.specularColor = new BABYLON.Color3(0.05, 0.04, 0.03);
         table.material = tm; table.receiveShadows = true; table.isPickable = false;
 
-        // Board slab with the Continent image.
+        // A dark wooden frame supports the independently constructed landscape.
         const slab = BABYLON.MeshBuilder.CreateBox('slab', { width: MAP_W + 0.5, depth: MAP_H + 0.5, height: 0.12 }, scene);
         slab.position.y = -0.065;
         const sm = new BABYLON.StandardMaterial('sm', scene);
         sm.diffuseColor = new BABYLON.Color3(0.13, 0.11, 0.09); sm.specularColor = new BABYLON.Color3(0, 0, 0);
         slab.material = sm; slab.receiveShadows = true; slab.isPickable = false;
-        const map = this.map = BABYLON.MeshBuilder.CreateGround('map', { width: MAP_W, height: MAP_H }, scene);
-        map.position.y = 0.0;
-        // the same toon lighting as the relief regions (relief.js), so they meet the flat board without a seam
-        const mm = toonMaterial(scene, 'mm', '#ffffff', BOARD_TOON);
-        const mt = new BABYLON.Texture('assets/continent.jpg', scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
-        mt.anisotropicFilteringLevel = 8;
-        mm.diffuseTexture = mt; mm.specularColor = new BABYLON.Color3(0, 0, 0);
-        map.material = mm; map.receiveShadows = true; map.isPickable = true;
         this.shadows.getShadowMap().refreshRate = 1;
+    }
+
+    /** Physical location markers replace the names and badges formerly printed on the scan. */
+    buildLocationSigns() {
+        for (const key of Object.keys(PINS)) {
+            const n = Number(key), loc = LOC[n];
+            if (!loc) continue;
+            const p = pinWorld(n);
+            const base = BABYLON.MeshBuilder.CreateCylinder('location_base_' + n, { diameter: 0.48, height: 0.035, tessellation: 32 }, this.scene);
+            base.position = this.ground(p.add(new BABYLON.Vector3(0, 0.02, 0)));
+            const mat = new BABYLON.StandardMaterial('location_mat_' + n, this.scene);
+            mat.diffuseColor = BABYLON.Color3.FromHexString(TERRAIN_HEX[loc.terrain] || '#8a795e');
+            mat.specularColor = new BABYLON.Color3(0.08, 0.07, 0.05);
+            base.material = mat; base.isPickable = false;
+            const texture = new BABYLON.DynamicTexture('location_label_' + n, { width: 512, height: 128 }, this.scene, true);
+            const ctx = texture.getContext();
+            ctx.fillStyle = '#d9c9a3'; ctx.fillRect(0, 0, 512, 128);
+            ctx.strokeStyle = '#554632'; ctx.lineWidth = 7; ctx.strokeRect(5, 5, 502, 118);
+            ctx.fillStyle = '#28221b'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.font = 'bold 38px Georgia, serif'; ctx.fillText(loc.name, 256, 66, 480);
+            texture.update();
+            const sign = BABYLON.MeshBuilder.CreateGround('location_sign_' + n, { width: 1.12, height: 0.28 }, this.scene);
+            const dx = BANNER_RIGHT.has(n) ? 0.80 : -0.80;
+            sign.position = this.ground(p.add(new BABYLON.Vector3(dx, 0.035, 0.16)));
+            const sm = new BABYLON.StandardMaterial('location_sign_mat_' + n, this.scene);
+            sm.diffuseTexture = texture; sm.specularColor = BABYLON.Color3.Black(); sm.backFaceCulling = false;
+            sign.material = sm; sign.isPickable = false;
+        }
+        const trackMat = new BABYLON.StandardMaterial('dagon_track_mat', this.scene);
+        trackMat.diffuseColor = BABYLON.Color3.FromHexString('#8d7d60');
+        trackMat.specularColor = BABYLON.Color3.Black();
+        for (const coords of DAGON_TRACK) {
+            const disc = BABYLON.MeshBuilder.CreateCylinder('dagon_track', { diameter: 0.46, height: 0.012, tessellation: 32 }, this.scene);
+            disc.position = pxWorld(coords).add(new BABYLON.Vector3(0, 0.035, 0));
+            disc.material = trackMat; disc.isPickable = false;
+        }
     }
 
     /** A point of the board lifted onto the relief (y is added to its own height above the table). */
