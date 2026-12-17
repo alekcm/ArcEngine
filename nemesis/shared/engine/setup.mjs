@@ -72,7 +72,7 @@ export function createGame(config) {
         podsUnlocked: false, pods: [],
         attackDeck: [], attackDiscard: [], eventDeck: [], eventDiscard: [],
         woundDeck: [], woundDiscard: [],
-        itemDecks: { green: [], red: [], yellow: [], support: [] }, itemDiscard: {},
+        itemDecks: { green: [], red: [], yellow: [], support: [], blue: [] }, itemDiscard: {},
         fieldDataDeck: [], computerDeck: [], computerCard: null, computerDiscard: [],
         queenDeck: [], queenPlayed: [], queenHits: 0, queenDead: false,
         nestEggs: 5, nestDestroyed: false, nestDiscovered: false,
@@ -145,7 +145,10 @@ export function createGame(config) {
         if (!state.itemDecks[it.deck]) continue;
         for (let i = 0; i < it.count; i++) state.itemDecks[it.deck].push(key);
     }
-    for (const d of Object.values(state.itemDecks)) shuffle(state, d);
+    // The blue (Craftable) deck is never drawn from the top: «Создание предмета» takes the named
+    // card out of the deck or its discard pile, so shuffling it would only consume RNG steps and
+    // shift every other deck of a seeded game.
+    for (const [name, d] of Object.entries(state.itemDecks)) if (name !== 'blue') shuffle(state, d);
     // Field Data is a Redux deck. The Computer Action deck stays in both rulesets: it is the app's
     // rendering of the computer actions printed on the original room tiles.
     if (rules === 'redux') {

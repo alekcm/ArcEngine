@@ -7,15 +7,134 @@ import { killVoid } from './voidseeders.mjs';
 import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, tileOf, restoreHealth, removeWound,
     removeFire, removeMalfunction, placeFire, placeMalfunction, drawCards, discardCard, isContam, gainContamination,
     loseHealth, handLimit, heavyCount, findRoomsByTile, intruderLabel, dropHeavy, corridorsOf, needDice, computerHere, HIBERNATION_TIME, removeIntruder,
-    askEngineKnown, removeSlime } from './core.mjs';
-import { ITEMS, WOUNDS, DECK_NAMES, canLoadWith, INTRUDER_NAMES } from '../data/cards.mjs';
+    askEngineKnown, removeSlime, isInfected, removeCardFromGame } from './core.mjs';
+import { ITEMS, WOUNDS, DECK_NAMES, canLoadWith, INTRUDER_NAMES, CRAFT_RECIPES, COMPONENT_NAMES, wildcardComponent } from '../data/cards.mjs';
 import { ROOM_TILES } from '../ship.mjs';
 import { shuffle } from '../rng.mjs';
 import { isReduxCarnomorphs } from '../dlc.mjs';
 import { repelIntruder, checkNest } from './intruders.mjs';
 import { startSelfDestruct, stopSelfDestruct } from './events.mjs';
 import { drawItem, giveItem, healChoice, removeOneContam } from './rooms.mjs';
-import { dealHits, phosphateWound } from './combat.mjs';
+import { dealHits, phosphateWound, applyHitsNoRoll } from './combat.mjs';
+
+// -------------------------------------------------------------------------------------------------
+// «Создание предметов» (original rules, p. 13 and 23) — a Basic Action costing 1 Action card.
+// The shelf is the blue deck: four Craftable Items, each printing two Component symbols. An Item
+// whose own corner carries the blue twin of a symbol is discarded as that component.
+// -------------------------------------------------------------------------------------------------
+/** Copies of one Craftable Item left in the blue deck and its discard pile. */
+export function craftStock(state, itemKey) {
+    const deck = state.itemDecks.blue || [];
+    const disc = (state.itemDiscard && state.itemDiscard.blue) || [];
+    return deck.filter(k => k === itemKey).length + disc.filter(k => k === itemKey).length;
+}
+
+/** Items that may pay one Component symbol: the printed ones first, then (Mechanic) wildcards. */
+function componentCandidates(state, p, sym, used = []) {
+    const out = [];
+    const push = (inst, from) => {
+        const def = inst && ITEMS[inst.item];
+        if (!def || used.includes(inst.uid) || out.some(c => c.inst.uid === inst.uid)) return;
+        if (def.component !== sym && !wildcardComponent(p, inst, def)) return;
+        out.push({ inst, def, from, wild: def.component !== sym });
+    };
+    for (const inst of p.items) push(inst, 'items');
+    for (const q of (p.quests || [])) if (q.open) push(q, 'quests');
+    return out.sort((a, b) => (a.wild ? 1 : 0) - (b.wild ? 1 : 0));
+}
+
+export function componentsAvailable(state, p, recipe) {
+    const used = [];
+    for (const sym of recipe.components) {
+        const pick = componentCandidates(state, p, sym, used)[0];
+        if (!pick) return false;
+        used.push(pick.inst.uid);
+    }
+    return true;
+}
+
+/** Recipes the character could craft right now, plus the reason the menu button is greyed out. */
+export function craftStatus(state, p) {
+    const stocked = CRAFT_RECIPES.filter(r => craftStock(state, r.item) > 0);
+    if (!stocked.length) return { options: [], reason: 'Создаваемых предметов в колоде не осталось' };
+    const options = stocked.filter(r => componentsAvailable(state, p, r));
+    return { options, reason: options.length ? '' : 'Нет подходящих компонентов' };
+}
+
+OPS['craft.pick'] = (state, step) => {
+    const p = player(state, step.player);
+    const back = step.then || { op: 'turn.choose' };
+    const { options } = craftStatus(state, p);
+    if (!options.length) { log(state, 'Создавать нечего: нет компонентов или карт в синей колоде.', 'minor'); next(state, back); return; }
+    // Every recipe still on the shelf is listed: a greyed one tells the table which components are
+    // missing instead of pretending the card does not exist.
+    const shelf = CRAFT_RECIPES.filter(r => craftStock(state, r.item) > 0).map(r => ({
+        id: r.id, label: r.name, disabled: !componentsAvailable(state, p, r),
+        desc: 'Сбросить: ' + r.components.map(c => COMPONENT_NAMES[c]).join(' + ') + ' · карт в колоде: ' + craftStock(state, r.item) }));
+    ask(state, { kind: 'choice', player: p.id, title: 'Создание предмета: что мастерим?', cancel: true, options: shelf },
+        { op: 'craft.start', player: p.id, then: back });
+};
+OPS['craft.start'] = (state, step) => {
+    const p = player(state, step.player);
+    const back = step.then || { op: 'turn.choose' };
+    const r = CRAFT_RECIPES.find(x => x.id === step.answer);
+    if (!r || !componentsAvailable(state, p, r)) { next(state, back); return; }
+    next(state, { op: 'craft.slot', player: p.id, recipe: r.id, slot: 0, used: [], then: back });
+};
+OPS['craft.slot'] = (state, step) => {
+    const p = player(state, step.player);
+    const back = step.then || { op: 'turn.choose' };
+    const r = CRAFT_RECIPES.find(x => x.id === step.recipe);
+    if (!r) { next(state, back); return; }
+    const sym = r.components[step.slot];
+    const opts = componentCandidates(state, p, sym, step.used || []).map(c => ({
+        id: c.inst.uid, item: c.inst.item,
+        label: c.def.name + (c.wild ? ' — как любой компонент' : ''),
+        desc: (c.def.component ? COMPONENT_NAMES[c.def.component] : 'без символа компонента') + (c.from === 'quests' ? ' · квестовый предмет' : '') }));
+    if (!opts.length) { log(state, 'Компонент «' + COMPONENT_NAMES[sym] + '» не найден — создание отменено.', 'minor'); next(state, back); return; }
+    ask(state, { kind: 'choice', player: p.id, cancel: true,
+        title: 'Компонент ' + (step.slot + 1) + ' из ' + r.components.length + ': ' + COMPONENT_NAMES[sym], options: opts },
+        { op: 'craft.take', player: p.id, recipe: r.id, slot: step.slot, used: step.used || [], then: back });
+};
+OPS['craft.take'] = (state, step) => {
+    const p = player(state, step.player);
+    const back = step.then || { op: 'turn.choose' };
+    const r = CRAFT_RECIPES.find(x => x.id === step.recipe);
+    if (!r || step.answer == null || step.answer === 'cancel') { next(state, back); return; }
+    const uid = String(step.answer);
+    const inItems = p.items.find(i => i.uid === uid);
+    const inQuests = (p.quests || []).find(q => q.uid === uid);
+    const key = inItems ? inItems.item : inQuests ? inQuests.item : null;
+    const def = key ? ITEMS[key] : null;
+    if (!def) { next(state, back); return; }
+    if (inItems) p.items = p.items.filter(i => i !== inItems);
+    else p.quests = p.quests.filter(q => q !== inQuests);
+    (state.itemDiscard[def.deck] = state.itemDiscard[def.deck] || []).push(key);
+    log(state, '🔧 ' + pname(p) + ' тратит «' + def.name + '» как компонент.', 'minor');
+    const used = [...(step.used || []), uid];
+    if (step.slot + 1 < r.components.length) { next(state, { op: 'craft.slot', player: p.id, recipe: r.id, slot: step.slot + 1, used, then: back }); return; }
+    next(state, { op: 'craft.finish', player: p.id, recipe: r.id, then: back });
+};
+OPS['craft.finish'] = (state, step) => {
+    const p = player(state, step.player);
+    const back = step.then || { op: 'turn.choose' };
+    const r = CRAFT_RECIPES.find(x => x.id === step.recipe);
+    if (!r) { next(state, back); return; }
+    const deck = state.itemDecks.blue || [];
+    let key = null;
+    let i = deck.indexOf(r.item);
+    if (i >= 0) { deck.splice(i, 1); key = r.item; }
+    else {
+        const disc = state.itemDiscard.blue || [];
+        i = disc.indexOf(r.item);
+        if (i >= 0) { disc.splice(i, 1); key = r.item; }
+    }
+    // Printed p. 23: an item whose deck AND discard pile are empty cannot be crafted at all.
+    if (!key) { log(state, '«' + r.name + '»: карт этого предмета не осталось — создание отменено.', 'bad'); next(state, back); return; }
+    giveItem(state, p, key);
+    log(state, '🔧 ' + pname(p) + ' создаёт «' + ITEMS[key].name + '».', 'good');
+    next(state, back);
+};
 
 export function drawSupport(state, n) {
     const out = [];
@@ -239,11 +358,36 @@ OPS['item.use'] = (state, step) => {
         }
         case 'taser': {
             const targets = taserTargets(state, p);
-            const opts = targets.intruders.map(i => ({ id: 'i:' + i.uid, label: 'Отогнать: ' + intruderLabel(state, i) }));
+            // The crafted Taser (blue deck) prints «он получает 1 рану И отступает».
+            const wound = !!def.taserWound;
+            const opts = targets.intruders.map(i => ({ id: 'i:' + i.uid, label: (wound ? '1 рана и отступит: ' : 'Отогнать: ') + intruderLabel(state, i) }));
             for (const o of targets.players) opts.push({ id: 'p:' + o.id, label: pname(o) + ' сбрасывает все карты' });
             if (!opts.length) { log(state, 'Для шокера нет цели в комнате.', 'minor'); next(state, back); return; }
             consume();
-            choose('Шокер', opts, 'item.taser');
+            choose(wound ? 'Тазер' : 'Шокер', opts, 'item.taser', { wound });
+            return;
+        }
+        case 'molotov': {
+            const rooms = [p.room, ...state.ship.rooms[p.room].exits.map(e => e.to)].filter(r => intrudersIn(state, r).length);
+            if (!rooms.length) { log(state, 'Коктейль Молотова: в вашей и соседних комнатах нет чужих.', 'minor'); next(state, back); return; }
+            consume();
+            ask(state, { kind: 'room', player: p.id, title: 'Коктейль Молотова: в какую комнату?', rooms }, { op: 'item.molotov', player: p.id, then: back });
+            return;
+        }
+        case 'antidote': {
+            // Printed: scan every card of your deck, remove all INFECTED cards and the Larva, then
+            // take 1 Contamination, reshuffle your Action cards and Pass.
+            consume();
+            let removed = 0;
+            for (const c of [...p.deck]) if (isInfected(state, c)) { removeCardFromGame(state, p, c); removed++; }
+            for (const c of [...p.hand]) if (isInfected(state, c)) { removeCardFromGame(state, p, c); removed++; }
+            if (p.larva) { p.larva = false; removed++; log(state, 'Антидот убирает личинку.', 'good'); }
+            log(state, removed ? '💉 Антидот: удалено карт с заражением — ' + removed + '.' : '💉 Антидот: заражения не нашлось.', removed ? 'good' : 'minor');
+            p.deck = shuffle(state, [...p.deck, ...p.discard.splice(0)]);
+            gainContamination(state, p, 1);
+            p.passed = true;
+            log(state, pname(p) + ' обязан(а) спасовать (Антидот).', 'minor');
+            next(state, back);
             return;
         }
         case 'logCodes': {
@@ -475,6 +619,15 @@ OPS['item.grenade'] = (state, step) => {
     // The Nest noise roll must happen before control returns to the player (queue is LIFO).
     next(state, nestNoise, step.then);
 };
+OPS['item.molotov'] = (state, step) => {
+    const p = player(state, step.player);
+    const r = step.answer;
+    log(state, '🔥 ' + pname(p) + ' бросает «Коктейль Молотова» в ' + roomName(state, r) + '.', 'combat');
+    placeFire(state, r, 'коктейль Молотова');
+    for (const it of intrudersIn(state, r)) if (state.intruders[it.uid]) applyHitsNoRoll(state, it, 1);
+    for (const o of playersInRoom(state, r)) loseHealth(state, o, 1, 'коктейль Молотова');
+    next(state, step.then);
+};
 OPS['item.energy'] = (state, step) => {
     const p = player(state, step.player);
     if (step.answer === 'door') {
@@ -493,7 +646,8 @@ OPS['item.taser'] = (state, step) => {
     const targets = taserTargets(state, player(state, step.player));
     if (kind === 'i') {
         const it = targets.intruders.find(i => i.uid === id);
-        if (it) repelIntruder(state, it);
+        if (it && step.wound) applyHitsNoRoll(state, it, 1);
+        if (it && state.intruders[it.uid]) repelIntruder(state, it);
     } else if (kind === 'p') {
         const o = targets.players.find(p => String(p.id) === id);
         if (o) { for (const c of [...o.hand]) discardCard(state, o, c); log(state, pname(o) + ' сбрасывает все карты (шокер).', 'bad'); }

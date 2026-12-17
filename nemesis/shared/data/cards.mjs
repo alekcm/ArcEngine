@@ -111,7 +111,7 @@ export const ITEMS = {
     caffeine:    { deck: 'green', count: 3, name: 'Кофеиновые таблетки', oneUse: true, noCombat: true, use: 'draw3', text: 'Возьмите 3 карты.' },
     autodoc:     { deck: 'green', count: 3, name: 'Автодок', oneUse: true, kind: 'heavy', noCombat: true, use: 'autodoc',
                    text: 'Сбросьте руку и колоду, уберите все заражения из сброса без проверки. Уберите личинку. Затем спасуйте.' },
-    medkit:      { deck: 'green', count: 5, name: 'Аптечка', oneUse: true, kind: 'heavy', noCombat: true, use: 'medkit', text: 'Сбросьте 1 тяжёлую травму И/ИЛИ восстановите 3 здоровья.' },
+    medkit:      { deck: 'green', count: 5, name: 'Аптечка', oneUse: true, kind: 'heavy', noCombat: true, use: 'medkit', component: 'cross', text: 'Сбросьте 1 тяжёлую травму И/ИЛИ восстановите 3 здоровья.' },
     antiseptic:  { deck: 'green', count: 3, name: 'Антисептик', oneUse: true, noCombat: true, use: 'removeContam1', text: 'Уберите 1 заражение из руки без проверки.' },
     stapler:     { deck: 'green', count: 7, name: 'Медицинский степлер', oneUse: true, use: 'woundOrHeal2', text: 'Сбросьте 1 тяжёлую травму ИЛИ восстановите 2 здоровья.' },
     adrenaline:  { deck: 'green', count: 3, name: 'Адреналин', oneUse: true, use: 'adrenaline',
@@ -126,7 +126,7 @@ export const ITEMS = {
     grenade:     { deck: 'red', count: 5, name: 'Граната', oneUse: true, use: 'grenade',
                    text: 'Выберите свою или соседнюю комнату с чужим или яйцом. Все чужие там получают 2 ранения, до 2 яиц уничтожены, все персонажи теряют 3 здоровья.' },
     flashbang:   { deck: 'red', count: 3, name: 'Светошумовая граната', oneUse: true, use: 'flashbangMove', text: 'Переместитесь, не вызывая атак.' },
-    energyCharge:{ deck: 'red', count: 10, name: 'Энергозаряд', oneUse: true, use: 'energyCharge', text: 'Откройте или закройте 1 дверь ИЛИ зарядите до 3 патронов в оружие.' },
+    energyCharge:{ deck: 'red', count: 10, name: 'Энергозаряд', oneUse: true, use: 'energyCharge', component: 'battery', text: 'Откройте или закройте 1 дверь ИЛИ зарядите до 3 патронов в оружие.' },
     evacKey:     { deck: 'red', count: 1, name: 'Ключ эвакуации', oneUse: true, noCombat: true, use: 'evacKey',
                    text: 'В эвакуационном отсеке: заблокируйте или разблокируйте 1 капсулу этой секции.' },
     taser:       { deck: 'red', count: 3, name: 'Военный шокер', oneUse: true, kind: 'heavy', use: 'taser',
@@ -138,7 +138,7 @@ export const ITEMS = {
     // --- yellow (technical) ---
     cables:      { deck: 'yellow', count: 3, name: 'Кабели', oneUse: true, noCombat: true, use: 'cables',
                    text: 'Зарядите до 3 патронов в 1 дальнобойное оружие ИЛИ в комнате с компьютером и поломкой: уберите поломку и выполните компьютерное действие.' },
-    ductTape:    { deck: 'yellow', count: 3, name: 'Скотч', oneUse: true, noCombat: true, use: 'ductTape',
+    ductTape:    { deck: 'yellow', count: 3, name: 'Скотч', oneUse: true, noCombat: true, use: 'ductTape', component: 'cloth',
                    text: 'Уберите поломку ИЛИ почините/сломайте двигатель в его комнате ИЛИ склейте 2 тяжёлых предмета (+1 к вместимости рук).' },
     engineKey:   { deck: 'yellow', count: 2, name: 'Ключ двигателя', oneUse: true, noCombat: true, use: 'engineKey',
                    text: 'В комнате с компьютером без поломки: проверьте любой двигатель ИЛИ переместитесь в комнату двигателя и спасуйте.' },
@@ -146,10 +146,10 @@ export const ITEMS = {
     glowstick:   { deck: 'yellow', count: 3, name: 'Химический фонарь', oneUse: true, use: 'glowstick',
                    text: 'Переместитесь в неразведанную комнату без броска шума ИЛИ ближний бой без заражения (выживший чужой не отвечает).' },
     nemesisPlans:{ deck: 'yellow', count: 2, name: 'Чертежи «Немезиды»', oneUse: true, noCombat: true, use: 'nemesisPlans', text: 'Посмотрите 2 неразведанных тайла комнат.' },
-    reagent:     { deck: 'yellow', count: 3, name: 'Реагент', oneUse: true, use: 'reagent', text: 'Огонь в вашей комнате; отгоните 1 взрослого чужого.' },
+    reagent:     { deck: 'yellow', count: 3, name: 'Реагент', oneUse: true, use: 'reagent', component: 'flame', text: 'Огонь в вашей комнате; отгоните 1 взрослого чужого.' },
     techPlan:    { deck: 'yellow', count: 3, name: 'План тех. коридоров', oneUse: true, noCombat: true, use: 'techPlan',
                    text: 'В комнате с входом в тех. коридоры: переместитесь в любую другую комнату с таким входом.' },
-    tools:       { deck: 'yellow', count: 4, name: 'Инструменты', oneUse: true, noCombat: true, use: 'tools', text: 'Уберите поломку ИЛИ активируйте квестовый предмет ИЛИ почините/сломайте двигатель в его комнате.' },
+    tools:       { deck: 'yellow', count: 4, name: 'Инструменты', oneUse: true, noCombat: true, use: 'tools', component: 'tool', text: 'Уберите поломку ИЛИ активируйте квестовый предмет ИЛИ почините/сломайте двигатель в его комнате.' },
     // --- support deck (Nemesis Redux ItemDeck_Support: 25 cards) ---
     assaultRifle:   { deck: 'support', count: 1, name: 'Штурмовая винтовка', kind: 'heavy', weapon: { max: 5, critOn2: true }, use: null,
                       text: 'Дальнобойное оружие, 5 патронов. Выстрел: результат «2» на кубике считается КРИТОМ (даже если результат изменён).' },
@@ -201,6 +201,19 @@ export const ITEMS = {
                       text: 'Оружие ближнего боя. Один раз: атака в ближнем бою наносит 2 ранения без ответной атаки; затем на топорик кладётся жетон.' },
     utilityVest:    { deck: 'support', count: 1, name: 'Разгрузочный жилет', kind: 'armor', vest: true, use: null,
                       text: 'Броня. При обыске можно оставить 2 предмета вместо 1. Действие «предмет» позволяет использовать 2 предмета.' },
+    // --- blue deck: the four Craftable Items (original rules, p. 13 & 23) -----------------------
+    // «Создание предмета»: discard one Item card carrying each Component symbol printed on the
+    // Craftable Item, then take that card from the blue deck. The sheet prints one image per
+    // variant and no number of copies, so the deck holds 2 of each — enough for a full game and
+    // still limited by the printed "you cannot craft what the deck no longer has".
+    craftFlamethrower: { deck: 'blue', count: 2, name: 'Огнемёт', kind: 'heavy', weapon: { max: 4, fireOn: ['two', 6] }, use: null, craft: true,
+                   text: 'Дальнобойное оружие, 4 патрона. Вы всегда наносите как минимум 1 рану (кроме промаха). Если выпали «два прицела», положите маркер пожара в вашу комнату.' },
+    craftMolotov: { deck: 'blue', count: 2, name: 'Коктейль Молотова', oneUse: true, use: 'molotov', craft: true,
+                   text: 'Выберите комнату с чужим (вашу или соседнюю): положите туда маркер пожара. Все в этой комнате получают 1 рану.' },
+    craftAntidote: { deck: 'blue', count: 2, name: 'Антидот', oneUse: true, noCombat: true, use: 'antidote', craft: true,
+                   text: 'Просканируйте все карты в вашей колоде, уберите все карты с заражением и личинку. Затем возьмите 1 карту заражения, перемешайте карты действий и спасyйте.' },
+    craftTaser:  { deck: 'blue', count: 2, name: 'Тазер', oneUse: true, use: 'taser', taserWound: true, craft: true,
+                   text: 'Выберите 1 чужого в вашей комнате: он получает 1 рану и отступает. ИЛИ 1 персонаж в вашей комнате сбрасывает все карты с руки.' },
     // --- starting weapons ---
     // Every number here is what the Starter Item Deck prints (Nemesis/Колоды/*_StarterItemDeck_Front_*).
     // The shot model is "hits + a modifier to the combat roll", so a card whose text only changes a
@@ -332,7 +345,7 @@ export function connectedTo(holder, target) {
 }
 
 export const DECK_ORDER = ['green', 'red', 'yellow'];
-export const DECK_NAMES = { green: 'Зелёные (медицина)', red: 'Красные (военные)', yellow: 'Жёлтые (техника)', support: 'Поддержка' };
+export const DECK_NAMES = { green: 'Зелёные (медицина)', red: 'Красные (военные)', yellow: 'Жёлтые (техника)', support: 'Поддержка', blue: 'Синие (сборные)' };
 
 // ---------------------------------------------------------------------------------------------
 // Characters & action decks. Zones are paint regions on the 3D model (first preset is default).
@@ -838,7 +851,7 @@ export const WEAKNESSES = {
 // ---------------------------------------------------------------------------------------------
 export const CHARACTER_TRAITS = {
     captain:   { name: 'Да сдохни ты уже!', text: 'Нанеся травму чужому «Шестизарядным револьвером», можете повторить основное действие «Выстрел» по той же цели (повторы не требуют оплаты картами и не считаются действиями раунда). Проверяйте травму после последнего выстрела.', mechanical: ['sixShooterRepeat'] },
-    mechanic:  { name: 'Мастер на все руки', text: 'Можете использовать стартовые и квестовые предметы как любые жёлтые предметы при «Создании предметов». Правило «Создание предметов» в движке не реализовано, поэтому особенности нечего усиливать.', mechanical: [] },
+    mechanic:  { name: 'Мастер на все руки', text: 'Вы можете использовать свои стартовые и квестовые предметы в качестве любых жёлтых предметов при выполнении действия «Создание предметов».', mechanical: ['craft'] },
     pilot:     { name: 'Авторизация', text: 'При использовании действия отсека «Мостик» можете открыть или закрыть 1 любую дверь.', mechanical: ['bridgeDoor'] },
     scientist: { name: 'Инвалидное кресло', text: 'Каждый раз при получении тяжёлой травмы «Растяжение ноги» она автоматически обработана.', mechanical: ['wheelchair'] },
     scout:     { name: 'Собиратель', text: 'При действии «Поиск» в любом белом отсеке берите по 1 карте из каждой колоды (красная, зелёная, жёлтая), оставьте одну, сбросьте две.', mechanical: ['gatherer'] },
@@ -963,3 +976,24 @@ export const INTRUDER_SUPPLY = { larva: 8, crawler: 3, adult: 12, drone: 12, que
 export const INTRUDER_TOKENS = { blank: 1, larva: 8, crawler: 3, adult: 12, drone: 12, queen: 3 };
 export const ORIGINAL_INTRUDER_TOKENS = { blank: 1, larva: 8, crawler: 3, adult: 12, drone: 2, queen: 1 };
 export { ORIGINAL_ATTACK_CARDS, ORIGINAL_EVENT_CARDS, ORIGINAL_ATTACK_BY_ID, ORIGINAL_EVENT_BY_ID } from './original-cards.mjs';
+
+// -------------------------------------------------------------------------------------------------
+// «Создание предметов» (original rules, p. 13 & 23).
+// Each Craftable Item prints two grey Component symbols; an Item card whose left corner carries the
+// blue twin of a symbol may be discarded as that component. The engine's Item decks are the Redux
+// print, which no longer prints the blue symbols, so each symbol is assigned to the card that
+// carries it on the original sheet — «Аптечка» → Аптечка, «Инструменты» → Инструменты,
+// «Энергозаряд» → Энергозаряд — and, where the original card has no twin in the Redux decks, to the
+// closest Redux card of the same nature: «Алкоголь»/«Химикаты» (пламя) → «Реагент»,
+// «Бинты»/«Одежда» (ткань) → «Скотч».
+export const COMPONENT_NAMES = { flame: 'пламя', cloth: 'ткань', cross: 'медицинский крест', battery: 'батарея с молнией', tool: 'продолговатый инструмент' };
+export const CRAFT_RECIPES = [
+    { id: 'molotov', item: 'craftMolotov', name: 'Коктейль Молотова', components: ['flame', 'cloth'] },
+    { id: 'antidote', item: 'craftAntidote', name: 'Антидот', components: ['flame', 'cross'] },
+    { id: 'taser', item: 'craftTaser', name: 'Тазер', components: ['battery', 'tool'] },
+    { id: 'flamethrower', item: 'craftFlamethrower', name: 'Огнемёт', components: ['flame', 'tool'] },
+];
+/** Cards of the Mechanic's «Мастер на все руки»: Starter and Quest Items work as any component. */
+export function wildcardComponent(p, inst, def) {
+    return p.charId === 'mechanic' && (def.deck === 'start' || def.quest === true);
+}

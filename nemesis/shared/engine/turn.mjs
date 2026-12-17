@@ -15,6 +15,7 @@ import { mutationActionAvailability } from './carnomorph-mutations.mjs';
 import { isOriginal, originalDrawPhase } from './original.mjs';
 import { intruderPlayerPhaseStart, isIntruderPlayer } from './intruder-player.mjs';
 import { roomActionAvailable, roomActionCost } from './rooms.mjs';
+import { craftStatus } from './items.mjs';
 
 OPS['phase.player'] = (state) => {
     state.phase = 'player';
@@ -112,6 +113,9 @@ export function buildMenu(state, p) {
     add('computer', 'Компьютер', 1, !!comp && !rs.malfunction && !!state.computerCard && noCombatOk, !comp ? 'Нет компьютера' : rs.malfunction ? 'Поломка' : !state.computerCard ? 'Нет карты' : 'Нельзя в бою');
     const ra = roomActionAvailable(state, p);
     add('room', 'Действие комнаты' + (tile ? ': ' + tileName(tile, state.rules) : ''), roomActionCost(state, p), ra.ok, ra.reason);
+    // «Создание предмета» (original rules, p. 13): 1 Action card, components from the inventory.
+    const craft = craftStatus(state, p);
+    add('craft', 'Создать предмет', 1, craft.options.length > 0, craft.reason);
     const closedQuest = (p.quests || []).find(q => !q.open);
     if (closedQuest) {
         const qd = ITEMS[closedQuest.item];
@@ -485,6 +489,10 @@ OPS['turn.do'] = (state, step) => {
         case 'room':
             spend();
             payCost(state, p, act.cost, interruptible(state, p, { op: 'room.action', player: p.id }, 'использует действие комнаты'), 'Действие комнаты: оплата');
+            return;
+        case 'craft':
+            spend();
+            payCost(state, p, 1, { op: 'craft.pick', player: p.id, then: back }, 'Создание предмета: оплата');
             return;
     }
     next(state, back);
