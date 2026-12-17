@@ -94,3 +94,25 @@ test('closest movement reads the same from the card text and the journal line', 
     const journal = s.log.map(l => l.text || l).join('\n');
     assert.ok(journal.includes(TIE), 'the journal repeats the printed tie-break');
 });
+
+// `Сеятели Пустоты - События.png` prints two or three nightmare symbols above the corridor
+// diamond. Only those figures walk; the symbols are the rule, not decoration.
+test('Void Seeder event movement walks exactly the printed miniatures', async () => {
+    const { spawnVoid, initVoidseeders } = await import('../shared/engine/voidseeders.mjs');
+    const s = createGame({ seed: 'round32-void', draft: false,
+        players: [{ name: 'А', charId: 'soldier' }, { name: 'Б', charId: 'scout' }] });
+    s.enemySet = 'voidseeders'; s.queue = []; s.prompt = null; s.resume = null; s.intruders = {}; s.bag = [];
+    for (const p of s.players) p.status = 'active';
+    initVoidseeders(s);
+    const card = byId(VOID_EVENT_CARDS).voidEvent1;   // «Агорафобия»: шепчущий + крадущийся
+    const corridor = card.move.num;
+    const start = Object.keys(s.ship.rooms).find(id => s.ship.rooms[id].exits.some(e => (e.nums || [e.num]).includes(corridor)));
+    if (!start) return;
+    const edge = s.ship.rooms[start].exits.find(e => (e.nums || [e.num]).includes(corridor));
+    s.ship.corridors[edge.corridor].door = 'open';
+    s.players.forEach(p => { if (p.room === start || p.room === edge.to) p.room = Object.keys(s.ship.rooms).find(r => r !== start && r !== edge.to); });
+    const whisperer = spawnVoid(s, 'whisperer', start), lurker = spawnVoid(s, 'lurker', start);
+    OPS['event.movement'](s, { id: card.id });
+    assert.equal(whisperer.room, edge.to, 'напечатанный символ двигается');
+    assert.equal(lurker.room, start, 'нер напечатанный символ остаётся');
+});

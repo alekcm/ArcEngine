@@ -465,7 +465,9 @@ test('the physical event deck has 20 distinct cards with the printed movement ic
     assert.match(eventLogLines(CARNOMORPH_EVENT_CARDS[7]).join(' '), /тяжёлым объектом/);
 });
 
-test('event movement moves the whole pack in one direction, without moving monsters in combat', () => {
+// «Взрыв химикатов» prints three icons — свежеватель, падальщик, мясник — so the метагоргер stays
+// where he is: the strip on the card names the miniatures that walk, it is not decoration.
+test('event movement moves the printed miniatures in one direction, skipping those in combat', () => {
     const s = carnoState(); s.enemySet = 'carnomorphs';
     const start = Object.keys(s.ship.rooms).find(id => id !== s.players[0].room && s.ship.rooms[id].exits.some(e => (e.nums || [e.num]).includes(2)));
     const edge = s.ship.rooms[start].exits.find(e => (e.nums || [e.num]).includes(2));
@@ -473,7 +475,7 @@ test('event movement moves the whole pack in one direction, without moving monst
     const shambler = spawnCarnomorph(s, 'shambler', start), gorger = spawnCarnomorph(s, 'metagorger', start);
     const inCombat = spawnCarnomorph(s, 'breeder', s.players[0].room);
     OPS['event.movement'](s, { id: 'carnoEvent1' });
-    assert.equal(shambler.room, edge.to); assert.equal(gorger.room, edge.to); assert.equal(inCombat.room, s.players[0].room);
+    assert.equal(shambler.room, edge.to); assert.equal(gorger.room, start); assert.equal(inCombat.room, s.players[0].room);
     assert.deepEqual(s.queue.map(x => x.op), ['carnomorph.eventEffect', 'event.noise', 'event.finish', 'phase.cleanup']);
 });
 

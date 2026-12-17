@@ -98,7 +98,7 @@ function voidseeders() {
         Object.entries(VOID_WEAKNESSES).map(([k, w]) => [k, w.name, w.text])));
     out.push('', '### События (20 карт)', '');
     out.push(table(['ID', 'Название', 'Движение', 'Эффект', 'После розыгрыша', 'Шум'],
-        VOID_EVENT_CARDS.map(c => [c.id, c.name, 'все кошмары — коридор ' + c.move.num, c.text,
+        VOID_EVENT_CARDS.map(c => [c.id, c.name, c.move.types.map(t => INTRUDER_NAMES[t] || t).join(', ') + ' — коридор ' + c.move.num, c.text,
             c.finish === 'remove' ? 'убрать из игры, сброс замешать' : c.finish === 'shuffleDiscard' ? 'сброс замешать' : 'в сброс',
             c.noise === 'all' ? 'все' : 'нет'])));
     out.push('', 'Броски шума — последний шаг события: «' + EVENT_NOISE_TEXT + '».');

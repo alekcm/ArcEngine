@@ -63,10 +63,6 @@ function rollLine(ev) {
 function rollLabel(ev) {
     return ev.noise === 'all' ? 'Бросок кубика: ' : ev.noise === 'none' ? '' : 'Встреча: ';
 }
-/** Name of the pack in the plural, for the one-direction movement line. */
-function packName(ev) {
-    return String(ev.id || '').startsWith('voidEvent') ? 'кошмары' : 'карноморфы';
-}
 /** The journal entry for an event: three separate lines inside one card — the intruders' movement,
  *  the effect of the card and the dice it demands. The table reads them one at a time instead of
  *  picking the requirement out of a single wall of printed text. */
@@ -81,7 +77,7 @@ export function eventLogLines(ev) {
     }
     if (ev.move && ev.move.types) return [
         '📜 Событие: «' + ev.name + '».',
-        'Движение: все ' + packName(ev) + ' — коридор ' + ev.move.num + '.',
+        'Движение (' + ev.move.types.map(t => INTRUDER_NAMES[t] || t).join(', ') + '): коридор ' + ev.move.num + '.',
         'Эффект: ' + ev.text,
         'Бросок кубика: каждый персонаж делает бросок шума.',
     ];
@@ -141,12 +137,13 @@ OPS['event.movement'] = (state, step) => {
     const id = step.id, ev = eventById(state, id);
     let attacks = [];
     if (state.enemySet === 'chytrids') { next(state, { op: 'chy.eventMovement', id }, { op: 'chy.eventEffect', id }, { op: 'event.noise', id }, { op: 'event.finish', id }, { op: 'phase.cleanup' }); return; }
-    // Redux wording: «Все чужие движутся по коридору N». The DLC icon strips used to name only
-    // some of the miniatures; the table now moves the whole pack the same way, which is what a
-    // single direction on the card means. Movements printed inside the effect (a queen going to
-    // her nest, a figure stepping into a vent) stay exactly as that effect says.
+    // Redux wording: «Все чужие движутся по коридору N». The Redux base deck and the Redux
+    // Carnomorph deck print one generic miniature there, so the whole pack moves. The Void Seeder
+    // deck and the classic Carnomorph deck print the miniatures that move — two or three of the
+    // four — and only those walk; the rest of the card's text is untouched.
     if (ev.move.type === 'corridor') {
-        const printedTypes = isOriginal(state) && (state.enemySet === 'redux' || state.enemySet === 'carnomorphs');
+        const printedTypes = (ev.move.types && ['voidseeders', 'carnomorphs'].includes(state.enemySet))
+            || (isOriginal(state) && (state.enemySet === 'redux' || state.enemySet === 'carnomorphs'));
         attacks = moveIntrudersByCorridor(state, ev.move.num, printedTypes ? ev.move.types : null);
     }
     else if (ev.move.type === 'closest') { attacks = moveIntrudersToClosest(state); if (id === 'onTheHunt') attacks = attacks.concat(moveIntrudersToClosest(state)); }

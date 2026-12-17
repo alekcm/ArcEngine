@@ -11,8 +11,11 @@ import { INTRUDER_NAMES } from './cards.mjs';
 /** The Redux noise band, identical on every card that rolls for the whole table. */
 export const EVENT_NOISE_TEXT = 'Бросок кубика: каждый персонаж делает бросок шума.';
 
+/** The Void Seeder deck prints two or three nightmare symbols above the corridor diamond: exactly
+ *  those figures walk, so the text names them instead of saying «все кошмары». */
 export function voidEventText(card) {
-    return 'Движение: все кошмары — коридор ' + card.move.num + '. ' + card.text + ' ' + EVENT_NOISE_TEXT;
+    const types = ((card.move && card.move.types) || []).map(t => INTRUDER_NAMES[t] || t).join(', ');
+    return 'Движение (' + types + '): коридор ' + card.move.num + '. ' + card.text + ' ' + EVENT_NOISE_TEXT;
 }
 
 export function originalEventText(card) {
