@@ -1364,8 +1364,11 @@ function renderBagStrip() {
     if (app.bagShown === b.n) return;
     app.bagShown = b.n;
     const who = b.by != null && v.players[b.by] ? v.players[b.by].name : '';
+    const face = v.butcherAwake === undefined ? ''
+        : '<div class="bt-face">Планшет развития: ' + (v.butcherAwake ? 'МЯСНИК ПРОБУЖДЁН' : 'МЯСНИК СПИТ') + '</div>';
     el.innerHTML = '<span class="bt-ico">' + bagTokenIcon(b.token) + '</span>' +
         '<div><div class="bt-name">' + esc(bagTokenLabel(b.token)) + (who ? ' · ' + esc(who) : '') + '</div>' +
+        face +
         '<div class="bt-why">' + esc(b.reason || '—') + '</div>' +
         '<div class="bt-effect">' + esc(b.effect || b.meaning || '') + '</div></div>' +
         '<button class="bt-close" title="Скрыть">✕</button>';

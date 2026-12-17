@@ -63,6 +63,9 @@ export function viewFor(state, viewer, logFrom = 0) {
         items: Object.fromEntries(Object.keys(state.itemDecks).map(k => [k, (state.itemDiscard[k] || []).slice()])),
     };
     v.bagLast = state.bagLast || null;
+    // Redux Bag Development has two printed faces; the table must see which one is up, because the
+    // same token means different things on each (rulebook p. 5–6).
+    if (state.carnomorphRedux) v.butcherAwake = !!state.butcherAwake;
     v.ui = { bagClick: !!(state.ui && state.ui.bagClick), eventAck: !!(state.ui && state.ui.eventAck) };
     v.lastEventN = state.lastEventN || 0;
     v.players = state.players.map(p => playerView(state, p, viewer === p.id));

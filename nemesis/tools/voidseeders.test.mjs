@@ -716,3 +716,15 @@ test('VOID-SET-15 an arrow on a fire check repels a Nightmare instead of killing
     assert.ok(after, 'the Whisperer is not killed by an arrow');
     assert.notEqual(after.room, roomId, 'the arrow repels it');
 });
+
+test('VOID-SET-16 the madness track places a specific Nightmare on every level', () => {
+    // Confirmed against the printed board by the table owner (2026-12-17): level 1 = Lurker,
+    // levels 2–3 = Whisperer, level 4 = Creeper, level 5 = Despoiler.
+    const s = fresh('madness-track');
+    const p = s.players[0];
+    const expected = { 1: 'lurker', 2: 'whisperer', 3: 'whisperer', 4: 'creeper', 5: 'despoiler' };
+    for (const [level, type] of Object.entries(expected)) {
+        p.madness = Number(level);
+        assert.equal(encounterVoidType(s, p), type, 'madness ' + level);
+    }
+});
