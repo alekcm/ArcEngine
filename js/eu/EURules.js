@@ -1320,6 +1320,7 @@ EURules.add('shiaDevelop', {
     fields: { province: 'string' },
     apply(state, cmd, ctx) {
         if (state.phase !== 'play' || state.turn.phase !== 'income') return { ok: false, reason: 'доступно в фазе дохода (фаза 4)' };
+        if (!scenarioOf(state)?.rules?.shiaInPlay) return { ok: false, reason: 'шиизм не используется в этом сценарии' };
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
         const mat = gate.mat;
@@ -11274,6 +11275,48 @@ function requirementVerdict(state, mat, text) {
  * @param {string} id the printed Mission id
  * @returns {boolean|null}
  */
+/** Scenario footnotes change only the named printed face, never the card data. */
+function scenarioMissionVerdict(state, mat, face) {
+    const overrides = scenarioOf(state)?.rules?.missionOverrides || {};
+    if (face.id === 'GENERIC-r01c06' && overrides['1D']?.tradeNodes) {
+        const slots = occupiedSlots(state, mat);
+        const requirement = /^Occupy (\d+)\+ Trade Protection/.exec(face.requirement || '');
+        if (!requirement) return null;
+        return slots.reduce((n, z) => n + z.count, 0) >= Number(requirement[1])
+            && distinctNodes(slots) >= overrides['1D'].tradeNodes;
+    }
+    if (face.id === 'GENERIC-r03c04' && overrides['3A']?.taxValue) {
+        const owned = ownedProvinceNames(mat, true), snapshot = EUGeography.snapshot(state);
+        const areas = realmAreas(state, mat);
+        return areas.some(a => {
+            const list = areaProvinces(state, a);
+            const tax = list.filter(p => owned.has(p)).reduce((n, p) => n + (Number(snapshot.provinces[p]?.tax) || 0), 0);
+            return tax >= overrides['3A'].taxValue
+                && !list.some(p => missionCoreOwner(state, p) === mat.id)
+                && ((state.adjacency || {})[a] || []).some(b => b !== a && areas.includes(b));
+        });
+    }
+    if (face.id === 'OTTOMANS-r01c07' && overrides['3A']?.ignoreProvinces) {
+        const ignored = overrides['3A'].ignoreProvinces;
+        const owned = ownedProvinceNames(mat, true);
+        const required = ['Beograd', 'Pest'];
+        const requirement = /and (\d+)\+ other original Hungarian Core Provinces/.exec(face.requirement || '');
+        if (!requirement) return null;
+        return required.filter(p => !ignored.includes(p)).every(p => owned.has(EUGeography.provinceName(p, state)))
+            && [...owned].filter(p => !required.includes(p) && missionCoreOwner(state, p, true) === 'hungary').length >= Number(requirement[1]);
+    }
+    const austrian = overrides['1C'];
+    if (face.id === 'AUSTRIA-r01c03' && austrian?.realm === mat.id && austrian.ownOnly) {
+        const own = ownedProvinceNames(mat, false);
+        if (!austrian.ownOnly.every(p => own.has(EUGeography.provinceName(p, state)))) return false;
+        // The footnote replaces only the first sentence; the HRE condition remains.
+        const sentences = String(face.requirement || '').split(/(?<=\.)\s+(?=[A-Z])/);
+        sentences.shift();
+        return sentences.length ? requirementVerdict(state, mat, sentences.join(' ')) : true;
+    }
+    return undefined;
+}
+
 function missionMet(state, mat, id) {
     const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
     const tier = scenarioOf(state)?.tierMissions?.find(f => f.id === id);
@@ -11282,7 +11325,8 @@ function missionMet(state, mat, id) {
     if (!face) return null;
     const held = (mat.missions || []).find(m => m.id === id);
     if (held && held.scored) return false;
-    return requirementVerdict(state, mat, face.requirement || '');
+    const adjusted = scenarioMissionVerdict(state, mat, face);
+    return adjusted === undefined ? requirementVerdict(state, mat, face.requirement || '') : adjusted;
 }
 EURules.missionMet = missionMet;
 EURules.missionCandidates = missionCandidates;
