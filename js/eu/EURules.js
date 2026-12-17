@@ -15263,7 +15263,7 @@ function scriptSelect(state, task, raw) {
             .filter(t => !s.small || (t.token.size || t.token.type) !== 'large')
             .filter(t => !s.large || (t.token.size || t.token.type) === 'large')
             .filter(t => !core || missionIsCore(state, t.name, core, true))
-            .filter(t => !s.nonCore || missionCoreOwner(state, t.name) !== t.owner)
+            .filter(t => !s.nonCore || !missionIsCore(state, t.name, t.owner))
             .filter(t => !s.coastal || EUColonies.seasOfArea(t.area, state).size > 0)
             .filter(t => !s.opponent || t.owner !== task.who)
             .filter(t => !s.ownerFaith || scriptFaithMatches(missionRealmFaith(state, t.owner), s.ownerFaith))
@@ -16879,7 +16879,7 @@ function scriptComplexEffect(state, task) {
         if (!emperor) return true;
         if (!s.stage) {
             const eligible = scriptSelect(state, task, { kind: 'areas', near: emperor.id, land: true })
-                .filter(a => scriptTownRows(state).some(t => t.area === a.id && t.kind !== 'vassal' && missionCoreOwner(state, t.name) !== t.owner));
+                .filter(a => scriptTownRows(state).some(t => t.area === a.id && t.kind !== 'vassal' && !missionIsCore(state, t.name, t.owner)));
             q(pick('intervention', areas(...eligible.map(a => a.id)), n.areas, { upTo: true, minimum: 1 }), { ...s, stage: 'resolve' });
         } else if (mem.intervention?.length) {
             q(...mem.intervention.map(a => unrest(s.unrest, { kind: 'towns', owner: 'any', nonCore: true, areas: [a] })), rebels(s.rebels, areas(...mem.intervention), { count: s.rebels, distribute: true, maximumPerArea: s.maximumPerArea }));

@@ -922,3 +922,18 @@ test('a non-Catholic PR controlling Roma displaces a Cardinal based on an Allian
     P.get('synchronizeRomaCardinal')(P.s, before);
     assert.equal(P.s.curia.roma, null);
 });
+
+test('Event non-Core selector respects secondary and newly acquired Cores', () => {
+    const P = contentTable(['netherlands'], 'S2-01'), mat = P.s.mats[0];
+    const geo = P.get('EUGeography');
+    const make = name => { const p = geo.province(name, P.s); assert.ok(p, name); return { name: p.name, area: p.area, size: p.size }; };
+    mat.towns = [make('Antwerpen'), make('Milano')]; mat.vassals = []; mat.colonies = []; mat.cores = [];
+    P.s.contentEvent = { actor: 0, id: 'fixture', memory: { root: {} } };
+    const task = { who: mat.id, scope: 'root' };
+    const select = () => P.get('scriptSelect')(P.s, task, { kind: 'towns', owner: 'self', nonCore: true }).map(x => x.name);
+    assert.equal(P.get('missionIsCore')(P.s, 'Antwerpen', mat.id), true, 'printed secondary Core');
+    assert.equal(select().includes('Antwerpen'), false);
+    assert.equal(select().includes('Milano'), true);
+    mat.cores = [geo.province('Milano', P.s).area];
+    assert.equal(select().includes('Milano'), false, 'acquired Core');
+});

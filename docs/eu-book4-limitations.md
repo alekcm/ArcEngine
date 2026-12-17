@@ -9,6 +9,20 @@ The scenario data retains the printed rules, but the following are not yet fully
 
 The face-up-card panel and scoring result expose machine-readable warnings for manual or provisional rules. Manual scoring is not yet a complete in-game workflow: there is no general-purpose score correction command. PSB-2, PSB-8 and PSB-10 still apply approximate node adjacency automatically, so their results must not be treated as verified.
 
+## Event automation gap
+
+Book IV Event automation is **not complete**. Many printed Defying Destiny
+A- and B-Events, including 21A-3, 32A-3, 265B and 365B, do not have dedicated
+script programs in `tools/eu-event-content.mjs`. Their generated `program` may
+be null and the legacy Event path handles only the effects it can interpret;
+choices, conditions, targeted effects, and continuation rules must not be
+assumed to execute in full. A card-by-card comparison against the printed
+cards and regression coverage is still required.
+
+The non-Core Event selector and Imperial Intervention eligibility now use the
+shared Core predicate, including secondary and acquired Cores, rather than only
+the primary printed Core owner. This correction and its regression are untested.
+
 ## Verification status
 
 The shared scoring path has regression coverage for occupation of PR and NPR
