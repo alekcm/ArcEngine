@@ -97,7 +97,7 @@ test('Original event data has 20 cards and selected handlers resolve representat
     assert.equal(ORIGINAL_EVENT_CARDS.length, 20);
     assert.equal(ORIGINAL_ATTACK_CARDS.length, 20);
     assert.deepEqual(ORIGINAL_EVENT_CARDS.slice(0, 4).map(c => c.effect), ['eggProtection', 'brood', 'regeneration', 'rampage']);
-    assert.match(ORIGINAL_EVENT_CARDS.find(c => c.id === 'origEv9').text, /в Комнату с наименьшим номером без поломки/);
+    assert.match(ORIGINAL_EVENT_CARDS.find(c => c.id === 'origEv9').text, /в Комнату с наименьшим номером\./);
     assert.doesNotMatch(ORIGINAL_EVENT_CARDS.find(c => c.id === 'origEv9').text, /разведанную/);
 
     const s = originalGame(), roomA = '002', roomB = '003';
@@ -154,18 +154,18 @@ test('Every Original Event effect has a focused state-level regression', () => {
     for (const id of ['origEv6', 'origEv7']) {
         const s = originalGame(); s.players[1].status = 'dead';
         const from = '011', to = s.ship.rooms[from].exits[0].to; s.players[0].room = to;
-        s.intruders.i1 = { uid: 'i1', type: 'drone', room: from, hits: 0 };
-        s.intruders.i2 = { uid: 'i2', type: 'adult', room: from, hits: 0 };
+        s.intruders.i1 = { uid: 'i1', type: 'adult', room: from, hits: 0 };
+        s.intruders.i2 = { uid: 'i2', type: 'drone', room: from, hits: 0 };
         OPS['event.effect'](s, { id });
-        assert.equal(s.intruders.i1.room, to, id + ' moves the adjacent Drone to the lowest-numbered Character Room');
-        assert.equal(s.intruders.i2.room, from, id + ' does not move an Adult; verified against the printed Russian Event sheet');
+        assert.equal(s.intruders.i1.room, to, id + ' moves the adjacent Adult («Трутень» on the card legend) to the lowest-numbered Character Room');
+        assert.equal(s.intruders.i2.room, from, id + ' does not move a Drone («Охотник»): the printed word «Трутней» is the two-arc Adult');
     }
     {
         const s = originalGame(), from = '011';
         const exits = s.ship.rooms[from].exits.filter(e => e.corridor !== 'tech').sort((a, b) => a.to.localeCompare(b.to));
         s.players[0].room = exits[0].to; s.players[1].room = exits.at(-1).to;
         s.ship.corridors[exits[0].corridor].door = 'closed';
-        s.intruders.i1 = { uid: 'i1', type: 'drone', room: from, hits: 0 };
+        s.intruders.i1 = { uid: 'i1', type: 'adult', room: from, hits: 0 };
         OPS['event.effect'](s, { id: 'origEv6' });
         assert.equal(s.intruders.i1.room, from, 'the Hunt does not choose a higher-numbered open route when the printed lowest-numbered target is behind a door');
         assert.equal(s.ship.corridors[exits[0].corridor].door, 'destroyed', 'Original Intruders destroy a closed Door instead of crossing it');
@@ -247,7 +247,7 @@ test('Original setup and all 20 Event cards match the printed corridor, Intruder
         [3, 'adult,drone', 'brood', 'discard'],
         [1, 'drone,queen', 'regeneration', 'discard'],
         [2, 'crawler,adult', 'rampage', 'discard'],
-        [4, 'crawler,drone', 'lurking', 'discard'],
+        [4, 'crawler,adult', 'lurking', 'discard'],
         [3, 'drone,queen', 'hunt', 'discard'],
         [2, 'crawler,drone,queen', 'hunt', 'discard'],
         [3, 'crawler,adult', 'scentOfPrey', 'discard'],
@@ -258,7 +258,7 @@ test('Original setup and all 20 Event cards match the printed corridor, Intruder
         [3, 'crawler,drone,queen', 'hiveNoise', 'discard'],
         [4, 'drone,queen', 'flammable', 'discard'],
         [1, 'adult,drone', 'bulkheadsOpen', 'discard'],
-        [1, 'crawler,drone', 'damagingFire', 'discard'],
+        [1, 'crawler,adult', 'damagingFire', 'discard'],
         [1, 'adult,drone,queen', 'coolantLeak', 'remove'],
         [2, 'adult,drone,queen', 'lifeSupport', 'remove'],
         [3, 'adult,drone,queen', 'podEjection', 'remove'],

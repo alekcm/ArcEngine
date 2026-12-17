@@ -1,6 +1,10 @@
 // original-cards.mjs — Event deck (20) and Intruder Attack deck (20) of the 2018 original Nemesis.
 // Transcribed from the printed Russian cards in Nemesis/Оригинальная игра/.
 
+// Types follow the legend the cards themselves use (rulebook p. 6): Трутень = Adult (two arcs),
+// Охотник = Drone (three arcs). The rulebook page 21 legend swaps those two Russian words, so
+// every name below was matched against the attack deck, where «Трутень, Охотник, Королева» is
+// printed on the same card as the two- and three-arc symbols.
 const C = 'crawler', A = 'adult', D = 'drone', Q = 'queen';
 
 const EVENT_ROWS = [
@@ -12,7 +16,7 @@ const EVENT_ROWS = [
         'Каждый Чужой на поле сбрасывает 2 Раны.'],
     ['origEv4',  'rampage',       'Разгром', 2, [C, A], 'discard', 'damage',
         'Поместите маркер Неисправности в каждую Комнату с Взрослым, Дроном или Королевой.'],
-    ['origEv5',  'lurking',       'Затаившиеся', 4, [C, D], 'discard', 'lurking',
+    ['origEv5',  'lurking',       'Затаившиеся', 4, [C, A], 'discard', 'lurking',
         'Удалите с поля всех Чужих, которые не находятся в Бою, и поместите их жетоны в мешок Чужих.'],
     ['origEv6',  'hunt',          'Охота', 3, [D, Q], 'discard', 'onTheHunt',
         'Переместите всех Трутней вне Боя в соседнюю Комнату с Персонажем (при равенстве — с наименьшим номером).'],
@@ -21,7 +25,7 @@ const EVENT_ROWS = [
     ['origEv8',  'scentOfPrey',   'Запах добычи', 3, [C, A], 'discard', 'scentOfPrey',
         'Поместите по 1 маркеру Шума в каждый коридор без Шума, соединённый с Комнатами, где находятся Персонажи со Слизью.'],
     ['origEv9',  'malfunction',   'Неисправность', 2, [A, D], 'self', 'malfunction',
-        'Поместите маркер Неисправности в Комнату с наименьшим номером без поломки. Замешайте эту карту обратно в колоду Событий.'],
+        'Поместите маркер Неисправности в Комнату с наименьшим номером. Затем замешайте эту карту обратно в колоду Событий.'],
     ['origEv10', 'consumingFire', 'Пожирающее пламя', 4, [C, D, Q], 'discard', 'fireWave',
         'Сбросьте Счётчик Предметов до 0 в каждой Комнате с Пожаром. Поместите Пожар в каждую соседнюю Комнату (не через закрытые двери и тех. коридоры).'],
     ['origEv11', 'eclosion',      'Созревание', 1, [C, D, Q], 'discard', 'leavingShell',
@@ -34,7 +38,7 @@ const EVENT_ROWS = [
         'Поместите маркер Пожара в Гибернаторий; если он уже горит — в каждую соседнюю Комнату (не через закрытые двери и тех. коридоры).'],
     ['origEv15', 'bulkheadsOpen', 'Открытие отсеков', 1, [A, D], 'discard', 'bulkheadsOpen',
         'Откройте все Двери на поле (кроме разрушенных).'],
-    ['origEv16', 'damagingFire',  'Разрушающее пламя', 1, [C, D], 'discard', 'damagingFire',
+    ['origEv16', 'damagingFire',  'Разрушающее пламя', 1, [C, A], 'discard', 'damagingFire',
         'Поместите Неисправность в каждую горящую Комнату, затем Пожар — в каждую соседнюю с ними Комнату (не через закрытые двери и тех. коридоры).'],
     ['origEv17', 'coolantLeak',   'Утечка охладителя', 1, [A, D, Q], 'remove', 'generatorOverheats',
         'Если в Генераторе есть маркер Неисправности — запустите процесс Самоуничтожения. Удалите эту карту из игры и замешайте сброс в колоду Событий.'],

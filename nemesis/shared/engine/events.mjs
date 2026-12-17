@@ -4,7 +4,7 @@
 import { OPS, ask, askAck, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, tileOf, secretTile, placeFire, placeMalfunction,
     placeNoise, corridorsOf, spawnIntruder, removeIntruder, turnOrder, drawCards, drawLimit, gainContamination, inCombat,
     findRoomsByTile, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, discardCard, fx, cardDef, payCost, payableCards, infectLarva, killPlayer,
-    roll, noiseDieFor, fmtRoll, canDestroyDoor, recordTurretEntry } from './core.mjs';
+    roll, noiseDieFor, fmtRoll, canDestroyDoor, recordTurretEntry, orderIndex } from './core.mjs';
 import { shuffle, randInt } from '../rng.mjs';
 import { EVENT_CARDS, INTRUDER_NAMES, ITEMS } from '../data/cards.mjs';
 import { ORIGINAL_EVENT_BY_ID } from '../data/original-cards.mjs';
@@ -205,8 +205,12 @@ OPS['event.effect'] = (state, step) => {
                 }
                 break;
             case 'hunt':
+                // Printed: «переместите всех Трутней…». The cards call the two-arc miniature
+                // «Трутень» (rulebook p. 6 legend), which is the Adult — «Охотник» on those same
+                // cards is the three-arc Drone. The attack deck prints both words on one card
+                // next to its two toughness columns, which fixes the mapping.
                 for (const it of Object.values(state.intruders)) {
-                    if (it.type !== 'drone' || playersInRoom(state, it.room).length) continue;
+                    if (it.type !== 'adult' || playersInRoom(state, it.room).length) continue;
                     const candidates = state.ship.rooms[it.room].exits
                         .filter(e => e.corridor !== 'tech' && playersInRoom(state, e.to).length)
                         .map(e => e.to).sort();
@@ -217,13 +221,13 @@ OPS['event.effect'] = (state, step) => {
                         if (corridor.door === 'closed') {
                             if (canDestroyDoor(state, it)) {
                                 corridor.door = 'destroyed';
-                                log(state, '«Охота»: Трутень уничтожает закрытую дверь ' + corridor.id + ' и остаётся на месте.', 'event');
+                                log(state, '«Охота»: ' + INTRUDER_NAMES[it.type] + ' уничтожает закрытую дверь ' + corridor.id + ' и остаётся на месте.', 'event');
                             }
                             continue;
                         }
                         it.room = destination;
                         recordTurretEntry(state, 'intruder', it.uid, destination);
-                        log(state, '«Охота»: Трутень движется в ' + roomName(state, destination) + '.', 'event');
+                        log(state, '«Охота»: ' + INTRUDER_NAMES[it.type] + ' движется в ' + roomName(state, destination) + '.', 'event');
                     }
                 }
                 break;
@@ -327,18 +331,28 @@ OPS['event.effect'] = (state, step) => {
             break;
         }
         case 'eggProtection': {
+            // Printed: «Place 1 Drone in the Nest and in any Room that is not the Nest with a
+            // Character carrying an Egg. They immediately Attack if any Character is there
+            // (prioritizing Characters with an Egg, then the least cards in hand, then turn order).»
+            // An Egg lying on the floor is NOT a carried Egg, so it spawns nothing.
             const nest = findRoomsByTile(state, 'nest')[0];
+            const eggOf = p => p.heavy.some(h => h.type === 'egg');
+            const printedTarget = roomId => {
+                const ps = playersInRoom(state, roomId).slice();
+                ps.sort((a, b) => Number(eggOf(b)) - Number(eggOf(a))
+                    || a.hand.length - b.hand.length || orderIndex(state, a) - orderIndex(state, b));
+                return ps[0] || null;
+            };
             const steps = [];
-            if (nest) { const d = spawnIntruder(state, 'drone', nest); if (d && playersInRoom(state, nest).length) steps.push({ op: 'attack', intruder: d.uid }); }
-            // One Drone per ROOM that contains an Egg (lying there or carried by a character).
-            const eggRooms = new Set(allRooms.filter(r => room(state, r).objects.some(o => o.type === 'egg')));
-            for (const p of state.players) if (p.status === 'active' && p.heavy.some(h => h.type === 'egg')) eggRooms.add(p.room);
-            for (const r of eggRooms) {
-                if (r === nest) continue;
-                const ps = playersInRoom(state, r);
+            const spawnAt = r => {
                 const d = spawnIntruder(state, 'drone', r);
-                if (d && ps.length) steps.push({ op: 'attack', intruder: d.uid });
-            }
+                const target = d ? printedTarget(r) : null;
+                if (d && target) steps.push({ op: 'attack', intruder: d.uid, player: target.id });
+            };
+            if (nest) spawnAt(nest);
+            const eggRooms = new Set(state.players
+                .filter(p => p.status === 'active' && !p.pod && eggOf(p)).map(p => p.room));
+            for (const r of eggRooms) if (r !== nest) spawnAt(r);
             next(state, ...steps);
             break;
         }
@@ -366,15 +380,19 @@ OPS['event.effect'] = (state, step) => {
             break;
         }
         case 'hatching': {
+            // Printed: «Discard 1 Egg … Any Character in the Nest or in a neighboring Room with no
+            // Action cards in hand is Infested by a Larva. If no Character was Infested, AND AN EGG
+            // WAS DISCARDED, put a Larva token into the Intruder bag.»
             const nest = findRoomsByTile(state, 'nest')[0];
-            if (state.nestEggs > 0) { state.nestEggs--; log(state, 'Яйцо в Гнезде вылупилось (осталось ' + state.nestEggs + ').', 'event'); checkNest(state); }
+            let discardedEgg = false;
+            if (state.nestEggs > 0) { state.nestEggs--; discardedEgg = true; log(state, 'Яйцо в Гнезде вылупилось (осталось ' + state.nestEggs + ').', 'event'); checkNest(state); }
             let infected = false;
             if (nest) {
                 const near = [nest, ...state.ship.rooms[nest].exits.map(e => e.to)];
                 // "without Action cards in hand": Contamination is not an Action card.
             for (const p of state.players) if (p.status === 'active' && near.includes(p.room) && !p.hand.some(c => !String(c).startsWith('contam#')) && !p.larva) { if (p.charId !== 'android') infected = true; infectLarva(state, p); }
             }
-            if (!infected && countAvailable(state, 'larva') > 0) { state.bag.push('larva'); log(state, 'Жетон личинки добавлен в мешок.', 'event'); }
+            if (!infected && discardedEgg && countAvailable(state, 'larva') > 0) { state.bag.push('larva'); log(state, 'Жетон личинки добавлен в мешок.', 'event'); }
             break;
         }
         case 'leavingShell': {

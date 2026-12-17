@@ -840,6 +840,26 @@ Probe Arm теперь отражает один Malfunction marker на Armor �
 | Вивисекция / `xeno.vivisection` | **OK по общему kill-check resolver**: Tissue damage и Probe Arm marker ветки передаются в `card.fieldExpHit` с обычной `dealHits` проверкой; прямого end-to-end теста именно `vivisection` ещё нет. Все выборы цели/Tissue count остаются R. | [actions3.mjs:165](../nemesis/shared/engine/actions3.mjs#L165) |
 | План работ / `xeno.workspacePlan` | **R**: Computer/Knowledge branches exist and room icon mapping is verified (`ROOM-05/06`); reward ordering and cross-checks with the separate Research Equipment Quest need targeted scenarios. | [actions3.mjs:183](../nemesis/shared/engine/actions3.mjs#L183) |
 
+## 19.19. Колоды атак и событий (раунд 5, 2026-12-17)
+
+Сверка только по тексту (`docs/texts/`): изображения не открывались. Подробности — в
+[NEMESIS_AUDIT_HANDOFF_2026-12-16.md](NEMESIS_AUDIT_HANDOFF_2026-12-16.md), раздел «Раунд 5».
+
+| Колода | Вердикт | Код / данные |
+|---|---|---|
+| Атаки Redux (15) | **OK**: стойкость, строки ADULT/DRONE/QUEEN и тексты совпадают с OCR `Колода атаки.png`. | [cards.mjs:14](../nemesis/shared/data/cards.mjs#L14) |
+| Атаки оригинала (20) | **OK** по транскрипции; **U** — «Трансформация» (origAtk10/16): на листе «Замените Ползуна на Охотника… Трутень проводит Внезапную Атаку», в движке Ползун заменяется Дроном и он же атакует. | [original-cards.mjs](../nemesis/shared/data/original-cards.mjs) |
+| Атаки карноморфов (20) | **OK**: состав 7 эффектов, пары стойкости метагоргер/остальные и семь текстов сверены с транскрипцией и `carnomorphAttackEffects`. | [carnomorphs.mjs:21](../nemesis/shared/data/carnomorphs.mjs#L21) |
+| Атаки хитридов (20) | **OK по составу и числам**; **U** — привязка к типам: символы типов на листе не расшифрованы. | [chytrids.mjs:16](../nemesis/shared/data/chytrids.mjs#L16) |
+| События Redux (20) | **Исправлено 2**: «Защита яиц» (дрон только за яйцо в руках + печатный приоритет цели), «Вылупление» (жетон личинки только если яйцо реально сброшено). Остальное — **OK** (движение, полоса броска, `reshuffle`, двойной ход «На охоте», «до 3» жетонов Королевы, капсула №1, низшая горящая комната). **U**: номера коридоров (OCR потерял цифры), «Laboratory board» у «Вылупления», число значков у «Поломки»/«Отказа систем»/«Короткого замыкания»/«Жизнеобеспечения». | [events.mjs:340](../nemesis/shared/engine/events.mjs#L340) |
+| События оригинала (20) | **Исправлено 3**: «Затаившиеся»/«Разрушающее пламя» (движение Adult, а не Drone), «Охота» (двигает Adult — печатное «Трутней»), из текста «Неисправности» убрано добавленное «без поломки». Номера коридоров, типы и `finish` — **OK**. | [original-cards.mjs:7](../nemesis/shared/data/original-cards.mjs#L7) |
+| События карноморфов (20) | **OK**: коридор, типы, `self`/`remove`, тексты и обработчики (включая снятие огня). | [carnomorph-events.mjs](../nemesis/shared/data/carnomorph-events.mjs) |
+| События хитридов (20) | **OK по числам, порядку и `remove`**; **U/адаптация**: карты 3 и 7 («на уровне с энергией») и 13 «Скачок напряжения» ничего не делают — на классическом поле нет уровней/энергии. | [chytrids.mjs:33](../nemesis/shared/data/chytrids.mjs#L33) |
+| События кошмаров (20) | **Не сверялись**: транскрипции колоды в `docs/texts/` нет. | [voidseeders.mjs](../nemesis/shared/data/voidseeders.mjs) |
+
+Регрессии: `nemesis/tools/round30.test.mjs` (9 тестов), плюс обновлены ожидания
+`round27.test.mjs` под печатное «Трутней» = Adult.
+
 ## 20. Что эта матрица не утверждает
 
 - **182** Action cards (17×10 + CEO×12) перечислены; `CARD-03` проверяет количество CEO, `CEO-01/02` — две дополнительные реакции. Реестр не равен 182 полным успешным сценариям: `R` намеренно ограничивает утверждение.
