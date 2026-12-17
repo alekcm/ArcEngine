@@ -108,9 +108,15 @@ test('Контролёр: больше всех, при ничьей — лев�
     assert.equal(tie.most, 1);
     assert.equal(tie.uncontested, false, 'ничья — не бесспорный контроль');
     assert.equal(tie.tied.length, 4);
-    // §19.1: Roma is the leftmost slot, so it decides a tie.
+    // Roma is a Cardinal too: Austria now has two and is uncontested.
     state.curia.roma = 'austria';
     assert.equal(P.R.curiaController(state).realm, 'austria');
+    assert.equal(P.R.curiaController(state).most, 2);
+    assert.equal(P.R.curiaController(state).uncontested, true);
+    // Against two regular Cardinals the Roma slot breaks the tie.
+    state.curia.track[0] = 'france';
+    assert.equal(P.R.curiaController(state).realm, 'austria');
+    assert.equal(P.R.curiaController(state).uncontested, false);
 });
 
 test('Только католическая держава получает кардинала', () => {

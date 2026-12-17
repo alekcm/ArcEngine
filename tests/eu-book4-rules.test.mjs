@@ -581,7 +581,7 @@ test('Thirty Years War adjusts Authority before scoring Emperor and Allies', () 
 
 test('The Deluge penalizes Poland for opponent Town tax and nearby PRs for insufficient Areas', () => {
     const P = contentTable(['poland', 'austria', 'france'], ''), [p, a, f] = Object.values(P.s.mats);
-    p.towns = [{ name: 'Kraków', area: 'WIELKOPOLSKA', size: 'large' }]; p.vassals = [];
+    p.towns = [{ name: 'Poznań', area: 'WIELKOPOLSKA', size: 'large' }]; p.vassals = [];
     a.towns = [{ name: 'Praha', area: 'BOHEMIA', size: 'large' }, { name: 'Königsberg', area: 'PRUSSIA', size: 'large' }]; a.vassals = [];
     f.towns = [{ name: 'Paris', area: 'SEINE', size: 'large' }]; f.vassals = [];
     assert.ok(P.s.adjacency.WIELKOPOLSKA.includes('BOHEMIA'));
@@ -658,4 +658,54 @@ test('Thirty Years War does not alter Authority in a scenario without HRE', () =
 test('unrecognized Trade Nodes never inherit unrelated node adjacency', () => {
     const P = contentTable(['england'], '');
     assert.equal(P.get('powerStruggleNodeAreas')(P.s, 'Unknown Trade Node').length, 0);
+});
+
+test('Power Struggle penalties can take Prestige below zero', () => {
+    const P = contentTable(['england'], ''), m = P.s.mats[0];
+    m.towns = []; m.vassals = []; m.prestige = 0;
+    P.s.powerStruggles.active = ['PSB-6'];
+    P.get('scorePowerStruggles')(P.s);
+    // England is not named by this card; use one that names it.
+    P.s.powerStruggles.active = ['PSB-8'];
+    P.get('scorePowerStruggles')(P.s);
+    assert.equal(m.prestige, -3);
+});
+
+test('Spanish Succession reads symmetric Castilian relations from either mat', () => {
+    const P = contentTable(['england', 'castile'], ''), [e, c] = [P.s.mats[0], P.s.mats[1]];
+    e.towns = []; e.vassals = []; c.towns = []; c.vassals = [];
+    e.alliances = []; e.marriages = []; c.alliances = ['england']; c.marriages = ['england'];
+    P.s.powerStruggles.active = ['PSB-8'];
+    const rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'england' && r.why.includes('наследство') && r.prestige === 3));
+});
+
+test('The Deluge does not treat vassals as Realm adjacency', () => {
+    const P = contentTable(['poland', 'france'], ''), [p, f] = [P.s.mats[0], P.s.mats[1]];
+    p.towns = [{ name: 'Poznań', area: 'WIELKOPOLSKA', size: 'large' }]; p.vassals = [];
+    f.towns = [{ name: 'Paris', area: 'SEINE', size: 'large' }];
+    f.vassals = [{ name: 'Praha', area: 'BOHEMIA', size: 'large' }];
+    P.s.powerStruggles.active = ['PSB-7'];
+    const rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(!rows.some(r => r.realm === 'france' && r.why.includes('Потопа')));
+});
+
+test('S4-04 excludes the Roma slot while Papal States is a PR', () => {
+    const P = contentTable(['papal-states', 'florence', 'milan', 'savoy'], 'S4-04');
+    const original = P.R.openingCuria;
+    P.R.openingCuria = () => ({ id: 'S4-04', track: ['papal-states', 'florence'], roma: 'papal-states' });
+    try {
+        P.get('seatOpeningCuria')(P.s);
+        assert.equal(P.s.curia.roma, '');
+        assert.equal(P.s.curia.track[0], 'papal-states');
+    } finally { P.R.openingCuria = original; }
+});
+
+test('The Deluge considers PRs sharing an Area with Poland adjacent', () => {
+    const P = contentTable(['poland', 'austria'], ''), [p, a] = [P.s.mats[0], P.s.mats[1]];
+    p.towns = [{ name: 'Poznań', area: 'WIELKOPOLSKA', size: 'large' }]; p.vassals = [];
+    a.towns = [{ name: 'Kalisz', area: 'WIELKOPOLSKA', size: 'small' }]; a.vassals = [];
+    P.s.powerStruggles.active = ['PSB-7'];
+    const rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'austria' && r.why.includes('Потопа') && r.prestige === -3));
 });

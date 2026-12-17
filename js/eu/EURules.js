@@ -2236,8 +2236,8 @@ EURules.curiaController = function curiaController(state) {
     if (roma) {
         // The Roma Cardinal is the leftmost slot of the track, so it decides ties.
         const row = rows.find(r => r.realm === roma);
-        if (row) row.leftmost = -1;
-        else rows.push({ realm: roma, count: 0, leftmost: -1 });
+        if (row) { row.leftmost = -1; row.count += 1; }
+        else rows.push({ realm: roma, count: 1, leftmost: -1 });
     }
     if (!rows.length) return { realm: null, uncontested: false, most: 0, leftmost: null, tied: [] };
     const most = Math.max(...rows.map(r => r.count));
@@ -2287,7 +2287,7 @@ function seatOpeningCuria(state) {
         if (realm && !matOf(state, realm)) { absent.push(realm); return null; }
         return realm;
     });
-    if (scenarioOf(state)?.rules?.sejm) opening.roma = '';
+    if (scenarioOf(state)?.rules?.sejm || (scenarioOf(state)?.rules?.noRomaCardinal && matOf(state, 'papal-states'))) opening.roma = '';
     const curia = seatCuria(state, opening);
     curia.actions = 0;
     curia.round = state.turn.age + '.' + state.turn.round;
@@ -2435,12 +2435,10 @@ EURules.add('papalAction', {
             state.excommunicated = target.id;
             // The Ruler's Realm: -1 Prestige, -1 Cardinal (never the Roma one), and
             // 4 Influence out of Catholic Areas.
-            target.prestige = Math.max(0, (target.prestige || 0) - cfg.EXCOMMUNICATE_PRESTIGE);
+            target.prestige = (target.prestige || 0) - cfg.EXCOMMUNICATE_PRESTIGE;
             let takenCardinal = false;
-            if (curia.roma !== target.id) {
-                const at = curia.track.lastIndexOf(target.id);
-                if (at >= 0) { curia.track[at] = null; takenCardinal = true; }
-            }
+            const at = curia.track.lastIndexOf(target.id);
+            if (at >= 0) { curia.track[at] = null; takenCardinal = true; }
             target.cardinals = curia.track.filter(x => x === target.id).length
                 + (curia.roma === target.id ? 1 : 0);
             // Influence is taken out of Areas of the Catholic faith only.
@@ -2577,7 +2575,7 @@ EURules.add('scorePrestige', {
             if (!committed.length) {
                 const mat = matOf(state, curia.crusade.by);
                 if (mat) {
-                    mat.prestige = Math.max(0, (mat.prestige || 0) - cfg.CRUSADE_FAIL);
+                    mat.prestige = (mat.prestige || 0) - cfg.CRUSADE_FAIL;
                     rows.push({ reason: 'крестовый поход без участников', realm: mat.id, prestige: -cfg.CRUSADE_FAIL });
                 }
             } else {
@@ -2589,7 +2587,7 @@ EURules.add('scorePrestige', {
                     const holds = (mat.units || []).some(u => String(u.where || '').toUpperCase() === area)
                         || (mat.armies || []).some(a => String(a.where || '').toUpperCase() === area);
                     const amount = muslimLeft === 0 && holds ? cfg.CRUSADE_SCORE : -cfg.CRUSADE_FAIL;
-                    mat.prestige = Math.max(0, (mat.prestige || 0) + amount);
+                    mat.prestige = (mat.prestige || 0) + amount;
                     rows.push({ reason: amount > 0 ? 'крестовый поход удался' : 'крестовый поход провалился',
                         realm: mat.id, prestige: amount });
                 }
@@ -2615,7 +2613,7 @@ EURules.add('scorePrestige', {
                 for (const row of scoreBattleground(state, area, psCfg)) {
                     const mat = matOf(state, row.realm);
                     if (!mat || (scRules.botNoPrestige && mat.bot)) continue;
-                    mat.prestige = Math.max(0, (mat.prestige || 0) + row.prestige);
+                    mat.prestige = (mat.prestige || 0) + row.prestige;
                     rows.push({ reason: 'спорная область: ' + row.why, realm: row.realm, prestige: row.prestige, area: row.area });
                 }
             }
@@ -2638,7 +2636,7 @@ EURules.add('scorePrestige', {
                     const isolated = heldBg.filter(a => !reach.has(a));
                     if (isolated.length && pen.prestige) {
                         const loss = isolated.length * pen.prestige;
-                        mat.prestige = Math.max(0, (mat.prestige || 0) - loss);
+                        mat.prestige = (mat.prestige || 0) - loss;
                         rows.push({ reason: 'несоседние спорные области', realm: mat.id, prestige: -loss });
                     }
                 }
@@ -3199,7 +3197,7 @@ function bankrupt(state, mat) {
     const E = EURulesData.ECONOMY;
     mat.ducats = 0;
     mat.stability = Math.max(EURulesData.STABILITY.MIN, (mat.stability || 0) + E.BANKRUPTCY_STABILITY);
-    mat.prestige = Math.max(0, (mat.prestige || 0) + E.BANKRUPTCY_PRESTIGE);
+    mat.prestige = (mat.prestige || 0) + E.BANKRUPTCY_PRESTIGE;
     mat.interest = (mat.interest || []).slice(Math.min(E.BANKRUPTCY_DISCARD_INTEREST, (mat.interest || []).length));
     mat.units = (mat.units || []).filter(u => !u.mercenary);
     for (const army of mat.armies || []) army.units = (army.units || []).filter(u => !u.mercenary);
@@ -4546,7 +4544,7 @@ function scoreBalticAge(state) {
             rows.push({ realm: mat.id, prestige: pts, reason: 'новые балтийские порты' });
         }
         if (!heldPorts.length) {
-            mat.prestige = Math.max(0, (mat.prestige || 0) - cfg.BALTIC_NO_PORT_PENALTY);
+            mat.prestige = (mat.prestige || 0) - cfg.BALTIC_NO_PORT_PENALTY;
             rows.push({ realm: mat.id, prestige: -cfg.BALTIC_NO_PORT_PENALTY, reason: 'нет балтийских портов' });
         }
     }
@@ -4576,7 +4574,7 @@ function scoreBalticAge(state) {
     }
     for (const { mat, ships } of shipCounts) {
         if (!ships) {
-            mat.prestige = Math.max(0, (mat.prestige || 0) - cfg.BALTIC_NO_SHIP_PENALTY);
+            mat.prestige = (mat.prestige || 0) - cfg.BALTIC_NO_SHIP_PENALTY;
             rows.push({ realm: mat.id, prestige: -cfg.BALTIC_NO_SHIP_PENALTY, reason: 'нет кораблей на Балтике' });
         }
     }
@@ -11736,9 +11734,9 @@ function botMat(state, ctx) {
     return { mat: gate.mat };
 }
 
-/** A small whole number of Prestige, never below the printed floor of 0. */
+/** A small whole number of Prestige; §17.1 permits negative values. */
 function addPrestige(mat, n) {
-    mat.prestige = Math.max(0, (mat.prestige || 0) + (n | 0));
+    mat.prestige = (mat.prestige || 0) + (n | 0);
     return mat.prestige;
 }
 
@@ -18981,7 +18979,10 @@ function scorePowerStruggles(state) {
         if (card.id === 'PSB-8') {
             const near = new Set(powerStruggleNodeAreas(state, 'N. America'));
             for (const { mat } of matsAtTable(state)) {
-                const relations = mat.id !== 'castile' && (mat.alliances || []).includes('castile') && marriageWith(mat, 'castile');
+                const castile = matOf(state, 'castile');
+                const relations = mat.id !== 'castile'
+                    && ((mat.alliances || []).includes('castile') || (castile?.alliances || []).includes(mat.id))
+                    && (marriageWith(mat, 'castile') || (castile && marriageWith(castile, mat.id)));
                 const towns = struggleTownPieces(mat, board).filter(t => near.has(t.area)).length;
                 if (relations || towns >= cfg.SPANISH_SUCCESSION_TOWN_MIN) scored.push({ realm: mat.id, area: '',
                     prestige: cfg.SPANISH_SUCCESSION_SCORE, why: 'условие войны за испанское наследство' });
@@ -19006,8 +19007,7 @@ function scorePowerStruggles(state) {
         if (card.id === 'PSB-5') {
             const emperor = scRules.features?.hre === false ? null : emperorMat(state);
             if (emperor) {
-                const electors = [...new Set([...EURulesData.HRE.ELECTOR_AREAS, ...(state.extraElectorAreas || [])])]
-                    .filter(area => !EURules.isOffLimits(state, area) && !areaLeftHre(state, area));
+                const electors = imperialElectors(state).map(e => e.area);
                 const catholics = electors.filter(area => CATHOLIC_FAMILY.includes(EURules.faithOf(area, state))).length;
                 moveAuthority(state, catholics >= cfg.THIRTY_YEARS_CATHOLIC_MIN
                     ? cfg.THIRTY_YEARS_AUTHORITY_GAIN : -cfg.THIRTY_YEARS_AUTHORITY_LOSS);
@@ -19026,10 +19026,18 @@ function scorePowerStruggles(state) {
                     .filter(t => region.has(t.area)).reduce((n, t) => n + EUSiege.taxValue(t), 0);
                 if (tax) scored.push({ realm: 'poland', area: '', prestige: -tax, why: 'города соперников во время Потопа' });
             }
-            const polishAreas = scriptAreas(state, 'poland');
-            const adjacent = new Set(scriptAdjacent(state, polishAreas, true));
+            // §2: a Realm's adjacency comes from its own Provinces, not Vassals.
+            const ownedAreas = id => {
+                const mat = matOf(state, id);
+                return board.filter(p => (p.owner === id && ['town', 'colony'].includes(p.kind)
+                    || p.owner === 'npr' && p.npr === id) && !p.occupiedBy
+                    && !(mat && [...(mat.towns || []), ...(mat.colonies || [])]
+                        .some(t => (t.name || t.area) === p.name && t.rebel))).map(p => p.area);
+            };
+            const polishAreas = ownedAreas('poland');
+            const adjacent = new Set([...polishAreas, ...scriptAdjacent(state, polishAreas, true)]);
             for (const { mat } of players) {
-                if (mat.id === 'poland' || !scriptAreas(state, mat.id).some(a => adjacent.has(a))) continue;
+                if (mat.id === 'poland' || !ownedAreas(mat.id).some(a => adjacent.has(a))) continue;
                 const count = new Set(struggleTownPieces(mat, board).filter(t => region.has(t.area)).map(t => t.area)).size;
                 if (count < cfg.DELUGE_MIN_AREAS) scored.push({ realm: mat.id, area: '', prestige: -cfg.DELUGE_PENALTY,
                     why: 'недостаточно городов в областях Потопа' });
@@ -19107,7 +19115,7 @@ function scorePowerStruggles(state) {
         for (const row of scored) {
             const mat = matOf(state, row.realm);
             if (!mat || (scRules.botNoPrestige && mat.bot)) continue;
-            mat.prestige = Math.max(0, (mat.prestige || 0) + row.prestige);
+            mat.prestige = (mat.prestige || 0) + row.prestige;
         }
         rows.push(...scored);
         cards.push({ id: card.id, title: card.title, areas, criteria: card.criteria || [],
