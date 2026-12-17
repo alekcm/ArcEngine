@@ -1507,14 +1507,16 @@ test('EVENT-05 / Egg Protection: one Drone per ROOM with Eggs, not per Egg-carry
     OPS['event.effect'](s, { id: 'eggProtection' });
     assert.equal(Object.values(s.intruders).filter(i => i.type === 'drone' && i.room === '006').length, 1);
 });
-test('EVENT-06 / event targeting: count Action cards, not Contamination, for the printed tie-break', async () => {
+test('EVENT-06 / event targeting: rule 8.5 counts every card in hand, Contamination included', async () => {
     const { moveIntrudersToClosest } = await import('../shared/engine/intruders.mjs');
     const s = fresh(), center = '011';
     const exits = s.ship.rooms[center].exits;
     s.players[0].room = exits[0].to; s.players[1].room = exits[1].to;
+    // p0: two Contamination cards (no Action cards). p1: one Action card.
     s.players[0].hand = ['contam#1', 'contam#2']; s.players[1].hand = ['scout.rest#0'];
     const it = intruder(s, 'adult', center); moveIntrudersToClosest(s);
-    assert.equal(it.room, s.players[0].room);
+    assert.equal(it.room, s.players[1].room,
+        'the Character with the fewest cards in hand is p1, not the Character without Action cards');
 });
 test('FEAT-03 / Conviction: apply a critical result to Queen, not silent removal from board', () => {
     const s = fresh(); const q = intruder(s, 'queen'), before = s.queenDeck.length;

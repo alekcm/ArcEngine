@@ -50,7 +50,18 @@ export function next(state, ...steps) { state.queue.unshift(...steps.filter(Bool
 /** Do these steps after everything already queued. */
 export function later(state, ...steps) { state.queue.push(...steps.filter(Boolean)); }
 
+/** The field a prompt lists its options in, per prompt kind. */
+const PROMPT_LIST = { choice: 'options', room: 'rooms', cards: 'cards', intruders: 'intruders' };
 export function ask(state, prompt, resume) {
+    // A prompt with nothing to pick from would freeze the table: the UI has no button to press and
+    // the game never continues. Any effect that finds no legal option must therefore end right here;
+    // the log keeps the evidence instead of a dead screen.
+    const key = PROMPT_LIST[prompt.kind];
+    if (key && Array.isArray(prompt[key]) && prompt[key].length === 0) {
+        log(state, 'Нет доступных вариантов: «' + (prompt.title || prompt.kind) + '» — эффект пропущен.', 'minor');
+        if (resume) next(state, resume);
+        return;
+    }
     state.promptSeq = (state.promptSeq || 0) + 1;
     state.prompt = Object.assign({ id: state.promptSeq }, prompt);
     state.resume = resume || null;
@@ -831,10 +842,24 @@ export function removeFire(state, roomId) {
     rs.fire = false; state.fireLeft++;
     log(state, 'Огонь потушен: ' + roomName(state, roomId) + '.', 'good');
 }
+/**
+ * Rule 19.3: «Do not place Room Malfunction markers in Rooms that cannot malfunction.»
+ * A marker only blocks the Room's Action, so the only Rooms that cannot malfunction are those
+ * whose sheet has no Room Action at all — in this tile set that is exactly the Contaminated Room
+ * («Нет действия. Пассивно: …»). The Nest does have a Room Action (take or destroy an Egg from the
+ * Laboratory board), so a Malfunction there is legal and does block it.
+ */
+export function roomCanMalfunction(state, roomId) {
+    // An unexplored Room still has its physical tile face down; the marker is placed on the Room,
+    // so the hidden tile decides whether a Malfunction is legal there.
+    const t = secretTile(state, roomId);
+    const tile = t && ROOM_TILES[t];
+    if (!tile || !tile.action) return false;
+    return !/^Нет действия/.test(tile.action);
+}
 export function placeMalfunction(state, roomId, why) {
     const rs = room(state, roomId);
-    const t = tileOf(state, roomId);
-    if (t === 'nest' || t === 'contaminated') return;
+    if (!roomCanMalfunction(state, roomId)) return;
     if (rs.malfunction) return;
     if (state.malfLeft <= 0) { destroyShip(state, 'девятая поломка — системы корабля отказали'); return; }
     rs.malfunction = true; state.malfLeft--;

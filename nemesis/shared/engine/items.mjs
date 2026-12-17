@@ -194,6 +194,7 @@ OPS['item.use'] = (state, step) => {
                 return;
             }
             const rooms = [p.room, ...state.ship.rooms[p.room].exits.map(e => e.to)].filter(r => intrudersIn(state, r).length || room(state, r).objects.some(o => o.type === 'egg') || (tileOf(state, r) === 'nest' && state.nestEggs > 0));
+            if (!rooms.length) { log(state, 'Граната: поблизости нет цели.', 'minor'); next(state, back); return; }
             consume();
             ask(state, { kind: 'room', player: p.id, title: 'Граната: куда бросить?', rooms }, { op: 'item.grenade', player: p.id, then: back });
             return;
@@ -215,9 +216,13 @@ OPS['item.use'] = (state, step) => {
                 log(state, '«' + def.name + '»: нужно быть в комнате эвакуационной секции.', 'minor');
                 next(state, back); return;
             }
-            consume();
             const sec = tileOf(state, p.room) === 'evacA' ? 'A' : 'B';
             const pods = state.pods.filter(x => x.section === sec && !x.launched && !x.removed);
+            if (!pods.length) {
+                log(state, '«' + def.name + '»: в этой секции не осталось капсул.', 'minor');
+                next(state, back); return;
+            }
+            consume();
             choose('Ключ эвакуации: какую капсулу переключить?', pods.map(x => ({ id: String(x.num), label: 'Капсула №' + x.num + ' — ' + (x.locked ? 'заблокирована' : 'открыта') })), 'item.hatch');
             return;
         }

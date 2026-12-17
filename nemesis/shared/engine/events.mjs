@@ -4,7 +4,7 @@
 import { OPS, ask, askAck, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, tileOf, secretTile, placeFire, placeMalfunction,
     placeNoise, corridorsOf, spawnIntruder, removeIntruder, turnOrder, drawCards, drawLimit, gainContamination, inCombat,
     findRoomsByTile, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, discardCard, fx, cardDef, payCost, payableCards, infectLarva, killPlayer,
-    roll, noiseDieFor, fmtRoll, canDestroyDoor, recordTurretEntry, orderIndex } from './core.mjs';
+    roll, noiseDieFor, fmtRoll, canDestroyDoor, recordTurretEntry, orderIndex, roomCanMalfunction } from './core.mjs';
 import { shuffle, randInt } from '../rng.mjs';
 import { EVENT_CARDS, INTRUDER_NAMES, ITEMS } from '../data/cards.mjs';
 import { ORIGINAL_EVENT_BY_ID } from '../data/original-cards.mjs';
@@ -237,10 +237,10 @@ OPS['event.effect'] = (state, step) => {
                 break;
             }
             case 'malfunction': {
-                // The printed card selects the lowest-numbered Room; it does not require the room
-                // to have been explored. Skip only rooms where a Malfunction cannot be placed.
-                const r = allRooms.find(id => !room(state, id).malfunction
-                    && !['nest', 'contaminated'].includes(secretTile(state, id)));
+                // Printed: «Поместите маркер Неисправности в Комнату под наименьшим номером.»
+                // The card does not require the Room to be explored, and 19.3 only forbids markers
+                // in Rooms that cannot malfunction, so that is the single filter here.
+                const r = allRooms.find(id => !room(state, id).malfunction && roomCanMalfunction(state, id));
                 if (r) placeMalfunction(state, r, 'событие');
                 break;
             }
@@ -409,7 +409,7 @@ OPS['event.effect'] = (state, step) => {
         case 'lurking':
             for (const it of Object.values(state.intruders)) if (!playersInRoom(state, it.room).length) { log(state, INTRUDER_NAMES[it.type] + ' прячется (в мешок).', 'event'); removeIntruder(state, it.uid, false); state.bag.push(it.type); }
             break;
-        case 'malfunction': { const r = allRooms.find(r => !room(state, r).malfunction && tileOf(state, r) !== 'nest' && tileOf(state, r) !== 'contaminated'); if (r) placeMalfunction(state, r, 'событие'); break; }
+        case 'malfunction': { const r = allRooms.find(r => !room(state, r).malfunction && roomCanMalfunction(state, r)); if (r) placeMalfunction(state, r, 'событие'); break; }
         case 'onTheHunt': break;
         case 'protectAndServe': {
             const q = Object.values(state.intruders).find(i => i.type === 'queen');

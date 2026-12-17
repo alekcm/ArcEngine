@@ -133,10 +133,11 @@ export function moveOneToward(state, it, targets) {
     for (const p of targets) {
         const d = dist[p.room];
         if (d === undefined) continue;
-        // Printed tie-break: lowest number of ACTION cards in hand, then turn order.
-        // Contamination is a card in hand, but it is not an Action card.
-        const act = q => q.hand.filter(c => !String(c).startsWith('contam#')).length;
-        if (!best || d < best.d || (d === best.d && (act(p) < act(best.p) || (act(p) === act(best.p) && orderIndex(state, p) < orderIndex(state, best.p))))) best = { p, d };
+        // Rule 8.5: «If multiple Characters are equally close, choose the one with the fewest cards
+        // in hand»; ties go to the earlier Character in turn order. Contamination is a card in hand
+        // (rule: it «counts as a card in hand»), so the count is the whole hand.
+        if (!best || d < best.d || (d === best.d && (p.hand.length < best.p.hand.length
+            || (p.hand.length === best.p.hand.length && orderIndex(state, p) < orderIndex(state, best.p))))) best = { p, d };
     }
     if (!best || best.d === 0) return;
     const fromTarget = distances(state.ship, best.p.room);
@@ -185,8 +186,7 @@ export function hyperAttackStep(state, it) {
     if (!aggressive || !state.intruders[it.uid] || it.type === 'larva') return null;
     const targets = playersInRoom(state, it.room);
     if (!targets.length) return null;
-    targets.sort((a, b) => a.hand.filter(c => !String(c).startsWith('contam#')).length -
-        b.hand.filter(c => !String(c).startsWith('contam#')).length || orderIndex(state, a) - orderIndex(state, b));
+    targets.sort((a, b) => a.hand.length - b.hand.length || orderIndex(state, a) - orderIndex(state, b));
     log(state, '🧬 Гиперагрессия: ' + INTRUDER_NAMES[it.type] + ' немедленно атакует в ' + roomName(state, it.room) + '!', 'combat');
     return { op: 'attack', intruder: it.uid, player: targets[0].id, context: 'hyper' };
 }
