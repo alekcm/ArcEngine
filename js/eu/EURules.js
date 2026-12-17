@@ -2263,15 +2263,22 @@ function romaSlotEnabled(state) {
 }
 
 /** A Rebel-controlled Province is not controlled by its lawful owner. */
-function romaControllingPR(state) {
+function romaPlayerController(state) {
     if (!romaSlotEnabled(state)) return null;
     const row = EUSiege.province(state, 'Roma');
     if (!row) return null;
     if (Object.values(state.mats || {}).some(m => m && ((m.rebels || []).some(r => (r.name || r) === 'Roma')
         || (m.rebelTowns || []).some(r => (r.name || r) === 'Roma')))) return null;
     const id = row.occupiedBy?.realm || EUSiege.lawfulRealm(state, row);
-    const mat = matOf(state, id);
+    return matOf(state, id) ? id : null;
+}
+function romaControllingPR(state) {
+    const id = romaPlayerController(state), mat = matOf(state, id);
     return mat && EURulesData.CURIA.CATHOLIC.includes(String(mat.religion || '').toLowerCase()) ? id : null;
+}
+function romaAlliance(state, id) {
+    const mat = matOf(state, id), papal = matOf(state, 'papal-states');
+    return !!mat && ((mat.alliances || []).includes('papal-states') || (papal?.alliances || []).includes(id));
 }
 
 /** §19.1: a change of control immediately displaces the Roma Cardinal and
@@ -2282,7 +2289,7 @@ function synchronizeRomaCardinal(state, previous) {
     // Most commands cannot affect Roma. Avoid rebuilding the full Province census
     // twice for every click; compare the ownership/occupation and religion inputs.
     const fingerprint = s => JSON.stringify({ scenario: s.opts?.scenario, phase: s.phase,
-        mats: Object.values(s.mats || {}).filter(Boolean).map(m => ({ id: m.id, religion: m.religion,
+        mats: Object.values(s.mats || {}).filter(Boolean).map(m => ({ id: m.id, religion: m.religion, alliances: m.alliances,
             towns: (m.towns || []).filter(t => t.name === 'Roma'),
             vassals: (m.vassals || []).filter(t => t.name === 'Roma'),
             occupied: (m.occupied || []).filter(t => t.name === 'Roma'),
@@ -2295,7 +2302,10 @@ function synchronizeRomaCardinal(state, previous) {
     if (owner && (owner !== old || curia.roma !== owner)) {
         curia.roma = owner;
         curia.track = curia.track.map(id => id === owner ? null : id);
-    } else if (!owner && old && curia.roma === old) curia.roma = null;
+    } else if (!owner && (romaPlayerController(state) || old && curia.roma === old)) curia.roma = null;
+    // Losing the Alliance also loses entitlement, unless the holder controls Roma.
+    if (!owner && curia.roma && previous && romaAlliance(previous, curia.roma)
+        && !romaAlliance(state, curia.roma)) curia.roma = null;
     syncCardinalCounts(state);
 }
 

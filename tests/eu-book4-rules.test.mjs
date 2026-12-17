@@ -901,3 +901,24 @@ test('Religious Migrations does not infer a Non-Protestant faith from an unknown
     P.R.setFaith(P.s, 'PRUSSIA', 'catholic');
     assert.ok(P.get('religiousMigrationAreas')(P.s).includes('PRUSSIA'));
 });
+
+test('Roma slot is lost when its holder loses the Papal Alliance', () => {
+    const P = contentTable(['france'], 'S2-01'), f = P.s.mats[0];
+    f.towns = [{ name: 'Paris', area: 'SEINE', size: 'large' }]; f.vassals = [];
+    f.religion = 'catholic'; f.alliances = ['papal-states'];
+    P.s.curia = { track: [], roma: 'france' };
+    const before = P.State.clone(P.s); f.alliances = [];
+    P.get('synchronizeRomaCardinal')(P.s, before);
+    assert.equal(P.s.curia.roma, null);
+});
+
+test('a non-Catholic PR controlling Roma displaces a Cardinal based on an Alliance', () => {
+    const P = contentTable(['france', 'austria'], 'S2-01'), [f, a] = [P.s.mats[0], P.s.mats[1]];
+    f.towns = []; f.vassals = []; f.religion = 'catholic'; f.alliances = ['papal-states'];
+    a.towns = []; a.vassals = []; a.religion = 'protestant';
+    P.s.curia = { track: [], roma: 'france' };
+    const before = P.State.clone(P.s);
+    f.towns = [{ name: 'Roma', area: 'CENTRAL ITALY', size: 'large', occupiedBy: { seat: 1, realm: 'austria' } }];
+    P.get('synchronizeRomaCardinal')(P.s, before);
+    assert.equal(P.s.curia.roma, null);
+});
