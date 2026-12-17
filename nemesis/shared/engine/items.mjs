@@ -279,8 +279,12 @@ OPS['item.use'] = (state, step) => {
         }
         case 'extinguisher': {
             consume();
+            // Printed: "Discard a Fire. OR Repel 1 Intruder from the Room." — the Fire token has no
+            // Room restriction, the Repel is limited to the user's Room.
             const opts = [];
-            if (room(state, p.room).fire) opts.push({ id: 'fire', label: 'Потушить огонь' });
+            if (room(state, p.room).fire) opts.push({ id: 'fire', label: 'Потушить огонь в комнате' });
+            for (const [id, rs] of Object.entries(state.roomState)) if (rs.fire && id !== p.room)
+                opts.push({ id: 'fire:' + id, label: 'Потушить огонь: ' + roomName(state, id) });
             for (const i of intrudersIn(state, p.room)) opts.push({ id: 'i:' + i.uid, label: 'Отогнать: ' + intruderLabel(state, i) });
             if (!opts.length) { next(state, back); return; }
             choose('Огнетушитель', opts, 'item.extinguisher');
@@ -662,7 +666,10 @@ OPS['item.engineKey'] = (state, step) => {
 };
 OPS['item.extinguisher'] = (state, step) => {
     const p = player(state, step.player);
-    if (step.answer === 'fire') removeFire(state, p.room); else { const it = state.intruders[step.answer.slice(2)]; if (it) { repelIntruder(state, it); phosphateWound(state, it); } }
+    const ans = String(step.answer || '');
+    if (ans === 'fire') removeFire(state, p.room);
+    else if (ans.startsWith('fire:')) { const id = ans.slice(5); if (state.roomState[id]?.fire) removeFire(state, id); else log(state, 'В этой комнате нет пожара.', 'minor'); }
+    else { const it = state.intruders[ans.slice(2)]; if (it) { repelIntruder(state, it); phosphateWound(state, it); } }
     next(state, step.then);
 };
 OPS['item.glowstick'] = (state, step) => {

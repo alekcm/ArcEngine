@@ -305,7 +305,7 @@ export function itemRequirement(state, p, it) {
         }
         case 'secControl': return Object.keys(state.ship.rooms).some(r => intrudersIn(state, r).length && tileOf(state, r) && ROOM_TILES[tileOf(state, r)].items.includes('red')) ? '' : 'Нет комнаты с военным снаряжением и чужими';
         case 'reagent': return '';
-        case 'extinguisher': return rs.fire || intrudersIn(state, p.room).length ? '' : 'В комнате нет пожара или чужого';
+        case 'extinguisher': return Object.values(state.roomState).some(r => r.fire) || intrudersIn(state, p.room).length ? '' : 'Нет пожара и нет чужого в комнате';
         case 'taser': {
             const targets = taserTargets(state, p);
             // Using the item costs one card (two with a Hand wound); a lone user
