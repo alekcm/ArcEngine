@@ -1015,3 +1015,21 @@ test('coalition reprints keep their own printed secondary effects', () => {
     assert.ok(effects('461B').includes('pirates'));
     assert.equal(effects('461B').includes('attrition'), false);
 });
+
+test('14A-4 adjacency condition excludes Vassals and permits the marriage alternative', () => {
+    const P = contentTable(['france', 'hungary'], 'S4-01');
+    const geo = P.get('EUGeography'), france = P.s.mats[0], hungary = P.s.mats[1];
+    const token = name => { const p = geo.province(name, P.s); assert.ok(p); return { name: p.name, area: p.area, size: p.size }; };
+    P.s.contentEvent = { actor: 0, id: '14A-4', memory: { root: {} } };
+    france.towns = [token('Paris')]; france.vassals = [token('Szabolcs')]; france.colonies = []; france.marriages = [];
+    hungary.towns = [token('Pest')]; hungary.vassals = []; hungary.colonies = [];
+    const task = { who: 'france', scope: 'root' }, condition = { any: [{ near: 'hungary' }, { married: 'hungary' }] };
+    const eligible = () => P.get('scriptCondition')(P.s, task, condition);
+    assert.equal(eligible(), false, 'a Vassal does not provide Realm adjacency');
+    france.towns = [token('Szabolcs')]; france.vassals = [];
+    assert.equal(eligible(), true, 'Provinces in the same Area are adjacent');
+    france.towns[0].occupiedBy = { realm: 'hungary', seat: 1 };
+    assert.equal(eligible(), false, 'an occupied Town is not owned');
+    france.towns = [token('Paris')]; france.marriages = [{ realm: 'hungary' }];
+    assert.equal(eligible(), true, 'marriage is an independent alternative');
+});

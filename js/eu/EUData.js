@@ -62616,11 +62616,22 @@ const EU_DATA = {
                     "id": "A",
                     "steps": [
                       {
+                        "op": "select",
+                        "key": "hungarianArea",
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "hungary"
+                        },
+                        "count": 1
+                      },
+                      {
                         "op": "influence",
                         "amount": 2,
                         "selector": {
                           "kind": "areas",
-                          "owner": "hungary"
+                          "names": [
+                            "$hungarianArea"
+                          ]
                         }
                       },
                       {

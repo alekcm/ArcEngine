@@ -276,7 +276,7 @@ const growthA = [cost({ ducats: 3 }), develop(towns({ small: true, capital: true
 const growthB = [cost({ mil: 2 }), unrest(1), research('Serfdom')];
 card('11A-4', branch(growthA, [...growthB, who('opponents', may(cost({ adm: 2 }), branch(growthA, growthB)))]));
 card('14A-4', branch(
-    [influence(2, realmAreas('hungary')), marriage('hungary'), alliance('hungary')],
+    [pick('hungarianArea', realmAreas('hungary')), influence(2, areas('$hungarianArea')), marriage('hungary'), alliance('hungary')],
     [act('war', { target: 'hungary' }), who('all', when({ any: [{ near: 'hungary' }, { married: 'hungary' }] }, claim(realmAreas('hungary')))), succession('hungary'), gain({ mil: 1 })]
 ));
 card('31A-3', op('patriotismDnpr'));

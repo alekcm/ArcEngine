@@ -15370,6 +15370,19 @@ function scriptCondition(state, task, c) {
     if (c.faith && !scriptFaithMatches(missionRealmFaith(state, task.who), c.faith)) return false;
     if (c.notRealm && task.who === scriptRealm(state, c.notRealm, task)) return false;
     if (c.npr && !EUNpr.isNpr(state, scriptRealm(state, c.npr, task))) return false;
+    if (c.near) {
+        const target = scriptRealm(state, c.near, task);
+        if (!target || target === task.who) return false;
+        // A Realm's own Provinces, not its Vassals, provide adjacency (§2).
+        const owned = id => EUSiege.provinces(state).filter(p =>
+            (p.owner === id || p.owner === 'npr' && p.npr === id)
+            && p.kind !== 'vassal' && !p.occupiedBy && !struggleRebelProvince(state, p));
+        const left = owned(task.who), right = owned(target);
+        const ports = EUGeography.snapshot(state).ports || {};
+        const sharesSea = (a, b) => (ports[a.name]?.seas || []).some(z => (ports[b.name]?.seas || []).includes(z));
+        if (!left.some(a => right.some(b => a.area === b.area
+            || (state.adjacency?.[a.area] || []).includes(b.area) || sharesSea(a, b)))) return false;
+    }
     if (c.idea && !hasContentIdea(mat || {}, c.idea)) return false;
     if (c.withoutIdea && hasContentIdea(mat || {}, c.withoutIdea)) return false;
     if (c.provinceFaithNot) {
