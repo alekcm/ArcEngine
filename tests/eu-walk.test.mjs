@@ -1005,6 +1005,14 @@ test('обход: четыре раунда всеми командами, ка�
     const botPartner = ['scotland', 'portugal', 'navarra'].find(id => Npr.isNpr(state, id) && !(state.mats[2].alliances || []).includes(id));
     readyTurn(2); act(2, { t: 'botAlliance', realm: botPartner });
     readyTurn(2); act(2, { t: 'botMarriage', realm: botPartner });
+    // The Shia-only income ability needs a Book IV table and an owned small
+    // Town in India & Arabia; the ordinary four-Round walk has neither.
+    restore(state, contentTable(['persia', 'france', 'england'], 'S4-03').s);
+    const basra = P.env.get('EUGeography').province('Basra', state);
+    state.mats[0].towns = [{ name: basra.name, area: basra.area, size: 'small' }];
+    state.mats[0].religion = 'shia'; state.mats[0].ducats = 2;
+    state.turn.phase = 'income'; state.turn.seat = 0;
+    act(0, { t: 'shiaDevelop', province: 'Basra' });
     restore(state, walked);
 
     // --- what the walk was for: every command was really reached -------------

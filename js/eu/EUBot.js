@@ -451,7 +451,15 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
     const target = EUBot.warTarget(state, mat, wars);
 
     if (!target) {
-        const claims = (mat.claims || []).map(a => String(a).toUpperCase());
+        // Continue node 3 after its Claim command, without rolling node 2 again.
+        const pending = mat.botRoll;
+        if (pending?.chart === 'battleground') {
+            const war = EUBot.marchToWar(state, mat, pending.realm, { area: pending.area,
+                why: 'щит в области борьбы за власть: ' + pending.area });
+            if (war.step === 'declareWar') return war;
+            mat.botRoll = { chart: 'battleground-skip' };
+        }
+        const claims = mat.botRoll?.chart === 'battleground-skip' ? [] : (mat.claims || []).map(a => String(a).toUpperCase());
         // 2. "Has [Claim]? Yes -> roll a die -> Does roll match # on a non-Colonial
         //    [Claim]? Yes -> Select Realm for which this [Claim] is valid ... -> 7.
         //    No -> 3."
@@ -473,10 +481,18 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
                 // Node 7 or 8 said No, and their arrow is "No → узел 5".
             }
         }
-        // 3. "Any Area with [Battleground] token adjacent to Bot? Yes -> Place a
-        //    [Claim] here ... -> 7." The token belongs to the Power Struggle
-        //    expansion, which this build does not carry: the node is answered No
-        //    by that reason, never silently (EURules.NOT_PRINTED says the same).
+        // 3. A Battleground next to the Bot supplies a Claim before the war gates.
+        if (mat.botRoll?.chart !== 'battleground-skip') {
+            const near = new Set(myAreas.flatMap(a => (state.adjacency || {})[a] || []).map(a => String(a).toUpperCase()));
+            const existing = new Set(EURules.effectiveClaims(mat).map(a => String(a).toUpperCase()));
+            const choices = (state.battleground || []).map(a => String(a).toUpperCase())
+                .filter(a => near.has(a) && !existing.has(a) && !EURules.isOffLimits(state, a))
+                .flatMap(area => realmsOfArea(state, area).filter(id => id !== mat.id).map(realm => ({ area, realm })));
+            const chosenRealm = preferOpponent(state, choices.map(c => c.realm));
+            const chosen = choices.filter(c => c.realm === chosenRealm).sort((a, b) => a.area.localeCompare(b.area))[0];
+            if (chosen) return { step: 'claim', page: PAGE.MILITARY, target: chosen.area, realm: chosen.realm,
+                battleground: true, why: 'соседняя область борьбы за власть: ' + chosen.area };
+        }
         // 4. "Bot has [Royal Marriage] with [Disputed Succession] side up, in Area
         //    adjacent to Bot? Yes -> Select Realm for which this [Claim]/
         //    [Disputed Succession] is valid (Prefer Opponent) -> 7." A Disputed
@@ -1037,7 +1053,7 @@ EUBot.militaryMove = function militaryMove(state, seat, plan) {
                 action: 'Military', why: step.why };
         case 'claim':
             // "Place a [Claim] in the Area" — a token step of the table's own.
-            return { cmd: { t: 'botClaim', area: step.target, realm: step.realm },
+            return { cmd: { t: 'botClaim', area: step.target, realm: step.realm, ...(step.battleground ? { battleground: true } : {}) },
                 action: 'Military', why: step.why };
         case 'crusade':
             // Node 22's Yes answer: the same §19.3 Call Crusade the Papal Curia

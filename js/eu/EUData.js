@@ -115490,7 +115490,10 @@ const EU_DATA = {
                 "458B": "405-2"
               }
             },
-            "expandDnprAtStart": 2,
+            "dnprExpansionCount": 2,
+            "dnprColourCapacity": {
+              "orange": 2
+            },
             "shufflePowerStruggles": true,
             "powerStruggleAges": [
               2,
@@ -115515,7 +115518,8 @@ const EU_DATA = {
           "dynamicNprs": [
             {
               "realm": "france",
-              "colour": "blue"
+              "colour": "blue",
+              "includeVassals": true
             },
             {
               "realm": "denmark",
@@ -115524,15 +115528,18 @@ const EU_DATA = {
             },
             {
               "realm": "castile",
-              "colour": "yellow"
+              "colour": "orange",
+              "includeVassals": true
             },
             {
               "realm": "austria",
-              "colour": "white"
+              "colour": "orange",
+              "includeVassals": true
             },
             {
               "realm": "ottomans",
-              "colour": "green"
+              "colour": "green",
+              "includeVassals": true
             }
           ],
           "powerStruggles": [
@@ -117421,6 +117428,15 @@ const EU_DATA = {
               }
             },
             "shiaInPlay": true,
+            "powerStrugglesByAge": {
+              "2": [
+                "Lord of the Pontic Steppes",
+                "Silk Route Rivalry"
+              ],
+              "3": [
+                "The Holy League"
+              ]
+            },
             "startingGovernmentForms": {
               "great-horde": "Steppe Horde"
             },

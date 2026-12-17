@@ -1050,11 +1050,11 @@ const SCENARIO_OVERRIDES = {
     'S4-01': {
         rulerEvents: { lithuania: '107-1' },
         dynamicNprs: [
-            { realm: 'france', colour: 'blue' },
+            { realm: 'france', colour: 'blue', includeVassals: true },
             { realm: 'denmark', colour: 'pink', includeVassals: true },
-            { realm: 'castile', colour: 'yellow' },
-            { realm: 'austria', colour: 'white' },
-            { realm: 'ottomans', colour: 'green' },
+            { realm: 'castile', colour: 'orange', includeVassals: true },
+            { realm: 'austria', colour: 'orange', includeVassals: true },
+            { realm: 'ottomans', colour: 'green', includeVassals: true },
         ],
         powerStruggles: ['Defying Destiny', 'Lord of the Pontic Steppes'],
         // Default Age III/IV pick the non-Russia DD cards (359B/374B/453B/458B);

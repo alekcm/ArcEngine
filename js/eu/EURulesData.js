@@ -1223,6 +1223,7 @@ const EURulesData = {
         S4_06_PORT_PRESTIGE: 1,
         S4_06_SLOT_PRESTIGE: 1,
         S4_08_CAPITALS_FOR_WIN: 2,
+        S4_08_SIEGE_ASSAULT_COST: 1,
         SHIA_DEVELOP_COST: 1,
         SHIA_DEVELOP_REGION: 'Индия и Аравия',
         STEPPE_HORDE_CAV_RATIO: 0.5,

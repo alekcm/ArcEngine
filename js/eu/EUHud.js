@@ -1111,7 +1111,7 @@ const EUHud = {
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
         const key = JSON.stringify([view.missions, view.eventResolution, view.displayActions, view.trade, view.peace, view.diplo,
             view.battles, view.ideas, view.economy, view.army?.reserve, view.characters, view.religion?.religion, view.religion?.areas, view.empire?.emperor,
-            view.empire?.mine, view.curia?.controller, view.npr?.enemies, view.turn?.phase, view.turn?.seat,
+            view.empire?.mine, view.curia?.controller, view.npr?.enemies, view.powerStruggles, view.battleground, view.battlegroundProvinces, view.turn?.phase, view.turn?.seat,
             mat?.ducats, mat?.stability, mat?.monarch, mat?.ruler, mat?.interest?.length, mat?.hasPassed, view.action?.events, lang]);
         if (key === this._contentKey) return;
         this._contentKey = key;
@@ -1170,6 +1170,22 @@ const EUHud = {
             ${otherNprs.length ? `<details class="compact-details"><summary>${P.esc(L('realm.warNpr'))}</summary><div class="war-picker-row"><select data-war-npr-select aria-label="${P.esc(L('realm.warNpr'))}">${otherNprs.map(r => `<option value="${P.esc(r.id)}">${P.esc(P.realm(r.id) || r.name)}</option>`).join('')}</select><button type="button" class="danger-btn" ${active ? '' : 'disabled'} data-war-npr-go>${P.esc(L('info.declareWar'))}</button></div></details>` : ''}
         </section>`;
     },
+    /** Face-up cards and markers only; the hidden draw order never reaches the HUD. */
+    _powerStrugglesHtml(view) {
+        const P = EUPresentation, deck = view.powerStruggles || {}, active = deck.active || [];
+        const areas = view.battleground || [], provinces = view.battlegroundProvinces || [];
+        if (!active.length && !deck.upcoming && !areas.length && !provinces.length) return '';
+        const book = EU_DATA.powerstruggles?.cards || [];
+        const title = id => P.powerStruggle(book.find(c => c.id === id) || { id }).title;
+        const ru = P._isRu(), label = (a, b) => ru ? a : b;
+        return `<section class="realm-card" data-term="battleground">
+            <div class="realm-card-head"><h4>${P.icon('swords')} ${P.esc(label('Борьба за власть', 'Power Struggles'))}</h4></div>
+            ${active.length ? `<div class="realm-kv"><span>${P.esc(label('Активные', 'Active'))}</span><b>${active.map(id => P.esc(title(id))).join(', ')}</b></div>` : ''}
+            ${deck.upcoming ? `<div class="realm-kv"><span>${P.esc(label('Следующая', 'Upcoming'))}</span><b>${P.esc(title(deck.upcoming))}</b></div>` : ''}
+            ${areas.length ? `<p class="muted small-note">${P.esc(label('Области борьбы', 'Battleground Areas'))}: ${areas.map(a => P.esc(P.entity(a))).join(', ')}</p>` : ''}
+            ${provinces.length ? `<p class="muted small-note">${P.esc(label('Провинции с маркерами', 'Marked Provinces'))}: ${provinces.map(a => P.esc(P.entity(a))).join(', ')}</p>` : ''}
+        </section>`;
+    },
     _renderRealmPanel(view) {
         const el = this._els.realmPanel;
         if (!el) return;
@@ -1203,6 +1219,7 @@ const EUHud = {
             return hit ? hit.id : '';
         };
         const html = `
+            ${this._powerStrugglesHtml(view)}
             <section class="realm-card">
                 <div class="realm-card-head"><h4>${P.icon('coin')} ${P.esc(L('realm.treasury'))} ${P.helpBtn ? P.helpBtn('act.loans', 'eu-help-inline') : ''}</h4><span class="cost-chip minor">${P.esc(L('realm.tagMinor'))}</span></div>
                 <div class="realm-kv"><span>${P.esc(L('stat.ducats'))}</span><b>${ducats}</b></div>

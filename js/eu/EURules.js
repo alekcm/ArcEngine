@@ -381,7 +381,7 @@ const EURules = {
                 result = { ...outcome, ...runQueuedImperialElections(state) };
             }
             if (result?.ok !== false) {
-                scriptReads.delete(state); scenarioAfterCommand(state, name); scenarioInstantVictory(state);
+                scriptReads.delete(state); scenarioAfterCommand(state, name); awardOttomanTotalVictories(state); scenarioInstantVictory(state);
                 if (state.turn.phase === 'peace' && peaceResolutionSaved(state)) {
                     syncPeaceResolution(state);
                     const resolution = peaceResolutionInfo(state);
@@ -587,7 +587,8 @@ EURules.add('setDnprs', {
             const colour = String(colours[id] || (known && known.colour) || '').toLowerCase() || null;
             if (!colour) return { ok: false, reason: `укажите цвет DNPR для ${realmTitle(id)}` };
             // One colour, one DNPR: an Event symbol "picks a DNPR of that colour".
-            if (resolved.some(r => r.colour === colour)) {
+            const limit = sc.rules?.dnprColourCapacity?.[colour] || 1;
+            if (resolved.filter(r => r.colour === colour).length >= limit) {
                 return { ok: false, reason: `цвет ${colour} уже занят` };
             }
             resolved.push({ realm: id, colour });
@@ -1517,14 +1518,14 @@ EURules.actionInfo = function actionInfo(state) {
         order: order.slice(),
         passed: seated.filter(s => state.mats[s] && state.mats[s].hasPassed),
         events: Object.fromEntries(seated.map(s => [s, state.mats[s] ? state.mats[s].eventsTaken : 0])),
-        nextReward: EUBudget.passDucats(seated.length, order.length),
+        nextReward: passReward(state, order.length),
         nextFirst: nextFirstPlayer(state),
         // The last wave of Turns: the ladder is spent, so a Turn is the last one.
         final: !!state.turn.final,
         paidPlaces: paidPlaces(state),
         // §20.2: the table that plays without bots says so here, with its own two
         // numbers — Events per Action Phase and the Ducats of the first Pass.
-        twoPlayers: twoPlayerVariant(state) ? {
+        twoPlayers: twoPlayerPassing(state) ? {
             events: eventsNeeded(state),
             firstPassDucats: EURulesData.TWO_PLAYERS.FIRST_PASS_DUCATS,
             extraTurns: Object.fromEntries(seated.map(s => [s, extraTurnsFor(state, s)])),
@@ -2133,11 +2134,11 @@ function tableScenario(state) {
     if (picked) {
         // A colour is the page's ("Denmark (pink)"); an entry without one keeps the
         // colour the Scenario printed for that Realm, when it printed one.
-        const printed = new Map(((base.dynamicNprs) || []).map(r => [r.realm, r.colour]));
+        const printed = new Map(((base.dynamicNprs) || []).map(r => [r.realm, r]));
         sc.dynamicNprs = picked
             .map(one => (typeof one === 'string' ? { realm: one } : one))
             .filter(one => one && one.realm)
-            .map(one => ({ realm: one.realm, colour: one.colour || printed.get(one.realm) || null }));
+            .map(one => ({ ...(printed.get(one.realm) || {}), ...one, colour: one.colour || printed.get(one.realm)?.colour || null }));
     }
     return sc;
 }
@@ -3955,11 +3956,17 @@ function twoPlayerVariant(state) {
     return named && state.seats.filter(s => s.realm).length === 2;
 }
 
+/** Speed two-player scenarios borrow only the passing rules of §20.2. */
+function twoPlayerPassing(state) {
+    return twoPlayerVariant(state) || !!scenarioOf(state)?.rules?.speedTwoPlayerPassing
+        && state.seats.filter(s => s.realm).length === 2;
+}
+
 /** Ducats a pass pays, by the printed table and the order of passing. */
 function passReward(state, orderIndex) {
     const players = state.seats.filter(s => s.realm).length;
     // §20.2 prints its own first place: three Ducats, not the ladder's five.
-    if (twoPlayerVariant(state) && orderIndex === 0) {
+    if (twoPlayerPassing(state) && orderIndex === 0) {
         return EURulesData.TWO_PLAYERS.FIRST_PASS_DUCATS;
     }
     return EUBudget.passDucats(players, orderIndex);
@@ -3981,7 +3988,7 @@ function eventsNeeded(state) {
  * due; the counter lives on the mat (`extraTurns`) so a save keeps it.
  */
 function extraTurnsFor(state, seat) {
-    if (!twoPlayerVariant(state)) return 0;
+    if (!twoPlayerPassing(state)) return 0;
     const order = state.turn.order || [];
     if (order.length !== 1 || order[0] === seat) return 0;
     const mat = state.mats[seat];
@@ -3997,7 +4004,7 @@ function paidPlaces(state) {
     const players = state.seats.filter(s => s.realm).length;
     // §20.2 replaces the ladder with its own rule: the first pass pays, the second
     // pays nothing, and the last Turns are closed by an Action, not by a price.
-    if (twoPlayerVariant(state)) return Number.MAX_SAFE_INTEGER;
+    if (twoPlayerPassing(state)) return Number.MAX_SAFE_INTEGER;
     const ladder = EURulesData.PASS[players];
     return ladder ? ladder.length : 0;
 }
@@ -4463,9 +4470,10 @@ function scenarioExtras(state, sc) {
         }
     }
     for (const entry of sc?.dynamicNprs || []) {
-        if (!entry.includeVassals || entry.realm !== 'denmark') continue;
+        if (!entry.includeVassals) continue;
         state.dnprLand ||= {};
-        for (const p of EUNpr.provinces(state, 'holstein')) state.dnprLand[p.name] = 'denmark';
+        const vassals = EUNpr.realms(state).filter(r => EUNpr.overlord(state, r.id) === entry.realm);
+        for (const vassal of vassals) for (const p of EUNpr.provinces(state, vassal.id)) state.dnprLand[p.name] = entry.realm;
     }
     if (rules.battlegroundAreas?.length) {
         state.battleground = rules.battlegroundAreas.slice();
@@ -4475,7 +4483,11 @@ function scenarioExtras(state, sc) {
 
 /** Sync scheduled Power Struggle cards (S3-02, S3-08) for the current played Round. */
 function syncPowerStruggleSchedule(state) {
-    const schedule = scenarioOf(state)?.rules?.powerStruggleSchedule;
+    const rules = scenarioOf(state)?.rules || {};
+    if (rules.powerStruggleAges?.includes(state.turn.age) || rules.powerStrugglesByAge?.[state.turn.age]) {
+        dealPowerStruggles(state);
+    }
+    const schedule = rules.powerStruggleSchedule;
     if (!schedule || !schedule.length) return;
     const played = (state.turn?.playedRounds || 0) + 1;
     const deck = state.powerStruggles ||= { draw: [], active: [], upcoming: null, discard: [], dealt: true };
@@ -4490,9 +4502,9 @@ function syncPowerStruggleSchedule(state) {
             if (!deck.discard.includes(card.id)) deck.discard.push(card.id);
         } else if (played > entry.upcomingRound || played === entry.scoreRound) {
             active.push(card.id);
-            const list = entry.areas && entry.areas.length ? entry.areas : (card.battleground || []);
+            const list = entry.areas && entry.areas.length ? entry.areas : powerStruggleAreas(state, card);
             for (const name of list) {
-                const key = EUGeography.areaName(name) || EUGeography.seaName(name);
+                const key = EUGeography.areaName(name, state) || EUGeography.seaName(name);
                 if (key && !areas.includes(key)) areas.push(key);
             }
         } else if (played === entry.upcomingRound && !upcoming) {
@@ -4871,6 +4883,11 @@ function tierMissionMet(state, mat, c) {
 }
 function scenarioInstantVictory(state) {
     const sc = scenarioOf(state); if (!sc || state.phase !== 'play' || state.contentEvent || battleAt(state)) return null;
+    if (ottomanInstantVictory(state)) {
+        finishGame(state, 'ottoman-instant-win');
+        state.final.scenario = sc.id;
+        return state.final;
+    }
     const candidates = Object.entries(state.mats).filter(([, m]) => !m.bot);
     for (const [seat, mat] of candidates) {
         let win = false;
@@ -6487,10 +6504,7 @@ EURules.add('fabricateClaims', {
         const bg = new Set((state.battleground || []).map(a => String(a).toUpperCase()));
         if (state.powerStruggles) {
             const up = powerStruggleById(state.powerStruggles.upcoming);
-            for (const name of (up && up.battleground) || []) {
-                const key = EUGeography.areaName(name) || EUGeography.seaName(name);
-                if (key) bg.add(String(key).toUpperCase());
-            }
+            for (const key of powerStruggleAreas(state, up)) bg.add(String(key).toUpperCase());
         }
         const cfg = EURulesData.POWER_STRUGGLE;
         const each = bg.has(area) ? cfg.CLAIM_DIP_COST : EURulesData.FABRICATE.DIP_PER_CLAIM;
@@ -8401,6 +8415,13 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
             || new Set(cmd.giveBack||[]).size !== (cmd.giveBack||[]).length) return { ok: false, reason: 'недопустимая возвращаемая провинция' };
         // Snapshot lawful land and Allied Strength BEFORE changing ownership.
         closeAlliedPeaceWars(state, groups);
+        const ottomanRules = scenarioOf(state)?.rules?.ottomanBotRules;
+        if (ottomanRules?.totalVictoryPrestige && other?.bot && other.id === 'ottomans'
+            && !mat.bot && !war.ottomanVictoryAwarded && victory.kind === 'total' && victory.winner === mat.id) {
+            mat.prestige = (mat.prestige || 0) + ottomanRules.totalVictoryPrestige;
+            war.ottomanVictoryAwarded = true;
+            detail.prestige += ottomanRules.totalVictoryPrestige;
+        }
         if (['annexation', 'vassalization'].includes(term)) {
             for (const id of targetIds) peaceRelations(state, id, null, detail, term === 'annexation');
         } else if (term === 'succession') peaceRelations(state, enemy, mat.id, detail);
@@ -8528,6 +8549,7 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
                 const survives = botPlan && term === 'annexation' && EUSiege.realmProvinces(state, id).length > 0;
                 const field = term === 'annexation' ? 'annexed' : 'vassalized';
                 if (!survives) mat[field] = [...new Set([...(mat[field] || []), id])];
+                if (!survives && term === 'annexation' && id === 'ottomans' && matOf(state, id)?.bot) dropDefeatedOttomanEvents(state);
                 // Dependencies are part of the loser for War/Peace (§13.2).
                 // Vassal tokens keep the underlying Realm for later Liberation.
                 if (term === 'vassalization') (state.nprOverlords ||= {})[id] = mat.id;
@@ -8851,6 +8873,18 @@ function finishBattle(state, battle, atk, def, opts = {}) {
             mat.tookWinPower = true;
         }
     }
+    // S4-08: after a land victory OttomanBot pays once to occupy every
+    // hostile NPR Province in the Area, irrespective of the ordinary siege cap.
+    const assault = [];
+    const victor = winner !== null && winner >= 0 ? state.mats[winner] : null;
+    const cost = EURulesData.SCENARIO.S4_08_SIEGE_ASSAULT_COST;
+    if (scenarioOf(state)?.rules?.ottomanBotRules?.siegeAssault && victor?.bot && victor.id === 'ottomans'
+        && !battle.sea && !EUGeography.sea(battle.where) && (victor.botPower || 0) - (victor.botSpent || 0) >= cost) {
+        const targets = EUSiege.provinces(state).filter(p => p.owner === 'npr' && p.npr && !p.occupiedBy
+            && String(p.area).toUpperCase() === String(battle.where).toUpperCase() && warBetween(state, victor.id, p.npr));
+        for (const row of targets) if (occupyProvince(state, victor, winner, row)) assault.push(row.name);
+        if (assault.length) victor.botSpent = (victor.botSpent || 0) + cost;
+    }
     // The Military card an NPR drew for a Leader is discarded with the Battle
     // (§13.4), so the next draw does not promise a Leader that already fought.
     if (battle.nprLeader && battle.nprLeader.id) {
@@ -8865,7 +8899,7 @@ function finishBattle(state, battle, atk, def, opts = {}) {
     }
     state.pending = next === null ? { kind: 'turn', seat: state.turn.seat } : { kind: 'turn', seat: next };
     return { ok: true, log: { kind: 'battleEnd', data: {
-        where: battle.where, winner, atkLeft, defLeft, power, next,
+        where: battle.where, winner, atkLeft, defLeft, power, next, assault,
         atk: atk ? atk.atkHits : null, def: def ? def.defHits : null } } };
 }
 
@@ -11356,6 +11390,10 @@ function finishGame(state, reason) {
     const winners = top ? rows.filter(r => r.prestige === top.prestige && r.monarch === top.monarch
         && r.ducats === top.ducats).map(r => r.seat) : [];
     state.final = { reason, rows, winners, age: state.turn.age, round: state.turn.round };
+    if (reason === 'ottoman-instant-win') {
+        const seat = seatOfRealm(state, 'ottomans');
+        state.final.winners = seat == null ? [] : [seat];
+    }
     state.phase = 'over';
     state.pending = { kind: 'over', seat: null };
     return state.final;
@@ -11377,6 +11415,40 @@ function townPiecesInPlay(state, mat) {
         vassals: (mat.vassals || []).length + Math.max(0, small - EURulesData.MAT.SMALL_TOWN_SUPPLY) };
 }
 
+/** S4-08 awards a PR as soon as it achieves Total Victory, once per War. */
+function awardOttomanTotalVictories(state) {
+    if (state.phase !== 'play' || state.contentEvent || battleAt(state)) return;
+    const points = scenarioOf(state)?.rules?.ottomanBotRules?.totalVictoryPrestige;
+    const ott = matOf(state, 'ottomans');
+    if (!points || !ott?.bot) return;
+    for (const war of state.wars || []) {
+        if (war.ottomanVictoryAwarded || ![war.attacker, war.defender].includes(ott.id)) continue;
+        const result = warVictory(state, war), winner = result.winner && matOf(state, result.winner);
+        if (result.kind !== 'total' || !winner || winner.bot || winner.id === ott.id) continue;
+        winner.prestige = (winner.prestige || 0) + points;
+        war.ottomanVictoryAwarded = true;
+    }
+}
+
+/** S4-08 has four immediate OttomanBot victory conditions. */
+function ottomanInstantVictory(state) {
+    if (!scenarioOf(state)?.rules?.ottomanBotRules?.instantWin) return false;
+    const ott = matOf(state, 'ottomans');
+    if (!ott?.bot || Object.values(state.mats || {}).some(m => m?.annexed?.includes('ottomans'))) return false;
+    const cfg = EURulesData.SCENARIO;
+    const ownsRoma = (ott.towns || []).some(t => t.name === cfg.S4_08_ROMA_PROVINCE);
+    const occCapitals = Object.values(state.mats || {})
+        .filter(m => m && !m.bot && (m.towns || []).some(t => t.capital && t.occupiedBy?.realm === 'ottomans')).length;
+    const pieces = townPiecesInPlay(state, ott), supply = EURulesData.MAT;
+    const allTowns = pieces.small >= supply.SMALL_TOWN_SUPPLY && pieces.large >= supply.LARGE_TOWNS;
+    const total = (state.wars || []).some(w => {
+        const enemy = w.attacker === ott.id ? w.defender : w.defender === ott.id ? w.attacker : null;
+        return enemy && matOf(state, enemy) && !matOf(state, enemy).bot
+            && warVictory(state, w).winner === ott.id && warVictory(state, w).kind === 'total';
+    });
+    return !!(ownsRoma || occCapitals >= cfg.S4_08_CAPITALS_FOR_WIN || allTowns || total);
+}
+
 /**
  * Does the game end after this Round? §4.7: the Event decks of the last Age are
  * spent; a Realm has 100+ Prestige and 20 more than any other; or a Realm has all
@@ -11388,18 +11460,7 @@ function finalReason(state) {
     // decks in halves (S2-01) still has the second half of the Age to deal while the
     // first half is empty, so only the last half counts as the end of the decks.
     const sc = scenarioOf(state);
-    if (sc && sc.rules && sc.rules.ottomanBotRules && sc.rules.ottomanBotRules.instantWin) {
-        const ott = matOf(state, 'ottomans');
-        if (ott && ott.bot) {
-            const cfg = EURulesData.SCENARIO;
-            const ownsRoma = (ott.towns || []).some(t => t.name === cfg.S4_08_ROMA_PROVINCE);
-            const occCapitals = Object.values(state.mats || {})
-                .filter(m => m && !m.bot && (m.towns || []).some(t => t.capital && t.occupiedBy?.realm === 'ottomans')).length;
-            const pieces = townPiecesInPlay(state, ott), supply = EURulesData.MAT;
-            const allTowns = pieces.small >= supply.SMALL_TOWN_SUPPLY && pieces.large >= supply.LARGE_TOWNS;
-            if (ownsRoma || occCapitals >= cfg.S4_08_CAPITALS_FOR_WIN || allTowns) return 'ottoman-instant-win';
-        }
-    }
+    if (ottomanInstantVictory(state)) return 'ottoman-instant-win';
     if (sc && sc.rounds && (state.turn.playedRounds || 0) + 1 >= sc.rounds) return 'scenario-rounds';
     const lastHalf = !(sc && sc.eventDecks) || (pile && pile.half === 2);
     if (state.turn.age >= EURulesData.ROUND.AGES && pile && !pile.draw.length && lastHalf) return 'events';
@@ -11640,7 +11701,7 @@ function nextFirstPlayer(state) {
     // §20.2: "The First Player is allowed to retain the First Player token by
     // Passing first" — in the two-player variant the token is never taken from
     // the seat that passed first, which the standard rule does give away.
-    if (twoPlayerVariant(state)) return order[0];
+    if (twoPlayerPassing(state)) return order[0];
     if (order[0] !== state.turn.first) return order[0];
     return order.length > 1 ? order[1] : order[0];
 }
@@ -12554,6 +12615,7 @@ EURules.add('botDeclareWar', {
         const left = (mat.botPower || 0) - (mat.botSpent || 0);
         if (cost > left) return { ok: false, reason: `нужно ${cost} силы, а свободно ${left}` };
         mat.botSpent = (mat.botSpent || 0) + cost;
+        if (mat.botRoll?.chart === 'battleground') mat.botRoll = null;
         state.wars = (state.wars || []).concat([{
             id: 'war-' + ((state.warSeq || 0) + 1),
             attacker: mat.id, defender: id,
@@ -12620,7 +12682,7 @@ EURules.add('botEndChart', {
  */
 EURules.add('botClaim', {
     hint: 'бот кладёт щит на соседнюю область (solo §p. 10, стр. 6)',
-    fields: { area: 'string', realm: 'string?' },
+    fields: { area: 'string', realm: 'string?', battleground: 'bool?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
         const gate = botMat(state, ctx);
@@ -12628,13 +12690,20 @@ EURules.add('botClaim', {
         const mat = gate.mat;
         const area = String(cmd.area || '').toUpperCase();
         if (!area) return { ok: false, reason: 'не указана область' };
-        mat.claims = mat.claims || [];
-        if (effectiveClaims(mat).includes(String(area).toUpperCase())) {
+        if (effectiveClaims(mat).includes(area)) {
             return { ok: false, reason: 'щит в этой области уже стоит (Core token тоже считается щитом)' };
         }
-        // The page counts the Bot's Claims ("Does roll match # on a non-Colonial
-        // [Claim]?"): the tokens are numbered 1-6 on their face, so a Claim placed
-        // here is the next free number, kept beside the Areas in `mat.claimNos`.
+        if (cmd.realm) {
+            const other = matOf(state, cmd.realm);
+            if (other && (mat.alliances || []).includes(cmd.realm)) return { ok: false, reason: 'на союзника щит не кладут' };
+        }
+        if (cmd.battleground) {
+            const near = (mat.towns || []).concat(mat.vassals || []).some(t => ((state.adjacency || {})[String(t.area || '').toUpperCase()] || []).includes(area));
+            if (!(state.battleground || []).includes(area) || !near || !cmd.realm || !EUBot.realmsOfArea(state, area).includes(cmd.realm) || cmd.realm === mat.id)
+                return { ok: false, reason: 'нужна соседняя область борьбы за власть с вражеской державой' };
+        }
+        // Numbered tokens belong to the same open chart as its Claim.
+        mat.claims ||= [];
         const nos = mat.claimNos = mat.claimNos || {};
         if (!nos[area]) {
             const used = Object.values(nos);
@@ -12642,12 +12711,7 @@ EURules.add('botClaim', {
                 if (!used.includes(n)) { nos[area] = n; break; }
             }
         }
-        if (cmd.realm) {
-            const other = matOf(state, cmd.realm);
-            if (other && (mat.alliances || []).includes(cmd.realm)) {
-                return { ok: false, reason: 'на союзника щит не кладут' };
-            }
-        }
+        if (cmd.battleground) mat.botRoll = { chart: 'battleground', area, realm: cmd.realm };
         mat.claims.push(area);
         // A Claim is not an Action of the Turn: the chart's node 3 places one, and
         // the Turn goes on to the War the claim justifies.
@@ -13531,7 +13595,7 @@ EURules.add('pass', {
         }
         // §20.2: the second player to Pass takes no Ducats, and in this variant it
         // may only Pass once its two Turns are spent.
-        if (twoPlayerVariant(state) && (state.turn.order || []).length === 1
+        if (twoPlayerPassing(state) && (state.turn.order || []).length === 1
             && extraTurnsFor(state, ctx.seat) > 0) {
             return { ok: false, reason: 'после первого паса у вас ещё ' + extraTurnsFor(state, ctx.seat)
                 + ' ход(а) до паса (§20.2)' };
@@ -13544,7 +13608,7 @@ EURules.add('pass', {
         state.turn.order = order.concat([ctx.seat]);
         // §20.2: "the remaining player may take 2 Turns before they must Pass" —
         // the credit is put on its mat here, where the first Pass happens.
-        if (twoPlayerVariant(state) && state.turn.order.length === 1) {
+        if (twoPlayerPassing(state) && state.turn.order.length === 1) {
             for (const other of state.seats.filter(x => x.realm).map(x => x.seat)) {
                 if (other === ctx.seat || !state.mats[other]) continue;
                 state.mats[other].extraTurns = EURulesData.TWO_PLAYERS.SECOND_TURNS;
@@ -13594,6 +13658,21 @@ function eventById(id) {
     return action ? { ...action, text: (action.text || []).join(' '), options: [] } : null;
 }
 
+/** Remove the defeated OttomanBot's unplayed cards, including face-down ones. */
+function defeatedOttomanEvent(state, id) {
+    const rules = scenarioOf(state)?.rules?.ottomanBotRules;
+    if (!rules?.defeatRemoveEvents || !Object.values(state.mats || {}).some(m => m?.annexed?.includes('ottomans'))) return false;
+    return rules.defeatRemoveEvents.includes(id) || eventById(id)?.realm === 'ottomans';
+}
+function dropDefeatedOttomanEvents(state) {
+    const pile = state.eventDeck;
+    if (pile?.draw) pile.draw = pile.draw.filter(id => !defeatedOttomanEvent(state, id));
+    const previous = state.eventDisplay || [];
+    const kept = previous.filter(slot => !defeatedOttomanEvent(state, slot.id));
+    while (kept.length < previous.length && pile?.draw?.length) kept.push({ id: pile.draw.shift(), faceUp: true, ducats: 0 });
+    state.eventDisplay = kept;
+}
+
 /**
  * The Event deck of one Age. §16.1: every A-Event of the Age is in it, B-Events
  * too, and the Realm-specific Events only of the Realms in play. The Age's own
@@ -13615,7 +13694,7 @@ EURules.eventDeck = function eventDeck(state, age, half) {
         return hit ? hit.id : id;
     };
     const perRound = sc?.roundEvents?.find(d => d.round === (state.turn.playedRounds || 0) + 1);
-    if (perRound) return EUState.shuffle(state, perRound.cards);
+    if (perRound) return EUState.shuffle(state, perRound.cards.filter(id => !defeatedOttomanEvent(state, id)));
     const printed = sc && sc.eventDecks ? sc.eventDecks.find(d => d.age === age) : null;
     if (printed) {
         // "Replace Events as follows" (S2-01's Muscovy variant): the printed pair
@@ -13628,6 +13707,7 @@ EURules.eventDeck = function eventDeck(state, age, half) {
             : ids.slice()).filter(id => {
             const card = eventById(id);
             if (!card) throw new Error(sc.id + ': не найдена карта ' + id);
+            if (defeatedOttomanEvent(state, id)) return false;
             if (String(card.source).includes('/dd-') && !sc.rules?.allowDdEvents) throw new Error(sc.id + ': карта дополнения вне базовой колоды');
             // A Realm-Event of a Realm not at this table is never dealt (§16.1).
             return true;
@@ -13638,7 +13718,7 @@ EURules.eventDeck = function eventDeck(state, age, half) {
     // and no Realm-Event of an absent Realm is ever dealt. The `seated` set above
     // is what does the last part, in both variants.
     return EUState.shuffle(state, eventCards()
-        .filter(c => c.age === age && !String(c.source).includes('/dd-'))
+        .filter(c => c.age === age && !String(c.source).includes('/dd-') && !defeatedOttomanEvent(state, c.id))
         .filter(c => {
             // §16.1: "an A in the ID indicates an A-Event" — the letter of the ID
             // is the fact, not the field the parser wrote next to it.
@@ -14995,7 +15075,7 @@ function scriptRealm(state, name, task) {
     if (name === 'actor') return state.mats[p.actor]?.id;
     if (name === 'realm') name = eventById(p.id)?.realm;
     if (name === 'self' || !name) return task.who;
-    if (name === 'emperor') return emperorMat(state)?.id;
+    if (name === 'emperor') return scenarioOf(state)?.rules?.nprEmperorName || emperorMat(state)?.id;
     if (name === 'pope') return EURules.curiaController(state).realm;
     if (Array.isArray(name)) name = name[0];
     if (String(name).startsWith('$')) { const value = scriptMemory(state, task)[name.slice(1)]; return Array.isArray(value) ? value[0] : value; }
@@ -16879,7 +16959,7 @@ function scriptSecondary(state, task) {
         p.secondaryCard = s.card || p.id;
         if (scenarioOf(state)?.rules?.features?.secondary === false) return true;
         const card = eventById(p.secondaryCard), effects = eventEffects(card);
-        q(...(effects.order || effects.keys.concat(effects.mortality ? ['mortality'] : [])).map(symbol => symbol === 'mortality' ? fx('secondaryMortality', { card: p.secondaryCard }) : fx('secondarySymbol', { symbol, colours: effects.colours })));
+        q(...(effects.order || effects.keys.concat(effects.mortality ? ['mortality'] : [])).map(symbol => symbol === 'mortality' ? fx('secondaryMortality', { card: p.secondaryCard }) : fx('secondarySymbol', { symbol, colours: effects.colours, powerStruggleColour: effects.powerStruggleColour })));
         return true;
     }
     if (s.op === 'secondaryMortality') {
@@ -16914,16 +16994,21 @@ function scriptSecondary(state, task) {
         } else if (s.symbol === 'dnpr') {
             for (const colour of s.colours || []) {
                 const ids = [...new Set([...(tableScenario(state)?.dynamicNprs || []).filter(r => r.colour === colour).map(r => r.realm), dnprByColour(state)[colour]].filter(Boolean))];
-                if (auto) for (const id of ids) { const one = dnprExpand(state, colour, id); if (one) p.secondary.done.push({ symbol: s.symbol, ...one }); }
-                else q(fx('secondaryDNPR', { symbol: s.symbol, colour, ids }));
+                const count = scenarioOf(state)?.rules?.dnprExpansionCount || 1;
+                for (const id of ids) for (let i = 0; i < count; i++) {
+                    if (auto) { const one = dnprExpand(state, colour, id); if (one) p.secondary.done.push({ symbol: s.symbol, ...one }); }
+                    else q(fx('secondaryDNPR', { symbol: s.symbol, colour, ids: [id] }));
+                }
             }
+            if (scenarioOf(state)?.rules?.ottomanBotRules?.expandOnAnyDnpr) q(fx('secondaryOttomanExpand', { symbol: s.symbol }));
         } else if (s.symbol === 'disloyal') {
             for (const { mat: m } of matsAtTable(state)) q(fx('each', { who: m.id, steps: [fx('secondaryDisloyal', { symbol: s.symbol })] }));
         } else if (s.symbol === 'religious' || s.symbol === 'revolution') q(fx('secondarySpread', { symbol: s.symbol, revolution: s.symbol === 'revolution' }));
-        else if (s.symbol === 'powerStruggle') return result(applyPowerStruggle(state));
+        else if (s.symbol === 'powerStruggle') return result(eventPowerStruggle(state, s.powerStruggleColour));
         else throw new Error('неизвестный вторичный символ: ' + s.symbol);
         return true;
     }
+    if (s.op === 'secondaryOttomanExpand') return result({ expansion: expandOttomanBot(state) });
     if (s.op === 'secondaryUnrest') {
         if (!s.active) return result({ realm: mat.id, rows: EURebels.unrestAreas(mat).map(a => rollRebelArea(state, mat, a.area)) });
         const rows = EURebels.provinces(mat).filter(t => t.counted);
@@ -17002,10 +17087,12 @@ function pirateCandidates(state) {
     const occupied = nodes.filter(n => count(n.id));
     return (occupied.length ? occupied : nodes).map(n => ({ ...n, merchants: count(n.id), expanded: (table.expanded || []).includes(n.id) }));
 }
-function dnprCandidates(state, id) {
-    if (!EUNpr.isNpr(state, id) || Object.values(state.mats).some(m => (m.activeAllies || []).some(a => (a.realm || a) === id))) return [];
-    const mine = EUNpr.provinces(state, id).map(p => p.area), near = new Set([...mine, ...scriptAdjacent(state, mine)]);
-    const allies = Object.values(state.mats).filter(m => (m.alliances || []).includes(id)).map(m => m.id);
+function dnprCandidates(state, id, asBot = false) {
+    if ((!asBot && !EUNpr.isNpr(state, id)) || Object.values(state.mats).some(m => (m.activeAllies || []).some(a => (a.realm || a) === id))) return [];
+    const mine = asBot ? (matOf(state, id)?.towns || []).map(p => p.area) : EUNpr.provinces(state, id).map(p => p.area);
+    const near = new Set([...mine, ...scriptAdjacent(state, mine)]);
+    const allies = Object.values(state.mats).filter(m => (m.alliances || []).includes(id)).map(m => m.id)
+        .concat(asBot ? (matOf(state, id)?.alliances || []) : []);
     const seas = mine.flatMap(a => [...EUColonies.seasOfArea(a, state)]).filter(z => { const sea = EUGeography.sea(z); return sea && !sea.star && !sea.dagger && sea.panel === 'Главная карта'; });
     const board = EUSiege.provinces(state).map(t => ({ ...t, owner: t.owner === 'npr' ? t.npr : t.owner }));
     if (state.turn.age >= 2 && seas.length && !['S2-06'].includes(scenarioOf(state)?.id)) {
@@ -18205,7 +18292,8 @@ function eventEffects(card) {
     const read = card && card.effects ? card.effects : null;
     if (!read) return { keys: [], mortality: '', colours: [] };
     return { keys: Array.isArray(read.keys) ? read.keys.slice() : [], order: read.order?.slice(),
-        mortality: read.mortality || '', colours: Array.isArray(read.colours) ? read.colours.slice() : [] };
+        mortality: read.mortality || '', colours: Array.isArray(read.colours) ? read.colours.slice() : [],
+        powerStruggleColour: read.powerStruggleColour || null };
 }
 
 /** The Realm id a Marriage token names, old shape (string) or new (object). */
@@ -18563,6 +18651,74 @@ function powerStruggleById(id) {
     return null;
 }
 
+/** Resolve printed Area names and the geographical rules printed on a card. */
+function powerStruggleAreas(state, card) {
+    if (!card) return [];
+    const areas = new Set();
+    const add = name => {
+        const key = EUGeography.areaName(name, state) || EUGeography.seaName(name);
+        if (key && !EURules.isOffLimits(state, key)) areas.add(key);
+    };
+    for (const name of card.battleground || []) add(name);
+    if (card.id === 'PS-2' || card.id === 'PS-6') {
+        const origin = card.id === 'PS-2' ? 'SAXONY' : 'EASTERN UKRAINE';
+        for (const name of (state.adjacency || {})[origin] || []) add(name);
+    }
+    if (card.id === 'PS-4') {
+        for (const origin of ['SAMARKAND', 'KHIVA']) for (const name of (state.adjacency || {})[origin] || []) {
+            const region = EUGeography.area(name, state)?.region;
+            if (['Индия и Аравия', 'Северная и Центральная Азия'].includes(region)) add(name);
+        }
+    }
+    if (card.id === 'PS-5') {
+        areas.clear();
+        const snapshot = EUGeography.snapshot(state);
+        for (const p of Object.values(snapshot.provinces)) {
+            if (p.gold && EUGeography.area(p.area, state)?.distant) add(p.area);
+        }
+    }
+    if (card.id === 'PSB-5') {
+        add('POMERANIA');
+        for (const name of [...EURulesData.HRE.ELECTOR_AREAS, ...(state.extraElectorAreas || [])]) add(name);
+    }
+    if (card.id === 'PSB-8') add('NEW ENGLAND');
+    return [...areas];
+}
+
+/** Prepare the face-up Upcoming card without activating it. */
+function dealPowerStruggles(state) {
+    if (!state.powerStruggles) {
+        state.powerStruggles = { draw: [], active: [], upcoming: null, discard: [], dealt: false };
+    }
+    const deck = state.powerStruggles;
+    const scenario = scenarioOf(state), rules = scenario?.rules || {};
+    const ageDeck = rules.powerStruggleAges || rules.powerStrugglesByAge;
+    if (ageDeck && deck.dealtAge !== state.turn.age) {
+        deck.dealt = false;
+        deck.draw = [];
+        deck.upcoming = null;
+        deck.dealtAge = state.turn.age;
+    }
+    if (!deck.dealt) {
+        // First use: the deck is the Scenario's own order when its page prints one
+        // (S2-01 recommends: Italian Wars, Balkans, Thirty Years, Spanish
+        // Succession, Seven Years, Napoleonic) — those are the BASE deck's cards,
+        // named in words — else the sheet's order, face-up (§17.4).
+        const sc = scenarioOf(state);
+        const named = rules.powerStrugglesByAge ? (rules.powerStrugglesByAge[state.turn.age] || []) : (sc?.powerStruggles || []);
+        let picked = named.map(name => powerStruggleById(name)).filter(Boolean).map(c => c.id);
+        if (rules.shufflePowerStruggles && picked.length) picked = EUState.shuffle(state, picked);
+        const rest = powerStruggleCards().map(c => c.id).filter(id => !picked.includes(id));
+        // Book IV lists are scenario-specific recommendations, not a prefix for
+        // the entire base and Deluxe decks. Other books preserve the legacy deck.
+        const bookFour = String(sc?.id || '').startsWith('S4-');
+        deck.draw = picked.length ? (bookFour ? picked : picked.concat(rest)) : (ageDeck ? [] : powerStruggleCards().map(c => c.id));
+        deck.upcoming = deck.draw[0] || null;
+        deck.dealt = true;
+    }
+    return deck;
+}
+
 /**
  * §17.4 "Activating Power Struggles": the Upcoming card moves to the Active space,
  * its Battleground Areas are marked on the board, and the next card of the deck
@@ -18572,24 +18728,7 @@ function powerStruggleById(id) {
  * @returns {{active?:any, upcoming?:any, areas?:string[], left?:number, refused?:string, title?:string, raw?:string}|null}
  */
 function activatePowerStruggle(state, pick) {
-    if (!state.powerStruggles) {
-        state.powerStruggles = { draw: [], active: [], upcoming: null, discard: [], dealt: false };
-    }
-    const deck = state.powerStruggles;
-    if (!deck.dealt) {
-        // First use: the deck is the Scenario's own order when its page prints one
-        // (S2-01 recommends: Italian Wars, Balkans, Thirty Years, Spanish
-        // Succession, Seven Years, Napoleonic) — those are the BASE deck's cards,
-        // named in words — else the sheet's order, face-up (§17.4).
-        const sc = scenarioOf(state);
-        const named = sc?.powerStruggles || [];
-        let picked = named.map(name => powerStruggleById(name)).filter(Boolean).map(c => c.id);
-        if (sc?.rules?.shufflePowerStruggles && picked.length) picked = EUState.shuffle(state, picked);
-        const rest = powerStruggleCards().map(c => c.id).filter(id => !picked.includes(id));
-        deck.draw = picked.length ? picked.concat(rest) : powerStruggleCards().map(c => c.id);
-        deck.upcoming = deck.draw[0] || null;
-        deck.dealt = true;
-    }
+    const deck = dealPowerStruggles(state);
     if (!Array.isArray(deck.draw)) return { refused: 'колода борьбы за власть не разложена' };
     // "The top-most card" is the Upcoming one when the deck was dealt; otherwise the
     // first of the draw pile is revealed as Upcoming and immediately activated.
@@ -18603,13 +18742,7 @@ function activatePowerStruggle(state, pick) {
     // The Areas the card prints are marked on the board; a card whose Areas are a
     // RULE ("all Areas adjacent to SAXONY") marks the Areas the rule names, and the
     // sentence it could not turn into Areas is kept on the card, not guessed at.
-    const areas = [];
-    for (const name of card.battleground || []) {
-        // A Battleground may be a Land Area or a Sea Zone (PS-1 names three Sea
-        // Zones); both are marked on the board the same way.
-        const key = EUGeography.areaName(name) || EUGeography.seaName(name);
-        if (key) areas.push(key);
-    }
+    const areas = powerStruggleAreas(state, card);
     state.battleground = (state.battleground || []).concat(areas.filter(a => !(state.battleground || []).includes(a)));
     deck.upcoming = deck.draw.length ? deck.draw[0] : null;
     return { active: card.id, title: card.title, areas, upcoming: deck.upcoming,
@@ -18626,6 +18759,16 @@ function applyPowerStruggle(state) {
     if (!one || one.refused) return { refused: one ? one.refused : 'карта не найдена' };
     return { active: one.active, title: one.title, areas: one.areas,
         left: one.left, upcoming: one.upcoming };
+}
+
+/** Scenario restrictions apply equally to scripted and automatic Event symbols. */
+function eventPowerStruggle(state, colour) {
+    const rules = scenarioOf(state)?.rules || {};
+    if (rules.ignoreEventPowerStruggle) return { said: 'борьба за власть идёт по расписанию сценария' };
+    if (rules.whitePowerStruggleOnly && colour !== 'white') return { said: 'срабатывает только белый символ борьбы за власть' };
+    if (rules.powerStruggleAges && !rules.powerStruggleAges.includes(state.turn.age)
+        || rules.powerStrugglesByAge && !rules.powerStrugglesByAge[state.turn.age]) return { said: 'борьба за власть в этой эпохе не разыгрывается' };
+    return applyPowerStruggle(state);
 }
 
 /**
@@ -18711,9 +18854,9 @@ function scorePowerStruggles(state) {
         if (!card) continue;
         const sched = schedule.find(e => powerStruggleById(e.card)?.id === card.id);
         if (sched && sched.scoreRound && played < sched.scoreRound) { keepActive.push(id); continue; }
-        const rawAreas = (sched && sched.areas && sched.areas.length) ? sched.areas : (card.battleground || []);
-        const areas = rawAreas
-            .map(n => EUGeography.areaName(n) || EUGeography.seaName(n)).filter(Boolean);
+        const areas = (sched && sched.areas && sched.areas.length)
+            ? sched.areas.map(n => EUGeography.areaName(n, state) || EUGeography.seaName(n)).filter(Boolean)
+            : powerStruggleAreas(state, card);
         const scored = [];
         for (const area of areas) scored.push(...scoreBattleground(state, area, cfg));
         for (const row of scored) {
@@ -18765,6 +18908,19 @@ function dnprExpand(state, colour, id = dnprByColour(state)[colour]) {
     const pick = candidates[0]; if (!pick) return null;
     state.dnprLand ||= {}; state.dnprLand[pick.name] = id;
     return { realm: id, colour, area: pick.area, province: pick.name, under: null };
+}
+
+/** S4-08: expand the OttomanBot as a DNPR into an unoccupied NPR Province. */
+function expandOttomanBot(state) {
+    if (!scenarioOf(state)?.rules?.ottomanBotRules?.expandOnAnyDnpr) return null;
+    const bot = matOf(state, 'ottomans');
+    if (!bot?.bot || Object.values(state.mats || {}).some(m => m?.annexed?.includes('ottomans'))) return null;
+    const rows = dnprCandidates(state, bot.id, true).filter(r => r.npr && !r.territory && !matOf(state, r.owner));
+    rows.sort((a, b) => a.priority - b.priority || a.tax - b.tax || a.name.localeCompare(b.name));
+    const row = rows[0];
+    if (!row) return null;
+    scriptGrantProvince(state, bot.id, row, { kind: 'town' });
+    return { realm: bot.id, province: row.name, area: row.area };
 }
 
 /**
@@ -18835,11 +18991,17 @@ EURules.secondary = function secondary(state, card, activeSeat, cmd) {
             const rows = [];
             const missing = [];
             for (const colour of effects.colours) {
-                if (!coloursMap[colour]) { missing.push(colour); continue; }
-                const one = dnprExpand(state, colour);
-                if (one) rows.push(one);
-                else missing.push(colour);
+                const ids = [...new Set([...(tableScenario(state)?.dynamicNprs || []).filter(r => r.colour === colour).map(r => r.realm), coloursMap[colour]].filter(Boolean))];
+                if (!ids.length) { missing.push(colour); continue; }
+                const count = scenarioOf(state)?.rules?.dnprExpansionCount || 1;
+                for (const id of ids) for (let i = 0; i < count; i++) {
+                    const one = dnprExpand(state, colour, id);
+                    if (one) rows.push(one);
+                    else if (!i) missing.push(colour);
+                }
             }
+            const ottoman = expandOttomanBot(state);
+            if (ottoman) rows.push(ottoman);
             // "For each such symbol that matches the colour of a DNPR IN PLAY": a
             // colour the Scenario has no DNPR for changes nothing, which is the
             // printed rule and not a missing mechanic. It is said, not refused.
@@ -18869,16 +19031,7 @@ EURules.secondary = function secondary(state, card, activeSeat, cmd) {
             continue;
         }
         if (key === 'powerStruggle') {
-            const scPs = scenarioOf(state)?.rules || {};
-            if (scPs.ignoreEventPowerStruggle) {
-                done.push({ symbol: key, said: 'борьба за власть идёт по расписанию сценария' });
-                continue;
-            }
-            if (scPs.whitePowerStruggleOnly && effects.powerStruggleColour === 'gray') {
-                done.push({ symbol: key, said: 'серый символ борьбы за власть в этом сценарии не срабатывает' });
-                continue;
-            }
-            const one = applyPowerStruggle(state);
+            const one = eventPowerStruggle(state, effects.powerStruggleColour);
             if (one.refused) refused.push({ symbol: key, why: one.refused });
             else done.push({ symbol: key, ...one });
             continue;

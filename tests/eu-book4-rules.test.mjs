@@ -70,3 +70,222 @@ test('Shia development is available only in scenarios where Shia is in play', ()
     assert.equal(m.towns[0].size, 'large'); assert.equal(m.ducats, 4);
     assert.equal(P.run({ t: 'shiaDevelop', province: 'Basra' }).ok, false);
 });
+
+test('Power Struggle symbols use their printed colour in both secondary paths', () => {
+    const P = contentTable(['norway', 'scotland'], 'S4-02');
+    const cards = P.get('EU_DATA').events.cards;
+    const gray = cards.find(c => c.id === '24A-4');
+    const white = cards.find(c => c.id === '34A-3');
+    assert.equal(P.get('eventEffects')(gray).powerStruggleColour, 'gray');
+    assert.equal(P.get('eventEffects')(white).powerStruggleColour, 'white');
+    P.R.secondary(P.s, { effects: { keys: ['powerStruggle'], powerStruggleColour: 'gray' } }, 0, {});
+    assert.equal(P.s.powerStruggles.active.length, 0);
+    P.s.contentEvent = { actor: 0, secondary: { done: [], refused: [] } };
+    P.get('scriptSecondary')(P.s, { who: 'norway', scope: 'root', step: { op: 'secondarySymbol', symbol: 'powerStruggle', powerStruggleColour: 'gray' } });
+    assert.equal(P.s.powerStruggles.active.length, 0);
+    P.s.contentEvent = null;
+    P.R.secondary(P.s, { effects: { keys: ['powerStruggle'], powerStruggleColour: 'white' } }, 0, {});
+    assert.equal(P.s.powerStruggles.active.length, 1);
+    assert.ok(['PSB-10', 'PSB-2'].includes(P.s.powerStruggles.active[0]));
+    assert.equal(P.s.powerStruggles.draw.length, 1, 'no unrelated cards appended');
+});
+
+test('Book IV scheduled age decks retain only the printed cards and reset each age', () => {
+    const P = contentTable(['persia'], 'S4-01');
+    const effect = { effects: { keys: ['powerStruggle'], powerStruggleColour: 'white' } };
+    P.s.turn.age = 1; P.R.secondary(P.s, effect, 0, {});
+    assert.equal(P.s.powerStruggles.active.length, 0);
+    P.s.turn.age = 2; P.R.secondary(P.s, effect, 0, {});
+    assert.ok(['PS-3', 'PS-6'].includes(P.s.powerStruggles.active[0]));
+    P.R.secondary(P.s, effect, 0, {});
+    assert.deepEqual(new Set(P.s.powerStruggles.active), new Set(['PS-3', 'PS-6']));
+    assert.equal(P.s.powerStruggles.draw.length, 0);
+    P.s.powerStruggles.active = []; P.s.turn.age = 3;
+    P.R.secondary(P.s, effect, 0, {});
+    assert.ok(['PS-3', 'PS-6'].includes(P.s.powerStruggles.active[0]));
+    assert.equal(P.s.powerStruggles.draw.length, 1);
+    const Q = contentTable(['persia'], 'S4-03');
+    Q.s.turn.age = 2; Q.R.secondary(Q.s, effect, 0, {}); Q.R.secondary(Q.s, effect, 0, {});
+    assert.equal(Q.s.powerStruggles.active.join(','), 'PS-6,PS-4');
+    Q.s.powerStruggles.active = []; Q.s.turn.age = 3;
+    Q.R.secondary(Q.s, effect, 0, {});
+    assert.equal(Q.s.powerStruggles.active.join(','), 'PSB-3');
+    assert.equal(Q.s.powerStruggles.draw.length, 0);
+});
+
+test('geographical Battleground card rules resolve consistently for activation and scoring', () => {
+    const P = contentTable(['austria'], '');
+    const cards = P.get('EU_DATA').powerstruggles.cards;
+    const areas = id => [...P.get('powerStruggleAreas')(P.s, cards.find(c => c.id === id))];
+    assert.ok(areas('PS-2').includes('BRANDENBURG'), 'neighbour of Saxony');
+    assert.ok(areas('PS-6').includes('MOLDAVIA'));
+    assert.ok(areas('PSB-5').includes('POMERANIA'));
+    assert.ok(areas('PSB-5').includes('BOHEMIA'));
+    assert.ok(areas('PSB-8').includes('NEW ENGLAND'));
+    assert.ok(areas('PS-5').includes('MEXICO'));
+    assert.ok(!areas('PS-5').includes('BOHEMIA'), 'only Distant Areas');
+    const activated = P.run({ t: 'activatePowerStruggle', card: 'PS-2' });
+    assert.equal(activated.ok, true, activated.reason);
+    assert.ok(P.s.battleground.includes('BRANDENBURG'));
+    const scored = P.get('scorePowerStruggles')(P.s);
+    assert.ok(scored.cards[0].areas.includes('BRANDENBURG'));
+});
+
+test('S4-02 borrows passing without enabling the other two-player variant rules', () => {
+    const P = contentTable(['norway', 'scotland'], 'S4-02');
+    assert.equal(P.R.twoPlayerVariant(P.s), false);
+    P.s.turn.seat = 0; P.s.turn.first = 0; P.s.mats[0].eventsTaken = 2; P.s.mats[0].ducats = 0;
+    const r = P.run({ t: 'pass' }); assert.equal(r.ok, true, r.reason);
+    assert.equal(P.s.mats[0].ducats, 3); assert.equal(P.s.mats[1].extraTurns, 2);
+    P.s.mats[1].eventsTaken = 2;
+    assert.equal(P.run({ t: 'pass' }, 1).ok, false);
+    assert.equal(P.R.actionInfo(P.s).nextFirst, 0);
+});
+
+test('S4-01 DNPR symbol expands each matching realm twice, not at setup', () => {
+    const P = contentTable(['persia'], 'S4-01');
+    assert.equal(Object.keys(P.s.dnprLand).length, 0);
+    const result = P.R.secondary(P.s, { effects: { keys: ['dnpr'], colours: ['blue'] } }, 0, {});
+    const row = result.done.find(d => d.symbol === 'dnpr');
+    assert.equal(row.rows.length, 2);
+    assert.notEqual(row.rows[0].province, row.rows[1].province);
+});
+
+test('OttomanBot expands on a DNPR symbol even when no DNPR matches its colours', () => {
+    const P = contentTable(['ottomans', 'austria'], 'S4-08'), m = P.s.mats[0];
+    m.bot = true; m.alliances = [];
+    const before = m.towns.length;
+    const result = P.R.secondary(P.s, { effects: { keys: ['dnpr'], colours: ['violet'] } }, 0, {});
+    assert.equal(m.towns.length, before + 1);
+    assert.equal(result.done.find(d => d.symbol === 'dnpr').rows.at(-1).realm, 'ottomans');
+});
+
+test('annexed OttomanBot loses unplayed events but not other cards or past discard', () => {
+    const P = contentTable(['austria', 'ottomans'], 'S4-08');
+    P.s.mats[1].bot = true; P.s.mats[0].annexed = ['ottomans'];
+    P.s.eventDeck = { age: 1, draw: ['106-1', '156B', '11A-4', '12A-1'], discard: ['162B'] };
+    P.s.eventDisplay = [{ id: '162B', faceUp: false }, { id: '11A-4', faceUp: true }];
+    P.get('dropDefeatedOttomanEvents')(P.s);
+    assert.equal(P.s.eventDeck.draw.includes('106-1'), false);
+    assert.equal(P.s.eventDeck.draw.includes('156B'), false);
+    assert.equal(P.s.eventDisplay.some(x => x.id === '162B'), false);
+    assert.equal(P.s.eventDeck.discard.includes('162B'), true);
+    assert.equal(P.R.eventDeck(P.s, 1, 1).some(id => id === '156B' || id === '106-1'), false);
+});
+
+test('OttomanBot wins immediately for owning Roma, regardless of prestige', () => {
+    const P = contentTable(['ottomans', 'austria'], 'S4-08');
+    P.s.mats[0].bot = true; P.s.mats[0].prestige = 0; P.s.mats[1].prestige = 100;
+    P.s.mats[0].towns.push({ name: 'Roma', area: 'CENTRAL ITALY', size: 'large' });
+    const r = P.run({ t: 'say', text: 'check' }); assert.equal(r.ok, true, r.reason);
+    assert.equal(P.s.phase, 'over'); assert.equal(P.s.final.reason, 'ottoman-instant-win');
+    assert.equal(P.s.final.winners.join(','), '0');
+});
+
+test('bot Military node 3 places a Battleground Claim and continues to war', () => {
+    const P = contentTable(['england', 'france'], ''), m = P.s.mats[0], bot = P.get('EUBot');
+    Object.assign(m, { bot: true, botPower: 20, botSpent: 0, botChart: 'military', claims: [], cores: [], alliances: [] });
+    m.towns = [{ name: 'Bordeaux', area: 'AQUITAINE', size: 'large' }];
+    m.armies = [{ where: 'AQUITAINE', onMap: true, units: [{ type: 'infantry', count: 20 }] }];
+    P.s.mats[1].towns = [{ name: 'Toulouse', area: 'LANGUEDOC', size: 'large' }]; P.s.mats[1].armies = [];
+    P.s.battleground = ['LANGUEDOC'];
+    const first = bot.militaryPlan(P.s, 0); assert.equal(first.step, 'claim'); assert.equal(first.battleground, true);
+    const r = P.run(bot.militaryMove(P.s, 0, first).cmd); assert.equal(r.ok, true, r.reason);
+    assert.equal(m.claims.join(','), 'LANGUEDOC');
+    const second = bot.militaryPlan(P.s, 0); assert.equal(second.step, 'declareWar'); assert.equal(second.realm, 'france');
+});
+
+test('OttomanBot siege assault occupies all hostile NPR provinces for one power', () => {
+    const P = contentTable(['ottomans', 'austria'], 'S4-08'), m = P.s.mats[0];
+    Object.assign(m, { bot: true, botPower: 4, botSpent: 0, occupied: [] });
+    m.armies = [{ where: 'KURDISTAN', onMap: true, units: [{ type: 'infantry', count: 5 }] }];
+    P.s.wars = [{ id: 'war', attacker: 'ottomans', defender: 'aq-qoyunlu', npr: true }]; P.s.turn.phase = 'income';
+    const battle = { where: 'KURDISTAN', attacker: 0, defender: -1, nprUnits: 1, nprHits: 1, open: true };
+    const r = P.get('finishBattle')(P.s, battle, null, null);
+    assert.equal(r.log.data.assault.join(','), 'Mush,Urfa'); assert.equal(m.botSpent, 1);
+    assert.equal(m.occupied.map(o => o.name).join(','), 'Mush,Urfa');
+});
+
+test('a PR receives the scenario Total Victory award exactly at peace settlement', () => {
+    const P = contentTable(['austria', 'ottomans'], 'S4-08'), a = P.s.mats[0], b = P.s.mats[1];
+    b.bot = true; b.armies = []; b.units = []; b.vassals = [];
+    b.towns = [{ name: 'Edirne', area: 'MACEDONIA & THRACE', size: 'large', capital: true,
+        occupiedBy: { seat: 0, realm: 'austria' } }];
+    a.occupied = [{ name: 'Edirne', owner: 'ottomans', size: 'large' }];
+    P.s.wars = [{ id: 'war', attacker: 'austria', defender: 'ottomans' }];
+    assert.equal(P.R.warVictory(P.s, P.s.wars[0]).kind, 'total');
+    const r = P.get('resolvePeaceTerms')(P.s, P.s.wars[0], a, 'ottomans', 'white');
+    assert.equal(r.ok, true); assert.equal(r.log.data.prestige, 8);
+});
+
+test('S4-01 permits both printed orange DNPRs and honours an explicit subset', () => {
+    const P = contentTable(['persia'], 'S4-01');
+    const sc = P.R.scenarioOf(P.s);
+    assert.deepEqual(sc.dynamicNprs.filter(r => r.colour === 'orange').map(r => r.realm).sort().join(','), 'austria,castile');
+    P.s.phase = 'lobby';
+    const r = P.run({ t: 'setDnprs', on: true }); assert.equal(r.ok, true, r.reason);
+    assert.equal(P.R.tableScenario(P.s).dynamicNprs.filter(r => r.colour === 'orange').length, 2);
+    assert.equal(P.R.tableScenario(P.s).dynamicNprs.find(r => r.realm === 'denmark').includeVassals, true);
+    P.s.phase = 'play';
+    const result = P.R.secondary(P.s, { effects: { keys: ['dnpr'], colours: ['orange'] } }, 0, {});
+    const rows = result.done.find(d => d.symbol === 'dnpr').rows;
+    assert.deepEqual(rows.map(row => row.realm).sort().join(','), 'austria,austria,castile,castile');
+    P.s.phase = 'lobby';
+    assert.equal(P.run({ t: 'setDnprs', on: false }).ok, true);
+    assert.equal(P.R.tableScenario(P.s).dynamicNprs.length, 0);
+});
+
+
+test('S4-04 event references to the Emperor mean Austria without enabling HRE rules', () => {
+    const P = contentTable(['papal-states'], 'S4-04');
+    P.s.contentEvent = { actor: 0, id: 'fixture', memory: { root: {} } };
+    assert.equal(P.get('scriptRealm')(P.s, 'emperor', { who: 'papal-states', scope: 'root' }), 'austria');
+    assert.equal(P.get('emperorMat')(P.s), null);
+    assert.equal(P.R.scenarioOf(P.s).rules.features.hre, false);
+});
+
+test('scheduled first card is Upcoming at the beginning of the Age', () => {
+    const P = contentTable(['persia'], 'S4-01');
+    P.s.turn.age = 1; P.get('syncPowerStruggleSchedule')(P.s);
+    assert.equal(P.s.powerStruggles.upcoming, null);
+    P.s.turn.age = 2; P.get('syncPowerStruggleSchedule')(P.s);
+    assert.ok(['PS-3', 'PS-6'].includes(P.s.powerStruggles.upcoming));
+    assert.equal(P.s.powerStruggles.active.length, 0);
+    const first = P.s.powerStruggles.upcoming;
+    P.get('syncPowerStruggleSchedule')(P.s);
+    assert.equal(P.s.powerStruggles.upcoming, first, 'no reshuffle during the Age');
+});
+
+test('OttomanBot Total Victory is an immediate win, not a prestige comparison', () => {
+    const P = contentTable(['ottomans', 'austria'], 'S4-08');
+    const bot = P.s.mats[0], a = P.s.mats[1]; bot.bot = true; a.armies = []; a.units = []; a.vassals = [];
+    a.towns = [{ name: 'Wien', area: 'AUSTRIA', size: 'large', capital: true,
+        occupiedBy: { seat: 0, realm: 'ottomans' } }];
+    bot.occupied = [{ name: 'Wien', owner: 'austria', size: 'large' }];
+    P.s.wars = [{ id: 'war', attacker: 'ottomans', defender: 'austria' }];
+    assert.equal(P.R.warVictory(P.s, P.s.wars[0]).kind, 'total');
+    const r = P.run({ t: 'say', text: 'check' }); assert.equal(r.ok, true, r.reason);
+    assert.equal(P.s.final.reason, 'ottoman-instant-win'); assert.equal(P.s.final.winners.join(','), '0');
+});
+
+test('S4-08 total victory Prestige is awarded immediately, only once per war', () => {
+    const P = contentTable(['austria', 'ottomans'], 'S4-08'), a = P.s.mats[0], b = P.s.mats[1];
+    b.bot = true; b.armies = []; b.units = []; b.vassals = [];
+    b.towns = [{ name: 'Edirne', area: 'MACEDONIA & THRACE', size: 'large', capital: true,
+        occupiedBy: { seat: 0, realm: 'austria' } }];
+    a.occupied = [{ name: 'Edirne', owner: 'ottomans', size: 'large' }]; a.prestige = 0;
+    P.s.wars = [{ id: 'war', attacker: 'austria', defender: 'ottomans' }];
+    assert.equal(P.run({ t: 'say', text: 'victory' }).ok, true); assert.equal(a.prestige, 8);
+    assert.equal(P.run({ t: 'say', text: 'still victorious' }).ok, true); assert.equal(a.prestige, 8);
+    const peace = P.get('resolvePeaceTerms')(P.s, P.s.wars[0], a, 'ottomans', 'white');
+    assert.equal(peace.ok, true); assert.equal(peace.log.data.prestige, 0);
+});
+
+test('scripted S4-01 orange symbol queues two expansions for each printed DNPR', () => {
+    const P = contentTable(['persia'], 'S4-01');
+    P.s.contentEvent = { actor: 0, id: 'fixture', memory: { root: {} }, tasks: [], secondary: { done: [], refused: [] } };
+    P.get('scriptSecondary')(P.s, { who: 'persia', scope: 'root', step: { op: 'secondarySymbol', symbol: 'dnpr', colours: ['orange'] } });
+    const tasks = P.s.contentEvent.tasks.map(t => t.step);
+    assert.equal(tasks.length, 4);
+    assert.equal(tasks.map(t => t.ids.join(',')).sort().join(','), 'austria,austria,castile,castile');
+});
