@@ -212,14 +212,27 @@ class Teams {
         return total / cfg.COALITION_TEAM_SIZE;
     }
 
-    /**
-     * Which objective tokens may share a system tile. Outside the coalition the owner is a
-     * player seat; in the coalition a team is one player for this rule on BOTH maps, so its
-     * members' tokens cannot be placed together on one tile.
-     * @param {number} owner the seat whose token it is
-     */
+    /** The placement slot of a team-owned token. */
+    teamTokenSlot(team) {
+        return 't' + team;
+    }
+
+    /** The placement slot of a legacy seat-owned token. */
     tokenSlot(owner) {
-        return this.coalition ? this.key(owner) : 's' + owner;
+        if (this.coalition) {
+            const team = Number.isInteger(owner) ? this.teamOf(owner) : null;
+            return team === null ? this.key(owner) : this.teamTokenSlot(team);
+        }
+        return 's' + owner;
+    }
+
+    /** The token's owner slot, without converting a team id back into a seat. */
+    objectiveSlot(objective) {
+        const team = this.objectiveTeam(objective);
+        if (this.coalition && team !== null) return this.teamTokenSlot(team);
+        if (Number.isInteger(objective && objective.seat)) return this.tokenSlot(objective.seat);
+        const player = this.seats().find(seat => this.state.players[seat].faction === (objective || {}).faction);
+        return this.tokenSlot(player);
     }
 
     /** How many warp storms the setup places: one for a player, in the coalition one for a team. */
@@ -291,15 +304,153 @@ class Teams {
     }
 
     /**
-     * Do the structures of the owner work for the seat? His own always; in the coalition
-     * also the bastions and the factories of his teammate and the cities that belong to the
-     * team (a shared city); an ordinary city stays personal.
-     * @param {number} seat @param {{ seat: number, type: string, shared?: boolean }} structure
+     * The team that owns a coalition structure. Factories and bastions are team entities;
+     * a shared city is too. Older saved states may still carry the placing seat, so those
+     * are read as team-owned until the next structure mutation writes the canonical form.
+     * @param {{ team?: number, seat?: number, type: string, shared?: boolean }} structure
+     * @returns {number | null}
+     */
+    structureTeam(structure) {
+        if (!this.coalition || !structure) return null;
+        if (Number.isInteger(structure.team)) return structure.team;
+        if (structure.type === 'factory' || structure.type === 'bastion'
+            || (structure.type === 'city' && structure.shared)) {
+            return Number.isInteger(structure.seat) ? this.teamOf(structure.seat) : null;
+        }
+        return null;
+    }
+
+    /** The team-side owner of a structure, including a legacy seat-owned structure. */
+    structureSide(structure) {
+        const team = this.structureTeam(structure);
+        if (team !== null) return 't' + team;
+        if (Number.isInteger(structure && structure.seat)) return this.key(structure.seat);
+        return null;
+    }
+
+    /** Is this structure part of the seat's team, even if a city stays personal? */
+    structureOnTeam(seat, structure) {
+        return this.structureSide(structure) === this.key(seat);
+    }
+
+    /** Is this structure on the seat's fighting side? Allied personal structures still fight together. */
+    structureOnSide(seat, structure) {
+        return this.structureSeats(structure).some(owner => this.sameTeam(seat, owner));
+    }
+
+    /** Is a structure controlled by a foe of `seat`? */
+    structureIsFoe(seat, structure) {
+        const team = this.structureTeam(structure);
+        if (team !== null) return this.teamOf(seat) !== team;
+        return !Number.isInteger(structure && structure.seat) || this.isFoe(seat, structure.seat);
+    }
+
+    /** The members who stand here through a team-owned structure, or its personal owner. */
+    structureSeats(structure) {
+        const team = this.structureTeam(structure);
+        if (team !== null) return (this.sides()[team] || []).slice();
+        return Number.isInteger(structure && structure.seat) ? [structure.seat] : [];
+    }
+
+    /**
+     * Does the team own this structure? In a coalition, factories and bastions are always
+     * team-owned; only a personal city remains tied to its seat unless marked shared.
+     * Legacy states with a seat on a shared structure are interpreted by team.
+     * @param {number} seat @param {{ team?: number, seat?: number, type: string, shared?: boolean }} structure
      */
     shares(seat, structure) {
-        if (structure.seat === seat) return true;
-        if (!this.coalition || !this.sameTeam(seat, structure.seat)) return false;
-        return structure.type !== 'city' || !!structure.shared;
+        if (!structure) return false;
+        const team = this.structureTeam(structure);
+        if (team !== null) return this.teamOf(seat) === team;
+        return structure.seat === seat;
+    }
+
+    /** Change ownership to a team for common Coalition structures, otherwise to a seat. */
+    setStructureOwner(structure, seat) {
+        if (!structure) return structure;
+        const team = this.coalition && (structure.type === 'factory' || structure.type === 'bastion'
+            || (structure.type === 'city' && structure.shared)) ? this.teamOf(seat) : null;
+        if (team !== null) {
+            structure.team = team;
+            delete structure.seat;
+        } else {
+            structure.seat = seat;
+            delete structure.team;
+        }
+        if (!(structure.type === 'city' && structure.shared)) delete structure.shared;
+        return structure;
+    }
+
+    /** A representative seat for rules or logs that still need an actor for a team structure. */
+    structureOwnerSeat(structure) {
+        if (Number.isInteger(structure && structure.seat)) return structure.seat;
+        const team = this.structureTeam(structure);
+        return team === null ? -1 : ((this.sides()[team] || [])[0] ?? -1);
+    }
+
+    /** Objective-token owner side. Coalition tokens store a team id, never a player seat. */
+    objectiveTeam(objective) {
+        if (!objective) return null;
+        if (Number.isInteger(objective.team)) return objective.team;
+        if (Number.isInteger(objective.seat)) return this.teamOf(objective.seat);
+        const player = this.state.players && this.state.players.find(p => p.faction === objective.faction);
+        return player ? this.teamOf(player.seat) : null;
+    }
+
+    /** Is this objective token owned by the seat's side? */
+    ownsObjective(seat, objective) {
+        const team = this.objectiveTeam(objective);
+        if (team !== null) return this.teamOf(seat) === team;
+        if (Number.isInteger(objective && objective.seat)) return objective.seat === seat;
+        const player = this.state.players && this.state.players.find(p => p.faction === (objective || {}).faction);
+        return !!player && player.seat === seat;
+    }
+
+    /** Does a foe own this objective token? */
+    objectiveIsFoe(seat, objective) {
+        if (this.active) {
+            const team = this.objectiveTeam(objective);
+            return team === null || this.teamOf(seat) !== team;
+        }
+        const owner = objective && Number.isInteger(objective.seat) ? objective.seat
+            : ((this.state.players || []).find(p => p.faction === (objective || {}).faction) || {}).seat;
+        return !Number.isInteger(owner) || owner !== seat;
+    }
+
+    /** A collected Coalition token belongs to the team, not to its collector seat. */
+    objectiveCount(team) {
+        const legacy = (this.sides()[team] || []).reduce((sum, seat) =>
+            sum + ((this.state.players[seat] || {}).objectives || 0), 0);
+        if (!this.coalition || !Array.isArray(this.state.teamObjectives)) return legacy;
+        // Older saved games tracked the team's collected tokens on its players;
+        // use that count until the shared counter catches up after a reload.
+        return Math.max(this.state.teamObjectives[team] || 0, legacy);
+    }
+
+    addObjective(seat, n = 1) {
+        const player = this.state.players && this.state.players[seat];
+        if (!player) return false;
+        const team = this.teamOf(seat);
+        if (this.coalition) {
+            if (!Number.isInteger(team)) return false;
+            const total = this.objectiveCount(team) + n;
+            if (!Array.isArray(this.state.teamObjectives)) this.state.teamObjectives = Array(this.count).fill(0);
+            this.state.teamObjectives[team] = total;
+            return true;
+        }
+        player.objectives = (player.objectives || 0) + n;
+        return true;
+    }
+
+    /** The objective-token pool of a Coalition team. */
+    objectivePool(seat) {
+        if (!this.coalition) {
+            const pool = (this.state.players[seat] || {}).objectivePool;
+            return Array.isArray(pool) ? pool : [];
+        }
+        const team = this.teamOf(seat);
+        const pool = ((this.state.teamObjectivePools || [])[team]);
+        return Array.isArray(pool) ? pool : [];
     }
 
     /** The seats the seat may fight: everybody who is not on his team. */

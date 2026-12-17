@@ -362,7 +362,7 @@ class OperationsRules {
         return !!(p && order && OrderContext.of(order).acts(seat)
             && OrderContext.of(order).isKind('dominate') && tally.abilityResolved && moved
             && p.upgrades.some(u => u.name === 'Главный по машинам')
-            && state.structures.some(s => s.id === moved.id && s.seat === seat && s.type === 'factory'
+            && state.structures.some(s => s.id === moved.id && Teams.of(state).shares(seat, s) && s.type === 'factory'
                 && s.system === moved.system && s.area === moved.pos));
     }
 

@@ -380,7 +380,7 @@ class OrderAsks {
         // бастион в активной системе» («Миры призыва»).
         if (step.per === 'bastionActive') {
             const active = OrderContext.of(state.order).system;
-            const bastions = (state.structures || []).filter(s => s.seat === seat
+            const bastions = (state.structures || []).filter(s => Teams.of(state).shares(seat, s)
                 && s.type === 'bastion' && s.system === active).length;
             n *= bastions;
             if (bastions) R.log(state, seat, p.name + ': лимит развертывания ' + (n < 0 ? '' : '+') + n

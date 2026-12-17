@@ -84,13 +84,18 @@ class CoreRules {
     }
 
     /**
-     * The seat that owns an objective token. Tokens are keyed by the owner's
-     * seat, not by his faction: two players may well play the same faction,
-     * and each of them needs his own tokens. A token recorded with the
-     * faction only (older fixtures) belongs to the first player of that faction.
+     * A representative seat for legacy UI/log consumers. In Coalition the objective token
+     * is owned by `objective.team`; this helper is not an ownership test. Its faction is
+     * only used to find a matching member for the printed token face.
      */
     objectiveOwnerSeat(state, objective) {
         if (!objective) return -1;
+        if (Number.isInteger(objective.team)) {
+            const teams = Teams.of(state);
+            const members = teams.sides()[objective.team] || [];
+            const face = members.find(seat => state.players[seat] && state.players[seat].faction === objective.faction);
+            return face !== undefined ? face : (members[0] ?? -1);
+        }
         if (Number.isInteger(objective.seat) && state.players[objective.seat]) return objective.seat;
         const p = state.players.find(x => x.faction === objective.faction);
         return p ? p.seat : -1;
@@ -101,15 +106,24 @@ class CoreRules {
         return seat >= 0 ? state.players[seat] : null;
     }
 
+    /** A Coalition objective token's owning team id; legacy tokens derive it from the seat. */
+    objectiveTeam(state, objective) {
+        return Teams.of(state).objectiveTeam(objective);
+    }
+
     /**
-     * The player who may collect an objective token: the owner — and, in a team
-     * game, his teammate: the tokens of a team are common, whoever of the two
-     * holds the world alone takes the token. Null while nobody of the team does.
+     * The player who currently collects a team-owned objective token: the team receives it,
+     * while the first member in the turn circle who controls the world supplies the log actor.
      */
     objectiveCollector(state, objective) {
-        const owner = this.objectiveOwnerSeat(state, objective);
-        if (owner < 0) return null;
-        for (const seat of Teams.of(state).members(owner)) {
+        const teams = Teams.of(state);
+        const team = teams.objectiveTeam(objective);
+        const ownerSeat = this.objectiveOwnerSeat(state, objective);
+        if (team === null && ownerSeat < 0) return null;
+        const members = team !== null ? (teams.sides()[team] || []) : [ownerSeat];
+        const circle = GamePhase.of(state).circle();
+        const ordered = circle.filter(seat => members.includes(seat)).concat(members.filter(seat => !circle.includes(seat)));
+        for (const seat of ordered) {
             if (this.control(state, seat, objective.system, objective.area) === 'friendly') return state.players[seat];
         }
         return null;
@@ -479,11 +493,15 @@ class CoreRules {
                 upgradeCombat: (p.decks.upgradeCombat || []).length,
                 upgradeOrder: (p.decks.upgradeOrder || []).length,
             };
-            p.objectivePool = p.objectivePool.length;
+            if (Array.isArray(p.objectivePool)) p.objectivePool = p.objectivePool.length;
+            else delete p.objectivePool;
             p.supply = {
                 units: p.supply.units,
                 structures: p.supply.structures,
             };
+        }
+        if (Array.isArray(copy.teamObjectivePools)) {
+            copy.teamObjectivePools = copy.teamObjectivePools.map(pool => Array.isArray(pool) ? pool.length : 0);
         }
         // A player chooses one of the event cards he drew. Other players see the
         // chosen card (and a card opened only for storm movement), never the

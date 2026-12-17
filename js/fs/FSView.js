@@ -757,10 +757,18 @@ const FSView = {
 
     areaOccupants(state, systemId, pos) {
         const board = Board.of(state);
-        return [...new Set([
-            ...board.unitsAt(systemId, pos).map(unit => unit.seat),
-            ...board.structuresAt(systemId, pos).map(structure => structure.seat),
-        ])].sort((a, b) => a - b);
+        const teams = Teams.of(state);
+        const owners = new Map();
+        const add = seat => {
+            if (!Number.isInteger(seat)) return;
+            const side = teams.key(seat);
+            if (!owners.has(side)) owners.set(side, seat);
+        };
+        for (const unit of board.unitsAt(systemId, pos)) add(unit.seat);
+        for (const structure of board.structuresAt(systemId, pos)) {
+            for (const seat of teams.structureSeats(structure)) add(seat);
+        }
+        return [...owners.values()].sort((a, b) => a - b);
     },
 
     // The texture of a tile: areas, worlds, values and the live control state.
@@ -3855,7 +3863,7 @@ const FSView = {
     },
 
     // The miniature of a structure; the caller keeps it as a piece (see `piece`).
-    drawStructure(app, view, s, sys, color, structModel, h) {
+    drawStructure(app, view, s, sys, ownerSeat, color, structModel, h) {
         const disc = this.discAt(app, sys, s.area, view.metrics);
         const diag = (this.PLANET_D / 2 + 15) * Math.SQRT1_2;   // past the rim, to the upper-left
         let sx = disc.x - diag;
@@ -3877,12 +3885,12 @@ const FSView = {
         root.metadata = meta;
         const main = view.material('struct-' + s.type, color);
         const dark = view.material('struct-metal', '#26313c');
-        const trim = view.material('struct-trim-' + s.seat, color);
+        const trim = view.material('struct-trim-' + ownerSeat, color);
         const light = view.material('struct-lights', '#8bdcf4');
         // The real tabletop model of the structure, in the owner's colour;
         // until it loads (or if it fails) the procedural miniature stands.
         if (structModel) {
-            const mat = view.material('struct-obj-' + s.type + '-' + s.seat, color);
+            const mat = view.material('struct-obj-' + s.type + '-' + ownerSeat, color);
             for (let i = 0; i < structModel.parts.length; i++) {
                 const clone = structModel.parts[i].clone('fs-struct-part-' + s.id + '-' + i, root, false);
                 if (!clone) continue;
@@ -4202,12 +4210,14 @@ const FSView = {
         for (const s of state.structures) {
             const sys = Board.of(state).system(s.system);
             if (!sys) continue;
-            const owner = state.players.find(p2 => p2.seat === s.seat);
+            const ownerSeat = Teams.of(state).structureOwnerSeat(s);
+            const owner = state.players.find(p2 => p2.seat === ownerSeat);
             const color = (owner && owner.palette && owner.palette.primary) || (owner && owner.color) || this.factionColor(owner ? owner.faction : '');
             const structModel = this.structureModel(view, s.type);
             this.piece(view, 'structure:' + s.id,
-                [s.id, s.type, s.seat, s.system, s.area, color, structModel ? structModel.uid : 0, view.metricsKey].join('|'),
-                () => this.drawStructure(app, view, s, sys, color, structModel, h));
+                [s.id, s.type, Teams.of(state).structureTeam(s), ownerSeat, s.system, s.area, color,
+                    structModel ? structModel.uid : 0, view.metricsKey].join('|'),
+                () => this.drawStructure(app, view, s, sys, ownerSeat, color, structModel, h));
         }
         // The objective tokens.
         for (const o of state.objectives) {

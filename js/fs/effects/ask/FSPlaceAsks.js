@@ -196,7 +196,7 @@ class PlaceAsks {
                 options: areas, text: 'В какую дружественную область вывести все отряды из боя?' } };
         }
         /** @type {any[]} */
-        const list = state.structures.filter(x => x.seat === seat).map(x => x.id);
+        const list = state.structures.filter(x => Teams.of(state).shares(seat, x)).map(x => x.id);
         if (!list.length) return null;
         return { question: {
             kind: 'structures', who: seat, op: 'evacuate', n: 1,
@@ -267,7 +267,7 @@ class PlaceAsks {
         const { R, state, seat, step } = f;
         const active = state.order ? OrderContext.of(state.order).system : null;
         const structures = state.structures.filter(s =>
-            s.seat === seat && (!step.kind || s.type === step.kind)
+            Teams.of(state).shares(seat, s) && (!step.kind || s.type === step.kind)
             && (!step.ofSystem || (active && s.system === active))
             && (!step.groundPath || effects.factoryDestinations(R, state, seat, s, step).length));
         if (!structures.length) return null;
@@ -342,7 +342,8 @@ class PlaceAsks {
 
     static replaceStructure(effects, f) {
         const { state, seat } = f;
-        const list = state.structures.filter(s => s.seat === seat && (!state.order || s.system === OrderContext.of(state.order).system));
+        const list = state.structures.filter(s => Teams.of(state).shares(seat, s)
+            && (!state.order || s.system === OrderContext.of(state.order).system));
         if (!list.length) return null;
         return { question: { kind: 'structures', who: seat, op: 'replaceStructure', options: list.map(s => s.id), text: 'Какую постройку заменить?' } };
     }
@@ -426,7 +427,7 @@ class PlaceAsks {
     static sabotage(effects, f) {
         const { state, seat } = f;
         // A sacrifice can only buy the effect in a system with a target.
-        const targets = new Set(state.structures.filter(s => Teams.of(state).isFoe(seat, s.seat)).map(s => s.system));
+        const targets = new Set(state.structures.filter(s => Teams.of(state).structureIsFoe(seat, s)).map(s => s.system));
         /** @type {any[]} */
         const list = state.units.filter(u => u.seat === seat && !u.routed && targets.has(u.system)).map(u => u.id);
         if (!list.length) return null;
@@ -441,12 +442,13 @@ class PlaceAsks {
         const active = state.order ? OrderContext.of(state.order).system : null;
         if (!active) return null;
         const seen = new Map();
+        const teams = Teams.of(state);
         for (const u of state.units) {
             if (u.seat !== seat || u.system !== active) continue;
             seen.set(u.system + '|' + u.area, { system: u.system, pos: u.area });
         }
         for (const s2 of state.structures) {
-            if (s2.seat !== seat || s2.system !== active) continue;
+            if (!teams.shares(seat, s2) || s2.system !== active) continue;
             seen.set(s2.system + '|' + s2.area, { system: s2.system, pos: s2.area });
         }
         const areas = [...seen.values()];
@@ -486,7 +488,7 @@ class PlaceAsks {
         const friendly = new Set(Board.of(state).friendlyWorlds(seat)
             .map(w => w.system + '|' + w.pos));
         const list = state.structures
-            .filter(s2 => s2.seat === seat && friendly.has(s2.system + '|' + s2.area))
+            .filter(s2 => Teams.of(state).shares(seat, s2) && friendly.has(s2.system + '|' + s2.area))
             .map(s2 => s2.id);
         if (!list.length) {
             if (p) R.log(state, seat, p.name + ': в дружественных мирах нет построек.');

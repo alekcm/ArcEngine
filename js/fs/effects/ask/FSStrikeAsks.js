@@ -168,7 +168,7 @@ class StrikeAsks {
         const teams = Teams.of(state);
         const list = state.units.filter(u => teams.isFoe(seat, u.seat)
             && u.system === step.system && u.area === step.pos).map(u => u.id)
-            .concat(state.structures.filter(st => teams.isFoe(seat, st.seat)
+            .concat(state.structures.filter(st => teams.structureIsFoe(seat, st)
                 && st.system === step.system && st.area === step.pos).map(st => st.id));
         if (!list.length) return null;
         return { question: { kind: 'units', who: step.defender >= 0 ? step.defender : seat,
@@ -220,7 +220,7 @@ class StrikeAsks {
             return !!def && [2, 3].includes(def.kl || 0);
         }).map(u => u.id);
         for (const st of state.structures) {
-            if (!Teams.of(state).sameTeam(st.seat, foeSeat) || st.type !== 'bastion') continue;
+            if (!Teams.of(state).structureOnTeam(foeSeat, st) || st.type !== 'bastion') continue;
             if (!BattleField.of(combat).holds(st)) continue;
             list.push(st.id);
         }

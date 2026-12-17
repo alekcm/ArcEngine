@@ -12594,8 +12594,11 @@ const coalSetup = (n, map, seed = 11, watch = null) => {
         } else if (stage === 'objectives') {
             const option = FS_RULES.view(st, seat).setup.objectiveOptions[0];
             if (!option) throw new Error('сборка карты: у места ' + seat + ' нет жетона, который можно положить');
-            act(seat, { type: 'setupObjective', seat: option.seat, pos: option.areas[0] });
-            log.push(['objective', seat, option.seat]);
+            const command = { type: 'setupObjective', pos: option.areas[0] };
+            if (Number.isInteger(option.team)) command.team = option.team;
+            else command.seat = option.seat;
+            act(seat, command);
+            log.push(['objective', seat, Number.isInteger(option.team) ? option.team : option.seat]);
         } else if (stage === 'storms') {
             let placed = false;
             for (const sys of st.systems) {
@@ -12863,11 +12866,25 @@ rule('coal-12', '«Общий город: заплатить сразу 6 мат
     eq([cityOf(own).seat, !!cityOf(own).shared], [2, false], 'город записан за покупателем и не общий');
     eq(levels(own.st), [0, 1], 'личный город: уровень командования 1 только у владельца');
     eq(Teams.of(own.st).shares(0, cityOf(own)), false, 'личный город союзника не общий');
+    // Общие фабрики доступны обоим для личных эффектов; личный город партнёра — нет.
+    const effectTargets = open();
+    const factoryWorld = effectTargets.sys.areas.find(a => a.world && a.pos !== effectTargets.pos);
+    if (!factoryWorld) return 'в активной системе нет второго мира для общей фабрики';
+    const factory = FS_RULES.addStructure(effectTargets.st, 0, 'factory', effectTargets.sys.id, factoryWorld.pos);
+    FS_RULES.addStructure(effectTargets.st, 0, 'city', effectTargets.sys.id, effectTargets.pos);
+    FS_RULES.runEffects(effectTargets.st, 2, [{ op: 'destroyForMateriel', ofSystem: 'active', who: 'me' }], { kind: 'order', ctx: null });
+    eq(effectTargets.st.pending.question.options, [{ system: effectTargets.sys.id, pos: factoryWorld.pos }],
+        'эффект «любые ваши отряды или постройки» предлагает общую фабрику, не личный город союзника');
+    effectTargets.st.pending = null;
+    guard(effectTargets.st, 2, effectTargets.sys.id, effectTargets.pos);
+    FS_RULES.runEffects(effectTargets.st, 2, [{ op: 'destroyStructureForMateriel', bonus: 1, who: 'me' }], { kind: 'event', ctx: null });
+    eq(effectTargets.st.pending.question.options, [factory.id],
+        'эффект о постройке в дружественном мире тоже видит общую фабрику, но не личный город союзника');
     // Общий город: 6 материи сразу — уровень командования у обоих, и город команды называется общим.
     const both = open();
     eq(buy(both, 2, { shared: true }).ok, true, 'общий город покупают одной покупкой');
     eq(FS_RULES.spentOf(both.st.order), 6, 'общий город стоит 6 материи сразу');
-    eq([cityOf(both).seat, cityOf(both).shared], [2, true], 'город общий; в записи — тот, кто платил');
+    eq([cityOf(both).team, cityOf(both).shared], [0, true], 'общий город записан за командой покупателя');
     eq(levels(both.st), [1, 1], 'общий город: уровень командования 1 у обоих игроков');
     eq(Teams.of(both.st).shares(0, cityOf(both)) && Teams.of(both.st).shares(2, cityOf(both)), true, 'общий город — общая постройка команды');
     eq([FS_RULES.countFor(both.st, 0, 'yourCity'), FS_RULES.countFor(both.st, 2, 'yourCity')], [1, 1], 'карта, что считает «ваши города», видит общий город у обоих');
@@ -13010,6 +13027,12 @@ rule('coal-14', '«Жетонов приказов четыре на коман�
     co.phase = 'planning';
     co.turn = 0;
     eq(FS_RULES.canPlaceOrder(co, 0, co.systems[1].id), true, 'в систему, где стоит отряд союзника, можно');
+    const personalCity = coalEmpty(2);
+    const citySystem = personalCity.systems[1];
+    FS_RULES.addStructure(personalCity, 0, 'city', citySystem.id, worldOf(personalCity, citySystem.id));
+    personalCity.phase = 'planning'; personalCity.turn = 2;
+    eq(FS_RULES.canPlaceOrder(personalCity, 2, citySystem.id), true,
+        'в «Коалиции» команда может класть приказ в систему с личным городом союзника');
     const alone = wideEmpty(7, [0, 1, 0, 1]);
     guard(alone, 2, alone.systems[1].id, worldOf(alone, alone.systems[1].id));
     alone.phase = 'planning';
@@ -13481,13 +13504,21 @@ rule('coal-24', '«Конец партии: счёт команды — сумм
     eq([FS_RULES.teamRank(tally, [0, 3]), FS_RULES.teamRank(tally, [1, 4])], [{ objectives: 0, worlds: 2, units: 5 }, { objectives: 0, worlds: 2, units: 6 }], 'у команды — сумма обоих: миры и отряды');
     // Выбыл один игрок — команда в игре; выбыли оба — команда вне игры, остальные играют дальше.
     st = make([0, 1, 2, 3, 4]);
+    const liveTeamSystem = st.systems[2];
+    FS_RULES.addStructure(st, 2, 'factory', liveTeamSystem.id, worldOf(st, liveTeamSystem.id));
+    st.players[5].eliminated = true; // simulate the earlier loss of the teammate's last world
     FS_RULES.endRound(st);
     eq([st.players[5].eliminated, !!st.over], [true, false], 'у команды В выбыл один — партия идёт');
     eq(FS_RULES.teamStandings(st).map(side => side.seats[0]).sort(), [0, 1, 2], 'команда В, где остался один игрок, — в счёте');
+    eq(st.structures.some(s => Teams.of(st).structureOnTeam(2, s)), true, 'общая постройка остаётся с живым союзником');
     st = make([0, 1, 3, 4]);
+    const deadTeamSystem = st.systems[2];
+    FS_RULES.addStructure(st, 2, 'factory', deadTeamSystem.id, worldOf(st, deadTeamSystem.id));
+    st.players[2].eliminated = true; st.players[5].eliminated = true;
     FS_RULES.endRound(st);
     eq([st.players[2].eliminated, st.players[5].eliminated, !!st.over], [true, true, false], 'выбыли оба игрока команды В — а команды А и Б продолжают');
     eq(FS_RULES.teamStandings(st).map(side => side.seats), [[0, 3], [1, 4]], 'в счёте остались две команды');
+    eq(st.structures.some(s => Teams.of(st).structureOnTeam(2, s)), false, 'общие постройки команды удалены вместе с последним игроком');
     // Выбыли две команды из трёх — побеждает оставшаяся.
     st = make([0, 3]);
     FS_RULES.endRound(st);
@@ -14025,7 +14056,8 @@ rule('coal-35', 'Бот «Коалиции» использует общие ф�
     const view = FS_RULES.view(st, 2);
     const bot = FS_BOT.create({ seat: 2, seed: 'coal-35', level: 'veteran' });
     const facts = bot.systemFacts(view, spot.sys.id);
-    eq(facts.mine.structures.some(s => s.seat === 0 && s.type === 'factory'), true, 'фабрика союзника входит в силы команды, которые оценивает бот');
+    eq(facts.mine.structures.some(s => Teams.of(view).structureOnTeam(2, s) && s.type === 'factory'), true,
+        'фабрика команды входит в силы, которые оценивает бот');
     eq(facts.mine.units.some(u => u.seat === 0), true, 'отряды союзника входят в общую силу системы');
     eq(facts.mine.power, FSBotBrain.presence(view, 0, spot.sys.id).power + FSBotBrain.presence(view, 2, spot.sys.id).power,
         'бот складывает силу обоих игроков команды');
@@ -14108,6 +14140,20 @@ rule('coal-35', 'Бот «Коалиции» использует общие ф�
     const step = planner.next(planningView);
     eq(step && step.cmd && step.cmd.type === 'placeOrder' && step.cmd.order, 'deploy', 'бот использует оставшийся командный жетон развёртывания');
     eq(step.cmd.system, other.id, 'бот кладёт второй приказ в другую подходящую систему');
+});
+
+rule('coal-36', 'Союзник и противник в одной области — спорная область с точки зрения любого участника команды', () => {
+    const st = coalEmpty(2, 1, 19);
+    const sys = st.systems[0], pos = worldOf(st, sys.id);
+    guard(st, 0, sys.id, pos);
+    guard(st, 1, sys.id, pos);
+    eq(FS_EFFECTS.areaStanding(st, 2, sys.id, pos), 'contested',
+        'область союзника с отрядом противника — спорная для второго игрока команды');
+    st.units = [];
+    FS_RULES.addStructure(st, 0, 'factory', sys.id, pos);
+    guard(st, 1, sys.id, pos);
+    eq(FS_EFFECTS.areaStanding(st, 2, sys.id, pos), 'contested',
+        'общая фабрика союзника с отрядом противника тоже спорна');
 });
 
 // ============================================================================

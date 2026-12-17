@@ -595,8 +595,10 @@ const FSUI = {
             // How much materiel this player takes at the end of the round: the
             // income of the worlds he controls (the same count the refresh step uses).
             const income = typeof FS_RULES !== 'undefined' && FS_RULES.materielIncome ? FS_RULES.materielIncome(state, p.seat) : 0;
+            const objectives = Teams.of(state).coalition
+                ? Teams.of(state).objectiveCount(team) : (p.objectives || 0);
             const stats = this.el('div', 'fs-player-stats');
-            for (const [icon, text, title] of [['mark.objective', String(p.objectives || 0), 'Жетоны целей'], ['asset.materiel', String(p.materiel || 0), 'Материя'], ['asset.materiel', '+' + income, 'Материи в конце раунда']]) {
+            for (const [icon, text, title] of [['mark.objective', String(objectives), 'Жетоны целей'], ['asset.materiel', String(p.materiel || 0), 'Материя'], ['asset.materiel', '+' + income, 'Материи в конце раунда']]) {
                 const stat = this.el('span');
                 if (title) stat.title = title;
                 stat.append(this.iconEl(icon), this.el('b', '', text));
@@ -2687,8 +2689,10 @@ const FSUI = {
             if (p.eliminated) marks.push('выбыл');
             if (Seat.of(state).isMe(p.seat)) marks.push('вы');
             if (GamePhase.of(state).isFirst(p.seat)) marks.push('первый');
+            const objectives = Teams.of(state).coalition
+                ? Teams.of(state).objectiveCount(Teams.of(state).teamOf(p.seat)) : p.objectives;
             return p.name + ' [' + this.factionName(p.faction) + '] — материя ' + p.materiel
-                + ', целей ' + p.objectives + (marks.length ? ' (' + marks.join(', ') + ')' : '');
+                + ', целей ' + objectives + (marks.length ? ' (' + marks.join(', ') + ')' : '');
         });
         this.set('fsPlayers', lines.join('\n'));
         // The log.

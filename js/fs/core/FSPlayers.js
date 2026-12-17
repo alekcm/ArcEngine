@@ -359,8 +359,13 @@ class PlayerEntity {
 
     // --- structures -----------------------------------------------------------
 
-    /** The structure control tokens the player has left. */
+    /** The structure control tokens left: the Coalition draws from one team pool. */
     structureTokensLeft() {
+        const teams = Teams.of(this.state);
+        if (teams.coalition) {
+            const used = (this.state.structures || []).filter(s => teams.structureOnTeam(this.seat, s)).length;
+            return Math.max(0, FS_RULES_CONFIG.STRUCTURE_TOKENS * teams.members(this.seat).length - used);
+        }
         const used = (this.state.structures || []).filter(s => s.seat === this.seat).length;
         return Math.max(0, FS_RULES_CONFIG.STRUCTURE_TOKENS - used);
     }

@@ -71,7 +71,7 @@ class AdvanceRules {
             const teams = Teams.of(state);
             const foreign = state.units.some(u => teams.isFoe(seat, u.seat)
                 && u.system === target.system && u.area === target.pos)
-                || state.structures.some(s2 => teams.isFoe(seat, s2.seat)
+                || state.structures.some(s2 => teams.structureIsFoe(seat, s2)
                     && s2.system === target.system && s2.area === target.pos);
             if (foreign || (ctrl !== 'friendly' && ctrl !== 'none')) {
                 return { ok: false, error: 'Продвижение только в дружественные или никем не контролируемые области.' };
@@ -508,7 +508,7 @@ class AdvanceRules {
             // A legacy save may already have recorded an immediate capture.
             for (const cap of m.captured || []) {
                 const stDef = state.structures.find(x => x.id === cap.id);
-                if (stDef && stDef.seat === seat) stDef.seat = cap.from;
+                if (stDef && stDef.seat === seat) Teams.of(state).setStructureOwner(stDef, cap.from);
             }
             if (m.usedUncontrolled) march.returnUncontrolled();
             if (m.usedVoid) OrderMove.of(order).returnPassVoid();
@@ -568,8 +568,8 @@ class AdvanceRules {
             const area = contested[0];
             const teams = Teams.of(state);
             const their = state.units.find(u => teams.isFoe(seat, u.seat) && u.system === area.system && u.area === area.pos);
-            const structure = state.structures.find(s => teams.isFoe(seat, s.seat) && s.system === area.system && s.area === area.pos);
-            const defender = their ? their.seat : structure && structure.seat;
+            const structure = state.structures.find(s => teams.structureIsFoe(seat, s) && s.system === area.system && s.area === area.pos);
+            const defender = their ? their.seat : structure ? teams.structureOwnerSeat(structure) : null;
             if (defender === null || defender === undefined) return { ok: false, error: 'Нет защитника спорной области.' };
             PhasePlan.of(order).set('combat');
             this.engine.startCombat(state, seat, defender, area.system, area.pos);
@@ -742,7 +742,7 @@ class AdvanceRules {
         const teams = Teams.of(state);
         const victims = state.units.filter(u => u.system === target.system && u.area === target.pos && teams.isFoe(seat, u.seat))
             .concat(state.structures.filter(s => s.system === target.system && s.area === target.pos
-                && teams.isFoe(seat, s.seat) && s.type === 'bastion'));
+                && teams.structureIsFoe(seat, s) && s.type === 'bastion'));
         const defender = this.strikeDefender(state, seat, target, victims);
         // Keep the roll and its target across the optional post-roll scheme.
         // Pre-roll schemes such as «Экстерминатус» were already offered above.
@@ -853,7 +853,7 @@ class AdvanceRules {
     canTakeStructuresOf(state, seat, systemId, pos) {
         const teams = Teams.of(state);
         const enemies = state.units.some(u => teams.isFoe(seat, u.seat) && u.system === systemId && u.area === pos);
-        const list = this.engine.structuresAt(state, systemId, pos).filter(s => teams.isFoe(seat, s.seat));
+        const list = this.engine.structuresAt(state, systemId, pos).filter(s => teams.structureIsFoe(seat, s));
         return !enemies && list.length > 0 && !list.some(s => s.type === 'bastion');
     }
 
@@ -862,7 +862,8 @@ class AdvanceRules {
             this.engine.log(state, seat, 'Постройки мира нельзя взять под контроль: в нём есть вражеские отряды или бастион.');
             return false;
         }
-        const list = this.engine.structuresAt(state, systemId, pos).filter(s => Teams.of(state).isFoe(seat, s.seat));
+        const teams = Teams.of(state);
+        const list = this.engine.structuresAt(state, systemId, pos).filter(s => teams.structureIsFoe(seat, s));
         for (const s of list) {
             // Like capture after combat, a structure without a control token
             // of its new owner is destroyed rather than exceeding the supply.
@@ -871,8 +872,8 @@ class AdvanceRules {
                 this.engine.log(state, seat, 'Нет жетона контроля: постройка уничтожена.');
                 continue;
             }
-            s.seat = seat;
-            delete s.shared;
+            if (s.type === 'city') delete s.shared;
+            teams.setStructureOwner(s, seat);
             this.engine.log(state, seat, state.players[seat].name + ' берёт под контроль постройку мира: '
                 + (this.engine.structureName ? this.engine.structureName(s.type) : s.type) + '.');
         }
@@ -925,10 +926,17 @@ class AdvanceRules {
         const teams = Teams.of(state);
         const circle = GamePhase.of(state).circle();
         const rank = s => { const at = circle.indexOf(s); return at < 0 ? s + circle.length : at; };
-        const holders = [...new Set(victims.map(v => v.seat))].sort((a, b) => rank(a) - rank(b));
+        const ownerSeats = new Set();
+        for (const victim of victims) {
+            if (typeof victim.type === 'string') {
+                for (const owner of teams.structureSeats(victim)) ownerSeats.add(owner);
+            } else if (Number.isInteger(victim.seat)) ownerSeats.add(victim.seat);
+        }
+        const holders = [...ownerSeats].sort((a, b) => rank(a) - rank(b));
         if (holders.length) return holders[0];
-        return state.players.findIndex(p => teams.isFoe(seat, p.seat)
-            && state.structures.some(s => s.seat === p.seat && s.system === target.system && s.area === target.pos));
+        const structure = state.structures.find(s => teams.structureIsFoe(seat, s)
+            && s.system === target.system && s.area === target.pos);
+        return structure ? teams.structureOwnerSeat(structure) : -1;
     }
 
     cmdStrikeDamage(state, seat, cmd) {
@@ -938,16 +946,17 @@ class AdvanceRules {
         // The hits fall on the pieces of the whole struck side: the allies on the world are
         // one side, and the player who assigns them chooses among all of them.
         const teams = Teams.of(state);
-        const side = x => teams.sameTeam(x.seat, seat);
-        const unit = state.units.find(u => u.id === cmd.unit && side(u)
+        const unitOnSide = u => teams.sameTeam(u.seat, seat);
+        const structureOnSide = s => teams.structureOnSide(seat, s);
+        const unit = state.units.find(u => u.id === cmd.unit && unitOnSide(u)
             && damage.aimedAt(u.system, u.area));
         const bastion = state.structures.find(s => s.id === (cmd.structure || cmd.unit)
-            && side(s) && s.type === 'bastion' && damage.aimedAt(s.system, s.area));
+            && structureOnSide(s) && s.type === 'bastion' && damage.aimedAt(s.system, s.area));
         const victim = unit || bastion;
         if (!victim) return { ok: false, error: 'Нет такого отряда или бастиона.' };
-        const otherReady = state.units.some(u => side(u) && !u.routed
+        const otherReady = state.units.some(u => unitOnSide(u) && !u.routed
             && damage.aimedAt(u.system, u.area));
-        const hasBastion = state.structures.some(s => side(s) && s.type === 'bastion'
+        const hasBastion = state.structures.some(s => structureOnSide(s) && s.type === 'bastion'
             && damage.aimedAt(s.system, s.area));
         // A card that explicitly names the first victim overrides the normal
         // restriction on routed units; otherwise it could make the strike hang.
@@ -977,14 +986,15 @@ class AdvanceRules {
             damage.take(victim.id, health);
             if (unit) this.engine.destroyUnit(state, unit);
             else this.engine.destroyStructure(state, bastion);
-            this.engine.log(state, victim.seat, state.players[victim.seat].name
+            const ownerSeat = unit ? unit.seat : teams.structureOwnerSeat(bastion);
+            this.engine.log(state, ownerSeat, state.players[ownerSeat].name
                 + (unit ? ' теряет отряд' : ' теряет бастион') + ' под ударом с орбиты.');
         } else {
             // Not enough damage: it is ignored, the unit is not routed.
             damage.take(victim.id, damage.left);
         }
-        const left = state.units.some(u => side(u) && damage.aimedAt(u.system, u.area))
-            || state.structures.some(s => side(s) && s.type === 'bastion' && damage.aimedAt(s.system, s.area));
+        const left = state.units.some(u => unitOnSide(u) && damage.aimedAt(u.system, u.area))
+            || state.structures.some(s => structureOnSide(s) && s.type === 'bastion' && damage.aimedAt(s.system, s.area));
         if (damage.spent || !left) this.endStrike(state);
         return { ok: true };
     }

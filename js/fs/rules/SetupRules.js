@@ -119,7 +119,11 @@ class SetupRules {
         // of two. A split that is not legal leaves the party a free-for-all.
         const teams = Teams.of(state);
         if (opts.teams) teams.assign(opts.teams, opts.coalition);
-        if (teams.coalition) this.pourStocks(state);
+        if (teams.coalition) {
+            state.teamObjectives = Array(teams.count).fill(0);
+            state.teamObjectivePools = Array.from({ length: teams.count }, () => []);
+            this.pourStocks(state);
+        }
 
         // --- the tiles: every player gets their home tile and two base tiles
         // A and B are the two faces of one physical tile, not separate tiles.
@@ -161,14 +165,15 @@ class SetupRules {
         rows.forEach((n, r) => { for (let c = 0; c < n; c++) cells.push({ row: r, col: c }); });
         const seatOrder = [];
         for (const seat of GamePhase.of(state).circle()) seatOrder.push(seat);
-        // «Each player gives two of his objective tokens to each other player»:
-        // the pool holds the SEATS of the owners — two players of one faction
-        // each hand out their own tokens. In the team game a player hands out
-        // three tokens of each FOE and none of his teammate: every faction still
-        // has six tokens on the board, and the tokens of a team are common.
+        // Outside the coalition, setup still tracks whose faction medallion is being
+        // placed. In the coalition the pool itself belongs to Team X: tokens keep a
+        // faction only as their printed face, never as an individual owner.
         for (const p of state.players) {
+            if (teams.coalition) {
+                delete p.objectivePool;
+                continue;
+            }
             p.objectivePool = [];
-            if (teams.coalition) continue;
             for (const opponent of state.players) {
                 if (opponent.seat === p.seat) continue;
                 if (!teams.active) p.objectivePool.push(opponent.seat, opponent.seat);
@@ -178,15 +183,17 @@ class SetupRules {
             }
         }
         if (teams.coalition) {
-            // A coalition team places the tokens of the OTHER teams, as one pool kept by its
-            // holder: each player of a foe team gives it his tokens — one (map 1) or two (the
-            // four tokens a team has on map 2).
-            const sides = teams.sides();
-            for (const side of sides) {
-                const pool = state.players[teams.holder(side[0])].objectivePool;
-                for (const foe of sides) {
-                    if (foe === side) continue;
-                    for (const owner of foe) for (let i = 0; i < teams.tokensPerMember(); i++) pool.push(owner);
+            for (const ownSide of teams.sides()) {
+                const team = teams.teamOf(ownSide[0]);
+                const pool = state.teamObjectivePools[team];
+                for (const foeSide of teams.sides()) {
+                    const foeTeam = teams.teamOf(foeSide[0]);
+                    if (foeTeam === team) continue;
+                    for (const member of foeSide) {
+                        for (let i = 0; i < teams.tokensPerMember(); i++) {
+                            pool.push({ team: foeTeam, faction: state.players[member].faction });
+                        }
+                    }
                 }
             }
         }
@@ -393,18 +400,20 @@ class SetupRules {
         const teams = Teams.of(state);
         for (const area of sys.areas) {
             if (!area.world || !area.world.objective) continue;
-            const tokenSeat = this.pickObjectiveToken(state, owner, used);
-            if (tokenSeat == null) continue;
-            used.add(teams.tokenSlot(tokenSeat));
-            state.objectives.push(this.objectiveToken(state, tokenSeat, sys.id, area.pos));
+            const tokenOwner = this.pickObjectiveToken(state, owner, used);
+            if (tokenOwner == null) continue;
+            used.add(teams.coalition ? teams.teamTokenSlot(tokenOwner.team) : teams.tokenSlot(tokenOwner));
+            state.objectives.push(this.objectiveToken(state, tokenOwner, sys.id, area.pos));
         }
     }
 
-    // A token on the board: the owner's seat is the key, the faction is kept
-    // for the picture (two players of one faction have the same medallion and
-    // differ by the colour of the flag).
-    objectiveToken(state, ownerSeat, systemId, pos) {
-        return { id: this.engine.uid(state, 'obj'), seat: ownerSeat, faction: state.players[ownerSeat].faction, system: systemId, area: pos };
+    // Coalition tokens belong to a team. The faction is retained only as the
+    // token's printed face for rules that name a faction; it is not ownership.
+    objectiveToken(state, owner, systemId, pos) {
+        if (Teams.of(state).coalition && owner && typeof owner === 'object') {
+            return { id: this.engine.uid(state, 'obj'), team: owner.team, faction: owner.faction, system: systemId, area: pos };
+        }
+        return { id: this.engine.uid(state, 'obj'), seat: owner, faction: state.players[owner].faction, system: systemId, area: pos };
     }
 
     setupLegalCells(state) {
@@ -490,7 +499,7 @@ class SetupRules {
                 return { ok: false, error: 'Постройка размещается на мире без постройки.' };
             }
             initial.structures[cmd.structure]--;
-            this.addStructure(state, seat, cmd.structure, sys.id, area.pos);
+            this.addStructure(state, seat, cmd.structure, sys.id, area.pos, { placedBy: seat });
         }
         return { ok: true };
     }
@@ -499,7 +508,9 @@ class SetupRules {
         const error = this.setupGuard(state, seat, 'forces');
         if (error) return error;
         const items = cmd.kind === 'unit' ? state.units : cmd.kind === 'structure' ? state.structures : null;
-        const item = items && items.find(x => x.id === cmd.id && x.seat === seat && x.system === BoardSetup.of(state).currentSystem);
+        const item = items && items.find(x => x.id === cmd.id
+            && (cmd.kind === 'unit' ? x.seat === seat : (x.placedBy === seat || (x.placedBy === undefined && x.seat === seat)))
+            && x.system === BoardSetup.of(state).currentSystem);
         if (!item) return { ok: false, error: 'Можно убрать только свою начальную фигуру с текущего тайла.' };
         items.splice(items.indexOf(item), 1);
         const pool = state.players[seat].initialForces[cmd.kind === 'unit' ? 'units' : 'structures'];
@@ -603,12 +614,23 @@ class SetupRules {
         if (!board.is(BoardSetup.OBJECTIVES)) return [];
         const sys = this.engine.system(state, board.currentSystem);
         const teams = Teams.of(state);
-        const pool = state.players[teams.holder(board.turn)].objectivePool;
+        const pool = teams.objectivePool(board.turn);
         const here = state.objectives.filter(o => o.system === sys.id);
-        const used = new Set(here.map(o => teams.tokenSlot(this.engine.objectiveOwnerSeat(state, o))));
+        const used = new Set(here.map(o => teams.objectiveSlot(o)));
         const occupied = new Set(here.map(o => o.area));
         const areas = sys.areas.filter(a => a.world && a.world.objective && !occupied.has(a.pos)).map(a => a.pos);
         if (!areas.length || !pool.length) return [];
+        if (teams.coalition) {
+            const counts = new Map();
+            for (const token of pool) counts.set(token.team, (counts.get(token.team) || 0) + 1);
+            const max = Math.max(...counts.values());
+            return [...counts.keys()].filter(team => counts.get(team) === max && !used.has(teams.teamTokenSlot(team)))
+                .sort((a, b) => a - b)
+                .map(team => {
+                    const token = pool.find(entry => entry.team === team);
+                    return { team, faction: token.faction, name: Teams.label(team), areas };
+                });
+        }
         const counts = new Map();
         for (const owner of pool) counts.set(owner, (counts.get(owner) || 0) + 1);
         const max = Math.max(...counts.values());
@@ -617,10 +639,20 @@ class SetupRules {
             .map(owner => ({ seat: owner, faction: state.players[owner].faction, name: state.players[owner].name, areas }));
     }
 
-    // The option a command names: by the owner's seat, or — for the older form
-    // of the command — by the faction, when that names exactly one owner.
+    // Coalition commands name a team, never an allied player's seat. The seat/faction
+    // forms remain accepted for older clients and non-coalition setup.
     setupObjectiveOptionFor(state, cmd) {
         const options = this.setupObjectiveOptions(state);
+        const teams = Teams.of(state);
+        if (teams.coalition) {
+            if (Number.isInteger(cmd.team)) return { option: options.find(x => x.team === cmd.team) || null };
+            if (Number.isInteger(cmd.seat)) {
+                const team = teams.teamOf(cmd.seat);
+                return { option: options.find(x => x.team === team) || null };
+            }
+            const byFaction = options.filter(x => x.faction === cmd.faction);
+            return { option: byFaction[0] || null };
+        }
         if (Number.isInteger(cmd.seat)) return { option: options.find(x => x.seat === cmd.seat) || null };
         const byFaction = options.filter(x => x.faction === cmd.faction);
         if (byFaction.length > 1) return { option: null, error: 'Эту фракцию играют несколько игроков — укажите, чей это жетон.' };
@@ -633,9 +665,20 @@ class SetupRules {
         const found = this.setupObjectiveOptionFor(state, cmd);
         const option = found.option && found.option.areas.includes(cmd.pos) ? found.option : null;
         if (!option) return { ok: false, error: found.error || 'Выберите допустимый жетон и свободное место цели на текущем тайле.' };
-        const pool = state.players[Teams.of(state).holder(seat)].objectivePool;
-        pool.splice(pool.indexOf(option.seat), 1);
-        state.objectives.push(this.objectiveToken(state, option.seat, BoardSetup.of(state).currentSystem, cmd.pos));
+        const teams = Teams.of(state);
+        const pool = teams.objectivePool(seat);
+        let tokenOwner;
+        if (teams.coalition) {
+            const at = pool.findIndex(token => token.team === option.team);
+            if (at < 0) return { ok: false, error: 'У команды больше нет жетонов этой цели.' };
+            tokenOwner = pool.splice(at, 1)[0];
+        } else {
+            const at = pool.indexOf(option.seat);
+            if (at < 0) return { ok: false, error: 'У игрока больше нет этого жетона цели.' };
+            pool.splice(at, 1);
+            tokenOwner = option.seat;
+        }
+        state.objectives.push(this.objectiveToken(state, tokenOwner, BoardSetup.of(state).currentSystem, cmd.pos));
         if (!this.setupObjectiveOptions(state).length) this.advanceSetupTurn(state);
         return { ok: true };
     }
@@ -745,6 +788,7 @@ class SetupRules {
             if (storm) state.storms.push(storm);
         }
         this.takeStartChoiceLeft(state);
+        for (const structure of state.structures) delete structure.placedBy;
         BoardSetup.of(state).finish();
         GamePhase.of(state).start(GamePhase.PLANNING);
         GamePhase.of(state).turn = GamePhase.of(state).firstPlayer;
@@ -770,25 +814,32 @@ class SetupRules {
                 if (!left) break;
                 if (!area.world) continue;
                 if (!this.engine.canPlaceStructure(state, seat, sys.id, area.pos, { ignoreControl: true }).ok) continue;
-                this.addStructure(state, seat, type, sys.id, area.pos); left--;
+                this.addStructure(state, seat, type, sys.id, area.pos, { placedBy: seat }); left--;
             }
             initial.structures[type] = left;
         }
     }
 
-    // The owner (seat) whose token the automatic composition puts next; null
-    // when nothing fits. `used` — the owners already present on this tile.
+    // The automatic composition puts one token of a team on a tile at most;
+    // Coalition pools and token owners are team entities, not member seats.
     pickObjectiveToken(state, seat, used) {
         const teams = Teams.of(state);
-        const p = state.players[teams.holder(seat)];
+        const pool = teams.objectivePool(seat);
         const counts = new Map();
-        for (const owner of p.objectivePool) counts.set(owner, (counts.get(owner) || 0) + 1);
+        if (teams.coalition) {
+            for (const token of pool) counts.set(token.team, (counts.get(token.team) || 0) + 1);
+            const candidates = [...counts.keys()].filter(team => !used.has(teams.teamTokenSlot(team)) && counts.get(team) > 0);
+            if (!candidates.length) return null;
+            candidates.sort((a, b) => (counts.get(b) - counts.get(a)) || (a - b));
+            const team = candidates[0], at = pool.findIndex(token => token.team === team);
+            return at < 0 ? null : pool.splice(at, 1)[0];
+        }
+        for (const owner of pool) counts.set(owner, (counts.get(owner) || 0) + 1);
         const candidates = [...counts.keys()].filter(owner => !used.has(teams.tokenSlot(owner)) && counts.get(owner) > 0);
         if (!candidates.length) return null;
-        // The owner with the most tokens first; the lower seat on a tie.
         candidates.sort((a, b) => (counts.get(b) - counts.get(a)) || (a - b));
         const pick = candidates[0];
-        p.objectivePool.splice(p.objectivePool.indexOf(pick), 1);
+        pool.splice(pool.indexOf(pick), 1);
         return pick;
     }
 
@@ -817,8 +868,11 @@ class SetupRules {
         return unit;
     }
 
-    addStructure(state, seat, type, systemId, pos) {
-        const s = { id: this.engine.uid(state, 's'), seat, type, system: systemId, area: pos };
+    addStructure(state, seat, type, systemId, pos, opts = null) {
+        const s = { id: this.engine.uid(state, 's'), type, system: systemId, area: pos };
+        if (opts && opts.shared) s.shared = true;
+        if (opts && Number.isInteger(opts.placedBy)) s.placedBy = opts.placedBy;
+        Teams.of(state).setStructureOwner(s, seat);
         state.structures.push(s);
         return s;
     }

@@ -82,7 +82,7 @@ class DestroySteps {
             sum += def ? (def.cost || 0) : 0;
             R.destroyUnit(state, u);
         }
-        const built = state.structures.filter(s2 => s2.seat === owner
+        const built = state.structures.filter(s2 => Teams.of(state).shares(owner, s2)
             && s2.system === area.system && s2.area === area.pos);
         for (const s2 of built.slice()) {
             sum += (R.structureStats(s2.type) || {}).cost || 0;
@@ -152,7 +152,7 @@ class DestroySteps {
             step.unitSystem = u.system;
             /** @type {any[]} */
             const foeStructs = state.structures
-                .filter(x => Teams.of(state).isFoe(seat, x.seat) && x.system === u.system).map(x => x.id);
+                .filter(x => Teams.of(state).structureIsFoe(seat, x) && x.system === u.system).map(x => x.id);
             if (!foeStructs.length) {
                 R.log(state, seat, 'В этой системе нет вражеской постройки: «Саботаж» не выполняется.');
                 return null;
@@ -164,7 +164,7 @@ class DestroySteps {
             } };
         }
         const st = state.structures.find(x => x.id === answer.structure
-            && Teams.of(state).isFoe(seat, x.seat) && x.system === step.unitSystem);
+            && Teams.of(state).structureIsFoe(seat, x) && x.system === step.unitSystem);
         const u = state.units.find(x => x.id === step.unitId && x.seat === seat
             && !x.routed && x.system === step.unitSystem);
         // Never destroy the building if the previously selected price is gone.
@@ -195,7 +195,7 @@ class DestroySteps {
     // пуритане»): the price is paid by the building, the reward is its cost.
     static destroyStructureForMateriel(effects, f) {
         const { R, state, seat, step, answer } = f;
-        const st = state.structures.find(x => x.id === answer.structure && x.seat === seat);
+        const st = state.structures.find(x => x.id === answer.structure && Teams.of(state).shares(seat, x));
         if (!st) return null;
         const cost = (R.structureStats(st.type) || {}).cost || 0;
         R.destroyStructure(state, st);
@@ -229,6 +229,9 @@ class DestroySteps {
         s.type = type;
         // Whatever the structure becomes, it is no longer the shared city of a coalition team.
         delete s.shared;
+        // A factory or bastion stays team-owned; a replacement city is the
+        // personal city of the player who chose the replacement.
+        Teams.of(state).setStructureOwner(s, seat);
         R.log(state, seat, state.players[seat].name + ' заменяет постройку: ' + wasName
             + ' → ' + R.structureName(type) + '.');
         step.done = true;

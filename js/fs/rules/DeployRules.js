@@ -105,7 +105,7 @@ class DeployRules {
         // Only the friendly and the uncontrolled areas — and the ones an ally holds.
         const teams = Teams.of(state);
         const theirs = state.units.some(u => u.system === systemId && u.area === pos && teams.isFoe(seat, u.seat))
-            || state.structures.some(st => teams.isFoe(seat, st.seat) && st.system === systemId && st.area === pos);
+            || state.structures.some(st => teams.structureIsFoe(seat, st) && st.system === systemId && st.area === pos);
         if (theirs) return { ok: false, error: 'Нельзя развёртывать в чужую область.' };
         // The five-unit restriction applies to Advance movement, not Deploy
         // or placement. Excess over the printed capacity is resolved afterwards.
@@ -136,7 +136,7 @@ class DeployRules {
         // The card that says otherwise: «…в дружественном мире, где уже есть 1
         // ваша постройка другого типа» — exactly one of his, of another kind.
         if (o.allowOccupied === 'otherType') {
-            const mine = there.filter(x => x.seat === seat);
+            const mine = there.filter(x => Teams.of(state).shares(seat, x));
             const other = there.length === 1 && mine.length === 1 && mine[0].type !== o.kind;
             if (other) return { ok: true };
             return { ok: false, error: 'Там нужна одна ваша постройка другого типа.' };
@@ -448,8 +448,7 @@ class DeployRules {
         });
         if (!place.ok) return place;
         if (cache) builder.payAsset('cache', 1);
-        const structure = this.engine.addStructure(state, seat, type, cmd.system, cmd.pos);
-        if (shared) structure.shared = true;
+        const structure = this.engine.addStructure(state, seat, type, cmd.system, cmd.pos, { shared });
         const name = this.engine.structureName(type, shared);
         this.engine.log(state, seat, p.name + ' построил: ' + name + '.');
         Purchases.of(order).add({ kind: 'structure', id: structure.id, seat, type, name, cost: rawCost, cache });

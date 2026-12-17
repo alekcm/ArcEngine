@@ -311,7 +311,7 @@ class FSBot {
         const own = here.filter(u => u.seat === this.seat);
         const enemy = here.filter(u => teams.isFoe(this.seat, u.seat));
         const token = (view.objectives || []).some(o => o.system === field.system && o.area === field.pos
-            && teams.sameTeam(this.R.objectiveOwnerSeat(view, o), this.seat));
+            && teams.ownsObjective(this.seat, o));
         this.memory.fight = {
             c, key, system: field.system, pos: field.pos,
             round: GamePhase.of(view).round,
@@ -475,8 +475,11 @@ class FSBot {
         const pick = this.choose(rnd, candidates, 'plan') || candidates[0];
         const changed = !m.plan || m.plan.kind !== pick.kind || m.plan.foe !== pick.foe;
         const me = view.players[this.seat];
-        const captured = (me.objectives || 0) > m.objectives;
-        m.objectives = me.objectives || 0;
+        const teams = Teams.of(view);
+        const objectives = teams.active
+            ? teams.objectiveCount(teams.teamOf(this.seat)) : (me.objectives || 0);
+        const captured = objectives > m.objectives;
+        m.objectives = objectives;
         const lineKind = captured && botChance(rnd, 0.8) ? 'capture' : (changed ? (pick.trigger || pick.kind) : (botChance(rnd, 0.35) ? pick.kind : ''));
         m.plan = { round, kind: pick.kind, foe: pick.foe === undefined ? null : pick.foe, target: pick.target || null, targetDefence: pick.targetDefence === undefined ? null : pick.targetDefence, trigger: pick.trigger || null,
             changed, line: lineKind ? FS_BOT_PERSONAS.line(this.character(view).faction, this.character(view).id, lineKind, rnd) : '', said: false };
@@ -780,7 +783,7 @@ class FSBot {
     /** Does the victory token of my faction (of my team) lie on this world? */
     ownTokenAt(view, system, pos) {
         const teams = Teams.of(view);
-        return (view.objectives || []).some(o => o.system === system && o.area === pos && teams.sameTeam(this.R.objectiveOwnerSeat(view, o), this.seat));
+        return (view.objectives || []).some(o => o.system === system && o.area === pos && teams.ownsObjective(this.seat, o));
     }
 
     // --- the capacity of the areas ----------------------------------------------
@@ -826,7 +829,7 @@ class FSBot {
      */
     areaAnswer(view, q, opts, rnd) {
         if (!opts.length) return undefined;
-        const R = this.R, B = this.brain, seat = this.seat;
+        const R = this.R, B = this.brain, seat = this.seat, teams = Teams.of(view);
         // A move of «any number» names no count in the question: the units
         // already chosen are in the stash of the pending question, the safe
         // reading is that many pieces.
@@ -848,7 +851,7 @@ class FSBot {
             if (targetSystem && a.system === targetSystem) s += 6;
             if (plan && plan.kind === 'defend' && this.ownTokenAt(view, a.system, a.pos)) s += 4;
             // A world with a factory or a city feeds the next round.
-            if (view.structures.some(st => st.seat === seat && st.system === a.system && st.area === a.pos)) s += 2;
+            if (view.structures.some(st => teams.shares(seat, st) && st.system === a.system && st.area === a.pos)) s += 2;
             const world = R.area(R.system(view, a.system), a.pos);
             if (world && world.world) s += 0.5;
             // A defended world is a place to land if the landing is contested by
@@ -875,10 +878,10 @@ class FSBot {
      * capacity: the order is better left alone.
      */
     guardProductionUseless(view, seat = this.seat) {
-        const R = this.R;
+        const R = this.R, teams = Teams.of(view);
         if (!FS_EFFECTS.abilityFor(R.faction(view, seat)).some(step => step.op === 'guardDeploy')) return false;
         const active = OrderContext.of(view.order).system;
-        return !view.structures.some(st => Teams.of(view).shares(seat, st) && st.type === 'factory' && st.system === active
+        return !view.structures.some(st => teams.shares(seat, st) && st.type === 'factory' && st.system === active
             && this.roomAt(view, st.system, st.area) >= 2);
     }
 
@@ -963,7 +966,7 @@ class FSBot {
         // The allies on the struck world are one side: the hits fall on the pieces of both.
         const teams = Teams.of(view);
         const units = view.units.filter(u => teams.sameTeam(u.seat, seat) && u.system === sys && u.area === pos);
-        const bastions = view.structures.filter(s => teams.sameTeam(s.seat, seat) && s.type === 'bastion' && s.system === sys && s.area === pos);
+        const bastions = view.structures.filter(s => teams.structureOnSide(seat, s) && s.type === 'bastion' && s.system === sys && s.area === pos);
         const order = [];
         const first = damage.first ? units.find(u => u.id === damage.first) : null;
         if (first) order.push(first);
@@ -1292,7 +1295,8 @@ class FSBot {
             + sum(['city', 'factory', 'bastion'], type => structureWeight((faction.start || {})[type] || 0));
         const pool = sum(Object.entries(initial.units), ([id, n]) => n * price(id)) + sum(Object.values(initial.structures), structureWeight);
         const warriors = sum(view.units.filter(u => u.seat === seat && u.system === sys.id), u => price(u.unit));
-        const structures = view.structures.filter(s => s.seat === seat && s.system === sys.id).length;
+        const structures = view.structures.filter(s => (s.placedBy === seat || (s.placedBy === undefined && s.seat === seat))
+            && s.system === sys.id).length;
         // The reserve of the system is what the starting forces still held as it began.
         const reserve = B.setupShare(pool + warriors + structureWeight(structures), total);
         const hand = view.setup.hand || BoardSetup.of(view).hand(seat);
@@ -1365,20 +1369,24 @@ class FSBot {
         const teams = Teams.of(view);
         for (const opt of options) {
             // The token of a team goes far from every tile of that team.
-            const theirs = view.systems.filter(s => s.owner !== undefined && s.owner !== null && teams.sameTeam(s.owner, opt.seat));
+            const theirs = view.systems.filter(s => s.owner !== undefined && s.owner !== null
+                && (Number.isInteger(opt.team) ? teams.teamOf(s.owner) === opt.team : teams.sameTeam(s.owner, opt.seat)));
             const far = sys && theirs.length ? Math.min(...theirs.map(s => dist(s, sys))) : 2;
             for (const pos of opt.areas) {
                 const area = sys ? R.area(sys, pos) : null;
                 // What my team holds in the area is the guard of the token.
                 const held = sys && view.units.some(u => teams.sameTeam(u.seat, seat) && u.system === sys.id && u.area === pos);
-                const guarded = sys && view.structures.some(s => teams.sameTeam(s.seat, seat) && s.system === sys.id && s.area === pos);
+                const guarded = sys && view.structures.some(s => teams.shares(seat, s) && s.system === sys.id && s.area === pos);
                 let score = far * 1.5 + (held ? 2 : 0) + (guarded ? 1 : 0) - (area && area.world ? (area.world.materiel || 0) * 0.3 : 0);
                 candidates.push({ opt, pos, score: score + rnd() * 0.3 });
             }
         }
         const pick = this.choose(rnd, candidates, 'setupObjective');
         if (!pick) return null;
-        return { cmd: { type: 'setupObjective', seat: pick.opt.seat, faction: pick.opt.faction, pos: pick.pos }, must: true, label: 'setupObjective' };
+        const cmd = { type: 'setupObjective', faction: pick.opt.faction, pos: pick.pos };
+        if (Number.isInteger(pick.opt.team)) cmd.team = pick.opt.team;
+        else cmd.seat = pick.opt.seat;
+        return { cmd, must: true, label: 'setupObjective' };
     }
 
     /**
@@ -1408,7 +1416,7 @@ class FSBot {
     stakeAt(view, systemId) {
         const R = this.R, seat = this.seat, teams = Teams.of(view);
         let stake = 0;
-        for (const s of view.structures) if (teams.sameTeam(s.seat, seat) && s.system === systemId) stake += s.type === 'city' ? 1.5 : 1;
+        for (const s of view.structures) if (teams.shares(seat, s) && s.system === systemId) stake += s.type === 'city' ? 1.5 : 1;
         for (const u of view.units) if (teams.sameTeam(u.seat, seat) && u.system === systemId) stake += 0.3;
         for (const o of view.objectives || []) if (o.system === systemId && teams.isFoe(seat, R.objectiveOwnerSeat(view, o)) && R.control(view, seat, o.system, o.area) === 'friendly') stake += 2;
         return stake;
@@ -1499,7 +1507,7 @@ class FSBot {
         const workingSeats = this.teamwork && teams.coalition ? teams.partners(seat) : [seat];
         const mine = workingSeats.length === 1 ? B.presence(view, seat, systemId) : {
             units: view.units.filter(u => workingSeats.includes(u.seat) && u.system === systemId),
-            structures: view.structures.filter(s => workingSeats.includes(s.seat) && s.system === systemId),
+            structures: view.structures.filter(s => teams.structureOnTeam(seat, s) && s.system === systemId),
             power: workingSeats.reduce((sum, member) => sum + B.presence(view, member, systemId).power, 0),
         };
         const neighbours = R.neighbors(view, systemId).filter(n => !R.stormOn(view, systemId, n));
@@ -1516,8 +1524,11 @@ class FSBot {
             } else if (neighbours.includes(u.system)) foeNear += B.unitPower(def);
         }
         for (const s of view.structures) {
-            if (!teams.isFoe(seat, s.seat)) continue;
-            if (s.system === systemId) { foeStructures++; foeSeats.add(s.seat); }
+            if (!teams.structureIsFoe(seat, s)) continue;
+            if (s.system === systemId) {
+                foeStructures++;
+                for (const owner of teams.structureSeats(s)) foeSeats.add(owner);
+            }
         }
         // Who of mine may arrive by an advance here: the ships from the system
         // and its neighbours, the ground units only along a friendly path.
@@ -1759,7 +1770,7 @@ class FSBot {
     enemyAt(view, system, pos) {
         const seat = this.seat, teams = Teams.of(view);
         return view.units.some(u => teams.isFoe(seat, u.seat) && u.system === system && u.area === pos)
-            || view.structures.some(s => teams.isFoe(seat, s.seat) && s.system === system && s.area === pos);
+            || view.structures.some(s => teams.structureIsFoe(seat, s) && s.system === system && s.area === pos);
     }
 
     advance(view, rnd, order) {
@@ -1830,8 +1841,8 @@ class FSBot {
         let worth = 1;
         const teams = Teams.of(view);
         for (const u of view.units) if (teams.isFoe(seat, u.seat) && u.system === t.system && u.area === t.pos) worth += B.unitValue(R.unitOf(view, u)) * 0.5;
-        for (const s of view.structures) if (teams.isFoe(seat, s.seat) && s.system === t.system && s.area === t.pos) worth += s.type === 'city' ? 2 : 1.5;
-        const myToken = (view.objectives || []).some(o => o.system === t.system && o.area === t.pos && teams.sameTeam(R.objectiveOwnerSeat(view, o), seat));
+        for (const s of view.structures) if (teams.structureIsFoe(seat, s) && s.system === t.system && s.area === t.pos) worth += s.type === 'city' ? 2 : 1.5;
+        const myToken = (view.objectives || []).some(o => o.system === t.system && o.area === t.pos && teams.ownsObjective(seat, o));
         if (myToken) worth += 3;
         return worth;
     }
@@ -1968,8 +1979,9 @@ class FSBot {
             for (const s of foes) {
                 theirPower += B.powerAt(view, s, sys.id, area.pos);
                 for (const u of view.units) if (u.seat === s && u.system === sys.id && u.area === area.pos) theirValue += B.unitValue(R.unitOf(view, u));
-                for (const st of view.structures) if (st.seat === s && st.system === sys.id && st.area === area.pos) theirValue += st.type === 'city' ? 3 : 2;
             }
+            for (const st of view.structures) if (teams.structureIsFoe(seat, st)
+                && st.system === sys.id && st.area === area.pos) theirValue += st.type === 'city' ? 3 : 2;
             const myPower = groupPower + B.powerOf(view, already);
             const odds = B.odds(myPower, theirPower, true);
             // No token, no cheap reason to lose a whole group: the bot keeps
@@ -2051,7 +2063,7 @@ class FSBot {
         for (const u of sources.values()) {
             // A world that the teammate holds stays friendly, whoever leaves it.
             const left = view.units.some(x => teams.sameTeam(x.seat, seat) && x.system === u.system && x.area === u.area && !group.includes(x));
-            const structures = view.structures.some(s => teams.sameTeam(s.seat, seat) && s.system === u.system && s.area === u.area);
+            const structures = view.structures.some(s => teams.shares(seat, s) && s.system === u.system && s.area === u.area);
             if (left || structures) continue;
             const from = R.area(R.system(view, u.system), u.area);
             if (from && from.world) {

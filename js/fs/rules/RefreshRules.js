@@ -51,12 +51,14 @@ class RefreshRules {
     /** The tie-breaks of a team: the tokens its players collected, their worlds and their units. */
     teamRank(state, seats) {
         const rank = { objectives: 0, worlds: 0, units: 0 };
+        const teams = Teams.of(state);
         for (const seat of seats) {
             const mine = this.rank(state, state.players[seat]);
-            rank.objectives += mine.objectives;
+            if (!teams.coalition) rank.objectives += mine.objectives;
             rank.worlds += mine.worlds;
             rank.units += mine.units;
         }
+        if (teams.coalition && seats.length) rank.objectives = teams.objectiveCount(teams.teamOf(seats[0]));
         return rank;
     }
 
@@ -126,7 +128,7 @@ class RefreshRules {
         const p = state.players[seat];
         if (!p) return false;
         state.objectives.splice(at, 1);
-        p.objectives = (p.objectives || 0) + 1;
+        Teams.of(state).addObjective(seat);
         const sys = this.engine.system(state, obj.system);
         const area = sys ? this.engine.area(sys, obj.area) : null;
         this.engine.log(state, seat, p.name + ' собирает маркер цели'
@@ -150,10 +152,16 @@ class RefreshRules {
             // game his teammate does too — the tokens of a team are common.
             const p = this.engine.objectiveCollector(state, obj);
             if (!p) { left.push(obj); continue; }
-            p.objectives += 1;
+            Teams.of(state).addObjective(p.seat);
             const owner = this.engine.objectiveOwnerSeat(state, obj);
-            this.engine.log(state, p.seat, p.name + ' забрал цель' + (owner !== p.seat ? ' союзника ' + state.players[owner].name : '')
-                + ' с мира ' + (this.engine.area(this.engine.system(state, obj.system), obj.area).world || {}).name + '.');
+            const name = (this.engine.area(this.engine.system(state, obj.system), obj.area).world || {}).name;
+            if (Teams.of(state).coalition) {
+                this.engine.log(state, p.seat, p.name + ' забирает жетон ' + Teams.label(Teams.of(state).objectiveTeam(obj))
+                    + ' с мира ' + name + '.');
+            } else {
+                this.engine.log(state, p.seat, p.name + ' забрал цель' + (owner !== p.seat ? ' союзника ' + state.players[owner].name : '')
+                    + ' с мира ' + name + '.');
+            }
         }
         state.objectives = left;
         // «When a player has collected a number of his objective tokens equal to
@@ -389,6 +397,7 @@ class RefreshRules {
             for (const u of p.upgrades) u.used = false;
         }
         for (const s of state.storms) s.moved = false;
+        const teams = Teams.of(state);
         // The players without a friendly world are out of the game. A world,
         // not just an area: «a player is eliminated if he does not have any
         // friendly worlds» — a lone ship in a void holds no world, and the
@@ -399,7 +408,18 @@ class RefreshRules {
                 p.eliminated = true;
                 this.engine.log(state, p.seat, p.name + ' выбывает: у него не осталось миров.');
                 for (const u of state.units.filter(u => u.seat === p.seat)) this.engine.destroyUnit(state, u);
-                for (const s of state.structures.filter(s => s.seat === p.seat)) this.engine.destroyStructure(state, s);
+                for (const s of state.structures.filter(s => s.seat === p.seat
+                    && (!teams.coalition || teams.structureTeam(s) === null))) this.engine.destroyStructure(state, s);
+            }
+        }
+        // A common structure survives the elimination of one teammate, but
+        // leaves play when the whole Coalition team is eliminated.
+        if (teams.coalition) {
+            for (const structure of state.structures.slice()) {
+                const team = teams.structureTeam(structure);
+                if (team === null) continue;
+                const aliveMate = (teams.sides()[team] || []).some(seat => !state.players[seat].eliminated);
+                if (!aliveMate) this.engine.destroyStructure(state, structure);
             }
         }
         const alive = state.players.filter(p => !p.eliminated);

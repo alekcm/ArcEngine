@@ -71,7 +71,7 @@ class BattleField {
     bastions(state, seat) {
         const teams = Teams.of(state);
         return (state.structures || [])
-            .filter(s => teams.sameTeam(seat, s.seat) && s.type === 'bastion' && this.holds(s));
+            .filter(s => teams.structureOnSide(seat, s) && s.type === 'bastion' && this.holds(s));
     }
 
     /** The units here that are foes of a seat: everybody who is not on his team. */

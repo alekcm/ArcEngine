@@ -185,7 +185,7 @@ class RequisitionRules {
         // piece currently on its board.
         const teams = Teams.of(state);
         return (state.units || []).some(unit => unit.system === system.id && teams.isFoe(seat, unit.seat))
-            || (state.structures || []).some(structure => structure.system === system.id && teams.isFoe(seat, structure.seat));
+            || (state.structures || []).some(structure => structure.system === system.id && teams.structureIsFoe(seat, structure));
     }
 
     unitFits(state, system, pos, count) {
@@ -343,17 +343,23 @@ class RequisitionRules {
         const board = BoardSetup.of(state);
         const system = this.engine.system(state, board.currentSystem);
         if (!system) return [];
-        const p = state.players[seat];
-        const initial = p.initialForces && p.initialForces.structures || {};
-        const reserved = Object.values(initial).reduce((n, x) => n + (Number(x) || 0), 0);
-        const already = (state.structures || []).filter(s => s.seat === seat).length;
-        if (already + reserved + 1 > FS_RULES_CONFIG.STRUCTURE_TOKENS) return [];
+        const teams = Teams.of(state);
+        const seats = teams.coalition ? teams.members(seat) : [seat];
+        const reserved = seats.reduce((sum, member) => {
+            const initial = state.players[member].initialForces && state.players[member].initialForces.structures || {};
+            return sum + Object.values(initial).reduce((n, x) => n + (Number(x) || 0), 0);
+        }, 0);
+        const already = (state.structures || []).filter(s => teams.coalition
+            ? teams.structureOnTeam(seat, s) : s.seat === seat).length;
+        if (already + reserved + 1 > FS_RULES_CONFIG.STRUCTURE_TOKENS * seats.length) return [];
         if (!this.engine.canTakeStructure(state, seat, card.structure).ok) return [];
         const out = [];
         for (const area of system.areas) {
             if (!area.world || !this.engine.canPlaceStructure(state, seat, system.id, area.pos, { ignoreControl: true }).ok) continue;
             const copy = JSON.parse(JSON.stringify(state));
-            copy.structures.push({ id: 'requisition-fit-structure', seat, type: card.structure, system: system.id, area: area.pos });
+            const candidate = { id: 'requisition-fit-structure', type: card.structure, system: system.id, area: area.pos };
+            Teams.of(copy).setStructureOwner(candidate, seat);
+            copy.structures.push(candidate);
             if (!this.requisitionInitialForcesFit(copy, seat)) continue;
             out.push({
                 kind: 'structure', structure: card.structure, system: system.id, pos: area.pos,

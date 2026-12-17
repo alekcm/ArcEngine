@@ -83,6 +83,7 @@ const FSBotBrain = {
     /** The battle weight of a side in one area: the unrouted units and the bastions. */
     powerAt(view, seat, system, pos, opts) {
         const R = FS_RULES;
+        const teams = Teams.of(view);
         let power = 0;
         for (const u of view.units) {
             if (u.seat !== seat || u.system !== system || u.area !== pos) continue;
@@ -90,7 +91,9 @@ const FSBotBrain = {
             power += this.unitPower(R.unitOf(view, u));
         }
         for (const s of view.structures) {
-            if (s.seat !== seat || s.system !== system || s.area !== pos || s.type !== 'bastion') continue;
+            // A team-owned bastion is assigned to one representative seat for
+            // per-seat estimates, so summing the seats never counts it twice.
+            if (teams.structureOwnerSeat(s) !== seat || s.system !== system || s.area !== pos || s.type !== 'bastion') continue;
             // A bastion rolls 2 dice, has 3 health and 2 morale.
             power += 2 + 1.5 + 0.8;
         }
@@ -122,8 +125,11 @@ const FSBotBrain = {
 
     /** The armies of a seat in a system: units, structures, power, by area. */
     presence(view, seat, system) {
+        const teams = Teams.of(view);
         const units = view.units.filter(u => u.seat === seat && u.system === system);
-        const structures = view.structures.filter(s => s.seat === seat && s.system === system);
+        // Count a shared structure once in per-seat estimates. Team-level
+        // estimates combine the seats; `systemsOf` still sees all team assets.
+        const structures = view.structures.filter(s => teams.structureOwnerSeat(s) === seat && s.system === system);
         return { units, structures, power: this.powerOf(view, units) };
     },
 
@@ -164,7 +170,7 @@ const FSBotBrain = {
     systemsOf(view, seat) {
         const set = new Set();
         for (const u of view.units) if (u.seat === seat) set.add(u.system);
-        for (const s of view.structures) if (s.seat === seat) set.add(s.system);
+        for (const s of view.structures) if (Teams.of(view).shares(seat, s)) set.add(s.system);
         return set;
     },
 
@@ -233,8 +239,8 @@ const FSBotBrain = {
         const out = [];
         const teams = Teams.of(view);
         for (const obj of view.objectives || []) {
-            // The tokens of the team are common: a token of a teammate is a target too.
-            if (!teams.sameTeam(R.objectiveOwnerSeat(view, obj), seat)) continue;
+            // The token's model owner is a team id in the Coalition, not its representative seat.
+            if (!teams.ownsObjective(seat, obj)) continue;
             const sys = R.system(view, obj.system);
             if (!sys) continue;
             const area = R.area(sys, obj.area);
@@ -261,8 +267,8 @@ const FSBotBrain = {
         const teams = Teams.of(view);
         for (const obj of view.objectives || []) {
             const owner = R.objectiveOwnerSeat(view, obj);
-            // Only the tokens of a foe are exposed to a threat: the tokens of the team are mine to collect.
-            if (!teams.isFoe(seat, owner)) continue;
+            // Only a token owned by a foe team is exposed to a threat.
+            if (!teams.objectiveIsFoe(seat, obj)) continue;
             const control = R.control(view, seat, obj.system, obj.area);
             const theirs = R.objectiveCollector(view, obj) ? 'friendly' : 'none';
             out.push({ id: obj.id, owner, system: obj.system, pos: obj.area, mine: control === 'friendly', theirs: theirs === 'friendly',
@@ -301,7 +307,7 @@ const FSBotBrain = {
         for (const seats of teams.sides()) {
             const alive = seats.some(seat => !view.players[seat].eliminated);
             if (!alive) continue;
-            const sum = seats.reduce((total, seat) => total + (view.players[seat].objectives || 0), 0);
+            const sum = teams.objectiveCount(teams.teamOf(seats[0]));
             if (!best || sum > best.sum) { best = { seats, sum }; tie = false; }
             else if (sum === best.sum) tie = true;
         }

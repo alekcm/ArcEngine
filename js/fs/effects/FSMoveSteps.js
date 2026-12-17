@@ -420,7 +420,7 @@ class MoveSteps {
             return null;
         }
         if (step.stage !== 'type' && step.stage !== 'area') {
-            const st = state.structures.find(x => x.id === answer.structure && x.seat === seat);
+            const st = state.structures.find(x => x.id === answer.structure && Teams.of(state).shares(seat, x));
             if (!st) return null;
             step.sourceSystem = st.system;
             step.sourceArea = st.area;

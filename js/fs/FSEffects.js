@@ -4188,7 +4188,7 @@ const FS_EFFECTS = {
                 // «Лингва Технис» counts a world with YOUR factory instead.
                 if (friendlyFactory && R.control(state, seat, sys.id, a.pos) !== 'friendly') continue;
                 if (R.structuresAt(state, sys.id, a.pos)
-                    .some(st => st.type === 'factory' && (!ownFactory || st.seat === seat))) n += 1;
+                    .some(st => st.type === 'factory' && (!ownFactory || Teams.of(state).shares(seat, st)))) n += 1;
             }
         }
         return n * (ownFactory ? (Number(step.discount) || 1) : 1);
@@ -4721,10 +4721,13 @@ const FS_EFFECTS = {
     // team share their areas.
     areaStanding(state, seat, systemId, pos) {
         const teams = Teams.of(state);
-        const pieces = state.units.filter(u => u.system === systemId && u.area === pos)
-            .concat(state.structures.filter(st => st.system === systemId && st.area === pos));
-        const mine = pieces.some(x => x.seat === seat);
-        const foe = pieces.some(x => teams.isFoe(seat, x.seat));
+        const units = state.units.filter(u => u.system === systemId && u.area === pos);
+        const structures = state.structures.filter(st => st.system === systemId && st.area === pos);
+        const pieces = units.concat(structures);
+        const mine = units.some(u => teams.sameTeam(seat, u.seat))
+            || structures.some(st => teams.shares(seat, st));
+        const foe = units.some(u => teams.isFoe(seat, u.seat))
+            || structures.some(st => teams.structureIsFoe(seat, st));
         if (mine && foe) return 'contested';
         // The area of an ally is a friendly one: the allies of a team share their areas.
         if (mine || pieces.length && !foe) return 'friendly';
@@ -5055,12 +5058,12 @@ const FS_EFFECTS = {
                     // («в одном дружественном мире, содержащем фабрику»).
                     case 'friendlyWorldWithFactory':
                         ok = world && mine && R.structuresAt(state, sys.id, area.pos)
-                            .some(st => st.seat === seat && st.type === 'factory');
+                            .some(st => Teams.of(state).shares(seat, st) && st.type === 'factory');
                         break;
                     // This wording names the owner's factory, not control of the world.
                     case 'worldWithYourFactory':
                         ok = world && R.structuresAt(state, sys.id, area.pos)
-                            .some(st => st.seat === seat && st.type === 'factory');
+                            .some(st => Teams.of(state).shares(seat, st) && st.type === 'factory');
                         break;
                     // The very factory moved by the Dominate ability, including
                     // a move into a neighbouring system («Святой трубопровод»).
@@ -5068,7 +5071,7 @@ const FS_EFFECTS = {
                         const moved = state.order && OrderTally.of(state.order).movedFactory;
                         ok = !!(world && mine && moved && sys.id === moved.system && area.pos === moved.pos
                             && R.structuresAt(state, sys.id, area.pos)
-                                .some(st => st.id === moved.id && st.seat === seat && st.type === 'factory'));
+                                .some(st => st.id === moved.id && Teams.of(state).shares(seat, st) && st.type === 'factory'));
                         break;
                     }
                     // A friendly world with a structure on it, any system

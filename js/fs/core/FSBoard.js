@@ -102,8 +102,11 @@ class Board {
     /** Every player with units or structures here — allies included. */
     warSeatsAt(systemId, pos) {
         const seats = new Set();
+        const teams = Teams.of(this.state);
         for (const u of this.unitsAt(systemId, pos)) seats.add(u.seat);
-        for (const s of this.structuresAt(systemId, pos)) seats.add(s.seat);
+        for (const s of this.structuresAt(systemId, pos)) {
+            for (const seat of teams.structureSeats(s)) seats.add(seat);
+        }
         return seats;
     }
 
@@ -129,10 +132,10 @@ class Board {
      */
     control(seat, systemId, pos) {
         const units = this.unitsAt(systemId, pos), structures = this.structuresAt(systemId, pos);
-        const mine = units.some(u => u.seat === seat) || structures.some(s => s.seat === seat);
-        if (!mine) return 'none';
         const teams = Teams.of(this.state);
-        const theirs = units.some(u => teams.isFoe(seat, u.seat)) || structures.some(s => teams.isFoe(seat, s.seat));
+        const mine = units.some(u => u.seat === seat) || structures.some(s => teams.shares(seat, s));
+        if (!mine) return 'none';
+        const theirs = units.some(u => teams.isFoe(seat, u.seat)) || structures.some(s => teams.structureIsFoe(seat, s));
         return theirs ? 'contested' : 'friendly';
     }
 
@@ -147,18 +150,21 @@ class Board {
         const sides = this.sidesAt(systemId, pos);
         if (sides.size > 1) return 'contested';
         if (!sides.size) return 'uncontrolled';
+        const teams = Teams.of(this.state);
         const mine = this.unitsAt(systemId, pos).some(u => u.seat === seat)
-            || this.structuresAt(systemId, pos).some(x => x.seat === seat);
+            || this.structuresAt(systemId, pos).some(x => teams.shares(seat, x));
         if (mine) return 'friendly';
-        return sides.has(Teams.of(this.state).key(seat)) ? 'allied' : 'enemy';
+        return sides.has(teams.key(seat)) ? 'allied' : 'enemy';
     }
 
     /** @param {number} seat @param {string} systemId */
     hasUnitsOrStructures(seat, systemId) {
-        // The coalition lays one order for the team: a piece of the teammate counts.
-        const seats = Teams.of(this.state).partners(seat);
-        return this.unitsIn(systemId).some(u => seats.includes(u.seat))
-            || this.structuresIn(systemId).some(s => seats.includes(s.seat));
+        // The coalition lays one order for the team: a piece of the teammate counts,
+        // including a personal city that stays owned by its builder.
+        const teams = Teams.of(this.state);
+        const seats = new Set(teams.partners(seat));
+        return this.unitsIn(systemId).some(u => seats.has(u.seat))
+            || this.structuresIn(systemId).some(s => teams.structureSeats(s).some(owner => seats.has(owner)));
     }
 
 
@@ -273,7 +279,7 @@ class Board {
         const limits = DeployLimits.of(order);
         if (limits && limits.capacityBonus) {
             const owner = OrderContext.of(order).seat;
-            const city = this.structuresAt(systemId, pos).some(s => s.type === 'city' && Teams.of(this.state).sameTeam(s.seat, owner));
+            const city = this.structuresAt(systemId, pos).some(s => s.type === 'city' && Teams.of(this.state).shares(owner, s));
             if (city && limits.capacityFits(def)) {
                 cap += limits.capacityBonus;
                 if (limits.capacityMax) cap = Math.min(cap, limits.capacityMax);

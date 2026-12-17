@@ -18,7 +18,7 @@ class CombatRules {
         }
         // A bastion fights with its printed values, as if it were a unit.
         for (const st of this.engine.structuresAt(state, systemId, pos)) {
-            if (teams.sameTeam(seat, st.seat) && st.type === 'bastion') sum += this.engine.structureStats('bastion').combat;
+            if (teams.structureOnSide(seat, st) && st.type === 'bastion') sum += this.engine.structureStats('bastion').combat;
         }
         return sum;
     }
@@ -28,18 +28,16 @@ class CombatRules {
         const p = state.players[winner];
         const teams = Teams.of(state);
         for (const st of this.engine.structuresAt(state, systemId, pos)) {
-            // The structures of the whole losing side are taken: allies stood together.
-            if (!teams.sameTeam(st.seat, loser) || teams.sameTeam(st.seat, winner)) continue;
-            // A structure without a free control token of the winner is destroyed
-            // at once: the components are limited (the rules, "Component Limitations").
+            // The structures of the whole losing side are taken: a factory or bastion
+            // changes team owner, never owner seat.
+            if (!teams.structureOnSide(loser, st) || teams.structureOnSide(winner, st)) continue;
             if (this.engine.structureTokensLeft(state, winner) <= 0) {
                 state.structures = state.structures.filter(x => x !== st);
                 this.engine.log(state, winner, state.players[winner].name + ': жетона контроля нет, постройка уничтожена.');
                 continue;
             }
-            st.seat = winner;
-            // A captured city is the winner's own, not shared with a team it never belonged to.
-            delete st.shared;
+            if (st.type === 'city') delete st.shared;
+            teams.setStructureOwner(st, winner);
             taken.push(st);
         }
         return taken;
@@ -101,11 +99,11 @@ class CombatRules {
         const teams = Teams.of(state);
         const defending = u => teams.sameTeam(u.seat, defender);
         const ready = state.units.some(u => defending(u) && u.system === systemId && u.area === pos && !u.routed)
-            || state.structures.some(x => defending(x) && x.system === systemId && x.area === pos && x.type === 'bastion');
+            || state.structures.some(x => teams.structureOnSide(defender, x) && x.system === systemId && x.area === pos && x.type === 'bastion');
         // The allies of a team are one side: every seat of it who stands in the area is
         // written down, the one who lays the cards is picked below when there are two.
         const stands = seat => state.units.some(u => u.seat === seat && u.system === systemId && u.area === pos)
-            || state.structures.some(x => x.seat === seat && x.system === systemId && x.area === pos);
+            || state.structures.some(x => teams.shares(seat, x) && x.system === systemId && x.area === pos);
         const allies = {
             attacker: teams.members(attacker).filter(seat => seat === attacker || stands(seat)),
             defender: teams.members(defender).filter(seat => seat === defender || stands(seat)),
@@ -190,7 +188,7 @@ class CombatRules {
             // city or factory of an ally does not make him a fighter.
             const seats = teams.members(fighter).filter(seat => !state.players[seat].eliminated
                 && (state.units.some(u => u.seat === seat && field.holds(u))
-                    || state.structures.some(x => x.seat === seat && x.type === 'bastion' && field.holds(x))));
+                    || state.structures.some(x => Teams.of(state).shares(seat, x) && x.type === 'bastion' && field.holds(x))));
             // A lone ally in the area fights for the side, whoever named the battle.
             if (seats.length === 1) combat[side] = seats[0];
             if (seats.length < 2) continue;
@@ -1200,7 +1198,7 @@ class CombatRules {
         }
         // Only a bastion has a health value: a city or a factory takes no damage.
         for (const s of state.structures) {
-            if (!teams.sameTeam(s.seat, owner) || !field.holds(s) || s.type !== 'bastion') continue;
+            if (!teams.structureOnSide(owner, s) || !field.holds(s) || s.type !== 'bastion') continue;
             const st = this.engine.structureStats('bastion');
             out.push({ id: s.id, name: st.name || 'bastion', health: st.health, morale: st.morale || 0,
                 routed: false, type: 'structure', kind: 'structure' });
@@ -2127,7 +2125,7 @@ class CombatRules {
             if (def) units += def.morale || 0;
         }
         for (const s of this.engine.structuresAt(state, systemId, pos)) {
-            if (!teams.sameTeam(s.seat, seat)) continue;
+            if (!teams.structureOnSide(seat, s)) continue;
             units += this.engine.structureStats(s.type).morale || 0;
         }
         return units;

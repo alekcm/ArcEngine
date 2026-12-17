@@ -1138,7 +1138,8 @@ class FSGame {
                     onClick: () => this.net.cmd({ type: 'removeSetupForce', kind: 'unit', id: unit.id }),
                 });
             }
-            for (const st of s.structures.filter(x => x.system === (sys && sys.id) && x.seat === me)) {
+            for (const st of s.structures.filter(x => x.system === (sys && sys.id)
+                && (x.placedBy === me || (x.placedBy === undefined && x.seat === me)))) {
                 ctx.actions.push({
                     kind: 'chip', icon: 'ui.undo', label: 'Убрать ' + structureNames[st.type],
                     onClick: () => this.net.cmd({ type: 'removeSetupForce', kind: 'structure', id: st.id }),
@@ -1163,7 +1164,7 @@ class FSGame {
                     selected: this.mode === 'setupObjective' && this.pending && this.sameObjectiveOption(this.pending, option),
                     onClick: () => {
                         this.status = ''; this.mode = 'setupObjective';
-                        this.pending = { seat: option.seat, faction: option.faction, pos: null };
+                        this.pending = { team: option.team, seat: option.seat, faction: option.faction, pos: null };
                         FSView.clearGhost(this.view);
                         this.highlightSetupTargets(); this.refresh();
                     },
@@ -1803,7 +1804,7 @@ class FSGame {
         const area = sys ? sys.areas.find(a => a.pos === st.pos) : null;
         const teams = Teams.of(s);
         const mine = s.units.filter(u => teams.sameTeam(u.seat, me) && st.aimedAt(u.system, u.area));
-        const bastions = s.structures.filter(x => teams.sameTeam(x.seat, me) && x.type === 'bastion' && st.aimedAt(x.system, x.area));
+        const bastions = s.structures.filter(x => teams.structureOnSide(me, x) && x.type === 'bastion' && st.aimedAt(x.system, x.area));
         const first = st.untouched && mine.some(u => u.id === st.first) ? st.first : null;
         ctx.status = 'Ударов осталось: ' + st.left
             + (area && area.world ? ' · ' + area.world.name : '');
@@ -3764,15 +3765,17 @@ class FSGame {
 
     sameObjectiveOption(a, b) {
         if (!a || !b) return false;
+        if (Number.isInteger(a.team) || Number.isInteger(b.team)) return a.team === b.team;
         if (Number.isInteger(a.seat) && Number.isInteger(b.seat)) return a.seat === b.seat;
         return a.faction === b.faction;
     }
 
-    // «Орки» — or «Орки · Аня» when two players play the Orks.
+    // Coalition markers are owned by a team; their faction is only the printed face.
     objectiveLabel(option) {
         const s = this.state;
         const faction = FS_CATALOG.faction(option.faction);
         const name = faction ? faction.name : option.faction;
+        if (Number.isInteger(option.team)) return Teams.label(option.team) + ' · ' + name;
         const twins = s && Number.isInteger(option.seat) && s.players.filter(p => p.faction === option.faction).length > 1;
         const owner = twins ? (s.players[option.seat] || {}).name || option.name : '';
         return owner ? name + ' · ' + owner : name;
@@ -3781,8 +3784,11 @@ class FSGame {
     confirmSetupObjective() {
         const s = this.state, p = this.pending;
         if (!s || !BoardSetup.of(s).record.myTurn || this.mode !== 'setupObjective' || !p || !p.pos) return;
-        const sent = this.net.cmd({ type: 'setupObjective', seat: p.seat, faction: p.faction, pos: p.pos });
-        this.pending = { seat: p.seat, faction: p.faction, pos: null };
+        const command = { type: 'setupObjective', faction: p.faction, pos: p.pos };
+        if (Number.isInteger(p.team)) command.team = p.team;
+        else command.seat = p.seat;
+        const sent = this.net.cmd(command);
+        this.pending = { team: p.team, seat: p.seat, faction: p.faction, pos: null };
         FSView.clearGhost(this.view);
         if (sent === false) this.status = 'Нет связи с сервером.';
         this.refresh();
@@ -4203,14 +4209,16 @@ class FSGame {
             const suffer = CombatTurn.of(c).side;
             const ownerSeat = CombatSides.seatOf(c, suffer);
             const field = BattleField.of(c);
-            const here = x => !!x && field.holds(x) && x.seat === ownerSeat;
+            const teams = Teams.of(s);
+            const unitHere = x => !!x && field.holds(x) && teams.sameTeam(x.seat, ownerSeat);
+            const structureHere = x => !!x && field.holds(x) && teams.structureOnSide(ownerSeat, x);
             let id = null;
             if (meta.fs === 'unit') {
                 const u = s.units.find(x => x.id === meta.unit);
-                if (here(u)) id = meta.unit;
+                if (unitHere(u)) id = meta.unit;
             } else if (meta.fs === 'structure') {
                 const st = s.structures.find(x => x.id === meta.structure);
-                if (here(st) && st.type === 'bastion') id = meta.structure;
+                if (structureHere(st) && st.type === 'bastion') id = meta.structure;
             } else if (meta.side === suffer && BattleField.of(c).is(meta.system, meta.pos)
                 && typeof meta.reinforceId === 'string'
                 && FS_RULES.reinforceTokenIndex(s, suffer, meta.reinforceId) >= 0) {
@@ -4296,7 +4304,10 @@ class FSGame {
                 // The token that is about to be placed glows on the world until the plaque confirms it.
                 if (this.app && this.view && this.view.scene) {
                     const disc = FSView.discAt(this.app, system, target.pos, this.view.metrics);
-                    const owner = Number.isInteger(option.seat) ? s.players[option.seat] : null;
+                    const teamSeats = Number.isInteger(option.team) ? (Teams.of(s).sides()[option.team] || []) : [];
+                    const ownerSeat = Number.isInteger(option.seat) ? option.seat
+                        : teamSeats.find(seat => s.players[seat] && s.players[seat].faction === option.faction);
+                    const owner = Number.isInteger(ownerSeat) ? s.players[ownerSeat] : null;
                     const faction = FS_CATALOG.faction(this.pending.faction);
                     FSView.showGhost(this.app, this.view, disc, (owner && owner.color) || (faction ? faction.color : '#d8b873'));
                 }
