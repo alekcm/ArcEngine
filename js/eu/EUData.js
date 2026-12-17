@@ -10483,7 +10483,7 @@ const EU_DATA = {
         },
         {
           "raw": "Cardinal",
-          "count": 108,
+          "count": 109,
           "kind": "icon",
           "icon": "cardinal",
           "files": [
@@ -10732,6 +10732,17 @@ const EU_DATA = {
           ]
         },
         {
+          "raw": "Cardinals",
+          "count": 16,
+          "kind": "icon",
+          "icon": "cardinal",
+          "files": [
+            "boards/status-and-player-mats.md",
+            "cards/dd-events-age-1-general.md",
+            "cards/events-age-3-row05.md"
+          ]
+        },
+        {
           "raw": "Royal Marriages",
           "count": 16,
           "kind": "icon",
@@ -10740,17 +10751,6 @@ const EU_DATA = {
             "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
             "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md",
             "cards/events-age-1-row02.md"
-          ]
-        },
-        {
-          "raw": "Cardinals",
-          "count": 15,
-          "kind": "icon",
-          "icon": "cardinal",
-          "files": [
-            "boards/status-and-player-mats.md",
-            "cards/dd-events-age-1-general.md",
-            "cards/events-age-3-row05.md"
           ]
         },
         {
@@ -66391,7 +66391,120 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-3-b-events-365-369.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "gain",
+                "values": {
+                  "adm": 2
+                }
+              },
+              {
+                "op": "expand",
+                "selector": {
+                  "kind": "nodes"
+                }
+              },
+              {
+                "op": "each",
+                "who": "others",
+                "steps": [
+                  {
+                    "op": "choice",
+                    "choices": [
+                      {
+                        "id": "A",
+                        "label": "Invest in shared infrastructure",
+                        "steps": [
+                          {
+                            "op": "pay",
+                            "values": {
+                              "ducats": 8
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "adm": 1,
+                              "dip": 1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "merchant",
+                                "label": "Refresh a Merchant",
+                                "condition": {
+                                  "exhaustedMerchant": true
+                                },
+                                "steps": [
+                                  {
+                                    "op": "refreshMerchant"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "influence",
+                                "label": "Gain Influence",
+                                "steps": [
+                                  {
+                                    "op": "influence",
+                                    "amount": 2,
+                                    "selector": {
+                                      "kind": "areas",
+                                      "near": "actor"
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "op": "each",
+                            "who": "actor",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "prestige": 1,
+                                  "ducats": 3
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "id": "B",
+                        "label": "Support local markets",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -1,
+                              "ducats": 2
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "vassals": true
+                            },
+                            "remove": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "368B",

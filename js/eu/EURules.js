@@ -15642,6 +15642,7 @@ function scriptSelectForEffect(state, task) {
         : !EUGeography.area(r.id, state)?.distant && !EUGeography.area(r.id, state)?.territory
             && influenceIn(mat || {}, r.id) < EURulesData.DIPLO.INFLUENCE_MAX
             && (scriptTownRows(state).some(t => t.kind === 'vassal' && t.area === r.id) || EUNpr.realms(state).some(n => EUNpr.isNpr(state, n.id) && EUNpr.provinces(state, n.id).some(t => t.area === r.id))));
+    if (s.op === 'expand') rows = rows.filter(r => !(tradeTable(state).expanded || []).includes(r.id));
     if (s.op === 'develop') rows = rows.filter(r => (r.token.size || r.token.type) !== 'large');
     if (s.op === 'war') rows = rows.filter(r => scriptWarAllowed(state, task.who, r.id, s));
     if (s.op === 'claim') rows = rows.filter(r => !(mat?.claims || []).includes(r.id));
@@ -16306,6 +16307,19 @@ function scriptSimpleEffect(state, task) {
             mat.manpowerAvailable += s.op === 'exhaust' ? -count : count;
             mat.manpowerExhausted += s.op === 'exhaust' ? count : -count;
         } return true;
+    }
+    if (s.op === 'refreshMerchant') {
+        const list = merchantTable(state, true)[seatOfRealm(state, task.who)] || [];
+        const mark = state.turn.age + '.' + state.turn.round;
+        const exhausted = list.filter(m => m.usedRound === mark);
+        if (!s.id && exhausted.length > 1) {
+            scriptQuestion(state, task, 'choice', exhausted.map(m => ({ id: m.id, label: m.node || m.id, steps: [{ ...s, id: m.id }] })));
+        } else {
+            const merchant = s.id ? exhausted.find(m => m.id === s.id) : exhausted[0];
+            if (s.id && !merchant) throw new Error('выбранный купец не исчерпан');
+            if (merchant) merchant.usedRound = '';
+        }
+        return true;
     }
     if (s.op === 'draw') {
         if (!mat) return true;

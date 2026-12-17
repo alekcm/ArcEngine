@@ -609,7 +609,7 @@
     },
     {
       "raw": "Cardinal",
-      "count": 108,
+      "count": 109,
       "kind": "icon",
       "icon": "cardinal",
       "files": [
@@ -858,6 +858,17 @@
       ]
     },
     {
+      "raw": "Cardinals",
+      "count": 16,
+      "kind": "icon",
+      "icon": "cardinal",
+      "files": [
+        "boards/status-and-player-mats.md",
+        "cards/dd-events-age-1-general.md",
+        "cards/events-age-3-row05.md"
+      ]
+    },
+    {
       "raw": "Royal Marriages",
       "count": 16,
       "kind": "icon",
@@ -866,17 +877,6 @@
         "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
         "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md",
         "cards/events-age-1-row02.md"
-      ]
-    },
-    {
-      "raw": "Cardinals",
-      "count": 15,
-      "kind": "icon",
-      "icon": "cardinal",
-      "files": [
-        "boards/status-and-player-mats.md",
-        "cards/dd-events-age-1-general.md",
-        "cards/events-age-3-row05.md"
       ]
     },
     {

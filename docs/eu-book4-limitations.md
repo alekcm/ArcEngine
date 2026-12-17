@@ -16,8 +16,11 @@ A- and B-Events, including 21A-3, 32A-3, 265B and 365B, do not have dedicated
 script programs in `tools/eu-event-content.mjs`. Their generated `program` may
 be null and the legacy Event path handles only the effects it can interpret;
 choices, conditions, targeted effects, and continuation rules must not be
-assumed to execute in full. A card-by-card comparison against the printed
-cards and regression coverage is still required.
+assumed to execute in full. Event 367B now has a dedicated program for the
+active player and the other PRs, including Merchant refresh; its Area adjacency
+still uses the shared Event adjacency model and needs map-rule review. A
+card-by-card comparison against the printed cards and regression coverage is
+still required.
 
 The non-Core Event selector and Imperial Intervention eligibility now use the
 shared Core predicate, including secondary and acquired Cores, rather than only

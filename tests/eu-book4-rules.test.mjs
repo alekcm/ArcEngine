@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contentTable, startScenario } from './eu-content-support.mjs';
+import { answer, beginEvent, contentTable, finishChoices, startScenario, success } from './eu-content-support.mjs';
 
 function holdings(P, towns, vassals = []) {
     const geo = P.get('EUGeography');
@@ -936,4 +936,51 @@ test('Event non-Core selector respects secondary and newly acquired Cores', () =
     assert.equal(select().includes('Milano'), true);
     mat.cores = [geo.province('Milano', P.s).area];
     assert.equal(select().includes('Milano'), false, 'acquired Core');
+});
+
+test('367B: each other PR chooses and investment refreshes the selected Merchant', () => {
+    const P = contentTable(['france', 'england'], 'S3-01');
+    const actor = P.s.mats[0], other = P.s.mats[1];
+    P.s.turn.age = 3; actor.monarch.adm = 2; actor.prestige = 0; actor.ducats = 10;
+    other.monarch.adm = 2; other.monarch.dip = 2; other.ducats = 12;
+    const mark = P.s.turn.age + '.' + P.s.turn.round;
+    P.R.merchantTable(P.s)[1] = [
+        { id: 'one', node: 'North Sea', usedRound: mark },
+        { id: 'two', node: 'English Channel', usedRound: mark },
+    ];
+    beginEvent(P, '367B');
+    assert.equal(actor.monarch.adm, 4);
+    let q = P.s.contentEvent.question;
+    assert.equal(q.seat, 0); assert.equal(q.task.step.op, 'expand');
+    const node = q.choices[0].id;
+    success(answer(P, 'resolve', { pick: [node] }));
+    assert.ok(P.s.trade.expanded.includes(node));
+    q = P.s.contentEvent.question; assert.equal(q.seat, 1);
+    success(answer(P, 'A')); assert.equal(other.ducats, 4);
+    assert.equal(other.monarch.adm, 3); assert.equal(other.monarch.dip, 3);
+    success(answer(P, 'merchant'));
+    assert.equal(P.s.contentEvent.question.seat, 1);
+    success(answer(P, 'two'));
+    assert.equal(P.s.trade.merchants[1][0].usedRound, mark);
+    assert.equal(P.s.trade.merchants[1][1].usedRound, '');
+    assert.equal(actor.prestige, 1); assert.equal(actor.ducats, 13);
+    finishChoices(P);
+});
+
+test('367B: local markets have no payment and do not reward the active PR', () => {
+    const P = contentTable(['france', 'england'], 'S3-01');
+    const actor = P.s.mats[0], other = P.s.mats[1];
+    P.s.turn.age = 3; actor.prestige = 0; actor.ducats = 10;
+    other.ducats = 0; other.prestige = 0;
+    for (const town of other.towns) town.unrest = false;
+    assert.ok(other.towns.length); other.towns[0].unrest = true;
+    beginEvent(P, '367B');
+    success(answer(P, 'resolve', { pick: [P.s.contentEvent.question.choices[0].id] }));
+    const choices = P.s.contentEvent.question.choices;
+    assert.equal(choices.some(c => c.id === 'A'), false, 'cannot spend eight Ducats');
+    success(answer(P, 'B'));
+    assert.equal(other.prestige, -1); assert.equal(other.ducats, 2);
+    assert.equal(other.towns[0].unrest, false);
+    assert.equal(actor.prestige, 0); assert.equal(actor.ducats, 10);
+    finishChoices(P);
 });

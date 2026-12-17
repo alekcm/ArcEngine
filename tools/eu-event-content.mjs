@@ -278,6 +278,18 @@ card('14A-4', branch(
 ));
 card('31A-3', op('patriotismDnpr'));
 
+// Every other PR makes this decision; it is not the active player's A/B choice.
+card('367B', gain({ adm: 2 }), op('expand', { selector: { kind: 'nodes' } }),
+    who('others', op('choice', { choices: [
+        { id: 'A', label: 'Invest in shared infrastructure', steps: [cost({ ducats: 8 }), gain({ adm: 1, dip: 1 }),
+            op('choice', { choices: [
+                { id: 'merchant', label: 'Refresh a Merchant', condition: { exhaustedMerchant: true }, steps: [op('refreshMerchant')] },
+                { id: 'influence', label: 'Gain Influence', steps: [influence(2, near('actor'))] },
+            ] }), A(gain({ prestige: 1, ducats: 3 }))] },
+        { id: 'B', label: 'Support local markets', steps: [gain({ prestige: -1, ducats: 2 }), removeUnrest(1)] },
+    ] })));
+
+
 export function scriptEvent(card) {
     const script = F[card.id];
     return script ? { version: 2, script } : null;
