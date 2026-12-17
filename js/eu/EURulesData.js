@@ -757,6 +757,8 @@ const EURulesData = {
         IMPERIAL_BALANCE_INFLUENCE: 3,
         IMPERIAL_BALANCE_PER_NPR: 1,
         NAPOLEON_CAPITAL_BONUS: 5,
+        DEFYING_DESTINY_AGE_MULTIPLIER: { 2: 1, 3: 2, 4: 3 },
+        DEFYING_DESTINY_BONUS: 3,
     },
 
     /**

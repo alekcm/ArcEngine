@@ -97,31 +97,23 @@ test('§17.4 the Upcoming card is the one the symbol activates', () => {
 test('§17.4 Step E scores the Battleground Areas and discards the card', () => {
     const P = page();
     const state = party(P);
-    // PS-3 names AUSTRIA, and the Austrian seat holds Wien there.
+    // Defying Destiny explicitly ignores the Realm's own starting Provinces.
     P.R.apply(state, { t: 'activatePowerStruggle', card: 'PS-3' }, { seat: 0 });
     const austria = state.mats[4];
     const before = austria.prestige || 0;
-    // The printed Tax Value of every Province Austria holds in the Areas the card
-    // names, counted per Area — the same two numbers §17.4 prints.
-    const areas = ['RHINELAND', 'WESTPHALIA', 'BOHEMIA', 'AUSTRIA', 'ROYAL HUNGARY',
-        'CROATIA & BOSNIA', 'LOMBARDY', 'CENTRAL ITALY'];
-    const taxOf = area => P.R.landOf(state, austria)
-        .filter(p => String(p.area).toUpperCase() === area)
-        .reduce((sum, p) => {
-            const row = P.Geo.province(p.name);
-            return sum + (row ? (row.tax || (row.size === 'large' ? 2 : 1)) : 1);
-        }, 0);
-    const tax = areas.reduce((sum, area) => sum + taxOf(area), 0);
-    const alone = areas.filter(area => taxOf(area) > 0).length;
-    assert.ok(tax > 0, 'Austria holds Towns in the Areas the card names');
+    assert.ok(austria.missionStart.provinces.includes('Wien'));
+    assert.ok(!austria.missionStart.provinces.includes('Praha'));
+    austria.towns.push({ name: 'Praha', area: 'BOHEMIA', size: 'large' });
     state.turn.phase = 'income';
     state.turn.step = 'collected';
     const scored = P.R.apply(state, { t: 'scorePrestige' }, { seat: 0 });
     assert.equal(scored.ok, true, scored.reason);
-    // 1 per Tax Value in AUSTRIA, plus 1 for being alone with Towns there.
-    assert.ok((austria.prestige || 0) > before, 'the Austrian seat scored Prestige');
-    assert.equal((austria.prestige || 0) - before, tax + alone * P.Data.POWER_STRUGGLE.SOLE_PRESENCE,
-        'one Prestige per Tax Value, one more for each Area where it alone has Towns');
+    // Praha is a new Large Town: 2 tax + 1 sole presence; starting Wien scores nothing.
+    // The printed Hungarian Alliance also scores in its two Battleground Areas.
+    assert.equal((austria.prestige || 0) - before, 5);
+    const ownRows = scored.result.log.data.rows.filter(r => r.realm === 'austria');
+    assert.ok(!ownRows.some(r => r.area === 'AUSTRIA'));
+    assert.equal(ownRows.filter(r => r.reason.includes('союз')).length, 2);
     assert.equal(state.powerStruggles.active.length, 0, 'the Active card is gone');
     assert.equal(state.powerStruggles.discard.join(','), 'PS-3', 'and it went to the discard pile');
     assert.equal(state.battleground.length, 0, 'the Battleground tokens came off the board');

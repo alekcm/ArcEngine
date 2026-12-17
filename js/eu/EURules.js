@@ -1028,6 +1028,7 @@ EURules.add('start', {
         }).map(p => p.name);
         for (const mat of Object.values(state.mats)) {
             mat.missionStart = { taxes: startTax, areas: realmAreas(state, mat),
+                provinces: [...(mat.towns || []), ...(mat.vassals || []), ...(mat.colonies || [])].map(t => t.name || t.area),
                 small: smallAtStart,
                 alliances: (mat.alliances || []).slice(),
                 partners: [...new Set([...(mat.alliances || []), ...(mat.marriages || []).map(marriageRealmOf)])] };
@@ -18795,64 +18796,63 @@ function eventPowerStruggle(state, colour) {
  * Areas), and 1 for having an Alliance or Royal Marriage with a Realm there.
  * @returns {Array<{realm:string, area:string, prestige:number, why:string}>}
  */
-function scoreBattleground(state, area, cfg, card = null) {
-    const rows = [];
-    const key = String(area || '').toUpperCase();
+/** Starting pieces are snapshotted at setup; old games fall back to their setup card. */
+function struggleStartingProvinces(state, mat) {
+    if (mat.missionStart?.provinces) return new Set(mat.missionStart.provinces);
+    const realm = EUPlayers.realm(mat.id), card = realm && EUPlayers.setupFor(realm, state);
+    if (!card) return new Set();
+    const seat = (state.seats || []).find(s => s.realm === mat.id)?.seat;
+    const pair = card.provinceChoice ? card.provinceOptions?.[state.provinceChoices?.[seat]] : null;
+    const setup = pair ? { ...card, provinces: pair, provinceChoice: false } : card;
+    const towns = EUPlayers.towns(realm, state, setup), vassals = EUPlayers.vassals(realm, state, setup);
+    return new Set([...towns, ...vassals].map(p => p.name));
+}
+
+function scoreBattleground(state, area, cfg, card = null, board = null) {
+    const rows = [], key = String(area || '').toUpperCase();
     if (!key) return rows;
-    const seated = matsAtTable(state);
+    const seated = matsAtTable(state), provinces = board || EUSiege.provinces(state);
+    const inArea = provinces.filter(p => String(p.area || '').toUpperCase() === key);
+    const rebel = p => {
+        const owner = matOf(state, p.owner);
+        return !!owner && [...(owner.towns || []), ...(owner.vassals || []), ...(owner.colonies || [])]
+            .some(t => (t.name || t.area) === p.name && t.rebel);
+    };
+    const controller = p => p.occupiedBy?.realm || (!rebel(p) ? EUSiege.lawfulRealm(state, p) : null);
+    const areaRow = EUGeography.area(key, state);
     for (const { mat } of seated) {
         if (card?.id === 'PSB-9' && Object.values(EUGeography.snapshot(state).provinces)
             .some(p => p.area === key && missionIsCore(state, p.name, mat.id, true))) continue;
+        const start = card?.id === 'PS-3' ? struggleStartingProvinces(state, mat) : null;
+        const eligible = p => (!['PS-2', 'PS-6'].includes(card?.id) || !missionIsCore(state, p.name, mat.id, true))
+            && (!start || !start.has(p.name));
         let tax = 0;
-        const vassalNames = new Set((mat.vassals || []).map(v => v.name));
-        const eligible = province => !['PS-2', 'PS-6'].includes(card?.id) || !missionIsCore(state, province.name, mat.id, true);
-        for (const province of EURules.landOf(state, mat)) {
-            if (vassalNames.has(province.name) || !eligible(province)) continue;
-            if (String(province.area || '').toUpperCase() !== key) continue;
-            const row = EUGeography.province(province.name);
-            const value = row ? (row.tax || (row.size === 'large' ? 2 : 1)) : 1;
-            tax += value;
+        for (const p of inArea) if (controller(p) === mat.id && eligible(p)) {
+            // An occupying Town is a Town, even when the piece beneath it is a Vassal.
+            tax += p.kind === 'vassal' && !p.occupiedBy ? 1 / cfg.VASSAL_TAX_HALF : EUSiege.taxValue(p);
         }
-        for (const vassal of (mat.vassals || [])) {
-            if (String(vassal.area || '').toUpperCase() !== key || !eligible(vassal)) continue;
-            tax += 1 / cfg.VASSAL_TAX_HALF;
+        if (tax > 0) rows.push({ realm: mat.id, area: key, prestige: Math.ceil(tax) * cfg.PRESTIGE_PER_TAX,
+            why: 'налог в области: ' + tax });
+        // An occupied player's original piece remains underneath the occupier's Town.
+        const presence = new Set();
+        const presenceEligible = (p, id) => {
+            const owner = matOf(state, id);
+            return owner && (!['PS-2', 'PS-6'].includes(card?.id) || !missionIsCore(state, p.name, id, true))
+                && (card?.id !== 'PS-3' || !struggleStartingProvinces(state, owner).has(p.name));
+        };
+        for (const p of inArea) {
+            if (p.owner !== 'npr' && seated.some(x => x.mat.id === p.owner) && ['town', 'vassal', 'colony'].includes(p.kind)
+                && presenceEligible(p, p.owner)) presence.add(p.owner);
+            if (p.occupiedBy && seated.some(x => x.mat.id === p.occupiedBy.realm)
+                && presenceEligible(p, p.occupiedBy.realm)) presence.add(p.occupiedBy.realm);
         }
-        let total = 0;
-        if (tax > 0) {
-            total += Math.ceil(tax) * cfg.PRESTIGE_PER_TAX;
-            rows.push({ realm: mat.id, area: key, prestige: Math.ceil(tax) * cfg.PRESTIGE_PER_TAX,
-                why: 'налог в области: ' + tax });
-        }
-        // "Only PR with Towns/Vassals there": the Main Map Areas only — a Distant
-        // Area prints its own restriction and is not counted here.
-        const areaRow = EUGeography.area(key, state);
-        const others = seated.filter(x => x.mat.id !== mat.id
-            && [...EURules.landOf(state, x.mat), ...(x.mat.vassals || [])]
-                .some(p => String(p.area || '').toUpperCase() === key));
-        if (areaRow && !areaRow.distant && total > 0 && !others.length) {
-            total += cfg.SOLE_PRESENCE;
+        if (areaRow && !areaRow.distant && presence.size === 1 && presence.has(mat.id))
             rows.push({ realm: mat.id, area: key, prestige: cfg.SOLE_PRESENCE, why: 'единственная держава в области' });
-        }
-        // "At least 1 Alliance/Royal Marriage there": a partner of this Realm that
-        // holds something in the Area.
         const partners = card?.id === 'PSB-3'
             ? (mat.alliances || []).filter(id => missionRealmFaith(state, mat.id) && missionRealmFaith(state, id) === missionRealmFaith(state, mat.id))
             : [...(mat.alliances || []), ...(mat.marriages || []).map(marriageRealmOf)];
-        const there = partners.some(id => {
-            const other = matsAtTable(state).find(x => x.mat.id === id);
-            if (other) {
-                return [...EURules.landOf(state, other.mat), ...(other.mat.vassals || [])]
-                    .some(p => String(p.area || '').toUpperCase() === key);
-            }
-            // A partner with no mat (§13) is read from the boards, the same way.
-            return typeof EUNpr !== 'undefined' && EUNpr
-                ? EUNpr.allProvinces(state, id).some(p => String(p.area || '').toUpperCase() === key)
-                : false;
-        });
-        if (total > 0 && there) {
-            total += cfg.DIPLOMACY_THERE;
+        if (partners.some(id => inArea.some(p => controller(p) === id)))
             rows.push({ realm: mat.id, area: key, prestige: cfg.DIPLOMACY_THERE, why: 'союз или брак в области' });
-        }
     }
     return rows;
 }
@@ -18872,6 +18872,7 @@ function scorePowerStruggles(state) {
     const schedule = scRules.powerStruggleSchedule || [];
     const played = (state.turn?.playedRounds || 0) + 1;
     const keepActive = [];
+    const board = EUSiege.provinces(state);
     for (const id of deck.active) {
         const card = powerStruggleById(id);
         if (!card) continue;
@@ -18881,7 +18882,22 @@ function scorePowerStruggles(state) {
             ? sched.areas.map(n => EUGeography.areaName(n, state) || EUGeography.seaName(n)).filter(Boolean)
             : powerStruggleAreas(state, card);
         const scored = [];
-        for (const area of areas) scored.push(...scoreBattleground(state, area, cfg, card));
+        for (const area of areas) scored.push(...scoreBattleground(state, area, cfg, card, board));
+        if (card.id === 'PS-3' && cfg.DEFYING_DESTINY_AGE_MULTIPLIER[state.turn.age]) {
+            for (const { mat } of matsAtTable(state)) {
+                const starting = struggleStartingProvinces(state, mat);
+                const initialTax = mat.missionStart?.taxes?.[mat.id];
+                if (initialTax == null) continue; // Legacy saves without their original tax cannot be inferred safely.
+                const scoredTax = board.filter(p => areas.includes(p.area) && !starting.has(p.name)
+                    && (p.occupiedBy?.realm === mat.id || (!p.occupiedBy && p.owner === mat.id && ['town', 'colony'].includes(p.kind)
+                        && ![...(mat.towns || []), ...(mat.colonies || [])].some(t => (t.name || t.area) === p.name && t.rebel)))
+                    && (p.occupiedBy || p.kind === 'town' || p.kind === 'colony'))
+                    .reduce((n, p) => n + EUSiege.taxValue(p), 0);
+                const passes = scoredTax >= initialTax * cfg.DEFYING_DESTINY_AGE_MULTIPLIER[state.turn.age];
+                scored.push({ realm: mat.id, area: '', prestige: passes ? cfg.DEFYING_DESTINY_BONUS : -cfg.DEFYING_DESTINY_BONUS,
+                    why: passes ? 'цель Defying Destiny достигнута' : 'цель Defying Destiny не достигнута' });
+            }
+        }
         if (card.id === 'PS-2') {
             const players = matsAtTable(state), region = new Set(areas);
             for (const realm of EUNpr.realms(state)) {
@@ -18896,7 +18912,7 @@ function scorePowerStruggles(state) {
         }
         if (card.id === 'PSB-9') {
             const players = matsAtTable(state);
-            for (const { mat } of players) if (EUSiege.provinces(state).some(p => p.capital
+            for (const { mat } of players) if (board.some(p => p.capital
                 && p.occupiedBy?.realm === mat.id && players.some(other => other.mat.id === p.owner && other.mat.id !== mat.id))) {
                 scored.push({ realm: mat.id, area: '', prestige: cfg.NAPOLEON_CAPITAL_BONUS,
                     why: 'оккупирована столица соперника' });

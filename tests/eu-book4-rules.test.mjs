@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contentTable } from './eu-content-support.mjs';
+import { contentTable, startScenario } from './eu-content-support.mjs';
 
 function holdings(P, towns, vassals = []) {
     const geo = P.get('EUGeography');
@@ -434,4 +434,69 @@ test('Napoleonic Wars excludes original Core Areas and awards one opponent-capit
     assert.equal(rows.filter(r => r.realm === 'austria' && r.why.includes('столица') && r.prestige === 5).length, 1);
     f.towns[0].occupiedBy = null; a.occupied = []; P.s.powerStruggles.active = ['PSB-9'];
     assert.ok(!P.get('scorePowerStruggles')(P.s).rows.some(r => r.why.includes('столица')));
+});
+
+test('Battleground tax follows Control under occupation, NPR occupation, and rebellion', () => {
+    const P = contentTable(['austria', 'france'], ''), [a, f] = [P.s.mats[0], P.s.mats[1]], cfg = P.get('EURulesData').POWER_STRUGGLE;
+    a.towns = [{ name: 'Wien', area: 'AUSTRIA', size: 'large', occupiedBy: { seat: 1, realm: 'france' } }]; a.vassals = [];
+    f.towns = [{ name: 'Paris', area: 'SEINE', size: 'large' }]; f.vassals = [];
+    f.occupied = [{ name: 'Wien', owner: 'austria', size: 'large' }];
+    let rows = P.get('scoreBattleground')(P.s, 'AUSTRIA', cfg);
+    assert.ok(!rows.some(r => r.realm === 'austria' && r.why.startsWith('налог')));
+    assert.ok(rows.some(r => r.realm === 'france' && r.prestige === 2 && r.why.startsWith('налог')));
+    assert.ok(!rows.some(r => r.why.includes('единственная')), 'both Town tokens remain present');
+    a.towns[0].occupiedBy = null; a.towns[0].rebel = { units: 1 }; f.occupied = [];
+    rows = P.get('scoreBattleground')(P.s, 'AUSTRIA', cfg);
+    assert.ok(!rows.some(r => r.why.startsWith('налог')), 'rebels control the Province');
+    f.occupied = [{ name: 'Praha', owner: 'npr', size: 'large' }];
+    rows = P.get('scoreBattleground')(P.s, 'BOHEMIA', cfg);
+    assert.ok(rows.some(r => r.realm === 'france' && r.why.startsWith('налог')));
+});
+
+test('Battleground diplomatic score is independent of holding a Town there', () => {
+    const P = contentTable(['austria', 'france'], ''), [a, f] = [P.s.mats[0], P.s.mats[1]], cfg = P.get('EURulesData').POWER_STRUGGLE;
+    a.towns = [{ name: 'Wien', area: 'AUSTRIA', size: 'large' }]; a.vassals = [];
+    f.towns = [{ name: 'Milano', area: 'LOMBARDY', size: 'large' }]; f.vassals = [];
+    a.alliances = ['france']; a.marriages = [];
+    const rows = P.get('scoreBattleground')(P.s, 'LOMBARDY', cfg);
+    assert.ok(rows.some(r => r.realm === 'austria' && r.prestige === 1 && r.why.includes('союз')));
+    assert.ok(!rows.some(r => r.realm === 'austria' && r.why.startsWith('налог')));
+    f.towns[0].rebel = { units: 1 };
+    assert.ok(!P.get('scoreBattleground')(P.s, 'LOMBARDY', cfg).some(r => r.realm === 'austria' && r.why.includes('союз')));
+});
+
+test('Defying Destiny excludes starting Provinces and tests the Age multiplier against starting Tax Income', () => {
+    const P = contentTable(['austria'], ''), a = P.s.mats[0];
+    a.towns = [{ name: 'Wien', area: 'AUSTRIA', size: 'large' }, { name: 'Praha', area: 'BOHEMIA', size: 'large' }];
+    a.vassals = []; a.missionStart = { provinces: ['Wien'], taxes: { austria: 2 } }; a.prestige = 10;
+    P.s.turn.age = 2; P.s.powerStruggles.active = ['PS-3'];
+    let rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(!rows.some(r => r.realm === 'austria' && r.area === 'AUSTRIA'));
+    assert.ok(rows.some(r => r.realm === 'austria' && r.prestige === 3 && r.why.includes('достигнута')));
+    P.s.turn.age = 3; P.s.powerStruggles.active = ['PS-3'];
+    rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'austria' && r.prestige === -3));
+    a.towns.push({ name: 'Milano', area: 'LOMBARDY', size: 'large' });
+    P.s.powerStruggles.active = ['PS-3']; rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'austria' && r.prestige === 3 && r.why.includes('достигнута')));
+    P.s.turn.age = 4; P.s.powerStruggles.active = ['PS-3'];
+    assert.ok(P.get('scorePowerStruggles')(P.s).rows.some(r => r.realm === 'austria' && r.prestige === -3));
+});
+
+
+test('S4-04 setup snapshots real opening Provinces and Tax Income for Defying Destiny', () => {
+    const P = startScenario('S4-04'), florence = Object.values(P.s.mats).find(m => m.id === 'florence');
+    assert.deepEqual([...florence.missionStart.provinces].sort(), ['Firenze', 'Pisa']);
+    assert.equal(florence.missionStart.taxes.florence, 3);
+    florence.towns = florence.towns.filter(t => t.name !== 'Firenze');
+    P.s.turn.age = 2; P.s.powerStruggles.active = ['PS-3'];
+    let rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'florence' && r.prestige === -3));
+    florence.towns.push({ name: 'Milano', area: 'LOMBARDY', size: 'large' },
+        { name: 'Parma', area: 'LOMBARDY', size: 'small' });
+    // Remove those pieces from the other PR before giving them to Florence.
+    const milan = Object.values(P.s.mats).find(m => m.id === 'milan');
+    milan.towns = milan.towns.filter(t => !['Milano', 'Parma'].includes(t.name));
+    P.s.powerStruggles.active = ['PS-3']; rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'florence' && r.prestige === 3 && r.why.includes('достигнута')));
 });
