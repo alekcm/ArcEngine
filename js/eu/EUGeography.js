@@ -161,6 +161,11 @@ const EUGeography = {
     /** A room owns its mutable copy: never write into the generated book. */
     adjacency(state = null) {
         const graph = Object.fromEntries(Object.entries(this.book().adjacency).map(([name, list]) => [name, list.slice()]));
+        return this.applyScenarioAdjacency(graph, state);
+    },
+
+    /** Overlay only the replacement-board edges on a room's existing graph. */
+    applyScenarioAdjacency(graph, state = null) {
         const extra = this.scenarioRules(state).asianBoardExtra;
         if (!extra || this.year(state) !== this.book().defaultYear) return graph;
         for (const [a, b] of extra.removeEdges || []) {

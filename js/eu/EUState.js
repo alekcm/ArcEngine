@@ -390,6 +390,12 @@ const EUState = {
         if (book.hash && EUState.hash(state) !== book.hash) {
             return { ok: false, why: 'содержимое сохранения не совпадает с его отпечатком: файл испорчен' };
         }
+        // Earlier saves of the Asian replacement board predate its extra Areas.
+        // Verify the original hash first and preserve unrelated room graph edits.
+        const extra = EUGeography.scenarioRules(state).asianBoardExtra;
+        if (extra && state.adjacency && extra.areas?.some(a => !Object.hasOwn(state.adjacency, a))) {
+            EUGeography.applyScenarioAdjacency(state.adjacency, state);
+        }
         return { ok: true, state, savedAt: Number(book.savedAt) || 0 };
     },
 

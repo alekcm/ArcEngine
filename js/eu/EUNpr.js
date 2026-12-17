@@ -638,7 +638,7 @@ const EUNpr = {
      */
     mc(state, id, area, occupied) {
         const defending = this.isNpr(state, id);
-        return Math.floor(this.mcSources(state, id, area, occupied)
+        return Math.floor(this.mcSources(state, id, area, occupied, { offMapBattle: defending })
             .reduce((n, p) => n + p.capacity + (defending ? this.defenseTax(state, p) - p.tax : 0), 0));
     },
 
@@ -646,7 +646,7 @@ const EUNpr = {
      * between destinations: the recruitment allocator consumes these records,
      * not independent per-Area totals. Hostile troops block outward support;
      * sea-only neighbours need a non-Hostile common Sea Zone. */
-    mcSources(state, id, area, occupied) {
+    mcSources(state, id, area, occupied, options = {}) {
         const key = String(area).toUpperCase(), upper = v => String(v || '').toUpperCase();
         const adjacent = new Set((state.adjacency?.[Object.keys(state.adjacency || {}).find(a => upper(a) === key)] || []).map(upper));
         const atWar = other => (state.wars || []).some(w => !w.ended && (w.attacker === id && w.defender === other || w.defender === id && w.attacker === other));
@@ -669,13 +669,23 @@ const EUNpr = {
             }
         }
         const targetSeas = new Set(Object.values(EUGeography.snapshot(state).ports).filter(p => upper(p.area) === key).flatMap(p => p.seas).map(upper));
-        return this.allProvinces(state, id).filter(p => !occupiedNames.has(upper(p.name)) && !(occupied && occupied(p.name)))
+        const sources = this.allProvinces(state, id).filter(p => !occupiedNames.has(upper(p.name)) && !(occupied && occupied(p.name)))
             .filter(p => {
                 if (upper(p.area) === key) return true;
                 if (blockedAreas.has(upper(p.area))) return false;
                 if (adjacent.has(upper(p.area))) return true;
                 return (EUGeography.port(p.name, state)?.seas || []).some(z => targetSeas.has(upper(z)) && !blockedSeas.has(upper(z)));
             }).map(p => ({ ...p, capacity: p.tax + this.extraManpower(state, p.name) }));
+        // The fleet icons count as Ports facing their printed Sea Zones. Where a
+        // playable Area faces the same non-Hostile Zone, its land Battle is
+        // adjacent by Sea to this off-map Realm. Land-only flag boundaries still
+        // require a replacement-board graph and are deliberately not guessed.
+        const offMap = options.offMapBattle && this.isNpr(state, id) && this._scenario(state)?.rules?.hreItalyOffMap?.[id];
+        if (offMap && !EURules.isOffLimits(state, key) && Object.keys(offMap.fleets || {}).some(zone =>
+            targetSeas.has(upper(zone)) && !blockedSeas.has(upper(zone)) && !EURules.isOffLimits(state, zone))) {
+            sources.push({ name: 'off-map:manpower:' + id, area: key, size: 'small', tax: 0, capacity: offMap.manpower });
+        }
+        return sources;
     },
 
     /**

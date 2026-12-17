@@ -1618,7 +1618,7 @@ function nprDefence(state,id,area) {
 function nprCapacitySources(state,id,where,sea) {
     const used=state.turn.nprCapacity?.[sea?'nc':'mc']||{},plan=state.turn.nprCapacity?.plan||{};
     const key=JSON.stringify([id,where,sea]);
-    const list=sea?EUNpr.ncSources(state,id,where):EUNpr.mcSources(state,id,where).map(p=>({...p,capacity:p.capacity+EUNpr.defenseTax(state,p)-p.tax}));
+    const list=sea?EUNpr.ncSources(state,id,where):EUNpr.mcSources(state,id,where,null,{offMapBattle:true}).map(p=>({...p,capacity:p.capacity+EUNpr.defenseTax(state,p)-p.tax}));
     return list.filter(p=>!used[p.name] && (!plan[p.name+':'+sea] || plan[p.name+':'+sea]===key));
 }
 function reserveNprCapacity(state,rows) {
@@ -2306,7 +2306,11 @@ function synchronizeRomaCardinal(state, previous) {
  * @returns {{realm: string, slot: number, slid: number, returned: string|null}}
  */
 function gainCardinal(state, realm) {
-    if (scenarioOf(state)?.id === 'S1-02' && realm === 'papal-states' || romaControllingPR(state) === realm) return { realm, slot: 0, slid: 0, returned: null };
+    const mat = matOf(state, realm);
+    const catholic = mat && EURulesData.CURIA.CATHOLIC.includes(String(mat.religion || '').toLowerCase());
+    if (!mat || !catholic && !scenarioOf(state)?.rules?.sejm
+        || scenarioOf(state)?.id === 'S1-02' && realm === 'papal-states'
+        || romaControllingPR(state) === realm) return { realm, slot: 0, slid: 0, returned: null };
     const curia = curiaOf(state);
     const slots = EURules.curiaSlots(state);
     curia.track = curia.track.slice(0, slots);
@@ -14188,6 +14192,11 @@ function applyEventStep(state, step) {
         const before = curia.track.filter(x => x === target.id).length
             + (curia.roma === target.id ? 1 : 0);
         const moves = [];
+        if (step.amount > 0 && (romaControllingPR(state) === target.id
+            || !scenarioOf(state)?.rules?.sejm && !EURulesData.CURIA.CATHOLIC.includes(String(target.religion || '').toLowerCase()))) {
+            return { field: 'cardinal', who: target.id, amount: 0, before, after: before,
+                printed: step.printed, clamped: false, refused: 'кардинал недоступен для этой державы' };
+        }
         if (step.amount > 0) {
             for (let i = 0; i < step.amount; i++) moves.push(gainCardinal(state, target.id));
         } else {
@@ -17221,12 +17230,19 @@ function spreadChoices(state, progress) {
     let rows = [];
     if (!clusters.length) {
         if (placed.length >= EURulesData.EVENT.SECONDARY.SPREAD_NO_CLUSTER_TOKENS) return [];
-        const areas = revolution ? Object.values(state.mats).map(m => capitalOf(m)) : EUGeography.snapshot(state).areas.filter(a => EURules.faithOf(a.name, state) === 'catholic'
+        const areas = revolution ? Object.values(state.mats).map(m => capitalOf(m)) : EUGeography.snapshot(state).areas.filter(a => !a.distant && EURules.faithOf(a.name, state) === 'catholic'
             && ![...EUColonies.seasOfArea(a.name, state)].some(z => EUGeography.sea(z)?.dagger)).map(a => a.name);
         rows = [...new Set(areas)].map(area => ({ area, faith: revolution ? 'revolutionary' : 'diverse' }));
     } else {
         for (const [i, cluster] of clusters.entries()) if (!used.includes(i)) {
-            for (const area of scriptAdjacent(state, cluster.areas, true)) if (!cluster.areas.includes(area) && (revolution ? !state.revolution?.[area] : EURules.faithOf(area, state) !== cluster.faith && !['muslim', 'orthodox'].includes(EURules.faithOf(area, state)))) rows.push({ area, faith: cluster.faith, cluster: i });
+            for (const area of scriptAdjacent(state, cluster.areas, true)) {
+                const geography = EUGeography.area(area, state), faith = EURules.faithOf(area, state);
+                if (!cluster.areas.includes(area) && (revolution ? !state.revolution?.[area]
+                    : geography && !geography.distant && faith && faith !== cluster.faith
+                        && faith !== 'orthodox' && !scriptFaithMatches(faith, 'muslim'))) {
+                    rows.push({ area, faith: cluster.faith, cluster: i });
+                }
+            }
         }
         if (revolution && clusters.length === 1 && used.includes(0) && placed.length < 2) {
             const adjacent = new Set(clusters[0].areas.concat(scriptAdjacent(state, clusters[0].areas, true)));
@@ -18675,7 +18691,7 @@ function applyDisloyal(state, activeSeat) {
 
 /**
  * §16.5 Spread of Religious Ideas: one Infectious token (Protestant/Counter-
- * Reformed) into an Area adjacent by Land to a cluster of the same faith, then
+ * Reformed) into an Area adjacent by Land or Sea to a cluster of the same faith, then
  * again while clusters remain, up to 4 tokens a Turn and 2 of one type; with no
  * cluster at all, 2 Diverse Faiths tokens into Catholic Areas instead. The faiths
  * of the Areas are read from the boards (§15.3); an Area the boards never gave a

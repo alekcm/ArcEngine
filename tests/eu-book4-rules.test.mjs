@@ -813,3 +813,63 @@ test('Religious Migrations only treats Owned Provinces as part of the Realm', ()
     areas = P.get('migrationOwnedAreas')(P.s, 'france');
     assert.ok(!areas.includes('SEINE'));
 });
+
+test('loading an older Asian-board save applies only its replacement edges after hash verification', () => {
+    const P = contentTable(['persia'], 'S4-03'), geo = P.get('EUGeography');
+    P.s.adjacency = geo.adjacency();
+    P.s.adjacency.BOHEMIA.push('CUSTOM EDGE');
+    const saved = P.State.toSave(P.s, 10), loaded = P.State.fromSave(saved);
+    assert.equal(loaded.ok, true);
+    assert.ok(loaded.state.adjacency.YARKAND.includes('TIBET'));
+    assert.ok(!loaded.state.adjacency.SAMARKAND.includes('CHAGATAI'));
+    assert.ok(loaded.state.adjacency.BOHEMIA.includes('CUSTOM EDGE'));
+    const bad = JSON.parse(saved); bad.state.adjacency.BOHEMIA.push('TAMPERED');
+    assert.equal(P.State.fromSave(JSON.stringify(bad)).ok, false);
+    const again = P.State.fromSave(P.State.toSave(loaded.state, 11));
+    assert.equal(again.ok, true);
+    assert.equal(again.state.adjacency.YARKAND.filter(a => a === 'TIBET').length, 1);
+});
+
+test('infectious spread excludes Muslim, unknown-faith and Distant Areas', () => {
+    const P = contentTable(['austria'], ''), state = P.s;
+    P.R.setFaith(state, 'BOHEMIA', 'protestant');
+    P.R.setFaith(state, 'SAXONY', 'shia');
+    P.R.setFaith(state, 'BAVARIA & SWABIA', null);
+    P.R.setFaith(state, 'BENGAL', 'catholic');
+    state.adjacency = { BOHEMIA: ['SAXONY', 'BAVARIA & SWABIA', 'BENGAL'] };
+    const progress = { clusters: [{ faith: 'protestant', areas: ['BOHEMIA'] }], used: [], placed: [], revolution: false };
+    const options = P.get('spreadChoices')(state, progress);
+    assert.ok(!options.some(r => ['SAXONY', 'BAVARIA & SWABIA', 'BENGAL'].includes(r.area)));
+});
+
+test('HRE-Italy off-map NPR manpower can support a sea-adjacent land battle only once', () => {
+    const P = contentTable(['milan'], 'S4-05'), npr = P.get('EUNpr');
+    const source = 'off-map:manpower:aragon';
+    const ordinary = npr.mcSources(P.s, 'aragon', 'LANGUEDOC');
+    assert.ok(!ordinary.some(p => p.name === source), 'not a physical Province for normal recruitment');
+    const battle = P.get('nprCapacitySources')(P.s, 'aragon', 'LANGUEDOC', false);
+    assert.equal(battle.find(p => p.name === source)?.capacity, 6);
+    P.get('consumeNprCapacity')(P.s, 'aragon', 'LANGUEDOC', false);
+    assert.ok(!P.get('nprCapacitySources')(P.s, 'aragon', 'LOMBARDY', false).some(p => p.name === source));
+    const standard = contentTable(['milan'], 'S2-01');
+    assert.ok(!standard.get('nprCapacitySources')(standard.s, 'aragon', 'LANGUEDOC', false).some(p => p.name === source));
+});
+
+test('enemy Ships block sea-only off-map manpower support', () => {
+    const P = contentTable(['milan'], 'S4-05');
+    P.s.wars = [{ attacker: 'milan', defender: 'aragon', ended: false }];
+    P.s.mats[0].armies = [{ where: 'GULF OF LION', onMap: true, units: [{ type: 'lightShip', count: 1 }] }];
+    assert.ok(!P.get('nprCapacitySources')(P.s, 'aragon', 'LANGUEDOC', false)
+        .some(p => p.name === 'off-map:manpower:aragon'));
+});
+
+test('event Cardinal gains cannot bypass Roma control or Catholic faith', () => {
+    const P = contentTable(['france'], 'S2-01'), f = P.s.mats[0];
+    f.towns = [{ name: 'Roma', area: 'CENTRAL ITALY', size: 'large' }];
+    f.vassals = []; f.religion = 'catholic'; P.s.curia = { track: [], roma: 'france' };
+    assert.equal(P.get('gainCardinal')(P.s, 'france').slot, 0);
+    assert.equal(P.s.curia.track.length, 0);
+    f.towns = []; f.religion = 'protestant';
+    assert.equal(P.get('gainCardinal')(P.s, 'france').slot, 0);
+    assert.equal(P.s.curia.track.length, 0);
+});
