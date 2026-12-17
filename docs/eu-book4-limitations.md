@@ -35,8 +35,8 @@ Every card continues to expose its printed criteria in the scoring result.
 | PS-6 Pontic Steppes | Ignore starting Cores; Realm Area thresholds | Automated; Town and Core interpretation needs further review. |
 | PSB-1 Balkans | Most Units; Realm Town thresholds | Automated; equal-most tie semantics need verification. |
 | PSB-2 Distant Trade | Node exclusivity and Realm thresholds | Provisional: direct node-to-Area adjacency has not been established from the available sources. |
-| PSB-3 Holy League | Same-faith Alliances; Realm Area thresholds | Automated; faith and relationship edge cases need review. |
-| PSB-4 Italian Wars | Curia Controller; Realm Area thresholds | Automated; Curia-disabled scenarios need verification. |
+| PSB-3 Holy League | Same-faith Alliances; Realm Area thresholds | Catholic and Counter-Reformed count as the same faith; Sunni and Shia remain distinct. Relationship edge cases need review. |
+| PSB-4 Italian Wars | Curia Controller; Realm Area thresholds | Curia bonus is skipped when the scenario disables Curia; untested. |
 | PSB-5 Thirty Years' War | Elector faith, Authority, Emperor and Allies | Uses current active Electorates; absent-Emperor and setup edge cases need further verification. |
 | PSB-6 Great Northern War | Realm Area thresholds | Automated. |
 | PSB-7 The Deluge | Poland's loss and adjacent PR thresholds | Uses owned Provinces rather than Vassals for Realm adjacency, including a shared Area; other ownership edge cases need review. |

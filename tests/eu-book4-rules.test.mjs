@@ -873,3 +873,31 @@ test('event Cardinal gains cannot bypass Roma control or Catholic faith', () => 
     assert.equal(P.get('gainCardinal')(P.s, 'france').slot, 0);
     assert.equal(P.s.curia.track.length, 0);
 });
+
+test('Holy League treats Catholic and Counter-Reformed as the same faith, not Sunni and Shia', () => {
+    const P = contentTable(['austria', 'france'], ''), [a, f] = [P.s.mats[0], P.s.mats[1]];
+    a.towns = []; a.vassals = []; a.alliances = ['france'];
+    f.towns = [{ name: 'Pest', area: 'HUNGARIAN PLAIN', size: 'large' }]; f.vassals = [];
+    const cfg = P.get('EURulesData').POWER_STRUGGLE, card = P.get('powerStruggleById')('PSB-3');
+    const bonus = () => P.get('scoreBattleground')(P.s, 'HUNGARIAN PLAIN', cfg, card)
+        .some(r => r.realm === 'austria' && r.why.includes('союз'));
+    a.religion = 'catholic'; f.religion = 'counter-reformed'; assert.equal(bonus(), true);
+    a.religion = 'muslim'; f.religion = 'sunni'; assert.equal(bonus(), true);
+    f.religion = 'shia'; assert.equal(bonus(), false);
+});
+
+test('Italian Wars never awards Curia control when the scenario disables the Curia', () => {
+    const P = contentTable(['france'], 'S4-03'), mat = P.s.mats[0];
+    P.s.curia = { track: ['france', 'france'], roma: null };
+    mat.prestige = 0; P.s.powerStruggles.active = ['PSB-4'];
+    const rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(!rows.some(r => r.why === 'контроль папской курии'));
+});
+
+test('Religious Migrations does not infer a Non-Protestant faith from an unknown Area', () => {
+    const P = contentTable(['persia'], 'S4-03');
+    P.R.setFaith(P.s, 'PRUSSIA', null);
+    assert.ok(!P.get('religiousMigrationAreas')(P.s).includes('PRUSSIA'));
+    P.R.setFaith(P.s, 'PRUSSIA', 'catholic');
+    assert.ok(P.get('religiousMigrationAreas')(P.s).includes('PRUSSIA'));
+});

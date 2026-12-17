@@ -16544,7 +16544,7 @@ function religiousMigrationAreas(state) {
         && !EURules.isOffLimits(state, a.name)).map(a => a.name);
     const names = new Set([...hre, ...scriptAdjacent(state, hre, false), ...(scenarioOf(state)?.rules?.hreAdjacentForEvents || [])]);
     return [...names].filter(a => EUGeography.area(a, state) && !EURules.isOffLimits(state, a)
-        && EURules.faithOf(a, state) !== 'protestant');
+        && EURules.faithOf(a, state) && EURules.faithOf(a, state) !== 'protestant');
 }
 /** §2: an Area belongs to a Realm only through an Owned Province; Vassals,
  * Rebel Towns and occupied Provinces are not Owned (§9.8). */
@@ -18934,6 +18934,19 @@ function struggleStartingProvinces(state, mat) {
     return new Set([...towns, ...vassals].map(p => p.name));
 }
 
+/** Catholic/Counter-Reformed is one faith; the older "muslim" state
+ * religion denotes Sunni. Shia is distinct despite sharing its family. */
+function sameStateFaith(a, b) {
+    const normalize = value => {
+        const faith = String(value || '').toLowerCase();
+        if (CATHOLIC_FAMILY.includes(faith)) return 'catholic';
+        if (faith === 'muslim' || faith === 'sunni') return 'sunni';
+        if (faith === 'shiite') return 'shia';
+        return faith;
+    };
+    return !!a && !!b && normalize(a) === normalize(b);
+}
+
 function struggleRebelProvince(state, p) {
     const owner = matOf(state, p.owner);
     return !!owner && ([...(owner.towns || []), ...(owner.vassals || []), ...(owner.colonies || [])]
@@ -18977,7 +18990,7 @@ function scoreBattleground(state, area, cfg, card = null, board = null) {
         if (areaRow && !areaRow.distant && presence.size === 1 && presence.has(mat.id))
             rows.push({ realm: mat.id, area: key, prestige: cfg.SOLE_PRESENCE, why: 'единственная держава в области' });
         const partners = card?.id === 'PSB-3'
-            ? (mat.alliances || []).filter(id => missionRealmFaith(state, mat.id) && missionRealmFaith(state, id) === missionRealmFaith(state, mat.id))
+            ? (mat.alliances || []).filter(id => sameStateFaith(missionRealmFaith(state, mat.id), missionRealmFaith(state, id)))
             : [...(mat.alliances || []), ...(mat.marriages || []).map(marriageRealmOf)];
         if (partners.some(id => inArea.some(p => controller(p) === id)))
             rows.push({ realm: mat.id, area: key, prestige: cfg.DIPLOMACY_THERE, why: 'союз или брак в области' });
@@ -19141,11 +19154,9 @@ function scorePowerStruggles(state) {
             }
             // §2: a Realm's adjacency comes from its own Provinces, not Vassals.
             const ownedAreas = id => {
-                const mat = matOf(state, id);
                 return board.filter(p => (p.owner === id && ['town', 'colony'].includes(p.kind)
                     || p.owner === 'npr' && p.npr === id) && !p.occupiedBy
-                    && !(mat && [...(mat.towns || []), ...(mat.colonies || [])]
-                        .some(t => (t.name || t.area) === p.name && t.rebel))).map(p => p.area);
+                    && !struggleRebelProvince(state, p)).map(p => p.area);
             };
             const polishAreas = ownedAreas('poland');
             const adjacent = new Set([...polishAreas, ...scriptAdjacent(state, polishAreas, true)]);
@@ -19172,7 +19183,7 @@ function scorePowerStruggles(state) {
             if (present.size < required.minimum) scored.push({ realm: mat.id, area: '',
                 prestige: -cfg.AREA_PENALTY, why: 'недостаточно областей с подходящими городами' });
         }
-        if (card.id === 'PSB-4') {
+        if (card.id === 'PSB-4' && scRules.features?.curia !== false) {
             const controller = EURules.curiaController(state).realm;
             if (matOf(state, controller)) scored.push({ realm: controller, area: '',
                 prestige: cfg.ITALIAN_WARS_CONTROLLER_BONUS, why: 'контроль папской курии' });
