@@ -2016,6 +2016,26 @@ const FSView = {
                 ctx.beginPath(); ctx.ellipse(rand() * size, y, 55 + rand() * 105, 5 + rand() * 16, (rand() - .5) * .35, 0, Math.PI * 2); ctx.fill();
             }
         }
+        // The same even latitude weather as the ordinary worlds: every line
+        // crosses the whole face, so a profiled world does not lose its weather
+        // when it gains its individual landform.
+        if (['terran', 'ringed', 'polar', 'ocean', 'storm', 'ice', 'gas', 'organic', 'bioship', 'craftworld', 'acid'].includes(type)) {
+            const weather = type === 'gas' ? 12 : 14;
+            for (let i = 0; i < weather; i++) {
+                const y = size * (i + .5) / weather + (rand() - .5) * size / weather * .45;
+                const amp = 3 + rand() * 8, period = .8 + rand() * 1.7, phase = rand() * Math.PI * 2;
+                ctx.globalAlpha = .035 + rand() * .075;
+                ctx.strokeStyle = type === 'acid' ? '#e0dc8e' : '#e8f7ff';
+                ctx.lineWidth = .9 + rand() * 2;
+                ctx.beginPath();
+                for (let k = 0; k <= 56; k++) {
+                    const x = size * k / 56;
+                    const yy = y + Math.sin(x / size * Math.PI * 2 * period + phase) * amp;
+                    if (!k) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+                }
+                ctx.stroke();
+            }
+        }
         ctx.globalAlpha = 1;
         const light = ctx.createLinearGradient(0, 0, size, size);
         light.addColorStop(0, 'rgba(255,247,230,.22)'); light.addColorStop(.5, 'rgba(255,255,255,0)'); light.addColorStop(1, 'rgba(2,6,12,.55)');

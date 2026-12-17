@@ -6351,6 +6351,25 @@ screen('planet-prototypes', 'у каждого названного мира с�
     if (profiles['an torren tooth'].motif !== 'impact-basin-debris') return 'у Ан Торрен Туз потерян пояс обломков: ' + profiles['an torren tooth'].motif;
     if (FS_VIEW.worldDiameter('Isthar') !== FS_VIEW.PLANET_D) return 'Isthar ошибочно уменьшен до карлика';
     if (!(FS_VIEW.worldDiameter('Uzbull') < FS_VIEW.PLANET_D)) return 'карликовый Uzbull не уменьшен';
+    // The belt is a set of real orbiting fragments, not a ring painted on the
+    // surface. Check the meshes carry their own lane, height and speed.
+    const savedBabylon = ctx.BABYLON;
+    try {
+        ctx.BABYLON = { MeshBuilder: { CreatePolyhedron: (name, opts) => ({
+            name, opts, metadata: {}, scaling: { set: () => undefined },
+            rotation: { x: 0, y: 0 }, position: { set: () => undefined },
+        }) } };
+        const rocks = FS_VIEW.planetDebrisMeshes({ scene: {} }, 'probe', 48, null);
+        if (rocks.length < 8) return 'пояс обломков слишком редкий: ' + rocks.length;
+        for (const rock of rocks) {
+            const orbit = rock.metadata && rock.metadata.fsOrbit;
+            if (!orbit) return 'осколок пояса не получил орбиту';
+            if (orbit.radius <= 48 || orbit.radius > 48 * 1.6) return 'осколок летает не вокруг мира: ' + orbit.radius;
+            if (!(orbit.speed > 0)) return 'осколок стоит на месте';
+        }
+    } finally {
+        ctx.BABYLON = savedBabylon;
+    }
     return true;
 });
 
