@@ -1662,7 +1662,8 @@ test('ITEM-13 / Tactical Hatchet: 2 Hits without a combat roll, then an orange m
     p.items = [inst(s, 'tacticalHatchet')];
     execute(s, { op: 'melee.hit', player: 0, target: it.uid, then: { op: 'turn.choose' } });
     assert.equal(it.hits, 2, 'the printed effect is exactly 2 Hits, not a rolled result');
-    assert.equal(p.items[0].charge, 1, 'an orange malfunction marker is placed on the weapon');
+    assert.equal(p.items[0].broken, true, 'an orange malfunction marker is placed on the weapon');
+    assert.equal(p.items[0].charge, undefined, 'the marker alone limits the weapon — a repair frees it');
 });
 test('START-06 / Smart Gun: player may keep the first roll or accept one final reroll', () => {
     const kept = fresh(['hacker', 'soldier']), keeper = kept.players[0], keptTarget = intruder(kept);
