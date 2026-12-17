@@ -394,6 +394,10 @@ const FSBotBrain = {
     /** A battle over the own token may be fed this many units above the capacity of the world: a couple of warriors for a sure win. */
     TOKEN_SURPLUS: 2,
 
+    /** A group of this size (or more) that attacks without any token at odds below this is not sent: it would die for nothing. */
+    WIPE_MIN_GROUP: 2,
+    WIPE_BELOW: 0.45,
+
     /** A system where this many rounds passed without a gain is a dead end: the bot changes its plan there. */
     STALEMATE_ROUNDS: 2,
 

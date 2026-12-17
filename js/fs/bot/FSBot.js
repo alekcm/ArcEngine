@@ -697,12 +697,48 @@ class FSBot {
         return best;
     }
 
+    /**
+     * Would the steps of an ability put units into areas that cannot hold them?
+     * A free unit above the printed capacity is destroyed at the end of the
+     * round, so an optional ability is better left alone.
+     */
+    stepsWouldSpill(view, steps) {
+        const R = this.R, seat = this.seat;
+        const walk = list => {
+            for (const step of [].concat(list || [])) {
+                if (!step || typeof step !== 'object') continue;
+                if (['placeUnit', 'placeFree', 'placeReinforcement', 'teleport'].includes(step.op)) {
+                    const n = Math.max(1, Number(step.n) || 1);
+                    const cityOnly = step.dest === 'friendlyWorldWithCityActive';
+                    const structureOnly = step.dest === 'friendlyWorldWithStructureActive';
+                    const voidOnly = step.dest === 'friendlyVoidActive' || step.dest === 'otherVoidActive';
+                    let roomy = false;
+                    for (const sys of view.systems) {
+                        for (const area of sys.areas) {
+                            if (cityOnly && !view.structures.some(st => st.seat === seat && st.type === 'city'
+                                && st.system === sys.id && st.area === area.pos)) continue;
+                            if (structureOnly && !view.structures.some(st => st.seat === seat
+                                && st.system === sys.id && st.area === area.pos)) continue;
+                            if (voidOnly ? area.world : !area.world) continue;
+                            if (this.roomAt(view, sys.id, area.pos) >= n) roomy = true;
+                        }
+                    }
+                    if (!roomy) return true;
+                }
+                if (walk(step.steps || step.options || step.then)) return true;
+            }
+            return false;
+        };
+        return walk(steps);
+    }
+
     /** The ability of the faction: yes, unless the character has a reason to save. */
     abilityAnswer(view, q, rnd) {
         const w = this.character(view).w;
         // The orks buy a unit at every domination; the greedy ones save sometimes.
-        const p = botChance(rnd, Math.min(0.95, 0.6 + 0.2 * w.aggression)) ? { yes: true } : { no: true };
-        return p;
+        const answer = botChance(rnd, Math.min(0.95, 0.6 + 0.2 * w.aggression)) ? { yes: true } : { no: true };
+        if (answer.yes && this.stepsWouldSpill(view, Question.of(view).steps)) return { no: true };
+        return answer;
     }
 
     /**
@@ -1921,6 +1957,11 @@ class FSBot {
             }
             const myPower = groupPower + B.powerOf(view, already);
             const odds = B.odds(myPower, theirPower, true);
+            // No token, no cheap reason to lose a whole group: the bot keeps
+            // its army for a fight it can win. A defence is always allowed,
+            // and an objective — the bot's own or the enemy's — is worth a risk.
+            if (!myToken && !theirToken && plan.kind !== 'defend'
+                && group.length >= B.WIPE_MIN_GROUP && odds < B.WIPE_BELOW) return -Infinity;
             let prize = theirValue * 0.8 + (area.world ? (area.world.materiel || 0) * 1.5 : 0);
             if (myToken && area.world) prize += 20 * objW;
             if (theirToken && area.world) prize += 6;

@@ -42,7 +42,8 @@ const rotation = seed => {
 const audit = {
     games: 0, rounds: 0, battles: 0, attacks: 0, attackToken: 0, attackNoToken: 0,
     attackerWins: 0, attackerLosses: 0, retreats: 0, trims: 0, trimUnits: 0,
-    noGain: 0, attackLossesNoToken: 0, staleDeadEnds: 0, staleRounds: 0,
+    noGain: 0, attackLossesNoToken: 0, attackerWiped: 0, attackerWipedNoToken: 0, bigWipesNoToken: 0,
+    staleDeadEnds: 0, staleRounds: 0,
     objectives: new Array(PLAYERS).fill(0), units: new Array(PLAYERS).fill(0),
     plans: {}, refusals: 0,
 };
@@ -99,6 +100,11 @@ for (let g = 0; g < GAMES; g++) {
             const alive = new Set(state.units.map(u => u.id));
             const lost = combat.attackerIds.filter(id => !alive.has(id)).length;
             if (winner === combat.attacker) audit.attackerWins++; else audit.attackerLosses++;
+            if (combat.attackerIds.length && lost === combat.attackerIds.length) {
+                audit.attackerWiped++;
+                if (!combat.ownToken) audit.attackerWipedNoToken++;
+                if (combat.attackerIds.length >= 2 && !combat.ownToken) audit.bigWipesNoToken++;
+            }
             if (!combat.ownToken) {
                 audit.attackLossesNoToken += lost;
                 if (winner !== combat.attacker) audit.noGain++;
