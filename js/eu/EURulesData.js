@@ -432,6 +432,10 @@ const EURulesData = {
         LOAN_DUCATS: 5,                // a Loan gives 5 Ducats…
         LOAN_REPAY: 6,                 // …and costs 6 to repay
         LOAN_LIMIT: 5,                 // 5+ Interest tokens: no more Loans, then Bankruptcy
+        // DD Idea "Government Bonds" (positive Stability): 7 Loans, and 10 Ducats
+        // of the Treasury are ignored for Corruption in Phase 4C.
+        LOAN_LIMIT_GOVERNMENT_BONDS: 7,
+        GOVERNMENT_BONDS_IGNORED: 10,
         BANKRUPTCY_STABILITY: -3,
         BANKRUPTCY_PRESTIGE: -5,
         BANKRUPTCY_DISCARD_INTEREST: 3,
@@ -529,6 +533,10 @@ const EURulesData = {
         RECALL_FREE: true,
         // Mercenary Units are capped per Turn and do not use Manpower Capacity.
         MERCENARY_PER_TURN: 3,
+        // DD Idea "Grand Army": MC counts as 4 higher during Recruit Actions.
+        GRAND_ARMY_MC: 4,
+        // DD Idea "Marcher Lords": 1 Allied Infantry per 2 Vassal tokens, at most 4.
+        MARCHER_LORDS_MAX: 4,
         // One Ship may be built in each Port you own, per Turn (2 in a Large Port).
         SHIPS_PER_PORT: 1,
         SHIPS_PER_LARGE_PORT: 2,
@@ -597,6 +605,8 @@ const EURulesData = {
         MOUNTAIN_UNITS: 3,
         // "Each side rolls 3 Infantry Dice (white)" (§9.7 step 3).
         BASE_DICE: 3,
+        // DD Idea "Superior Firepower" (Age III): 4 Artillery dice replace the basic 3.
+        SUPERIOR_FIREPOWER_DICE: 4,
         // The six faces of each Battle Die, by kind (read from the die sheets).
         // infantry: one filled Infantry icon (a hit); infantryDouble: a filled
         // Infantry icon with an outlined one; cavalry: a horse; artillery: a cannon.

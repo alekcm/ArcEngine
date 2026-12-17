@@ -596,7 +596,7 @@ const EUView = {
                     loans: (mat.interest || []).length,
                     loanDucats: EURulesData.ECONOMY.LOAN_DUCATS,
                     loanRepay: EURulesData.ECONOMY.LOAN_REPAY,
-                    loanLimit: EURulesData.ECONOMY.LOAN_LIMIT,
+                    loanLimit: EURules.loanLimitOf ? EURules.loanLimitOf(mat) : EURulesData.ECONOMY.LOAN_LIMIT,
                     stability: stab,
                     stabilityMax: stabCfg.MAX,
                     stabilityCost: stab >= stabCfg.MAX ? null : Math.max(1, stabCfg.INCREASE_BASE + stab),

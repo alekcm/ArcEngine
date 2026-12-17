@@ -117,23 +117,37 @@ changes. Automatic handling is not proof that a rule is correct.
   base sheets, the printed requirement is not verified by the engine
   (`scoreMilestone` is an honour claim; Bots use the Focus type).
 - DD Ideas (9) and Government Forms (3): researchable from the display when
-  `allowDdIdeas`; Government Form "max. 1" is enforced; Steppe Horde's extra
-  cavalry step is enforced (`STEPPE_HORDE_CAV_RATIO`). The other printed
-  passive effects (Grand Army +4 MC, Superior Firepower dice, Government Bonds
-  loans/corruption, Theocracy/Adaptability extra draws, Republic ruler swap,
-  Trade Privileges, Marcher Lords, Guarantor, Far-Reaching Dynasty,
-  Transcontinental Unity, Steppe Horde Unrest in 3A/3H) are **not enforced**
-  — the same holds for most base-game Ideas (only Absolute Monarchy, Cabinet,
-  Cannons, Mercantilism (bots), Revolutionary Regime, Tolerance, Scientific
-  Revolution, Quest for the New World, Line Infantry, Military Drill, Noble
-  Knights, Tercios have engine hooks). Idea passives are a base-game gap, not
-  a Book IV one; the card text is shown to the player.
+  `allowDdIdeas`; Government Form "max. 1" is enforced. Engine-enforced
+  passives (`tests/eu-dd-ideas.test.mjs`): Government Bonds (7 Loans and 10
+  Ducats ignored for Corruption while Stability is positive), Grand Army
+  (pooled +4 MC source per Recruit; Regular/Mercenary recruits in Allies'
+  Areas), Superior Firepower (4 Artillery dice replace the basic 3 when the
+  side has Artillery/Ships), Trade Privileges (Vassals count as Owned Key
+  Provinces; Light Ships may be built in Vassal Ports), Republic (NPR Allies'
+  Capitals count in Trade), Theocracy (Mercenary Leader as Ruler only under
+  the Realm's flag; +1 ADM card in 1B with positive Stability), Steppe Horde
+  (extra cavalry step; 2 Unrest in 3A at Peace; no War Unrest in 3H),
+  Adaptability (`drawCards {extra}` pays 1 ADM for one more card — no UI
+  control yet), Marcher Lords (on `declareWar` each side entering the War from
+  Peace gets 1 Allied Infantry per 2 Vassals, max 4, in its Capital Area from
+  the black pool — the card does not print a location). Not enforced:
+  Adaptability's Change-National-Focus redraw, Transcontinental Unity (Distant
+  Core status + instant develop), Far-Reaching Dynasty (Distant Royal
+  Marriages via Diplomatic Power), Guarantor (optional CB token on NPR wars —
+  left to the table because an unused CB costs Prestige in 3A), Republic's
+  Phase 1A Ruler swap, the "Instant effect" lines of Transcontinental Unity /
+  Guarantor / Trade Privileges / Superior Firepower, and Grand Army's +4 MC as
+  a per-Area rather than pooled bonus. Most base-game Idea passives remain
+  unenforced as well (only Absolute Monarchy, Cabinet, Cannons, Mercantilism
+  (bots), Revolutionary Regime, Tolerance, Scientific Revolution, Quest for the
+  New World, Line Infantry, Military Drill, Noble Knights, Tercios have hooks);
+  the card text is shown to the player.
 
 ## Verification
 
 Final run of this pass (types via `tsc -p tsconfig.json`, every
 `tests/*.test.mjs` file run one by one with `node --test`): types are clean;
-97 test files, 1711 tests, all pass. The earlier failure `HRE and Italy off-map
+98 test files, 1720 tests, all pass. The earlier failure `HRE and Italy off-map
 powers cannot be subjugated or have their capital occupied` is fixed:
 `peaceTermReason` now refuses Full Annexation of an off-map Realm (its Main
 Flag cannot be Sieged, HRE/Italy p. 11).

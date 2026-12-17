@@ -48,6 +48,7 @@ const EURules = {
     /** Scenario helpers assigned below. */
     scenarioOf: null,
     mercenaryLeaderEligible: null,
+    loanLimitOf: null,
     isOffLimits: null,
     missionChoiceOf: null,
     provinceChoiceOf: null,
@@ -1215,8 +1216,8 @@ EURules.add('takeLoan', {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
         const mat = gate.mat;
-        if (mat.interest.length >= EURulesData.ECONOMY.LOAN_LIMIT) {
-            return { ok: false, reason: 'в казне уже 5+ жетонов процентов: новые займы запрещены' };
+        if (mat.interest.length >= loanLimitOf(mat)) {
+            return { ok: false, reason: `в казне уже ${loanLimitOf(mat)}+ жетонов процентов: новые займы запрещены` };
         }
         mat.interest.push({ from: state.turn.round });
         mat.ducats += EURulesData.ECONOMY.LOAN_DUCATS;
@@ -1305,7 +1306,7 @@ EURules.add('collect', {
         // (5 Ducats and one Interest token each) until the Treasury is back at 0, or it
         // holds the 5 tokens of the limit. Only then is it Bankrupt (07 Bankruptcy).
         const forced = [];
-        while (ducats < 0 && mat.interest.length < EURulesData.ECONOMY.LOAN_LIMIT) {
+        while (ducats < 0 && mat.interest.length < loanLimitOf(mat)) {
             mat.interest.push({ from: state.turn.round, forced: true });
             ducats = round1(ducats + EURulesData.ECONOMY.LOAN_DUCATS);
             forced.push(state.turn.round);
@@ -1320,7 +1321,9 @@ EURules.add('collect', {
         if (power.prestige) mat.prestige = (mat.prestige || 0) + power.prestige;
         // Corruption is a cost of the treasury, printed per bracket. The last
         // bracket says "each 10 above" in words, so only numeric brackets pay now.
-        const bracket = EURulesData.ECONOMY.CORRUPTION.find(b => mat.ducats <= b.upTo);
+        // DD "Government Bonds": with positive Stability 10 Ducats are ignored.
+        const corruptDucats = mat.ducats - (hasContentIdea(mat, 'Government Bonds') && (mat.stability || 0) > 0 ? EURulesData.ECONOMY.GOVERNMENT_BONDS_IGNORED : 0);
+        const bracket = EURulesData.ECONOMY.CORRUPTION.find(b => corruptDucats <= b.upTo);
         const apCost = bracket && typeof bracket.ap === 'number' ? bracket.ap : 0;
         if (apCost > 0) mat.monarch.adm = Math.max(0, mat.monarch.adm - apCost);
 
@@ -2858,7 +2861,7 @@ function payRebelResult(state, mat, result) {
         // §7.4 and §14.2: a Loan is 5 Ducats and one Interest token; at the printed
         // limit of Interest tokens the Realm goes Bankrupt instead.
         while (left > 0) {
-            if ((mat.interest || []).length >= EURulesData.ECONOMY.LOAN_LIMIT) {
+            if ((mat.interest || []).length >= loanLimitOf(mat)) {
                 bankrupt(state, mat);
                 return { paid: 'bankrupt', amount: left };
             }
@@ -3647,11 +3650,11 @@ EURules.add('recruit', {
             if (sea) {
                 // A Ship comes from your Supply into a Port you own (rules/09b).
                 const port = isPortKey(where) ? portOfKey(state, where) : EUGeography.port(where, state);
-                if (!port || !buildPort(state, mat, port)) {
+                if (!port || !buildPort(state, mat, port, line.type === 'lightShip')) {
                     return { ok: false, reason: 'корабль строят в своём порту (Ульм — также в порту вассала)' };
                 }
                 where = portKeyOf(port);
-                const large = buildPort(state, mat, port).size === 'large';
+                const large = buildPort(state, mat, port, line.type === 'lightShip').size === 'large';
                 const perTurn = large ? EURulesData.ARMY.SHIPS_PER_LARGE_PORT : EURulesData.ARMY.SHIPS_PER_PORT;
                 const already = planned.filter(p => p.where === where && EURulesData.ARMY.SEA.includes(p.type))
                     .reduce((n, p) => n + p.count, 0);
@@ -3706,7 +3709,9 @@ EURules.add('recruit', {
             const home = own.has(areaKey(area)) || override;
             const active = (mat.activeAllies || []).map(a => a.realm || a)
                 .filter(id => EUNpr.areaNames(state, id).some(a => areaKey(a) === areaKey(area)));
-            if (!home && (rows.some(r => !r.allied) || !active.length)) {
+            // DD "Grand Army": Regular and Mercenary Units may be Recruited in Allies' Areas.
+            const grandArmy = hasContentIdea(mat, 'Grand Army');
+            if (!home && (rows.some(r => !r.allied) && !grandArmy || !active.length)) {
                 return { ok: false, reason: 'набор вне своих и вассальных областей разрешён только союзным отрядам в областях Активного союзника' };
             }
             const sources = override ? [{ name: 'override:' + area, capacity: Number(state.mcOverride[area]) }]
@@ -3715,6 +3720,8 @@ EURules.add('recruit', {
             const selections = lines.filter(l => l.where === area && !l.mercenary).flatMap(l => l.sources || []);
             if (lines.some(l => l.sources != null && (!Array.isArray(l.sources) || l.sources.some(n => typeof n !== 'string')))) return { ok: false, reason: 'источники Military Capacity должны быть списком провинций' };
             const explicit = [...new Set(selections)];
+            // DD "Grand Army": MC counts as 4 higher — one extra pooled source per Recruit.
+            if (grandArmy) sources.push({ name: 'idea:Grand Army', capacity: EURulesData.ARMY.GRAND_ARMY_MC });
             capacityRequests.push({ area, count, sources, explicit });
         }
         const capacity = allocateRecruitMC(state, capacityRequests);
@@ -3936,8 +3943,8 @@ function cardInHand(state, seat, instance) {
  * combination, from any of the 3 decks". Keeping them is a separate command.
  */
 EURules.add('drawCards', {
-    hint: 'взять свои карты действий в фазе «Карты» (по 3 на державу)',
-    fields: {},
+    hint: 'взять свои карты действий в фазе «Карты» (по 3 на державу; Adaptability — ещё одна за 1 АВ)',
+    fields: { extra: 'string?' },
     apply(state, cmd, ctx) {
         if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
         if (state.turn.phase !== 'draw') return { ok: false, reason: 'карты берут только в фазе «Карты»' };
@@ -3957,6 +3964,19 @@ EURules.add('drawCards', {
             const kind = EURulesData.CARDS.DECKS[(ctx.seat + i) % EURulesData.CARDS.DECKS.length];
             const id = drawOne(state, kind, hand);
             if (id) drawn.push(id);
+        }
+        // DD "Theocracy": with positive Stability one more Administrative card.
+        if (hasGovernmentForm(gate.mat, 'Theocracy') && (gate.mat.stability || 0) > 0) {
+            const id = drawOne(state, 'ADM', hand); if (id) drawn.push(id);
+        }
+        // DD "Adaptability": pay 1 Administrative Power for one more card of any type.
+        if (cmd.extra) {
+            if (!hasContentIdea(gate.mat, 'Adaptability')) { gate.mat.drawnFor = null; return { ok: false, reason: 'дополнительную карту даёт только идея Adaptability' }; }
+            const deck = String(cmd.extra).toUpperCase();
+            if (!EURulesData.CARDS.DECKS.includes(deck)) { gate.mat.drawnFor = null; return { ok: false, reason: 'неизвестная колода' }; }
+            if ((gate.mat.monarch?.adm || 0) < 1) { gate.mat.drawnFor = null; return { ok: false, reason: 'нужна 1 административная власть' }; }
+            gate.mat.monarch.adm -= 1;
+            const id = drawOne(state, deck, hand); if (id) drawn.push(id);
         }
         if (!drawn.length) return { ok: false, reason: 'в колодах не осталось карт' };
         return { ok: true, log: { kind: 'draw', data: { seat, count: drawn.length, cards: drawn } } };
@@ -5756,6 +5776,28 @@ function contentSteps(state, mat, steps) {
 function hasContentIdea(mat, title) {
     return (mat.ideas || []).some(id => ideaFace(id)?.title === title);
 }
+/** A Government Form held either as a researched Idea or as a Scenario-given starting form. */
+function hasGovernmentForm(mat, title) {
+    return !!mat && (mat.governmentForm === title || hasContentIdea(mat, title));
+}
+/** DD "Marcher Lords": on entering a War from Peace, 1 Allied Infantry per 2 Vassal
+ * tokens (max 4) is Recruited at once — placed in the Capital Area, from the black pool. */
+function marcherLords(state, mat) {
+    if (!mat || !hasContentIdea(mat, 'Marcher Lords')) return 0;
+    const where = capitalOf(mat);
+    const reserve = EUBudget.reserve(mat);
+    const count = Math.min(EURulesData.ARMY.MARCHER_LORDS_MAX, Math.floor((mat.vassals || []).length / 2), reserve.alliedAvailable);
+    if (!where || count <= 0) return 0;
+    addUnits(mat, where, 'infantry', count, false, true);
+    mat.alliedManpower = reserve.alliedAvailable - count;
+    return count;
+}
+/** DD "Government Bonds" (Age III Idea): with positive Stability, up to 7 Loans. */
+function loanLimitOf(mat) {
+    return mat && hasContentIdea(mat, 'Government Bonds') && (mat.stability || 0) > 0
+        ? EURulesData.ECONOMY.LOAN_LIMIT_GOVERNMENT_BONDS : EURulesData.ECONOMY.LOAN_LIMIT;
+}
+EURules.loanLimitOf = loanLimitOf;
 
 function contentStability(state, mat, amount, payment = []) {
     const before = mat.stability || 0, limit = EURulesData.STABILITY.MAX;
@@ -5842,7 +5884,7 @@ function contentPlan(state, mat, program, input) {
 
 function forceDucats(state, mat, amount) {
     mat.ducats -= amount;
-    while (mat.ducats < 0 && mat.interest.length < EURulesData.ECONOMY.LOAN_LIMIT) {
+    while (mat.ducats < 0 && mat.interest.length < loanLimitOf(mat)) {
         mat.interest.push({ from: state.turn.round, forced: true });
         mat.ducats += EURulesData.ECONOMY.LOAN_DUCATS;
     }
@@ -7536,6 +7578,7 @@ EURules.add('declareWar', {
             stability += EURulesData.DIPLO.WAR_MARRIAGE_STABILITY;
         }
         mat.stability = Math.max(EURulesData.STABILITY.MIN, (mat.stability || 0) - stability);
+        const peaceBefore = [mat, other].map(m => realmAtPeace(state, m));
         state.wars = (state.wars || []).concat([{
             id: 'war-' + ((state.warSeq || 0) + 1),
             attacker: mat.id, defender: cmd.realm,
@@ -7543,6 +7586,7 @@ EURules.add('declareWar', {
             casus: !!cmd.casus,
         }]);
         state.warSeq = (state.warSeq || 0) + 1;
+        const marcher = [mat, other].map((m, i) => peaceBefore[i] ? marcherLords(state, m) : 0);
         // §18.4 "Defending the HRE": an external Aggressor (a Realm whose Capital is
         // outside the HRE) attacking an Imperial Subject hands the PR Emperor a
         // Defensive CtA — when Imperial Authority is at +1 or higher and the Subject
@@ -7576,7 +7620,7 @@ EURules.add('declareWar', {
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'war', data: {
             seat: ctx.seat, realm: cmd.realm, casus: !!cmd.casus, stability,
-            defendHre: defend, internal, next: turned.data.seat } } };
+            defendHre: defend, internal, marcherLords: marcher, next: turned.data.seat } } };
     },
 });
 
@@ -8881,13 +8925,13 @@ function rollDie(state, kind) {
  * A hit only counts when there is a Unit of that kind on the side — Infantry
  * symbols do nothing to an army of Cavalry alone.
  */
-function rollSide(state, units, extraKinds, sea, baseDice = EURulesData.WAR.BASE_DICE, doubleInfantry = false) {
+function rollSide(state, units, extraKinds, sea, baseDice = EURulesData.WAR.BASE_DICE, doubleInfantry = false, baseKind = null) {
     // §9c step 3: a Naval Battle rolls Artillery dice; each Ship is hit by an
     // Artillery result. Infantry and Cavalry symbols do nothing at sea.
     const fleet = units.filter(u => (sea ? EURulesData.ARMY.SEA : EURulesData.ARMY.LAND).includes(u.type));
     const capacity = type => fleet.reduce((n, u) => n + ((sea ? type === 'artillery' : u.type === type) ? u.count : 0), 0);
     const kinds = [];
-    for (let i = 0; i < baseDice; i++) kinds.push(sea ? 'artillery' : 'infantry');
+    for (let i = 0; i < baseDice; i++) kinds.push(baseKind || (sea ? 'artillery' : 'infantry'));
     for (const k of extraKinds || []) kinds.push(k);
     const rolls = kinds.map(k => rollDie(state, k));
     const hits = { infantry: 0, cavalry: 0, artillery: 0 };
@@ -9761,11 +9805,12 @@ function friendlyPort(state, mat, port) {
 }
 
 /** S2-07 explicitly lets Ulm build at a Vassal Port, without owning it. */
-function buildPort(state, mat, port) {
+function buildPort(state, mat, port, lightShip = false) {
     if (!mat || !port || EURules.isOffLimits(state, port.area)) return null;
     const own = townOf(mat, port.province);
-    const vassal = scenarioOf(state)?.id === 'S2-07' && mat.id === 'ulm'
-        ? mat.vassals.find(t => EUGeography.provinceName(t.name, state) === port.province) : null;
+    // S2-07 Ulm builds in Vassal Ports; DD "Trade Privileges" does so for Light Ships.
+    const vassal = scenarioOf(state)?.id === 'S2-07' && mat.id === 'ulm' || lightShip && hasContentIdea(mat, 'Trade Privileges')
+        ? (mat.vassals || []).find(t => EUGeography.provinceName(t.name, state) === port.province) : null;
     const token = own || vassal;
     return token && !token.occupiedBy && !token.rebel ? token : null;
 }
@@ -16653,6 +16698,8 @@ function mercenaryLeaderEligible(state, mat, face, role = 'ruler') {
     if (role !== 'ruler') return true;
     if (!ruler.abilities) return false;
     if (face.realm && scriptRealm(state, face.realm, { who: mat.id, scope: 'root' }) === mat.id) return true;
+    // DD "Theocracy": a Mercenary Leader becomes Ruler only when the card bears the Realm's flag.
+    if (hasGovernmentForm(mat, 'Theocracy')) return false;
     if (!ruler.homeAreas?.length) return true;
     const homes = ruler.homeAreas.map(a => EUGeography.areaName(a, state)).filter(Boolean);
     const cap = capitalOf(mat);
@@ -21526,9 +21573,15 @@ function tradeKeyRows(state, name) {
     return scriptTownRows(state).filter(r => canonical(r.name) === key);
 }
 function ownsTradeKey(state, mat, name) {
-    return tradeKeyRows(state, name).some(r => r.owner === mat.id && !r.token.occupiedBy
-        && (r.kind !== 'vassal' || scenarioOf(state)?.id === 'S2-07' && mat.id === 'ulm')
-        && !(mat.rebelTowns || []).some(t => (t.name || t) === r.name));
+    if (tradeKeyRows(state, name).some(r => r.owner === mat.id && !r.token.occupiedBy
+        && (r.kind !== 'vassal' || scenarioOf(state)?.id === 'S2-07' && mat.id === 'ulm' || hasContentIdea(mat, 'Trade Privileges'))
+        && !(mat.rebelTowns || []).some(t => (t.name || t) === r.name))) return true;
+    // DD "Republic": NPR Allies' Capitals count as the Realm's own Provinces in Trade.
+    if (hasGovernmentForm(mat, 'Republic')) {
+        const key = EUGeography.provinceName(name, state) || name;
+        return (mat.alliances || []).some(id => EUNpr.isNpr(state, id) && (EUGeography.provinceName(EUNpr.capitalProvince(id) || '', state) || EUNpr.capitalProvince(id)) === key);
+    }
+    return false;
 }
 EURules.tradeEligible = (state, mat, card, node) => {
     if (!mat || !node || !EUTrade.reachable(state, mat, node.id).ok) return false;
@@ -22118,8 +22171,10 @@ function scriptPhaseProcedure(state, task) {
                     ...(phase3Rows(state,m,area,'vassal').length ? [{id:'unrest:'+area,label:'Беспокойство вассала · '+area,steps:[{op:'phaseUnrest',kind:'vassal',area,left:1}]}] : [])]);
                 if (choices.length) who([{op:'choice',label:'Религиозное разномыслие вассалов: одна область',choices}]);
             }
+            // DD "Steppe Horde": 2 Unrest in 3A when at Peace, none in 3H for being at War.
+            if (s.stage === 'A' && hasGovernmentForm(m,'Steppe Horde') && realmAtPeace(state,m)) who([{op:'phaseUnrest',kind:'town',left:2}]);
             if (s.stage === 'H') {
-                if (!realmAtPeace(state,m)) who([{op:'phaseUnrest',kind:'town',left:2}]);
+                if (!realmAtPeace(state,m) && !hasGovernmentForm(m,'Steppe Horde')) who([{op:'phaseUnrest',kind:'town',left:2}]);
                 if (!m.bot && m.stability<=-2) who([{op:'phaseUnrest',kind:'town',left:1}]);
                 if (!m.bot && m.stability>=2) who([{op:'phaseUnrest',remove:true,optional:true,left:1}]);
                 if(m.bot){const n=(m.ideas||[]).filter(id=>ideaFace(id)?.deck==='adm').length;if(n)who([{op:'phaseUnrest',remove:true,left:Math.min(2,n)}]);}
@@ -22509,7 +22564,10 @@ function rollUnifiedBattle(state,b) {
         // 328-2 A: after the opening Round the attacker rolls fewer dice than usual.
         if(i===0&&b.laterDicePenalty&&b.round>1)base=Math.max(0,(base??EURulesData.WAR.BASE_DICE)-b.laterDicePenalty);
         const bot=!b.sea&&mat.bot?EURulesData.BOT.LAND_BATTLE_DICE[(mat.ideas||[]).some(id=>ideaFace(id)?.deck==='mil')?'ideas':'none']:undefined;
-        return rollSide(state,armies[i],extra,b.sea,bot??base,!b.sea&&(hasContentIdea(mat,'Line Infantry')||!line&&hasContentIdea(mat,'Tercios/Janissaries')));
+        // DD "Superior Firepower": 4 Artillery dice instead of the basic 3 when the side has 1+ Artillery or Ships.
+        const firepower=hasContentIdea(mat,'Superior Firepower')&&armies[i].some(u=>u.count>0&&(b.sea?EURulesData.ARMY.SEA.includes(u.type):u.type==='artillery'));
+        if(firepower&&base==null&&bot==null)base=EURulesData.WAR.SUPERIOR_FIREPOWER_DICE;
+        return rollSide(state,armies[i],extra,b.sea,bot??base,!b.sea&&(hasContentIdea(mat,'Line Infantry')||!line&&hasContentIdea(mat,'Tercios/Janissaries')),firepower&&bot==null?'artillery':null);
     });
     const hits=rolls.map((r,i)=>r.total+(b.sea?navalHits(armies[i]):0));
     b.dice={attacker:rolls[0],defender:rolls[1],atkHits:hits[0],defHits:hits[1],sea:b.sea};b.round++;b.window='casualties';
