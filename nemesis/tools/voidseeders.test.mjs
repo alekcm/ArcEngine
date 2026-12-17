@@ -635,6 +635,21 @@ test('VOID-SET-18: printed panic thresholds, read card by card off the sheet',()
     assert.match(VOID_PANIC_CARDS[12].text,/счётчик предметов/i);
 });
 
+test('VOID-SET-19: printed type glyphs of every event card, read card by card',()=>{
+    // «Сеятели Пустоты - События.png», 5x4. The discs above the title name the nightmare types the
+    // event is printed for. Each card was classified glyph by glyph against the four symbols of the
+    // «Устрашение» attack card (the same classifier reproduces the whole attack sheet, including
+    // «Разделение» which has no glyphs at all). Order per position, left to right, top to bottom.
+    const L=['lurker'],W=['whisperer'],C=['creeper'],D=['despoiler'];
+    const sheet=[[...W,...C],[...L,...C,...D],[...L,...C,...D],[...W,...C,...D],[...L,...W],
+        [...W,...C,...D],[...C,...D],[...C,...D],[...W,...C],[...L,...W],
+        [...W,...C,...D],[...W,...C,...D],[...L,...C],[...W,...C],[...L,...W],
+        [...L,...C,...D],[...L,...C,...D],[...C,...D],[...L,...W],[...W,...C]];
+    assert.equal(new Set(VOID_EVENT_CARDS.map(c=>c.sheetIndex)).size,20);
+    for(const card of VOID_EVENT_CARDS)
+        assert.deepEqual([...card.move.types].sort(),[...sheet[card.sheetIndex]].sort(),card.id+' @'+card.sheetIndex);
+});
+
 test('attack artwork follows physical sheet effect and toughness for every stable card ID',()=>{
     const sheet=[['frenzy',6],['frenzy',2],['intimidation',2],['intimidation',2],['intimidation',4],['intimidation',5],['division',3],['division',3],['devourMind',5],['devourMind',4],['cut',4],['cut','retreat'],['cut',5],['cut',6],['horror',4],['horror','retreat'],['bite','retreat'],['bite',2],['bite',3],['bite',4]];
     assert.equal(new Set(VOID_ATTACK_CARDS.map(c=>c.sheetIndex)).size,20);
