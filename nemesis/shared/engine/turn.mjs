@@ -44,7 +44,7 @@ OPS['turn.start'] = (state) => {
     if (isIntruderPlayer(state, p)) { log(state, 'Ход: ' + pname(p) + ' (за Чужих).', 'turn'); next(state, { op: 'ip.turn' }); return; }
     // "First Shot in your Turn" (Soldier's Gun, Sawed-Off) and "once per Turn" (Scout's Rifle)
     // are per turn, not per round: a player takes several turns in a round.
-    p.firstShotUsed = false; p.rifleDrawUsed = false;
+    p.firstShotUsed = false; p.rifleDrawUsed = false; p.surgeUsed = false;
     state.actionsLeft = 2;
     p.adrenalineTurn = false;
     log(state, 'Ход: ' + pname(p) + '.', 'turn');
@@ -141,6 +141,9 @@ export function buildMenu(state, p) {
     }
     add('pass', 'Спасовать', 0, true);
     if (p.objectives.length === 2) actions.push({ id: 'objective', label: 'Выбрать цель (бесплатно)', cost: 0, enabled: true, reason: '' });
+    // Soldier «Натиск» (printed): 1 Light Wound buys one more Action this round.
+    if (p.charId === 'soldier' && !p.surgeUsed) actions.push({ id: 'surge', label: 'Натиск: +1 действие за 1 лёгкую рану', cost: 0,
+        enabled: p.health > 1, reason: p.health > 1 ? '' : 'Нельзя потратить последнее здоровье' });
     // Cards printed «нельзя передать или сбросить» (Laika, the Robot, Cuffs, the Wheelchair…)
     // never make the drop action: an empty «Что выбросить?» prompt used to be unreachable-cancel.
     if (droppableItems(p).length) actions.push({ id: 'drop', label: 'Выбросить предмет (бесплатно)', cost: 0, enabled: true, reason: '' });
@@ -409,6 +412,15 @@ OPS['turn.do'] = (state, step) => {
             spend();
             next(state, { op: 'mutation.start', player: p.id, then: back });
             return;
+        case 'surge': {
+            if (p.surgeUsed || p.health <= 1) { next(state, back); return; }
+            p.surgeUsed = true;
+            log(state, '💪 «Натиск»: ' + pname(p) + ' жертвует 1 здоровье ради третьего действия в этом раунде.', 'action');
+            loseHealth(state, p, 1, 'Натиск');
+            state.actionsLeft++;
+            next(state, back);
+            return;
+        }
         case 'pass':
             p.passed = true;
             if (isReduxCarnomorphs(state) && p.mutationCard === 'regenerativeTissue') {

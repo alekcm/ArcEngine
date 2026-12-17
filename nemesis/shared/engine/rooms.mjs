@@ -271,12 +271,16 @@ OPS['room.action'] = (state, step) => {
                 { op: 'room.defense', player: p.id, then: back });
             return;
         }
-        case 'cockpit':
-            ask(state, { kind: 'choice', player: p.id, title: 'Рубка', options: [
+        case 'cockpit': {
+            const options = [
                 { id: 'check', label: 'Проверить координаты (тайно)' },
-                { id: 'dest', label: 'Изменить пункт назначения (сейчас: ' + state.destination + ')', disabled: state.players.some(x => x.status === 'hibernating') }] },
-                { op: 'room.cockpit', player: p.id, then: back });
+                { id: 'dest', label: 'Изменить пункт назначения (сейчас: ' + state.destination + ')', disabled: state.players.some(x => x.status === 'hibernating') }];
+            // Pilot «Авторизация» (printed): the Bridge action may also open or close one door.
+            const doors = Object.values(state.ship.corridors).filter(c => c.id !== 'tech' && c.door !== 'destroyed');
+            if (p.charId === 'pilot' && doors.length) options.push({ id: 'door', label: 'Авторизация: открыть/закрыть 1 дверь' });
+            ask(state, { kind: 'choice', player: p.id, title: 'Рубка', options }, { op: 'room.cockpit', player: p.id, then: back });
             return;
+        }
         case 'hibernatorium':
             next(state, { op: 'noise.roll', player: p.id, room: p.room }, { op: 'room.hibernate', player: p.id, then: back });
             return;
@@ -570,7 +574,22 @@ OPS['room.cockpit'] = (state, step) => {
         ask(state, { kind: 'info', player: p.id, title: 'Карта координат (только вы это видите)', text: ['A', 'B', 'C', 'D'].map(k => k + ': ' + DESTINATION_NAMES[card[k]]).join('\n') + '\nТекущий пункт назначения: ' + state.destination }, { op: 'noop', then: step.then });
         return;
     }
+    if (step.answer === 'door') {
+        const doors = Object.values(state.ship.corridors).filter(c => c.id !== 'tech' && c.door !== 'destroyed');
+        ask(state, { kind: 'choice', player: p.id, title: 'Авторизация: какую дверь переключить?',
+            options: doors.map(c => ({ id: c.id, label: 'Дверь ' + c.id + ' (' + (c.door === 'open' ? 'открыта' : 'закрыта') + ')' })) },
+            { op: 'room.cockpitDoor', player: p.id, then: step.then });
+        return;
+    }
     ask(state, { kind: 'choice', player: p.id, title: 'Новый пункт назначения', options: ['A', 'B', 'C', 'D'].map(k => ({ id: k, label: k, disabled: k === state.destination })) }, { op: 'room.destination', player: p.id, then: step.then });
+};
+OPS['room.cockpitDoor'] = (state, step) => {
+    const c = state.ship.corridors[step.answer];
+    if (c && c.door !== 'destroyed') {
+        c.door = c.door === 'open' ? 'closed' : 'open';
+        log(state, '🔓 «Авторизация»: дверь ' + c.id + (c.door === 'open' ? ' открыта' : ' закрыта') + '.', 'event');
+    }
+    next(state, step.then);
 };
 OPS['room.destination'] = (state, step) => { state.destination = step.answer; log(state, 'Пункт назначения изменён: ' + step.answer + '.', 'event'); next(state, step.then); };
 OPS['room.hibernate'] = (state, step) => {

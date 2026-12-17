@@ -187,7 +187,13 @@ OPS['card.fieldSurgery'] = (state, step) => {
 };
 OPS['card.fieldSurgery.pick'] = (state, step) => {
     const a = String(step.answer); const i = a.indexOf(':'); const t = player(state, Number(a.slice(0, i)));
+    const medic = player(state, step.player);
     applyWoundChoice(state, t, a.slice(i + 1));
+    // Medic «Альтруист» (printed): dressing or healing another Character's wounds draws 1 card.
+    if (medic.charId === 'medic' && t.id !== medic.id) {
+        drawCards(state, medic, 1);
+        log(state, '⚕ «Альтруист»: ' + pname(medic) + ' помогает ' + pname(t) + ' и берёт 1 карту действия.', 'good');
+    }
     const opts = [{ id: 'contam', label: 'Получить заражение' }];
     if (t.hand.length) opts.push({ id: 'discard', label: 'Сбросить 1 карту' });
     ask(state, { kind: 'choice', player: t.id, title: 'Полевая хирургия: плата', options: opts }, { op: 'card.fieldSurgery.pay', player: t.id });

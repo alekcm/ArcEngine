@@ -48,6 +48,21 @@ OPS['move.chosen'] = (state, step) => {
     const p = player(state, step.player);
     const dest = step.answer;
     if (step.pay) { payCost(state, p, step.pay, { op: 'react.interrupt', player: p.id, label: step.careful ? 'осторожно перемещается' : 'перемещается', then: { ...step, pay: 0, answer: dest } }, step.careful ? 'Осторожное перемещение: оплата' : 'Перемещение: оплата'); return; }
+    // Psychologist «Я пойду с тобой» (printed): another Character in her Room may spend 1 Action
+    // card to make the same Move, before the mover's Noise Roll. The follower walks through her own
+    // move resolution (escape attacks, arrivals and the Noise Roll) instead of a shortcut.
+    if (!step.psychAsked) {
+        const psych = state.players.find(o => o.id !== p.id && o.status === 'active' && o.charId === 'psych'
+            && o.room === p.room && !o.pod && (o.hand || []).some(c => !isContam(c)));
+        if (psych && dest !== psych.room) {
+            ask(state, { kind: 'choice', player: psych.id, secret: false,
+                title: '«Я пойду с тобой»: ' + pname(p) + ' перемещается в ' + roomName(state, dest) + '. Сбросить 1 карту действия и пойти следом?',
+                options: [{ id: 'follow', label: 'Пойти следом (сбросить карту)', desc: 'Перемещение в тот же отсек до броска шума' },
+                          { id: 'stay', label: 'Остаться' }] },
+                { op: 'move.psychAnswer', player: p.id, psych: psych.id, dest, step: { ...step, answer: dest, psychAsked: true } });
+            return;
+        }
+    }
     const attackers = step.noAttacks ? [] : intrudersIn(state, p.room).map(i => i.uid);
     if (step.preventOne && attackers.length) attackers.shift();
     const go = { ...step, op: 'move.go', dest, answer: undefined };
@@ -56,6 +71,24 @@ OPS['move.chosen'] = (state, step) => {
         const steps = attackers.map(uid => ({ op: 'attack', intruder: uid, player: p.id, context: 'escape', moving: true, dest }));
         next(state, ...steps, { op: 'move.ifAlive', player: p.id, then: go });
     } else next(state, go);
+};
+OPS['move.psychAnswer'] = (state, step) => {
+    const psych = player(state, step.psych);
+    const step2 = { ...step.step };
+    if (step.answer !== 'follow' || !psych || psych.status !== 'active') { next(state, step2); return; }
+    const cards = (psych.hand || []).filter(c => !isContam(c));
+    if (!cards.length) { next(state, step2); return; }
+    ask(state, { kind: 'cards', player: psych.id, title: '«Я пойду с тобой»: сбросьте 1 карту действия', cards, min: 1, max: 1 },
+        { op: 'move.psychFollow', player: psych.id, dest: step.dest, then: step2 });
+};
+OPS['move.psychFollow'] = (state, step) => {
+    const psych = player(state, step.player);
+    const picked = Array.isArray(step.answer) ? step.answer[0] : step.answer;
+    const card = psych.hand.find(c => c === picked);
+    if (!card || isContam(card)) { next(state, step.then); return; }
+    discardCard(state, psych, card);
+    log(state, '🤝 «Я пойду с тобой»: ' + pname(psych) + ' идёт следом в ' + roomName(state, step.dest) + '.', 'action');
+    next(state, { op: 'move.chosen', player: psych.id, answer: step.dest, then: step.then, psychAsked: true });
 };
 OPS['move.ifAlive'] = (state, step) => {
     const p = player(state, step.player);

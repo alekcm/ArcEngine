@@ -842,6 +842,14 @@ OPS['chy.germShoot'] = (state, step) => {
     if(wd.critDiscard && natural==='crit' && p.hand.length){next(state,{op:'shoot.critDiscard',player:p.id,then});return;}
     next(state,then);
 };
+OPS['shoot.captainRepeat'] = (state, step) => {
+    const p = player(state, step.player);
+    // The next trigger has to offer the repeat again: clear the flag before re-entering the shot.
+    const again = { ...step.again };
+    delete again.captainAsked;
+    if (step.answer === 'again' && p.status === 'active') next(state, again);
+    else next(state, step.then || { op: 'turn.choose' });
+};
 OPS['shoot.fire'] = (state, step) => {
     const p = player(state, step.player);
     const w = p.items.find(i => i.uid === step.weapon);
@@ -881,7 +889,18 @@ OPS['shoot.fire'] = (state, step) => {
     if (wd.firstShotBonus && !p.firstShotUsed) { hits++; p.firstShotUsed = true; }
     let mod = (wd.plusOne ? 1 : 0) - (wd.minusOne ? 1 : 0) + (p.wounds.includes('eyes') ? 1 : 0) + (step.rollBonus || 0);
     log(state, '🔫 ' + pname(p) + ' стреляет из «' + def.name + '» в ' + intruderLabel(state, it) + ' (патронов осталось ' + availableAmmo(p, w) + ').', 'combat');
+    const hitsBefore = it.hits || 0;
     dealHits(state, p, it, hits, mod, { weapon: w, retaliate: false, bestOfTwo: step.bestOfTwo, forcedRoll: step.forcedRoll, die: sdie });
+    // Captain «Да сдохни ты уже!» (printed): a Six-Shooter shot that dealt a wound to a still
+    // standing target may be repeated at the same target, free and outside the Round's actions.
+    if (p.charId === 'captain' && w.item === 'sixShooter' && !step.captainAsked
+        && state.intruders[it.uid] !== undefined && (it.hits || 0) > hitsBefore && availableAmmo(p, w) > 0) {
+        const again = { ...step, answer: undefined, forcedRoll: undefined, rerollResolved: false, precisionResolved: false, blue: undefined, captainAsked: true };
+        ask(state, { kind: 'choice', player: p.id, title: '«Да сдохни ты уже!»: рана нанесена. Повторить выстрел по той же цели бесплатно?',
+            options: [{ id: 'again', label: 'Стрелять ещё раз' }, { id: 'stop', label: 'Хватит' }] },
+            { op: 'shoot.captainRepeat', player: p.id, again, then });
+        return;
+    }
     const rolled = state.lastCombatNatural;
     if (wd.fire) placeFire(state, p.room, 'огнемёт');
     if (wd.fireOn && wd.fireOn.includes(rolled)) placeFire(state, p.room, 'огнемёт');

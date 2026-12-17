@@ -2187,7 +2187,8 @@ function openSheet(quiet, targetPlayerId) {
     const closedQuests = (me.quests || []).filter(q => !q.open);
     // The character's printed trait (Особенность) is public information: it is on the sheet.
     const trait = me.charId && CHARACTER_TRAITS[me.charId];
-    const traitHtml = trait ? '<div class="sheet-sec"><h4>✨ Особенность · ' + esc(trait.name) + '</h4><div class="empty" style="line-height:1.35">' + esc(trait.text) + '</div></div>' : '';
+    const traitHtml = trait ? '<div class="sheet-sec"><h4>✨ Особенность · ' + esc(trait.name) + '</h4><div class="empty" style="line-height:1.35">' + esc(trait.text) + '</div>' +
+        (trait.mechanical && trait.mechanical.length ? '' : '<div class="empty" style="margin-top:6px;opacity:.7">Это правило в движке пока не реализовано — текст напечатан для стола.</div>') + '</div>' : '';
     const questMenu = isMine && pr && pr.player === me.id ? (pr.actions || []).find(a => a.id === 'quest') : null;
     // The sheet is also the fastest way to play: when the turn menu is mine, every card, weapon, item
     // and the mutation card carries the engine's own answer and its own refusal, so a click either

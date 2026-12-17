@@ -24,7 +24,7 @@ export function drawSupport(state, n) {
 }
 
 /** Offer `cards` (item keys); the chosen one is gained, the rest go to the bottom of their decks. */
-export function keepOneOf(state, p, cards, label, then, keep = 1, optional = false) {
+export function keepOneOf(state, p, cards, label, then, keep = 1, optional = false, opts = {}) {
     if (!cards.length) { log(state, 'Колода пуста — ничего не найдено.', 'minor'); next(state, then); return; }
     const options = cards.map((c, i) => {
         const d = ITEMS[c];
@@ -33,7 +33,7 @@ export function keepOneOf(state, p, cards, label, then, keep = 1, optional = fal
     });
     if (optional) options.push({ id: 'none', label: 'Ничего не брать', desc: 'Все карты — под низ колоды.' });
     ask(state, { kind: 'choice', player: p.id, title: keep > 1 ? 'Выберите предмет (можно оставить ещё ' + keep + ')' : 'Выберите 1 предмет (остальные — под низ колод)', secret: true, options },
-        { op: 'item.keepOne', player: p.id, cards, then, keep });
+        { op: 'item.keepOne', player: p.id, cards, then, keep, discardRest: !!opts.discardRest });
 }
 OPS['item.keepOne'] = (state, step) => {
     const p = player(state, step.player);
@@ -53,7 +53,9 @@ OPS['item.keepOne'] = (state, step) => {
             { op: 'item.keepMore', player: p.id, cards: rest, then: step.then });
         return;
     }
-    rest.forEach(c => state.itemDecks[ITEMS[c].deck].push(c));
+    // The Scout's printed trait says «discard» the other two, not «put them under the deck».
+    if (step.discardRest) rest.forEach(c => (state.itemDiscard[ITEMS[c].deck] = state.itemDiscard[ITEMS[c].deck] || []).push(c));
+    else rest.forEach(c => state.itemDecks[ITEMS[c].deck].push(c));
     giveItem(state, p, key);
     const then = step.then;
     if (ITEMS[key].free) {
@@ -89,6 +91,15 @@ export function searchRoom(state, p, then, roomId = p.room, { scavenging = false
         if (!rs || !(rs.itemsLeft > 0) || tile === 'contaminated') {
             log(state, 'В этой комнате больше нет доступных предметов для поиска.', 'minor');
             next(state, then);
+            return;
+        }
+        // Scout «Собиратель» (printed): in a white Room (no item icon) the Search takes one card
+        // from each of the three decks, keeps one and discards the other two.
+        if (p.charId === 'scout' && !icons.length && !color) {
+            if (!scavenging) rs.itemsLeft--;
+            const three = ['red', 'green', 'yellow'].map(d => drawItem(state, d, true)).filter(Boolean);
+            log(state, pname(p) + ': «Собиратель» — по карте из красной, зелёной и жёлтой колод, остаётся одна.', 'action');
+            keepOneOf(state, p, three, 'items', then, 1, false, { discardRest: true });
             return;
         }
         const colors = [...new Set(icons)];
