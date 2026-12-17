@@ -1847,9 +1847,9 @@ const TABLE = [
     },
     {
         check: "faction-flags-1", file: "js/fs/FSView.js",
-        old: "            emblem.material = this.factionEmblemMaterial(view, o.faction);",
-        new: "            emblem.material = this.factionFlagMaterial(view, o.faction, color);",
-        why: "на флаге жетона цели нет иконки фракции",
+        old: "        const tex = this.factionFlagTexture(view, factionId);\n        if (mat.diffuseTexture !== tex) {",
+        new: "        const tex = this.factionFlagTexture(view, factionId);\n        if (false && mat.diffuseTexture !== tex) {",
+        why: "полотно жетона цели осталось без герба фракции",
     },
     {
         check: "faction-flags-1", file: "js/fs/FSView.js",

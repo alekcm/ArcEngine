@@ -383,16 +383,19 @@ class FSGame {
             },
         };
         FSUI.lobby(info, id => {
-            // A ready player has locked his choice: take the readiness back first.
-            if (ready) { this.status = 'Вы уже готовы — снимите готовность, чтобы сменить фракцию.'; this.showLobby(); return; }
             if (id === this.faction) return;
+            // Changing the army is always allowed before the start. Readiness
+            // is not a trap: it drops together with the old faction, so a
+            // player can pick again without reloading the page.
+            if (ready && this.net) this.net.ready(false);
+            this.ready = false;
             this.faction = id;
             this.status = '';
             // A new faction resets the paint to that faction's default shades.
             this.palette = null;
             if (this.net) this.net.palette(null);
             this.resetBattle(this.battle.kind);
-            this.net.faction(id);
+            if (this.net) this.net.faction(id);
             this.showLobby();
         }, name => {
             if (!name || name === this.name) return;

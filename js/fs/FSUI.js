@@ -310,6 +310,12 @@ const FSUI = {
         const stageKey = board && board.active ? [board.stage, board.turn, board.currentSystem, stageMode, ctx.setupCellSelected].join(':') : '';
         const previousActions = root.querySelector ? root.querySelector('.fs-actions') : null;
         const scrollTop = this.actionStage === stageKey && previousActions ? previousActions.scrollTop : 0;
+        // A colour or mode change rebuilds the whole shell. The lobby body is
+        // its own scroller, so remember where the player was instead of
+        // throwing the page back to the top on every settings click.
+        const previousLobbyBody = root.querySelector ? root.querySelector('.fs-lobby-body') : null;
+        this.lobbyScrollTop = previousLobbyBody && Number.isFinite(previousLobbyBody.scrollTop) ? previousLobbyBody.scrollTop : 0;
+        this.pageScrollY = typeof window !== 'undefined' && Number.isFinite(window.scrollY) ? window.scrollY : 0;
         this.actionStage = stageKey;
         root.replaceChildren();
         // A full rebuild just wiped the shell: the unit chips live next to the
@@ -1784,6 +1790,18 @@ const FSUI = {
             players.append(add);
         }
         body.append(players);
+        // The factions and the short field manual beside them. The «?» is a
+        // real button, so a new player finds the play style of every army
+        // without leaving the lobby or opening the rulebook.
+        const factionHead = this.el('div', 'fs-faction-head');
+        factionHead.append(this.el('h4', 'fs-faction-head-title', 'Фракции'));
+        const help = this.el('button', 'fs-faction-help-btn');
+        help.type = 'button';
+        help.append(this.el('span', 'fs-faction-help-mark', '?'), this.el('span', '', 'Как играть'));
+        help.title = 'Короткая памятка: чем играет каждая фракция';
+        help.addEventListener('click', () => this.openFactionHelp(info.factions || []));
+        factionHead.append(help);
+        body.append(factionHead);
         const grid = this.el('div', 'fs-faction-grid');
         (info.factions || []).forEach((f, i) => {
             // A faction taken by somebody else stays open: several players may
@@ -1792,15 +1810,35 @@ const FSUI = {
             const mine = info.faction === f.id;
             const button = this.el('button', 'fs-faction' + (mine ? ' is-selected' : '') + (others.length ? ' is-shared' : ''));
             button.type = 'button'; button.style.setProperty('--faction-color', f.color || this.factionColor(f.id));
-            const crest = this.el('span', 'fs-faction-crest', (f.name || '·').slice(0, 1));
+            button.title = this.factionBriefs[f.id] || '';
+            // The same printed crest as on the faction's tokens and cards: a
+            // letter in a circle told the players nothing about the army.
+            const crest = this.iconEl(typeof FSIcons !== 'undefined' ? FSIcons.factionSigil(f.id) : '', 'fs-faction-crest');
+            if (!crest.getAttribute('data-icon')) crest.textContent = (f.name || '·').slice(0, 1);
             // A ready player has locked his choice; the grid says so instead of
             // silently ignoring the click.
             const state = mine ? (info.ready ? 'Выбрана вами · готов' : 'Выбрана вами') + (others.length ? ' · и ' + others.join(', ') : '')
-                : info.ready ? 'Сначала снимите готовность'
+                : info.ready ? 'Смена фракции снимет готовность'
                 : others.length ? 'Выбрана: ' + others.join(', ') + ' · можно тоже' : 'Нажмите, чтобы выбрать';
             const copyName = this.el('span', 'fs-faction-name', f.name || f.id); copyName.append(this.el('span', 'fs-faction-state', state));
-            button.append(crest, copyName); button.disabled = !!info.ready && !mine;
-            if (button.disabled) button.style.opacity = '.4';
+            button.append(crest, copyName);
+            // A «?» on the tile itself: the memo opens for this one army, so a
+            // newcomer does not have to read all twelve to find his own.
+            const ask = this.el('span', 'fs-faction-ask', '?');
+            ask.setAttribute('role', 'button');
+            ask.setAttribute('tabindex', '0');
+            ask.setAttribute('aria-label', 'Как играть за фракцию ' + (f.name || f.id));
+            ask.title = 'Как играть: ' + (f.name || f.id);
+            const openMemo = ev => {
+                if (ev && ev.stopPropagation) ev.stopPropagation();
+                if (ev && ev.preventDefault) ev.preventDefault();
+                this.openFactionHelp(info.factions || [], f.id);
+            };
+            ask.addEventListener('click', openMemo);
+            ask.addEventListener('keydown', ev => {
+                if (ev && (ev.key === 'Enter' || ev.key === ' ')) openMemo(ev);
+            });
+            button.append(ask);
             button.addEventListener('click', () => info.onFaction && info.onFaction(f.id)); grid.append(button);
         });
         body.append(grid);
@@ -1871,6 +1909,79 @@ const FSUI = {
             : 'Тест играется одним человеком: оба места за вами, интерфейс показывает, чей сейчас ход. Обновите страницу, чтобы вернуться к выбору режима.');
         body.append(foot);
         card.append(body); overlay.append(card); root.append(overlay);
+        // Put the lobby back where it was: a settings change must not scroll
+        // the faction list out from under the pointer.
+        const keep = this.lobbyScrollTop || 0;
+        if (keep) {
+            body.scrollTop = keep;
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { body.scrollTop = keep; });
+        }
+        if (this.pageScrollY && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+            window.scrollTo(0, this.pageScrollY);
+        }
+    },
+
+    // The short field manual of the twelve armies. Each note is the same
+    // promise the faction sheet makes: what the army does better than anybody
+    // else and what it pays for that. Written for a player who has just opened
+    // the lobby and has not read a single card yet.
+    factionBriefs: {
+        'имперская-гвардия': 'Массовая оборона. Гвардейцы дешевы и берутся по двое за жетон запасов, «Массовое производство» удешевляет партию отрядов; армия держит миры гарнизонами и задавливает числом, но перебрасывает силы медленно.',
+        'некроны': 'Несокрушимый гарнизон. Воины, бессмертные и корабли прочнее почти всего за свою цену, «Тёмный портал» перебрасывает армию между дружественными мирами с постройками. Отрядов мало, и каждый потерянный воин восстанавливается не сразу.',
+        'тираниды': 'Агрессивный рой. Гаунты и пожиратели стоят копейки, «Пожиратели миров» дают лишний ресурс и поднимают предел жетонов до четырёх; армия давит массой и био-титанами, но не жалеет отряды.',
+        'эльдары': 'Мобильный рейд. «Портал в паутину» уносит отряд в любой дружественный мир, фрегаты и аспектники бьют сильно и быстро. Отряды хрупкие: эльдары выигрывают точным ударом и уходят, а не держат удар.',
+        'космодесант-хаоса': 'Культисты и тяжёлый удар. «Зараза хаоса» перебрасывает культиста в нейтральный или соседний мир, дешёвая пехота захватывает плацдармы, а космодесант, хелбруты и титаны добивают.',
+        'орки': 'Волна. «Споры орков» покупают отряд прямо в дружественном мире активной системы; много прочных бойзов, батлвагонов и гаргантов. Орки любят драку и давят массой, но тонких манёвров у них мало.',
+        'космодесант': 'Элита. «За Императора» за материю превращает скаутов в космодесант, а космодесант — в ленд-рейдер. Отрядов немного, зато каждый силён, а ударные крейсеры и баржи дают один из лучших флотов.',
+        'империя-тау': 'Стрелки и события. «Адаптивная тактика» тянет четыре карты событий и разыгрывает одну; сильный флот и мощная стрельба. Воины огня хрупкие в ближнем бою, поэтому Тау выигрывают подготовкой и дистанцией.',
+        'инквизиция': 'Деморализация. «Глубочайший ужас» ломает мораль врага в соседней системе ценой собственного отряда; инквизиция изматывает, вскрывает оборону и наказывает за ошибки. Требует расчёта, зато бьёт по тому, что противник не успел защитить.',
+        'темные-эльдары': 'Набеги. «Неутолимая жажда» даёт жетоны подкрепления за каждый неконтролируемый или вражеский мир и перебрасывает корабль; быстрые рейды приносят доход. Отряды хрупкие, поэтому тёмные эльдары берут скоростью и жадностью, а не строем.',
+        'сестры-битвы': 'Крепость. «Ритуал Вечного Крестового Похода» покупает постройку в дружественном мире; стойкая пехота с высокой моралью и очень сильные корабли. Сестры любят оборонять мир, а потом контратаковать.',
+        'адептус-механикус': 'Логистика. «Юркая промышленность» двигает фабрику в соседний мир; много техники, онагров и титанов, сильная экономика. Армия дорогая, зато фабрики можно ставить туда, где идёт война.',
+    },
+
+    // The «? Как играть» sheet of the lobby. It opens over the card and closes
+    // by its button; the faction grid underneath stays untouched.
+    openFactionHelp(factions, factionId) {
+        const root = this.modernRoot;
+        if (!root) return;
+        const all = factions || [];
+        const focus = factionId ? all.filter(f => f.id === factionId) : all;
+        const single = focus.length === 1 && factionId ? focus[0] : null;
+        const old = root.querySelector ? root.querySelector('.fs-faction-help-overlay') : null;
+        if (old && typeof old.remove === 'function') old.remove();
+        const overlay = this.el('div', 'fs-faction-help-overlay');
+        const pane = this.el('div', 'fs-faction-help-pane');
+        const head = this.el('div', 'fs-faction-help-head');
+        const titles = this.el('div');
+        titles.append(this.el('h3', '', single ? 'Как играть: ' + (single.name || single.id) : 'Как играть за фракции'));
+        titles.append(this.el('p', '', single
+            ? 'Кратко: роль армии, её сильная сторона и цена, которой она за это платит.'
+            : 'Короткая памятка: чем силён каждый флот и за что он платит. Выберите фракцию по вкусу — стиль важнее цвета.'));
+        head.append(titles);
+        const close = this.el('button', 'fs-faction-help-close', '×');
+        close.type = 'button'; close.title = 'Закрыть памятку';
+        close.addEventListener('click', () => { if (typeof overlay.remove === 'function') overlay.remove(); });
+        head.append(close);
+        pane.append(head);
+        const list = this.el('div', 'fs-faction-help-list');
+        for (const f of focus) {
+            const row = this.el('div', 'fs-faction-help-row');
+            row.style.setProperty('--faction-color', f.color || this.factionColor(f.id));
+            const crest = this.iconEl(typeof FSIcons !== 'undefined' ? FSIcons.factionSigil(f.id) : '', 'fs-faction-help-crest');
+            if (!crest.getAttribute('data-icon')) crest.textContent = (f.name || '·').slice(0, 1);
+            const text = this.el('div', 'fs-faction-help-text');
+            text.append(this.el('strong', '', f.name || f.id));
+            text.append(this.el('span', '', this.factionBriefs[f.id] || 'У этой фракции свой набор приказов, отрядов и карт; начните с её способности и первых двух отрядов.'));
+            row.append(crest, text);
+            list.append(row);
+        }
+        pane.append(list);
+        overlay.append(pane);
+        overlay.addEventListener('click', e => {
+            if (e && e.target === overlay && typeof overlay.remove === 'function') overlay.remove();
+        });
+        root.append(overlay);
     },
 
     // --- the model tuner (lobby mode «models») --------------------------------

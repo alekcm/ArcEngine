@@ -153,13 +153,23 @@ function fsRgba(hex, alpha) {
 }
 
 function fsCloudPuff(ctx, x, y, rx, ry, rot, color, alpha) {
-    const r = Math.max(rx, ry);
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    // The falloff is round in the puff's OWN space: the ellipse is scaled
+    // before the gradient is drawn. A circular gradient clipped by a wide
+    // ellipse kept full opacity at its short edges and turned every cloud into
+    // a hard-edged stick.
+    const r = Math.max(1, Math.max(rx, ry));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot || 0);
+    ctx.scale(rx / r, ry / r);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
     g.addColorStop(0, fsRgba(color, alpha));
-    g.addColorStop(.42, fsRgba(color, alpha * .62));
+    g.addColorStop(.36, fsRgba(color, alpha * .72));
+    g.addColorStop(.68, fsRgba(color, alpha * .28));
     g.addColorStop(1, fsRgba(color, 0));
     ctx.globalAlpha = 1; ctx.fillStyle = g;
-    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot || 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
 }
 
 // A landmass is a closed, softly broken coastline: a ring of uneven radial
@@ -176,18 +186,30 @@ function fsShade(hex, k) {
 }
 
 function fsLandPoints(rand, x, y, scale, angle, aspect, segments) {
-    const n = segments || 18, pts = [], a0 = angle || 0, squash = aspect == null ? .7 : aspect;
+    // A coastline, not a potato. Three low harmonics give the broad shape; a
+    // raised cape and a drowned bay opposite it give the continent a direction;
+    // the high harmonics and small per-point jitter break the silhouette into
+    // the inlets and headlands that make land readable at token size.
+    const n = segments || 30, pts = [], a0 = angle || 0, squash = aspect == null ? .7 : aspect;
+    const p1 = rand() * Math.PI * 2, p2 = rand() * Math.PI * 2, p3 = rand() * Math.PI * 2;
+    const armAt = rand() * Math.PI * 2, bayAt = armAt + Math.PI * (.72 + rand() * .35);
+    const angDiff = a => {
+        let d = (a % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        return d > Math.PI ? d - Math.PI * 2 : d;
+    };
     for (let i = 0; i < n; i++) {
-        const a = a0 + i / n * Math.PI * 2;
-        // Smooth harmonics tied to the world's own axis: one long cape, a bay
-        // opposite it and smaller inlets, never spikes or a perfect potato.
-        const rel = a - a0;
-        // A continent is not a potato: two long arms, a deep bay between them
-        // and a chain of smaller inlets give the coast something to hold on to.
-        const wobble = 1 + Math.cos(rel) * .26 + Math.cos(rel * 2 + 1.3) * .17
-            + Math.sin(rel * 3 - 2.1) * .11 + Math.sin(a * 7 + a0 * .5) * .04 + (rand() - .5) * .10;
-        const r = scale * wobble;
-        pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r * squash]);
+        const rel = i / n * Math.PI * 2;
+        let wobble = 1 + Math.cos(rel + p1) * .21 + Math.cos(rel * 2 + p2) * .14
+            + Math.sin(rel * 3 + p3) * .09;
+        // One long arm and one deep bay, both with soft shoulders.
+        wobble += Math.exp(-Math.pow(angDiff(rel - armAt) / .42, 2)) * (.26 + rand() * .08);
+        wobble -= Math.exp(-Math.pow(angDiff(rel - bayAt) / .38, 2)) * (.16 + rand() * .06);
+        // Crenulated coast: fine capes and small inlets, never a smooth oval.
+        wobble += Math.sin(rel * 9 + p1 * 1.7) * .055 + Math.sin(rel * 14 + p2) * .038
+            + Math.sin(rel * 23 + p3 * 1.3) * .022;
+        wobble += (rand() - .5) * .075;
+        const r = scale * Math.max(.42, wobble);
+        pts.push([x + Math.cos(a0 + rel) * r, y + Math.sin(a0 + rel) * r * squash]);
     }
     return pts;
 }
@@ -212,10 +234,25 @@ function fsLandSpots(rand, count, R, size, minS, maxS, existing) {
     return out;
 }
 
-function fsTraceLand(ctx, pts) {
+// The main landmass of a world starts near the limb instead of the middle:
+// a coast that runs out of view reads as a continent on a globe, not as an
+// island floating in the sea.
+function fsMainSpot(rand, R, minFrac, maxFrac) {
+    const a = rand() * Math.PI * 2;
+    // Far enough out that the main landmass runs over the limb: a complete
+    // oval in the middle of the sea reads as an island or an asteroid, while a
+    // coast that continues beyond the globe reads as a continent.
+    const d = R * (.46 + rand() * .16);
+    return {
+        x: R + Math.cos(a) * d,
+        y: R + Math.sin(a) * d * .92,
+        s: R * (minFrac + rand() * (maxFrac - minFrac)),
+    };
+}
+
+function fsTraceLandInto(ctx, pts) {
     const n = pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const start = mid(pts[n - 1], pts[0]);
-    ctx.beginPath();
     ctx.moveTo(start[0], start[1]);
     for (let i = 0; i < n; i++) {
         const p = pts[i], m = mid(p, pts[(i + 1) % n]);
@@ -224,83 +261,127 @@ function fsTraceLand(ctx, pts) {
     ctx.closePath();
 }
 
-// One coherent landmass: a dark shelf offset under it, an almost opaque body,
-// relief inside the coast and a thin lit shore. Translucent overlapping ovals
-// used to turn every continent into a smear of cloud; a real coastline does not.
+function fsTraceLand(ctx, pts) {
+    ctx.beginPath();
+    fsTraceLandInto(ctx, pts);
+}
+
+// One silhouette assembled from several overlapping lobes: the union has the
+// bays, headlands and long arms of a continent instead of the round edge of a
+// single blob. Every lobe is one subpath of the same fill, so the joins leave
+// no seams; the coast is where the union ends.
+function fsTraceLandUnion(ctx, shapes) {
+    ctx.beginPath();
+    for (const pts of shapes) fsTraceLandInto(ctx, pts);
+}
+
+// One coherent landmass: several overlapping lobes make a compound coast, a
+// dark shelf sits under it, and a broad light/shadow gradient gives the body
+// relief. Translucent ovals used to turn continents into cloud or cells.
 function fsPaintLand(ctx, rand, patch, x, y, scale, fill, opts) {
     const o = opts || {};
-    const pts = fsLandPoints(rand, x, y, scale, o.angle || 0, o.aspect == null ? .68 : o.aspect, o.segments || 18);
+    const angle = o.angle || 0;
+    const aspect = o.aspect == null ? .68 : o.aspect;
+    const pts = fsLandPoints(rand, x, y, scale, angle, aspect, o.segments || 30);
+    // A compound coast is built along a gently bent spine. Three to six lobes
+    // overlap into one landmass; the main body sits under them, so the union is
+    // still one connected continent rather than a scatter of islands.
+    const shapes = [];
+    if (o.single || scale < 34) {
+        shapes.push(pts);
+    } else {
+        const bend = (rand() - .5) * .7;
+        const lobes = Math.max(3, Math.min(6, Math.round(scale / 22)));
+        for (let i = 0; i < lobes; i++) {
+            const t = lobes === 1 ? 0 : (i / (lobes - 1) - .5);
+            const along = t * scale * 1.02;
+            const across = Math.sin(t * Math.PI) * scale * bend;
+            const sx = x + Math.cos(angle) * along - Math.sin(angle) * across;
+            const sy = y + (Math.sin(angle) * along + Math.cos(angle) * across) * aspect;
+            const rs = scale * (.34 + rand() * .13 - Math.abs(t) * .05);
+            shapes.push(fsLandPoints(rand, sx, sy, rs, angle + (rand() - .5) * 1.5, .54 + rand() * .22, 24));
+        }
+        shapes.push(pts);
+    }
     ctx.save();
+    // No pale contour around the coast: the eye read it as a glowing sticker
+    // edge. The dark shelf under the land and the ocean bands already give the
+    // shore its depth.
     // A dark waterline offset under the coast separates land from sea at token
     // size; a translucent halo alone made every continent look like fog.
     if (o.shelf) {
         ctx.save(); ctx.translate(3.2, 4.2);
-        fsTraceLand(ctx, pts);
+        fsTraceLandUnion(ctx, shapes);
         ctx.globalAlpha = .42; ctx.fillStyle = o.shelf; ctx.fill();
         ctx.restore();
     }
-    fsTraceLand(ctx, pts);
+    // A dark coast is stroked and then half-covered by the land fill: only the
+    // seaward half of the line survives, so overlapping lobes never draw rings
+    // inside the continent, while the shore keeps a crisp painterly edge.
+    fsTraceLandUnion(ctx, shapes);
+    ctx.globalAlpha = (o.alpha == null ? .97 : o.alpha) * .52;
+    ctx.strokeStyle = o.coast || o.shelf || fsShade(fill, .52);
+    ctx.lineWidth = Math.max(2, scale * .05);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
     ctx.globalAlpha = o.alpha == null ? .97 : o.alpha;
     ctx.fillStyle = fill; ctx.fill();
-    ctx.save(); fsTraceLand(ctx, pts); ctx.clip();
+    ctx.save(); fsTraceLandUnion(ctx, shapes); ctx.clip();
     // Interior relief: a lit upper-left flank, a shadowed lower-right one and
     // short ridge chains. Broad full-width stripes used to read as weather over
     // the land, so the terrain is built from local peaks, not bands.
     if (scale > 26 && o.relief !== 0) {
-        const lit = o.light || fill, shade = o.dark || o.shelf || fill;
+        // Relief stays inside the land's own hue family: using the near-black
+        // terminator colour here turned continents into mossy pancakes. The lit
+        // and shaded fields are broad and elongated along the coast, so they
+        // read as highlands and lowlands rather than as round cells.
+        const lit = fsShade(fill, 1.18), shade = fsShade(fill, .70);
         const g = ctx.createLinearGradient(x - scale, y - scale, x + scale, y + scale);
-        g.addColorStop(0, fsRgba(lit, .30));
+        g.addColorStop(0, fsRgba(lit, .24));
         g.addColorStop(.45, fsRgba(lit, 0));
         g.addColorStop(.62, fsRgba(shade, 0));
-        g.addColorStop(1, fsRgba(shade, .30));
+        g.addColorStop(1, fsRgba(o.dark && o.relief > 5 ? o.dark : shade, .22));
         ctx.globalAlpha = 1; ctx.fillStyle = g;
         ctx.fillRect(x - scale * 1.3, y - scale * 1.3, scale * 2.6, scale * 2.6);
-        // A dark inner waterline and a pale crest give the coast a raised edge.
-        ctx.globalAlpha = .26; ctx.strokeStyle = shade; ctx.lineWidth = Math.max(1.5, scale * .07);
-        fsTraceLand(ctx, pts); ctx.stroke();
-        // Ground cover: crisp, small organic patches of forest, field and rock.
-        // Unlike the old full-width stripes they do not resemble weather, and
-        // unlike the triangle confetti they follow the land like real terrain.
-        const fields = Math.max(8, Math.round(scale / 5));
-        for (let i = 0; i < fields; i++) {
-            const a2 = rand() * Math.PI * 2, d = Math.sqrt(rand()) * scale * .74;
-            const px = x + Math.cos(a2) * d, py = y + Math.sin(a2) * d * (o.aspect == null ? .68 : o.aspect);
-            const pr = scale * (.09 + rand() * .19);
-            const pts2 = fsLandPoints(rand, px, py, pr, rand() * Math.PI, .55 + rand() * .3, 10);
-            ctx.globalAlpha = .14 + rand() * .14;
-            ctx.fillStyle = i % 3 ? lit : shade;
-            fsTraceLand(ctx, pts2); ctx.fill();
+        // Soft, feathered terrain fields: smooth radial washes instead of
+        // filled polygons, so no hard paper seams cross the continent. A lit
+        // highland, a shadowed basin and a few broad dry/green patches.
+        const soft = (cx, cy, rad, color, a) => {
+            const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+            rg.addColorStop(0, fsRgba(color, a));
+            rg.addColorStop(.58, fsRgba(color, a * .52));
+            rg.addColorStop(1, fsRgba(color, 0));
+            ctx.globalAlpha = 1; ctx.fillStyle = rg;
+            ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+        };
+        soft(x - Math.cos(angle) * scale * .18, y - Math.sin(angle) * scale * .22,
+            scale * (.72 + rand() * .12), lit, .13 + rand() * .05);
+        soft(x + Math.cos(angle) * scale * .22, y + Math.sin(angle) * scale * .24,
+            scale * .62, shade, .14 + rand() * .05);
+        for (let i = 0; i < 8; i++) {
+            const t = (rand() - .5) * 1.15, across = (rand() - .5) * .8;
+            soft(x + Math.cos(angle) * t * scale - Math.sin(angle) * across * scale,
+                y + Math.sin(angle) * t * scale * aspect + Math.cos(angle) * across * scale * .7,
+                scale * (.16 + rand() * .22), i % 2 ? lit : shade, .045 + rand() * .045);
         }
-        // Two short ridge chains: overlapping lenses that read as high ground.
-        for (let r = 0; r < 2; r++) {
-            const ca = (o.angle || 0) + (rand() - .5) * .5;
-            const cy = y + (rand() - .5) * scale * .4;
-            for (let k = 0; k < 5; k++) {
-                const px = x + Math.cos(ca) * (k - 2) * scale * .17 + (rand() - .5) * scale * .05;
-                const py = cy + Math.sin(ca) * (k - 2) * scale * .17 * .5;
-                ctx.globalAlpha = .16 + rand() * .08;
-                ctx.fillStyle = lit;
-                ctx.beginPath(); ctx.ellipse(px, py, scale * .11, scale * .045, ca, 0, Math.PI * 2); ctx.fill();
-                ctx.globalAlpha = .12; ctx.fillStyle = shade;
-                ctx.beginPath(); ctx.ellipse(px + 1.5, py + scale * .025, scale * .10, scale * .025, ca, 0, Math.PI * 2); ctx.fill();
-            }
+        // A fine painterly grain: hundreds of tiny irregular flecks, not round
+        // patches. It disappears at token size and keeps the land from reading
+        // as a flat pastel cut-out when the board is zoomed in.
+        const grains = Math.round(scale * 1.5);
+        if (patch) for (let i = 0; i < grains; i++) {
+            const gx = x + (rand() - .5) * scale * 2.2;
+            const gy = y + (rand() - .5) * scale * 2.2 * aspect;
+            patch(gx, gy, 1 + rand() * 3.2, .7 + rand() * 1.8,
+                i % 3 ? (i % 2 ? lit : shade) : fill,
+                .05 + rand() * .06, rand() * Math.PI);
         }
-    }
-    // Fine grain breaks the flat fill without becoming another layer of cloud.
-    if (patch) {
-        const marks = o.relief == null ? 12 : Math.max(4, o.relief * 2);
-        for (let i = 0; i < marks; i++) {
-            const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * scale * .82;
-            const tone = i % 3 === 0 ? (o.light || fill) : (o.dark || o.shelf || fill);
-            patch(x + Math.cos(a) * d, y + Math.sin(a) * d * (o.aspect == null ? .68 : o.aspect),
-                scale * (.04 + rand() * .10), scale * (.02 + rand() * .055), tone, .09 + rand() * .09, (rand() - .5) * 1.4);
-        }
+        // No stroked "inner coast": a path made of overlapping lobes strokes
+        // every lobe boundary, which drew dark rings through the middle of the
+        // continent. The shelf under the land is the only coast edge.
     }
     ctx.restore();
-    if (o.rim) {
-        fsTraceLand(ctx, pts);
-        ctx.globalAlpha = .34; ctx.strokeStyle = o.rim; ctx.lineWidth = 1.9; ctx.stroke();
-    }
+    // No bright outline: a pale contour around the coast read as a sticker
+    // edge. The shelf and the inner waterline already separate land from sea.
     ctx.restore();
     return pts;
 }
@@ -883,13 +964,13 @@ const FSView = {
         return tex;
     },
 
-    // The other face of the order token: the banner of the faction that laid
-    // it. The cloth carries the faction colour, the blazon is bone with a dark
-    // silhouette, so the token reads without a two-letter abbreviation.
+    // The closed face of an order token: the printed crest of the faction on
+    // its own dark disc. It is the same badge as on the faction tile, so a token
+    // is recognised without a flag, a letter or a colour guess.
     factionTexture(view, factionId) {
         if (!view.factionTex) view.factionTex = new Map();
         if (view.factionTex.has(factionId)) return view.factionTex.get(factionId);
-        const S = 128;
+        const S = 256;
         const tex = new BABYLON.DynamicTexture('fs-faction-' + factionId, { width: S, height: S }, view.scene, true);
         tex.hasAlpha = true;
         const ctx = /** @type {any} */ (tex.getContext());
@@ -899,38 +980,20 @@ const FSView = {
         const color = FS_CATALOG.factionColor(factionId);
         const c = S / 2;
         ctx.clearRect(0, 0, S, S);
-        ctx.fillStyle = 'rgba(16,13,20,.92)';
-        ctx.beginPath(); ctx.arc(c, c, c - 5, 0, Math.PI * 2); ctx.fill();
-        // A thin ring of the faction colour keeps the face readable even when
-        // the banner covers most of it.
-        ctx.strokeStyle = color; ctx.globalAlpha = .55; ctx.lineWidth = 5;
-        ctx.beginPath(); ctx.arc(c, c, c - 17, 0, Math.PI * 2); ctx.stroke();
+        const shade = ctx.createRadialGradient(c - 18, c - 22, 8, c, c, c - 8);
+        shade.addColorStop(0, fsShade(color, .34));
+        shade.addColorStop(1, '#0c0a10');
+        ctx.fillStyle = shade;
+        ctx.beginPath(); ctx.arc(c, c, c - 8, 0, Math.PI * 2); ctx.fill();
+        // The ring of the faction colour is the only colour code on the face;
+        // the crest itself keeps the printed colours of the tabletop token.
+        ctx.strokeStyle = color; ctx.globalAlpha = .9; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.arc(c, c, c - 19, 0, Math.PI * 2); ctx.stroke();
         ctx.globalAlpha = 1;
-        // The pole and the waving cloth.
-        ctx.fillStyle = 'rgba(244,236,217,.94)';
-        ctx.fillRect(c - 35, c - 46, 4.5, 90);
-        ctx.beginPath(); ctx.arc(c - 32.7, c - 48, 4, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(c - 31, c - 42);
-        ctx.lineTo(c + 44, c - 36);
-        ctx.lineTo(c + 36, c - 14);
-        ctx.lineTo(c + 44, c + 10);
-        ctx.lineTo(c - 31, c + 18);
-        ctx.closePath();
-        ctx.fillStyle = color; ctx.fill();
-        ctx.strokeStyle = 'rgba(14,11,16,.9)'; ctx.lineWidth = 3; ctx.stroke();
-        // One fold of the cloth, then the blazon of the faction.
-        ctx.strokeStyle = 'rgba(14,11,16,.28)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(c + 1, c - 38); ctx.lineTo(c + 1, c + 14); ctx.stroke();
         if (typeof FSIcons !== 'undefined' && FSIcons.canvas) {
-            const paint = this.emblemPaint(color);
-            FSIcons.canvas(ctx, FSIcons.factionSigil(factionId), c + 5, c - 11, 46,
-                { color: paint.ink, outline: paint.outline });
+            FSIcons.canvas(ctx, FSIcons.factionSigil(factionId), c, c, 158, null);
         }
-        ctx.strokeStyle = 'rgba(255,244,214,.85)';
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(c, c, c - 8, 0, Math.PI * 2); ctx.stroke();
-        tex.update();
+        tex.update(false);
         view.factionTex.set(factionId, tex);
         return tex;
     },
@@ -945,62 +1008,68 @@ const FSView = {
         return lum > 150 ? { ink: '#1a1418', outline: '#f4ecd9' } : { ink: '#f4ecd9', outline: '#171310' };
     },
 
-    // The cloth of an objective flag: the faction colour and the same blazon
-    // that a closed order token shows. The pole and the stand are separate
-    // meshes, so the texture is only the banner itself.
+    // The cloth of an objective flag, painted whole: the faction colour, the
+    // folds, a bone rim and one large printed crest. Baking the crest into the
+    // cloth (instead of a transparent emblem plane) keeps it from turning into
+    // a black disc when the small flag is seen from across the table.
     factionFlagTexture(view, factionId) {
         if (!view.factionFlagTex) view.factionFlagTex = new Map();
         if (view.factionFlagTex.has(factionId)) return view.factionFlagTex.get(factionId);
-        const W = 256, H = 144;
+        const W = 320, H = 180;
         const tex = new BABYLON.DynamicTexture('fs-objective-flag-' + factionId, { width: W, height: H }, view.scene, true);
-        tex.hasAlpha = true;
+        tex.hasAlpha = false;
         const ctx = /** @type {any} */ (tex.getContext());
         if (!ctx || typeof ctx.clearRect !== 'function') return tex;
+        const color = FS_CATALOG.factionColor(factionId);
         ctx.clearRect(0, 0, W, H);
-        // The cloth itself is the faction-coloured mesh; this texture only
-        // paints the bone blazon and the folds onto it, so the flag and the
-        // stand can use exactly the same colour value.
+        const cloth = ctx.createLinearGradient(0, 0, 0, H);
+        cloth.addColorStop(0, fsShade(color, 1.16));
+        cloth.addColorStop(.55, color);
+        cloth.addColorStop(1, fsShade(color, .68));
+        ctx.fillStyle = cloth; ctx.fillRect(0, 0, W, H);
+        // Woven folds: broad and translucent, never thin lines across the crest.
         for (let i = 1; i < 8; i++) {
-            ctx.globalAlpha = .12;
-            ctx.strokeStyle = '#160f17';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(W * i / 9, 6);
-            ctx.lineTo(W * (i - .35) / 9, H - 6);
-            ctx.stroke();
+            const x = W * i / 8;
+            const fold = ctx.createLinearGradient(x - 16, 0, x + 16, 0);
+            fold.addColorStop(0, 'rgba(10,8,12,0)');
+            fold.addColorStop(.5, 'rgba(10,8,12,.17)');
+            fold.addColorStop(1, 'rgba(255,244,214,.06)');
+            ctx.fillStyle = fold; ctx.fillRect(x - 16, 0, 32, H);
         }
+        ctx.strokeStyle = 'rgba(244,236,217,.42)'; ctx.lineWidth = 5;
+        ctx.strokeRect(5, 5, W - 10, H - 10);
+        // A badge under the crest, dark on a pale cloth and bone on a dark one:
+        // a bone eagle on a bone flag used to disappear, and a black cog on a
+        // red flag turned into the black circle the players reported.
+        const cx = W / 2, cy = H / 2;
+        const m = /^#?([0-9a-f]{6})$/i.exec(String(color || ''));
+        const n = m ? parseInt(m[1], 16) : 0;
+        const lum = m ? (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 : 0;
+        const badge = lum > 150 ? '#1a1512' : '#efe4c8';
+        ctx.globalAlpha = .94; ctx.fillStyle = badge;
+        ctx.beginPath(); ctx.arc(cx, cy, 68, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = .42; ctx.strokeStyle = lum > 150 ? '#efe4c8' : '#171310'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(cx, cy, 68, 0, Math.PI * 2); ctx.stroke();
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = 'rgba(244,236,217,.34)'; ctx.lineWidth = 4;
-        ctx.strokeRect(4, 4, W - 8, H - 8);
         if (typeof FSIcons !== 'undefined' && FSIcons.canvas) {
-            const paint = this.emblemPaint(FS_CATALOG.factionColor(factionId));
-            FSIcons.canvas(ctx, FSIcons.factionSigil(factionId), W / 2, H / 2, 92,
-                { color: paint.ink, outline: paint.outline });
+            FSIcons.canvas(ctx, FSIcons.factionSigil(factionId), cx, cy, 118, null);
         }
         tex.update(false);
         view.factionFlagTex.set(factionId, tex);
         return tex;
     },
 
-    // The material of an objective flag's cloth: a plain faction-coloured
-    // surface. The blazon lives on its own planes, so the cloth and the stand
-    // of the token can never drift to different factions.
+    // The cloth carries its whole print, so there is no separate emblem plane
+    // whose transparent black could read as a hole at board distance.
     factionFlagMaterial(view, factionId, color) {
         const key = 'flag-cloth-' + factionId + '-' + color;
-        const mat = view.material(key, color);
-        mat.emissiveColor = BABYLON.Color3.Black();
-        return mat;
-    },
-
-    factionEmblemMaterial(view, factionId) {
-        const key = 'flag-emblem-' + factionId;
         const mat = view.material(key, '#ffffff');
-        if (!mat.diffuseTexture) {
-            mat.diffuseTexture = this.factionFlagTexture(view, factionId);
-            mat.opacityTexture = mat.diffuseTexture;
-            mat.useAlphaFromDiffuseTexture = true;
+        const tex = this.factionFlagTexture(view, factionId);
+        if (mat.diffuseTexture !== tex) {
+            mat.diffuseTexture = tex;
+            mat.opacityTexture = null;
+            mat.useAlphaFromDiffuseTexture = false;
             mat.backFaceCulling = false;
-            mat.disableLighting = true;
             mat.emissiveColor = BABYLON.Color3.Black();
         }
         return mat;
@@ -2030,7 +2099,10 @@ const FSView = {
             ctx.beginPath(); ctx.ellipse(x, y, rx, ry, angle || 0, 0, Math.PI * 2); ctx.fill();
         };
         const brushLand = (x, y, scale, fill, opts) => fsPaintLand(ctx, rand, patch, x, y, scale, fill,
-            Object.assign({ shelf: profile ? profile.shadow : '#0a141c', rim: profile ? profile.light : '#b9d3c8' }, opts));
+            Object.assign({
+                shelf: profile ? profile.shadow : '#0a141c',
+                rim: profile ? profile.light : '#b9d3c8',
+            }, opts));
 
         if (type === 'gas') {
             // Gas giants need real, broad atmospheric belts across the whole disc,
@@ -2052,44 +2124,45 @@ const FSView = {
         } else if (type === 'terran' || type === 'ringed') {
             // Blue water and a handful of real coastlines: each body is one
             // closed landmass with its own relief, not a heap of soft ovals.
-            const lands = 4 + (rand() > .45 ? 1 : 0);
-            // One dominant continent and a few smaller ones: a real map has a
-            // size hierarchy, while five equal blobs read as polka dots.
-            let plan = fsLandSpots(rand, 1, R, size, 96, 116);
-            plan = fsLandSpots(rand, Math.min(2, lands - 1), R, size, 42, 62, plan);
-            plan = fsLandSpots(rand, Math.max(0, lands - 3), R, size, 28, 48, plan);
+            // One real continent, one or two neighbours and two islets. The
+            // earlier five equal blobs read as a scatter of asteroids, not as
+            // a map; a size hierarchy and attached capes make a landmass.
+            // The main continent runs off the visible limb: a shore that
+            // continues beyond the globe reads as a landmass, while a complete
+            // oval in the middle of the sea reads as an island or an asteroid.
+            const mainAngle = rand() * Math.PI * 2;
+            const mainDist = R * (.44 + rand() * .17);
+            let plan = [{
+                x: R + Math.cos(mainAngle) * mainDist,
+                y: R + Math.sin(mainAngle) * mainDist * .92,
+                s: R * (.55 + rand() * .09),
+            }];
             for (const [i, spot] of plan.entries()) {
                 // The pale recipe colour is a coastal tint, not a whole continent:
                 // a cream landmass on blue water reads as a cloud.
-                const fill = profile ? (i % 4 === 3 ? fsShade(profile.land, .84) : profile.land)
-                    : (i % 3 ? '#6f8c59' : '#a9956b');
-                const angle = (rand() - .5) * 1.4;
+                const fill = profile ? fsShade(profile.land, i ? .80 : .86)
+                    : (i % 3 ? '#5f7d4c' : '#947f58');
+                const angle = (rand() - .5) * 1.6;
                 brushLand(spot.x, spot.y, spot.s, fill, {
-                    angle, aspect: .58 + rand() * .22,
+                    angle, aspect: .54 + rand() * .24,
                     dark: profile ? profile.shadow : '#132a22', light: profile ? profile.light : '#d6d4af',
                 });
-                // Two capes grow out of the main continent. They share its fill
-                // and carry no shelf of their own, so the coast becomes a
-                // compound silhouette instead of a single round island.
+                // Two or three capes grow out of the main continent. They share
+                // its fill and carry no shelf of their own, so the coast becomes
+                // a compound silhouette instead of a single round island.
                 if (spot.s > 90) {
-                    for (let k = 0; k < 2; k++) {
+                    const capes = 2 + (rand() > .5 ? 1 : 0);
+                    for (let k = 0; k < capes; k++) {
                         const a2 = rand() * Math.PI * 2;
-                        brushLand(spot.x + Math.cos(a2) * spot.s * .68,
+                        brushLand(spot.x + Math.cos(a2) * spot.s * .70,
                             spot.y + Math.sin(a2) * spot.s * .48,
-                            spot.s * (.36 + rand() * .16), fill, {
-                                angle: a2, aspect: .48 + rand() * .18, shelf: null, rim: null,
+                            spot.s * (.40 + rand() * .18), fill, {
+                                angle: a2, aspect: .40 + rand() * .18, shelf: null, rim: null,
                                 light: profile ? profile.light : '#d6d4af',
                                 dark: profile ? profile.shadow : '#132a22', relief: 4,
                             });
                     }
                 }
-            }
-            // A few islets keep the ocean from reading as an empty plate.
-            for (let i = 0; i < 4; i++) {
-                const a = rand() * Math.PI * 2, d = R * (.44 + rand() * .38);
-                const x = R + Math.cos(a) * d, y = R + Math.sin(a) * d * .92;
-                if (Math.hypot(x - R, y - R) > R - 46) continue;
-                brushLand(x, y, 10 + rand() * 17, profile ? profile.land : '#6f8c59', { angle: rand() * 3, aspect: .72, relief: 2, alpha: .9 });
             }
         } else if (type === 'polar') {
             // Zandirea: the reference is almost all ice, with two huge pale caps
@@ -2147,12 +2220,16 @@ const FSView = {
         } else if (type === 'ice') {
             // Isthar / Chrysten: a solid cold crust, not a blue cloud ball. A few
             // coherent ice shelves carry the surface; fine frost dust breaks them.
-            let shelves = fsLandSpots(rand, 1, R, size, 88, 112);
-            shelves = fsLandSpots(rand, 4, R, size, 42, 68, shelves);
-            shelves = fsLandSpots(rand, 3, R, size, 22, 40, shelves);
+            const iAngle = rand() * Math.PI * 2;
+            const iDist = R * (.44 + rand() * .16);
+            const shelves = [{
+                x: R + Math.cos(iAngle) * iDist,
+                y: R + Math.sin(iAngle) * iDist * .92,
+                s: R * (.54 + rand() * .09),
+            }];
             for (const [i, spot] of shelves.entries()) {
-                brushLand(spot.x, spot.y, spot.s, i % 4 === 0 ? '#596269' : (i % 3 ? '#d3d7d0' : '#eef0e8'), {
-                    angle: (rand() - .5) * 1.2, aspect: .48 + rand() * .25, alpha: .9 + rand() * .07,
+                brushLand(spot.x, spot.y, spot.s, i === 0 ? '#e6e9e1' : (i % 2 ? '#c6ccc8' : '#eef0e8'), {
+                    angle: (rand() - .5) * 1.2, aspect: .46 + rand() * .24, alpha: .92 + rand() * .05,
                     shelf: '#3c464c', light: '#f4f6ef', relief: 7,
                 });
             }
@@ -2163,7 +2240,14 @@ const FSView = {
             if (String(name).toLowerCase() === 'isthar') {
                 // Isthar has a visible equatorial sea through its cold grey crust.
                 // Its shoreline bends like a natural channel instead of a stripe.
-                ctx.globalAlpha = .88; ctx.fillStyle = '#315b6c';
+                // The channel fades at both shores instead of ending in a
+                // hard horizontal cut.
+                const seaGrad = ctx.createLinearGradient(0, 216, 0, 310);
+                seaGrad.addColorStop(0, 'rgba(49,91,108,0)');
+                seaGrad.addColorStop(.16, 'rgba(49,91,108,.82)');
+                seaGrad.addColorStop(.84, 'rgba(49,91,108,.82)');
+                seaGrad.addColorStop(1, 'rgba(49,91,108,0)');
+                ctx.globalAlpha = .92; ctx.fillStyle = seaGrad;
                 ctx.beginPath(); ctx.moveTo(-12, 226);
                 ctx.bezierCurveTo(55, 214, 96, 238, 152, 226);
                 ctx.bezierCurveTo(210, 213, 260, 240, 317, 226);
@@ -2184,12 +2268,9 @@ const FSView = {
             // then dust and craters. The old translucent ovals read as fog on the
             // rock; a shelf with its own edge reads as ground.
             const impactProfile = profile && profile.motif === 'impact-basin-debris';
-            const shelfCount = type === 'dwarf' ? 9 : impactProfile ? 6 : 8;
-            let shelves = fsLandSpots(rand, 1, R, size, 74, 98);
-            shelves = fsLandSpots(rand, 3, R, size, 34, 58, shelves);
-            shelves = fsLandSpots(rand, Math.max(0, shelfCount - 4), R, size, 18, 38, shelves);
+            const shelves = [fsMainSpot(rand, R, .50, .60)];
             for (const [i, spot] of shelves.entries()) {
-                const fill = profile ? (i % 3 ? profile.land : fsShade(profile.land, .8)) : (i % 3 ? '#928675' : '#41474a');
+                const fill = profile ? fsShade(i ? profile.land : profile.light, .80) : (i ? '#7d7364' : '#555c5c');
                 brushLand(spot.x, spot.y, spot.s, fill, {
                     angle: rand() * Math.PI, aspect: .5 + rand() * .28, alpha: .9 + rand() * .07,
                     shelf: profile ? profile.shadow : '#1d2225', light: profile ? profile.light : '#cdc2a8',
@@ -2213,13 +2294,14 @@ const FSView = {
         } else if (type === 'acid') {
             // Fendris: sulfurous crust plates over a darker chemical sea, with
             // ochre dust between them. Solid ground, never a blue ocean.
-            for (let i = 0; i < 7; i++) {
-                const x = 32 + rand() * 448, y = 28 + rand() * 456;
-                if (Math.hypot(x - R, y - R) > R - 54) continue;
-                brushLand(x, y, 58 + rand() * 82, ['#b4ae48', '#d0bd58', '#8eaa61'][i % 3], {
-                    angle: (rand() - .5) * 1.5, aspect: .52 + rand() * .25, alpha: .55 + rand() * .18,
-                    shelf: '#4c5330', light: '#ded474', dark: '#59623d', relief: 6,
-                });
+            {
+                const all = [fsMainSpot(rand, R, .48, .58)];
+                for (const [i, spot] of all.entries()) {
+                    brushLand(spot.x, spot.y, spot.s, i ? '#a59e44' : '#b8b04c', {
+                        angle: (rand() - .5) * 1.5, aspect: .48 + rand() * .24, alpha: .82 + rand() * .10,
+                        shelf: '#4c5330', light: '#d4cc6c', dark: '#59623d', relief: 6,
+                    });
+                }
             }
             for (let i = 0; i < 20; i++) {
                 const x = 24 + rand() * 464, y = 24 + rand() * 464;
@@ -2338,13 +2420,14 @@ const FSView = {
             // Basalt is land: solid dark plates with cooled, ashen rims. The fire
             // is not a scatter of orange zigzags — it follows a few connected
             // rivers and pools, so the world reads as a molten place.
-            for (let i = 0; i < 8; i++) {
-                const x = 40 + rand() * 432, y = 34 + rand() * 444;
-                if (Math.hypot(x - R, y - R) > R - 58) continue;
-                brushLand(x, y, 52 + rand() * 78, i % 3 === 0 ? (profile ? profile.land : '#5a3329') : (profile ? profile.shadow : '#171b21'), {
-                    angle: (rand() - .5) * 1.5, aspect: .50 + rand() * .26, alpha: .72 + rand() * .16,
-                    shelf: '#08070a', light: profile ? profile.land : '#6b3a2e', dark: '#08070a', relief: 6,
-                });
+            {
+                const plates = [fsMainSpot(rand, R, .50, .60)];
+                for (const [i, spot] of plates.entries()) {
+                    brushLand(spot.x, spot.y, spot.s, i ? (profile ? profile.shadow : '#171b21') : (profile ? profile.land : '#5a3329'), {
+                        angle: (rand() - .5) * 1.5, aspect: .48 + rand() * .24, alpha: .78 + rand() * .12,
+                        shelf: '#08070a', light: profile ? profile.land : '#6b3a2e', dark: '#08070a', relief: 6,
+                    });
+                }
             }
             // Broad heat under the crust: warm pools and one connected flow.
             for (let i = 0; i < 5; i++) {
@@ -2375,11 +2458,19 @@ const FSView = {
         } else if (type === 'organic' || type === 'bioship') {
             // Fleshy terrain: coherent growths with a cuticle rim, not floating
             // veils. The hue changes by world, the silhouette stays solid.
-            let growths = fsLandSpots(rand, 1, R, size, 80, 106);
-            growths = fsLandSpots(rand, 3, R, size, 38, 66, growths);
+            // A living world is mostly one connected growth: a single fleshy
+            // province running off the limb, with one smaller satellite. Three
+            // equal blobs read as amoebas in a dish.
+            const gAngle = rand() * Math.PI * 2;
+            const gDist = R * (.44 + rand() * .16);
+            const growths = [{
+                x: R + Math.cos(gAngle) * gDist,
+                y: R + Math.sin(gAngle) * gDist * .92,
+                s: R * (.54 + rand() * .09),
+            }];
             for (const [i, spot] of growths.entries()) {
-                brushLand(spot.x, spot.y, spot.s, profile ? (i % 3 ? profile.land : fsShade(profile.land, 1.12)) : (i % 3 ? '#6e744e' : '#a35d5a'), {
-                    angle: (rand() - .5) * 1.5, aspect: .55 + rand() * .25, alpha: .88 + rand() * .08,
+                brushLand(spot.x, spot.y, spot.s, profile ? fsShade(i ? profile.land : profile.light, .84) : (i ? '#5f6a46' : '#8e5651'), {
+                    angle: (rand() - .5) * 1.5, aspect: .50 + rand() * .22, alpha: .90 + rand() * .06,
                     shelf: profile ? profile.shadow : '#221a16', light: profile ? profile.light : '#c08b73',
                     dark: profile ? profile.shadow : '#3a2b22', relief: 6,
                 });
@@ -2389,24 +2480,49 @@ const FSView = {
                 patch(x, y, 4 + rand() * 12, 2 + rand() * 6, profile ? (i % 2 ? profile.accent : profile.shadow) : '#8a5a4d', .06 + rand() * .06, rand() * Math.PI);
             }
             if (type === 'bioship') {
-                // Low-contrast carapace and soft fin marks, fused into the painted surface.
-                patch(R, R, 120, 36, '#bf7181', .28, -.08);
-                for (const side of [-1, 1]) {
-                    ctx.globalAlpha = .25; ctx.strokeStyle = '#d8a0a5'; ctx.lineWidth = 12; ctx.lineCap = 'round';
-                    ctx.beginPath(); ctx.moveTo(R - 74, R + side * 12);
-                    ctx.quadraticCurveTo(R - 132, R + side * 70, R - 178, R + side * 50); ctx.stroke();
+                // A few short chitin ridges on the carapace, not lines across the
+                // whole disc: the world stays a painted body, not a diagram.
+                ctx.save();
+                ctx.globalAlpha = .18; ctx.strokeStyle = '#d68b91';
+                ctx.lineCap = 'round'; ctx.lineWidth = 7;
+                for (let i = 0; i < 3; i++) {
+                    const cx = R + (rand() - .5) * 150, cy = R + (rand() - .5) * 130;
+                    const a = rand() * Math.PI;
+                    ctx.beginPath(); ctx.moveTo(cx - Math.cos(a) * 34, cy - Math.sin(a) * 34);
+                    ctx.quadraticCurveTo(cx, cy - 12, cx + Math.cos(a) * 34, cy + Math.sin(a) * 34);
+                    ctx.stroke();
                 }
-                for (let i = 0; i < 8; i++) patch(R - 48 + i * 14, R + (i % 2 ? -29 : 29), 11, 5, '#d68b91', .22, -.5);
+                ctx.restore();
             }
         } else if (type === 'craftworld') {
-            // The wraithbone hull remains a softly painted jewel with a fine inset lattice.
-            for (let i = 0; i < 19; i++) {
-                const x = 20 + rand() * 472, y = 20 + rand() * 472;
-                patch(x, y, 24 + rand() * 60, 12 + rand() * 31, '#5da092', .16 + rand() * .14, rand());
+            // A craftworld is still a world seen from above: broad wraithbone
+            // plates over a dark teal shell, with city glints on the plates.
+            // The old translucent ovals and the drawn cage read as diagrams
+            // pinned to the planet, not as part of the same painted galaxy.
+            const pAngle = rand() * Math.PI * 2;
+            const pDist = R * (.44 + rand() * .16);
+            const plates = [{
+                x: R + Math.cos(pAngle) * pDist,
+                y: R + Math.sin(pAngle) * pDist * .92,
+                s: R * (.56 + rand() * .08),
+            }];
+            for (const [i, spot] of plates.entries()) {
+                const fill = profile ? fsShade(i ? profile.land : profile.light, .78) : (i ? '#7fae9d' : '#a8c9b6');
+                brushLand(spot.x, spot.y, spot.s, fill, {
+                    angle: (rand() - .5) * 1.2, aspect: .48 + rand() * .22, alpha: .9 + rand() * .06,
+                    shelf: profile ? profile.shadow : '#081b27', light: '#e8f3df', dark: profile ? profile.accent : '#2c6a67',
+                    relief: 4,
+                });
             }
-            ctx.globalAlpha = .22; ctx.strokeStyle = '#bce8cc'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.ellipse(R, R, 144, 56, -.4, 0, Math.PI * 2); ctx.stroke();
-            for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(R - 112, R + i * 20); ctx.quadraticCurveTo(R, R + i * 8, R + 112, R - i * 20); ctx.stroke(); }
+            // The domes and spires are a handful of warm points on the bone,
+            // not a lattice over the whole face.
+            for (let i = 0; i < 9; i++) {
+                const plate = plates[i % plates.length];
+                if (!plate) break;
+                const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * plate.s * .55;
+                patch(plate.x + Math.cos(a) * d, plate.y + Math.sin(a) * d * .55,
+                    1.5 + rand() * 2.5, 1.2 + rand() * 1.8, profile ? profile.accent : '#edb65d', .42 + rand() * .22, 0);
+            }
         }
 
         // The common biome establishes material, then this named recipe adds
@@ -2437,28 +2553,13 @@ const FSView = {
         const type = this.worldType(name, null, tile);
         // Even a dry or built-over world keeps a few high, thin clouds: the
         // disc should feel alive rather than like a printed sticker.
-        const count = ({ terran: 8, ringed: 6, polar: 7, ocean: 9, storm: 12, gas: 12, ice: 5, organic: 4, volcanic: 2, hive: 3, necron: 2, necronCity: 2 })[type] || 4;
+        const count = ({ terran: 11, ringed: 9, polar: 9, ocean: 12, storm: 14, gas: 10, ice: 7, organic: 6, volcanic: 3, hive: 4, necron: 2, necronCity: 2 })[type] || 5;
         const tex = new BABYLON.DynamicTexture('fs-planet-clouds-' + (tile || 'world') + '-' + name + (variant ? '-high' : ''), { width: size, height: size }, view.scene, true);
         tex.hasAlpha = true;
         const ctx = /** @type {any} */ (tex.getContext());
         ctx.clearRect(0, 0, size, size);
         ctx.save();
         ctx.beginPath(); ctx.arc(R, R, R - 3, 0, Math.PI * 2); ctx.clip();
-        // Long feathered belts first: the same broad structure that makes the
-        // banded worlds read at token size, but soft enough for an atmosphere.
-        if (['terran', 'ringed', 'polar', 'ocean', 'storm', 'ice'].includes(type)) {
-            for (let b = 0; b < 3; b++) {
-                const cy = 84 + b * 160 + (rand() - .5) * 36;
-                const phase = rand() * Math.PI * 2;
-                for (let k = 0; k < 10; k++) {
-                    const x = 34 + (size - 68) * k / 9;
-                    const y = cy + Math.sin(k * .52 + phase) * (18 + b * 5);
-                    const p = (13 + rand() * 9) * (type === 'storm' ? 1.25 : 1);
-                    fsCloudPuff(ctx, x, y, p * (1.5 + rand() * .8), p * (.45 + rand() * .25),
-                        .12 + rand() * .18, '#f7fdff', .14 + rand() * .10);
-                }
-            }
-        }
         // A deck of discrete cloud clusters. Each cluster is a handful of
         // overlapping puffs with a bright core, so the two decks visibly turn
         // without ever looking like paint smeared over the continents.
@@ -2471,29 +2572,29 @@ const FSView = {
             // Built-up, molten and dry worlds breathe ash, smog or thin dust —
             // never white cotton on bare rock.
             const ash = ['volcanic', 'hive', 'necron', 'necronCity', 'acid', 'rocky', 'dwarf', 'belted', 'craftworld'].includes(type);
-            const puff = (flat ? 40 : big ? 27 : 18) + rand() * (flat ? 36 : big ? 20 : 13);
-            const puffs = flat ? 2 : 4 + Math.floor(rand() * 2);
-            const rot = flat ? 0 : (rand() - .5) * 1.1;
+            const puff = (flat ? 40 : big ? 22 : 19) + rand() * (flat ? 32 : big ? 15 : 12);
+            const puffs = flat ? 3 : 6 + Math.floor(rand() * 3);
+            const rot = flat ? 0 : (rand() - .5) * .9;
             for (let j = 0; j < puffs; j++) {
                 const dusty = type === 'rocky' || type === 'dwarf' || type === 'belted' || type === 'craftworld';
                 // Weather is white, whatever the ground colour is: beige clouds
                 // over blue water read as dirty fog. Dry rock gets pale dust.
                 const color = ash ? (dusty ? '#d8d2c4' : '#4a3a36') : '#f7fdff';
-                const alpha = ash ? (.022 + rand() * (dusty ? .03 : .04)) : (flat ? .045 + rand() * .05 : .32 + rand() * (big ? .12 : .16));
+                const alpha = ash ? (.022 + rand() * (dusty ? .03 : .04)) : (flat ? .04 + rand() * .04 : .15 + rand() * (big ? .06 : .09));
                 if (flat) {
-                    // Gas giants get long, low haze over their belts.
-                    const a2 = rand() * Math.PI * 2, d = rand() * puff * 1.6;
-                    fsCloudPuff(ctx, cx + Math.cos(a2) * d, cy + Math.sin(a2) * d * .42,
-                        puff * .92, puff * (.16 + rand() * .10), a2 * .12, color, alpha);
+                    // Gas giants get low haze over their belts. It is nearly
+                    // round and very soft; long streaks read as painted bars.
+                    const a2 = rand() * Math.PI * 2, d = Math.sqrt(rand()) * puff * .8;
+                    fsCloudPuff(ctx, cx + Math.cos(a2) * d, cy + Math.sin(a2) * d * .55,
+                        puff * (.78 + rand() * .18), puff * (.30 + rand() * .12), a2 * .2, color, alpha);
                 } else {
-                    // A cluster is a chain of puffs along one axis: a cloud with a
-                    // bright middle and thin ends, not a single round fog patch.
-                    const along = (j - (puffs - 1) / 2) * puff * .52;
-                    const across = (rand() - .5) * puff * .5;
-                    const x = cx + Math.cos(rot) * along - Math.sin(rot) * across;
-                    const y = cy + Math.sin(rot) * along + Math.cos(rot) * across;
-                    fsCloudPuff(ctx, x, y, puff * (.52 + rand() * .36), puff * (.28 + rand() * .22),
-                        rot + (rand() - .5) * .24, color, alpha);
+                    // A cloud cluster is a round knot of puffs: the offset is
+                    // two-dimensional, so the mass never turns into a row.
+                    const a2 = rand() * Math.PI * 2, d = Math.sqrt(rand()) * puff * .85;
+                    const x = cx + Math.cos(a2) * d, y = cy + Math.sin(a2) * d * .82;
+                    const pr = puff * (.42 + rand() * .34);
+                    fsCloudPuff(ctx, x, y, pr, pr * (.78 + rand() * .22),
+                        (rand() - .5) * .7, color, alpha);
                 }
             }
         }
@@ -4108,8 +4209,8 @@ const FSView = {
         const crest = BABYLON.MeshBuilder.CreatePolyhedron('fs-objective-crest-' + o.id, { type: 1, size: 4 }, view.scene);
         crest.parent = root; crest.position.y = 5.3; crest.material = gold; crest.isPickable = false;
         // The flag of the objective stands ON the token — one piece, moved
-        // and collected as one. Its cloth is the banner of the token's faction:
-        // the same colour as the stand and the same blazon as a closed order.
+        // and collected as one. The cloth is printed whole with the faction
+        // colour and crest, the same badge a closed order token shows.
         const flag = new BABYLON.TransformNode('fs-objective-flag-' + o.id, view.scene);
         flag.parent = root;
         flag.position.y = 8.2;
@@ -4121,15 +4222,6 @@ const FSView = {
         cloth.parent = flag; cloth.position.set(5.1, 10.4, 0);
         cloth.material = this.factionFlagMaterial(view, o.faction, color);
         pole.isPickable = false; cloth.isPickable = false;
-        for (const side of [1, -1]) {
-            const emblem = BABYLON.MeshBuilder.CreatePlane('fs-objective-flagemblem-' + o.id + '-' + side,
-                { width: 9.2, height: 5.15 }, view.scene);
-            emblem.parent = flag;
-            emblem.position.set(5.1, 10.4, side * .26);
-            if (side < 0) emblem.rotation.y = Math.PI;
-            emblem.material = this.factionEmblemMaterial(view, o.faction);
-            emblem.isPickable = false;
-        }
         const meta = { fs: 'area', system: o.system, pos: o.area };
         root.metadata = meta; plinth.metadata = meta; medallion.metadata = meta; crest.metadata = meta;
         this.addMarker(view, root, 'prop');
@@ -4152,7 +4244,7 @@ const FSView = {
             }, view.scene);
             body.parent = root;
             // The order token does not light up: its flat colour and the
-            // banner on its face carry the seat and the faction.
+            // faction crest on its face carry the seat and the army.
             body.material = view.material('tok-body-' + color, color);
             // The face of the token: while the order is closed the whole table
             // sees the faction of the owner and nothing else. The sign of the

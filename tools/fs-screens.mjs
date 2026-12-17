@@ -253,6 +253,57 @@ screen('lobby-3', 'хозяин видит «Начать игру» серой,
     return true;
 });
 
+screen('lobby-8', 'в сетке фракций стоят их настоящие гербы, а рядом открывается памятка «? Как играть»', () => {
+    const all = FS_CATALOG_SCREENS.factions.map(f => ({ id: f.id, name: f.name, color: f.color }));
+    const picked = [];
+    drawLobby({ name: 'Гость', faction: '', me: 'p2', host: 'p1', isHost: false, ready: false,
+        players: LOBBY_SEATS, factions: all, onFaction: id => picked.push(id) });
+    const buttons = buttonsOf(FSUI.modernRoot);
+    const tiles = buttons.filter(b => /fs-faction\b/.test(b.className) && !/fs-faction-/.test(b.className));
+    if (tiles.length !== all.length) return 'в сетке не все фракции: ' + tiles.length;
+    const asks = [];
+    for (const tile of tiles) {
+        const name = textsOf(tile).find(t => all.some(f => t.startsWith(f.name)));
+        const f = all.find(x => name && x.name && name.startsWith(x.name));
+        const crest = (tile.children || []).find(c => /fs-faction-crest/.test(c.className));
+        if (!crest) return (f ? f.name : '?') + ': у плитки нет герба';
+        const icon = crest.getAttribute('data-icon');
+        if (!icon || icon !== FS_ICONS_SCREENS.factionSigil(f.id)) return f.name + ': герб плитки не совпадает с жетоном: ' + icon;
+        if (!/data:image\/svg/.test(String(crest.style.backgroundImage))) return f.name + ': герб не нарисован';
+        const ask = (tile.children || []).find(c => /fs-faction-ask/.test(c.className));
+        if (!ask) return f.name + ': у плитки нет своего «?»';
+        if (!/Как играть/.test(ask.title || '')) return f.name + ': «?» не объясняет, что откроется';
+        asks.push([f, ask]);
+    }
+    // The «?» opens the memo for its own army, not the whole catalogue.
+    asks[0][1].click();
+    if (picked.length) return '«?» на плитке заодно выбрал фракцию: ' + picked.join();
+    let own = FSUI.modernRoot.children.find(c => /fs-faction-help-overlay/.test(c.className));
+    if (!own) return '«?» на плитке не открыл памятку';
+    const ownRows = [];
+    (function walk(n) { if (/fs-faction-help-row/.test(n.className || '')) ownRows.push(n); for (const c of n.children || []) walk(c); })(own);
+    if (ownRows.length !== 1) return 'памятка с плитки показывает не одну фракцию: ' + ownRows.length;
+    if (!textsOf(own).join(' ').includes(asks[0][0].name)) return 'памятка с плитки не называет её фракцию';
+    if (!/Как играть:/.test(textsOf(own).join(' '))) return 'у личной памятки нет заголовка фракции';
+    if (typeof own.remove === 'function') own.remove();
+    if (FSUI.modernRoot.children.includes(own)) FSUI.modernRoot.removeChild(own);
+    const help = buttons.find(b => /Как играть/.test(textsOf(b).join(' ')));
+    if (!help) return 'рядом с фракциями нет кнопки «Как играть»';
+    help.click();
+    const overlay = FSUI.modernRoot.children.find(c => /fs-faction-help-overlay/.test(c.className));
+    if (!overlay) return 'памятка не открылась';
+    const rows = [];
+    (function walk(n) { if (/fs-faction-help-row/.test(n.className || '')) rows.push(n); for (const c of n.children || []) walk(c); })(overlay);
+    if (rows.length !== all.length) return 'в памятке не все фракции: ' + rows.length;
+    const text = textsOf(overlay).join(' ');
+    if (!/Массовая оборона/.test(text)) return 'в памятке нет стиля Имперской гвардии';
+    if (!/Мобильный рейд/.test(text)) return 'в памятке нет стиля Эльдар';
+    if (!/Крепость/.test(text)) return 'в памятке нет стиля Сестёр битвы';
+    if (!/Как играть за фракции/.test(text)) return 'у памятки нет заголовка';
+    if (Object.keys(FSUI.factionBriefs).length !== 12) return 'памятка заполнена не для всех двенадцати фракций';
+    return true;
+});
+
 screen('lobby-7', 'бот в лобби: фракционные личности, случайный выбор фракции и личности, сложность и управление хозяина', () => {
     const bots = { personas: FS_BOT_SCREENS.PERSONAS.map(p => ({ id: p.id, name: p.name, text: p.text, faction: p.faction || null })), levels: FS_BOT_SCREENS.LEVELS.map(l => ({ id: l.id, name: l.name })) };
     const seats = [
@@ -446,9 +497,14 @@ screen('lobby-4', 'гость: «Готов» запирает фракцию, �
     if (readies.join() !== 'false') return 'повторное нажатие не снимает готовность: ' + readies.join();
     const tiles = buttons.filter(b => /fs-faction\b/.test(b.className) && !/fs-faction-/.test(b.className));
     const other = tiles.find(b => textsOf(b).some(t => /Орки/.test(t)));
-    if (!other || !other.disabled) return 'готовый гость может сменить фракцию без снятия готовности';
+    if (!other) return 'в сетке нет второй фракции';
+    // Readiness never traps the choice: a second click always reaches the
+    // client, which drops the readiness and asks the server for the new army.
+    if (other.disabled) return 'готовая плитка фракции заперта — перевыбрать можно только перезагрузкой';
+    if (!textsOf(other).some(t => /снимет готовность/.test(t))) return 'плитка не предупреждает, что смена снимет готовность';
     other.click();
-    if (picks.length) return 'серая плитка фракции сработала';
+    if (picks.join() !== 'орки') return 'смена фракции после готовности не дошла до клиента: ' + picks.join();
+    picks.length = 0;
     if (!textsOf(FSUI.modernRoot).some(t => /ждём, когда Хозяин начнёт игру/.test(t))) return 'нет подсказки, что ждём хозяина';
     // Not ready yet: the tiles are open, the button offers «Готов».
     drawLobby({
@@ -547,6 +603,16 @@ screen('lobby-5', 'клиент: список комнаты от сервера
         emit('room', { code: 'ABCD', host: 'p1', start: { ok: true, msg: '' }, players: seats });
         if (game.ready !== true) return 'готовность не вернулась из списка комнаты';
         if (!textsOf(FSUI.modernRoot).some(t => /Вы готовы — ждём остальных/.test(t))) return 'заголовок не говорит, что игрок готов';
+        // A ready player still re-picks his army: the client drops the readiness
+        // and sends the new faction in one go, so nobody has to reload the page.
+        sent.length = 0;
+        const other = buttonsOf(FSUI.modernRoot).filter(b => /fs-faction\b/.test(b.className) && !/fs-faction-/.test(b.className))
+            .find(b => textsOf(b).some(t => /Орки/.test(t)));
+        if (!other) return 'готовому гостю не показана вторая фракция';
+        other.click();
+        if (!sent.some(m => m.t === 'ready' && m.ready === false)) return 'смена фракции не сняла готовность';
+        if (!sent.some(m => m.t === 'faction' && m.faction === 'орки')) return 'новая фракция не ушла на сервер';
+        if (game.ready !== false) return 'клиент остался готов после смены фракции';
         return true;
     } finally {
         ctx.FSNet = savedNet;
@@ -5731,17 +5797,18 @@ screen('faction-flags-1', 'у каждой фракции свой флаг-ик
             const plinth = scene.getMeshByName('fs-objective-plinth-' + o.id);
             const face = scene.getMeshByName('fs-objective-face-' + o.id);
             const cloth = scene.getMeshByName('fs-objective-flagcloth-' + o.id);
-            const emblem = scene.getMeshByName('fs-objective-flagemblem-' + o.id + '-1');
-            if (!plinth || !face || !cloth || !emblem) return 'жетон цели ' + o.id + ' собран не полностью';
+            if (!plinth || !face || !cloth) return 'жетон цели ' + o.id + ' собран не полностью';
             const color = String(FS_CATALOG_SCREENS.factionColor(o.faction)).toLowerCase();
             const paint = mesh => String(mesh.material && mesh.material.diffuseColor.toHexString()).toLowerCase();
             if (paint(plinth) !== color) return o.faction + ': подставка ' + paint(plinth) + ' вместо ' + color;
             if (paint(face) !== color) return o.faction + ': медальон ' + paint(face) + ' вместо ' + color;
-            if (paint(cloth) !== color) return o.faction + ': флаг ' + paint(cloth) + ' вместо ' + color;
-            if (!emblem.material.diffuseTexture || emblem.material.diffuseTexture.name !== 'fs-objective-flag-' + o.faction) {
+            // The whole print (cloth colour, folds and crest) is baked into one
+            // opaque texture: no transparent emblem plane can become a black hole.
+            if (!cloth.material.diffuseTexture || cloth.material.diffuseTexture.name !== 'fs-objective-flag-' + o.faction) {
                 return o.faction + ': на флаге нет иконки фракции';
             }
-            for (const mesh of [plinth, face, cloth, emblem]) {
+            if (cloth.material.useAlphaFromDiffuseTexture) return o.faction + ': флаг снова собран из прозрачной наклейки';
+            for (const mesh of [plinth, face, cloth]) {
                 const e = mesh.material.emissiveColor;
                 if (e && e.r + e.g + e.b > 0.001) return o.faction + ': жетон цели светится';
             }
@@ -6129,8 +6196,8 @@ screen('lobby-models-tuner-1', 'режим «Настройка моделей»
             constructor(name, size, sc) { super(null, sc); this.name = name; }
             getContext() {
                 return {
-                    clearRect: noop, save: noop, restore: noop, translate: noop, scale: noop,
-                    beginPath: noop, closePath: noop, arc: noop, clip: noop,
+                    clearRect: noop, save: noop, restore: noop, translate: noop, rotate: noop, scale: noop,
+                    beginPath: noop, closePath: noop, arc: noop, clip: noop, quadraticCurveTo: noop,
                     fillRect: noop, ellipse: noop, fill: noop, moveTo: noop, lineTo: noop,
                     bezierCurveTo: noop, stroke: noop, strokeText: noop, fillText: noop, setLineDash: noop,
                     measureText: t => ({ width: String(t).length * 18 }),
@@ -6377,18 +6444,24 @@ screen('planet-paint-1', 'на планетах нет случайных зав
     const size = 512, R = size / 2;
     const makeCanvas = () => {
         const out = { strokes: [], fills: [], ellipses: [], rects: [] };
-        let path = null;
+        let path = null, tx = 0, ty = 0, sx = 1, sy = 1;
+        const stack = [];
         const gradient = () => ({ addColorStop: () => undefined });
         const c2d = {
-            clearRect: () => undefined, save: () => undefined, restore: () => undefined,
+            clearRect: () => undefined,
+            save: () => { stack.push([tx, ty, sx, sy]); },
+            restore: () => { const v = stack.pop(); if (v) [tx, ty, sx, sy] = v; },
             beginPath: () => { path = { pts: [] }; },
             closePath: () => { if (path) path.closed = true; },
             moveTo: (x, y) => { if (path) path.pts.push([x, y]); },
             lineTo: (x, y) => { if (path) path.pts.push([x, y]); },
             bezierCurveTo: (x, y) => { if (path) path.pts.push([x, y]); },
             quadraticCurveTo: (x, y) => { if (path) path.pts.push([x, y]); },
-            translate: () => undefined, rotate: () => undefined, scale: () => undefined,
-            arc: () => undefined, clip: () => undefined,
+            translate: (x, y) => { tx += x * sx; ty += y * sy; },
+            rotate: () => undefined,
+            scale: (a, b) => { sx *= a; sy *= b || a; },
+            arc: (x, y, r) => out.ellipses.push({ x: tx + x * sx, y: ty + y * sy, rx: r * sx, ry: r * sy, rot: 0 }),
+            clip: () => undefined,
             fillRect: (x, y, w, h) => out.rects.push({ x, y, w, h, kind: 'fill' }),
             strokeRect: (x, y, w, h) => out.rects.push({ x, y, w, h, kind: 'stroke' }),
             ellipse: (x, y, rx, ry, rot) => out.ellipses.push({ x, y, rx, ry, rot }),
@@ -6418,7 +6491,7 @@ screen('planet-paint-1', 'на планетах нет случайных зав
         // 1. Обычный мир: поверхность больше не покрыта декоративными
         //    синусоидами и случайными линиями.
         FS_VIEW.planetTexture(view, 'Testworld', null);
-        const lines = canvases.at(-1).strokes.filter(p => p.pts.length >= 20);
+        const lines = canvases.at(-1).strokes.filter(p => p.pts.length >= 20 && !p.closed);
         if (lines.length) return 'на обычном мире остались случайные линии: ' + lines.length;
 
         // 2. Газовый мир: каждая полоса — длинная волна через весь диск,
@@ -6493,9 +6566,9 @@ screen('planet-paint-1', 'на планетах нет случайных зав
         // 6. Eisен и Dysunn попадали в случайные ледяные трещины и штормовые
         //    дуги. Теперь у них только широкая фактура поверхности.
         FS_VIEW.planetTexture(view, 'Eisen', null, '?');
-        if (canvases.at(-1).strokes.some(p => p.pts.length >= 20)) return 'у Eisen остались случайные ломаные линии';
+        if (canvases.at(-1).strokes.some(p => p.pts.length >= 20 && !p.closed)) return 'у Eisen остались случайные ломаные линии';
         FS_VIEW.planetTexture(view, 'Dysunn', null, '?');
-        if (canvases.at(-1).strokes.some(p => p.pts.length >= 20)) return 'у Dysunn остались случайные завихрения';
+        if (canvases.at(-1).strokes.some(p => p.pts.length >= 20 && !p.closed)) return 'у Dysunn остались случайные завихрения';
 
         // 7. Настоящий рельеф не трогаем: лавовые разломы Нараки остаются.
         FS_VIEW.planetTexture(view, 'Naraka', null, '?');
