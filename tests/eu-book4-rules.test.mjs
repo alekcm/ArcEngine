@@ -331,3 +331,74 @@ test('Silk Route scores a unique unit leader and printed realm town thresholds',
     const tied = P.get('scorePowerStruggles')(P.s).rows;
     assert.ok(!tied.some(r => r.why.includes('войск')));
 });
+
+test('Battleground vassals count once at half tax, not as full Towns too', () => {
+    const P = contentTable(['austria'], ''), m = P.s.mats[0];
+    holdings(P, [], ['Praha']);
+    const rows = P.get('scoreBattleground')(P.s, 'BOHEMIA', P.get('EURulesData').POWER_STRUGGLE);
+    const tax = rows.find(r => r.realm === m.id && r.why.startsWith('налог'));
+    assert.equal(tax.why, 'налог в области: 0.5');
+    assert.equal(tax.prestige, 1);
+});
+
+test('Pontic struggle ignores own printed cores and requires valid Towns in two Areas', () => {
+    const P = contentTable(['muscovy'], ''), m = P.s.mats[0];
+    const geo = P.get('EUGeography');
+    const areas = P.get('powerStruggleAreas')(P.s, P.get('powerStruggleById')('PS-6'));
+    const core = Object.values(geo.snapshot(P.s).provinces).find(p => areas.includes(p.area) && P.get('missionIsCore')(P.s, p.name, m.id, true));
+    assert.ok(core, 'fixture needs a printed Muscovite core');
+    const noncores = Object.values(geo.snapshot(P.s).provinces).filter(p => areas.includes(p.area) && !P.get('missionIsCore')(P.s, p.name, m.id, true));
+    const one = noncores[0], two = noncores.find(p => p.area !== one.area);
+    assert.ok(two); m.towns = [core, one]; m.vassals = []; m.prestige = 10;
+    P.s.powerStruggles.active = ['PS-6'];
+    let rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === m.id && r.prestige === -3));
+    const tax = rows.filter(r => r.realm === m.id && r.area === core.area && r.why.startsWith('налог'));
+    if (core.area !== one.area) assert.equal(tax.length, 0, 'starting core contributes no tax');
+    m.towns.push(two); P.s.powerStruggles.active = ['PS-6'];
+    rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(!rows.some(r => r.realm === m.id && r.prestige < 0));
+});
+
+test('Holy League counts only same-faith Alliances, not marriages or other-faith allies', () => {
+    const P = contentTable(['austria', 'ottomans'], ''), [a, o] = [P.s.mats[0], P.s.mats[1]];
+    a.towns = [{ name: 'Pest', area: 'HUNGARIAN PLAIN', size: 'large' }]; a.vassals = [];
+    o.towns = [{ name: 'Buda', area: 'HUNGARIAN PLAIN', size: 'small' }]; o.vassals = [];
+    a.religion = 'catholic'; o.religion = 'muslim'; a.alliances = ['ottomans']; a.marriages = ['ottomans'];
+    const cfg = P.get('EURulesData').POWER_STRUGGLE, card = P.get('powerStruggleById')('PSB-3');
+    const rows = () => P.get('scoreBattleground')(P.s, 'HUNGARIAN PLAIN', cfg, card).filter(r => r.realm === a.id);
+    assert.ok(!rows().some(r => r.why.includes('союз')));
+    o.religion = 'catholic'; assert.ok(rows().some(r => r.why.includes('союз')));
+    a.alliances = []; assert.ok(!rows().some(r => r.why.includes('союз')));
+});
+
+test('Italian Wars awards the Curia controller and checks distinct Town Areas', () => {
+    const P = contentTable(['austria', 'france'], ''), [a, f] = [P.s.mats[0], P.s.mats[1]];
+    a.towns = [{ name: 'Milano', area: 'LOMBARDY', size: 'large' }, { name: 'Parma', area: 'LOMBARDY', size: 'small' }];
+    f.towns = [{ name: 'Paris', area: 'SEINE', size: 'large' }]; a.vassals = []; f.vassals = [];
+    P.s.curia.track = ['austria', 'austria', 'france']; P.s.powerStruggles.active = ['PSB-4'];
+    const rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === a.id && r.prestige === 2 && r.why.includes('курии')));
+    assert.ok(rows.some(r => r.realm === a.id && r.prestige === -3));
+    assert.ok(rows.some(r => r.realm === f.id && r.prestige === -3));
+});
+
+test('Balkans scores unit majority and realm Town count; Northern War checks Areas', () => {
+    const P = contentTable(['ottomans', 'poland'], ''), [o, p] = [P.s.mats[0], P.s.mats[1]];
+    o.towns = [{ name: 'Beograd', area: 'SERBIA & ALBANIA', size: 'small' }]; o.vassals = [];
+    p.towns = [{ name: 'Kraków', area: 'WIELKOPOLSKA', size: 'large' }]; p.vassals = [];
+    o.armies = [{ where: 'SERBIA & ALBANIA', units: [{ type: 'infantry', count: 4 }] }];
+    p.armies = [{ where: 'MOLDAVIA', units: [{ type: 'infantry', count: 2 }] }];
+    P.s.powerStruggles.active = ['PSB-1'];
+    const balkans = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(balkans.some(r => r.realm === o.id && r.prestige === 3 && r.why.includes('войск')));
+    assert.ok(balkans.some(r => r.realm === o.id && r.prestige === -3));
+    assert.ok(balkans.some(r => r.realm === p.id && r.prestige === -3));
+    p.towns = [{ name: 'Marienburg', area: 'PRUSSIA', size: 'small' },
+        { name: 'Vilnius', area: 'LITHUANIA', size: 'large' }, { name: 'Riga', area: 'ESTONIA & LIVONIA', size: 'large' }];
+    P.s.powerStruggles.active = ['PSB-6'];
+    const north = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(!north.some(r => r.realm === p.id && r.prestige < 0));
+    p.towns.pop(); P.s.powerStruggles.active = ['PSB-6'];
+    assert.ok(P.get('scorePowerStruggles')(P.s).rows.some(r => r.realm === p.id && r.prestige === -3));
+});

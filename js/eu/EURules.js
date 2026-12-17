@@ -18795,21 +18795,24 @@ function eventPowerStruggle(state, colour) {
  * Areas), and 1 for having an Alliance or Royal Marriage with a Realm there.
  * @returns {Array<{realm:string, area:string, prestige:number, why:string}>}
  */
-function scoreBattleground(state, area, cfg) {
+function scoreBattleground(state, area, cfg, card = null) {
     const rows = [];
     const key = String(area || '').toUpperCase();
     if (!key) return rows;
     const seated = matsAtTable(state);
     for (const { mat } of seated) {
         let tax = 0;
+        const vassalNames = new Set((mat.vassals || []).map(v => v.name));
+        const eligible = province => card?.id !== 'PS-6' || !missionIsCore(state, province.name, mat.id, true);
         for (const province of EURules.landOf(state, mat)) {
+            if (vassalNames.has(province.name) || !eligible(province)) continue;
             if (String(province.area || '').toUpperCase() !== key) continue;
             const row = EUGeography.province(province.name);
             const value = row ? (row.tax || (row.size === 'large' ? 2 : 1)) : 1;
             tax += value;
         }
         for (const vassal of (mat.vassals || [])) {
-            if (String(vassal.area || '').toUpperCase() !== key) continue;
+            if (String(vassal.area || '').toUpperCase() !== key || !eligible(vassal)) continue;
             tax += 1 / cfg.VASSAL_TAX_HALF;
         }
         let total = 0;
@@ -18830,7 +18833,9 @@ function scoreBattleground(state, area, cfg) {
         }
         // "At least 1 Alliance/Royal Marriage there": a partner of this Realm that
         // holds something in the Area.
-        const partners = [...(mat.alliances || []), ...(mat.marriages || []).map(marriageRealmOf)];
+        const partners = card?.id === 'PSB-3'
+            ? (mat.alliances || []).filter(id => missionRealmFaith(state, mat.id) && missionRealmFaith(state, id) === missionRealmFaith(state, mat.id))
+            : [...(mat.alliances || []), ...(mat.marriages || []).map(marriageRealmOf)];
         const there = partners.some(id => {
             const other = matsAtTable(state).find(x => x.mat.id === id);
             if (other) {
@@ -18852,9 +18857,8 @@ function scoreBattleground(state, area, cfg) {
 
 /**
  * §17.4: score every Active Power Struggle and discard it — Phase 4 Step E. The
- * additional criteria BELOW the line are printed per card and are not arithmetic
- * this build invents: the Areas are scored, and the criteria stay printed on the
- * card for the table to read.
+ * Card-specific criteria implemented below supplement the common Area score;
+ * printed criteria remain available in the result for unsupported cards.
  */
 function scorePowerStruggles(state) {
     const deck = state.powerStruggles;
@@ -18875,7 +18879,36 @@ function scorePowerStruggles(state) {
             ? sched.areas.map(n => EUGeography.areaName(n, state) || EUGeography.seaName(n)).filter(Boolean)
             : powerStruggleAreas(state, card);
         const scored = [];
-        for (const area of areas) scored.push(...scoreBattleground(state, area, cfg));
+        for (const area of areas) scored.push(...scoreBattleground(state, area, cfg, card));
+        const required = cfg.AREA_REQUIREMENTS[card.id];
+        if (required) for (const { mat } of matsAtTable(state)) {
+            if (!required.realms.includes(mat.id)) continue;
+            const present = new Set((mat.towns || []).filter(t => areas.includes(t.area)
+                && (card.id !== 'PS-6' || !missionIsCore(state, t.name, mat.id, true))).map(t => t.area));
+            if (present.size < required.minimum) scored.push({ realm: mat.id, area: '',
+                prestige: -cfg.AREA_PENALTY, why: 'недостаточно областей с подходящими городами' });
+        }
+        if (card.id === 'PSB-4') {
+            const controller = EURules.curiaController(state).realm;
+            if (matOf(state, controller)) scored.push({ realm: controller, area: '',
+                prestige: cfg.ITALIAN_WARS_CONTROLLER_BONUS, why: 'контроль папской курии' });
+        }
+        if (card.id === 'PSB-1') {
+            const players = matsAtTable(state), region = new Set(areas);
+            const totals = players.map(({ mat }) => ({ mat, units: (mat.armies || [])
+                .filter(a => region.has(a.where)).flatMap(a => a.units || [])
+                .reduce((n, u) => n + (u.count || 0), 0) }));
+            const most = Math.max(0, ...totals.map(r => r.units));
+            const leaders = totals.filter(r => r.units === most && most > 0);
+            if (leaders.length === 1) scored.push({ realm: leaders[0].mat.id, area: '',
+                prestige: cfg.BALKANS_UNIT_BONUS, why: 'больше всех войск на Балканах' });
+            for (const { mat } of players) {
+                const minimum = cfg.BALKANS_MIN_TOWNS[mat.id];
+                if (minimum && (mat.towns || []).filter(t => region.has(t.area)).length < minimum)
+                    scored.push({ realm: mat.id, area: '', prestige: -cfg.AREA_PENALTY,
+                        why: 'недостаточно городов на Балканах' });
+            }
+        }
         if (card.id === 'PS-4') {
             const region = new Set(areas), players = matsAtTable(state);
             const totals = players.map(({ mat }) => ({ mat, units: (mat.armies || [])

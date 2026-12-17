@@ -744,6 +744,16 @@ const EURulesData = {
         SILK_ROUTE_UNIT_BONUS: 3,
         SILK_ROUTE_MIN_TOWNS: { 'great-horde': 3, persia: 3, muscovy: 2 },
         SILK_ROUTE_PENALTY: 3,
+        AREA_PENALTY: 3,
+        AREA_REQUIREMENTS: {
+            'PS-6': { minimum: 2, realms: ['muscovy', 'novgorod', 'lithuania', 'poland', 'great-horde'] },
+            'PSB-3': { minimum: 2, realms: ['castile', 'austria', 'ottomans'] },
+            'PSB-4': { minimum: 2, realms: ['france', 'castile', 'austria'] },
+            'PSB-6': { minimum: 3, realms: ['poland', 'sweden', 'denmark', 'muscovy'] },
+        },
+        BALKANS_UNIT_BONUS: 3,
+        BALKANS_MIN_TOWNS: { ottomans: 6, austria: 6, poland: 4 },
+        ITALIAN_WARS_CONTROLLER_BONUS: 2,
     },
 
     /**
