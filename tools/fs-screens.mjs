@@ -6291,7 +6291,7 @@ screen('faction-unit-models-2', 'FSModelLoaders разбирает Хелебо�
 screen('planet-paint-1', 'погода, полосы газовых миров и облака покрывают всю планету, а не собираются в центр', () => {
     const size = 512, R = size / 2;
     const makeCanvas = () => {
-        const out = { strokes: [], fills: [], ellipses: [] };
+        const out = { strokes: [], fills: [], ellipses: [], rects: [] };
         let path = null;
         const gradient = () => ({ addColorStop: () => undefined });
         const c2d = {
@@ -6302,7 +6302,8 @@ screen('planet-paint-1', 'погода, полосы газовых миров �
             lineTo: (x, y) => { if (path) path.pts.push([x, y]); },
             bezierCurveTo: () => undefined,
             arc: () => undefined, clip: () => undefined,
-            fillRect: () => undefined, strokeRect: () => undefined,
+            fillRect: (x, y, w, h) => out.rects.push({ x, y, w, h, kind: 'fill' }),
+            strokeRect: (x, y, w, h) => out.rects.push({ x, y, w, h, kind: 'stroke' }),
             ellipse: (x, y, rx, ry, rot) => out.ellipses.push({ x, y, rx, ry, rot }),
             fill: () => { if (path) out.fills.push(path); path = null; },
             stroke: () => { if (path) out.strokes.push(path); path = null; },
@@ -6313,6 +6314,9 @@ screen('planet-paint-1', 'погода, полосы газовых миров �
         return { out, c2d };
     };
     const saved = ctx.BABYLON.DynamicTexture;
+    const icons = vm.runInContext('FSIcons', ctx);
+    const savedIcon = icons && icons.canvas;
+    if (icons) icons.canvas = () => undefined;
     const canvases = [];
     ctx.BABYLON.DynamicTexture = function () {
         const made = makeCanvas();
@@ -6359,9 +6363,123 @@ screen('planet-paint-1', 'погода, полосы газовых миров �
         const quadrants = [0, 0, 0, 0];
         for (const c of clouds) quadrants[(c.x >= R ? 1 : 0) + (c.y >= R ? 2 : 0)]++;
         if (quadrants.some(n => n < 3)) return 'облака не во всех четвертях: ' + quadrants.join('/');
+
+        // 4. Мир-кузня: регулярная плита и заводские кварталы по всему диску,
+        //    а не случайные континенты.
+        FS_VIEW.planetTexture(view, 'Alco', { name: 'Alco', capacity: 3, materiel: 1, assets: ['forge'] });
+        const forge = canvases.at(-1);
+        const cells = forge.rects.filter(r => r.kind === 'fill' && r.w > 30 && r.w < 70 && r.h > 30 && r.h < 70);
+        if (cells.length < 50) return 'у мира-кузни нет плиты: клеток ' + cells.length;
+        const plateQuads = [0, 0, 0, 0];
+        for (const c of cells) plateQuads[(c.x >= R ? 1 : 0) + (c.y >= R ? 2 : 0)]++;
+        if (plateQuads.some(n => n < 5)) return 'плита кузни не покрывает диск: ' + plateQuads.join('/');
+        const blocks = forge.rects.filter(r => r.kind === 'fill' && r.w >= 14 && r.w <= 44 && r.h >= 10 && r.h <= 34);
+        if (blocks.length < 12) return 'у мира-кузни нет заводских кварталов: ' + blocks.length;
         return true;
     } finally {
         ctx.BABYLON.DynamicTexture = saved;
+        if (icons) icons.canvas = savedIcon;
+    }
+});
+
+// ============================================================================
+//  Миры-корабли: столица-улей Тиранид и крафтворлд Эльдар — это корпус,
+//  а не круглая планета. Проверяем силуэт, палубу и табличку с данными мира.
+// ============================================================================
+screen('ship-world-1', 'корабль-улей и крафтворлд строятся корпусом, а не планетным диском', () => {
+    if (!realBabylon) realBabylon = createRequire(import.meta.url)(path.join(ROOT, 'libs/babylon.js'));
+    const B = realBabylon;
+    const oldBabylon = ctx.BABYLON;
+    ctx.BABYLON = B;
+    let World3D;
+    try { World3D = vm.runInContext('World3D', ctx); } catch (e) {
+        vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/World3D.js'), 'utf8'), ctx, { filename: 'js/World3D.js' });
+        World3D = vm.runInContext('World3D', ctx);
+    }
+    const savedAdd = World3D.addObject;
+    World3D.addObject = () => undefined;
+    const icons = vm.runInContext('FSIcons', ctx);
+    const savedIcon = icons && icons.canvas;
+    if (icons) icons.canvas = () => undefined;
+    const engine = new B.NullEngine();
+    const scene = new B.Scene(engine);
+    const fakeCtx = {
+        clearRect: () => undefined, fillRect: () => undefined, strokeRect: () => undefined,
+        save: () => undefined, restore: () => undefined,
+        beginPath: () => undefined, closePath: () => undefined, moveTo: () => undefined,
+        lineTo: () => undefined, arc: () => undefined, ellipse: () => undefined,
+        fill: () => undefined, stroke: () => undefined, rect: () => undefined,
+        createLinearGradient: () => ({ addColorStop: () => undefined }),
+        createRadialGradient: () => ({ addColorStop: () => undefined }),
+        measureText: () => ({ width: 0 }), fillText: () => undefined, strokeText: () => undefined,
+        set font(v) { this._font = v; }, get font() { return this._font; },
+    };
+    const savedDT = B.DynamicTexture;
+    B.DynamicTexture = function () {
+        this.hasAlpha = false;
+        this.getContext = () => fakeCtx;
+        this.update = () => undefined;
+    };
+    const view = {
+        scene, materials: new Map(),
+        material(name, hex, opts) {
+            const key = name + '|' + hex + '|' + JSON.stringify(opts || {});
+            if (!this.materials.has(key)) {
+                const m = new B.StandardMaterial('test-' + key, scene);
+                m.diffuseColor = B.Color3.FromHexString(hex);
+                if (opts && opts.emissive) m.emissiveColor = B.Color3.FromHexString(hex).scale(.6);
+                if (opts && opts.alpha != null) m.alpha = opts.alpha;
+                this.materials.set(key, m);
+            }
+            return this.materials.get(key);
+        },
+    };
+    try {
+        if (FS_VIEW.isShipWorld('Alco', { assets: ['forge'] })) return 'обычный мир принят за корабль';
+        for (const [name, style] of [['Hive Fleet Leviathan', 'tyranid'], ['Sunken', 'eldar']]) {
+            if (!FS_VIEW.isShipWorld(name, { assets: [] })) return name + ' не признан миром-кораблём';
+            if (FS_VIEW.shipStyle(name) !== style) return name + ': неверный стиль ' + FS_VIEW.shipStyle(name);
+            const rec = FS_VIEW.createShipWorld({ location: { view: {} } }, view, 'test-' + style, name,
+                { name, capacity: 4, materiel: 2, assets: ['forge'] });
+            if (!rec.root || !rec.mesh || !rec.layers) return name + ': корабль не собрался';
+            if (rec.mesh.getTotalVertices() < 20 || rec.mesh.getTotalIndices() < 100) return name + ': у корпуса нет геометрии (' + rec.mesh.getTotalVertices() + '/' + rec.mesh.getTotalIndices() + ')';
+            if (rec.layers.length < 8) return name + ': слишком мало частей корпуса: ' + rec.layers.length;
+            if (rec.clouds !== null) return name + ': у корабля остались планетные облака';
+            if (!rec.layers.some(m => /plate/.test(m.name))) return name + ': нет таблички с данными мира';
+            const box = rec.mesh.getBoundingInfo().boundingBox;
+            const width = box.maximumWorld.x - box.minimumWorld.x;
+            const length = box.maximumWorld.z - box.minimumWorld.z;
+            if (width < 60 || length < 80) return name + ': корпус меньше мира: ' + Math.round(width) + '×' + Math.round(length);
+            if (Math.abs(box.maximumWorld.y - FS_VIEW.PLANET_H) > .1) return name + ': палуба не на высоте мира';
+        }
+        // И на карте: система-корабль не строит диск, облака и ореол, а корпус
+        // получает данные мира и остаётся единственной точкой нажатия.
+        const app = { location: { terrain: { heightAt: () => 0 }, view: {} } };
+        const mapView = {
+            scene, materials: view.materials, planets: new Map(),
+            material: (...args) => view.material(...args),
+        };
+        const world = { name: 'Hive Fleet Leviathan', capacity: 4, materiel: 2, assets: ['forge'] };
+        FS_VIEW.updatePlanets(app, mapView, {
+            systems: [{ id: 'sys', row: 0, col: 0, areas: [{ pos: 'TL', world }] }],
+        });
+        const placed = mapView.planets.get('sys:TL');
+        if (!placed || !placed.ship) return 'корабль не попал на карту';
+        if (!placed.root || !placed.mesh.name.startsWith('fs-ship-hull')) return 'на карте построен не корпус';
+        if (mapView.planets.get('sys:TL').mesh.name.startsWith('fs-world-')) return 'корабль нарисован планетным диском';
+        if (placed.layers.some(m => /fs-world-(body|clouds|halo)/.test(m.name))) return 'у корабля остались части планеты';
+        if (!placed.mesh.isPickable) return 'корпус корабля не нажимается';
+        if (placed.mesh.metadata.ship !== true || placed.mesh.metadata.world !== world.name) return 'у корпуса нет данных мира';
+        if (!placed.layers.filter(m => m !== placed.mesh).every(m => !m.isPickable)) return 'части корпуса перехватывают нажатие';
+        if (Math.abs(placed.root.position.y - 6.5) > 1e-6) return 'корабль стоит не на столе: ' + placed.root.position.y;
+        return true;
+    } finally {
+        B.DynamicTexture = savedDT;
+        World3D.addObject = savedAdd;
+        if (icons) icons.canvas = savedIcon;
+        ctx.BABYLON = oldBabylon;
+        scene.dispose();
+        engine.dispose();
     }
 });
 
