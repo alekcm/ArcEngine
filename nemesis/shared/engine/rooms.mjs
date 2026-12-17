@@ -7,7 +7,7 @@ import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, r
     gainKnowledge, restoreHealth, removeWound, removeFire, removeMalfunction, placeMalfunction, loseHealth, discardCard,
     removeCardFromGame, isContam, drawCards, spawnIntruder, HIBERNATION_TIME, handLimit, heavyCount, findRoomsByTile,
     clearNoiseAround, removeIntruder, corridorsOf, gainContamination, fx, intruderLabel, healthState, payableCards,
-    askEngineKnown, askEngineReading, removeSlime, combatDieFor, roll, needDice, fmtRoll, isOriginal, isInfected, infectLarva, origWounds, woundChoiceOptions, applyWoundChoice, dressWound, cureDressed } from './core.mjs';
+    askEngineKnown, askEngineReading, removeSlime, combatDieFor, roll, needDice, fmtRoll, isOriginal, isInfected, infectLarva, origWounds, woundChoiceOptions, applyWoundChoice, dressWound, cureDressed, maxAllowedHealth } from './core.mjs';
 import { dealHits, phosphateWound } from './combat.mjs';
 import { ROOM_TILES, engineRooms, tileName } from '../ship.mjs';
 import { ITEMS, WOUNDS, COMPUTER_CARDS, COORDINATE_CARDS, DESTINATION_NAMES, INTRUDER_NAMES, ADAPTATIONS, WEAKNESSES, EVENT_CARDS, canLoadWith } from '../data/cards.mjs';
@@ -34,7 +34,12 @@ export function roomActionAvailable(state, p, opts = {}) {
         case 'shower': return { ok: true };
         case 'archives': return p.knowledgeActive ? { ok: false, reason: 'Жетон знаний уже активирован' } : { ok: true };
         case 'comms': return p.signal ? { ok: false, reason: 'Сигнал уже отправлен' } : { ok: true };
-        case 'emergency': return { ok: true };
+        case 'emergency': {
+            // «Лечить нечего» used to eat a whole action: the Medbay is only offered when there
+            // is something to treat on the character who would use it.
+            if (origWounds(state)) return (p.wounds || []).length || (p.dressed || []).length || p.light ? { ok: true } : { ok: false, reason: 'Лечить нечего' };
+            return p.health < maxAllowedHealth(p) || (p.wounds || []).length ? { ok: true } : { ok: false, reason: 'Лечить нечего' };
+        }
         case 'evacA': case 'evacB': {
             const sec = tile === 'evacA' ? 'A' : 'B';
             const pods = state.pods.filter(x => x.section === sec && !x.locked && !x.launched && !x.removed && x.occupants.length < 2);
