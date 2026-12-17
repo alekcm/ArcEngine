@@ -28,7 +28,7 @@ const EUView = {
             'drawCards', 'keepCard', 'playCard', 'useDisplay', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
             'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'diplomacy', 'withdrawDiplomacy', 'forgeAlliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
-            'research', 'changeFocus', 'increaseStability', 'cutTies',
+            'research', 'swapIdea', 'changeFocus', 'increaseStability', 'cutTies',
             'scoreMission', 'swapMission', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
@@ -47,7 +47,7 @@ const EUView = {
             'drawCards', 'keepCard', 'playCard', 'useDisplay', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
             'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'diplomacy', 'withdrawDiplomacy', 'forgeAlliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
-            'research', 'changeFocus', 'increaseStability', 'cutTies',
+            'research', 'swapIdea', 'changeFocus', 'increaseStability', 'cutTies',
             'scoreMission', 'swapMission', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
@@ -746,6 +746,14 @@ const EUView = {
             perType: EURulesData.IDEAS.DISPLAY_PER_TYPE,
             prestige: EURulesData.IDEAS.PRESTIGE,
             governmentForms: EURulesData.IDEAS.GOVERNMENT_FORMS,
+            // "Scientific Revolution": the Ideas an unpicked display slot may be
+            // swapped for (same deck, not on display, not researched, Age come).
+            swapOptions: mine.some(id => faces.find(f => f.id === id)?.title === 'Scientific Revolution')
+                ? Object.fromEntries(['adm', 'dip', 'mil'].map(deck => [deck, EURules.ideaFaces(state).filter(f => f.deck === deck
+                    && !(book.display[deck] || []).includes(f.id) && !(book.researched[f.id] || []).length && !(f.age > (state.turn?.age || 1)))
+                    .map(f => ({ id: f.id, title: f.title }))]))
+                : null,
+            swapPower: EURulesData.IDEAS.SWAP_POWER,
         };
     },
 

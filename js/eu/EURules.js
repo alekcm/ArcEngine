@@ -117,6 +117,7 @@ const EURules = {
     /** Where each Merchant stands, made once and then only moved (§12.4). */
     merchantTable: null,
     researchCost: null,
+    ideaFaces: null,
     /**
      * The Battle Dice a General adds, read from the banner (§09a). Declared here
      * so the type of the singleton is complete, assigned with the rule below.
@@ -1613,6 +1614,7 @@ EURules.add('warOnNpr', {
         if (warBetween(state, mat.id, cmd.realm)) return { ok: false, reason: 'война уже идёт' };
         if (mat.monarch.mil < EURulesData.DIPLO.WAR_POWER) return { ok: false, reason: 'нужна 1 военная власть' };
         mat.monarch.mil -= EURulesData.DIPLO.WAR_POWER;
+        if (!cmd.casus && deusVultCasus(state, mat, cmd.realm)) cmd = { ...cmd, casus: true, deusVult: true };
         let stability = 0;
         if (!cmd.casus) stability += EURulesData.DIPLO.WAR_STABILITY;
         mat.stability = Math.max(EURulesData.STABILITY.MIN, (mat.stability || 0) - stability);
@@ -4409,6 +4411,33 @@ EURules.convertCheck = function convertCheck(state, realmId, area) {
  * pay the printed cost in the Idea's own Monarch Power, place a Tag chit, score
  * Prestige. The Idea must be on display; a Government Form replaces the old one.
  */
+/**
+ * ADM-IDEA-09 "Scientific Revolution", a Minor Action: replace an unpicked Idea
+ * on display with another Idea of the same type for 1 Administrative Power.
+ *   { t: 'swapIdea', idea: displayedId, replacement: ideaId }
+ */
+EURules.add('swapIdea', {
+    hint: 'Scientific Revolution: заменить невзятую идею на витрине другой того же типа (1 АВ, ход не тратится)',
+    fields: { idea: 'string', replacement: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        if (!hasContentIdea(mat, 'Scientific Revolution')) return { ok: false, reason: 'нужна идея Scientific Revolution' };
+        const book = ideaDisplay(state), old = ideaFace(cmd.idea), face = ideaFaces(state).find(f => f.id === cmd.replacement) || null;
+        if (!old || !(book.display[old.deck] || []).includes(old.id)) return { ok: false, reason: 'этой идеи нет на витрине' };
+        if ((book.researched[old.id] || []).length) return { ok: false, reason: 'идея уже исследована: заменить можно только невзятую' };
+        if (!face || face.deck !== old.deck || face.id === old.id) return { ok: false, reason: 'замена должна быть идеей того же типа' };
+        if (['adm', 'dip', 'mil'].some(d => (book.display[d] || []).includes(face.id)) || (book.researched[face.id] || []).length) return { ok: false, reason: 'эта идея уже на витрине или исследована' };
+        if (face.age && face.age > state.turn.age) return { ok: false, reason: `идея появляется в эпохе ${face.age}` };
+        if ((mat.monarch.adm || 0) < EURulesData.IDEAS.SWAP_POWER) return { ok: false, reason: `нужно ${EURulesData.IDEAS.SWAP_POWER} административной власти` };
+        mat.monarch.adm -= EURulesData.IDEAS.SWAP_POWER;
+        book.display[old.deck] = book.display[old.deck].map(id => id === old.id ? face.id : id);
+        return { ok: true, log: { kind: 'swapIdea', data: { seat: ctx.seat, from: old.title, to: face.title, deck: old.deck } } };
+    },
+});
+
 EURules.add('research', {
     hint: 'исследовать идею: цена в её власти, жетон на карту, престиж',
     fields: { idea: 'string' },
@@ -5669,7 +5698,8 @@ function ideaInstantEffect(state, mat, face) {
         case 'Transcontinental Unity': queue([{ op: 'develop', selector: { kind: 'towns', owner: 'self', small: true, distant: true }, count: 1 }]); break;
         case 'Absolute Monarchy':
             gain('stability', -1);
-            queue([{ op: 'choice', label: 'Absolute Monarchy: 2 власти какого типа?', choices: ['adm', 'dip', 'mil'].map(k => ({ id: k, label: k, steps: [{ op: 'gain', values: { [k]: 2 } }] })) }]);
+            queue([{ op: 'choice', label: 'Absolute Monarchy: 2 власти какого типа?', choices: ['adm', 'dip', 'mil'].map(k => ({ id: k, label: k, steps: [{ op: 'gain', values: { [k]: 2 } }] })) },
+                { op: 'displayFromDiscard' }]);
             break;
         default: break;
     }
@@ -5879,6 +5909,7 @@ function researchCost(mat, face) {
     return Math.max(0, (face.cost || 0) - (hasContentIdea(mat, 'Scientific Revolution') ? EURulesData.IDEAS.SCIENTIFIC_DISCOUNT : 0));
 }
 EURules.researchCost = researchCost;
+EURules.ideaFaces = ideaFaces;
 function hasContentIdea(mat, title) {
     return (mat.ideas || []).some(id => ideaFace(id)?.title === title);
 }
@@ -6577,9 +6608,10 @@ EURules.add('changeFocus', {
         }
         // Option 2: draw one fewer than discarded, from any Action Decks. A deck
         // the caller names is the one drawn from; otherwise the first card's own.
+        // DD "Adaptability": as many as discarded.
         const drawn = [];
         if (gone.length) {
-            const want = gone.length - 1;
+            const want = gone.length - (hasContentIdea(mat, 'Adaptability') ? 0 : 1);
             const named = String(cmd.deck || '').toUpperCase();
             const deck = state.decks[named] ? named : deckOf(cardById(gone[0].id));
             for (let i = 0; i < want; i++) {
@@ -6791,6 +6823,14 @@ EURules.add('fabricateClaims', {
         for (const one of own) {
             near.add(one);
             for (const other of ((state.adjacency || {})[one] || [])) near.add(String(other).toUpperCase());
+        }
+        // "Pride and Glory": also next to a Main Map Sea Zone where the Realm has
+        // the most Ships among the PRs.
+        if (!near.has(area) && !row.distant && hasContentIdea(mat, 'Pride and Glory')) {
+            const distantZones = EUColonies.distantZones(state);
+            const zones = [...EUColonies.seasOfArea(area, state)].map(z => String(z).toUpperCase()).filter(z => !distantZones.has(z));
+            const most = zone => { const mine = shipCount(mat, zone, null); return mine > 0 && Object.values(state.mats).every(m => m === mat || shipCount(m, zone, null) < mine); };
+            if (zones.some(most)) near.add(area);
         }
         if (!near.has(area)) return { ok: false, reason: 'область не соседствует с вашей державой' };
         // A Distant Area: "adjacent to your Realm by Land, and contain an NPR
@@ -7714,6 +7754,7 @@ EURules.add('declareWar', {
         if (mat.monarch.mil < EURulesData.DIPLO.WAR_POWER) return { ok: false, reason: 'нужна 1 военная власть' };
 
         mat.monarch.mil -= EURulesData.DIPLO.WAR_POWER;
+        if (!cmd.casus && deusVultCasus(state, mat, cmd.realm)) cmd = { ...cmd, casus: true, deusVult: true };
         let stability = 0;
         if (!cmd.casus) stability += EURulesData.DIPLO.WAR_STABILITY;
         // §11.2: -1 Stability for attacking a Realm you are Married to, "unless the
@@ -18651,9 +18692,24 @@ function spreadAuto(state, rows, progress) {
 
 function eventCasusBelli(state, mat, target) {
     if (!mat) return true;
-    if ((mat.casusBelli || []).includes(target) || marriageIsDisputed(state, mat.id, target)) return true;
+    if ((mat.casusBelli || []).includes(target) || marriageIsDisputed(state, mat.id, target) || deusVultCasus(state, mat, target)) return true;
     const areas = new Set(scriptAreas(state, target));
     return (mat.claims || []).some(a => areas.has(a)) || EUNpr.provinces(state, target).some(p => missionCoreOwner(state, p.name) === mat.id);
+}
+/**
+ * ADM-IDEA-05 "Deus Vult": a permanent Holy War CB against adjacent Distant
+ * Realms and against Realms of another State Religion (fellow Christians are
+ * excepted when the PR is Christian).
+ */
+function deusVultCasus(state, mat, target) {
+    if (!mat || !target || !hasContentIdea(mat, 'Deus Vult')) return false;
+    const mine = missionRealmFaith(state, mat.id), theirs = missionRealmFaith(state, target);
+    if (theirs && theirs !== mine && !(scriptChristian(mine) && scriptChristian(theirs))) return true;
+    const land = EUNpr.provinces(state, target);
+    if (!land.length || !land.every(p => EUGeography.area(p.area, state)?.distant)) return false;
+    const own = new Set(scriptAreas(state, mat.id)), near = new Set(own);
+    for (const a of own) for (const b of ((state.adjacency || {})[a] || [])) near.add(b);
+    return scriptAreas(state, target).some(a => near.has(a));
 }
 function eventWarRestrictions(state, who, target, step = {}) {
     if (scenarioCommandReason(state, { t: 'declareWar', realm: target }, seatOfRealm(state, who))) return false;
@@ -19152,6 +19208,25 @@ function scriptPoliticalEffect(state, task) {
         buyer.ducats -= 5; if (seller) seller.ducats += 5;
         scriptGrantProvince(state, s.buyer, row, { kind: 'town', replace: true });
         q(who(s.buyer, gain({ prestige: 2, mil: 1 })), fx('truce', { a: s.buyer, b: s.seller }), who(s.seller, may(relation('alliance', [s.buyer])))); return true;
+    }
+    if (s.op === 'displayFromDiscard') {
+        if (!mat) return true;
+        const rows = ['ADM', 'DIP', 'MIL'].flatMap(deck => [...new Set(state.decks?.[deck]?.discard || [])]
+            .filter(id => /Display/.test(cardById(id)?.type || '') && !(mat.display || []).some(d => cardById(d.id)?.group === cardById(id).group))
+            .map(id => ({ deck, id })));
+        if (!rows.length || s.chosen === 'none') return true;
+        if (!s.chosen) return askOne([...rows.map(r => ({ id: r.id, label: cardById(r.id).title + ' · ' + r.id })), { id: 'none', label: 'Не брать Display Card' }]);
+        const row = rows.find(r => r.id === s.chosen); if (!row) throw new Error('этой Display Card больше нет в сбросе');
+        if (!Array.isArray(mat.display)) mat.display = [];
+        if (mat.display.length >= EURulesData.DISPLAY.MAX_CARDS) {
+            if (!s.replace) scriptQuestion(state, task, 'choice', mat.display.map(d => ({ id: d.id,
+                label: 'Сбросить Display Card · ' + cardById(d.id).title, steps: [{ ...s, replace: d.id }] })));
+            else { discardDisplay(state, mat, s.replace); q({ ...s, replace: null }); }
+            return true;
+        }
+        const pile = state.decks[row.deck]; pile.discard.splice(pile.discard.lastIndexOf(row.id), 1);
+        const face = cardById(row.id); mat.display.push({ id: face.id, instance: face.id + '#' + (++state.cardSeq), uses: face.uses, used: 0 });
+        return true;
     }
     if (s.op === 'militaryReforms') {
         const pile = state.decks.MIL || state.decks.mil, ids = (pile?.discard || []).filter(id => cardById(id)?.group === 'MIL-05');

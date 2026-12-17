@@ -1205,6 +1205,10 @@ const EUApp = {
                 ${idea.done ? '<span class="eu-idea-mine">ваша</span>'
                     : `<button type="button" class="eu-mini" data-research="${esc(idea.id)}">Исследовать · ${idea.cost}</button>`}
             </footer>
+            ${ideas.swapOptions && !idea.owners && (ideas.swapOptions[idea.deck] || []).length ? `<div class="eu-idea-swap">
+                <select data-swap-pick="${esc(idea.id)}">${ideas.swapOptions[idea.deck].map(o => `<option value="${esc(o.id)}">${esc(o.title)}</option>`).join('')}</select>
+                <button type="button" class="eu-mini" data-swap="${esc(idea.id)}">Заменить · ${ideas.swapPower} АВ</button>
+            </div>` : ''}
         </article>`;
         wrap.innerHTML = `
             <header class="eu-ideas-head">
@@ -1232,6 +1236,12 @@ const EUApp = {
             </section>`;
         for (const btn of this.all(wrap, '[data-research]')) {
             btn.addEventListener('click', () => this.cmd('research', { idea: btn.dataset.research }));
+        }
+        for (const btn of this.all(wrap, '[data-swap]')) {
+            btn.addEventListener('click', () => {
+                const pick = /** @type {HTMLSelectElement|null} */ (wrap.querySelector(`[data-swap-pick="${btn.dataset.swap}"]`));
+                if (pick && pick.value) this.cmd('swapIdea', { idea: btn.dataset.swap, replacement: pick.value });
+            });
         }
         EUContentUI.bind(wrap, cmd => { const { t, ...payload } = cmd; this.cmd(t, payload); });
         for (const btn of this.all(wrap, '[data-milestone]')) {

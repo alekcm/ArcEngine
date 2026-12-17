@@ -815,6 +815,7 @@ test('обход: четыре раунда всеми командами, ка�
     const FOCUS = P.env.get('EURulesData').FOCUS_ACTION;
     put('action');
     act(0, { t: 'changeFocus', to: 'adm' }, { must: false, reached: true });
+    act(0, { t: 'swapIdea', idea: 'ADM-IDEA-02', replacement: 'ADM-IDEA-03' }, { must: false, reached: true });
     state.mats[0].stability = 0;
     act(0, { t: 'increaseStability' }, { must: false, reached: true });
     // Cut Ties returns what is on the mat: the Influence and Claim the walk has,

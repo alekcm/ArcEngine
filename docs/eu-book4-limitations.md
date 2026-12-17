@@ -128,11 +128,12 @@ changes. Automatic handling is not proof that a rule is correct.
   the Realm's flag; +1 ADM card in 1B with positive Stability), Steppe Horde
   (extra cavalry step; 2 Unrest in 3A at Peace; no War Unrest in 3H),
   Adaptability (`drawCards {extra}` pays 1 ADM for one more card; the hand
-  panel offers one button per deck), Marcher Lords (on `declareWar` each side entering the War from
+  panel offers one button per deck; Change National Focus redraws as many
+  cards as it discards), Marcher Lords (on `declareWar` each side entering the War from
   Peace gets 1 Allied Infantry per 2 Vassals, max 4, in its Capital Area from
   the black pool — the card does not print a location). Not enforced:
-  Adaptability's Change-National-Focus redraw, Transcontinental Unity (Distant
-  Core status + instant develop), Far-Reaching Dynasty (Distant Royal
+  Transcontinental Unity's Distant Core status (its instant develop is
+  applied), Far-Reaching Dynasty (Distant Royal
   Marriages via Diplomatic Power), Guarantor (optional CB token on NPR wars —
   left to the table because an unused CB costs Prestige in 3A), Republic's
   Phase 1A Ruler swap, the "Instant effect" lines of Transcontinental Unity /
@@ -153,14 +154,18 @@ changes. Automatic handling is not proof that a rule is correct.
   calm Towns in mat order; the 3G extra Unrest per Rebel Town is not
   enforced), Colonization Policy (−1 cost), Inquisition (−1 ADM/−1 Ducat on
   Convert Area; not on the *Man of the Church* card), Pride and Glory (1 Claim
-  per DIP; the Sea-Zone placement is not enforced), Shrewd Trade Practices
+  per DIP; `fabricateClaims` also accepts a Main Map Area facing a Sea Zone
+  where the Realm has strictly the most Ships among the PRs), Shrewd Trade Practices
   (4 Trade Cards), Glorious Arms (+2 Prestige), Constitutional Monarchy (3A:
   +1 DIP at Peace, +1 Stability when all adjacent Opponents are at Peace),
   Free Trade (third Merchant into the supply on Research; lost when
   Mercantilism is researched — `ideaResearched` hook shared by the Action and
   the Event path), Mass Conscription discarding Serfdom.
   Also enforced: Deus Vult's Mercenary discount (−1 Ducat while at War with a
-  Realm of another faith; the permanent Holy War CB is not placed), Efficient
+  Realm of another faith) and its permanent Holy War CB (`deusVultCasus`:
+  `declareWar`/`warOnNpr` against a Realm of another faith — fellow Christians
+  excepted for a Christian PR — or an adjacent Distant Realm count as having
+  a CB, so no Stability is lost; Event CB checks read it too), Efficient
   Spies (Spy Network −1 DIP) and Inquisition's Man of the Church discount —
   both priced in `relationCardFace`, the one price the panel and the rule
   share. "Instant effect" lines applied on Research by `ideaInstantEffect`
@@ -173,7 +178,9 @@ changes. Automatic handling is not proof that a rule is correct.
   Area, max 4), Defensive Mentality / Glorious Arms (2 MIL cards), Efficient
   Spies (a Spy Network from the DIP discards, kept paid), Constitutional
   Monarchy (optional 3 DIP → 1 Stability, asked), Absolute Monarchy (−1
-  Stability, 2 Power of a chosen type; the display-card pick is not applied).
+  Stability, 2 Power of a chosen type, then an optional Display Card from any
+  deck's discards — `displayFromDiscard`, with the usual replace-when-full
+  question).
   Note: Event 34A-2 (Divine Right) now costs 2 Stability in total for option
   A, the Event's own 1 plus the Idea's instant 1.
   Also enforced: Benign Diplomas (`influence` allows 3 per Area per Action,
@@ -197,8 +204,11 @@ changes. Automatic handling is not proof that a rule is correct.
   Cannons gate is waived for it), Guarantor (1 Influence anywhere, asked),
   Transcontinental Unity (a Small Distant Town developed, asked). Scientific
   Revolution's Research discount (`researchCost`, −1; the panel shows the
-  discounted price); its Minor Action that swaps an unpicked display Idea
-  for 1 ADM is not enforced. The card text is shown to the player.
+  discounted price) and its Minor Action `swapIdea {idea, replacement}` (1
+  ADM; an unpicked display Idea for another of the same deck that is neither
+  on display nor researched and whose Age has come; no Turn spent; the Ideas
+  panel shows a pick-and-swap control under each unpicked slot). The card text
+  is shown to the player.
 
 ## Verification
 

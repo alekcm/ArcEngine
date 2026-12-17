@@ -249,3 +249,70 @@ test('Scientific Revolution: the Research Action costs 1 less, shown by the pane
     const r = P.run({ t: 'research', idea: id }, 0); assert.equal(r.ok, true, r.reason);
     assert.equal(r.result.log.data.cost, face.cost - 1); assert.equal(m.monarch.adm, 0);
 });
+
+test('Deus Vult: a permanent Holy War CB against Realms of another faith and adjacent Distant Realms — no Stability loss on Declare War', () => {
+    const P = contentTable(['castile', 'france'], ''), s = P.s, m = s.mats[0], cb = P.get('deusVultCasus');
+    s.wars = []; s.truces = []; m.stability = 2; m.monarch.mil = 3;
+    assert.equal(cb(s, m, 'granada'), false);
+    give(P, m, 'Deus Vult');
+    assert.equal(cb(s, m, 'granada'), true, 'Гранада — другой веры');
+    assert.equal(cb(s, m, 'france'), false, 'единоверцы-христиане');
+    assert.equal(cb(s, m, 'portugal'), false);
+    const r = P.run({ t: 'warOnNpr', realm: 'granada' }, 0); assert.equal(r.ok, true, r.reason);
+    assert.equal(r.result.log.data.casus, true); assert.equal(m.stability, 2);
+});
+
+test('Absolute Monarchy instant effect also offers a Display Card from the discards', () => {
+    const P = contentTable(['france'], ''), s = P.s, m = s.mats[0];
+    const display = P.get('EU_DATA').cards.cards.find(c => /Display/.test(c.type || '') && c.deck === 'ADM'); assert.ok(display);
+    s.decks.ADM.discard.push(display.id); m.display = []; m.stability = 2;
+    P.get('ideaInstantEffect')(s, m, P.get('EU_DATA').ideas.ideas.find(i => i.title === 'Absolute Monarchy'));
+    success(P.get('runRuleProcedures')(s));
+    success(P.run({ t: 'answerEvent', event: s.contentEvent.id, decision: s.contentEvent.question.token, reward: 'adm' }, 0));
+    const q = s.contentEvent.question; assert.ok(q.choices.some(c => c.id === display.id)); assert.ok(q.choices.some(c => c.id === 'none'));
+    success(P.run({ t: 'answerEvent', event: s.contentEvent.id, decision: q.token, reward: display.id }, 0));
+    assert.equal(m.display.length, 1); assert.equal(m.display[0].id, display.id); assert.equal(s.decks.ADM.discard.includes(display.id), false);
+    assert.equal(m.stability, 1);
+});
+
+test('Scientific Revolution Minor Action swaps an unpicked display Idea for 1 ADM; Adaptability redraws as many as discarded', () => {
+    const P = contentTable(['france'], ''), s = P.s, m = s.mats[0], book = P.get('ideaDisplay')(s);
+    const old = book.display.dip[0], faces = P.get('ideaFaces')(s);
+    const fresh = faces.find(f => f.deck === 'dip' && !book.display.dip.includes(f.id) && !(f.age > s.turn.age)); assert.ok(fresh);
+    m.monarch.adm = 2;
+    assert.equal(P.run({ t: 'swapIdea', idea: old, replacement: fresh.id }, 0).ok, false, 'нужна идея');
+    give(P, m, 'Scientific Revolution');
+    assert.equal(P.run({ t: 'swapIdea', idea: old, replacement: book.display.adm[0] }, 0).ok, false, 'другой тип / уже на витрине');
+    const r = P.run({ t: 'swapIdea', idea: old, replacement: fresh.id }, 0); assert.equal(r.ok, true, r.reason);
+    assert.equal(book.display.dip[0], fresh.id); assert.equal(m.monarch.adm, 1); assert.equal(s.turn.seat, 0, 'ход не потрачен');
+    book.researched[fresh.id] = [0]; assert.equal(P.run({ t: 'swapIdea', idea: fresh.id, replacement: old }, 0).ok, false, 'взятую не заменить');
+    // Adaptability during Change National Focus.
+    const Q = contentTable(['france'], ''), t = Q.s, n = t.mats[0];
+    const dd = Q.get('EU_DATA').ideas.ddIdeas.find(i => i.title === 'Adaptability'); n.ideas = [dd.id];
+    t.turn.phase = 'draw'; success(Q.run({ t: 'drawCards' }, 0)); t.turn.phase = 'action';
+    for (const c of t.hands[0]) c.paid = true;
+    const two = t.hands[0].slice(0, 2).map(c => c.instance), size = t.hands[0].length;
+    const r2 = Q.run({ t: 'changeFocus', discard: two }, 0); assert.equal(r2.ok, true, r2.reason);
+    assert.equal(t.hands[0].length, size, 'взято столько же, сколько сброшено');
+});
+
+test('Pride and Glory: a Claim next to a Main Map Sea Zone where the Realm has the most Ships', () => {
+    const P = contentTable(['france', 'castile'], ''), s = P.s, m = s.mats[0];
+    s.wars = []; m.monarch.dip = 3; m.claims = [];
+    m.armies = [{ where: 'ADRIATIC SEA', units: [{ type: 'lightShip', count: 2 }] }];
+    assert.equal(P.run({ t: 'fabricateClaims', area: 'DALMATIA', count: 1 }, 0).ok, false);
+    give(P, m, 'Pride and Glory');
+    s.mats[1].armies = [{ where: 'ADRIATIC SEA', units: [{ type: 'lightShip', count: 2 }] }];
+    assert.equal(P.run({ t: 'fabricateClaims', area: 'DALMATIA', count: 1 }, 0).ok, false, 'при равенстве кораблей — нет');
+    s.mats[1].armies = [];
+    const r = P.run({ t: 'fabricateClaims', area: 'DALMATIA', count: 1 }, 0); assert.equal(r.ok, true, r.reason);
+    assert.ok(m.claims.some(a => String(typeof a === 'string' ? a : a.area).toUpperCase() === 'DALMATIA'));
+});
+
+test('The Ideas panel lists swap candidates only for a Scientific Revolution holder', () => {
+    const P = contentTable(['france'], ''), s = P.s, m = s.mats[0];
+    assert.equal(P.View.build(s, 0).ideas.swapOptions, null);
+    give(P, m, 'Scientific Revolution');
+    const opts = P.View.build(s, 0).ideas.swapOptions, shown = P.get('ideaDisplay')(s).display;
+    assert.ok(opts.dip.length > 0); assert.ok(opts.dip.every(o => !shown.dip.includes(o.id)));
+});
