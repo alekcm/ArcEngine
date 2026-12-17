@@ -59,10 +59,17 @@ changes. Automatic handling is not proof that a rule is correct.
 
 ## Power Struggles
 
-- PSB-2, PSB-8 and PSB-10 infer node-adjacent coastal Areas from Sea Zones; the
-  sources have not established this as direct node-to-Area adjacency. Results
-  are provisional. The maps `EU4/Карты/Делюкс 1444.jpg` and `Делюкс 1618.jpg`
-  alone do not resolve this interpretation.
+- Trade Node ↔ Area adjacency: maritime Nodes still use the Areas with a port on
+  a Sea Zone adjacent to the Node (`seas.tradeZones`). Inland Nodes now use a
+  table read from the printed deluxe board,
+  `EURulesData.TRADE.INLAND_NODE_AREAS` (Areas whose border touches the node
+  circle; Maghreb/Aleppo per §02 "all named Areas that share a border with the
+  desert"). `EUTrade.nodeAreas()` is the single accessor; it feeds PSB-2/8/10
+  (`powerStruggleNodeAreas`), DD RAID (`provincesNearTradeNode`), Trade
+  reachability (§12.2) and Event `inlandInfluence`. The table is a visual
+  reading of the map — borderline circles (Champagne/Burgundy, Saxony/
+  Rhineland, Krakow/Wielkopolska, Kazan/Central Russia) may need a second look.
+  Tests: `tests/eu-trade-node-areas.test.mjs`.
 - PS-3 cannot calculate the Age threshold in older saves lacking the starting
   Tax Income snapshot.
 - Check most/least tie handling, Influence split across Areas, and each card's
@@ -89,11 +96,44 @@ changes. Automatic handling is not proof that a rule is correct.
   Control synchronization happens at command boundaries, so effects consulting
   Curia mid-command and intermediate battle/Event transitions need review.
 
+## Audit: Mercenary Leaders, scenario victory, DD Ideas / Milestones / Government Forms
+
+- Mercenary Leaders (dd-new-rules): Religious-Family match, option A (named PR /
+  no Home Areas / Capital in or land-adjacent to a Home Area) and option B
+  General/Admiral are enforced (`mercenaryLeaderEligible`, `leaderEligible`
+  on choices). Not applied: Note 1 (playing without the Mercenary rules) and
+  Note 2 (using any Mercenary Event as a B-Event when building a custom
+  scenario deck) — both are table-side deck-construction choices, not engine
+  rules; the printed Scenario decks already list which cards they include.
+- Scenario victory conditions (S1–S3 books): instant wins (S1-03 Distant 16
+  Towns, S1-06 three capitals, S2-03 four Mediterranean objectives, S2-06 /
+  S2-07 Mission + Tax Income vs Bots, S4-08 OttomanBot) and the Final-Scoring
+  extras (S1-03 Distant table, S1-05 Spain I/II and Netherlands, S2-05
+  Protestant/Catholic Areas, S3-06 Baltic, S3-03/S3-08 no Final Scoring) are
+  in `scenarioInstantVictory` / `scenarioExtraScore` (`EURules.js`).
+  Nothing missing was found in this pass.
+- DD Milestones (32): dealt per Age/category like the base sheets when
+  `allowDdMilestones`; reward corners (Power/Ducats) are paid. As with the
+  base sheets, the printed requirement is not verified by the engine
+  (`scoreMilestone` is an honour claim; Bots use the Focus type).
+- DD Ideas (9) and Government Forms (3): researchable from the display when
+  `allowDdIdeas`; Government Form "max. 1" is enforced; Steppe Horde's extra
+  cavalry step is enforced (`STEPPE_HORDE_CAV_RATIO`). The other printed
+  passive effects (Grand Army +4 MC, Superior Firepower dice, Government Bonds
+  loans/corruption, Theocracy/Adaptability extra draws, Republic ruler swap,
+  Trade Privileges, Marcher Lords, Guarantor, Far-Reaching Dynasty,
+  Transcontinental Unity, Steppe Horde Unrest in 3A/3H) are **not enforced**
+  — the same holds for most base-game Ideas (only Absolute Monarchy, Cabinet,
+  Cannons, Mercantilism (bots), Revolutionary Regime, Tolerance, Scientific
+  Revolution, Quest for the New World, Line Infantry, Military Drill, Noble
+  Knights, Tercios have engine hooks). Idea passives are a base-game gap, not
+  a Book IV one; the card text is shown to the player.
+
 ## Verification
 
 Final run of this pass (types via `tsc -p tsconfig.json`, every
 `tests/*.test.mjs` file run one by one with `node --test`): types are clean;
-96 test files, 1709 tests, all pass. The earlier failure `HRE and Italy off-map
+97 test files, 1711 tests, all pass. The earlier failure `HRE and Italy off-map
 powers cannot be subjugated or have their capital occupied` is fixed:
 `peaceTermReason` now refuses Full Annexation of an off-map Realm (its Main
 Flag cannot be Sieged, HRE/Italy p. 11).
@@ -160,10 +200,10 @@ Flag cannot be Sieged, HRE/Italy p. 11).
   the printed Military/Diplomatic flowcharts of these eight Bots are not
   transcribed** (`dd-variants.md`, anomaly 3): when a chart exists, RAID's real
   trigger inside it is unknown. "Province adjacent to the Trade Node" is read
-  as a Town/Vassal in an Area with a Key Province of the node, a neighbour of
-  such an Area, or an Area facing one of the node's Sea Zones; the Province is
+  as a Town/Vassal in an Area adjacent to the Node (printed inland table or, for
+  maritime Nodes, an Area facing one of the node's Sea Zones); the Province is
   the first unmarked one on the mat. HordeBot-as-›Crimea setup extras (Merchant
   in Astrakhan, 2 Units, +1 Manpower token, 3 printed icons) are not applied.
   Tests: `tests/eu-dd-bots.test.mjs`.
-- Remaining Priority 3–4 items (direct Trade Node/Area adjacency, off-map PR
-  recruitment and land adjacency) were not implemented in this pass.
+- Remaining Priority 3–4 items (off-map PR recruitment and land adjacency)
+  were not implemented in this pass.

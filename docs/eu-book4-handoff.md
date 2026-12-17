@@ -75,7 +75,7 @@ arena/b953938e-arcengine`.
   `ownUnrestAdded`, новые операции в `scriptDdExtra`.
 - Тесты: `tests/eu-dd-events.test.mjs` — прогон обоих вариантов всех DD-карт,
   торговые гранты, белый мир, лидеры, 12A-3. Полный `node tools/check.mjs`:
-  типы чистые; 96 файлов, 1709 тестов, все проходят (бывший сбой `HRE and
+  типы чистые; 97 файлов, 1711 тестов, все проходят (бывший сбой `HRE and
   Italy off-map powers cannot be subjugated…` исправлен: полная аннексия
   заочной державы недоступна).
 - Сценарных записей 10; Power Struggle 16 (6 DD и 10 базовых), всем добавлены
@@ -129,8 +129,9 @@ selectors и отдельные события. Подробности и нез
    новые схемы ботов/RAID, Mercenary Leaders и их назначение, DD миссии,
    Ideas/Milestones/Government Forms и сценарные условия победы. Учесть
    варианты книги IV для сценариев I–III и зависимости от базовых правил.
-4. Закончить прямую смежность Trade Node/Area вместо недоказанной транзитивной
-   эвристики PSB-2/8/10; legacy PS-3 без исходного Tax; Roma Cardinal через
+4. Прямая смежность Trade Node/Area сделана таблицей по печатной карте
+   (`EURulesData.TRADE.INLAND_NODE_AREAS`, `EUTrade.nodeAreas`) — при
+   сомнении перепроверить пограничные круги; legacy PS-3 без исходного Tax; Roma Cardinal через
    Papal Alliance; карты HRE/Italy и Asian Continent; off-map PR/NPR, Main Flag
    и Recruitment/Battle MC/NC. Где источник не позволяет установить точное
    правило, явно отметить и не считать задачу завершённой.

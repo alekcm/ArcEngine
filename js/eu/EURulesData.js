@@ -1142,6 +1142,23 @@ const EURulesData = {
         // The Trade Action carries that move itself (`tradePay.ship`) now that
         // Port/Sea Zone/Trade Node links come from the geography importer.
         SHIP_MOVE: true,
+        // Printed board (deluxe map): the Areas whose border touches the circle of
+        // an Inland Trade Node. §02 map: "Maghreb and Aleppo are located in the
+        // impassable deserts ... adjacent to all named Areas that share a border
+        // with the desert". Used by DD RAID, PS cards and bot "Town adjacent to
+        // the Node" checks instead of the Key-Province approximation.
+        INLAND_NODE_AREAS: {
+            'champagne': ['SEINE', 'BURGUNDY'],
+            'saxony': ['SAXONY', 'WESTPHALIA', 'RHINELAND'],
+            'wien': ['AUSTRIA', 'BOHEMIA', 'ROYAL HUNGARY'],
+            'krakow': ['MAZOVIA & MALOPOLSKA', 'WIELKOPOLSKA'],
+            'novgorod': ['NOVGOROD', 'ESTONIA & LIVONIA'],
+            'kiev': ['WESTERN UKRAINE', 'WHITE RUTHENIA', 'RED RUTHENIA'],
+            'kazan': ['KAZAN', 'CENTRAL RUSSIA'],
+            'astrakhan': ['ASTRAKHAN', 'SARATOV'],
+            'maghreb': ['SOUTHERN MOROCCO', 'ALGIERS', 'NORTH SAHARA', 'TUNISIA', 'TRIPOLITANIA'],
+            'aleppo': ['SYRIA', 'KURDISTAN', 'IRAQ'],
+        },
         // §9b "Naval Movement during other Actions": the Trade Action moves 1 Ship.
         MOVE_SHIPS: 1,
     },

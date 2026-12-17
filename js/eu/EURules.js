@@ -12241,8 +12241,10 @@ EURules.add('botCard', {
 function provincesNearTradeNode(state, mat, nodeId) {
     const node = EUTrade.location(nodeId);
     if (!node) return [];
-    const areas = new Set((node.provinces || []).map(p => EUGeography.province(p.name, state)).filter(Boolean).map(p => String(p.area || '').toUpperCase()));
-    for (const a of [...areas]) for (const n of EUTrade.areaNeighbours(state, a)) areas.add(n);
+    // Inland: the Areas printed around the node circle; maritime: the Areas with
+    // a port on a Sea Zone adjacent to the node.
+    const areas = new Set(EUTrade.nodeAreas(state, node));
+    if (!node.maritime && !EUTrade.inlandNodeAreas(node.id)) for (const a of [...areas]) for (const n of EUTrade.areaNeighbours(state, a)) areas.add(n);
     for (const z of EUTrade.SHIP_ZONES[node.id] || []) for (const a of EUTrade.zoneAreas(state, String(z).toUpperCase())) areas.add(a);
     return (mat.towns || []).concat(mat.vassals || []).filter(t => t && areas.has(String(t.area || '').toUpperCase())).map(t => t.name);
 }
@@ -19085,7 +19087,7 @@ function scriptTradePower(state, seat, nodeId) {
 function scriptNodeAreas(state, id) {
     const zones = EUTrade.SHIP_ZONES[id] || [], node = EUTrade.nodes().find(n => n.id === id);
     return EUGeography.snapshot(state).areas.filter(a => [...EUColonies.seasOfArea(a.name, state)].some(z => zones.includes(z))
-        || !node?.maritime && ((node?.provinces || []).some(t => EUGeography.province(t.name, state)?.area === a.name))).map(a => a.name);
+        || !node?.maritime && EUTrade.nodeAreas(state, node).includes(String(a.name).toUpperCase())).map(a => a.name);
 }
 function alliedPeaceSides(state, war) {
     const emperor=emperorMat(state);
@@ -19971,6 +19973,10 @@ function powerStruggleNodeAreas(state, node) {
             const area = EUGeography.province(port.name, state)?.area || EUGeography.areaName(port.name, state);
             if (area && !EURules.isOffLimits(state, area)) areas.add(area);
         }
+    }
+    for (const name of EUTrade.inlandNodeAreas(id) || []) {
+        const area = EUGeography.areaName(name, state);
+        if (area && !EURules.isOffLimits(state, area)) areas.add(area);
     }
     return [...areas];
 }

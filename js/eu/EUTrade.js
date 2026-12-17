@@ -13,6 +13,15 @@ const EUTrade = {
     // The printed pairing of Trade Nodes and Sea Zones (§12.5). Light Ships on the
     // slots of these Sea Zones add Trade Power when TRADE.SHIP_MOVE is on (§9b).
     SHIP_ZONES: EUGeography.book().seas.tradeZones,
+    /** Areas touching an Inland Node's circle on the printed board (uppercase). */
+    inlandNodeAreas(id) { return (EURulesData.TRADE.INLAND_NODE_AREAS || {})[id] || null; },
+    /** Areas where a Node "sits": the printed table for Inland Nodes, else its Key Provinces' Areas. */
+    nodeAreas(state, node) {
+        const printed = node && !node.maritime ? this.inlandNodeAreas(node.id) : null;
+        if (printed) return printed.slice();
+        return [...new Set((node?.provinces || []).map(p => EUGeography.province(p.name, state))
+            .filter(Boolean).map(p => String(p.area || '').toUpperCase()).filter(Boolean))];
+    },
 
     deck() {
         return (typeof EU_DATA !== 'undefined' && EU_DATA.trade && EU_DATA.trade.cards) || [];
@@ -160,9 +169,7 @@ const EUTrade = {
                 || !!seatOf && (Number(row[seatOf.seat]) || 0) > 0;
         };
         // Where the node itself sits: the Areas of its Provinces, and its Zones.
-        const nodeAreas = new Set((node.provinces || [])
-            .map(p => EUGeography.province(p.name, state))
-            .filter(Boolean).map(p => String(p.area || '').toUpperCase()).filter(Boolean));
+        const nodeAreas = new Set(this.nodeAreas(state, node));
         const nodeZones = new Set((this.SHIP_ZONES[node.id] || []).map(z => String(z).toUpperCase()));
 
         const startArea = String(EUGeography.areaName(capital, state) || capital).toUpperCase();
