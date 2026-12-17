@@ -95,6 +95,8 @@ test('эффекты: взятие карты двигает то, что нап
     const R = P.env.get('EURules');
     const state = party(P);
     // An unscripted card keeps the legacy text reader: 433-1 B "You gain 2 [Diplomatic Power]".
+    // Every DD card is scripted now, so this page drops the program to reach the reader.
+    delete P.Data0.events.cards.find(c => c.id === '433-1').program;
     const slot = stage(state, P, '433-1');
     slot.ducats = 0;
     const before = { dip: state.mats[0].monarch.dip };
@@ -133,6 +135,7 @@ test('эффекты: превью карты совпадает с тем, чт
     const P = page();
     const R = P.env.get('EURules');
     const state = party(P);
+    delete P.Data0.events.cards.find(c => c.id === '433-1').program;
     const preview = R.eventPreview(state, '433-1', 'B');   // unscripted: the legacy text reader
     assert.equal(preview.steps.map(s => s.field + ':' + s.amount).join(','), 'dip:2');
     // "›Scotland rejects James Francis" is named as refused, never silently dropped.

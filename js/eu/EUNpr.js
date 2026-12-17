@@ -59,7 +59,7 @@ const EUNpr = {
         const printed = (typeof EU_DATA !== 'undefined' && EU_DATA.realms ? EU_DATA.realms.realms : []) || [];
         const added = this._scenario(state)?.rules?.asianBoardExtra?.realms || [];
         return [...printed, ...added.filter(r => !printed.some(p => p.id === r.id)),
-            ...[...new Set(Object.values(state?.dnpr || {}))].filter(id => String(id).startsWith('dnpr-')).map(id => this.realmById(id))];
+            ...[...new Set(Object.values(state?.dnpr || {}))].filter(id => String(id).startsWith('dnpr-')).map(id => ({ ...this.realmById(id), capitalArea: state?.dnprCapital?.[id] || null }))];
     },
 
     /**

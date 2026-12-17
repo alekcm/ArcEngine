@@ -71073,7 +71073,155 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "removeFaithToken",
+                                    "faith": [
+                                      "protestant",
+                                      "diverse"
+                                    ],
+                                    "selector": {
+                                      "kind": "areas",
+                                      "owner": "self"
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "cardinal": 1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "ducats": {
+                                        "metric": "cardinals",
+                                        "factor": 6
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "dip": {
+                                        "metric": "cardinals"
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "BAVARIA & SWABIA"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "BAVARIA & SWABIA"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "faith",
+                        "religion": "protestant",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "BAVARIA & SWABIA"
+                          ]
+                        },
+                        "count": "all"
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "219-2",
@@ -71411,7 +71559,135 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 3,
+                                      "ducats": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": "Scientific Revolution",
+                                    "values": {}
+                                  },
+                                  {
+                                    "op": "appoint",
+                                    "role": "advisor",
+                                    "source": "discard",
+                                    "deck": "adm"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": [
+                          "actor",
+                          "realm"
+                        ],
+                        "steps": [
+                          {
+                            "op": "if",
+                            "condition": {
+                              "powerAtLeast": 4
+                            },
+                            "steps": [
+                              {
+                                "op": "choice",
+                                "optional": true,
+                                "choices": [
+                                  {
+                                    "id": "yes",
+                                    "steps": [
+                                      {
+                                        "op": "payPower",
+                                        "amount": 4
+                                      },
+                                      {
+                                        "op": "choice",
+                                        "choices": [
+                                          {
+                                            "id": "0",
+                                            "steps": [
+                                              {
+                                                "op": "research",
+                                                "idea": "Quest for the New World",
+                                                "values": {}
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "id": "1",
+                                            "steps": [
+                                              {
+                                                "op": "research",
+                                                "idea": {
+                                                  "deck": "mil"
+                                                },
+                                                "values": {}
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "no",
+                                    "steps": []
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "265B",
@@ -71879,7 +72155,93 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-2-b-events-265-269.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "select",
+                "key": "x",
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "CENTRAL ITALY",
+                    "LOMBARDY",
+                    "SWITZERLAND"
+                  ]
+                },
+                "count": 3,
+                "upTo": true,
+                "minimum": 1
+              },
+              {
+                "op": "leaveAreas",
+                "areas": "$x"
+              },
+              {
+                "op": "gain",
+                "values": {
+                  "authority": -1
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$x"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "npr": true,
+                          "areas": [
+                            "$x"
+                          ]
+                        },
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "emperor"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "influence",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "hre": true
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "269B",
@@ -72007,7 +72369,180 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-2-b-events-270-274.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": "castile",
+                "steps": [
+                  {
+                    "op": "relation",
+                    "type": "marriage",
+                    "selector": {
+                      "kind": "realms",
+                      "ids": [
+                        "austria"
+                      ]
+                    },
+                    "count": 1
+                  },
+                  {
+                    "op": "relation",
+                    "type": "alliance",
+                    "selector": {
+                      "kind": "realms",
+                      "ids": [
+                        "austria"
+                      ]
+                    },
+                    "count": 1
+                  },
+                  {
+                    "op": "choice",
+                    "optional": true,
+                    "choices": [
+                      {
+                        "id": "yes",
+                        "steps": [
+                          {
+                            "op": "influence",
+                            "amount": 4,
+                            "selector": {
+                              "anyOf": [
+                                {
+                                  "kind": "areas",
+                                  "owner": "austria"
+                                },
+                                {
+                                  "kind": "areas",
+                                  "hre": true
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "id": "no",
+                        "steps": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "each",
+                "who": "austria",
+                "steps": [
+                  {
+                    "op": "choice",
+                    "optional": true,
+                    "choices": [
+                      {
+                        "id": "yes",
+                        "steps": [
+                          {
+                            "op": "influence",
+                            "amount": 4,
+                            "selector": {
+                              "anyOf": [
+                                {
+                                  "kind": "areas",
+                                  "owner": "castile"
+                                },
+                                {
+                                  "kind": "areas",
+                                  "hre": true
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "id": "no",
+                        "steps": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "gain",
+                "values": {
+                  "mil": 2
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "emperor"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "authority": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "france"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "influence",
+                                "amount": 2,
+                                "selector": {
+                                  "kind": "areas",
+                                  "near": "actor"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "271B",
@@ -72605,7 +73140,178 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-2-b-events-270-274.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "england"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "dip": 2
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 2
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "if",
+                            "condition": {
+                              "realmFaith": {
+                                "realm": "england",
+                                "faith": "protestant"
+                              }
+                            },
+                            "steps": [
+                              {
+                                "op": "choice",
+                                "optional": true,
+                                "choices": [
+                                  {
+                                    "id": "yes",
+                                    "steps": [
+                                      {
+                                        "op": "claim",
+                                        "selector": {
+                                          "kind": "areas",
+                                          "names": [
+                                            "EAST ANGLIA"
+                                          ]
+                                        },
+                                        "count": 1
+                                      },
+                                      {
+                                        "op": "unrest",
+                                        "count": 1,
+                                        "selector": {
+                                          "kind": "towns",
+                                          "owner": "any",
+                                          "vassals": true,
+                                          "areas": [
+                                            "EAST ANGLIA"
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "no",
+                                    "steps": []
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "choice",
+                                "optional": true,
+                                "choices": [
+                                  {
+                                    "id": "yes",
+                                    "steps": [
+                                      {
+                                        "op": "pay",
+                                        "values": {
+                                          "adm": 2
+                                        }
+                                      },
+                                      {
+                                        "op": "stateFaith",
+                                        "religion": "counter-reformed"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "no",
+                                    "steps": []
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "op": "if",
+                            "condition": {
+                              "realmFaith": {
+                                "realm": "england",
+                                "faith": "catholic"
+                              }
+                            },
+                            "steps": [
+                              {
+                                "op": "each",
+                                "who": "england",
+                                "steps": [
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "ids": [
+                                        "castile"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "221-1",
@@ -76839,7 +77545,151 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": "realm",
+                "steps": [
+                  {
+                    "op": "stateFaith",
+                    "religion": "protestant"
+                  },
+                  {
+                    "op": "select",
+                    "key": "fa",
+                    "selector": {
+                      "kind": "areas",
+                      "owner": "self"
+                    },
+                    "count": 1
+                  },
+                  {
+                    "op": "choice",
+                    "choices": [
+                      {
+                        "id": "0",
+                        "steps": [
+                          {
+                            "op": "faith",
+                            "religion": "protestant",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "$fa"
+                              ]
+                            },
+                            "count": "all"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1",
+                        "steps": [
+                          {
+                            "op": "faith",
+                            "religion": "counter-reformed",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "$fa"
+                              ]
+                            },
+                            "count": "all"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "gain",
+                    "values": {
+                      "ducats": 15
+                    }
+                  }
+                ]
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "npr": true,
+                              "faith": "protestant"
+                            },
+                            "count": 2
+                          },
+                          {
+                            "op": "action",
+                            "action": "war",
+                            "mandatory": true,
+                            "target": "emperor"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "emperor"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "SAXONY"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "select",
+                        "key": "rt",
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "saxony"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "rebelTown",
+                        "name": "$rt"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "232-2",
@@ -76886,7 +77736,141 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "adm": 2
+                                            }
+                                          },
+                                          {
+                                            "op": "research",
+                                            "idea": "Church Attendance Duty",
+                                            "values": {}
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "faith",
+                                            "religion": "diverse",
+                                            "selector": {
+                                              "kind": "areas",
+                                              "names": [
+                                                "SAXONY"
+                                              ]
+                                            },
+                                            "count": "all"
+                                          },
+                                          {
+                                            "op": "research",
+                                            "idea": "Tolerance",
+                                            "values": {}
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1,
+                              "mil": 2
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "influence",
+                                "amount": -2,
+                                "selector": {
+                                  "kind": "areas",
+                                  "hre": true
+                                }
+                              },
+                              {
+                                "op": "each",
+                                "who": "realm",
+                                "steps": [
+                                  {
+                                    "op": "reject"
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 1
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "233-1",
@@ -77870,10 +78854,7 @@ const EU_DATA = {
                       {
                         "op": "pirate",
                         "selector": {
-                          "kind": "nodes",
-                          "names": {
-                            "kind": "nodes"
-                          }
+                          "kind": "nodes"
                         },
                         "count": 1
                       }
@@ -78704,7 +79685,130 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "if",
+                            "condition": {
+                              "faith": "catholic"
+                            },
+                            "steps": [
+                              {
+                                "op": "relation",
+                                "type": "alliance",
+                                "selector": {
+                                  "kind": "realms",
+                                  "hre": true,
+                                  "faith": "catholic"
+                                },
+                                "count": 2
+                              },
+                              {
+                                "op": "if",
+                                "condition": {
+                                  "realmFaith": {
+                                    "realm": "emperor",
+                                    "faith": "catholic"
+                                  }
+                                },
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "optional": true,
+                                    "choices": [
+                                      {
+                                        "id": "yes",
+                                        "steps": [
+                                          {
+                                            "op": "relation",
+                                            "type": "alliance",
+                                            "selector": {
+                                              "kind": "realms",
+                                              "ids": [
+                                                "emperor"
+                                              ]
+                                            },
+                                            "count": 1,
+                                            "save": "emp",
+                                            "both": {
+                                              "mil": 1
+                                            }
+                                          },
+                                          {
+                                            "op": "if",
+                                            "condition": {
+                                              "selector": {
+                                                "kind": "realms",
+                                                "ids": [
+                                                  "$emp"
+                                                ]
+                                              }
+                                            },
+                                            "steps": [
+                                              {
+                                                "op": "electorArea",
+                                                "area": "BAVARIA"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "no",
+                                        "steps": []
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "truce",
+                            "selector": {
+                              "kind": "realms",
+                              "near": "self",
+                              "peaceful": true
+                            },
+                            "count": 2
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "319-2",
@@ -78757,7 +79861,97 @@ const EU_DATA = {
             ]
           },
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria",
+                                "castile",
+                                "france",
+                                "poland"
+                              ]
+                            },
+                            "count": 2
+                          },
+                          {
+                            "op": "influence",
+                            "amount": 3,
+                            "selector": {
+                              "kind": "areas",
+                              "owner": "$brides"
+                            }
+                          },
+                          {
+                            "op": "select",
+                            "key": "d",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "$brides"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "succession",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "$d"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "pay",
+                        "values": {
+                          "dip": 1
+                        }
+                      },
+                      {
+                        "op": "eventLeader",
+                        "role": "general"
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "320-1",
@@ -78804,7 +79998,155 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "hre": true,
+                              "notIds": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1,
+                            "save": "friend"
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "$friend"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "succession",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "self"
+                              ],
+                              "allowSelf": true
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "faith",
+                        "religion": "protestant",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "BOHEMIA"
+                          ]
+                        },
+                        "count": "all"
+                      },
+                      {
+                        "op": "each",
+                        "who": "austria",
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "BOHEMIA"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 2
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 3,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "320-2",
@@ -78851,7 +80193,105 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "stateFaith",
+                            "religion": "counter-reformed"
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "faith",
+                                    "religion": "counter-reformed",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "owner": "self"
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "action",
+                            "action": "war",
+                            "mandatory": true,
+                            "target": "austria"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "365B",
@@ -80867,7 +82307,129 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "develop",
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "names": [
+                            "Astrakhan"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "names": [
+                            "Astrakhan"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "realmOwning": "Astrakhan"
+                        },
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "KHIVA"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "interest": 1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "nearProvinceName": "Tyumen"
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 4,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$affectedAreas"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "select",
+                            "key": "n",
+                            "selector": {
+                              "kind": "realms",
+                              "npr": true,
+                              "near": "$affectedAreas"
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "cb",
+                            "target": "$n"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "323-2",
@@ -80914,7 +82476,148 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "dnpr",
+                "realm": "dnpr-dzungar",
+                "colour": "pink",
+                "selector": {
+                  "kind": "provinces",
+                  "names": [
+                    "Oirat"
+                  ]
+                },
+                "count": "all",
+                "capital": "Oirat"
+              },
+              {
+                "op": "select",
+                "key": "dz",
+                "selector": {
+                  "kind": "provinces",
+                  "names": [
+                    "Chagatai",
+                    "Mongolia"
+                  ]
+                },
+                "count": 2,
+                "upTo": true,
+                "minimum": 1
+              },
+              {
+                "op": "dnpr",
+                "realm": "dnpr-dzungar",
+                "colour": "pink",
+                "selector": {
+                  "kind": "provinces",
+                  "names": "$dz"
+                },
+                "count": "all"
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "near": "Oirat",
+                              "include": true
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "relation",
+                                            "type": "alliance",
+                                            "selector": {
+                                              "kind": "realms",
+                                              "ids": [
+                                                "dnpr-dzungar"
+                                              ]
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "action",
+                                            "action": "trade"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "324-1",
@@ -81614,7 +83317,114 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "action",
+                            "action": "trade",
+                            "save": "node"
+                          },
+                          {
+                            "op": "borrowMerchant",
+                            "node": "$node",
+                            "save": "lender"
+                          },
+                          {
+                            "op": "if",
+                            "condition": {
+                              "selector": {
+                                "kind": "realms",
+                                "ids": [
+                                  "$lender"
+                                ]
+                              }
+                            },
+                            "steps": [
+                              {
+                                "op": "each",
+                                "who": "$lender",
+                                "steps": [
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "NORTHERN MOROCCO"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "pirate",
+                        "selector": {
+                          "kind": "nodes",
+                          "names": [
+                            "Sevilla"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "manpowerBonus": 1
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "327-2",
@@ -81661,7 +83471,127 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "owner": "self",
+                              "otherChristianTown": true
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "action",
+                            "action": "war",
+                            "mandatory": true,
+                            "selector": {
+                              "kind": "realms",
+                              "christian": true,
+                              "areas": [
+                                "$last"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "mil": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "unrest",
+                                            "count": 3,
+                                            "selector": {
+                                              "kind": "towns",
+                                              "owner": "self",
+                                              "vassals": true
+                                            },
+                                            "remove": true,
+                                            "upTo": true
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "core",
+                                            "selector": {
+                                              "kind": "areas",
+                                              "owner": "self"
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "328-1",
@@ -81708,7 +83638,102 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-norway-persia-savoy.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 2,
+                                      "ducats": 4
+                                    }
+                                  },
+                                  {
+                                    "op": "develop",
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "small": true
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "expand",
+                                    "selector": {
+                                      "kind": "nodes",
+                                      "maritime": true,
+                                      "names": [
+                                        "North Sea"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "op": "appoint",
+                                    "role": "advisor",
+                                    "source": "discard",
+                                    "deck": "adm"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "ducats": 8
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "action",
+                        "action": "trade"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "328-2",
@@ -81755,7 +83780,70 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-norway-persia-savoy.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "action",
+                            "action": "naval",
+                            "firstRoundDice": 4,
+                            "laterDicePenalty": 2
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "stealDucats",
+                                    "amount": 8
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "330-1",
@@ -82041,7 +84129,7 @@ const EU_DATA = {
                                 "$affectedAreas"
                               ]
                             },
-                            "each": true
+                            "count": "all"
                           }
                         ]
                       },
@@ -82437,7 +84525,90 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "faith": "state"
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "action",
+                            "action": "war",
+                            "mandatory": true,
+                            "selector": {
+                              "kind": "realms",
+                              "hre": true,
+                              "notFaith": "state"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "dip": 1
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "emperor"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "action",
+                            "action": "war",
+                            "mandatory": true,
+                            "selector": {
+                              "kind": "realms",
+                              "otherFaithThan": "emperor"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "332-2",
@@ -82484,7 +84655,151 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "poland"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "poland"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "influence",
+                        "amount": 3,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "MAZOVIA & MALOPOLSKA"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "succession",
+                                "selector": {
+                                  "kind": "realms",
+                                  "capitals": [
+                                    "MAZOVIA & MALOPOLSKA"
+                                  ],
+                                  "allowSelf": true
+                                },
+                                "count": "all"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "gain",
+                                            "values": {
+                                              "adm": 2
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "adm": 4
+                                            }
+                                          },
+                                          {
+                                            "op": "research",
+                                            "idea": {
+                                              "deck": "adm"
+                                            },
+                                            "values": {}
+                                          },
+                                          {
+                                            "op": "draw",
+                                            "deck": "adm",
+                                            "count": 2
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "333-1",
@@ -82531,7 +84846,140 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "select",
+                "key": "w",
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "IRELAND",
+                    "SCOTLAND",
+                    "WALES & WESSEX"
+                  ]
+                },
+                "count": 1
+              },
+              {
+                "op": "unrest",
+                "count": 5,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "vassals": true,
+                  "areas": [
+                    "$w"
+                  ]
+                }
+              },
+              {
+                "op": "claim",
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "$w"
+                  ]
+                },
+                "count": 1
+              },
+              {
+                "op": "rebels",
+                "amount": 2,
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "IRELAND",
+                    "SCOTLAND",
+                    "WALES & WESSEX"
+                  ],
+                  "hasUnrest": true
+                },
+                "count": "all"
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "r",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "IRELAND",
+                            "SCOTLAND",
+                            "WALES & WESSEX"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "rebels",
+                                "amount": 2,
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "$r"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "removeRebels",
+                                "area": "$r",
+                                "count": 2
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "333-2",
@@ -82578,7 +85026,151 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "adm": 2
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "colonists": 3
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "faith",
+                                    "religion": "protestant",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "owner": "self"
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "discardCharacter",
+                            "role": "advisor"
+                          },
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "alliedWith": "self",
+                              "faith": "catholic"
+                            },
+                            "count": "all"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": "Tolerance",
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "influence",
+                            "amount": 2,
+                            "selector": {
+                              "kind": "areas",
+                              "faith": "catholic"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "334-1",
@@ -82972,7 +85564,119 @@ const EU_DATA = {
             ]
           },
           "source": "cards/dd-events-age-3-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "action",
+                            "action": "trade",
+                            "ignorePirates": true
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "develop",
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "self",
+                                  "small": true
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "ottomans"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "removePirate"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 1
+                                }
+                              },
+                              {
+                                "op": "eventLeader",
+                                "role": "admiral"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "335-2",
@@ -83019,7 +85723,141 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-3-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 5,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "outsideAreas": [
+                                "TUNISIA"
+                              ],
+                              "townsOnly": true
+                            }
+                          },
+                          {
+                            "op": "rebels",
+                            "amount": 2,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "$affectedAreas"
+                              ]
+                            },
+                            "count": "all"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 1
+                                }
+                              },
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "$affectedAreas"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2
+                            }
+                          },
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "ottomans"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 3,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "TUNISIA"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 5,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "TUNISIA"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "41A-3",
@@ -83900,7 +86738,127 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "influence",
+                            "amount": 3,
+                            "selector": {
+                              "kind": "areas",
+                              "electors": true
+                            }
+                          },
+                          {
+                            "op": "seizeEmperorship"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "mil": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "BOHEMIA"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "ids": [
+                                        "bohemia"
+                                      ]
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "relation",
+                                    "type": "marriage",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "ids": [
+                                        "bohemia"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "austria",
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "anyOf": [
+                                {
+                                  "kind": "areas",
+                                  "names": [
+                                    "BOHEMIA"
+                                  ]
+                                },
+                                {
+                                  "kind": "areas",
+                                  "owner": "bavaria"
+                                }
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "419-2",
@@ -83947,7 +86905,99 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "revolutionaryOrIds": [
+                                "france"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "emperor",
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "BAVARIA & SWABIA"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "authority": -1
+                        }
+                      },
+                      {
+                        "op": "revolution",
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "self"
+                        },
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "emperor"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "removeRevolution",
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "self"
+                        },
+                        "count": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "420-1",
@@ -83994,7 +87044,157 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "bavaria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "bavaria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "saxony",
+                                "brandenburg-prussia"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "austria",
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "BOHEMIA"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "authority": -1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "authority": 1
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "BOHEMIA"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 1
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "420-2",
@@ -84041,7 +87241,126 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "gain",
+                                            "values": {
+                                              "adm": 2
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "adm": 2
+                                            }
+                                          },
+                                          {
+                                            "op": "research",
+                                            "idea": {
+                                              "deck": "adm"
+                                            },
+                                            "values": {}
+                                          },
+                                          {
+                                            "op": "appoint",
+                                            "role": "advisor",
+                                            "source": "discard",
+                                            "deck": "adm"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "reject"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "influence",
+                            "amount": 2,
+                            "selector": {
+                              "kind": "areas",
+                              "hre": true
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "hre": true
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "authority": 1
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "459B",
@@ -84496,7 +87815,89 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-4-b-events-459-463.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "dnpr",
+                "realm": "dnpr-rhine",
+                "colour": "free",
+                "selector": {
+                  "kind": "provinces",
+                  "npr": true,
+                  "areas": [
+                    "BAVARIA & SWABIA",
+                    "RHINELAND",
+                    "WESTPHALIA"
+                  ]
+                },
+                "count": 5
+              },
+              {
+                "op": "revolution",
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "$affectedAreas"
+                  ]
+                },
+                "count": 2
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "dnpr-rhine"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "influence",
+                        "amount": 3,
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "dnpr-rhine"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "BAVARIA & SWABIA",
+                            "RHINELAND",
+                            "WESTPHALIA"
+                          ]
+                        },
+                        "count": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "464B",
@@ -84542,7 +87943,149 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-4-b-events-464-468.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "dnpr",
+                "realm": "dnpr-qing",
+                "colour": "orange",
+                "selector": {
+                  "anyOf": [
+                    {
+                      "kind": "provinces",
+                      "names": [
+                        "Beijing"
+                      ]
+                    },
+                    {
+                      "kind": "provinces",
+                      "owner": "ming"
+                    },
+                    {
+                      "kind": "provinces",
+                      "owner": "manchu"
+                    }
+                  ]
+                },
+                "count": "all",
+                "capital": "Beijing",
+                "overrideCore": true
+              },
+              {
+                "op": "unrest",
+                "count": "all",
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "vassals": true,
+                  "areas": "$affectedAreas"
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "q",
+                        "selector": {
+                          "kind": "provinces",
+                          "names": [
+                            "Mongolia",
+                            "Oirat"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "dnpr",
+                        "realm": "dnpr-qing",
+                        "colour": "orange",
+                        "selector": {
+                          "kind": "provinces",
+                          "names": "$q"
+                        },
+                        "count": "all",
+                        "overrideCore": true
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "names": "$q"
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 5,
+                        "selector": {
+                          "kind": "areas",
+                          "names": "$q"
+                        }
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "dnpr",
+                        "realm": "dnpr-qing",
+                        "colour": "orange",
+                        "selector": {
+                          "kind": "provinces",
+                          "names": [
+                            "Burma"
+                          ]
+                        },
+                        "count": "all",
+                        "overrideCore": true
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "names": [
+                            "Burma"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 5,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "Burma"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "action",
+                        "action": "trade"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "465B",
@@ -84595,7 +88138,146 @@ const EU_DATA = {
             ]
           },
           "source": "cards/dd-events-age-4-b-events-464-468.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "if",
+                        "condition": {
+                          "capitalInOrNearLand": [
+                            "LOMBARDY"
+                          ]
+                        },
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 2
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "if",
+                        "condition": {
+                          "not": {
+                            "capitalInOrNearLand": [
+                              "LOMBARDY"
+                            ]
+                          }
+                        },
+                        "steps": [
+                          {
+                            "op": "each",
+                            "who": "austria",
+                            "steps": [
+                              {
+                                "op": "relation",
+                                "type": "alliance",
+                                "selector": {
+                                  "kind": "realms",
+                                  "npr": true,
+                                  "areas": [
+                                    "LOMBARDY"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "france",
+                            "castile"
+                          ]
+                        },
+                        "count": 1,
+                        "save": "house"
+                      },
+                      {
+                        "op": "relation",
+                        "type": "marriage",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "$house"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 1
+                                }
+                              },
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "LOMBARDY",
+                                    "CENTRAL ITALY"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "466B",
@@ -85478,7 +89160,106 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "swapIdea",
+                            "lose": [
+                              "Church Attendance Duty",
+                              "Inquisition"
+                            ],
+                            "gain": "Tolerance"
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 1,
+                                      "ducats": 8
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": "Free Trade",
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "florence"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "florence"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "CENTRAL ITALY"
+                          ]
+                        },
+                        "count": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "422-2",
@@ -85528,7 +89309,128 @@ const EU_DATA = {
             ]
           },
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "france",
+                                "castile"
+                              ]
+                            },
+                            "count": 1,
+                            "save": "house"
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "$house"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "research",
+                                    "idea": [
+                                      "Constitutional Monarchy",
+                                      "Revolutionary Regime"
+                                    ],
+                                    "values": {},
+                                    "discount": 2
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "revolution",
+                        "selector": {
+                          "kind": "areas"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "emperor"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "emperor"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "authority": 1
+                        }
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "423-1",
@@ -85575,7 +89477,123 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "mil": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": [
+                                      "Superior Firepower",
+                                      "Line Infantry"
+                                    ],
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "faith",
+                        "religion": "orthodox",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "SARATOV"
+                          ]
+                        },
+                        "count": "all"
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "stateFaith",
+                                    "religion": "orthodox"
+                                  },
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "adm": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "players": true,
+                                      "christian": true
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "govForm",
+                                    "lose": true,
+                                    "form": "horde"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "action",
+                        "action": "trade"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "423-2",
@@ -85622,7 +89640,127 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "townToVassal",
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "nonCore": true,
+                              "mainMap": true
+                            },
+                            "count": 5
+                          },
+                          {
+                            "op": "each",
+                            "who": {
+                              "playersNear": "$affectedAreas",
+                              "except": [
+                                "realm"
+                              ]
+                            },
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "$affectedAreas"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "op": "each",
+                            "who": "realm",
+                            "steps": [
+                              {
+                                "op": "repeat",
+                                "times": {
+                                  "metric": "replaced"
+                                },
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "gain",
+                                            "values": {
+                                              "dip": 1
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "claim",
+                                            "selector": {
+                                              "kind": "areas",
+                                              "near": "self",
+                                              "distant": true
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 3
+                            }
+                          },
+                          {
+                            "op": "losePower",
+                            "fields": [
+                              "adm",
+                              "dip"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "424-1",
@@ -86357,7 +90495,107 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "reduceTown",
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "large": true,
+                  "port": true,
+                  "areas": [
+                    "NORTHERN MOROCCO"
+                  ]
+                },
+                "count": 1
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "appoint",
+                                    "role": "advisor",
+                                    "source": "discard",
+                                    "top": 5
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 1
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "reject"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "NORTHERN MOROCCO"
+                          ]
+                        },
+                        "count": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "427-2",
@@ -86404,7 +90642,169 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "if",
+                        "condition": {
+                          "heavyShipsNear": [
+                            "NORTHERN MOROCCO"
+                          ]
+                        },
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "claim",
+                                            "selector": {
+                                              "kind": "areas",
+                                              "names": [
+                                                "NORTHERN MOROCCO"
+                                              ]
+                                            },
+                                            "count": 1
+                                          },
+                                          {
+                                            "op": "unrest",
+                                            "count": 1,
+                                            "selector": {
+                                              "kind": "towns",
+                                              "owner": "any",
+                                              "vassals": true,
+                                              "areas": [
+                                                "NORTHERN MOROCCO"
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "develop",
+                                            "selector": {
+                                              "kind": "towns",
+                                              "owner": "self",
+                                              "small": true,
+                                              "areas": [
+                                                "NORTHERN MOROCCO"
+                                              ]
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "select",
+                                            "key": "tw",
+                                            "selector": {
+                                              "kind": "towns",
+                                              "owner": "self"
+                                            },
+                                            "count": 1
+                                          },
+                                          {
+                                            "op": "townToDnpr",
+                                            "town": "$tw",
+                                            "colour": "pink"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "relation",
+                                            "type": "alliance",
+                                            "selector": {
+                                              "kind": "realms",
+                                              "npr": true,
+                                              "seas": [
+                                                "NORTHWESTERN ATLANTIC"
+                                              ]
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "428-1",
@@ -86451,7 +90851,129 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-norway-persia-savoy.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "appoint",
+                                            "role": "advisor",
+                                            "source": "discard",
+                                            "deck": "adm",
+                                            "anyDepth": true
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "adm": 3
+                                            }
+                                          },
+                                          {
+                                            "op": "research",
+                                            "idea": [
+                                              "Tolerance",
+                                              "Scientific Revolution"
+                                            ],
+                                            "values": {}
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "colonists": 2
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "adm": 1
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "428-2",
@@ -86498,7 +91020,158 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-norway-persia-savoy.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": "Constitutional Monarchy",
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "adm": 3
+                                }
+                              },
+                              {
+                                "op": "research",
+                                "idea": "Cabinet",
+                                "values": {}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "mil": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": "Revolutionary Regime",
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "stability": -2
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "mil": 3
+                                }
+                              },
+                              {
+                                "op": "research",
+                                "idea": "Line Infantry",
+                                "values": {}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "430-1",
@@ -86897,7 +91570,138 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-norway-persia-savoy.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "action",
+                        "action": "recruit"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "anyOf": [
+                                        {
+                                          "kind": "realms",
+                                          "ids": [
+                                            "france",
+                                            "castile"
+                                          ]
+                                        },
+                                        {
+                                          "kind": "realms",
+                                          "ids": [
+                                            "emperor"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "LOMBARDY",
+                                        "CENTRAL ITALY"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "action",
+                        "action": "war",
+                        "mandatory": true,
+                        "selector": {
+                          "anyOf": [
+                            {
+                              "kind": "realms",
+                              "ids": [
+                                "france",
+                                "castile",
+                                "austria",
+                                "savoy"
+                              ]
+                            },
+                            {
+                              "kind": "realms",
+                              "ids": [
+                                "emperor"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "431-2",
@@ -86947,7 +91751,113 @@ const EU_DATA = {
             ]
           },
           "source": "cards/dd-events-age-4-norway-persia-savoy.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "unrest",
+                "count": 2,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "self"
+                }
+              },
+              {
+                "op": "rebels",
+                "amount": 3,
+                "selector": {
+                  "kind": "areas",
+                  "owner": "self"
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "france"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "stability": -1
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "research",
+                                "idea": "Revolutionary Regime",
+                                "values": {},
+                                "discount": 3
+                              },
+                              {
+                                "op": "unrest",
+                                "count": 1,
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "self",
+                                  "vassals": true
+                                },
+                                "remove": true
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "near": "self",
+                          "notRevolutionary": true
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 2
+                        }
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "432-1",
@@ -86994,7 +91904,108 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "poland",
+                                "austria",
+                                "france",
+                                "muscovy"
+                              ]
+                            },
+                            "count": 2
+                          },
+                          {
+                            "op": "action",
+                            "action": "war",
+                            "mandatory": true,
+                            "selector": {
+                              "kind": "realms",
+                              "areas": [
+                                "BRANDENBURG",
+                                "POMERANIA",
+                                "PRUSSIA"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "succession",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "poland"
+                          ],
+                          "allowSelf": true
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "relation",
+                                "type": "alliance",
+                                "selector": {
+                                  "kind": "realms",
+                                  "ids": [
+                                    "poland"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 1
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "432-2",
@@ -87041,7 +92052,99 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "revolutionaryOrIds": [
+                                "france"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "brandenburg-prussia",
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "SAXONY"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "authority": -1
+                        }
+                      },
+                      {
+                        "op": "revolution",
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "self"
+                        },
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "brandenburg-prussia"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "removeRevolution",
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "self"
+                        },
+                        "count": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "433-1",
@@ -87088,7 +92191,124 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": "Absolute Monarchy",
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "france"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "england"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "unrest",
+                            "count": {
+                              "metric": "count",
+                              "selector": {
+                                "kind": "towns",
+                                "owner": "self",
+                                "core": "england",
+                                "townsOnly": true
+                              },
+                              "factor": 0.5
+                            },
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "core": "england",
+                              "townsOnly": true
+                            }
+                          },
+                          {
+                            "op": "rebels",
+                            "amount": 6,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "$affectedAreas"
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 2
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "433-2",
@@ -87141,7 +92361,158 @@ const EU_DATA = {
             ]
           },
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "loseIdea",
+                                    "idea": "Mercantilism"
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": [
+                                      "Free Trade",
+                                      "Constitutional Monarchy",
+                                      "Industrial Revolution",
+                                      "National Bank"
+                                    ],
+                                    "values": {},
+                                    "discount": 2
+                                  },
+                                  {
+                                    "op": "choice",
+                                    "optional": true,
+                                    "choices": [
+                                      {
+                                        "id": "yes",
+                                        "steps": [
+                                          {
+                                            "op": "research",
+                                            "idea": [
+                                              "Free Trade",
+                                              "Constitutional Monarchy",
+                                              "Industrial Revolution",
+                                              "National Bank"
+                                            ],
+                                            "values": {},
+                                            "discount": 2
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "no",
+                                        "steps": []
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "gain",
+                                            "values": {
+                                              "colonists": 2
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "develop",
+                                            "selector": {
+                                              "kind": "towns",
+                                              "owner": "self",
+                                              "small": true
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "colonists": 2
+                        }
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "435-1",
@@ -87188,7 +92559,159 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "ducats": 6
+                                    }
+                                  },
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "near": "self",
+                                      "faith": "muslim"
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "ALGIERS"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "ALGIERS"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "pirate",
+                        "selector": {
+                          "kind": "nodes"
+                        },
+                        "count": 3,
+                        "distribute": true
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "any",
+                              "vassals": true,
+                              "areas": [
+                                "TUNISIA"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "select",
+                        "key": "ta",
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "tunis"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$ta"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "rebels",
+                                "amount": 5,
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "$ta"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "435-2",
@@ -87235,7 +92758,69 @@ const EU_DATA = {
             "kind": "ruler"
           },
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "daggerFleet",
+                "key": "dagger"
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "otherStateFaith": true,
+                          "areas": [
+                            "$daggerAreas"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "unrestOwners": true
+                        },
+                        "steps": [
+                          {
+                            "op": "payPower",
+                            "amount": 2,
+                            "forced": true
+                          }
+                        ]
+                      },
+                      {
+                        "op": "power",
+                        "amount": 2
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": {
+                            "metric": "piratesIn",
+                            "nodes": "$daggerNodes"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "11A-1",

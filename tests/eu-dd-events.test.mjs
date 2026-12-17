@@ -35,7 +35,32 @@ test('DD: every scripted Event resolves for both options with a plain table', ()
             throw new Error(id + option + ': ' + e.message);
         }
     }
-    assert.deepEqual(stops, ['125-2A', '322-1B', '425-2B']);
+    assert.deepEqual(stops, ['125-2A', '322-1B', '425-2B', '431-1B']);
+});
+
+test('DD: Events outside the S4 decks resolve with their printed Realm seated', () => {
+    // The named Realm (›Norway, ›Tunis, …) plays its own steps here, so the
+    // realm-scoped branches run instead of being skipped for an absent Realm.
+    const ids = [...CONTENT.slice(CONTENT.indexOf('// --- Defying Destiny cards outside the main S4 decks')).matchAll(/^card\('([^']+)'/gm)].map(m => m[1]);
+    assert.equal(ids.length, 46);
+    const cards = contentTable(['austria']).get('EU_DATA').events.cards, stops = [];
+    for (const id of ids) for (const option of ['A', 'B']) {
+        const realm = cards.find(c => c.id === id)?.realm;
+        const seats = [...new Set([realm, 'austria', 'france', 'castile'].filter(Boolean))].slice(0, 3);
+        const P = contentTable(seats, 'S4-01');
+        P.s.turn.age = Number(id[0]) || 1;
+        P.s.eventDisplay = [{ id, faceUp: true, ducats: 2 }]; P.s.eventDeck = { age: P.s.turn.age, draw: [], discard: [] };
+        P.s.turn.seat = seats.indexOf('austria');
+        const r = P.run({ t: 'takeEvent', event: id, option }, P.s.turn.seat);
+        if (!r.ok) { assert.match(r.reason, /вариант/, id + option + ': ' + r.reason); continue; }
+        try { finishChoices(P, (q, d) => d.variants.find(v => !['no', 'decline'].includes(v.id))?.id); }
+        catch (e) {
+            const q = P.s.contentEvent?.question;
+            if (q?.task?.step?.op === 'action' && q.task.step.mandatory) { stops.push(id + option); continue; }
+            throw new Error(id + option + ': ' + e.message);
+        }
+    }
+    assert.deepEqual(stops, ['232-1A', '332-1B', '431-1B', '432-1A']);
 });
 
 test('DD 135-2: a Trade Action that ignores Pirates counts them as Trade Power', () => {

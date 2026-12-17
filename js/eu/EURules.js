@@ -15271,7 +15271,7 @@ function scriptSelect(state, task, raw) {
             .filter(a => !s.nearShips || (mat?.armies || []).some(x => x.units.some(u => u.count && EURulesData.ARMY.SEA.includes(u.type) && (!s.heavyOnly || u.type === 'heavyShip')) && [...EUColonies.seasOfArea(a.name, state)].includes(EUGeography.sea(x.where)?.name)))
             .filter(a => !s.nearClaimTownOrShip || scriptAdjacent(state, [...ownAreas, ...(mat?.claims || [])], true).includes(a.name) || (mat?.armies || []).some(x => x.units.some(u => u.count && EURulesData.ARMY.SEA.includes(u.type)) && [...EUColonies.seasOfArea(a.name, state)].includes(EUGeography.sea(x.where)?.name)))
             .filter(a => !s.noCatholicToken || !rows.some(t => t.area === a.name && scriptFaithMatches(missionRealmFaith(state, t.owner), 'catholic')) && !Object.values(state.mats).some(m => scriptFaithMatches(missionRealmFaith(state, m.id), 'catholic') && ((m.claims || []).includes(a.name) || influenceIn(m, a.name) > 0)))
-            .filter(a => !s.daggerSea || [...EUColonies.seasOfArea(a.name, state)].some(z => EUGeography.sea(z)?.dagger))
+            .filter(a => !s.daggerSea || [...EUColonies.seasOfArea(a.name, state)].some(z => daggerSea(z)))
             .filter(a => !s.nearNode || scriptNodeAreas(state, scriptValues(state, task, s.nearNode)[0]).includes(a.name))
             .filter(a => !s.notNames || !canonical(s.notNames).includes(a.name))
             .filter(a => !s.alsoNear || scriptAdjacent(state, referenceAreas(s.alsoNear), !s.land).includes(a.name))
@@ -15400,6 +15400,8 @@ function scriptSelect(state, task, raw) {
     if (s.preferNotFaith && result.some(r => !scriptFaithMatches(EURules.faithOf(r.id, state), s.preferNotFaith))) result = result.filter(r => !scriptFaithMatches(EURules.faithOf(r.id, state), s.preferNotFaith));
     return result;
 }
+/** A †-marked Sea Zone of the Map (the printed marker next to its name). */
+function daggerSea(zone) { const z = EUGeography.sea(zone); return !!(z && (z.dagger || String(z.marker || '').includes('†'))); }
 function scriptContinent(name) {
     return ({ 'Африка': 'Африка — дальняя карта', 'Дальний Восток': 'Дальний Восток и Австралия' })[name] || name;
 }
@@ -15432,6 +15434,8 @@ function scriptMetric(state, task, value) {
     else if (['added', 'removed'].includes(value.metric)) n = mem[value.metric] || 0;
     else if (value.metric === 'exhausted') n = mat?.manpowerExhausted || 0;
     else if (value.metric === 'count') n = scriptSelect(state, task, value.selector).length;
+    else if (value.metric === 'cardinals') n = curiaOf(state).track.filter(x => x === task.who).length;
+    else if (value.metric === 'replaced') n = mem.replaced || 0;
     else if (value.metric === 'collected' || value.metric === 'cardDucats') n = state.contentEvent.collected || 0;
     else if (value.metric === 'added') n = (mem.added ?? state.contentEvent.memory.root.added) || 0;
     else if (value.metric === 'ownUnrestAdded') n = (state.contentEvent.unrestAdded || []).filter(t => t.owner === task.who).length;
@@ -15439,7 +15443,7 @@ function scriptMetric(state, task, value) {
     else if (value.metric === 'spentQuarter') n = Math.floor((mem.spent || state.contentEvent.memory.root.spent || 0) / 4);
     else if (value.metric === 'influenceIn') n = influenceIn(mat || {}, EUGeography.areaName(value.area, state));
     else if (value.metric === 'claimsPlaced') n = (state.contentEvent.claimsPlaced || []).filter(c => value.byOthers ? c.who !== task.who : true).length;
-    else if (value.metric === 'piratesIn') n = (value.nodes || []).reduce((sum, name) => { const node = EUTrade.nodes().find(x => x.name === name || x.id === name); return sum + (node ? tradeTable(state).pirates[node.id] || 0 : 0); }, 0);
+    else if (value.metric === 'piratesIn') n = scriptValues(state, task, value.nodes || []).reduce((sum, name) => { const node = EUTrade.nodes().find(x => x.name === name || x.id === name); return sum + (node ? tradeTable(state).pirates[node.id] || 0 : 0); }, 0);
     else throw new Error('неизвестная величина события: ' + value.metric);
     n = Math.max(value.min || 0, n * (value.factor ?? 1));
     return value.floor ? Math.floor(n) : Math.ceil(n);
@@ -15452,6 +15456,8 @@ function scriptCondition(state, task, c) {
     if (c.not && scriptCondition(state, task, c.not)) return false;
     if (c.any && !c.any.some(x => scriptCondition(state, task, x))) return false;
     if (c.faith && !scriptFaithMatches(missionRealmFaith(state, task.who), c.faith)) return false;
+    if (c.realmFaith) { const id = scriptRealm(state, c.realmFaith.realm, task); if (!id || !scriptFaithMatches(missionRealmFaith(state, id), c.realmFaith.faith)) return false; }
+    if (c.powerAtLeast && (mat ? ['adm', 'dip', 'mil'].reduce((n, k) => n + (mat.monarch?.[k] || 0), 0) : 0) < c.powerAtLeast) return false;
     if (c.notRealm && task.who === scriptRealm(state, c.notRealm, task)) return false;
     if (c.npr && !EUNpr.isNpr(state, scriptRealm(state, c.npr, task))) return false;
     if (c.near) {
@@ -15564,6 +15570,7 @@ function scriptRecipients(state, task, raw) {
         if (raw.actorLast) { const me = state.mats[p.actor]?.id; list = list.filter(id => id !== me).concat(list.includes(me) ? [me] : []); }
         return list;
     }
+    if (raw && typeof raw === 'object' && raw.unrestOwners) return ids.filter(id => (p.unrestAdded || []).some(t => t.owner === id && (!raw.others || id !== state.mats[p.actor]?.id)));
     if (raw && typeof raw === 'object' && raw.realmOwning) {
         const name = EUGeography.provinceName(raw.realmOwning, state) || raw.realmOwning;
         const row = scriptTownRows(state).find(t => t.name === name && t.kind !== 'vassal');
@@ -16199,8 +16206,12 @@ function scriptExecuteSelection(state, task, selected) {
         } else if (s.op === 'dnpr') {
             const realm = scriptRealm(state, s.realm, task), core = missionCoreOwner(state, row.name);
             if (!s.overrideCore && core && matOf(state, core)) continue;
+            // 463B: "use an available color" — the first colour without a DNPR in play.
+            if (s.colour === 'free') { const mine = Object.keys(state.dnpr || {}).find(c => state.dnpr[c] === realm); s.colour = mine || ['pink', 'blue', 'green', 'orange', 'yellow', 'violet'].find(c => !state.dnpr?.[c]) || 'pink'; }
             state.dnpr[s.colour] = realm;
             state.dnprLand = state.dnprLand || {}; state.dnprLand[row.name] = realm;
+            // An underlined Province on the card is the new DNPR's Capital.
+            if (s.capital && (EUGeography.provinceName(s.capital, state) || s.capital) === row.name) { state.dnprCapital = state.dnprCapital || {}; state.dnprCapital[realm] = row.area; }
             if (s.replace) for (const m of Object.values(state.mats)) {
                 m.towns = m.towns.filter(t => t.name !== row.name); m.vassals = m.vassals.filter(t => t.name !== row.name);
                 m.colonies = (m.colonies || []).filter(c => c.area !== row.name);
@@ -17064,7 +17075,10 @@ function scriptDdExtra(state, task, h) {
         if (!pirates[s.chosen]) throw new Error('пирата больше нет'); pirates[s.chosen]--; return true;
     }
     if (s.op === 'removeFaithToken') {
-        for (const a of scriptSelect(state, task, s.selector)) if (!s.faith || scriptFaithMatches(EURules.faithOf(a.id, state), s.faith)) EURules.setFaith(state, a.id, null);
+        const faiths = s.faith ? [s.faith].flat() : null;
+        const rows = scriptSelect(state, task, s.selector).filter(a => !faiths || faiths.some(f => scriptFaithMatches(EURules.faithOf(a.id, state), f)));
+        if (s.count && rows.length > s.count && !s.chosen) { scriptQuestion(state, task, 'choice', rows.map(a => ({ id: a.id, label: a.label || a.id, steps: [{ ...s, chosen: a.id }] }))); return true; }
+        for (const a of (s.chosen ? rows.filter(a => a.id === s.chosen) : rows)) EURules.setFaith(state, a.id, null);
         return true;
     }
     if (s.op === 'removeCoreToken') {
@@ -17273,6 +17287,51 @@ function scriptDdExtra(state, task, h) {
             fx('province', { kind: ownVassal ? 'town' : 'vassal', selector: { kind: 'provinces', names: rows.map(t => t.name) }, count: 'all', replace: true }));
         return true;
     }
+    if (s.op === 'seizeEmperorship') {
+        // 419-1 A: with the most Influence in Elector Areas the Realm becomes Emperor.
+        if (!mat || mat.emperor || state.hreReligion === 'dissolved') return true;
+        const electors = EURulesData.HRE.ELECTOR_AREAS.concat(state.extraElectorAreas || []).filter(a => !areaLeftHre(state, a));
+        const cubes = m => electors.reduce((n, a) => n + effectiveInfluence(state, m, a), 0);
+        const mine = cubes(mat);
+        if (Object.values(state.mats).some(m => m !== mat && cubes(m) >= mine)) return true;
+        const current = emperorMat(state);
+        if (current && matOf(state, current.id)) {
+            const gray = (current.influence || []).filter(i => i.imperial);
+            current.influence = (current.influence || []).filter(i => !i.imperial);
+            mat.influence = (mat.influence || []).concat(gray);
+            mat.imperialAuthority = current.imperialAuthority || 0;
+            current.emperor = false; current.imperialAuthority = 0;
+            if (current.emperorDefence) { clearImperialManpower(state, current); current.emperorDefence = false; }
+        } else mat.imperialAuthority = current?.imperialAuthority || 0;
+        mat.emperor = true; state.nprEmpire = null;
+        p.steps.push({ op: 'seizeEmperorship', who: mat.id, from: current?.id || null }); return true;
+    }
+    if (s.op === 'borrowMerchant') {
+        // 327-1 A: the Merchant exhausted by the granted Trade Action is an
+        // Opponent's instead of the actor's own; that Opponent is remembered.
+        if (!mat) return true;
+        const mark = state.turn.age + '.' + state.turn.round, table = merchantTable(state, true), seat = seatOfRealm(state, mat.id);
+        const own = (table[seat] || []).find(m => m.usedRound === mark && (!s.node || tradeNodeId(state, m.node) === tradeNodeId(state, scriptValues(state, task, s.node)[0])));
+        if (!own) return true;
+        const options = Object.entries(table).flatMap(([key, list]) => +key === seat || state.mats[key]?.bot ? [] : list.filter(m => m.usedRound !== mark).map(m => ({ id: key + ':' + m.id, label: realmTitle(state.mats[key].id) + ' · ' + (m.node || m.id) })));
+        if (!options.length) return true;
+        if (!s.chosen) { scriptQuestion(state, task, 'choice', [{ id: 'own', label: 'Использовать своего купца', steps: [] }, ...options.map(o => ({ id: o.id, label: o.label, steps: [{ ...s, chosen: o.id }] }))]); return true; }
+        const [key, id] = s.chosen.split(':'), victim = (table[key] || []).find(m => m.id === id);
+        if (!victim || victim.usedRound === mark) throw new Error('этот купец уже исчерпан');
+        victim.usedRound = mark; delete own.usedRound;
+        if (s.save) mem[s.save] = state.mats[key].id;
+        p.steps.push({ op: 'borrowMerchant', who: mat.id, from: state.mats[key].id }); return true;
+    }
+    if (s.op === 'daggerFleet') {
+        // 435-2: the †-marked Sea Zones holding the actor's Heavy Ships, the
+        // Areas facing them and the Trade Nodes next to them.
+        if (!mat) return true;
+        const zones = [...new Set((mat.armies || []).filter(a => daggerSea(a.where) && a.units.some(u => u.count && u.type === 'heavyShip')).map(a => a.where))];
+        mem[s.key || 'dagger'] = zones;
+        mem[(s.key || 'dagger') + 'Areas'] = EUGeography.snapshot(state).areas.filter(a => [...EUColonies.seasOfArea(a.name, state)].some(z => zones.includes(z))).map(a => a.name);
+        mem[(s.key || 'dagger') + 'Nodes'] = [...new Set(EUTrade.nodes().filter(n => (EUTrade.SHIP_ZONES[n.id] || []).some(z => zones.includes(z))).map(n => n.id))];
+        return true;
+    }
     if (s.op === 'partitionSettle') {
         // 44A-3: Towns of the partition stay only when 2+ PRs chose A.
         const takers = Object.values(state.mats).filter(m => (m.towns || []).some(t => t.partition === p.id));
@@ -17334,6 +17393,20 @@ function scriptSpecialEffect(state, task) {
         if (!mat) return true;
         scriptTargetQuestion(state, task, ['adm', 'dip', 'mil'].map(id => ({ id, label: id })), s.amount, { repeated: true }); return true;
     }
+    if (s.op === 'payPower') {
+        // Monarch Power "of any kind": the payer picks which pools lose a point.
+        if (!mat || mat.bot) { if (mat?.bot) mat.botSpent = (mat.botSpent || 0) + s.amount; return true; }
+        const rows = ['adm', 'dip', 'mil'].filter(k => (mat.monarch?.[k] || 0) > 0).map(id => ({ id, label: id, limit: mat.monarch[id] }));
+        const total = rows.reduce((n, r) => n + r.limit, 0);
+        if (total < s.amount && !s.forced) throw new Error('не хватает власти для оплаты');
+        const count = Math.min(s.amount, total);
+        if (!count) return true;
+        if (rows.length === 1) return scriptExtendedSelection(state, task, Array(count).fill(rows[0].id));
+        scriptTargetQuestion(state, task, rows, count, { repeated: true }); return true;
+    }
+    if (s.op === 'losePower') { if (mat && mat.monarch) for (const k of s.fields || ['adm', 'dip', 'mil']) mat.monarch[k] = 0; return true; }
+    if (s.op === 'repeat') { const n = scriptMetric(state, task, s.times); if (n > 0) scriptQueue(state, Array.from({ length: n }, () => s.steps).flat(), task); return true; }
+
     if (['reduceTown', 'core', 'revolution', 'removeRevolution', 'townToVassal', 'pirate', 'exhaustMerchants', 'convertWithUnrest', 'clearDiplomacy'].includes(s.op)) {
         const selector = s.selector || { kind: 'areas', owner: 'self' };
         let rows = scriptSelect(state, task, selector);
@@ -17367,13 +17440,14 @@ function scriptSpecialEffect(state, task) {
         } return true;
     }
     if (s.op === 'rebelTown') {
-        const cap = s.name === 'Paris' ? scenarioOf(state)?.rules?.capitals?.france : null;
-        const targetName = cap || s.name;
+        const raw = scriptValues(state, task, s.name)[0];
+        const cap = raw === 'Paris' ? scenarioOf(state)?.rules?.capitals?.france : null;
+        const targetName = cap || EUGeography.provinceName(raw, state) || raw;
         const row = scriptTownRows(state).find(t => t.name === targetName && t.kind === 'town');
         if (row) rebelTake(state, state.mats[row.seat], row.name, 1); return true;
     }
     if (s.op === 'leaveAreas' || s.op === 'leaveCoreAreas') {
-        const names = s.areas || EUGeography.snapshot(state).areas.filter(a => a.provinces?.some(name => missionCoreOwner(state, name, true) === task.who)).map(a => a.name);
+        const names = s.areas ? scriptValues(state, task, s.areas) : EUGeography.snapshot(state).areas.filter(a => a.provinces?.some(name => missionCoreOwner(state, name, true) === task.who)).map(a => a.name);
         for (const a of names) { const name = EUGeography.areaName(a, state); if (name && EUGeography.area(name, state)?.hre !== 'outside') { state.hreLeft[name] = true; dropImperialInfluence(state, name); } }
         return true;
     }
@@ -17515,6 +17589,7 @@ function scriptExtendedSelection(state, task, selected) {
     if (s.op === 'peaceLostClaims') { scriptPeaceLostClaims(state, task, selected); return true; }
     if (s.op === 'nprToDnpr') { scriptQueue(state, [{ ...s, extras: selected }], task); return true; }
     if (s.op === 'power') { for (const field of selected) scriptApplyGain(state, task, { [field]: 1 }); return true; }
+    if (s.op === 'payPower') { for (const field of selected) { if (!mat || (mat.monarch?.[field] || 0) < 1) throw new Error('не хватает власти этого вида'); mat.monarch[field] -= 1; } return true; }
     if (s.op === 'removeCardinals') { const curia = curiaOf(state); curia.track = curia.track.filter((_, i) => !selected.includes(String(i))); while (curia.track.length < EURules.curiaSlots(state)) curia.track.push(null); syncCardinalCounts(state); if (s.secondary) p.secondary.done.push({ symbol: s.secondary, removed: selected }); return true; }
     if (['disband', 'disbandEnemies', 'casualties'].includes(s.op)) {
         for (const id of selected) {
@@ -17552,6 +17627,7 @@ function scriptExtendedSelection(state, task, selected) {
             for (const r of (m.alliances || []).slice()) if (scriptAreas(state, r).includes(id)) scriptEndAlliance(state, m, r);
         }
     }
+    if (s.op === 'townToVassal') { mem.affectedAreas = [...new Set(selected.map(id => rows.find(r => r.id === id)?.area).filter(Boolean))]; mem.replaced = selected.length; }
     mem.last = selected;
     return true;
 }
@@ -17965,7 +18041,7 @@ function spreadChoices(state, progress) {
     if (!clusters.length) {
         if (placed.length >= EURulesData.EVENT.SECONDARY.SPREAD_NO_CLUSTER_TOKENS) return [];
         const areas = revolution ? Object.values(state.mats).map(m => capitalOf(m)) : EUGeography.snapshot(state).areas.filter(a => !a.distant && EURules.faithOf(a.name, state) === 'catholic'
-            && ![...EUColonies.seasOfArea(a.name, state)].some(z => EUGeography.sea(z)?.dagger)).map(a => a.name);
+            && ![...EUColonies.seasOfArea(a.name, state)].some(z => daggerSea(z))).map(a => a.name);
         rows = [...new Set(areas)].map(area => ({ area, faith: revolution ? 'revolutionary' : 'diverse' }));
     } else {
         for (const [i, cluster] of clusters.entries()) if (!used.includes(i)) {
@@ -18373,6 +18449,8 @@ function scriptCommand(state, task, cmd) {
     if (cmd.t !== 'trade' && (state.battles || []).some(b => b.open)) {
         const battle = battleAt(state);
         if (s.extraDice) battle.eventDiceKinds = dice.slice();
+        if (s.firstRoundDice) { battle.eventDiceKinds = Array(s.firstRoundDice).fill(battle.sea ? 'artillery' : 'infantry'); battle.eventDiceFirstRound = true; }
+        if (s.laterDicePenalty) battle.laterDicePenalty = s.laterDicePenalty;
         state.pending = { kind: 'battle', seat, where: battle.where };
         p.waitingBattle = { task, seat };
     }
@@ -22067,8 +22145,10 @@ function rollUnifiedBattle(state,b) {
     const line=mats.some(m=>hasContentIdea(m,'Line Infantry'));
     const rolls=sides.map((side,i)=>{
         const mat=mats[i],leader=battleLeaderMat(mat,b),extra=extraDieKinds(i===0?b.eventDice||0:0,null,leader,b.sea)
-            .concat(i===0?b.eventDiceKinds||[]:[],b.displayDice?.[side.commander]||[]);
+            .concat(i===0&&!(b.eventDiceFirstRound&&b.round>1)?b.eventDiceKinds||[]:[],b.displayDice?.[side.commander]||[]);
         let base;const drill=b.drill?.[side.commander];if(drill){const at=extra.indexOf(drill);if(at>=0)extra.splice(at,1);else if(drill==='infantry')base=2;}
+        // 328-2 A: after the opening Round the attacker rolls fewer dice than usual.
+        if(i===0&&b.laterDicePenalty&&b.round>1)base=Math.max(0,(base??EURulesData.WAR.BASE_DICE)-b.laterDicePenalty);
         const bot=!b.sea&&mat.bot?EURulesData.BOT.LAND_BATTLE_DICE[(mat.ideas||[]).some(id=>ideaFace(id)?.deck==='mil')?'ideas':'none']:undefined;
         return rollSide(state,armies[i],extra,b.sea,bot??base,!b.sea&&(hasContentIdea(mat,'Line Infantry')||!line&&hasContentIdea(mat,'Tercios/Janissaries')));
     });

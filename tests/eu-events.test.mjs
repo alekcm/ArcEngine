@@ -181,6 +181,7 @@ test('события: выбор A или B обязателен, и один в
     // Put an unscripted card with an explicit choice on the table, so the test
     // checks the legacy A/B option validation without depending on shuffle order.
     pick.id = '219-1';
+    delete P.Data0.events.cards.find(c => c.id === '219-1').program;
     const taken = state.eventDeck.draw.indexOf('219-1');
     if (taken >= 0) state.eventDeck.draw.splice(taken, 1);
     assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: '219-1' }, { seat: 0 }).ok, false,

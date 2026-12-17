@@ -5,11 +5,34 @@ changes. Automatic handling is not proof that a rule is correct.
 
 ## Events
 
-- Every Event ID of the main S4-01–S4-10 decks now has a script, but 46 DD
+- Every Event ID of the main S4-01–S4-10 decks has a script, and the 46 DD
   cards outside those decks (S4-05 optional Ages II–III, Book IV variants of
-  S1–S3, Flavor Packs: 219-1, 220-2, 268B, 270B, 202-3, 232-1/2, 319-x…335-x,
-  419-x…435-x, 463B–465B) still run through the legacy text path, which
-  interprets only some effects.
+  S1–S3, Flavor Packs) are scripted too (`tools/eu-event-content.mjs`, section
+  "Defying Destiny cards outside the main S4 decks"). Only 14 legacy base-game
+  "all players choose" cards (151B, 152B, 153B, 159B, 21A-2, 254B, 33A-2,
+  34A-2, 351B, 354B, 43A-1, 44A-1, 451B, 454B) still use the older program
+  kind. Approximations in the 46 new scripts:
+  - 270B B "free *Influence* Action placing 2 Influence" is a free placement of
+    2 Influence in Areas adjacent to the actor (no Influence-action command);
+  - 328-2 A: the 4 extra Artillery dice apply to the first Round and the
+    attacker rolls 2 fewer base dice afterwards (`firstRoundDice` /
+    `laterDicePenalty` on the Battle);
+  - 327-1 A `borrowMerchant` swaps the Merchant exhausted by the granted Trade
+    Action for an unexhausted Merchant of a chosen human Opponent (Trade Power
+    stays the actor's); Bot Merchants are not offered;
+  - 419-1 A `seizeEmperorship` compares Influence in Elector Areas (ties keep
+    the Emperor) and transfers the Imperial Authority and gray cubes directly,
+    outside the printed election procedure;
+  - 423-2 A counts the actor's "non-Core Provinces on the Main Map" through the
+    `townToVassal` selector; when the Realm owns fewer than 5 such Towns, all
+    of them are replaced;
+  - 435-2 reads †-marked Sea Zones from the printed `marker` of the zone (the
+    earlier `daggerSea` filter read a missing `dagger` field and matched none);
+  - 463B/464B/323-2 create `dnpr-rhine`, `dnpr-qing`, `dnpr-dzungar` with the
+    first free colour (463B) and record the underlined Province as the DNPR
+    Capital (`state.dnprCapital`); the DNPR has no printed Base Tax record;
+  - 219-1 A, 232-2 B, 320-2 B "reject"/"discard the Ruler from the game" use
+    the `reject` step; Rulers of Realms absent from the table are skipped.
 - The 135 scripts added for the main decks were checked against the text
   transcriptions (one mismatch fixed: 130-1 A claims ISFAHAN). Remaining
   approximations in `scriptDdExtra` (`EURules.js`):
