@@ -604,7 +604,8 @@ test('Sentinel recognizes a Nightmare attack that reduces health exactly to zero
 });
 
 test('panic illustrations map stable card IDs to the matching physical sheet cells',()=>{
-    const sheet=['apathy','hopelessness','madness','rage','bloodlust','hallucinations','hallucinations','bloodlust','pyromania','bandages','bandages','defeatism','selfHarm','sabotage','sabotage','selfHarm','heartAttack','heartAttack','destruction','blindFlee'];
+    // Read off the printed sheet row by row.
+    const sheet=['apathy','hopelessness','madness','rage','hallucinations','hallucinations','bloodlust','bloodlust','pyromania','defeatism','bandages','bandages','sabotage','sabotage','selfHarm','selfHarm','heartAttack','heartAttack','blindFlee','destruction'];
     assert.equal(new Set(VOID_PANIC_CARDS.map(c=>c.sheetIndex)).size,20);
     for(const card of VOID_PANIC_CARDS)assert.equal(sheet[card.sheetIndex],card.effect,card.id);
 });

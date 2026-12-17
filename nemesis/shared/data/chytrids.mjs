@@ -10,23 +10,23 @@ const designs = {
     charge: { name: 'Бросок', targets: all, text: 'Персонаж получает две лёгкие раны и фишку слизи.' },
     smallGrowth: { name: 'Маленький росток', targets: ['stinkhorn'], text: 'Поместите нарост в отсек. Персонаж получает фишку слизи.' },
     entangle: { name: 'Опутывание', targets: ['chyQueen'], text: 'Поместите мицелий. При тяжёлой травме персонаж погибает; иначе получает лёгкую рану за каждого отростка на планшете королевы.' },
-    pseudopod: { name: 'Ложноножка', targets: ['stinkhorn'], text: 'Поместите королеву в этот отсек; при атаке бегства — в отсек, который покидают. Она не атакует. Если нароста нет, поместите его.' },
+    pseudopod: { name: 'Ложноножка', targets: larger, text: 'Поместите королеву в этот отсек; при атаке бегства — в отсек, который покидают. Она не атакует. Если нароста нет, поместите его.' },
     spikes: { name: 'Шипы', targets: larger, text: 'Персонажи в отсеке с двумя тяжёлыми травмами погибают; остальные получают тяжёлую травму.' },
 };
 const rows = [ ['infection',3],['infection',5],['blow',2],['cut',2],['cut',3],['cut',3],
     ['blow',3],['blow',4],['blow',5],['charge',4],['charge',5],['smallGrowth',2],
     ['blow',6],['entangle',3],['entangle',5],['smallGrowth',4],['pseudopod',4],['pseudopod',5],['spikes',5],['spikes',6] ];
-// Preserve stable IDs while matching each image to the corresponding physical card.
-const attackSheetOrder = [0,1,2,3,4,6,5,19,12,9,10,11,7,13,17,8,16,15,18,14];
-export const CHYTRID_ATTACK_CARDS = rows.map(([effect, toughness], i) => Object.freeze({ id: 'chyAttack' + (i + 1), effect, toughness, ...designs[effect], sheetIndex: attackSheetOrder[i] }));
+// The supplied sheet reads row by row in this exact order (verified against the print:
+// name, toughness splat and target icons of every one of the 20 cards), so ids follow the sheet.
+export const CHYTRID_ATTACK_CARDS = rows.map(([effect, toughness], i) => Object.freeze({ id: 'chyAttack' + (i + 1), effect, toughness, ...designs[effect], sheetIndex: i }));
 export const CHYTRID_ATTACK_BY_ID = Object.fromEntries(CHYTRID_ATTACK_CARDS.map(c => [c.id, c]));
 export const CHYTRID_WEAKNESSES = Object.freeze({
-    chitinDepletion: { name: 'Истощение хитина', text: 'После успешной атаки по отростку при проверке урона возьмите 2 карты атаки и используйте меньшее число.' },
-    heightenedReadiness: { name: 'Повышенная готовность', text: 'Уменьшите значения жетонов при внезапной атаке на 1, не ниже 1.' },
-    slowReaction: { name: 'Медленная реакция', text: 'Можно перебросить кубик шума в отсеке с мицелием.' },
-    parasitism: { name: 'Паразитирование', text: 'При финальной проверке заражения берите три карты вместо четырёх.' },
-    predictableMovements: { name: 'Предсказуемость движений', text: 'Пустая грань кубика боя против отростка считается гранью «взрослый» (1 рана).' },
-    fireVulnerability: { name: 'Уязвимость к огню', text: 'Когда хитрид получает урон от огнемёта или взрывчатки, он получает 1 дополнительное ранение. В Redux граната считается взрывчаткой.' },
+    chitinDepletion: { name: 'Истощение хитина', text: 'После успешной атаки отростка при проверке урона возьмите 2 карты и выберите ту, что с меньшим номером.' },
+    heightenedReadiness: { name: 'Повышенная готовность', text: 'Числовые значения на жетонах хитридов при внезапной атаке уменьшаются на 1 (минимум 1).' },
+    slowReaction: { name: 'Медленная реакция', text: 'Можете перебросить кубик шума, если выполняете бросок на шум в отсеке с жетоном мицелия.' },
+    parasitism: { name: 'Паразитирование', text: 'В конце игры, во время проверки победы, при проверке заражения берите 3 карты действий вместо 4.' },
+    predictableMovements: { name: 'Предсказуемость движений', text: 'На кубике боя против отростков грань без символа считается гранью с символом отростка.' },
+    fireVulnerability: { name: 'Уязвимость к огню', text: 'Когда хитрид получает урон от огнемёта или взрывчатки, он получает 1 дополнительный урон. В Redux граната считается взрывчаткой.' },
 });
 
 // Physical sheet order; Power Surge (13) is excluded from the original-board adaptation.
@@ -52,8 +52,9 @@ const E = [
  ['mycelium','Мицелий','chyQueen',[3,4],['green','green'],'Поломка в каждом отсеке с мицелием; споры во всех соседних отсеках.'],
  ['regrowth','Отрастание','deathcap',[3,4],['purple'],'Верните погибшего отростка на планшет и жетон в мешок; споры в соседних с отростками отсеках.'],
 ];
-const eventSheetOrder = [0,19,3,9,16,2,12,5,14,6,1,11,17,4,15,18,10,7,8,13];
-export const CHYTRID_EVENT_CARDS = E.map(([effect,name,mover,numbers,growth,text,finish], i) => Object.freeze({ id:'chyEvent'+(i+1), effect,name,mover,numbers,growth,text,finish:finish||'discard',sheetIndex:eventSheetOrder[i], move:{type:'none'}, noise:'all' }));
+// The event sheet is also printed in this order: names, corridor hexagons, mover symbol and
+// the green/purple growth tokens of each card were checked against the print.
+export const CHYTRID_EVENT_CARDS = E.map(([effect,name,mover,numbers,growth,text,finish], i) => Object.freeze({ id:'chyEvent'+(i+1), effect,name,mover,numbers,growth,text,finish:finish||'discard',sheetIndex:i, move:{type:'none'}, noise:'all' }));
 export const CHYTRID_EVENT_BY_ID = Object.fromEntries(CHYTRID_EVENT_CARDS.map(c => [c.id,c]));
 /** «Рост» is printed in colour words on the card, never as the internal key: green/purple. */
 const GROWTH_NAMES = { green: 'зелёный', purple: 'фиолетовый' };

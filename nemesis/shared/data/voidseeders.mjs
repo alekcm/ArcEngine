@@ -48,10 +48,10 @@ const panicRows = [
     ['bandages', 2], ['bandages', 2], ['sabotage', 2], ['sabotage', 2], ['selfHarm', 3],
     ['selfHarm', 3], ['heartAttack', 5], ['heartAttack', 5], ['blindFlee', 2], ['destruction', 4],
 ];
-// IDs predate the art extraction; keep them stable while mapping to the physical sheet.
-const panicSheetOrder = [0,1,2,3,5,6,4,7,8,11,9,10,13,14,12,15,16,17,19,18];
+// The panic sheet is printed in this exact order (5 columns x 4 rows): the mind-level diamond
+// of all twenty cards was read against the print.
 export const VOID_PANIC_CARDS = panicRows.map(([effect, level], index) => Object.freeze({
-    id: 'voidPanic' + (index + 1), effect, level, ...panicDesigns[effect], sheetIndex: panicSheetOrder[index],
+    id: 'voidPanic' + (index + 1), effect, level, ...panicDesigns[effect], sheetIndex: index,
 }));
 export const VOID_PANIC_BY_ID = Object.fromEntries(VOID_PANIC_CARDS.map(card => [card.id, card]));
 

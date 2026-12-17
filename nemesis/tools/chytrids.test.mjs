@@ -187,7 +187,7 @@ test('large creature encounter without growth puts growth and noise, not an atta
 });
 
 test('Chytrid attack cards hit only their printed types, and execute all effects', () => {
-    for(const [id,type,effect] of [['chyAttack1','deathcap','spore'],['chyAttack3','stinkhorn','wound'],['chyAttack4','stinkhorn','cut'],['chyAttack10','stinkhorn','charge'],['chyAttack12','stinkhorn','growth'],['chyAttack14','chyQueen','entangle'],['chyAttack17','stinkhorn','queen'],['chyAttack19','deathcap','spikes']]) {
+    for(const [id,type,effect] of [['chyAttack1','deathcap','spore'],['chyAttack3','stinkhorn','wound'],['chyAttack4','stinkhorn','cut'],['chyAttack10','stinkhorn','charge'],['chyAttack12','stinkhorn','growth'],['chyAttack14','chyQueen','entangle'],['chyAttack17','deathcap','queen'],['chyAttack19','deathcap','spikes']]) {
         const s=fresh(),p=s.players[0],q=s.players[1]; q.room=p.room; p.hand=[]; q.hand=[];
         if(type!=='stinkhorn') placeGerminator(s,p.room);
         const it=spawnChytrid(s,type,p.room); assert.ok(it);
@@ -483,13 +483,15 @@ test('inside-us event stops immediately if placing a growth overruns the ship',(
 });
 
 test('attack images match the effect and toughness of each physical Chytrid card',()=>{
-    const sheet=[['infection',3],['infection',5],['blow',2],['cut',2],['cut',3],['blow',3],['cut',3],['blow',6],['smallGrowth',4],['charge',4],['charge',5],['smallGrowth',2],['blow',5],['entangle',3],['spikes',6],['pseudopod',5],['pseudopod',4],['entangle',5],['spikes',5],['blow',4]];
+    // Read off the printed sheet row by row: toughness splat of every card.
+    const sheet=[['infection',3],['infection',5],['blow',2],['cut',2],['cut',3],['cut',3],['blow',3],['blow',4],['blow',5],['charge',4],['charge',5],['smallGrowth',2],['blow',6],['entangle',3],['entangle',5],['smallGrowth',4],['pseudopod',4],['pseudopod',5],['spikes',5],['spikes',6]];
     assert.equal(new Set(CHYTRID_ATTACK_CARDS.map(c=>c.sheetIndex)).size,20);
     for(const card of CHYTRID_ATTACK_CARDS)assert.deepEqual(sheet[card.sheetIndex],[card.effect,card.toughness],card.id);
 });
 
 test('event images match the physical Chytrid card effect and corridor numbers',()=>{
-    const sheet=[['coolant',[4]],['eruption',[2]],['ventilation',[1]],['shortCircuit',[2]],['airborne',[1]],['cargoSystem',[4]],['through',[1]],['bloom',[1,2]],['mycelium',[3,4]],['inside',[3]],['infectedAir',[1,2]],['darkGrowth',[3]],['server',[1]],['regrowth',[3,4]],['fire',[3]],['airborne',[4]],['inside',[2]],['powerSurge',[2]],['creepingDeath',[4]],['lifeSupport',[3]]];
+    // Read off the printed sheet row by row: corridor hexagons of every card.
+    const sheet=[['coolant',[4]],['lifeSupport',[3]],['shortCircuit',[2]],['inside',[3]],['inside',[2]],['ventilation',[1]],['server',[1]],['cargoSystem',[4]],['fire',[3]],['through',[1]],['eruption',[2]],['darkGrowth',[3]],['powerSurge',[2]],['airborne',[1]],['airborne',[4]],['creepingDeath',[4]],['infectedAir',[1,2]],['bloom',[1,2]],['mycelium',[3,4]],['regrowth',[3,4]]];
     assert.equal(new Set(CHYTRID_EVENT_CARDS.map(c=>c.sheetIndex)).size,20);
     for(const card of CHYTRID_EVENT_CARDS)assert.deepEqual(sheet[card.sheetIndex],[card.effect,card.numbers],card.id);
 });
