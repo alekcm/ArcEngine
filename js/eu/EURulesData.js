@@ -1200,6 +1200,10 @@ const EURulesData = {
         SCIENTIFIC_DISCOUNT: 1,
         // …and its Minor Action: swap an unpicked display Idea for 1 ADM.
         SWAP_POWER: 1,
+        // Instant effects: Constitutional Monarchy's 3 DIP → 1 Stability offer,
+        // Absolute Monarchy's 2 Monarch Power of a chosen type.
+        CONSTITUTIONAL_DIP: 3,
+        ABSOLUTE_POWER: 2,
         // 08-ideas: the display starts as a 3 x 3 grid: 3 Ideas of each type, one
         // of them Basic. The number of faces on a 2023 sheet is ten.
         DISPLAY_PER_TYPE: 3,

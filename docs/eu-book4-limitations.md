@@ -140,8 +140,7 @@ changes. Automatic handling is not proof that a rule is correct.
   married partner may then be Subjugated, Diplomatic Power covering the
   Influence the price lacks — `dipPaid` in the log; the other "DIP counts as
   Influence" interactions, e.g. Call to Arms, are not extended). Not
-  enforced: the remaining line of Far-Reaching Dynasty (Distant Royal
-  Marriages via Diplomatic Power), Guarantor (optional CB token on NPR wars —
+  enforced: Guarantor (optional CB token on NPR wars —
   left to the table because an unused CB costs Prestige in 3A), Republic's
   Phase 1A Ruler swap, the "Instant effect" lines of Transcontinental Unity /
   Guarantor / Trade Privileges / Superior Firepower, and Grand Army's +4 MC as
@@ -221,7 +220,7 @@ changes. Automatic handling is not proof that a rule is correct.
 
 Final run of this pass (types via `tsc -p tsconfig.json`, every
 `tests/*.test.mjs` file run one by one with `node --test`): types are clean;
-99 test files, 1727 tests, all pass. The earlier failure `HRE and Italy off-map
+99 test files, 1742 tests, all pass. The earlier failure `HRE and Italy off-map
 powers cannot be subjugated or have their capital occupied` is fixed:
 `peaceTermReason` now refuses Full Annexation of an off-map Realm (its Main
 Flag cannot be Sieged, HRE/Italy p. 11).

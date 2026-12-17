@@ -5706,18 +5706,18 @@ function ideaInstantEffect(state, mat, face) {
             break;
         }
         case 'Constitutional Monarchy':
-            if ((mat.monarch?.dip || 0) >= 3 && (mat.stability || 0) < EURulesData.STABILITY.MAX) queue([{ op: 'choice', label: 'Constitutional Monarchy: 3 дипломатии за 1 стабильность?', choices: [
-                { id: 'pay', label: 'Заплатить 3 дипломатии', steps: [{ op: 'gain', values: { dip: -3, stability: 1 } }] },
+            if ((mat.monarch?.dip || 0) >= EURulesData.IDEAS.CONSTITUTIONAL_DIP && (mat.stability || 0) < EURulesData.STABILITY.MAX) queue([{ op: 'choice', label: `Constitutional Monarchy: ${EURulesData.IDEAS.CONSTITUTIONAL_DIP} дипломатии за 1 стабильность?`, choices: [
+                { id: 'pay', label: `Заплатить ${EURulesData.IDEAS.CONSTITUTIONAL_DIP} дипломатии`, steps: [{ op: 'gain', values: { dip: -EURulesData.IDEAS.CONSTITUTIONAL_DIP, stability: 1 } }] },
                 { id: 'skip', label: 'Отказаться', steps: [] }] }]);
             break;
-        case 'Free Trade': queue([{ op: 'action', action: 'trade', accepted: true }]); break;
-        case 'Trade Privileges': queue([{ op: 'refreshMerchant' }, { op: 'action', action: 'trade', accepted: true }]); break;
+        case 'Free Trade': queue([{ op: 'action', action: 'trade', accepted: true, skipIfImpossible: true }]); break;
+        case 'Trade Privileges': queue([{ op: 'refreshMerchant' }, { op: 'action', action: 'trade', accepted: true, skipIfImpossible: true }]); break;
         case 'Superior Firepower': queue([{ op: 'action', action: 'recruit', types: ['artillery'], maximum: 4, halfCost: true, landOnly: true, artilleryGranted: true }]); break;
         case 'Guarantor': queue([{ op: 'influence', amount: 1, selector: { kind: 'areas' } }]); break;
         case 'Transcontinental Unity': queue([{ op: 'develop', selector: { kind: 'towns', owner: 'self', small: true, distant: true }, count: 1 }]); break;
         case 'Absolute Monarchy':
             gain('stability', -1);
-            queue([{ op: 'choice', label: 'Absolute Monarchy: 2 власти какого типа?', choices: ['adm', 'dip', 'mil'].map(k => ({ id: k, label: k, steps: [{ op: 'gain', values: { [k]: 2 } }] })) },
+            queue([{ op: 'choice', label: `Absolute Monarchy: ${EURulesData.IDEAS.ABSOLUTE_POWER} власти какого типа?`, choices: ['adm', 'dip', 'mil'].map(k => ({ id: k, label: k, steps: [{ op: 'gain', values: { [k]: EURulesData.IDEAS.ABSOLUTE_POWER } }] })) },
                 { op: 'displayFromDiscard' }]);
             break;
         default: break;
@@ -18962,7 +18962,8 @@ function scriptAction(state, task) {
         const pending = tradePending(state, seat);
         if (!pending) {
             const result = scriptCommand(state, task, { t: 'trade' });
-            if (!result.ok) throw new Error(result.reason);
+            // An Idea's instant Trade Action with no Trade Cards (or no Merchant) is simply forgone.
+            if (!result.ok) { if (s.skipIfImpossible) return true; throw new Error(result.reason); }
         }
         const table = tradePending(state, seat);
         if (!table) return true;
