@@ -18651,6 +18651,20 @@ function powerStruggleById(id) {
     return null;
 }
 
+/** Land Areas with a Port in a Sea Zone adjacent to the named maritime Node. */
+function powerStruggleNodeAreas(state, node) {
+    const areas = new Set();
+    for (const zone of EUGeography.book().seas.zones || []) {
+        if (!(zone.nodes || []).some(n => n.toLowerCase() === node.toLowerCase())) continue;
+        if (EURules.isOffLimits(state, zone.name)) continue;
+        for (const port of zone.ports || []) {
+            const area = EUGeography.province(port.name, state)?.area || EUGeography.areaName(port.name, state);
+            if (area && !EURules.isOffLimits(state, area)) areas.add(area);
+        }
+    }
+    return [...areas];
+}
+
 /** Resolve printed Area names and the geographical rules printed on a card. */
 function powerStruggleAreas(state, card) {
     if (!card) return [];
@@ -18676,6 +18690,9 @@ function powerStruggleAreas(state, card) {
         for (const p of Object.values(snapshot.provinces)) {
             if (p.gold && EUGeography.area(p.area, state)?.distant) add(p.area);
         }
+    }
+    if (card.id === 'PSB-2') for (const node of EURulesData.POWER_STRUGGLE.DISTANT_TRADE_NODES) {
+        for (const area of powerStruggleNodeAreas(state, node)) add(area);
     }
     if (card.id === 'PSB-5') {
         add('POMERANIA');
@@ -18859,6 +18876,38 @@ function scorePowerStruggles(state) {
             : powerStruggleAreas(state, card);
         const scored = [];
         for (const area of areas) scored.push(...scoreBattleground(state, area, cfg));
+        if (card.id === 'PS-4') {
+            const region = new Set(areas), players = matsAtTable(state);
+            const totals = players.map(({ mat }) => ({ mat, units: (mat.armies || [])
+                .filter(a => region.has(a.where)).flatMap(a => a.units || [])
+                .reduce((n, u) => n + (u.count || 0), 0) }));
+            const most = Math.max(0, ...totals.map(r => r.units));
+            const leaders = totals.filter(r => r.units === most && most > 0);
+            if (leaders.length === 1) scored.push({ realm: leaders[0].mat.id, area: '',
+                prestige: cfg.SILK_ROUTE_UNIT_BONUS, why: 'больше всех войск на Шёлковом пути' });
+            for (const { mat } of players) {
+                const minimum = cfg.SILK_ROUTE_MIN_TOWNS[mat.id];
+                if (minimum && (mat.towns || []).filter(t => region.has(t.area)).length < minimum)
+                    scored.push({ realm: mat.id, area: '', prestige: -cfg.SILK_ROUTE_PENALTY,
+                        why: 'недостаточно городов на Шёлковом пути' });
+            }
+        }
+        if (card.id === 'PSB-2') {
+            const players = matsAtTable(state);
+            const counts = new Map(players.map(({ mat }) => [mat.id, 0]));
+            for (const node of cfg.DISTANT_TRADE_NODES) {
+                const adjacent = new Set(powerStruggleNodeAreas(state, node));
+                const present = players.filter(({ mat }) => (mat.towns || []).some(t => adjacent.has(t.area)));
+                for (const { mat } of present) counts.set(mat.id, counts.get(mat.id) + 1);
+                if (present.length === 1) scored.push({ realm: present[0].mat.id, area: node,
+                    prestige: cfg.DISTANT_TRADE_SOLE, why: 'единственная держава с городом у торгового узла' });
+            }
+            for (const { mat } of players) if (cfg.DISTANT_TRADE_REQUIRED_REALMS.includes(mat.id)
+                && counts.get(mat.id) < cfg.DISTANT_TRADE_REQUIRED_NODES) {
+                scored.push({ realm: mat.id, area: '', prestige: -cfg.DISTANT_TRADE_PENALTY,
+                    why: 'недостаточно торговых узлов с соседними городами' });
+            }
+        }
         for (const row of scored) {
             const mat = matOf(state, row.realm);
             if (!mat || (scRules.botNoPrestige && mat.bot)) continue;

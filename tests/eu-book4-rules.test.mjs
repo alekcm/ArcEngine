@@ -289,3 +289,45 @@ test('scripted S4-01 orange symbol queues two expansions for each printed DNPR',
     assert.equal(tasks.length, 4);
     assert.equal(tasks.map(t => t.ids.join(',')).sort().join(','), 'austria,austria,castile,castile');
 });
+
+test('PSB-2 marks node-adjacent Areas and scores exclusive and insufficient presence', () => {
+    const P = contentTable(['england', 'france'], '');
+    const card = P.get('powerStruggleById')('PSB-2');
+    const areas = P.get('powerStruggleAreas')(P.s, card);
+    assert.ok(areas.includes('BENGAL')); assert.ok(areas.includes('JAVA')); assert.ok(areas.includes('KOREA'));
+    const e = P.s.mats[0], f = P.s.mats[1];
+    e.towns = [{ name: 'Bengal', area: 'BENGAL', size: 'small' }, { name: 'Java', area: 'JAVA', size: 'small' }];
+    f.towns = [{ name: 'Korea', area: 'KOREA', size: 'small' }];
+    e.vassals = []; f.vassals = []; e.prestige = 10; f.prestige = 10;
+    P.s.powerStruggles.active = ['PSB-2'];
+    const result = P.get('scorePowerStruggles')(P.s);
+    const extra = result.rows.filter(r => r.why.includes('торгов'));
+    assert.equal(extra.filter(r => r.realm === 'england' && r.prestige === 2).length, 2);
+    assert.equal(extra.filter(r => r.realm === 'france' && r.prestige === -3).length, 1);
+    assert.equal(extra.some(r => r.realm === 'france' && r.prestige === 2), false);
+    assert.equal(extra.some(r => r.realm === 'england' && r.prestige < 0), false);
+});
+
+test('HRE & Italy off-map NPR Strength includes twice base manpower and on-map tax', () => {
+    const P = contentTable(['milan'], 'S4-05'), npr = P.get('EUNpr');
+    const tax = npr.provinces(P.s, 'france').reduce((n, p) => n + p.tax, 0);
+    assert.equal(npr.strength(P.s, 'france'), 20 + tax);
+    const Q = contentTable(['france'], 'S4-05'), qnpr = Q.get('EUNpr');
+    assert.equal(qnpr.strength(Q.s, 'france'), qnpr.allProvinces(Q.s, 'france').reduce((n, p) => n + p.tax + qnpr.extraManpower(Q.s, p.name), 0));
+});
+
+test('Silk Route scores a unique unit leader and printed realm town thresholds', () => {
+    const P = contentTable(['persia', 'muscovy'], 'S4-03'), [p, m] = [P.s.mats[0], P.s.mats[1]];
+    p.towns = [{ name: 'Samarkand', area: 'SAMARKAND', size: 'small' }];
+    m.towns = [{ name: 'Khiva', area: 'KHIVA', size: 'small' }, { name: 'Bukhara', area: 'SAMARKAND', size: 'small' }];
+    p.armies = [{ where: 'SAMARKAND', units: [{ type: 'infantry', count: 3 }] }];
+    m.armies = [{ where: 'KHIVA', units: [{ type: 'infantry', count: 2 }] }];
+    P.s.powerStruggles.active = ['PS-4'];
+    const rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'persia' && r.prestige === 3 && r.why.includes('войск')));
+    assert.ok(rows.some(r => r.realm === 'persia' && r.prestige === -3));
+    assert.ok(!rows.some(r => r.realm === 'muscovy' && r.prestige < 0));
+    P.s.powerStruggles.active = ['PS-4']; m.armies[0].units[0].count = 3;
+    const tied = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(!tied.some(r => r.why.includes('войск')));
+});

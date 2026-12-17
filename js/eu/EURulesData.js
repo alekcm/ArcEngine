@@ -736,6 +736,14 @@ const EURulesData = {
         // Claims in a Battleground Area of the Active or Upcoming card cost this
         // (§17.4 "Claims in Battleground Areas"), not the normal price.
         CLAIM_DIP_COST: 1,
+        DISTANT_TRADE_NODES: ['Indian Ocean', 'East Indies', 'China & Japan'],
+        DISTANT_TRADE_SOLE: 2,
+        DISTANT_TRADE_REQUIRED_REALMS: ['france', 'castile', 'england'],
+        DISTANT_TRADE_REQUIRED_NODES: 2,
+        DISTANT_TRADE_PENALTY: 3,
+        SILK_ROUTE_UNIT_BONUS: 3,
+        SILK_ROUTE_MIN_TOWNS: { 'great-horde': 3, persia: 3, muscovy: 2 },
+        SILK_ROUTE_PENALTY: 3,
     },
 
     /**
@@ -814,6 +822,7 @@ const EURulesData = {
         // §13.4: Distant NPR defense doubles Province Tax, unless it bears Ill Health.
         // This does not double Strength, Allied recruitment or +1 Manpower tokens.
         DISTANT_DEFENSE_MULTIPLIER: 2,
+        OFF_MAP_STRENGTH_MULTIPLIER: 2,
         // §13.5 step 2: "add Unrest to 2 Towns/Vassals belonging to players at War
         // with the NPR".
         INVASION_UNREST: 2,

@@ -780,6 +780,11 @@ const EUNpr = {
             : EUGeography.provinceName(raw, state) === name) ? 1 : 0);
     },
     strength(state, id) {
+        const offMap = this._scenario(state)?.rules?.hreItalyOffMap?.[id];
+        if (offMap && this.isNpr(state, id)) {
+            return offMap.manpower * EURulesData.NPR.OFF_MAP_STRENGTH_MULTIPLIER
+                + this.provinces(state, id).reduce((n, p) => n + p.tax, 0);
+        }
         return this.allProvinces(state, id).reduce((n, p) => n + p.tax + this.extraManpower(state, p.name), 0);
     },
 
