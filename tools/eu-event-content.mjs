@@ -257,7 +257,10 @@ card('41A-1', op('ideaRow'), may(op('ideaReplacement')), all(either([research({}
 card('41A-2', op('industrialRevolution'));
 card('42A-2', op('congress'));
 card('43A-2', op('militaryReforms'), either(research('Revolutionary Regime', {}, { discount: 1 }), gain({ stability: -4 })), op('clearRebelsUnrest'), unrest(2), rebels(3, realmAreas()), who({ playersNear: 'actor', except: 'actor' }, when({ withoutIdea: 'Revolutionary Regime' }, gain({ stability: -2 }), unrest(2), claim(realmAreas('actor')))));
-card('455B', gain({ prestige: 3, mil: 4 }), op('coalition'));
+// The DD reprints have identical main text; their secondary symbols remain
+// attached to each printed card by the Event extraction.
+for (const id of ['455B', '370B', '461B']) card(id, gain({ prestige: 3, mil: 4 }), op('coalition'));
+
 card('456B', gain({ mil: 4 }), discard('ruler'), op('setStability', { value: -1 }), op('napoleon'), act('war'));
 card('457B', op('americanIndependence'));
 card('458B', gain({ mil: 1 }), op('terror'));

@@ -66621,7 +66621,21 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-3-b-events-370-374.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "gain",
+                "values": {
+                  "prestige": 3,
+                  "mil": 4
+                }
+              },
+              {
+                "op": "coalition"
+              }
+            ]
+          }
         },
         {
           "id": "371B",
@@ -68216,7 +68230,21 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-4-b-events-459-463.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "gain",
+                "values": {
+                  "prestige": 3,
+                  "mil": 4
+                }
+              },
+              {
+                "op": "coalition"
+              }
+            ]
+          }
         },
         {
           "id": "462B",

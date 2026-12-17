@@ -984,3 +984,34 @@ test('367B: local markets have no payment and do not reward the active PR', () =
     assert.equal(actor.prestige, 0); assert.equal(actor.ducats, 10);
     finishChoices(P);
 });
+
+for (const [id, age] of [['370B', 3], ['461B', 4]]) {
+    test(id + ': coalition reprint selects rival, resolves sides and starts war', () => {
+        const P = contentTable(['france', 'england', 'castile'], 'S3-01');
+        P.s.turn.age = age;
+        P.s.mats[0].prestige = 0; P.s.mats[0].monarch.mil = 2;
+        P.s.mats[2].monarch.mil = 2;
+        beginEvent(P, id);
+        assert.equal(P.s.mats[0].prestige, 3);
+        assert.equal(P.s.mats[0].monarch.mil, 6);
+        assert.equal(P.s.contentEvent.question.seat, 0);
+        assert.ok(P.s.contentEvent.question.choices.some(c => c.id === 'england'));
+        success(answer(P, 'resolve', { pick: ['england'] }));
+        assert.equal(P.s.contentEvent.question.seat, 2);
+        success(answer(P, 'actor'));
+        assert.equal(P.s.mats[2].monarch.mil, 3, 'one PR was on the opposite side');
+        assert.ok(P.get('warBetween')(P.s, 'france', 'england'));
+        assert.ok(P.get('warBetween')(P.s, 'castile', 'england'));
+        finishChoices(P);
+    });
+}
+
+test('coalition reprints keep their own printed secondary effects', () => {
+    const P = contentTable(['france', 'england'], 'S3-01');
+    const cards = P.get('EU_DATA').events.cards;
+    const effects = id => P.get('eventEffects')(cards.find(c => c.id === id)).keys;
+    assert.ok(effects('370B').includes('attrition'));
+    assert.ok(effects('370B').includes('dnpr'));
+    assert.ok(effects('461B').includes('pirates'));
+    assert.equal(effects('461B').includes('attrition'), false);
+});
