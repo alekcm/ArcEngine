@@ -18801,9 +18801,11 @@ function scoreBattleground(state, area, cfg, card = null) {
     if (!key) return rows;
     const seated = matsAtTable(state);
     for (const { mat } of seated) {
+        if (card?.id === 'PSB-9' && Object.values(EUGeography.snapshot(state).provinces)
+            .some(p => p.area === key && missionIsCore(state, p.name, mat.id, true))) continue;
         let tax = 0;
         const vassalNames = new Set((mat.vassals || []).map(v => v.name));
-        const eligible = province => card?.id !== 'PS-6' || !missionIsCore(state, province.name, mat.id, true);
+        const eligible = province => !['PS-2', 'PS-6'].includes(card?.id) || !missionIsCore(state, province.name, mat.id, true);
         for (const province of EURules.landOf(state, mat)) {
             if (vassalNames.has(province.name) || !eligible(province)) continue;
             if (String(province.area || '').toUpperCase() !== key) continue;
@@ -18880,6 +18882,26 @@ function scorePowerStruggles(state) {
             : powerStruggleAreas(state, card);
         const scored = [];
         for (const area of areas) scored.push(...scoreBattleground(state, area, cfg, card));
+        if (card.id === 'PS-2') {
+            const players = matsAtTable(state), region = new Set(areas);
+            for (const realm of EUNpr.realms(state)) {
+                if (!EUNpr.isNpr(state, realm.id)) continue;
+                const realmAreas = [...new Set(EUNpr.provinces(state, realm.id).map(p => p.area).filter(a => region.has(a)))];
+                if (!realmAreas.length) continue;
+                const eligible = players.filter(({ mat }) => realmAreas.reduce((n, a) => n + effectiveInfluence(state, mat, a), 0)
+                    >= cfg.IMPERIAL_BALANCE_INFLUENCE);
+                if (eligible.length === 1) scored.push({ realm: eligible[0].mat.id, area: '',
+                    prestige: cfg.IMPERIAL_BALANCE_PER_NPR, why: 'единственная держава с влиянием в ' + realm.id });
+            }
+        }
+        if (card.id === 'PSB-9') {
+            const players = matsAtTable(state);
+            for (const { mat } of players) if (EUSiege.provinces(state).some(p => p.capital
+                && p.occupiedBy?.realm === mat.id && players.some(other => other.mat.id === p.owner && other.mat.id !== mat.id))) {
+                scored.push({ realm: mat.id, area: '', prestige: cfg.NAPOLEON_CAPITAL_BONUS,
+                    why: 'оккупирована столица соперника' });
+            }
+        }
         const required = cfg.AREA_REQUIREMENTS[card.id];
         if (required) for (const { mat } of matsAtTable(state)) {
             if (!required.realms.includes(mat.id)) continue;

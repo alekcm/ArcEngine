@@ -754,6 +754,9 @@ const EURulesData = {
         BALKANS_UNIT_BONUS: 3,
         BALKANS_MIN_TOWNS: { ottomans: 6, austria: 6, poland: 4 },
         ITALIAN_WARS_CONTROLLER_BONUS: 2,
+        IMPERIAL_BALANCE_INFLUENCE: 3,
+        IMPERIAL_BALANCE_PER_NPR: 1,
+        NAPOLEON_CAPITAL_BONUS: 5,
     },
 
     /**

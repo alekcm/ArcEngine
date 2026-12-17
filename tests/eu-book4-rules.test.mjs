@@ -402,3 +402,36 @@ test('Balkans scores unit majority and realm Town count; Northern War checks Are
     p.towns.pop(); P.s.powerStruggles.active = ['PSB-6'];
     assert.ok(P.get('scorePowerStruggles')(P.s).rows.some(r => r.realm === p.id && r.prestige === -3));
 });
+
+test('Imperial Balance excludes starting cores and rewards sole qualifying Influence per NPR', () => {
+    const P = contentTable(['austria', 'france'], ''), [a, f] = [P.s.mats[0], P.s.mats[1]];
+    a.towns = [{ name: 'Wien', area: 'AUSTRIA', size: 'large' }]; a.vassals = [];
+    f.towns = [{ name: 'Paris', area: 'SEINE', size: 'large' }]; f.vassals = [];
+    a.influence = [{ area: 'bohemia', value: 3 }]; f.influence = [{ area: 'bohemia', value: 2 }];
+    const E = P.get('EUNpr'); assert.ok(E.isNpr(P.s, 'bohemia'));
+    assert.ok(E.provinces(P.s, 'bohemia').some(p => p.area === 'BOHEMIA'));
+    const card = P.get('powerStruggleById')('PS-2'), cfg = P.get('EURulesData').POWER_STRUGGLE;
+    assert.equal(P.get('scoreBattleground')(P.s, 'AUSTRIA', cfg, card).filter(r => r.realm === 'austria').length, 0);
+    P.s.powerStruggles.active = ['PS-2'];
+    let rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'austria' && r.why.endsWith('bohemia') && r.prestige === 1));
+    f.influence[0].value = 3; P.s.powerStruggles.active = ['PS-2'];
+    rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(!rows.some(r => r.why.endsWith('bohemia')), 'two qualifying PRs invalidate exclusivity');
+});
+
+test('Napoleonic Wars excludes original Core Areas and awards one opponent-capital bonus', () => {
+    const P = contentTable(['austria', 'france'], ''), [a, f] = [P.s.mats[0], P.s.mats[1]];
+    a.towns = [{ name: 'Wien', area: 'AUSTRIA', size: 'large', capital: true },
+        { name: 'Milano', area: 'LOMBARDY', size: 'large' }]; a.vassals = [];
+    f.towns = [{ name: 'Paris', area: 'SEINE', size: 'large', capital: true,
+        occupiedBy: { seat: 0, realm: 'austria' } }]; f.vassals = [];
+    a.occupied = [{ name: 'Paris', owner: 'france', size: 'large' }];
+    const cfg = P.get('EURulesData').POWER_STRUGGLE, card = P.get('powerStruggleById')('PSB-9');
+    assert.equal(P.get('scoreBattleground')(P.s, 'AUSTRIA', cfg, card).filter(r => r.realm === 'austria').length, 0);
+    P.s.powerStruggles.active = ['PSB-9'];
+    const rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.equal(rows.filter(r => r.realm === 'austria' && r.why.includes('столица') && r.prestige === 5).length, 1);
+    f.towns[0].occupiedBy = null; a.occupied = []; P.s.powerStruggles.active = ['PSB-9'];
+    assert.ok(!P.get('scorePowerStruggles')(P.s).rows.some(r => r.why.includes('столица')));
+});
