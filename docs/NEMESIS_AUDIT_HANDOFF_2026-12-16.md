@@ -92,19 +92,21 @@ The handoff file is included in the audit commit. Resolve its exact hash with `g
 Сверка с печатными картами из `Nemesis/Колоды/*.png` и `Nemesis/Оригинальная игра/Персонажи/*.png`
 показала, что часть изменений этой ветки расходится с напечатанными текстами. Откатано/исправлено:
 
-- **Игольник.** На карте: «can only be loaded … by using Reagent or Significant Items (instead of their
-  normal effect)». «Стимуляторы» источником не являются; текст карты и `canLoadWith` возвращены к
-  Реагенту, тесты `CARD-04d/04g`, `MECH-WEAPON-02` переписаны наоборот.
+- **Игольник.** *(Откатано 2026-12-17, см. раунд 4: текст листа говорит «Reagent or Stimulant Items».)*
+  Тогда: текст карты и `canLoadWith` были сведены к Реагенту, тесты `CARD-04d/04g`, `MECH-WEAPON-02`
+  переписаны наоборот.
 - **Опыт ремонта (Damage Expertise).** На карте: «Destroyed Doors can be Closed using this Action» —
   ветка `fix:` и текст карты восстановлены (`FD-10`), «нельзя закрыть» было выдумкой.
 - **Ab Ovo / Некроскопия / Срочное вскрытие.** *(Откатано 2026-12-17, см. раунд 3 ниже: чтение
   «в повелительном наклонении» было ошибкой.)* Тогда: `analyzedByAnyone` удалён; попутно исправлено,
   что анализ при отсутствии адаптаций не записывался в `state.analyzed` (цель становилась недостижимой).
   `OBJ-02/02b/04`.
-- **Огнетушитель.** На карте «Выберите Чужого в вашей Комнате» — фильтр «только взрослый» убран
-  (`SUPPORT-EXTINGUISHER-01`), у Реагента ограничение «взрослый» осталось, как напечатано.
-- **Инженерный набор.** «Discard a Malfunction or a Fire» без ограничения комнаты: добавлен выбор
-  токена в любой комнате (`ITEM-ENG-02`), двери по-прежнему по всему кораблю.
+- **Огнетушитель.** На карте «Repel 1 Intruder from the Room» — фильтр «только взрослый» убран
+  (`SUPPORT-EXTINGUISHER-01`), у Реагента ограничение «взрослый» осталось, как напечатано. Тушение
+  пожара в чужой комнате из коммита `d370f95` **отменено** в раунде 4: правило 1.1 делает цель локальной.
+- **Инженерный набор.** *(Откатано 2026-12-17, см. раунд 4: правило 1.1 требует локальной цели.)*
+  Тогда: добавлен выбор токена в любой комнате (`ITEM-ENG-02`); теперь токен снова убирается только
+  в комнате применяющего, защита от пустого меню сохранена.
 - **Лечащие предметы.** Требование к применению учитывает другого персонажа в комнате (14.8), а не
   только владельца (`ITEM-REQUIREMENTS-05b`).
 - **Тесты.** `blueprints-ui`, `chy-models`, `redux-carnomorphs` читали файлы относительно CWD и падали
@@ -152,3 +154,72 @@ Priority One, Perfect Specimen, Ab Ovo.
 находящиеся в игре), «в слоте рук» как отдельная зона (движок знает только тяжёлые слоты), подсчёт
 туш при уничтожении корабля и физическая нумерация игроков за столом (в движке `number` раздаётся
 случайно при подготовке).
+
+## Раунд 4 (2026-12-17): правила прочитаны целиком, повторная сверка коммитов прошлого чата и целей
+
+Правила прочитаны по текстовым расшифровкам: `RULEBOOK_REDUX_EN.md` (все 25 страниц),
+`RULES_ORIGINAL_OBJECTIVES_END_RU.md`, `RULES_ORIGINAL_ITEMS_RU.md`, `RULES_ORIGINAL_SETUP_RU.md`,
+`RULES_ORIGINAL_MODES_REFERENCE_RU.md`; карты — по `SHEETS_KOLODY.md` (OCR листов `Nemesis/Колоды`),
+`CARDS_ORIGINAL_OBJECTIVES_RU.md` и `CARDS_ORIGINAL_ITEMS_RU.md`. Изображения в этом раунде не читались.
+
+### Что в правилах решает спорные места
+
+- **1.1 Local effects (стр. 2):** «Every effect whose target is not clearly specified or defined is
+  local: resolve it in the same Room… For example, „Discard a Malfunction marker“ allows you to discard
+  one from your Room or from an object in that Room.» Это прямой ответ на карты «Discard a Malfunction
+  or a Fire»: без имени комнаты цель — своя комната.
+- **14.8 (стр. 14):** лечащим предметом можно лечить другого персонажа в своей комнате с его согласия —
+  правка требований к лечению подтверждена.
+- **17.1 (стр. 17):** «Knowledge cannot exceed 8» — «max Knowledge» на карте Pursue of Science означает 8.
+- **18.2/18.3 (стр. 18):** Лаборатория анализирует Human Corpse, Intruder Carcass, Intruder Egg; тип
+  объекта один на все удаления адаптаций — синий жетон и «человеческий труп» считаются одним типом.
+- **23.2 (стр. 23):** «Hibernating Characters die if the ship does not reach Earth, unless their
+  Objective provides a specific exception» — исключение по своей цели, а у BFF дополнительно по цели друга.
+- **2.4 шаг 22 (стр. 3):** «Remove Objective cards intended for more players than are taking part» —
+  фильтр колоды целей по значку числа игроков.
+- **11.4 (стр. 11)** и **21.6 (стр. 21):** смерть Королевы и «Гнездо уничтожено = все яйца убраны» —
+  соответствуют предикатам целей.
+
+### Откат выдумок прошлого чата
+
+1. **Огнетушитель, пожар в любой комнате** (`d370f95`) — отменено: правило 1.1. Снова только своя
+   комната; тест `SUPPORT-EXTINGUISHER-02` фиксирует это, `SUPPORT-EXTINGUISHER-01` (любой чужой)
+   оставлен, потому что так напечатано.
+2. **Инженерный набор, токен в любой комнате** (`0413bbc`, `ITEM-ENG-02`) — отменено по той же причине;
+   защита от пустого меню из `f12eb77` сохранена, она не про правила.
+3. **Игольник только с Реагентом** (`0413bbc`) — отменено: OCR листа `ItemDeck` читает «…by using
+   Reagent or Stimulant Items (instead of their normal effect)». `canLoadWith` снова принимает
+   `stimulants`, текст карты и `LOAD_SOURCE_NAMES` восстановлены, тесты `CARD-04d/04g`, `MECH-WEAPON-02`
+   переписаны обратно.
+4. **Подтверждено и оставлено:** Опыт ремонта может закрыть уничтоженную дверь (текст листа Field Data);
+   Огнетушитель отгоняет любого чужого; лечащие предметы применяются ради другого персонажа (14.8);
+   нормализация синего жетона к типу `corpse` при анализе (18.2).
+
+### Открытый вопрос, который НЕ менялся
+
+`Open or Close 1 Door` на Инженерном наборе и «Разрушении» движок по-прежнему применяет по всему
+кораблю. Правило 1.1 требует локальной цели, но дверь не находится в комнате; в других картах та же
+формулировка печатается как «nearby Corridors». Пока это помечено **U** в аудите карт: менять без
+прямого текста — такая же выдумка, как и оставлять как есть, поэтому поведение не тронуто.
+
+### Цели: повторная сверка только по тексту
+
+Предикаты `checkObjective` сверены с OCR-текстом обоих листов целей и с правилами 23.2/11.4/21.6/17.1 —
+расхождений не осталось: BFF (включая исключение гибернации у друга), Disclosure, Disposing,
+Post-mortem (синий труп), Heroic Escape, Highest Bidder (Support-подколода), Hoarder (5 не стартовых,
+зелёный+красный+жёлтый), Insurance Fraud (Deep Space), Oldest Friend, Pristine, Pursuit, Quarantine,
+Trophy Hunter (красный труп, `who != null`), Veni Vidi Vici, Ab Ovo, Alien Cover-up, Bug Hunt, Contract,
+Extreme Field Biology, Fortune, Greener, Harsh, Hostile, Necroscopy, Priceless, Priority One,
+Perfect Specimen, Right Moment.
+
+Тексты карт приведены к печатным: убраны добавленные мной пояснения «(кем угодно)», «(в слоте рук)» у
+Disclosure, «(8)» у Pursuit и «(а не синим трупом экипажа)» у Trophy Hunter — разъяснения перенесены в
+комментарии кода и в аудит, а не в текст карты.
+
+**Значки числа игроков:** из OCR подтверждаются Ab Ovo 2+, Extreme Field Biology 2+, Greener 2+,
+Hostile 4+, Necroscopy 2+, Priceless 2+, Priority One 2+, Perfect Specimen 2+, Right Moment 2+,
+BFF 4+, Highest Bidder 3+, Disclosure 2+, Disposing 2+, Insurance Fraud 2+, Oldest Friend 2+,
+Quarantine 3+, Trophy Hunter 5+. Остальные значения в `minPlayers` (Heroic Escape, Pristine, Hoarder,
+Pursuit, Veni, Post-mortem, Alien Cover-up, Bug Hunt, Contract, Fortune, Harsh) взяты из моего чтения
+листов в предыдущем ходе; текст их не подтверждает (у Fortune OCR даёт «+2»), поэтому они остаются
+**R/U** — при следующей сверке по изображениям их нужно проверить первыми.

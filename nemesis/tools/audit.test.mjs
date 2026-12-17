@@ -374,19 +374,24 @@ test('ITEM-ENG-01 / Engineering Equipment may toggle a Door anywhere on the Ship
     choose(s, far.id);
     assert.equal(s.ship.corridors[far.id].door, 'open');
 });
-test('ITEM-ENG-02 / Engineering Equipment discards a Malfunction or Fire token in any Room', () => {
+test('ITEM-ENG-02 / Engineering Equipment discards a Malfunction or Fire token in your own Room only', () => {
     const s = fresh(), p = s.players[0];
     const equipment = inst(s, 'engineeringEquipment');
     p.items.push(equipment);
     const far = Object.keys(s.ship.rooms).find(id => id !== p.room);
     s.roomState[far].malfunction = true;
     s.roomState[far].fire = true;
+    s.roomState[p.room].malfunction = true;
+    s.roomState[p.room].fire = true;
     execute(s, { op: 'item.use', player: p.id, uid: equipment.uid, then: { op: 'noop' } });
-    assert.ok(s.prompt.options.some(o => o.id === 'malf:' + far));
-    assert.ok(s.prompt.options.some(o => o.id === 'fire:' + far));
-    choose(s, 'fire:' + far);
-    assert.equal(s.roomState[far].fire, false);
-    assert.equal(s.roomState[far].malfunction, true, 'only the chosen token is removed');
+    // Rules 1.1 (Local effects): "Discard a Malfunction or a Fire" names no Room, so the token
+    // must be in the Room of the Character using the item.
+    assert.equal(s.prompt.options.some(o => o.id === 'malf:' + far), false, 'a distant Malfunction is not a target');
+    assert.equal(s.prompt.options.some(o => o.id === 'fire:' + far), false, 'a distant Fire is not a target');
+    choose(s, 'fire');
+    assert.equal(s.roomState[p.room].fire, false);
+    assert.equal(s.roomState[p.room].malfunction, true, 'only the chosen token is removed');
+    assert.equal(s.roomState[far].fire, true, 'the distant Room is untouched');
 });
 test('ITEM-01 / Medkit: remove a serious wound AND restore three health in the same use', () => {
     const s = fresh(), p = s.players[0];
@@ -1910,7 +1915,8 @@ test('CARD-04 / weapons that print "can only be loaded by …" refuse everything
     assert.equal(canLoadWith('sixShooter', 'cartridge'), true);
     assert.equal(canLoadWith('needleGun', 'armory'), false);
     assert.equal(canLoadWith('needleGun', 'reagent'), true);
-    assert.equal(canLoadWith('needleGun', 'stimulants'), false, 'Stimulants are not a printed reload source');
+    assert.equal(canLoadWith('needleGun', 'stimulants'), true,
+        'the card names Reagent or Stimulant Items as the loading source');
     assert.equal(canLoadWith('needleGun', 'caffeine'), false);
     assert.equal(canLoadWith('grenadeLauncher', 'grenade'), true);
     for (const source of ['armory', 'cables', 'energyCharge', 'itShouldWork', 'computer'])
@@ -1929,18 +1935,29 @@ test('CARD-04c / Reagent can load one Needle Gun round instead of placing Fire',
     assert.equal(s.itemDiscard.yellow.filter(key => key === 'reagent').length, 1);
     assert.equal(s.roomState[p.room].fire, false, 'loading replaces the normal Fire effect');
 });
-test('CARD-04d / Stimulants do not load the Needle Gun and keep their printed draw effect', () => {
+test('CARD-04d / Stimulants do load the Needle Gun, and their printed draw effect stays available', () => {
+    const s = fresh(['medic', 'soldier']), p = s.players[0];
+    const gun = inst(s, 'needleGun', { ammo: 0 }), stimulants = inst(s, 'stimulants');
+    p.items = [gun, stimulants];
+    execute(s, { op: 'item.use', player: p.id, uid: stimulants.uid, then: { op: 'noop' } });
+    assert.equal(s.prompt.kind, 'choice');
+    assert.equal(s.prompt.options.some(option => option.id === 'load'), true,
+        'the card allows Reagent or Stimulant Items to load the gun instead of their normal effect');
+    choose(s, 'load');
+    assert.equal(gun.ammo, 1);
+    assert.equal(p.items.includes(stimulants), false, 'the one-use Stimulants are spent');
+    assert.equal(s.itemDiscard.green.filter(key => key === 'stimulants').length, 1);
+});
+
+test('CARD-04d2 / Stimulants used for their normal mode still draw two cards', () => {
     const s = fresh(['medic', 'soldier']), p = s.players[0];
     const gun = inst(s, 'needleGun', { ammo: 0 }), stimulants = inst(s, 'stimulants');
     p.items = [gun, stimulants];
     const deckBefore = p.deck.length, handBefore = p.hand.length;
     execute(s, { op: 'item.use', player: p.id, uid: stimulants.uid, then: { op: 'noop' } });
-    assert.equal(s.prompt.kind, 'choice');
-    assert.equal(s.prompt.options.some(option => option.id === 'load'), false, 'no Needle Gun loading mode');
-    choose(s, 'draw');
+    choose(s, 'effect');            // decline the loading mode
+    choose(s, 'draw');              // the printed Draw 2
     assert.equal(gun.ammo, 0);
-    assert.equal(p.items.includes(stimulants), false, 'the one-use Stimulants are spent');
-    assert.equal(s.itemDiscard.green.filter(key => key === 'stimulants').length, 1);
     assert.equal(p.hand.length, handBefore + 2, 'the printed Draw 2 resolves');
     assert.equal(p.deck.length, deckBefore - 2);
 });
@@ -1976,13 +1993,15 @@ test('CARD-04f / Caffeine Pills do not load the Needle Gun and resolve their pri
     assert.equal(p.hand.length, handBefore + 3, 'the printed Draw 3 resolves');
     assert.equal(p.deck.length, deckBefore - 3);
 });
-test('CARD-04g / Android cannot use healing Items on itself and never gains a loading mode', () => {
+test('CARD-04g / Android cannot heal itself; Stimulants offer only the loading or the replacement draw', () => {
     const s = fresh(['android', 'medic']), android = s.players[0];
     const gun = inst(s, 'needleGun', { ammo: 0 }), stimulants = inst(s, 'stimulants');
     android.health = 4; android.items = [gun, stimulants];
     const handBefore = android.hand.length;
     execute(s, { op: 'item.use', player: android.id, uid: stimulants.uid, then: { op: 'noop' } });
-    assert.notEqual(s.prompt.kind, 'choice', 'Synthetic takes the replacement draw without a menu');
+    assert.deepEqual(s.prompt.options.map(o => o.id).sort(), ['effect', 'load'],
+        'the printed loading mode is offered even to a Synthetic; its normal mode is the draw');
+    choose(s, 'effect');
     assert.equal(gun.ammo, 0);
     assert.equal(android.health, 4, 'Android cannot heal itself with Items');
     assert.equal(android.hand.length, handBefore + 2, 'Synthetic draws 2 instead');
@@ -2139,4 +2158,22 @@ test('CARD-16 / Pipe: with the Cuffs removed it may be burned for +1 Hit and fli
     s2.pendingRoll = { die: 'combat', value: 6 };
     execute(s2, { op: 'melee.hit', player: 0, target: it2.uid, contamFaces: [5, 6], bonusHits: 1, then: { op: 'noop' } });
     assert.ok(s2.intruders[it2.uid] === undefined || s2.intruders[it2.uid].hits >= 2, '1 Hit + 1 more');
+});
+
+test('SUPPORT-EXTINGUISHER-02 / the Extinguisher puts out a Fire in the user\'s Room only', () => {
+    const s = fresh(), p = s.players[0];
+    const item = inst(s, 'extinguisher');
+    p.items.push(item);
+    const far = Object.keys(s.ship.rooms).find(id => id !== p.room);
+    for (const r of Object.values(s.roomState)) r.fire = false;
+    s.roomState[far].fire = true;
+    assert.equal(buildMenu(s, p).items.find(o => o.uid === item.uid).enabled, false,
+        'a Fire across the ship does not make the item usable (rules 1.1: local effect)');
+    s.roomState[p.room].fire = true;
+    assert.equal(buildMenu(s, p).items.find(o => o.uid === item.uid).enabled, true);
+    execute(s, { op: 'item.use', player: p.id, uid: item.uid, then: { op: 'noop' } });
+    assert.deepEqual(s.prompt.options.map(o => o.id), ['fire'], 'only the local Fire is offered');
+    choose(s, 'fire');
+    assert.equal(s.roomState[p.room].fire, false);
+    assert.equal(s.roomState[far].fire, true, 'the distant Room keeps burning');
 });

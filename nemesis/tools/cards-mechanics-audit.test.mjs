@@ -42,7 +42,7 @@ test('MECH-WEAPON-02: Weapons with loadOnly restrictions refuse invalid reload s
 
     // Printed on the Needle Gun: it can only be loaded with a Reagent or a Significant Item.
     assert.equal(canLoadWith('needleGun', 'reagent'), true);
-    assert.equal(canLoadWith('needleGun', 'stimulants'), false);
+    assert.equal(canLoadWith('needleGun', 'stimulants'), true);
     assert.equal(canLoadWith('needleGun', 'caffeine'), false);
     assert.equal(canLoadWith('needleGun', 'armory'), false);
     assert.equal(canLoadWith('needleGun', 'energyCharge'), false);

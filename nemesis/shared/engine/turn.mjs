@@ -290,8 +290,8 @@ export function itemRequirement(state, p, it) {
                 const t = tileOf(state, r); return t && ROOM_TILES[t].items.includes('red');
             }) ? '' : 'Нет разведанной комнаты с военным снаряжением';
         case 'engEquip':
-            return Object.values(state.roomState).some(r => r.malfunction || r.fire)
-                || Object.values(state.ship.corridors).some(c => c.door !== 'destroyed')
+            // Local markers only (rules 1.1); the Door branch stays ship-wide.
+            return rs.malfunction || rs.fire || Object.values(state.ship.corridors).some(c => c.door !== 'destroyed')
                 ? '' : 'Нет поломки, пожара или доступной двери';
         case 'repelAdult':
             return intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i)) ? '' : 'В комнате нет взрослого чужого';
@@ -305,7 +305,7 @@ export function itemRequirement(state, p, it) {
         }
         case 'secControl': return Object.keys(state.ship.rooms).some(r => intrudersIn(state, r).length && tileOf(state, r) && ROOM_TILES[tileOf(state, r)].items.includes('red')) ? '' : 'Нет комнаты с военным снаряжением и чужими';
         case 'reagent': return '';
-        case 'extinguisher': return Object.values(state.roomState).some(r => r.fire) || intrudersIn(state, p.room).length ? '' : 'Нет пожара и нет чужого в комнате';
+        case 'extinguisher': return rs.fire || intrudersIn(state, p.room).length ? '' : 'В комнате нет пожара или чужого';
         case 'taser': {
             const targets = taserTargets(state, p);
             // Using the item costs one card (two with a Hand wound); a lone user

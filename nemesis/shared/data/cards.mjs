@@ -220,8 +220,10 @@ export const ITEMS = {
                    text: 'Дальнобойное оружие, 3 заряда. Выстрел: можете перебросить первый бросок; второй результат обязателен.' },
     scientistPistol:{ deck: 'start', count: 0, name: 'Пистолет учёного', kind: 'heavy', weapon: { max: 3, facesTo: { 2: 6, crit: 6 } }, use: null,
                    text: 'Дальнобойное оружие, 3 патрона. Выстрел: результаты «2» и «✖» считаются «6».' },
+    // Printed (OCR листа ItemDeck): "…(instead of their normal effect) by using Reagent or Stimulant
+    // Items. Shoot: Instead of a normal Shoot, Repel 1 Larva or Adult from the Room."
     needleGun:   { deck: 'start', count: 0, name: 'Игольник', kind: 'heavy', weapon: { max: 2, repelShot: true }, loadOnly: 'reagent', use: null,
-                   text: 'Дальнобойное оружие, 2 патрона. Заряжается только «Реагентом» или Значимым предметом (вместо их обычного эффекта). Выстрел: вместо обычного выстрела отгоните 1 личинку или взрослого из комнаты.' },
+                   text: 'Дальнобойное оружие, 2 патрона. Заряжается только «Реагентом» или «Стимуляторами» (вместо их обычного эффекта). Выстрел: вместо обычного выстрела отгоните 1 личинку или взрослого из комнаты.' },
     nailGun:     { deck: 'start', count: 0, name: 'Гвоздомёт', kind: 'heavy', weapon: { max: 5 }, loadOnly: 'tools', use: null,
                    text: 'Дальнобойное оружие, 5 патронов. Заряжается только картой уборщика «Должно сработать» или предметом «Инструменты».' },
     labRatGun:   { deck: 'start', count: 0, name: 'Пистолет подопытной', kind: 'heavy', weapon: { max: 3, facesPlus: [2, 3] }, use: null,
@@ -305,7 +307,7 @@ export const dropLocked = (key) => !!(ITEMS[key] && (ITEMS[key].quest || ITEMS[k
 export const LOAD_SOURCE_NAMES = {
     cartridge: 'Обойма шестизарядника',
     tools: 'Инструменты или «Должно работать»',
-    reagent: 'Реагент (или Значимый предмет)',
+    reagent: 'Реагент или «Стимуляторы»',
 };
 export function canLoadWith(key, source) {
     const d = ITEMS[key];
@@ -313,7 +315,7 @@ export function canLoadWith(key, source) {
     if (d.weapon && d.weapon.grenadeOnly) return source === 'grenade';
     if (!d.loadOnly) return true;
     if (d.loadOnly === 'tools') return source === 'tools' || source === 'itShouldWork';
-    if (d.loadOnly === 'reagent') return source === 'reagent';
+    if (d.loadOnly === 'reagent') return source === 'reagent' || source === 'stimulants';
     return d.loadOnly === source;
 }
 
@@ -849,22 +851,22 @@ export const FEATS = {
 export const OBJECTIVES = {
     personal: {
         bff:            { name: 'Лучшие друзья навеки', text: 'Закончите игру в спасательной капсуле, и при этом ещё 1 персонаж на борту выживет. ИЛИ Закончите игру в гибернации вместе хотя бы с 1 другим выжившим персонажем в гибернации (вы выживете, даже если его цель вела не на Землю).', check: 'bff', minPlayers: 4 },
-        disclosure:     { name: 'Разоблачение', text: 'Активируйте жетон знания И закончите игру с тушей чужого в руках (в слоте рук).', check: 'disclosure', minPlayers: 2 },
+        disclosure:     { name: 'Разоблачение', text: 'Активируйте жетон знания И закончите игру с тушей чужого в руках.', check: 'disclosure', minPlayers: 2 },
         disposing:      { name: 'Уничтожение улик', text: 'Отправьте сигнал И корабль должен быть уничтожен.', check: 'disposing', minPlayers: 2 },
-        postMortem:     { name: 'Срочное вскрытие', text: 'Активируйте жетон знания И синий труп персонажа должен быть проанализирован (кем угодно).', check: 'postMortem', minPlayers: 2 },
+        postMortem:     { name: 'Срочное вскрытие', text: 'Активируйте жетон знания И синий труп персонажа должен быть проанализирован.', check: 'postMortem', minPlayers: 2 },
         heroicEscape:   { name: 'Героическое спасение', text: 'Будьте последним персонажем, завершившим игру (капсула или гибернация), и при этом хотя бы 1 другой персонаж выживет. ИЛИ Закончите игру в капсуле, и 1 персонаж на борту выживет.', check: 'heroicEscape', minPlayers: 4 },
         highestBidder:  { name: 'Самая высокая ставка', text: 'Корабль должен долететь до Венеры (в гибернации вы не погибнете от пункта назначения). ИЛИ Закончите игру в капсуле хотя бы с 1 предметом из колоды снабжения.', check: 'highestBidder', hiberSafe: 'venus', minPlayers: 3 },
         hoarder:        { name: 'Барахольщик', text: 'Закончите игру в капсуле не менее чем с 5 предметами, среди которых есть хотя бы по 1 зелёному, красному и жёлтому (стартовые предметы не считаются).', check: 'hoarder', minPlayers: 2 },
         insuranceFraud: { name: 'Страховое мошенничество', text: 'Закончите игру в капсуле, а корабль улетит в открытый космос. ИЛИ Отправьте сигнал И корабль должен быть уничтожен.', check: 'insuranceFraud', minPlayers: 2 },
         oldestFriend:   { name: 'Старый друг', text: 'Отправьте сигнал, и корабль должен долететь до Земли. ИЛИ Вы — единственный выживший.', check: 'oldestFriend', minPlayers: 2 },
         pristine:       { name: 'В первозданном виде', text: 'Корабль долетает до Земли не более чем с 1 жетоном огня. ИЛИ Корабль долетает до Земли со всеми 3 исправными двигателями.', check: 'pristine', minPlayers: 5 },
-        pursuit:        { name: 'Во имя науки', text: 'Активируйте жетон знания И имейте максимальное значение знания (8).', check: 'pursuit', minPlayers: 2 },
+        pursuit:        { name: 'Во имя науки', text: 'Активируйте жетон знания И ваш персонаж должен иметь максимальное значение знания.', check: 'pursuit', minPlayers: 2 },
         quarantine:     { name: 'Карантин', text: 'Корабль должен долететь до Марса (в гибернации вы не погибнете от пункта назначения). ИЛИ Корабль долетает до Земли, а Гнездо уничтожено.', check: 'quarantine', hiberSafe: 'mars', minPlayers: 3 },
-        trophyHunter:   { name: 'Охотник за трофеями', text: 'Королева должна быть убита. ИЛИ Закончите игру с красным трупом персонажа (а не синим трупом экипажа) в руках.', check: 'trophyHunter', minPlayers: 5 },
+        trophyHunter:   { name: 'Охотник за трофеями', text: 'Королева должна быть убита. ИЛИ Закончите игру с красным трупом персонажа в руках (в слоте рук).', check: 'trophyHunter', minPlayers: 5 },
         veniVidiVici:   { name: 'Пришёл, увидел, победил', text: 'Отправьте сигнал, и Гнездо должно быть уничтожено.', check: 'veniVidiVici', minPlayers: 2 },
     },
     corporate: {
-        abOvo:          { name: 'Ab Ovo', text: 'Яйцо чужого должно быть проанализировано (кем угодно).', check: 'abOvo', minPlayers: 2 },
+        abOvo:          { name: 'Ab Ovo', text: 'Яйцо чужого должно быть проанализировано.', check: 'abOvo', minPlayers: 2 },
         alienCoverUp:   { name: 'Сокрытие чужих', text: 'Отправьте сигнал. Ни один другой персонаж с 7+ знаниями не должен выжить.', check: 'alienCoverUp', minPlayers: 5 },
         bugHunt:        { name: 'Охота на жуков', text: 'К концу игры все доступные туши чужих должны быть выложены на корабле, находиться в руках персонажей или быть сброшены.', check: 'bugHunt', minPlayers: 4 },
         contract:       { name: 'Корпоративный контракт', text: 'Игрок 5 ({seat}) не должен выжить. Если вы и есть Игрок 5 — вы должны быть единственным выжившим.', check: 'seat', seat: 5, minPlayers: 5 },
@@ -873,7 +875,7 @@ export const OBJECTIVES = {
         greener:        { name: 'Новые горизонты', text: 'Игрок 2 ({seat}) не должен выжить. Если вы и есть Игрок 2 — вы должны быть единственным выжившим.', check: 'seat', seat: 2, minPlayers: 2 },
         harsh:          { name: 'Жёсткое увольнение', text: 'Игрок 3 ({seat}) не должен выжить. Если вы и есть Игрок 3 — вы должны быть единственным выжившим.', check: 'seat', seat: 3, minPlayers: 3 },
         hostile:        { name: 'Враждебное поглощение', text: 'Игрок 4 ({seat}) не должен выжить. Если вы и есть Игрок 4 — вы должны быть единственным выжившим.', check: 'seat', seat: 4, minPlayers: 4 },
-        necroscopy:     { name: 'Некроскопия', text: 'Отправьте сигнал И туша чужого должна быть проанализирована (кем угодно).', check: 'necroscopy', minPlayers: 2 },
+        necroscopy:     { name: 'Некроскопия', text: 'Отправьте сигнал И туша чужого должна быть проанализирована.', check: 'necroscopy', minPlayers: 2 },
         priceless:      { name: 'Бесценные знания', text: 'Активируйте жетон знания, И корабль не должен быть уничтожен.', check: 'priceless', minPlayers: 2 },
         priorityOne:    { name: 'Приоритет номер один', text: 'Корабль летит на Землю, Королева не убита и Гнездо не уничтожено. ИЛИ Вы — единственный выживший.', check: 'priorityOne', minPlayers: 2 },
         perfectSpecimen:{ name: 'Идеальный образец', text: 'Закончите игру в капсуле с яйцом чужого в руках. ИЛИ Закончите игру с активированным жетоном знания и яйцом чужого в руках.', check: 'perfectSpecimen', minPlayers: 2 },

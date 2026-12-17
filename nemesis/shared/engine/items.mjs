@@ -129,7 +129,8 @@ OPS['item.use'] = (state, step) => {
     const choose = (title, options, op, extra) => ask(state, { kind: 'choice', player: p.id, title, options, cancel: false }, { op, player: p.id, uid: inst.uid, then: back, ...extra });
     // Synthetic (printed): "You can only restore or discard Serious Wounds using your Self-Repair
     // card. You cannot use 🩹 Items on yourself." — a healing card does nothing for the Android.
-    const needleAmmoSource = inst.item === 'reagent';
+    // Printed: "…by using Reagent or Stimulant Items (instead of their normal effect)".
+    const needleAmmoSource = ['reagent', 'stimulants'].includes(inst.item);
     const needleGun = needleAmmoSource
         ? p.items.find(i => i.item === 'needleGun' && i.ammo < ITEMS.needleGun.weapon.max && canLoadWith('needleGun', inst.item))
         : null;
@@ -279,12 +280,11 @@ OPS['item.use'] = (state, step) => {
         }
         case 'extinguisher': {
             consume();
-            // Printed: "Discard a Fire. OR Repel 1 Intruder from the Room." — the Fire token has no
-            // Room restriction, the Repel is limited to the user's Room.
+            // Printed: "Repel 1 Intruder from the Room. OR Discard a Fire." Neither target names
+            // another Room, and rules 1.1 (Local effects) resolves an unspecified target in the
+            // Room of the Character performing the effect — so both stay in the user's Room.
             const opts = [];
-            if (room(state, p.room).fire) opts.push({ id: 'fire', label: 'Потушить огонь в комнате' });
-            for (const [id, rs] of Object.entries(state.roomState)) if (rs.fire && id !== p.room)
-                opts.push({ id: 'fire:' + id, label: 'Потушить огонь: ' + roomName(state, id) });
+            if (room(state, p.room).fire) opts.push({ id: 'fire', label: 'Потушить огонь' });
             for (const i of intrudersIn(state, p.room)) opts.push({ id: 'i:' + i.uid, label: 'Отогнать: ' + intruderLabel(state, i) });
             if (!opts.length) { next(state, back); return; }
             choose('Огнетушитель', opts, 'item.extinguisher');
@@ -342,13 +342,13 @@ OPS['item.use'] = (state, step) => {
             return;
         }
         case 'engEquip': {
-            // Printed: "Discard a ⚙ or a 🔥. OR Open or Close 1 Door." — no Room restriction on the
-            // token, and the Door may be anywhere on the Ship.
+            // Printed: "Discard a Malfunction or a Fire. OR Open or Close 1 Door." The markers are
+            // local (rules 1.1: an unspecified target is resolved in your Room); the Door was always
+            // resolved ship-wide by the engine, which the card does not forbid either way.
+            const rs = room(state, p.room);
             const opts = [];
-            for (const [id, rs] of Object.entries(state.roomState)) if (rs.malfunction)
-                opts.push({ id: 'malf:' + id, label: 'Убрать поломку: ' + roomName(state, id) });
-            for (const [id, rs] of Object.entries(state.roomState)) if (rs.fire)
-                opts.push({ id: 'fire:' + id, label: 'Потушить пожар: ' + roomName(state, id) });
+            if (rs.malfunction) opts.push({ id: 'malf', label: 'Убрать поломку в комнате' });
+            if (rs.fire) opts.push({ id: 'fire', label: 'Потушить пожар в комнате' });
             if (Object.values(state.ship.corridors).some(c => c.door !== 'destroyed')) opts.push({ id: 'door', label: 'Открыть/закрыть дверь' });
             if (!opts.length) { log(state, '«' + def.name + '»: нет поломки, пожара или целой двери.', 'minor'); next(state, back); return; }
             choose('Инженерный набор', opts, 'item.engEquip');
@@ -369,14 +369,14 @@ OPS['item.use'] = (state, step) => {
 OPS['item.engEquip'] = (state, step) => {
     const p = player(state, step.player);
     const tok = String(step.answer || '');
-    if (tok === 'malf' || tok.startsWith('malf:')) {
-        const id = tok.startsWith('malf:') ? tok.slice(5) : p.room;
-        if (state.roomState[id]?.malfunction) removeMalfunction(state, id); else log(state, 'В этой комнате нет поломки.', 'minor');
+    // Rules 1.1: the marker is discarded in the user's own Room, so a stale or forged answer that
+    // names another Room must not clear it.
+    if (tok === 'malf' || tok === 'malf:' + p.room) {
+        if (state.roomState[p.room]?.malfunction) removeMalfunction(state, p.room); else log(state, 'В этой комнате нет поломки.', 'minor');
         next(state, step.then); return;
     }
-    if (tok === 'fire' || tok.startsWith('fire:')) {
-        const id = tok.startsWith('fire:') ? tok.slice(5) : p.room;
-        if (state.roomState[id]?.fire) removeFire(state, id); else log(state, 'В этой комнате нет пожара.', 'minor');
+    if (tok === 'fire' || tok === 'fire:' + p.room) {
+        if (state.roomState[p.room]?.fire) removeFire(state, p.room); else log(state, 'В этой комнате нет пожара.', 'minor');
         next(state, step.then); return;
     }
     const cors = Object.values(state.ship.corridors).filter(c => c.door !== 'destroyed');
@@ -667,8 +667,9 @@ OPS['item.engineKey'] = (state, step) => {
 OPS['item.extinguisher'] = (state, step) => {
     const p = player(state, step.player);
     const ans = String(step.answer || '');
+    // Local effect (rules 1.1): the Fire must be in the user's Room.
     if (ans === 'fire') removeFire(state, p.room);
-    else if (ans.startsWith('fire:')) { const id = ans.slice(5); if (state.roomState[id]?.fire) removeFire(state, id); else log(state, 'В этой комнате нет пожара.', 'minor'); }
+    else if (ans.startsWith('fire:')) log(state, 'Огнетушитель тушит пожар только в вашей комнате.', 'minor');
     else { const it = state.intruders[ans.slice(2)]; if (it) { repelIntruder(state, it); phosphateWound(state, it); } }
     next(state, step.then);
 };

@@ -525,7 +525,7 @@ test('ITEM-AUDIT-04: Support deck items work per card text (Engineering Equipmen
     state.prompt = null;
     state.queue = [{ op: 'item.use', player: p.id, uid: 'ee1' }];
     engine.run(state);
-    engine.answer(state, p.id, state.prompt.id, 'malf:' + p.room);
+    engine.answer(state, p.id, state.prompt.id, 'malf');
     assert.equal(state.roomState[p.room].malfunction, false, 'Engineering equipment fixed malfunction');
     assert.ok(p.items.some(i => i.uid === 'ee1'), 'Engineering equipment is reusable (not consumed)');
 });
