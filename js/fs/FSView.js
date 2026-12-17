@@ -248,10 +248,19 @@ const FSView = {
                 // The weather of a flat world drifts; the planet itself stays put so
                 // the miniatures standing on it never look like they are sliding.
                 for (const planet of view.planets.values()) {
-                    if (planet.clouds) planet.clouds.rotation.y += dt * 0.06;
+                    // Two very slow cloud decks: the lower one drifts forward,
+                    // the high veil backward. At board zoom this reads as a
+                    // living atmosphere, never as a race or a spinning sticker.
+                    if (planet.clouds) planet.clouds.rotation.y += dt * 0.045;
+                    if (planet.clouds2) planet.clouds2.rotation.y -= dt * 0.027;
                     if (planet.glow) {
                         const s = 1 + Math.sin(view.clock * 1.1) * 0.012;
                         planet.glow.scaling.set(s, 1, s);
+                    }
+                    if (planet.life && planet.mesh && planet.mesh.material) {
+                        const life = planet.life;
+                        const k = .5 + .5 * Math.sin(view.clock * life.speed + life.phase);
+                        planet.mesh.material.emissiveColor = life.color.scale(life.min + life.amp * k);
                     }
                     // An asteroid belt stays a belt: each fragment keeps its lane
                     // and circles the world instead of standing still on the tile.
@@ -1602,13 +1611,13 @@ const FSView = {
         return tex;
     },
 
-    planetCloudTexture(view, name, tile) {
+    planetCloudTexture(view, name, tile, variant) {
         const size = 512, R = size / 2;
-        if (fsPlanetProfile(name, tile)) return this.planetCloudTextureProfile(view, name, tile);
-        let seed = 7;
+        if (fsPlanetProfile(name, tile)) return this.planetCloudTextureProfile(view, name, tile, variant);
+        let seed = 7 + (variant || 0) * 7919;
         for (let i = 0; i < name.length; i++) seed = (seed * 53 + name.charCodeAt(i)) >>> 0;
         const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-        const tex = new BABYLON.DynamicTexture('fs-planet-clouds-' + name, { width: size, height: size }, view.scene, true);
+        const tex = new BABYLON.DynamicTexture('fs-planet-clouds-' + name + (variant ? '-high' : ''), { width: size, height: size }, view.scene, true);
         tex.hasAlpha = true;
         const ctx = /** @type {any} */ (tex.getContext());
         ctx.clearRect(0, 0, size, size);
@@ -1628,7 +1637,7 @@ const FSView = {
             const y = R + Math.sin(angle) * rr;
             const w = 26 + rand() * 74;
             const h = 4 + rand() * 9;
-            ctx.globalAlpha = .05 + rand() * .11;
+            ctx.globalAlpha = .06 + rand() * .12;
             ctx.fillStyle = '#f2fbff';
             ctx.beginPath();
             // Cloud streets follow the latitude, with a slight tilt, so the
@@ -2007,15 +2016,17 @@ const FSView = {
         return tex;
     },
 
-    planetCloudTextureProfile(view, name, tile) {
+    planetCloudTextureProfile(view, name, tile, variant) {
         const size = 512, R = size / 2;
-        let seed = 7;
+        let seed = 7 + (variant || 0) * 7919;
         for (let i = 0; i < name.length; i++) seed = (seed * 53 + name.charCodeAt(i)) >>> 0;
         const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
         const profile = fsPlanetProfile(name, tile);
         const type = this.worldType(name, null, tile);
-        const count = ({ terran: 14, ringed: 9, polar: 12, ocean: 18, storm: 27, gas: 25, ice: 8, organic: 6 })[type] || 0;
-        const tex = new BABYLON.DynamicTexture('fs-planet-clouds-' + (tile || 'world') + '-' + name, { width: size, height: size }, view.scene, true);
+        // Even a dry or built-over world keeps a few high, thin clouds: the
+        // disc should feel alive rather than like a printed sticker.
+        const count = ({ terran: 14, ringed: 9, polar: 12, ocean: 18, storm: 27, gas: 25, ice: 8, organic: 6 })[type] || 6;
+        const tex = new BABYLON.DynamicTexture('fs-planet-clouds-' + (tile || 'world') + '-' + name + (variant ? '-high' : ''), { width: size, height: size }, view.scene, true);
         tex.hasAlpha = true;
         const ctx = /** @type {any} */ (tex.getContext());
         ctx.clearRect(0, 0, size, size);
@@ -2023,7 +2034,7 @@ const FSView = {
         ctx.beginPath(); ctx.arc(R, R, R - 3, 0, Math.PI * 2); ctx.clip();
         for (let i = 0; i < count; i++) {
             const y = 40 + rand() * (size - 80), h = 8 + rand() * (type === 'gas' || type === 'storm' ? 31 : 18);
-            ctx.globalAlpha = .035 + rand() * (type === 'gas' || type === 'storm' ? .11 : .065);
+            ctx.globalAlpha = .045 + rand() * (type === 'gas' || type === 'storm' ? .12 : .075);
             ctx.fillStyle = profile ? profile.light : '#f2fbff';
             ctx.beginPath();
             ctx.ellipse(rand() * size, y, 50 + rand() * (type === 'gas' ? 150 : 100), h,
@@ -2444,9 +2455,17 @@ const FSView = {
         const clouds = new BABYLON.StandardMaterial('fs-planet-cloud-mat-' + materialKey, view.scene);
         const cloudTex = this.planetCloudTexture(view, name, tile);
         clouds.diffuseTexture = cloudTex; clouds.opacityTexture = cloudTex;
-        clouds.useAlphaFromDiffuseTexture = true; clouds.alpha = .8;
+        clouds.useAlphaFromDiffuseTexture = true; clouds.alpha = .72;
         clouds.backFaceCulling = false; clouds.disableLighting = true;
         clouds.specularColor = BABYLON.Color3.Black();
+        // A second, thinner veil drifts the other way. The two layers never
+        // move together, so the weather slowly changes without any drawn lines.
+        const clouds2 = new BABYLON.StandardMaterial('fs-planet-cloud2-mat-' + materialKey, view.scene);
+        const cloudTex2 = this.planetCloudTexture(view, name, tile, 1);
+        clouds2.diffuseTexture = cloudTex2; clouds2.opacityTexture = cloudTex2;
+        clouds2.useAlphaFromDiffuseTexture = true; clouds2.alpha = .42;
+        clouds2.backFaceCulling = false; clouds2.disableLighting = true;
+        clouds2.specularColor = BABYLON.Color3.Black();
         const rim = new BABYLON.StandardMaterial('fs-planet-rim-' + materialKey, view.scene);
         rim.diffuseColor = new BABYLON.Color3(.10, .13, .17);
         rim.emissiveColor = BABYLON.Color3.FromHexString(this.worldColor(name, tile)).scale(.22);
@@ -2468,7 +2487,7 @@ const FSView = {
         debris.diffuseColor = new BABYLON.Color3(.43, .42, .38);
         debris.emissiveColor = new BABYLON.Color3(.07, .07, .065);
         debris.disableLighting = true; debris.backFaceCulling = false;
-        const mats = { surface, clouds, rim, glow, ring, cage, debris };
+        const mats = { surface, clouds, clouds2, rim, glow, ring, cage, debris };
         view.planetMaterials.set(materialKey, mats);
         // The lobby stage and older callers look a world up by its bare name;
         // keep that alias while tile-scoped materials stay separate.
@@ -2515,6 +2534,13 @@ const FSView = {
                     clouds.rotation.x = Math.PI / 2;
                     clouds.material = mats.clouds; clouds.isPickable = false;
                     World3D.addObject(app.location.view, clouds, 'prop', { castShadow: false, ink: false, outline: false });
+                    // A higher, thinner veil turns the other way: two cloud decks
+                    // give slow, quiet movement without a drawn weather line.
+                    const clouds2 = BABYLON.MeshBuilder.CreateDisc('fs-world-clouds-high-' + key,
+                        { radius: radius - 2, tessellation: 64 }, view.scene);
+                    clouds2.rotation.x = Math.PI / 2;
+                    clouds2.material = mats.clouds2 || mats.clouds; clouds2.isPickable = false;
+                    World3D.addObject(app.location.view, clouds2, 'prop', { castShadow: false, ink: false, outline: false });
                     // A soft halo marks the edge of the world at game zoom.
                     const glow = BABYLON.MeshBuilder.CreateTorus('fs-world-halo-' + key,
                         { diameter: diameter + 5, thickness: 1.6, tessellation: 64 }, view.scene);
@@ -2540,8 +2566,22 @@ const FSView = {
                             World3D.addObject(app.location.view, rock, 'prop', { castShadow: true, ink: false, outline: false });
                         }
                     }
-                    planet = { mesh: face, clouds, atmosphere: glow, rim: body, rings, features, diameter };
-                    planet.layers = [body, face, clouds, glow, rings, ...features].filter(Boolean);
+                    planet = { mesh: face, clouds, clouds2, atmosphere: glow, rim: body, rings, features, diameter };
+                    planet.layers = [body, face, clouds, clouds2, glow, rings, ...features].filter(Boolean);
+                    // A breath of light in the built-up and molten worlds: the
+                    // city and lava keep a quiet pulse instead of a still print.
+                    const type = this.worldType(name, area.world, sys.tile);
+                    const forge = !!(area.world.assets || []).includes('forge');
+                    if (/volcanic/.test(type) || /hive|necron/.test(type) || forge) {
+                        const hex = /volcanic/.test(type) ? '#ff7136' : /necron/.test(type) ? '#5fd3c0' : '#e39a56';
+                        let phase = 0;
+                        for (let i = 0; i < name.length; i++) phase = (phase * 31 + name.charCodeAt(i)) % 1000;
+                        planet.life = {
+                            color: BABYLON.Color3.FromHexString(hex),
+                            min: .012, amp: .026, speed: .42 + (phase % 7) * .018,
+                            phase: phase / 1000 * Math.PI * 2,
+                        };
+                    }
                 }
                 view.planets.set(key, planet);
             }
@@ -2554,6 +2594,7 @@ const FSView = {
                 planet.rim.position.set(cx, base + this.PLANET_H / 2, cz);
                 planet.mesh.position.set(cx, base + this.PLANET_H + .12, cz);
                 planet.clouds.position.set(cx, base + this.PLANET_H + .34, cz);
+                if (planet.clouds2) planet.clouds2.position.set(cx, base + this.PLANET_H + .44, cz);
                 planet.atmosphere.position.set(cx, base + this.PLANET_H + .2, cz);
                 if (planet.rings) planet.rings.position.set(cx, base + this.PLANET_H + .22, cz);
                 for (const feature of planet.features || []) {

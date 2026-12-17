@@ -6443,6 +6443,12 @@ screen('planet-paint-1', 'на планетах нет случайных зав
         const quadrants = [0, 0, 0, 0];
         for (const c of clouds) quadrants[(c.x >= R ? 1 : 0) + (c.y >= R ? 2 : 0)]++;
         if (quadrants.some(n => n < 3)) return 'облака не во всех четвертях: ' + quadrants.join('/');
+        // Even a dry, rocky world keeps a thin high veil; the planet should
+        // never become a dead printed disc.
+        FS_VIEW.planetCloudTexture(view, 'Umar', null, '?');
+        if (canvases.at(-1).ellipses.length < 4) return 'у сухого мира Умар нет высоких облаков';
+        FS_VIEW.planetCloudTexture(view, 'Eisen', null, '?');
+        if (canvases.at(-1).ellipses.length < 8) return 'у Эйзена слишком мало облаков';
 
         // 4. Мир-кузня: регулярная плита и заводские кварталы по всему диску,
         //    а не случайные континенты.
