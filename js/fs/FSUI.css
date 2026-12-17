@@ -936,3 +936,27 @@ button.fs-room-pill:hover{border-color:#d8b87366;color:#efe6c8;background:#d8b87
 .fs-faction-ask{position:absolute;top:5px;right:5px;z-index:2;width:17px;height:17px;display:grid;place-items:center;border:1px solid #d8b87366;border-radius:50%;background:#0b1117d9;color:#e8d6af;font:700 10px/1 Georgia,serif;cursor:pointer;transition:.16s}
 .fs-faction-ask:hover,.fs-faction-ask:focus-visible{border-color:#e8d6af;background:#d8b8732b;color:#fff4d8;outline:none}
 .fs-faction:hover .fs-faction-ask{border-color:#d8b873b3}
+
+/* In the Coalition the two members form one card; their common stock is listed once. */
+.fs-player-list.is-coalition{gap:6px}
+.fs-player-team-group{display:grid;gap:2px;padding:4px;border:1px solid #ffffff17;border-radius:9px;background:#ffffff05}
+.fs-player-team-group.is-team-a{border-color:#d4a03455}
+.fs-player-team-group.is-team-b{border-color:#6ba5d655}
+.fs-player-team-group.is-team-c{border-color:#d8d2c455}
+.fs-player-team-group.is-team-d{border-color:#88b77455}
+.fs-player-team-members{display:grid;gap:1px}
+.fs-player-team-group .fs-player{grid-template-columns:9px minmax(0,1fr);gap:7px;padding:4px 5px}
+.fs-player-team-group .fs-player-name{min-width:0}
+.fs-team-shared-resources{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 4px 1px;border-top:1px solid #ffffff10}
+.fs-team-shared-title{font-size:8px;font-weight:650;color:#aeb8b5;white-space:nowrap}
+.fs-team-resource-stats{display:flex;align-items:center;gap:7px}
+.fs-team-resource-stat{display:inline-flex;align-items:center;gap:2px;color:#d8cfba;font-size:9px;white-space:nowrap}
+.fs-team-resource-stat .fs-ico-svg{width:11px;height:11px}
+.fs-team-resource-stat b{color:var(--gold-hi);font-size:9px}
+.fs-team-shared-assets{display:flex;align-items:center;gap:6px}
+.fs-team-shared-assets .fs-asset-chip{display:inline-flex;align-items:center;gap:2px;font-size:9px}
+.fs-team-shared-assets .fs-ico-svg{width:12px;height:12px}
+.fs-team-shared-assets .fs-asset-chip b{color:#d8cfba}
+.fs-shell.is-mobile .fs-player-list.is-coalition{display:flex;align-items:stretch;gap:8px}
+.fs-shell.is-mobile .fs-player-team-group{flex:0 0 min(235px,calc(100vw - 56px))}
+.fs-shell.is-mobile .fs-player-list.is-coalition .fs-player{min-width:0}

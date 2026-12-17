@@ -57,6 +57,9 @@ const FS_RULES_CONFIG = {
         ['#d8d2c4', '#8a8e93'],
         ['#2f5f3b', '#88b774'],
     ],
+    // One canonical colour for marks owned by a whole team (including Coalition
+    // objective tokens); chosen from the two muted player paints above.
+    TEAM_COLORS: ['#d4a034', '#6ba5d6', '#d8d2c4', '#88b774'],
     // The coalition (docs/forbidden-stars/19-coalition.md): two to four teams of
     // two. The pair shares one stock — twice the materiel dial, the printed asset
     // limits — and each player lays two order tokens a round (four a team) from

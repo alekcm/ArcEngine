@@ -1260,7 +1260,7 @@ screen('coal-lobby-3', 'лобби красит места по командам
     return true;
 });
 
-screen('team-paint-1', 'цвета меток команд в панелях — оттенки красок партии (TEAM_PAINTS): ни одной «своей» краски у интерфейса, а фон и рамки меток того же цвета', () => {
+screen('team-paint-1', 'цвет метки команды, её жетонов целей и рамки счёта один и тот же и взят из приглушённых красок партии (TEAM_PAINTS)', () => {
     const css = fs.readFileSync(path.join(ROOT, 'js/fs/FSUI.css'), 'utf8');
     const paints = ctx.FS_RULES_CONFIG.TEAM_PAINTS;
     const vars = css.match(/\.fs-shell\{(--team-a:[^}]*)\}/);
@@ -1270,6 +1270,8 @@ screen('team-paint-1', 'цвета меток команд в панелях —
         const found = vars[1].match(new RegExp('--team-' + letter + ':(#[0-9a-fA-F]{6})'));
         if (!found) return 'нет цвета --team-' + letter;
         if (!paints[i].includes(found[1].toLowerCase())) return 'метка команды ' + letter + ' — ' + found[1] + ', а краски партии ' + paints[i].join(' и ');
+        const tokenColor = (ctx.FS_RULES_CONFIG.TEAM_COLORS || [])[i];
+        if (!tokenColor || tokenColor.toLowerCase() !== found[1].toLowerCase()) return 'цвет жетонов целей команды ' + letter + ' отличается от метки: ' + tokenColor;
         // The tinted background and the frame of the tag and the score cell use the same colour.
         const tinted = [...css.matchAll(new RegExp('\\.fs-(?:team-tag|team-score-cell)\\.is-team-' + letter + '\\{[^}]*?(#[0-9a-fA-F]{6})[0-9a-fA-F]{2}', 'g'))].map(m => m[1].toLowerCase());
         if (!tinted.length || tinted.some(hex => hex !== found[1].toLowerCase())) return 'фон или рамка метки команды ' + letter + ' другого цвета: ' + tinted.join(', ');
@@ -1277,24 +1279,49 @@ screen('team-paint-1', 'цвета меток команд в панелях —
     return true;
 });
 
-screen('coal-hud-1', 'панель участников «Коалиции»: по метке команды у каждого из шести мест, три ячейки счёта, у каждой «жетонов / сколько нужно» по числу команд', () => {
+screen('coal-hud-1', 'панель участников «Коалиции»: игроки одной команды стоят рядом, общий запас и доход показаны один раз, счёт команды не дублируется у каждого', () => {
     const six = ['эльдары', 'орки', 'некроны', 'тираниды', 'космодесант', 'империя-тау'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
     const st = FS_RULES.newReadyGame({ seed: 'coal-hud', players: six, teams: [0, 1, 2, 0, 1, 2], coalition: { map: 1 } });
     st.players[0].objectives = 2; st.players[3].objectives = 1;
+    for (let team = 0; team < 3; team++) {
+        const stock = FS_RULES.player(st, team);
+        stock.setMateriel(8 + team);
+        stock.setAsset('forge', team + 1);
+        stock.setAsset('cache', team + 2);
+        stock.setAsset('reinforcement', team + 3);
+    }
     FSUI.update(FS_RULES.view(st, 0), SCREEN_CTX);
     const rows = nodesWithClass(FSUI.modernRoot, 'fs-player');
     if (rows.length !== 6) return 'строк участников ' + rows.length + ', ждали 6';
     const teamOf = r => ['is-team-a', 'is-team-b', 'is-team-c', 'is-team-d'].find(c => r.className.split(/\s+/).includes(c));
-    if (rows.map(teamOf).join(' ') !== 'is-team-a is-team-b is-team-c is-team-a is-team-b is-team-c') return 'метки команд у строк: ' + rows.map(teamOf).join(' ');
+    if (rows.map(teamOf).join(' ') !== 'is-team-a is-team-a is-team-b is-team-b is-team-c is-team-c') return 'союзники не стоят рядом: ' + rows.map(teamOf).join(' ');
+    const groups = nodesWithClass(FSUI.modernRoot, 'fs-player-team-group');
+    if (groups.length !== 3 || groups.some(group => nodesWithClass(group, 'fs-player').length !== 2)) return 'группы команд/число игроков: ' + groups.map(group => nodesWithClass(group, 'fs-player').length).join(',');
+    for (let team = 0; team < groups.length; team++) {
+        const group = groups[team];
+        if (nodesWithClass(group, 'fs-team-shared-resources').length !== 1
+            || nodesWithClass(group, 'fs-team-resource-stats').length !== 1
+            || nodesWithClass(group, 'fs-team-shared-assets').length !== 1) return 'общие ресурсы команды ' + team + ' показаны не одним комплектом';
+        if (nodesWithClass(group, 'fs-player-stats').length || nodesWithClass(group, 'fs-player-assets').length) return 'общие ресурсы продублированы в строках команды ' + team;
+        const stats = textsOf(nodesWithClass(group, 'fs-team-resource-stats')[0]);
+        const assets = textsOf(nodesWithClass(group, 'fs-team-shared-assets')[0]);
+        const expectedIncome = st.players.reduce((sum, player, seat) => sum
+            + (st.teams[seat] === team ? FS_RULES.materielIncome(st, player.seat) : 0), 0);
+        if (!stats.includes(String(8 + team)) || !stats.includes('+' + expectedIncome)
+            || !assets.includes(String(team + 1)) || !assets.includes(String(team + 2))
+            || !assets.includes(String(team + 3))) return 'неверный общий запас/доход команды ' + team + ': ' + stats.join('/') + ' · ' + assets.join('/');
+    }
     const score = nodesWithClass(FSUI.modernRoot, 'fs-team-score-cell');
     if (score.length !== 3) return 'в счёте команд ' + score.length + ' ячеек, ждали 3';
     if (!textsOf(score[0]).includes('3 / 3') || !textsOf(score[1]).includes('0 / 3') || !textsOf(score[2]).includes('0 / 3')) return 'счёт команд: ' + score.map(c => textsOf(c).join('|')).join(' ; ');
-    // Четыре команды: четвёртая рисуется своим классом.
+    // Четыре команды: четвёртая рисуется своим классом и тоже образует одну группу.
     const eight = ['эльдары', 'орки', 'некроны', 'тираниды', 'космодесант', 'империя-тау', 'инквизиция', 'сестры-битвы'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
     const st4 = FS_RULES.newReadyGame({ seed: 'coal-hud-4', players: eight, teams: [0, 1, 2, 3, 0, 1, 2, 3], coalition: { map: 2 } });
     FSUI.update(FS_RULES.view(st4, 0), SCREEN_CTX);
     const score4 = nodesWithClass(FSUI.modernRoot, 'fs-team-score-cell');
+    const groups4 = nodesWithClass(FSUI.modernRoot, 'fs-player-team-group');
     if (score4.length !== 4 || !/is-team-d/.test(score4[3].className)) return 'у четырёх команд ячеек ' + score4.length + ' и четвёртая без своего класса';
+    if (groups4.length !== 4 || groups4.some(group => nodesWithClass(group, 'fs-player').length !== 2)) return 'групп при четырёх командах: ' + groups4.length;
     if (!textsOf(score4[0]).includes('0 / 4')) return 'нужно четыре жетона, показано: ' + textsOf(score4[0]).join('|');
     return true;
 });
@@ -6006,6 +6033,73 @@ screen('faction-flags-1', 'у каждой фракции свой флаг-ик
         const body = scene.getMeshByName('fs-tok-body-' + sys.id + '-' + (sys.tokens.length - 1));
         if (body && body.material.emissiveColor && body.material.emissiveColor.r + body.material.emissiveColor.g + body.material.emissiveColor.b > 0.001) {
             return 'жетон приказа светится';
+        }
+        return true;
+    });
+});
+
+screen('coal-objective-team-1', 'жетоны цели «Коалиции» имеют общий цвет и знак команды независимо от фракции; вне «Коалиции» цель остаётся фракционной, в том числе в «2×2»', () => {
+    return boardScene(({ scene, view, app }) => {
+        const players = ['эльдары', 'орки', 'тираниды', 'некроны'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
+        const slotsFor = state => {
+            const seen = new Set(), slots = [];
+            for (const sys of state.systems) for (const area of sys.areas) {
+                if (!area.world || !area.world.objective || seen.has(sys.id)) continue;
+                seen.add(sys.id);
+                slots.push({ system: sys.id, area: area.pos });
+            }
+            return slots;
+        };
+        const paint = mesh => String(mesh && mesh.material && mesh.material.diffuseColor.toHexString()).toLowerCase();
+        const coal = FS_RULES.newReadyGame({ seed: 'coal-objective-team', players, teams: [0, 1, 0, 1], coalition: { map: 1 } });
+        coal.players.forEach((player, i) => { player.color = i % 2 ? '#ff00ff' : '#00ffff'; });
+        const coalSlots = slotsFor(coal);
+        if (coalSlots.length < 3) return 'для проверки целей «Коалиции» нашлось систем с подходящими мирами: ' + coalSlots.length;
+        coal.objectives = [
+            { id: 'coal-team-a-ork', team: 0, faction: coal.players[1].faction, ...coalSlots[0] },
+            { id: 'coal-team-a-necron', team: 0, faction: coal.players[3].faction, ...coalSlots[1] },
+            { id: 'coal-team-b-eldar', team: 1, faction: coal.players[0].faction, ...coalSlots[2] },
+        ];
+        FS_VIEW.update(app, view, coal);
+        const drawn = coal.objectives.map(objective => {
+            const plinth = scene.getMeshByName('fs-objective-plinth-' + objective.id);
+            const face = scene.getMeshByName('fs-objective-face-' + objective.id);
+            const cloth = scene.getMeshByName('fs-objective-flagcloth-' + objective.id);
+            return { objective, plinth, face, cloth };
+        });
+        for (const record of drawn) {
+            const { objective, plinth, face, cloth } = record;
+            if (!plinth || !face || !cloth) return 'жетон команды ' + objective.team + ' собран не полностью';
+            const expected = String(ctx.FS_RULES_CONFIG.TEAM_COLORS[objective.team]).toLowerCase();
+            if (paint(plinth) !== expected || paint(face) !== expected) return 'команда ' + objective.team + ': цвета подставки/медальона ' + paint(plinth) + '/' + paint(face) + ', ждали ' + expected;
+            if (!cloth.material.diffuseTexture || cloth.material.diffuseTexture.name !== 'fs-objective-team-flag-' + objective.team) {
+                return 'команда ' + objective.team + ': на флаге нет общего знака команды';
+            }
+            if (cloth.material.useAlphaFromDiffuseTexture) return 'флаг команды снова собран из прозрачной наклейки';
+        }
+        const sameTeam = drawn.filter(record => record.objective.team === 0);
+        if (new Set(sameTeam.map(record => record.objective.faction)).size !== 2) return 'тест не создал для одной команды жетоны двух разных фракций';
+        if (new Set(sameTeam.map(record => record.plinth.material)).size !== 1
+            || new Set(sameTeam.map(record => record.face.material)).size !== 1
+            || new Set(sameTeam.map(record => record.cloth.material)).size !== 1) return 'жетоны одной команды используют разные материалы';
+        if (sameTeam[0].cloth.material.diffuseTexture === drawn.find(record => record.objective.team === 1).cloth.material.diffuseTexture) return 'у разных команд один и тот же флаг';
+        // The ordinary 2×2 mode still follows the faction print, not team or player paint.
+        const standard = FS_RULES.newReadyGame({ seed: 'team-objective-faction', players, teams: [0, 1, 0, 1] });
+        standard.players.forEach((player, i) => { player.color = i % 2 ? '#ff00ff' : '#00ffff'; });
+        const standardSlots = slotsFor(standard);
+        if (standardSlots.length < 2) return 'для проверки «2×2» нашлось подходящих миров: ' + standardSlots.length;
+        standard.objectives = [0, 1].map(seat => ({
+            id: 'team-faction-' + seat, seat, faction: standard.players[seat].faction, ...standardSlots[seat],
+        }));
+        FS_VIEW.update(app, view, standard);
+        for (const objective of standard.objectives) {
+            const plinth = scene.getMeshByName('fs-objective-plinth-' + objective.id);
+            const cloth = scene.getMeshByName('fs-objective-flagcloth-' + objective.id);
+            const expected = String(FS_CATALOG_SCREENS.factionColor(objective.faction)).toLowerCase();
+            if (!plinth || paint(plinth) !== expected) return 'в «2×2» жетон ' + objective.faction + ' не сохранил цвет фракции';
+            if (!cloth || !cloth.material.diffuseTexture || cloth.material.diffuseTexture.name !== 'fs-objective-flag-' + objective.faction) {
+                return 'в «2×2» жетон ' + objective.faction + ' не сохранил фракционный флаг';
+            }
         }
         return true;
     });

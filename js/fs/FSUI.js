@@ -570,11 +570,13 @@ const FSUI = {
         ph.append(this.el('span', 'fs-eyebrow', 'Участники'), this.el('span', 'fs-round-chip', boardProgress)); playersCard.append(ph);
         // «2×2» and the coalition: the common tokens of the teams, the first to the number wins.
         if (Teams.of(state).active) playersCard.append(this.renderTeamScore(state));
-        const list = this.el('div', 'fs-player-list');
-        state.players.forEach(p => {
+        const teams = Teams.of(state);
+        const coalition = teams.coalition;
+        const list = this.el('div', 'fs-player-list' + (coalition ? ' is-coalition' : ''));
+        const renderPlayer = p => {
             // «2×2»: the team of the seat, and whether he is the viewer's teammate.
-            const team = Teams.of(state).teamOf(p.seat);
-            const mate = !Seat.of(state).isMe(p.seat) && Seat.of(state).any && Teams.of(state).sameTeam(Seat.of(state).me, p.seat);
+            const team = teams.teamOf(p.seat);
+            const mate = !Seat.of(state).isMe(p.seat) && Seat.of(state).any && teams.sameTeam(Seat.of(state).me, p.seat);
             const row = this.el('div', 'fs-player' + (Seat.of(state).isMe(p.seat) ? ' is-me' : '') + ' is-clickable'
                 + (team === null ? '' : ' ' + this.teamClass(team)) + (mate ? ' is-mate' : ''));
             row.title = 'Информация о фракции';
@@ -592,36 +594,77 @@ const FSUI = {
             name.append(this.el('span', 'fs-player-faction', this.factionName(p.faction)
                 + (Seat.of(state).isMe(p.seat) ? ' · вы' : mate ? ' · союзник' : '')));
             row.append(name);
-            // How much materiel this player takes at the end of the round: the
-            // income of the worlds he controls (the same count the refresh step uses).
-            const income = typeof FS_RULES !== 'undefined' && FS_RULES.materielIncome ? FS_RULES.materielIncome(state, p.seat) : 0;
-            const objectives = Teams.of(state).coalition
-                ? Teams.of(state).objectiveCount(team) : (p.objectives || 0);
-            const stats = this.el('div', 'fs-player-stats');
-            for (const [icon, text, title] of [['mark.objective', String(objectives), 'Жетоны целей'], ['asset.materiel', String(p.materiel || 0), 'Материя'], ['asset.materiel', '+' + income, 'Материи в конце раунда']]) {
-                const stat = this.el('span');
-                if (title) stat.title = title;
-                stat.append(this.iconEl(icon), this.el('b', '', text));
-                if (text.charAt(0) === '+') stat.classList.add('fs-stat-income');
-                stats.append(stat);
+            if (!coalition) {
+                // In the other modes these values belong to each player. In the
+                // Coalition the shared figures are rendered once for the pair below.
+                const income = typeof FS_RULES !== 'undefined' && FS_RULES.materielIncome ? FS_RULES.materielIncome(state, p.seat) : 0;
+                const stats = this.el('div', 'fs-player-stats');
+                for (const [icon, text, title] of [['mark.objective', String(p.objectives || 0), 'Жетоны целей'], ['asset.materiel', String(p.materiel || 0), 'Материя'], ['asset.materiel', '+' + income, 'Материи в конце раунда']]) {
+                    const stat = this.el('span');
+                    if (title) stat.title = title;
+                    stat.append(this.iconEl(icon), this.el('b', '', text));
+                    if (text.charAt(0) === '+') stat.classList.add('fs-stat-income');
+                    stats.append(stat);
+                }
+                row.append(stats);
+                // Счётчик жетонов один на всю игру: панель только спрашивает его.
+                const face = PlayerEntity.of(state, p.seat);
+                const count = kind => (face ? face.assetCount(kind) : 0);
+                const resourceLine = this.el('div', 'fs-player-assets');
+                [['asset.forge', count('forge'), 'Кузницы'], ['asset.cache', count('cache'), 'Запасы'], ['order.event', count('reinforcement'), 'Подкрепления']].forEach(([icon, amount, title]) => {
+                    const chip = this.el('span', 'fs-asset-chip');
+                    chip.append(this.iconEl(icon), this.el('b', '', String(amount || 0)));
+                    chip.title = title;
+                    resourceLine.append(chip);
+                });
+                row.append(resourceLine);
             }
-            row.append(stats);
-            // Счётчик жетонов один на всю игру: панель только спрашивает его.
-            const face = PlayerEntity.of(state, p.seat);
-            // Три значка ресурсов: кузница, тайник, подкрепление. Значение
-            // считается сразу, а не замыканием — иначе в панели печаталась
-            // строка «kind => (face ? face.assetCount(kind) : 0)».
-            const count = kind => (face ? face.assetCount(kind) : 0);
-            const resourceLine = this.el('div', 'fs-player-assets');
-            [['asset.forge', count('forge'), 'Кузницы'], ['asset.cache', count('cache'), 'Запасы'], ['order.event', count('reinforcement'), 'Подкрепления']].forEach(([icon, amount, title]) => {
-                const chip = this.el('span', 'fs-asset-chip');
-                chip.append(this.iconEl(icon), this.el('b', '', String(amount || 0)));
-                chip.title = title;
-                resourceLine.append(chip);
-            });
-            row.append(resourceLine);
-            list.append(row);
-        });
+            return row;
+        };
+        if (coalition) {
+            for (const seats of teams.sides()) {
+                const team = teams.teamOf(seats[0]);
+                const group = this.el('div', 'fs-player-team-group ' + this.teamClass(team));
+                group.setAttribute('aria-label', Teams.label(team) + ': игроки и общие ресурсы');
+                const members = this.el('div', 'fs-player-team-members');
+                for (const seat of seats) {
+                    const p = state.players[seat];
+                    if (p) members.append(renderPlayer(p));
+                }
+                group.append(members);
+
+                // Materiel, asset tokens and objective score are team stocks in
+                // the Coalition: show each once, alongside the two members.
+                const keeper = seats[0];
+                const face = PlayerEntity.of(state, keeper);
+                const shared = this.el('div', 'fs-team-shared-resources');
+                shared.append(this.el('span', 'fs-team-shared-title', Teams.label(team) + ' · общее'));
+                const stats = this.el('div', 'fs-team-resource-stats');
+                const income = seats.reduce((sum, seat) => sum
+                    + (typeof FS_RULES !== 'undefined' && FS_RULES.materielIncome ? FS_RULES.materielIncome(state, seat) : 0), 0);
+                for (const [icon, text, title] of [['asset.materiel', String(face ? face.materiel : 0), 'Общая материя'], ['asset.materiel', '+' + income, 'Общий доход материи в конце раунда']]) {
+                    const stat = this.el('span', 'fs-team-resource-stat');
+                    stat.title = title;
+                    stat.append(this.iconEl(icon), this.el('b', '', text));
+                    if (text.charAt(0) === '+') stat.classList.add('fs-stat-income');
+                    stats.append(stat);
+                }
+                shared.append(stats);
+                const count = kind => (face ? face.assetCount(kind) : 0);
+                const assets = this.el('div', 'fs-team-shared-assets');
+                [['asset.forge', count('forge'), 'Кузницы команды'], ['asset.cache', count('cache'), 'Запасы команды'], ['order.event', count('reinforcement'), 'Подкрепления команды']].forEach(([icon, amount, title]) => {
+                    const chip = this.el('span', 'fs-asset-chip');
+                    chip.append(this.iconEl(icon), this.el('b', '', String(amount || 0)));
+                    chip.title = title;
+                    assets.append(chip);
+                });
+                shared.append(assets);
+                group.append(shared);
+                list.append(group);
+            }
+        } else {
+            state.players.forEach(p => list.append(renderPlayer(p)));
+        }
         playersCard.append(list);
         if (this.panelState().players) rail.append(playersCard); else playersCard = null;
         root.append(rail);

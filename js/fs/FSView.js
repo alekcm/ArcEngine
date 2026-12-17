@@ -1083,6 +1083,68 @@ const FSView = {
         return mat;
     },
 
+    /** The canonical paint used by objective tokens owned by one Coalition team. */
+    teamObjectiveColor(team) {
+        return (FS_RULES_CONFIG.TEAM_COLORS || [])[team] || '#e3b64f';
+    },
+
+    /** The flag of a Coalition objective: the same team letter and colour on every token. */
+    teamObjectiveFlagTexture(view, team, color) {
+        if (!view.teamFlagTex) view.teamFlagTex = new Map();
+        if (view.teamFlagTex.has(team)) return view.teamFlagTex.get(team);
+        const W = 320, H = 180;
+        const tex = new BABYLON.DynamicTexture('fs-objective-team-flag-' + team, { width: W, height: H }, view.scene, true);
+        tex.hasAlpha = false;
+        const ctx = /** @type {any} */ (tex.getContext());
+        if (!ctx || typeof ctx.clearRect !== 'function') return tex;
+        ctx.clearRect(0, 0, W, H);
+        const cloth = ctx.createLinearGradient(0, 0, 0, H);
+        cloth.addColorStop(0, fsShade(color, 1.16));
+        cloth.addColorStop(.55, color);
+        cloth.addColorStop(1, fsShade(color, .68));
+        ctx.fillStyle = cloth; ctx.fillRect(0, 0, W, H);
+        for (let i = 1; i < 8; i++) {
+            const x = W * i / 8;
+            const fold = ctx.createLinearGradient(x - 16, 0, x + 16, 0);
+            fold.addColorStop(0, 'rgba(10,8,12,0)');
+            fold.addColorStop(.5, 'rgba(10,8,12,.17)');
+            fold.addColorStop(1, 'rgba(255,244,214,.06)');
+            ctx.fillStyle = fold; ctx.fillRect(x - 16, 0, 32, H);
+        }
+        ctx.strokeStyle = 'rgba(244,236,217,.42)'; ctx.lineWidth = 5;
+        ctx.strokeRect(5, 5, W - 10, H - 10);
+        const cx = W / 2, cy = H / 2;
+        const ink = this.emblemPaint(color).ink;
+        ctx.globalAlpha = .94; ctx.fillStyle = ink;
+        ctx.beginPath(); ctx.arc(cx, cy, 68, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        const letter = typeof Teams !== 'undefined' ? Teams.letter(team) : String(team + 1);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 112px Georgia, serif';
+        ctx.lineWidth = 3; ctx.strokeStyle = ink === '#1a1418' ? '#efe4c8' : '#171310';
+        ctx.strokeText(letter, cx, cy + 2);
+        ctx.fillStyle = ink === '#1a1418' ? '#efe4c8' : '#171310';
+        ctx.fillText(letter, cx, cy + 2);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        tex.update(false);
+        view.teamFlagTex.set(team, tex);
+        return tex;
+    },
+
+    teamObjectiveFlagMaterial(view, team, color) {
+        const key = 'flag-cloth-team-' + team + '-' + color;
+        const mat = view.material(key, '#ffffff');
+        const tex = this.teamObjectiveFlagTexture(view, team, color);
+        if (mat.diffuseTexture !== tex) {
+            mat.diffuseTexture = tex;
+            mat.opacityTexture = null;
+            mat.useAlphaFromDiffuseTexture = false;
+            mat.backFaceCulling = false;
+            mat.emissiveColor = BABYLON.Color3.Black();
+        }
+        return mat;
+    },
+
     // The colour of a faction.
     factionColor(id) {
         return FS_CATALOG.factionColor(id);
@@ -3939,26 +4001,26 @@ const FSView = {
     },
 
     // The token of an objective with its flag; the caller keeps it as a piece (see `piece`).
-    drawObjective(app, view, o, sys, ownerColor, h) {
+    drawObjective(app, view, o, sys, ownerColor, h, team) {
         const p = this.areaPos(app, sys, o.area, view.metrics);
         const root = new BABYLON.TransformNode('fs-objective-' + o.id, view.scene);
         root.position.set(p.x + 40, h(p.x, p.y) + 6.5, p.y + 40);
-        // The token belongs to a faction, not to a paint of one of its players:
-        // the stand, the medallion and the flag share one colour. The crest
-        // stays bronze as a trim.
-        const color = this.factionColor(o.faction) || ownerColor || '#e3b64f';
+        const teamOwned = Number.isInteger(team);
+        // Coalition tokens are the team's pieces: every one uses the same
+        // canonical team paint and letter, regardless of its faction metadata.
+        // Outside the Coalition the printed faction flag is unchanged.
+        const color = teamOwned ? this.teamObjectiveColor(team) : (this.factionColor(o.faction) || ownerColor || '#e3b64f');
+        const identity = teamOwned ? 'team-' + team : 'faction-' + o.faction;
         const gold = view.material('objective-bronze', '#b88a43');
-        const base = view.material('objective-base-' + color, color);
-        const gem = view.material('objective-' + o.faction + '-' + color, color);
+        const base = view.material('objective-base-' + identity + '-' + color, color);
+        const gem = view.material('objective-' + identity + '-' + color, color);
         const plinth = BABYLON.MeshBuilder.CreateCylinder('fs-objective-plinth-' + o.id, { diameter: 17, height: 3, tessellation: 12 }, view.scene);
         plinth.parent = root; plinth.position.y = 1.5; plinth.material = base;
         const medallion = BABYLON.MeshBuilder.CreateCylinder('fs-objective-face-' + o.id, { diameter: 13, height: 1.5, tessellation: 12 }, view.scene);
         medallion.parent = root; medallion.position.y = 3.4; medallion.material = gem;
         const crest = BABYLON.MeshBuilder.CreatePolyhedron('fs-objective-crest-' + o.id, { type: 1, size: 4 }, view.scene);
         crest.parent = root; crest.position.y = 5.3; crest.material = gold; crest.isPickable = false;
-        // The flag of the objective stands ON the token — one piece, moved
-        // and collected as one. The cloth is printed whole with the faction
-        // colour and crest, the same badge a closed order token shows.
+        // The flag stands on the token — one piece, moved and collected as one.
         const flag = new BABYLON.TransformNode('fs-objective-flag-' + o.id, view.scene);
         flag.parent = root;
         flag.position.y = 8.2;
@@ -3968,7 +4030,9 @@ const FSView = {
         const cloth = BABYLON.MeshBuilder.CreatePlane('fs-objective-flagcloth-' + o.id,
             { width: 10, height: 5.6, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, view.scene);
         cloth.parent = flag; cloth.position.set(5.1, 10.4, 0);
-        cloth.material = this.factionFlagMaterial(view, o.faction, color);
+        cloth.material = teamOwned
+            ? this.teamObjectiveFlagMaterial(view, team, color)
+            : this.factionFlagMaterial(view, o.faction, color);
         pole.isPickable = false; cloth.isPickable = false;
         const meta = { fs: 'area', system: o.system, pos: o.area };
         root.metadata = meta; plinth.metadata = meta; medallion.metadata = meta; crest.metadata = meta;
@@ -4220,15 +4284,21 @@ const FSView = {
                 () => this.drawStructure(app, view, s, sys, ownerSeat, color, structModel, h));
         }
         // The objective tokens.
+        const teams = Teams.of(state);
         for (const o of state.objectives) {
             if (o.taken) continue;                  // the token is already in the play area
             const sys = Board.of(state).system(o.system);
             if (!sys) continue;
-            // The flag stands in the colour of the player who needs to take the token.
+            const team = teams.coalition ? teams.objectiveTeam(o) : null;
             const owner = FS_RULES.objectiveOwner(state, o);
-            const ownerColor = (owner && owner.color) || this.factionColor(o.faction) || '#e3b64f';
-            this.piece(view, 'objective:' + o.id, [o.id, o.system, o.area, o.faction, ownerColor, view.metricsKey, view.matte ? 'matte' : ''].join('|'),
-                () => this.drawObjective(app, view, o, sys, ownerColor, h));
+            const ownerColor = Number.isInteger(team)
+                ? this.teamObjectiveColor(team)
+                : (owner && owner.color) || this.factionColor(o.faction) || '#e3b64f';
+            // In a Coalition the faction remains private rule metadata (for cards
+            // naming a faction); it cannot change a team's visible token identity.
+            const identity = Number.isInteger(team) ? 'team-' + team : 'faction-' + o.faction;
+            this.piece(view, 'objective:' + o.id, [o.id, o.system, o.area, identity, ownerColor, view.metricsKey, view.matte ? 'matte' : ''].join('|'),
+                () => this.drawObjective(app, view, o, sys, ownerColor, h, team));
         }
         // The order tokens in the hexes of the tiles: a hex of the colour of the
         // owner, the mark of the order on the top face and the mark of the faction
