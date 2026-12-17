@@ -18857,6 +18857,14 @@ function scoreBattleground(state, area, cfg, card = null, board = null) {
     return rows;
 }
 
+/** All of a PR's Town pieces, including its Towns on occupied enemy Provinces. */
+function struggleTownPieces(mat, board) {
+    const own = [...(mat.towns || []), ...(mat.colonies || []).map(t => ({ ...t, name: t.area }))];
+    const occupied = board.filter(p => p.occupiedBy?.realm === mat.id)
+        .map(p => ({ name: p.name, area: p.area, size: p.occupiedBy.size || p.size }));
+    return [...new Map([...own, ...occupied].map(t => [t.name, t])).values()];
+}
+
 /**
  * §17.4: score every Active Power Struggle and discard it — Phase 4 Step E. The
  * Card-specific criteria implemented below supplement the common Area score;
@@ -18921,7 +18929,7 @@ function scorePowerStruggles(state) {
         const required = cfg.AREA_REQUIREMENTS[card.id];
         if (required) for (const { mat } of matsAtTable(state)) {
             if (!required.realms.includes(mat.id)) continue;
-            const present = new Set((mat.towns || []).filter(t => areas.includes(t.area)
+            const present = new Set(struggleTownPieces(mat, board).filter(t => areas.includes(t.area)
                 && (card.id !== 'PS-6' || !missionIsCore(state, t.name, mat.id, true))).map(t => t.area));
             if (present.size < required.minimum) scored.push({ realm: mat.id, area: '',
                 prestige: -cfg.AREA_PENALTY, why: 'недостаточно областей с подходящими городами' });
@@ -18934,7 +18942,7 @@ function scorePowerStruggles(state) {
         if (card.id === 'PSB-1') {
             const players = matsAtTable(state), region = new Set(areas);
             const totals = players.map(({ mat }) => ({ mat, units: (mat.armies || [])
-                .filter(a => region.has(a.where)).flatMap(a => a.units || [])
+                .filter(a => a.onMap !== false && region.has(a.where)).flatMap(a => a.units || [])
                 .reduce((n, u) => n + (u.count || 0), 0) }));
             const most = Math.max(0, ...totals.map(r => r.units));
             const leaders = totals.filter(r => r.units === most && most > 0);
@@ -18942,7 +18950,7 @@ function scorePowerStruggles(state) {
                 prestige: cfg.BALKANS_UNIT_BONUS, why: 'больше всех войск на Балканах' });
             for (const { mat } of players) {
                 const minimum = cfg.BALKANS_MIN_TOWNS[mat.id];
-                if (minimum && (mat.towns || []).filter(t => region.has(t.area)).length < minimum)
+                if (minimum && struggleTownPieces(mat, board).filter(t => region.has(t.area)).length < minimum)
                     scored.push({ realm: mat.id, area: '', prestige: -cfg.AREA_PENALTY,
                         why: 'недостаточно городов на Балканах' });
             }
@@ -18950,7 +18958,7 @@ function scorePowerStruggles(state) {
         if (card.id === 'PS-4') {
             const region = new Set(areas), players = matsAtTable(state);
             const totals = players.map(({ mat }) => ({ mat, units: (mat.armies || [])
-                .filter(a => region.has(a.where)).flatMap(a => a.units || [])
+                .filter(a => a.onMap !== false && region.has(a.where)).flatMap(a => a.units || [])
                 .reduce((n, u) => n + (u.count || 0), 0) }));
             const most = Math.max(0, ...totals.map(r => r.units));
             const leaders = totals.filter(r => r.units === most && most > 0);
@@ -18958,7 +18966,7 @@ function scorePowerStruggles(state) {
                 prestige: cfg.SILK_ROUTE_UNIT_BONUS, why: 'больше всех войск на Шёлковом пути' });
             for (const { mat } of players) {
                 const minimum = cfg.SILK_ROUTE_MIN_TOWNS[mat.id];
-                if (minimum && (mat.towns || []).filter(t => region.has(t.area)).length < minimum)
+                if (minimum && struggleTownPieces(mat, board).filter(t => region.has(t.area)).length < minimum)
                     scored.push({ realm: mat.id, area: '', prestige: -cfg.SILK_ROUTE_PENALTY,
                         why: 'недостаточно городов на Шёлковом пути' });
             }
@@ -18968,7 +18976,7 @@ function scorePowerStruggles(state) {
             const counts = new Map(players.map(({ mat }) => [mat.id, 0]));
             for (const node of cfg.DISTANT_TRADE_NODES) {
                 const adjacent = new Set(powerStruggleNodeAreas(state, node));
-                const present = players.filter(({ mat }) => (mat.towns || []).some(t => adjacent.has(t.area)));
+                const present = players.filter(({ mat }) => struggleTownPieces(mat, board).some(t => adjacent.has(t.area)));
                 for (const { mat } of present) counts.set(mat.id, counts.get(mat.id) + 1);
                 if (present.length === 1) scored.push({ realm: present[0].mat.id, area: node,
                     prestige: cfg.DISTANT_TRADE_SOLE, why: 'единственная держава с городом у торгового узла' });

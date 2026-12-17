@@ -500,3 +500,38 @@ test('S4-04 setup snapshots real opening Provinces and Tax Income for Defying De
     P.s.powerStruggles.active = ['PS-3']; rows = P.get('scorePowerStruggles')(P.s).rows;
     assert.ok(rows.some(r => r.realm === 'florence' && r.prestige === 3 && r.why.includes('достигнута')));
 });
+
+test('Power Struggle Town requirements include occupier Towns but not Vassals', () => {
+    const P = contentTable(['france', 'austria'], ''), [f, a] = [P.s.mats[0], P.s.mats[1]];
+    f.towns = [{ name: 'Bordeaux', area: 'AQUITAINE', size: 'small' }]; f.vassals = [];
+    a.towns = [{ name: 'Milano', area: 'LOMBARDY', size: 'large', occupiedBy: { seat: 0, realm: 'france' } },
+        { name: 'Verona', area: 'VENETIA', size: 'small', occupiedBy: { seat: 0, realm: 'france' } }];
+    a.vassals = []; f.occupied = [{ name: 'Milano', owner: 'austria', size: 'large' }, { name: 'Verona', owner: 'austria', size: 'small' }];
+    P.s.powerStruggles.active = ['PSB-4'];
+    let rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(!rows.some(r => r.realm === 'france' && r.prestige === -3), 'two occupied Areas satisfy the card');
+    a.towns[1].occupiedBy = null; f.occupied.pop();
+    f.vassals = [{ name: 'Brescia', area: 'VENETIA', size: 'small' }];
+    P.s.powerStruggles.active = ['PSB-4']; rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'france' && r.prestige === -3), 'Vassal is not a Town');
+});
+
+test('Unit majorities do not count off-map Armies', () => {
+    const P = contentTable(['austria', 'ottomans'], ''), [a, o] = [P.s.mats[0], P.s.mats[1]];
+    a.armies = [{ where: 'MOLDAVIA', onMap: false, units: [{ type: 'infantry', count: 10 }] }];
+    o.armies = [{ where: 'MOLDAVIA', units: [{ type: 'infantry', count: 2 }] }];
+    P.s.powerStruggles.active = ['PSB-1'];
+    const rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'ottomans' && r.prestige === 3 && r.why.includes('войск')));
+    assert.ok(!rows.some(r => r.realm === 'austria' && r.why.includes('войск')));
+});
+
+test('Distant Trade counts an occupied Town for the occupier as well as the underlying Town', () => {
+    const P = contentTable(['england', 'france'], ''), [e, f] = [P.s.mats[0], P.s.mats[1]];
+    e.towns = [{ name: 'London', area: 'SOUTHERN ENGLAND', size: 'large' }]; e.vassals = [];
+    f.towns = [{ name: 'Bengal', area: 'BENGAL', size: 'small', occupiedBy: { seat: 0, realm: 'england' } }]; f.vassals = [];
+    e.occupied = [{ name: 'Bengal', owner: 'france', size: 'small' }];
+    P.s.powerStruggles.active = ['PSB-2'];
+    const rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(!rows.some(r => r.area === 'Indian Ocean' && r.prestige === 2), 'shared Town presence is not exclusive');
+});
