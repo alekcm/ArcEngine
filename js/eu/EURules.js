@@ -645,9 +645,48 @@ EURules.add('setVariant', {
 });
 
 /**
+ * The printed variants of the page (3-Player, 5-Player, Flavor Pack, Shorter …):
+ * the host switches them on by id. What a variant does — the Realms it takes out
+ * or adds, their seats in the Turn order, Cardinals, Missions and Events — is the
+ * page's own text (`scenario.variants`); two variants of one group exclude each
+ * other, and a Realm a variant removes must not be sitting at the table.
+ *   { ids: string[] }  — the whole choice; an empty list switches every variant off
+ */
+EURules.add('setVariants', {
+    hint: 'включить напечатанные варианты сценария по их идентификаторам (лобби)',
+    fields: { ids: 'array' },
+    roles: ['host'],
+    apply(state, cmd) { return setVariantIds(state, Array.isArray(cmd.ids) ? cmd.ids : []); },
+});
+function setVariantIds(state, wanted) {
+    {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'варианты выбирают в лобби' };
+        const page = /** @type {any} */ (((typeof EU_DATA !== 'undefined' ? EU_DATA : null)?.scenarios?.scenarios || []).find(s2 => s2.id === state.opts.scenario) || null);
+        if (!page) return { ok: false, reason: 'сценарий не назван' };
+        const offered = page.variants || [];
+        const ids = wanted.map(String);
+        const unknown = ids.filter(id => !offered.some(v => v.id === id));
+        if (unknown.length) return { ok: false, reason: `страница ${page.id} не печатает вариант ${unknown.join(', ')}` + (offered.length ? '; есть: ' + offered.map(v => v.id).join(', ') : '') };
+        const before = state.opts.variants;
+        state.opts.variants = ids;
+        state.opts.seventh = null;
+        const sc = scenarioOf(state);
+        // A seat holding a Realm the new table no longer plays would be left without a card.
+        const orphan = state.seats.filter(s2 => s2.realm && !sc.realms.includes(s2.realm));
+        if (orphan.length) {
+            state.opts.variants = before;
+            return { ok: false, reason: 'сначала освободите место: ' + orphan.map(s2 => realmTitle(s2.realm)).join(', ') };
+        }
+        if (sc.realms.length > state.opts.maxSeats) state.opts.maxSeats = Math.min(EUState.MAX_SEATS, sc.realms.length);
+        if (sc.realms.length > state.opts.maxSeats) { state.opts.variants = before; return { ok: false, reason: 'за столом не больше ' + EUState.MAX_SEATS + ' мест' }; }
+        return { ok: true, log: { kind: 'lobby', data: { variants: sc.picked || [], realms: sc.realms.slice() } } };
+    }
+}
+
+/**
  * DD p. 23 "7-Player Variants": S4-01 w/ ›Tunis or ›Denmark, S4-05 w/ ›Florence
- * or ›Netherlands. The seventh Realm, its seat in the Turn order, its Cardinal,
- * Missions and Events are the page's; the host only names which one joins.
+ * or ›Netherlands — the older shape of `setVariants`, naming the variant by the
+ * Realm it adds (`opts.seventh`).
  *   { realm: string|null }
  */
 EURules.add('setSeventh', {
@@ -656,18 +695,22 @@ EURules.add('setSeventh', {
     roles: ['host'],
     apply(state, cmd) {
         if (state.phase !== 'lobby') return { ok: false, reason: 'седьмую державу выбирают в лобби' };
-        const sc = scenarioOf(state);
-        if (!sc) return { ok: false, reason: 'сценарий не назван' };
-        const options = sc.rules?.sevenPlayer?.options || [];
-        if (!options.length) return { ok: false, reason: `у сценария ${sc.id} напечатанного 7-player варианта нет` };
-        if (!cmd.realm) { state.opts.seventh = null; return { ok: true, log: { kind: 'lobby', data: { seventh: null } } }; }
+        const page = /** @type {any} */ (((typeof EU_DATA !== 'undefined' ? EU_DATA : null)?.scenarios?.scenarios || []).find(s2 => s2.id === state.opts.scenario) || null);
+        if (!page) return { ok: false, reason: 'сценарий не назван' };
+        const options = (page.variants || []).filter(v => v.seventh);
+        if (!options.length) return { ok: false, reason: `у сценария ${page.id} напечатанного 7-player варианта нет` };
+        const keep = (state.opts.variants || []).filter(id => !options.some(v => v.id === id));
+        if (!cmd.realm) {
+            state.opts.seventh = null; state.opts.variants = keep;
+            return { ok: true, log: { kind: 'lobby', data: { seventh: null } } };
+        }
         const id = realmIdByTitle(cmd.realm) || cmd.realm;
-        const option = options.find(o => o.realm === id);
-        if (!option) return { ok: false, reason: 'вариант предлагает: ' + options.map(o => realmTitle(o.realm)).join(', ') };
-        const other = options.filter(o => o.realm !== id).map(o => o.realm);
-        if (state.seats.some(s2 => other.includes(s2.realm))) return { ok: false, reason: 'сначала освободите место другой седьмой державы' };
+        const option = options.find(o => o.seventh === id);
+        if (!option) return { ok: false, reason: 'вариант предлагает: ' + options.map(o => realmTitle(o.seventh)).join(', ') };
+        const r = setVariantIds(state, keep.concat(option.id));
+        if (!r.ok) return r;
         state.opts.seventh = id;
-        return { ok: true, log: { kind: 'lobby', data: { seventh: id, order: option.order } } };
+        return { ok: true, log: { kind: 'lobby', data: { seventh: id, order: option.add?.[0]?.order || null } } };
     },
 });
 
@@ -1006,7 +1049,7 @@ EURules.add('start', {
         state.phase = 'play';
         state.turn.age = sc?.startAge || 1;
         // §20.2: the variant is a fact of this table once the game has begun.
-        state.twoPlayers = !!state.opts.twoPlayers;
+        state.twoPlayers = !!state.opts.twoPlayers || !!sc?.rules?.twoPlayers;
         // The order of play is the printed clockwise order of the Scenario, and
         // its first player holds the First Player token in Round 1.
         const order = seated.slice();
@@ -2144,14 +2187,158 @@ EURules.resolveUnpicked = null;
  *   rounds?:number, rules?:Record<string,any>, missions?:{picks?:number,noReplace?:boolean,
  *     decks?:Record<string,any[]>,completed?:Record<string,string[]>,printed?:Record<string,string[]>,
  *     substitutions?:Array<{realm:string,remove:string,add:string}>},
- *   dynamicNprs?:any[], variant?:any, replaced?:{out:string,in:string,card:any}, powerStruggles?:any[]}|null}
+ *   dynamicNprs?:any[], variant?:any, replaced?:{out:string,in:string,card:any}, powerStruggles?:any[],
+ *   variants?:any[], optionalEventDecks?:any[], picked?:string[], added?:any[], notes?:any[], players?:number}|null}
  */
 function scenarioOf(state) {
     const data = /** @type {any} */ (typeof EU_DATA !== 'undefined' ? EU_DATA : null);
     const list = data && data.scenarios ? data.scenarios.scenarios : null;
     const want = state && state.opts && state.opts.scenario ? String(state.opts.scenario) : '';
     if (!list || !want) return null;
-    return list.find(s2 => s2.id === want) || null;
+    const base = list.find(s2 => s2.id === want) || null;
+    if (!base) return null;
+    const picked = pickedVariants(state, base);
+    if (!picked.length) return base;
+    // The page with its chosen variants applied is a pure function of the page
+    // and the choice, so one copy per choice serves every reader of the rules.
+    let perBase = VARIANT_CACHE.get(base);
+    if (!perBase) { perBase = new Map(); VARIANT_CACHE.set(base, perBase); }
+    const key = picked.map(v => v.id).join(',');
+    if (!perBase.has(key)) perBase.set(key, applyVariants(base, picked));
+    return perBase.get(key);
+}
+const VARIANT_CACHE = new WeakMap();
+
+/**
+ * The printed variants the host switched on: `opts.variants` names them by id;
+ * the older `opts.seventh` (a Realm id) names a DD 7-player variant by its Realm.
+ * Two variants of one `group` never apply together — the later choice wins.
+ */
+function pickedVariants(state, base) {
+    const offered = (base && base.variants) || [];
+    if (!offered.length) return [];
+    const opts = (state && state.opts) || {};
+    const ids = Array.isArray(opts.variants) ? opts.variants.slice() : [];
+    if (opts.seventh) { const s = offered.find(v => v.seventh === opts.seventh); if (s && !ids.includes(s.id)) ids.push(s.id); }
+    const out = [];
+    for (const id of ids) {
+        const v = offered.find(x => x.id === id);
+        if (!v) continue;
+        const clash = out.findIndex(x => x.group && x.group === v.group);
+        if (clash >= 0) out.splice(clash, 1);
+        out.push(v);
+    }
+    return out;
+}
+
+/** The ids of one half of a printed deck without its A- and B-Events (the Realm-specific ones stay). */
+function realmEventsOnly(ids) { return ids.filter(id => !/A|B/.test(id)); }
+
+/**
+ * The page with the chosen variants applied, in the order they were chosen: the
+ * roster ("taking out ›Austria", "adding ›Denmark as a PR (4th in Turn order)"),
+ * the Event decks ("Remove: …", "Replace: … → …", "add the following Events"),
+ * the DNPRs, the Areas brought into play, the length of the game and the rules
+ * the page overrides. Nothing a page does not print is invented: a variant that
+ * only prints prose keeps its `notes` for the lobby and changes nothing else.
+ */
+function applyVariants(base, picked) {
+    const sc = /** @type {any} */ ({ ...base,
+        rules: { ...(base.rules || {}) },
+        realms: (base.realms || []).slice(),
+        requiredBots: (base.requiredBots || []).slice(),
+        dynamicNprs: (base.dynamicNprs || []).map(r => ({ ...r })),
+        offLimitsAreas: (base.offLimitsAreas || []).slice(),
+        offLimitsSeas: (base.offLimitsSeas || []).slice(),
+        eventDecks: (base.eventDecks || []).map(d => ({ ...d, first: (d.first || []).slice(), second: (d.second || []).slice() })),
+        missions: { ...(base.missions || {}), decks: { ...((base.missions && base.missions.decks) || {}) }, printed: { ...((base.missions && base.missions.printed) || {}) } },
+        picked: picked.map(v => v.id), added: [], notes: [] });
+    const perAge = Number(sc.rules.roundsPerAge) || EURulesData.ROUND.ROUNDS_PER_AGE;
+    const firstAge = Number(base.startAge) || 1;
+    const deckOf = age => {
+        let d = sc.eventDecks.find(x => Number(x.age) === Number(age));
+        if (!d) { d = { age: Number(age), first: [], second: [], optional: false }; sc.eventDecks.push(d); sc.eventDecks.sort((a, b) => a.age - b.age); }
+        return d;
+    };
+    for (const v of picked) {
+        for (const n of v.notes || []) sc.notes.push({ variant: v.id, text: n });
+        if (v.manual) continue;
+        if (v.extraAges) {
+            // "a longer game continuing through Age III": the page's optional deck is dealt.
+            for (const d of base.optionalEventDecks || []) if (!sc.eventDecks.some(x => x.age === d.age)) sc.eventDecks.push({ ...d, optional: false });
+            sc.eventDecks.sort((a, b) => a.age - b.age);
+            const lastAge = Math.max(...sc.eventDecks.map(d => d.age), firstAge);
+            sc.rounds = (lastAge - firstAge + 1) * perAge;
+        }
+        if (v.endAfterAge) sc.rounds = Math.max(perAge, (Number(v.endAfterAge) - firstAge + 1) * perAge);
+        for (const r of v.replace || []) {
+            sc.realms = sc.realms.map(id => (id === r.out ? r.in : id));
+            sc.requiredBots = sc.requiredBots.map(id => (id === r.out ? r.in : id));
+            sc.replacedRealms = [...(sc.replacedRealms || []), { out: r.out, in: r.in, card: r.card || null }];
+        }
+        for (const id of v.remove || []) {
+            sc.realms = sc.realms.filter(x => x !== id);
+            sc.requiredBots = sc.requiredBots.filter(x => x !== id);
+            delete sc.missions.decks[id];
+        }
+        for (const a of v.add || []) {
+            if (sc.realms.includes(a.realm)) continue;
+            // "4th in Turn order" / "after ›Prussia" / "last": the seat in the printed clockwise order.
+            let at = sc.realms.length;
+            if (typeof a.order === 'number') at = Math.max(0, Math.min(sc.realms.length, a.order - 1));
+            else if (a.after && sc.realms.includes(a.after)) at = sc.realms.indexOf(a.after) + 1;
+            sc.realms.splice(at, 0, a.realm);
+            if (a.bot && !sc.requiredBots.includes(a.realm)) sc.requiredBots.push(a.realm);
+            sc.added.push({ ...a, variant: v.id });
+            if (a.nativeMissions || a.genericMissions) {
+                sc.missions.decks[a.realm] = [...(a.nativeMissions === 'all' ? [{ deck: 'native', all: true }] : (a.nativeMissions || []).map(label => ({ deck: 'native', label }))),
+                    ...(a.genericMissions || []).map(label => ({ deck: 'generic', label }))];
+            }
+            if (a.startingMissions) sc.missions.printed[a.realm] = a.startingMissions.slice();
+        }
+        if (Array.isArray(v.order) && v.order.length) sc.realms = v.order.filter(id => sc.realms.includes(id)).concat(sc.realms.filter(id => !v.order.includes(id)));
+        for (const [age, spec] of Object.entries(v.events || {})) {
+            const d = deckOf(age);
+            const halves = ['first', 'second'];
+            if (spec.setAB) for (const h of halves) d[h] = [...new Set([...realmEventsOnly(d[h]), ...(spec.setAB[h] || [])])];
+            if (spec.add) for (const h of halves) d[h] = [...new Set([...d[h], ...(spec.add[h] || [])])];
+            if (spec.remove) {
+                // A printed "Remove" names the card; the half it stands in is the deck's own fact.
+                const gone = new Set([...(spec.remove.first || []), ...(spec.remove.second || [])]);
+                for (const h of halves) d[h] = d[h].filter(id => !gone.has(id));
+            }
+            if (spec.swap) for (const h of halves) for (const [out, into] of spec.swap[h] || []) {
+                const where = d[h].includes(out) ? h : halves.find(k => d[k].includes(out));
+                if (where) d[where] = d[where].map(id => (id === out ? into : id));
+                else d[h].push(into);
+            }
+        }
+        for (const id of v.removeDnprs || []) sc.dynamicNprs = sc.dynamicNprs.filter(r => r.realm !== id);
+        for (const r of v.dnprs || []) {
+            sc.dynamicNprs = sc.dynamicNprs.filter(x => x.realm !== r.realm);
+            sc.dynamicNprs.push({ ...r, forced: true });
+        }
+        if (v.openAreas) sc.offLimitsAreas = v.openAreas === 'all' ? [] : sc.offLimitsAreas.filter(a => !v.openAreas.includes(a));
+        if (v.openSeas) sc.offLimitsSeas = v.openSeas === 'all' ? [] : sc.offLimitsSeas.filter(a => !v.openSeas.includes(a));
+        if (v.tradeCards) sc.rules.tradeKeep = [...new Set([...(sc.rules.tradeKeep || []), ...v.tradeCards])];
+        for (const [realm, more] of Object.entries(v.missionsAdd || {})) {
+            const rows = sc.missions.decks[realm] ? sc.missions.decks[realm].slice() : [{ deck: 'native', all: true }];
+            sc.missions.decks[realm] = rows.concat((more.generic || []).map(label => ({ deck: 'generic', label })), (more.native || []).map(label => ({ deck: 'native', label })));
+        }
+        if (v.rules) {
+            const { battlegroundAreasAdd, eventDisplay, ...rest } = v.rules;
+            Object.assign(sc.rules, rest);
+            if (battlegroundAreasAdd) sc.rules.battlegroundAreas = [...new Set([...(sc.rules.battlegroundAreas || []), ...battlegroundAreasAdd])];
+            if (eventDisplay !== undefined) sc.eventDisplay = eventDisplay;
+        }
+        if (typeof v.rounds === 'number') sc.rounds = v.rounds;
+    }
+    sc.players = sc.realms.length;
+    // "without the +1 Event": the display holds one Event per PR at the table.
+    if (sc.rules.noPlusOneEvent && !sc.eventDisplay) sc.eventDisplay = sc.realms.length;
+    if (sc.rules.noMissions) sc.missions.picks = 0;
+    else if (sc.added.some(a => a.nativeMissions || a.genericMissions) && !sc.missions.picks) sc.missions.picks = EURulesData.SCENARIO.MISSION_PICKS_DEFAULT;
+    return sc;
 }
 EURules.scenarioOf = scenarioOf;
 
@@ -2188,31 +2375,9 @@ function tableScenario(state) {
             sc.replaced = { out, in: into, card: base.variant.card || null };
         }
     }
-    const seventh = opts.seventh && (base.rules?.sevenPlayer?.options || []).find(o => o.realm === opts.seventh);
-    if (seventh && !(sc.realms || []).includes(seventh.realm)) {
-        // DD p. 23: "Add ›Tunis (light blue, 4th in Turn order, …)": the seventh
-        // seat goes into the printed clockwise order at its printed place.
-        const realms = (sc.realms || []).slice();
-        realms.splice(Math.max(0, Math.min(realms.length, (Number(seventh.order) || realms.length + 1) - 1)), 0, seventh.realm);
-        sc.realms = realms;
-        sc.players = realms.length;
-        sc.seventh = seventh;
-        // "…along with the following Events": the Realm's own cards join each half.
-        sc.eventDecks = (base.eventDecks || []).map(d => {
-            const extra = seventh.events?.[d.age]; if (!extra) return d;
-            return { ...d, first: [...new Set([...(d.first || []), ...(extra.first || [])])], second: [...new Set([...(d.second || []), ...(extra.second || [])])] };
-        });
-        const rules = { ...(base.rules || {}) };
-        if (base.rules?.sevenPlayer?.noMissions) rules.noMissions = true;   // "played without any Missions"
-        sc.rules = rules;
-        if (!rules.noMissions && (seventh.nativeMissions || seventh.genericMissions)) {
-            // "with all their native Missions, and generic Missions 1A(2), …"
-            const decks = { ...((base.missions && base.missions.decks) || {}) };
-            decks[seventh.realm] = [...(seventh.nativeMissions === 'all' ? [{ deck: 'native', all: true }] : (seventh.nativeMissions || []).map(label => ({ deck: 'native', label }))),
-                ...(seventh.genericMissions || []).map(label => ({ deck: 'generic', label }))];
-            sc.missions = { ...(base.missions || {}), picks: base.missions?.picks ?? 2, decks };
-        } else if (rules.noMissions) sc.missions = { ...(base.missions || {}), picks: 0 };
-    }
+    // DD p. 23 "7-Player Variants": the seventh Realm is one of the page's
+    // variants (`added`); the older readers of `sc.seventh` still find it here.
+    sc.seventh = (base.added || []).find(a => a.realm === opts.seventh) || null;
     const picked = Array.isArray(opts.dnprs) ? opts.dnprs : null;
     if (picked) {
         // A colour is the page's ("Denmark (pink)"); an entry without one keeps the
@@ -2222,6 +2387,8 @@ function tableScenario(state) {
             .map(one => (typeof one === 'string' ? { realm: one } : one))
             .filter(one => one && one.realm)
             .map(one => ({ ...(printed.get(one.realm) || {}), ...one, colour: one.colour || printed.get(one.realm)?.colour || null }));
+        // A DNPR a variant prints ("›France as the blue DNPR") is not a choice.
+        for (const r of base.dynamicNprs || []) if (r.forced && !sc.dynamicNprs.some(x => x.realm === r.realm)) sc.dynamicNprs.push({ ...r });
     }
     return sc;
 }
@@ -2273,9 +2440,18 @@ EURules.openingCuria = function openingCuria(state) {
     for (const card of hit.cards.slice().sort((a, b) => a.slot - b.slot)) track.push(card.realm || null);
     // DD p. 23: the seventh Realm's "Cardinal #N" takes printed slot N; the
     // cubes from that slot on move one slot down the track.
-    const seventh = tableScenario(state)?.seventh;
-    if (seventh && seventh.cardinal && !track.includes(seventh.realm)) track.splice(Math.max(0, Math.min(track.length, seventh.cardinal - 1)), 0, seventh.realm);
-    return { id: hit.id, roma: hit.roma || null, track };
+    // DD p. 23: the seventh Realm's "Cardinal #N" takes printed slot N; the
+    // cubes from that slot on move one slot down the track. Every Realm a
+    // variant adds with a Cardinal is seated the same way; "(Roma Cardinal)"
+    // takes the Roma slot (S3-01 with ›Papal States).
+    let roma = hit.roma || null;
+    const sc = scenarioOf(state);
+    for (const a of (sc && sc.added) || []) {
+        if (!sc.realms.includes(a.realm) || track.includes(a.realm)) continue;
+        if (a.cardinal) track.splice(Math.max(0, Math.min(track.length, a.cardinal - 1)), 0, a.realm);
+        if (a.roma) roma = a.realm;
+    }
+    return { id: hit.id, roma, track };
 };
 
 /** §19.2: the Realms whose State Religion is Catholic (Counter-Reformed counts). */
@@ -4136,7 +4312,7 @@ function twoPlayerVariant(state) {
     if (state.phase === 'play' || state.phase === 'over') {
         if (state.twoPlayers) return true;
     }
-    const named = !!state.twoPlayers || !!(state.opts && state.opts.twoPlayers);
+    const named = !!state.twoPlayers || !!(state.opts && state.opts.twoPlayers) || !!scenarioOf(state)?.rules?.twoPlayers;
     return named && state.seats.filter(s => s.realm).length === 2;
 }
 

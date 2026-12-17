@@ -22,7 +22,7 @@ const EUView = {
         // whether the printed variant is played, and who sits in every seat.
         host: ['setName', 'setScenario', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'pickSetupPower', 'start', 'say', 'undo',
             'electEmperor', 'nprEmperor', 'leaveHre', 'rejoinHre',
-            'setDnprs', 'setVariant', 'setSeventh', 'seatRoster',
+            'setDnprs', 'setVariant', 'setVariants', 'setSeventh', 'seatRoster',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'answerEvent', 'endTurn', 'activatePowerStruggle',
             'drawCards', 'keepCard', 'playCard', 'useDisplay', 'discardCard',
@@ -406,12 +406,24 @@ const EUView = {
                     })(),
                     // DD p. 23 "7-Player Variants": the page's offers and the host's choice.
                     seventh: (() => {
-                        const page = (typeof EURules !== 'undefined' && EURules.scenarioOf) ? EURules.scenarioOf(state) : null;
-                        const options = page?.rules?.sevenPlayer?.options || [];
+                        const page = (typeof EU_DATA !== 'undefined' && EU_DATA.scenarios ? EU_DATA.scenarios.scenarios : []).find(s2 => s2.id === sc.id);
+                        const options = (page?.variants || []).filter(v => v.seventh);
                         if (!options.length) return null;
-                        return { offered: true, chosen: opts.seventh || null, noMissions: !!page.rules.sevenPlayer.noMissions,
-                            options: options.map(o => ({ realm: o.realm, colour: o.colour || null, order: o.order || null, cardinal: o.cardinal || null, card: o.card || null })) };
+                        return { offered: true, chosen: opts.seventh || null, noMissions: options.some(v => v.rules?.noMissions),
+                            options: options.map(v => { const o = v.add?.[0] || {}; return { realm: v.seventh, colour: o.colour || null, order: o.order || null, cardinal: o.cardinal || null, card: o.card || null }; }) };
                     })(),
+                    // Every printed variant of the page ("3-Player Variant", "Flavor
+                    // Pack …"), which are on, and the printed prose the host applies by hand.
+                    variants: (() => {
+                        const page = (typeof EU_DATA !== 'undefined' && EU_DATA.scenarios ? EU_DATA.scenarios.scenarios : []).find(s2 => s2.id === sc.id);
+                        const on = new Set(sc.picked || []);
+                        return (page?.variants || []).map(v => ({ id: v.id, title: v.title, group: v.group || null, requires: v.requires || null,
+                            manual: !!v.manual, on: on.has(v.id), seventh: v.seventh || null,
+                            adds: (v.add || []).map(a => a.realm), removes: (v.remove || []).concat((v.replace || []).map(r => r.out)),
+                            notes: (v.notes || []).slice() }));
+                    })(),
+                    notes: (sc.notes || []).slice(),
+                    rounds: sc.rounds || null,
                     // Who plays whom: the printed roster, each seat a person or a Bot.
                     roster: (sc.realms || []).map(realm => {
                         const seat = (state.seats || []).find(x => x.realm === realm);

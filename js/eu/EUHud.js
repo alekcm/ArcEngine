@@ -27,7 +27,7 @@ const EUHud = {
     _eventAvailable: false, _handOpen: true, _decisionKey: '',
     _scenarioChoice: 'S2-01', _scenarioFilter: 'all', _scenarioListKey: '', _scenarioLocked: false,
     _lobbyView: null, _lobbyConnected: false, _lobbyBusy: false,
-    _missionPending: null, _missionKey: '', _setupKey: '', _renderedScenario: 'S2-01',
+    _missionPending: null, _missionKey: '', _setupKey: '', _renderedScenario: 'S2-01|',
     _mapLayer: 'political', _layerMap: null, _layerLegendKey: '',
     _lastControls: null, _targetMode: null, _targetAreas: new Set(), _navalTargets: new Set(),
     _forcesKey: '', _realmKey: '', _guideKey: '', _autoBot: false,
@@ -154,6 +154,7 @@ const EUHud = {
                     <div class="scenario-list" data-scenario-list role="group" data-i18n-aria="scenario.listAria" aria-label="${esc(L('scenario.listAria'))}"></div>
                     <select id="eu-lobby-scenario" class="sr-only" data-lobby-scenario aria-describedby="eu-scenario-note">${EU_DATA.scenarios.scenarios.filter(s => /^S[1-4]-/.test(s.id)).map(s => `<option value="${s.id}" ${s.id === this._scenarioChoice ? 'selected' : ''}>${s.id} · ${esc(P.scenario(s.id, s.title))}</option>`).join('')}</select>
                     <div class="scenario-facts" id="eu-scenario-note"><b>1444–1821 <i>·</i> Эпохи I–IV <i>·</i> ${campaign.realms.length} держав</b><p>Первый ход — Османы. Стартовые владения, войска и колоды — по сценарию.</p><small>Россия и Северная Азия вне игры; торговые узлы остаются доступны.</small></div>
+                    <div class="scenario-variants" id="eu-scenario-variants" hidden></div>
                     <button data-lobby-scenario-apply class="scenario-apply" hidden>Применить S2-01 к комнате</button>
                     <h2 data-i18n="lobby.chooseRealm">Выберите державу</h2><p class="lobby-intro" data-i18n="lobby.rosterIntro">Состав стола в порядке хода.</p>
                     <div class="realm-choices" role="group" aria-label="${esc(L('lobby.realmGroup'))}">${campaign.realms.map(id => `<button data-realm-pick="${id}" aria-pressed="${id === 'england'}">${P.shield(id)}<span>${esc(P.realm(id))}</span></button>`).join('')}</div>
@@ -335,10 +336,11 @@ const EUHud = {
         if (d.realmPick) this._chooseRealm(d.realmPick);
         if (d.scenarioFilter) { this._setScenarioFilter(d.scenarioFilter); return; }
         if (d.scenarioPick) { this._selectScenario(d.scenarioPick, true); return; }
-        if ('lobbyCreate' in d && this._onLobby) this._onLobby('create', { name: this._els.lobbyName.value.trim() || 'Игрок', realm: this._realmChoice, scenario: this._scenarioChoice });
+        if (d.variantPick) { this._toggleVariant(d.variantPick); return; }
+        if ('lobbyCreate' in d && this._onLobby) this._onLobby('create', { name: this._els.lobbyName.value.trim() || 'Игрок', realm: this._realmChoice, scenario: this._scenarioChoice, variants: this._variantChoice || [] });
         if ('lobbyJoin' in d && this._onLobby) this._onLobby('join', { name: this._els.lobbyName.value.trim() || 'Игрок', code: this._els.lobbyCode.value.trim().toUpperCase() });
-        if ('lobbyStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок' });
-        if ('lobbyScenarioApply' in d && this._onLobby) this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice });
+        if ('lobbyStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок', variants: this._variantChoice || [] });
+        if ('lobbyScenarioApply' in d && this._onLobby) this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [] });
         if (d.missionPick) this._chooseMission(d.missionPick);
         if ('provincePick' in d && this._onLobby) this._onLobby('provinces', { index: Number(d.provincePick) });
         if ('setupPowerApply' in d && this._onLobby) this._onLobby('power', { power: Object.fromEntries(
@@ -773,13 +775,14 @@ const EUHud = {
         const sc = this._playableScenarios().find(s => s.id === id);
         if (!sc) return;
         const changed = this._scenarioChoice !== id;
+        if (changed) this._variantChoice = [];
         this._scenarioChoice = id;
         if (this._els.lobbyScenario) this._els.lobbyScenario.value = id;
         this._scenarioListKey = '';
         this._renderScenario();
         this._renderScenarioList();
         if (changed && notify && this._onLobby) {
-            this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice });
+            this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [] });
         }
     },
     _syncScenarioSelect(list) {
@@ -866,16 +869,65 @@ const EUHud = {
         this.root.querySelector('.lobby-caption small').textContent = sc.id + ' · ' + title;
         const capBold = this.root.querySelector('.lobby-caption b');
         if (capBold && info) capBold.textContent = info.hook;
-        if (this._renderedScenario === sc.id) return;
-        this._renderedScenario = sc.id;
+        const variants = (sc.variants || []).filter(v => !v.manual || v.notes?.length);
+        const picked = (this._variantChoice || []).filter(id => variants.some(v => v.id === id));
+        const renderKey = sc.id + '|' + picked.join(',');
+        if (this._renderedScenario === renderKey) return;
+        this._renderedScenario = renderKey;
+        const box = this.root.querySelector('#eu-scenario-variants');
+        if (box) {
+            box.hidden = !variants.length;
+            box.innerHTML = variants.length ? `<div class="section-heading"><span>${P.esc(L('scenario.variants'))}</span></div><div class="variant-choices">${variants.map(v => {
+                const on = picked.includes(v.id);
+                return `<button data-variant-pick="${P.esc(v.id)}" aria-pressed="${on}" class="${v.manual ? 'manual' : ''}" title="${P.esc((v.notes || []).join(' '))}"><span>${P.esc(v.title)}${v.requires ? ` <small>(${P.esc(v.requires)})</small>` : ''}</span></button>`;
+            }).join('')}</div>` : '';
+        }
+        const roster = this._variantRoster(sc, picked);
+        const requiredBots = this._variantBots(sc, picked);
         this._els.lobbyRealm.innerHTML = '';
-        for (const id of sc.realms) {
+        for (const id of roster) {
             const option = document.createElement('option'); option.value = id; option.textContent = this._lobbyRealmName(id);
             this._els.lobbyRealm.appendChild(option);
         }
-        this.root.querySelector('.realm-choices').innerHTML = sc.realms.map(id => `<button data-realm-pick="${id}" aria-pressed="false" ${sc.requiredBots.includes(id) ? 'disabled' : ''}>${P.shield(id)}<span>${P.esc(this._lobbyRealmName(id))}${sc.requiredBots.includes(id) ? L('lobby.botTag') : ''}</span></button>`).join('');
-        if (!sc.realms.includes(this._realmChoice) || sc.requiredBots.includes(this._realmChoice)) this._realmChoice = sc.realms.find(r => !sc.requiredBots.includes(r));
+        this.root.querySelector('.realm-choices').innerHTML = roster.map(id => `<button data-realm-pick="${id}" aria-pressed="false" ${requiredBots.includes(id) ? 'disabled' : ''}>${P.shield(id)}<span>${P.esc(this._lobbyRealmName(id))}${requiredBots.includes(id) ? L('lobby.botTag') : ''}</span></button>`).join('');
+        if (!roster.includes(this._realmChoice) || requiredBots.includes(this._realmChoice)) this._realmChoice = roster.find(r => !requiredBots.includes(r));
         this._chooseRealm(this._realmChoice, false);
+    },
+    /** Tick or untick one printed variant; variants of one group exclude each other. */
+    _toggleVariant(id) {
+        const sc = EU_DATA.scenarios.scenarios.find(s => s.id === this._scenarioChoice);
+        const v = sc && (sc.variants || []).find(x => x.id === id);
+        if (!v) return;
+        const was = this._variantChoice || [];
+        this._variantChoice = was.includes(id) ? was.filter(x => x !== id)
+            : was.filter(x => !(v.group && (sc.variants.find(y => y.id === x) || {}).group === v.group)).concat(id);
+        this._renderScenario();
+    },
+    /** The printed roster with the ticked variants' Realms taken out, swapped and added — the server's reading is authoritative. */
+    _variantRoster(sc, picked) {
+        let realms = sc.realms.slice();
+        for (const id of picked) {
+            const v = (sc.variants || []).find(x => x.id === id); if (!v || v.manual) continue;
+            for (const r of v.replace || []) realms = realms.map(x => (x === r.out ? r.in : x));
+            realms = realms.filter(x => !(v.remove || []).includes(x));
+            for (const a of v.add || []) {
+                if (realms.includes(a.realm)) continue;
+                const at = typeof a.order === 'number' ? Math.max(0, Math.min(realms.length, a.order - 1)) : a.after && realms.includes(a.after) ? realms.indexOf(a.after) + 1 : realms.length;
+                realms.splice(at, 0, a.realm);
+            }
+            if (Array.isArray(v.order) && v.order.length) realms = v.order.filter(x => realms.includes(x)).concat(realms.filter(x => !v.order.includes(x)));
+        }
+        return realms;
+    },
+    _variantBots(sc, picked) {
+        let bots = (sc.requiredBots || []).slice();
+        for (const id of picked) {
+            const v = (sc.variants || []).find(x => x.id === id); if (!v || v.manual) continue;
+            for (const r of v.replace || []) bots = bots.map(x => (x === r.out ? r.in : x));
+            bots = bots.filter(x => !(v.remove || []).includes(x));
+            for (const a of v.add || []) if (a.bot && !bots.includes(a.realm)) bots.push(a.realm);
+        }
+        return bots;
     },
     _renderSetup(view, busy) {
         const L = (key, vars) => t(key, vars);

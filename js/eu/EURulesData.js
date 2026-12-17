@@ -1295,6 +1295,9 @@ const EURulesData = {
     SCENARIO: {
         DOUBLE: 2,
         HALF: 2,
+        // "All players may pick two Missions from their green starting Missions":
+        // the picks of a Realm a variant adds to a page that prints no number.
+        MISSION_PICKS_DEFAULT: 2,
         FIRST_ROUND: 1,
         IMPERIAL_FAVORS_POOL: 6,
         IMPERIAL_FAVOR_UNITS_PER_IA: 2,

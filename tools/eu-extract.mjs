@@ -15,6 +15,7 @@ import url from 'node:url';
 import { buildGeography, tradeNodeId } from './eu-geography.mjs';
 import { missionReward, eventProgram } from './eu-content.mjs';
 import { scriptEvent } from './eu-event-content.mjs';
+import { scenarioVariants } from './eu-scenario-variants.mjs';
 import { SCENARIO_CONTENT, scenarioSection, scenarioMissionDecks, scenarioEventDecks, scenarioRoundEvents, scenarioSetupRows, scenarioOpening, scenarioTierMissions } from './eu-scenario-content.mjs';
 
 export const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
@@ -2098,6 +2099,7 @@ function parseScenarios(realms, printCards = new Map(), actionCards = new Map(),
                     card: swap[3] || null, eventSwaps: swaps };
             }
         }
+        const printedDecks = scenarioEventDecks(text) || [];
         const firstLine = lines.find(l => /1st Player Round 1/i.test(l)) || '';
         // "**1st Player Round 1:** ›Ottomans" — the bold markers sit between the
         // label and the name, so the whole remainder after the colon is matched.
@@ -2149,7 +2151,13 @@ function parseScenarios(realms, printCards = new Map(), actionCards = new Map(),
             startAge: content.startAge || overrides.startAge || startAge || null,
             startYear: overrides.startYear || startYear || null,
             eventDisplay: content.eventDisplay || overrides.eventDisplay || eventDisplay || null,
-            eventDecks: overrides.eventDecks || scenarioEventDecks(text),
+            eventDecks: overrides.eventDecks || printedDecks.filter(d => !d.optional),
+            // "Age III (optional)": the deck of an Age the page plays only in its
+            // longer variant ("One and Three Age Variants").
+            optionalEventDecks: printedDecks.filter(d => d.optional),
+            // The page's own optional variants (3-Player, 5-Player, Flavor Pack …),
+            // transcribed in eu-scenario-variants.mjs; the lobby offers them.
+            variants: scenarioVariants(head[1], portraits),
             roundEvents: scenarioRoundEvents(text),
         });
     }

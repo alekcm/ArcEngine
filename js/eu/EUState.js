@@ -14,7 +14,8 @@
 const EUState = {
     // Canonical geography names/year are incompatible with pre-import saves.
     VERSION: 2,
-    MAX_SEATS: 6,
+    // Six printed Player Realm sets, plus the Extra Player Set of DD p. 23 ("7-Player Variants").
+    MAX_SEATS: 7,
 
     /** field -> visibility class. The guard check reads exactly this table. */
     SHAPE: {

@@ -25,7 +25,7 @@ Event ID основных колод S4-01–S4-10 имеют исполняем
 5 иного вида); 46 DD-карт вне основных колод (необязательные эпохи S4-05,
 варианты S1–S3, Flavor Packs) тоже получили программы v2 (приближения — в
 `docs/eu-book4-limitations.md`).
-S4-05 OR17–OR19 и 7-player варианты (S4-01/S4-05) исполняются движком
+S4-05 OR17–OR19 и все печатные варианты страниц (`setVariants`, 7-player в том числе) исполняются движком
 (приближения — в limitations); новые боты DD (колоды, +1 Manpower, RAID/CLEANSE HERESY) — с оговорками;
 остальные правила приоритетов 3–4 (прямая смежность Trade Node/Area,
 off-map PR) **не закончены**. В `docs/eu-book4-inventory.md`
@@ -75,7 +75,7 @@ arena/b953938e-arcengine`.
   `ownUnrestAdded`, новые операции в `scriptDdExtra`.
 - Тесты: `tests/eu-dd-events.test.mjs` — прогон обоих вариантов всех DD-карт,
   торговые гранты, белый мир, лидеры, 12A-3. Полный `node tools/check.mjs`:
-  типы чистые; 99 файлов, 1743 тестов, все проходят (бывший сбой `HRE and
+  типы чистые; 99 файлов, 1758 тестов, все проходят (бывший сбой `HRE and
   Italy off-map powers cannot be subjugated…` исправлен: полная аннексия
   заочной державы недоступна).
 - Сценарных записей 10; Power Struggle 16 (6 DD и 10 базовых), всем добавлены
@@ -153,7 +153,7 @@ selectors и отдельные события. Подробности и нез
   `EU4/Допчик/27131f88-ab46-41f8-8a74-62c77cce7859.webp` (HRE/Italy),
   `EU4/Допчик/ddaeff23-f6bc-49e7-b6f5-61f65500ee18.webp` (Asian Continent).
   Дополнительная география в `EU4/Карты/Делюкс 1444.jpg` и `Делюкс 1618.jpg`.
-- `tools/eu-scenario-content.mjs`, `tools/eu-event-content.mjs`,
+- `tools/eu-scenario-content.mjs`, `tools/eu-scenario-variants.mjs`, `tools/eu-event-content.mjs`,
   `tools/eu-extract.mjs`, `js/eu/EURules.js`, `EUNpr.js`, `EUGeography.js`,
   `EUState.js`, `EUTrade.js`, `EURulesData.js` и их тесты.
 - §2: Realm adjacency образуется собственными Provinces, не Vassals; Ports

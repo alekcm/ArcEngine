@@ -131,6 +131,7 @@ test('обход: четыре раунда всеми командами, ка�
     act(0, { t: 'setDnprs', on: true }, { must: false, reached: true });
     act(0, { t: 'setVariant', on: true }, { must: false, reached: true });
     act(0, { t: 'setSeventh', realm: 'tunis' }, { must: false, reached: true });
+    act(0, { t: 'setVariants', ids: ['3p'] }, { must: false, reached: true });
     act(0, { t: 'seatRoster', humans: [{ seat: 0, realm: 'castile' }, { seat: 1, realm: 'france' }],
         level: 'normal' }, { must: false, reached: true });
     act(0, { t: 'pickProvinces', index: 0 }, { must: false, reached: true });

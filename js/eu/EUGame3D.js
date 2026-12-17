@@ -180,7 +180,7 @@ const EUGame3D = {
         if (action === 'create' || action === 'start' && !this.client.connected) {
             if (this._pendingStart) return;
             if (!/^S[1-4]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II, III или IV');
-            this._pendingStart = { realm: payload.realm || 'england', scenario, start: action === 'start', waiting: { t: 'room' } };
+            this._pendingStart = { realm: payload.realm || 'england', scenario, variants: payload.variants || [], start: action === 'start', waiting: { t: 'room' } };
             if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
             if (this.client.createRoom(payload.name || 'Игрок', scenario) === false) return this._cancelStart('Не удалось создать сценарий');
             this.hud.toast('Готовим ' + scenario + '…');
@@ -192,11 +192,11 @@ const EUGame3D = {
         } else if (action === 'scenario') {
             if (!/^S[1-4]-/.test(scenario)) return;
             this.client.scenario = scenario;
-            if (this.client.connected) this._startCampaign(payload.realm, scenario, false);
+            if (this.client.connected) this._startCampaign(payload.realm, scenario, false, payload.variants);
         } else if (action === 'pick') {
             if (!this.client.connected || this._pendingStart) return;
             if (this.view?.opts?.scenario !== scenario) {
-                if (mine && mine.host) this._startCampaign(payload.realm, scenario, false);
+                if (mine && mine.host) this._startCampaign(payload.realm, scenario, false, payload.variants);
                 else this.hud.toast('Сценарий выбирает ведущий');
             } else this.client.send({ t: 'pickRealm', realm: payload.realm });
         } else if (action === 'missions') {
@@ -212,7 +212,7 @@ const EUGame3D = {
             if (!mine || !mine.realm) return this.hud.toast('Сначала выберите державу');
             if (!mine.ready && (choice && choice.chosen.length !== choice.picks || this.view.provinceChoice?.picked === null || this.view.setupPower && !this.view.setupPower.chosen)) return this.hud.toast('Сначала выберите стартовые миссии');
             this.client.send({ t: 'setReady', ready: !mine.ready });
-        } else if (action === 'start') this._startCampaign(payload.realm, scenario);
+        } else if (action === 'start') this._startCampaign(payload.realm, scenario, true, payload.variants);
     },
 
     _cancelStart(message) {
@@ -220,13 +220,13 @@ const EUGame3D = {
         if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(false);
         if (message) this.hud.toast(message);
     },
-    _startCampaign(realm, scenario = 'S2-01', start = true) {
+    _startCampaign(realm, scenario = 'S2-01', start = true, variants = null) {
         if (this._pendingStart) return;
         if (!/^S[1-4]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II, III или IV');
         const own = this.view && (this.view.seats || []).find(s => s.you);
         if (!this.view || this.view.phase !== 'lobby' || !this.client.connected) return this.hud.toast('Сначала создайте или подключитесь к комнате');
         if (!own || !own.host) return this.hud.toast('Запустить партию может создатель комнаты');
-        this._pendingStart = { realm: realm || own.realm || 'england', scenario, start, waiting: null };
+        this._pendingStart = { realm: realm || own.realm || 'england', scenario, variants: Array.isArray(variants) ? variants : null, start, waiting: null };
         if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
         this._advanceStart();
     },
@@ -242,6 +242,7 @@ const EUGame3D = {
         // double clicks and other players' views cannot seat a bot twice.
         if (wait) {
             if (wait.t === 'setScenario' && (v.opts?.scenario !== pending.scenario || sc?.id !== pending.scenario)) return;
+            if (wait.t === 'setVariants' && JSON.stringify(v.opts?.variants || []) !== JSON.stringify(wait.ids)) return;
             if (wait.t === 'pickRealm' && own.realm !== pending.realm) return;
             if (wait.t === 'botSeat' && !(v.seats || []).some(s => s.seat === wait.seat && s.realm === wait.realm)) return;
             if (wait.t === 'setReady' && !own.ready) return;
@@ -253,6 +254,8 @@ const EUGame3D = {
             if (this.client.send(cmd) === false) this._cancelStart('Соединение потеряно. Попробуйте снова после подключения.');
         };
         if (v.opts?.scenario !== pending.scenario) return send({ t: 'setScenario', id: pending.scenario });
+        // The printed variants the host ticked: the table is re-dealt by the server.
+        if (pending.variants && JSON.stringify(v.opts?.variants || []) !== JSON.stringify(pending.variants)) return send({ t: 'setVariants', ids: pending.variants });
         if (!sc || sc.id !== pending.scenario || !sc.roster?.length) return this._cancelStart('Сервер ещё не передал состав сценария');
         if (!sc.roster.some(row => row.realm === pending.realm)) return this._cancelStart('Этой державы нет в выбранном сценарии');
         if (own.realm !== pending.realm) return send({ t: 'pickRealm', realm: pending.realm });

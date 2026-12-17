@@ -1346,3 +1346,16 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 
 
 
+
+/* Printed variants of the chosen Scenario (3-Player, 5-Player, Flavor Pack …). */
+.scenario-variants { margin: 0 0 12px; }
+.variant-choices { display: flex; flex-direction: column; gap: 4px; }
+.variant-choices button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 9px; border: 1px solid #8c9f764d; background: #1a302f; color: #d6dfc6; border-radius: 2px; font-size: 11px; }
+.variant-choices button::before { content: ''; width: 10px; height: 10px; border: 1px solid #a8b596; border-radius: 1px; flex: 0 0 auto; }
+.variant-choices button[aria-pressed="true"] { border-color: #cfbd86; background: #34443a; }
+.variant-choices button[aria-pressed="true"]::before { background: #dec58b; border-color: #dec58b; }
+.variant-choices button.manual { opacity: .75; font-style: italic; }
+.variant-choices button small { color: #a8b596; }
+.eu-variant-one { display: block; margin: 4px 0; }
+.eu-variant-one.manual { opacity: .75; font-style: italic; }
+.eu-variant-notes { margin: 2px 0 0 22px; font-size: 12px; opacity: .85; }

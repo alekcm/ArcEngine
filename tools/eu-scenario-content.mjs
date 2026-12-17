@@ -329,18 +329,6 @@ export const SCENARIO_CONTENT = {
             trigger: '229-2',
             swap: { '359B': '305-1', '374B': '305-2', '453B': '405-1', '458B': '405-2' },
         },
-        // DD p. 23 "7-Player Variants": S4-01 w/ Tunis or Denmark.
-        sevenPlayer: {
-            options: [
-                { realm: 'tunis', colour: 'light blue', order: 4, card: '035-1', nativeMissions: 'all',
-                    genericMissions: ['1A(2)', '1B(2)', '2A(2)', '2H(2)', '3A', '3M', '4O(2)', '5A(2)'],
-                    events: { 1: { first: ['135-1', '151B'], second: ['135-2', '163B'] }, 2: { first: ['235-1', '268B'], second: ['235-2', '266B'] },
-                        3: { first: ['335-1', '354B'], second: ['335-2', '357B'] }, 4: { first: ['435-1', '451B'], second: ['435-2', '457B'] } } },
-                { realm: 'denmark', colour: 'light blue', order: 6, cardinal: 4, card: '008-1', nativeMissions: 'all',
-                    events: { 1: { first: ['108-1', '151B'], second: ['108-2', '167B'] }, 2: { first: ['208-1', '268B'], second: ['208-2', '265B'] },
-                        3: { first: ['308-1', '360B'], second: ['308-2', '361B'] }, 4: { first: ['408-1', '451B'], second: ['408-2', '457B'] } } },
-            ],
-        },
         dnprExpansionCount: 2,
         dnprColourCapacity: { orange: 2 },
         shufflePowerStruggles: true,
@@ -403,18 +391,6 @@ export const SCENARIO_CONTENT = {
         startingBattlegroundProvinces: ['Praha', 'Rudohori', 'Olomouc'],
         optionalRules: ['OR17', 'OR18', 'OR19'],
         imperialSolidarity: true,
-        // DD p. 23 "7-Player Variants": S4-05 w/ Florence or Netherlands, no Missions.
-        sevenPlayer: {
-            noMissions: true,
-            options: [
-                { realm: 'florence', colour: 'light blue', order: 5, cardinal: 1, card: '022-1',
-                    events: { 1: { first: ['122-1', '158B'], second: ['122-2', '154B'] }, 2: { first: ['222-1', '274B'], second: ['222-2', '261B'] },
-                        3: { first: ['322-1', '362B'], second: ['322-2', '356B'] } } },
-                { realm: 'netherlands', colour: 'light blue', order: 2, cardinal: 5, card: '011-1',
-                    events: { 1: { first: ['111-1', '151B'], second: ['111-2', '154B'] }, 2: { first: ['211-1', '274B'], second: ['211-2', '257B'] },
-                        3: { first: ['311-1', '352B'], second: ['311-2', '367B'] } } },
-            ],
-        },
     },
     'S4-06': {
         ...DD_BASE,
@@ -582,7 +558,7 @@ export function scenarioEventDecks(text) {
             out.push({ age: ageNo[m[1]], first: ids(m[2]), second: [], optional: false });
         }
     }
-    return out.length ? out.filter(d => !d.optional) : null;
+    return out.length ? out : null;
 }
 
 /** S2-04 has separately shuffled ROUNDS, not the two halves of one Age. */

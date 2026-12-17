@@ -1621,13 +1621,15 @@ const EUApp = {
                 <button type="button" class="eu-btn${L.variant.on ? ' on' : ''}" data-variant="${L.variant.on ? 'off' : 'on'}"
                     ${host ? '' : ' disabled'}>${L.variant.on ? 'Играем вариант' : 'Играть вариант'}</button>
             </section>` : ''}
-            ${L.seventh ? `<section class="eu-lobby-seventh">
-                <b>7 игроков</b>
-                <p class="eu-hint">Седьмая держава по странице (${L.seventh.noMissions ? 'без миссий; ' : ''}место в порядке хода и кардинал — как напечатано).</p>
-                <select data-seventh${host ? '' : ' disabled'}>
-                    <option value=""${L.seventh.chosen ? '' : ' selected'}>— шесть держав —</option>
-                    ${L.seventh.options.map(o => `<option value="${esc(o.realm)}"${o.realm === L.seventh.chosen ? ' selected' : ''}>${esc(o.realm)} (${o.order}-я в ходу${o.cardinal ? ', кардинал #' + o.cardinal : ''}${o.card ? ', карта ' + esc(o.card) : ''})</option>`).join('')}
-                </select>
+            ${(L.variants || []).length ? `<section class="eu-lobby-variants">
+                <b>Напечатанные варианты</b>
+                <p class="eu-hint">Варианты одной группы исключают друг друга; серые — только напоминание о правилах, которые применяются вручную.</p>
+                ${L.variants.map(v => `<label class="eu-variant-one${v.manual ? ' manual' : ''}">
+                    <input type="checkbox" data-variant-id="${esc(v.id)}"${v.on ? ' checked' : ''}${host ? '' : ' disabled'}>
+                    <span>${esc(v.title)}${v.requires ? ' <small>(' + esc(v.requires) + ')</small>' : ''}</span>
+                    <span class="eu-hint">${[v.adds.length ? '+ ' + v.adds.map(esc).join(', ') : '', v.removes.length ? '− ' + v.removes.map(esc).join(', ') : ''].filter(Boolean).join('; ')}</span>
+                    ${v.notes.length ? `<ul class="eu-variant-notes">${v.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+                </label>`).join('')}
             </section>` : ''}
             <section class="eu-lobby-roster">
                 <b>Кто за кого</b>
@@ -1655,9 +1657,12 @@ const EUApp = {
         if (variant) {
             variant.addEventListener('click', () => send({ t: 'setVariant', on: variant.dataset.variant === 'on' }));
         }
-        const seventh = this.all(box, '[data-seventh]')[0];
-        if (seventh) {
-            seventh.addEventListener('change', () => send({ t: 'setSeventh', realm: seventh.value || null }));
+        for (const cb of this.all(box, '[data-variant-id]')) {
+            cb.addEventListener('change', () => {
+                const was = (L.variants || []).filter(v => v.on).map(v => v.id);
+                const ids = cb.checked ? was.concat(cb.dataset.variantId) : was.filter(id => id !== cb.dataset.variantId);
+                send({ t: 'setVariants', ids });
+            });
         }
         const fill = this.all(box, '[data-roster-fill]')[0];
         if (fill) {

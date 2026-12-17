@@ -220,7 +220,7 @@ changes. Automatic handling is not proof that a rule is correct.
 
 Final run of this pass (types via `tsc -p tsconfig.json`, every
 `tests/*.test.mjs` file run one by one with `node --test`): types are clean;
-99 test files, 1743 tests, all pass. The earlier failure `HRE and Italy off-map
+99 test files, 1758 tests, all pass. The earlier failure `HRE and Italy off-map
 powers cannot be subjugated or have their capital occupied` is fixed:
 `peaceTermReason` now refuses Full Annexation of an off-map Realm (its Main
 Flag cannot be Sieged, HRE/Italy p. 11).
@@ -263,18 +263,37 @@ Flag cannot be Sieged, HRE/Italy p. 11).
     keeps the Emperor; the winner takes the title and IA (+1 if below the
     Election floor) and may add an Elector Area (`electorArea`) while ≤ 5
     exist (must while ≤ 3). The NPR Emperor die (§18.8) is unchanged.
-- DD p. 23 "7-Player Variants" are playable: lobby command `setSeventh`
-  (`state.opts.seventh`), config `rules.sevenPlayer` in
-  `tools/eu-scenario-content.mjs` (S4-01 w/ ›Tunis 4th or ›Denmark 6th,
-  Cardinal #4; S4-05 w/ ›Florence 5th, Cardinal #1 or ›Netherlands 2nd,
-  Cardinal #5, no Missions). `tableScenario` inserts the seat at its printed
-  place in the Turn order, adds the printed Events to each half, composes the
-  Mission deck ("all native" + listed generic) and `openingCuria` seats the
-  Cardinal at the printed slot, shifting later cubes down. Tests:
-  `tests/eu-seven-player.test.mjs`. Approximations: the Setup Card is the
-  Realm's printed 1444/DD card (022-1/011-1/035-1/008-1 as the book names
-  them); the "light blue" colour is informational; the Extra Player Set's
-  physical components are not modelled.
+- Printed Scenario variants (every "N-Player Variant", "Variant with N Bots",
+  "No Bots", "Shorter"/"One and Three Age", "Alternative Events", "Flavor
+  Pack", DD p. 23 "7-Player Variants", map variants) are transcribed in
+  `tools/eu-scenario-variants.mjs` → `scenarios.json` `variants[]` and
+  switched on in the lobby with `setVariants {ids}` (`state.opts.variants`;
+  `setSeventh` remains as the older shape and sets the same list).
+  `EURules.scenarioOf()` returns the page with the chosen variants applied
+  (cached per choice): Realms removed/added/replaced at their printed place in
+  the Turn order (`order`, `after`, `last`, an explicit new order for S2-02 6p),
+  required Bots, Cardinals (`openingCuria`, incl. the Roma slot for S3-01 w/
+  ›Papal States), composed Mission decks and underlined starting Missions, the
+  per-Age Event lines (add / remove / "→" swaps / "A- and B-Events instead"),
+  DNPR additions/removals (`forced` entries survive the host's DNPR pick),
+  Areas/Seas/Trade cards brought into play, `rounds` for Shorter/Longer games
+  (the page's "(optional)" Age deck is kept as `optionalEventDecks` and dealt by
+  "Three Age"), `noPlusOneEvent` (display = number of PRs), `twoPlayers`
+  (§20.2 by rule) and rule overrides. `EUState.MAX_SEATS` is 7. Tests:
+  `tests/eu-scenario-variants.test.mjs`, `tests/eu-seven-player.test.mjs`.
+  Reminders only (`manual: true`, their printed prose is shown in the lobby as
+  `notes`): Team variants (S1-05, S2-03), S3-06 Solo/1618-Start, S2-06/S2-07
+  "More Bots" chains, S4-04 "Even Faster", S4-05 "Imperial Favors", the HRE &
+  Italy / Asian map variants, and every Flavor Pack swap — the Flavor Pack
+  cards (103-3, 101-3, 180B, 281B …) are not transcribed, so a variant naming
+  them is flagged `missingCards` by the extractor and deals nothing blind.
+  Approximations: an added Realm is dealt its printed Setup Card (S3-02
+  AustriaBot's "Towns on all Core Provinces, 4 Units" is not special-cased);
+  Eastern Europe / America boards named by a variant stay as the base page has
+  them; "+1 Manpower" token instructions (S1-06 3 Bots, S4-06 4p) are notes;
+  colours of added Realms are informational. Printed anomalies kept as
+  printed: S4-02 Bots variant repeats 108-1/208-1/308-1/408-1 in the second
+  halves; S4-03 5p lists 229-1 without 229-2.
 - DD p. 24 "New Bot Realms": `bots.json ddBots` now carries each row
   correctly (realms, setup cards, Manpower, four removals per Age);
   `EUBot.ddBot(realm)`/`deckFor` use them (GermanyBot for ›Bavaria/›Saxony,
