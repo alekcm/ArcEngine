@@ -1428,13 +1428,30 @@ OPS['pickup.take'] = (state, step) => {
 // ---------------------------------------------------------------------------------------------
 // Trade (give an item / heavy object to another character in the room)
 // ---------------------------------------------------------------------------------------------
+export function heavyName(h) {
+    return ({ corpse: 'Труп', charCorpse: 'Труп персонажа', carcass: 'Туша', egg: 'Яйцо' })[h.type] || 'Тяжёлый объект';
+}
+function tradeGive(from, target, kind, key) {
+    if (!kind) return null;
+    if (kind === 'item') {
+        const i = from.items.findIndex(x => x.uid === key);
+        if (i < 0) return null;
+        const it = from.items.splice(i, 1)[0];
+        target.items.push(it);
+        return { item: it.item, name: ITEMS[it.item].name };
+    }
+    const h = from.heavy.splice(Number(key), 1)[0];
+    if (!h) return null;
+    target.heavy.push(h);
+    return { heavy: h, name: heavyName(h) };
+}
 OPS['trade.start'] = (state, step) => {
     const p = player(state, step.player);
     const others = playersInRoom(state, p.room).filter(o => o.id !== p.id);
     const opts = [];
     for (const o of others) {
         for (const i of p.items) if (!dropLocked(i.item)) opts.push({ id: o.id + ':item:' + i.uid, item: i.item, label: ITEMS[i.item].name + ' → ' + pname(o) });
-        p.heavy.forEach((h, idx) => opts.push({ id: o.id + ':heavy:' + idx, label: ({ corpse: 'Труп', charCorpse: 'Труп персонажа', carcass: 'Туша', egg: 'Яйцо' })[h.type] + ' → ' + pname(o) }));
+        p.heavy.forEach((h, idx) => opts.push({ id: o.id + ':heavy:' + idx, label: heavyName(h) + ' → ' + pname(o) }));
     }
     if (!opts.length) { next(state, { op: 'turn.choose' }); return; }
     ask(state, { kind: 'choice', player: p.id, title: 'Что и кому передать?', options: opts }, { op: 'trade.done', player: p.id });
@@ -1451,6 +1468,7 @@ OPS['trade.done'] = (state, step) => {
         return;
     }
     if (step.accepted === false) { log(state, pname(p) + ': передача отклонена.', 'minor'); next(state, step.then || { op: 'turn.choose' }); return; }
+    if (step.agreed) { next(state, { op: 'trade.apply', player: p.id, transfer: step.answer, then: step.then }); return; }
     if (kind === 'item') {
         const i = p.items.findIndex(x => x.uid === key);
         const it = p.items.splice(i, 1)[0];
@@ -1466,6 +1484,32 @@ OPS['trade.done'] = (state, step) => {
     else next(state, step.then || { op: 'turn.choose' });
 };
 OPS['trade.consent'] = (state, step) => {
-    if (step.answer === 'yes') next(state, { op: 'trade.done', player: step.player, answer: step.transfer, agreed: true, accepted: true, then: step.then });
-    else { log(state, 'Передача отклонена.', 'minor'); next(state, step.then || { op: 'turn.choose' }); }
+    if (step.answer !== 'yes') { log(state, 'Передача отклонена.', 'minor'); next(state, step.then || { op: 'turn.choose' }); return; }
+    const p = player(state, step.player);
+    const o = player(state, Number(step.transfer.split(':')[0]));
+    // 14.7: characters may agree to *exchange* Items and Heavy Objects — the receiver can hand
+    // something back in the same Trade. Giving without receiving anything back stays possible.
+    const back = [];
+    for (const i of o.items) if (!dropLocked(i.item)) back.push({ id: 'item:' + i.uid, item: i.item, label: '«' + ITEMS[i.item].name + '» → ' + pname(p) });
+    o.heavy.forEach((h, idx) => { if (!(h.item && dropLocked(h.item))) back.push({ id: 'heavy:' + idx, label: heavyName(h) + ' → ' + pname(p) }); });
+    if (!back.length) { next(state, { op: 'trade.apply', player: p.id, transfer: step.transfer, then: step.then }); return; }
+    ask(state, { kind: 'choice', player: o.id, title: 'Передать что-нибудь взамен? (можно ничего)', options: [{ id: 'none', label: 'Ничего — просто принять' }, ...back] },
+        { op: 'trade.apply', player: p.id, transfer: step.transfer, then: step.then });
+};
+OPS['trade.apply'] = (state, step) => {
+    const p = player(state, step.player);
+    const o = player(state, Number(step.transfer.split(':')[0]));
+    const [, kind, key] = step.transfer.split(':');
+    const given = tradeGive(p, o, kind, key);
+    if (given) log(state, pname(p) + ' передаёт «' + given.name + '» → ' + pname(o) + '.', 'action');
+    if (step.answer && step.answer !== 'none') {
+        const [k2, k2key] = step.answer.split(':');
+        const back = tradeGive(o, p, k2, k2key);
+        if (back) log(state, pname(o) + ' передаёт «' + back.name + '» → ' + pname(p) + '.', 'action');
+    }
+    // 14.7: follow the carrying limits after the exchange — both sides.
+    for (const pl of [p, o]) {
+        if (heavyCount(pl) > handLimit(pl)) { next(state, { op: 'wound.armCheck', player: pl.id }, step.then || { op: 'turn.choose' }); return; }
+    }
+    next(state, step.then || { op: 'turn.choose' });
 };
