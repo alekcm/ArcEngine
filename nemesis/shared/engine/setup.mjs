@@ -129,6 +129,15 @@ export function createGame(config) {
         else if (r.kind === 'slot2') state.secret.tiles[r.id] = additional.pop();
         if (!special) state.secret.tokens[r.id] = tokens.pop();
     }
+    // Voidseeders p. 4, step 4: the exploration tokens are placed on every Room tile *and on every
+    // Engine* («а также на каждый двигатель»). Engine Rooms are explored from the start, so their
+    // token stays face down until somebody walks in; Engine Rooms never hold items, so the Search
+    // counter is not set there even when the token is a Lair.
+    if (rules === 'original' && state.enemySet === 'voidseeders') {
+        for (const r of Object.values(state.ship.rooms)) {
+            if (r.kind === 'engine' && tokens.length) state.secret.tokens[r.id] = tokens.pop();
+        }
+    }
     // Engines: each has a working/damaged token on top (random)
     state.secret.engines = [1, 2, 3].map(n => ({ no: n, working: randInt(state, 2) === 0 }));
     state.secret.coordinates = pick(state, COORDINATE_CARDS).id;

@@ -650,3 +650,27 @@ test('lair Search counters are the numbers printed on the tokens (table paramete
         players: [{ name: 'A', charId: 'soldier' }] });
     assert.deepEqual(Object.values(plain.secret.tokens).filter(t => t && t.effect === 'lair').map(l => l.items).sort((a, b) => a - b), [2, 3, 3]);
 });
+
+test('VOID-SET-13 exploration tokens also lie in the three Engine Rooms and turn over on entry', () => {
+    const s = createGame({ rules: 'original', enemySet: 'voidseeders', seed: 'void-engines', draft: false,
+        players: [{ name: 'A', charId: 'soldier' }] });
+    s.queue = []; s.prompt = null; s.resume = null;
+    const engines = Object.values(s.ship.rooms).filter(r => r.kind === 'engine');
+    assert.equal(engines.length, 3);
+    for (const r of engines) {
+        assert.ok(s.secret.tokens[r.id], 'every Engine carries a face-down exploration token (p. 4, step 4)');
+        assert.equal(s.roomState[r.id].explored, true, 'Engine Rooms are explored from the start');
+        assert.ok(!s.roomState[r.id].tokenRevealed);
+    }
+    const p = s.players[0], engine = engines[0];
+    // Put a Lair under the first Engine: no item counter may appear there.
+    s.secret.tokens[engine.id] = { effect: 'lair', items: 3, label: 'Логово (3 предм.)' };
+    s.prompt = null; s.resume = null; s.queue = [
+        { op: 'explore', player: p.id, room: engine.id },
+    ];
+    run(s);
+    const lair = Object.values(s.intruders).find(it => it.type === 'lair' && it.room === engine.id);
+    assert.ok(lair, 'the Lair appears in the Engine Room');
+    assert.equal(s.roomState[engine.id].itemsLeft, undefined, 'no Search counter in Engine Rooms');
+    assert.equal(s.roomState[engine.id].tokenRevealed, true);
+});

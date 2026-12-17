@@ -90,7 +90,11 @@ export function moveIntrudersByCorridor(state, num, types = null) {
         const exit = r.exits.find(e => (e.nums || [e.num]).includes(num));
         if (!exit) {
             if (r.tech && (r.techNums || []).includes(num)) {   // route into technical corridors: leaves the board
-                if (state.enemySet === 'carnomorphs' && it.type === 'butcher') continue;
+                // Redux p. 5, «07 Technical Corridors»: Fleshbeasts and all Boss/Queen-type Intruders,
+                // including the Butcher, cannot enter Technical Corridors — they stay where they are
+                // and the blocked movement adds no token to the bag.
+                if (state.enemySet === 'carnomorphs' && (it.type === 'butcher' ||
+                    (isReduxCarnomorphs(state) && it.type === 'fleshbeast'))) continue;
                 log(state, INTRUDER_NAMES[it.type] + ' уходит в тех. коридоры из ' + roomName(state, it.room) + '.', 'event');
                 if (state.enemySet === 'chytrids' && it.type === 'stinkhorn') { returnStinkhornToQueen(state, it); continue; }
                 if (state.enemySet === 'chytrids' && (it.type === 'deathcap' || it.type === 'chyQueen')) continue;

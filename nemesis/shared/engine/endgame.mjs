@@ -137,7 +137,8 @@ OPS['game.carnomorphFinal'] = (state, step) => {
         const offered = state.mutationDeck.splice(0, 2);
         if (!offered.length) { log(state, 'Финальная проверка: колода мутаций пуста.', 'minor'); next(state, after); return; }
         if (offered.length === 1) {
-            p.mutationCard = offered[0]; p.mutationRevealed = false; p.mutationRedux = isReduxCarnomorphs(state);
+            p.mutationCard = offered[0]; p.mutationRedux = isReduxCarnomorphs(state);
+            p.mutationRevealed = p.mutationRedux;   // Redux: «Reveal the chosen card immediately»
             next(state, { op: 'game.carnomorphDraw', player: p.id, then: after }); return;
         }
         ask(state, { kind: 'choice', secret: true, player: p.id, title: 'Финальная проверка: выберите карту мутации',
@@ -149,7 +150,8 @@ OPS['game.carnomorphFinal'] = (state, step) => {
 };
 OPS['game.carnomorphPick'] = (state, step) => {
     const p = state.players[step.player];
-    p.mutationCard = step.answer; p.mutationRevealed = false; p.mutationRedux = isReduxCarnomorphs(state);
+    p.mutationCard = step.answer; p.mutationRedux = isReduxCarnomorphs(state);
+    p.mutationRevealed = p.mutationRedux;
     state.mutationDeck.push(...step.offered.filter(id => id !== step.answer));
     shuffle(state, state.mutationDeck);
     next(state, { op: 'game.carnomorphDraw', player: p.id, then: step.then });
@@ -157,6 +159,13 @@ OPS['game.carnomorphPick'] = (state, step) => {
 OPS['game.carnomorphDraw'] = (state, step) => {
     const p = state.players[step.player];
     if (p.status === 'dead') { next(state, step.then); return; }
+    // Printed Step 2 (p. 6): everyone who has a Mutation card after the infection check gains
+    // 1 Contamination card, and only that card is shuffled in with deck, discard and hand.
+    if (!step.contaminationGiven) {
+        gainContamination(state, p, 1);
+        log(state, pname(p) + ': финальная проверка мутации — получена 1 карта заражения за карту мутации.', 'event');
+        return next(state, { ...step, contaminationGiven: true });
+    }
     // Final check is a single shuffle of all cards, not the regular draw routine (which can
     // reshuffle mid-draw or invoke an Android's in-game drawing abilities).
     p.deck = shuffle(state, [...p.hand.splice(0), ...p.deck.splice(0), ...p.discard.splice(0)]);

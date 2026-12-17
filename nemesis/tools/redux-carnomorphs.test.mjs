@@ -7,8 +7,9 @@ import { ENEMY_SETS, enemySetsFor, enemySetName, enemySetAllowed, isReduxCarnomo
 import { RX_CARNOMORPH_TOKENS, RX_CARNOMORPH_ATTACK_CARDS, RX_CARNOMORPH_EVENT_CARDS,
     RX_CARNOMORPH_MUTATIONS, RX_CARNOMORPH_BUTCHER_CARDS } from '../shared/data/carnomorphs-redux.mjs';
 import { createGame } from '../shared/engine/setup.mjs';
-import { OPS, findRoomsByTile, tileOf, placeFire, heavyCount, handSlots, run } from '../shared/engine/core.mjs';
-import { spawnCarnomorph, developCarnomorphBag, carnomorphAttackEffects, rxCarnomorphAttackEffects, mutationOptions } from '../shared/engine/carnomorphs.mjs';
+import { OPS, findRoomsByTile, tileOf, placeFire, heavyCount, handSlots, run, room } from '../shared/engine/core.mjs';
+import { moveIntrudersByCorridor } from '../shared/engine/intruders.mjs';
+import { spawnCarnomorph, developCarnomorphBag, carnomorphAttackEffects, rxCarnomorphAttackEffects, mutationOptions, feedCarnomorphs, resolveCarnomorphEncounter } from '../shared/engine/carnomorphs.mjs';
 import { viewFor } from '../shared/view.mjs';
 import { roomOfKind, ROOM_TILES } from '../shared/ship.mjs';
 
@@ -47,9 +48,13 @@ function playableLobbyId(id) { return ENEMY_SETS[id] && ENEMY_SETS[id].playable 
 test('RXSET-02 the Redux bag is random from the printed supply, with a reserve left aside', () => {
     const counts = Object.fromEntries(Object.entries(RX_CARNOMORPH_TOKENS).map(([type, values]) => [type, values.length]));
     const { bag, supply } = initialExpansionBag('carnomorphs', [0, 1, 2], { rng: { float: () => 0.42 } }, 'redux');
+    // Printed «01 Setup»: 1 Blank, 3 Metagorgers + 1 per Character, exactly 1 Shambler, no Butcher.
+    // The rulebook's own 4-Character example reads 1 Blank + 7 Metagorgers + 1 Shambler = 9 tokens.
     assert.equal(bag.filter(t => t === 'blank').length, 1);
-    assert.equal(bag.filter(t => t.type === 'metagorger').length, 5);
-    assert.equal(bag.filter(t => typeof t === 'object' && t.type !== 'metagorger').length, 8);
+    assert.equal(bag.filter(t => t.type === 'metagorger').length, 3 + 3);
+    assert.equal(bag.filter(t => t.type === 'shambler').length, 1);
+    assert.equal(bag.filter(t => typeof t === 'object' && t.type !== 'metagorger' && t.type !== 'shambler').length, 0);
+    assert.equal(bag.length, 1 + 3 + 3 + 1);
     assert.equal(bag.length + supply.length, 1 + Object.values(counts).reduce((a, b) => a + b, 0));
     assert.equal(new Set([...bag.filter(t => t !== 'blank'), ...supply].map(t => t.id)).size, bag.length + supply.length - 1);
     assert.deepEqual(Object.keys(counts), ['metagorger', 'shambler', 'fleshbeast', 'butcher']);
@@ -91,33 +96,87 @@ test('RXSET-02b token piles and attack deck match the component note of the Redu
     assert.equal(RX_CARNOMORPH_ATTACK_CARDS.length, 20);
 });
 
-test('RXSET-03 Redux bag development follows the base-game procedure with Carnomorph ranks', () => {
+test('RXSET-03 Redux Bag Development follows both printed faces of the board', () => {
+    let seq = 0;
+    const token = (type, value = 3) => ({ id: 'test-' + type + '-' + (++seq), type, value });
+    const count = (s, type) => s.bag.filter(t => t && t.type === type).length;
+
+    // BUTCHER UNAWAKENED (p. 5).
     const s = game();
-    s.queue = [];
-    const supply = () => s.carnomorphSupply.length;
-    const token = (type, value = 3) => ({ id: 'test-' + type, type, value });
+    s.queue = []; s.bag = []; s.bagLast = {}; s.butcherAwake = false;
+    const drawn = token('metagorger');
+    developCarnomorphBag(s, drawn);
+    assert.equal(s.carnomorphSupply.some(t => t.id === drawn.id), true, 'the drawn token returns to its pool');
+    assert.equal(count(s, 'shambler'), 1, 'Metagorger → 1 Shambler token while the board is unawakened');
+    s.bag = [];
 
-    const before = supply();
-    developCarnomorphBag(s, token('metagorger'));
-    assert.equal(supply(), before, 'the drawn Metagorger token is returned to its pile');
-    assert.equal(s.bag.find(t => t && t.type === 'fleshbeast') !== undefined, true);
-
-    const before2 = supply();
     developCarnomorphBag(s, token('shambler'));
-    assert.equal(supply(), before2, 'the drawn Shambler token is returned to its pile');
-    assert.equal(s.bag.find(t => t && t.type === 'butcher') !== undefined, true);
+    assert.equal(count(s, 'fleshbeast'), 1, 'Shambler → 1 Fleshbeast token while the board is unawakened');
+    s.bag = [];
 
-    const before3 = supply();
+    developCarnomorphBag(s, token('fleshbeast'));
+    assert.equal(count(s, 'fleshbeast'), 1, 'Fleshbeast → 1 Fleshbeast token while the board is unawakened');
+    s.bag = [];
+
+    // BUTCHER AWAKENED (p. 6).
+    s.butcherAwake = true;
+    developCarnomorphBag(s, token('shambler'));
+    assert.equal(count(s, 'butcher'), 1, 'Shambler → 1 Butcher token once the board is awakened');
+    s.bag = [];
+    developCarnomorphBag(s, token('fleshbeast'));
+    assert.equal(count(s, 'butcher'), 1, 'Fleshbeast → 1 Butcher token once the board is awakened');
+    s.bag = [];
+    developCarnomorphBag(s, token('metagorger'));
+    assert.equal(count(s, 'shambler'), 1, 'Metagorger stays a Shambler token on the awakened face too');
+    s.bag = [];
+
+    // Blank is the same on both faces: two random Shamblers, and the Blank goes back into the bag.
     developCarnomorphBag(s, 'blank');
-    assert.equal(supply(), before3 - 2);
-    assert.equal(s.bag.filter(t => t && t.type === 'shambler').length >= 2, true);
+    assert.equal(s.bag.filter(t => t === 'blank').length, 1);
+    assert.equal(count(s, 'shambler'), 2);
 
-    const steps = developCarnomorphBag(s, token('butcher', 4));
-    assert.equal(steps.length, 1);
-    assert.equal(steps[0].op, 'carnomorph.butcherActivate');
+    // A drawn Butcher token: alive and off the board → placed in the Hibernatorium, no Encounter.
+    const drawnButcher = token('butcher', 4);
+    const steps = developCarnomorphBag(s, drawnButcher);
+    assert.deepEqual(steps, [], 'placement during Bag Development is not an Encounter');
+    assert.equal(s.carnomorphSupply.some(t => t.id === drawnButcher.id), true);
     const butcher = Object.values(s.intruders).find(it => it.type === 'butcher');
     assert.ok(butcher);
     assert.equal(butcher.room, roomOfKind(s.ship, 'hibernatorium').id);
+    assert.equal(s.bagLast.effect.includes('без столкновения'), true);
+
+    // Same token while the Butcher is on the board → activate it instead of a second miniature.
+    const again = developCarnomorphBag(s, token('butcher', 4));
+    assert.deepEqual(again, [{ op: 'carnomorph.butcherActivate', intruder: butcher.uid }]);
+    assert.equal(Object.values(s.intruders).filter(it => it.type === 'butcher').length, 1);
+
+    // The Butcher dies: Shambler/Fleshbeast now feed a Fleshbeast token, and the drawn Butcher token
+    // leaves the game instead of returning to its pool.
+    s.carnomorphButcherDead = true;
+    s.bag = [];
+    developCarnomorphBag(s, token('shambler'));
+    assert.equal(count(s, 'fleshbeast'), 1);
+    assert.equal(count(s, 'butcher'), 0, 'no Butcher tokens once it is dead');
+    const deadToken = token('butcher', 4);
+    developCarnomorphBag(s, deadToken);
+    assert.equal(s.carnomorphSupply.some(t => t.id === deadToken.id), false, 'the dead Butcher token is removed from the game');
+    assert.equal(count(s, 'shambler'), 1, 'dead Butcher token → 1 random Shambler token');
+});
+
+test('RXSET-03b a Fleshbeast that evolves into the Butcher flips the board and seeds a Butcher token', () => {
+    const s = game();
+    s.queue = []; s.bag = []; s.butcherAwake = false;
+    const p = s.players[0];
+    const roomId = p.room;
+    const beast = spawnCarnomorph(s, 'fleshbeast', roomId);
+    room(s, roomId).objects.push({ type: 'carcass' });
+    // Feeding only happens in Rooms without Characters: move everyone out of the test Room.
+    for (const o of s.players) if (o.room === roomId) o.room = Object.keys(s.ship.rooms).find(id => id !== roomId);
+    feedCarnomorphs(s);
+    const evolved = Object.values(s.intruders).find(it => it.uid === beast.uid);
+    assert.equal(evolved.type, 'butcher', 'Fleshbeast evolves into the Butcher');
+    assert.equal(s.butcherAwake, true, 'the Bag Development board flips to BUTCHER AWAKENED');
+    assert.equal(s.bag.filter(t => t && t.type === 'butcher').length, 1, 'a Butcher token goes into the bag');
 });
 
 test('RXSET-04 Redux attacks use printed target lines, not classic toughness cards', () => {
@@ -302,6 +361,8 @@ test('RXSET-10 Escape Master resolves a drawn card and still suffers the fleeing
     p.hand = []; p.discard = [];
     p.deck = ['soldier.rest#0', 'soldier.demolition#0'];
     const it = spawnCarnomorph(s, 'shambler', p.room);
+    s.carnomorphAdaptations = { shambler: null, fleshbeast: null, butcher: null };
+    s.secret.carnomorphAdaptations = { shambler: null, fleshbeast: null, butcher: null };
     s.queue = []; s.prompt = null; s.resume = null;
     delete s.pendingFleeAttacks;
     const hp = p.health;
@@ -473,4 +534,105 @@ test('RXSET-EVENT-SHEET the 20 Redux Event cards follow the printed sheet row by
         assert.equal(card.move.type, type, card.effect + ': movement band');
         if (num !== undefined) assert.equal(card.move.num, num, card.effect + ': corridor number');
     });
+});
+
+test('RXSET-30 the Redux Mutation Action discards a Contamination without scanning it', () => {
+    const s = game(), p = s.players[0];
+    s.phase = 'player'; s.current = p.id; s.actionsLeft = 2;
+    p.mutationCard = 'regenerativeTissue'; p.mutationRedux = true; p.mutationMarkers = 0;
+    p.health = 3; p.hand = ['contam#rx11']; p.deck = []; p.discard = [];
+    // Even an «ЗАРАЖЁН» card is never scanned, so the result cannot matter.
+    s.secret.contamInfected['contam#rx11'] = true;
+    s.queue = [{ op: 'mutation.start', player: p.id, then: { op: 'noop' } }];
+    s.prompt = null; s.resume = null; run(s);
+    assert.notEqual(s.prompt && s.prompt.kind, 'cards', 'no scan prompt: the Redux Action resolves the printed ACTIVE half');
+    assert.equal(p.mutationMarkers, 1, 'one Mutation point is gained');
+    assert.equal(p.discard.includes('contam#rx11'), true, 'the card is discarded, not removed from the deck');
+    assert.equal((p.removedCards || []).includes('contam#rx11'), false);
+    assert.equal(p.health, 5, 'the ACTIVE half of «Регенеративная ткань» restores 2');
+    assert.equal(p.mutationMarkers, 1, 'the discard is not a scan, so no extra point appears');
+});
+
+test('RXSET-30b a Redux mutation card is revealed as soon as it is gained', () => {
+    const s = game(), p = s.players[0];
+    p.mutationCard = null; p.mutationRevealed = false;
+    s.mutationDeck = ['claw', 'scream'];
+    s.queue = [{ op: 'carnomorph.gainCard', player: p.id }];
+    s.prompt = null; s.resume = null; run(s);
+    if (s.prompt) {
+        const resume = s.resume; s.prompt = null; s.resume = null;
+        OPS[resume.op](s, { ...resume, answer: resume.cards[0] });
+    }
+    assert.ok(p.mutationCard);
+    assert.equal(p.mutationRevealed, true, '«Reveal the chosen card immediately»');
+});
+
+test('RXSET-31 Sharpened Senses is a free passive: roll twice, keep one result', () => {
+    const s = game(), p = s.players[0];
+    p.mutationCard = 'sharpenedSenses'; p.mutationRedux = true; p.mutationMarkers = 0;
+    p.hand = [];                                   // no Contamination: the passive costs nothing
+    s.prompt = null; s.resume = null; s.queue = [];
+    const noise = { op: 'noise.roll', player: p.id, room: p.room, source: 'movement', mutationOffered: true };
+    OPS['mutation.offerSenses'](s, { op: 'mutation.offerSenses', player: p.id, trigger: 'sharpenedSenses',
+        first: 2, noise, answer: 'yes' });
+    assert.equal(s.prompt.kind, 'choice');
+    assert.equal(s.prompt.options.length, 2, 'exactly the two rolled results are offered');
+    const resume = s.resume; s.prompt = null; s.resume = null;
+    OPS[resume.op](s, { ...resume, answer: s.prompt ? s.prompt.options[0].id : resume.noise ? '2' : '2' });
+    assert.equal(p.mutationMarkers, 0, 'a passive never grants a Mutation point');
+    assert.equal(p.discard.length, 0, 'no Contamination is spent');
+});
+
+test('RXSET-32 Contortionist walks through Closed Doors and leaves them closed', () => {
+    const s = game(), p = s.players[0];
+    const exit = s.ship.rooms[p.room].exits[0];
+    const corridor = s.ship.corridors[exit.corridor];
+    corridor.door = 'closed';
+    // Without the mutation the closed corridor is not even offered.
+    OPS['move.start'](s, { op: 'move.start', player: p.id, then: { op: 'noop' } });
+    assert.ok(!s.prompt || !(s.prompt.rooms || []).includes(exit.to), 'a closed door blocks an ordinary Move');
+    // Printed PASSIVE: «You can move through Closed Doors.»
+    p.mutationCard = 'contortionist'; p.mutationRedux = true;
+    s.prompt = null; s.resume = null;
+    OPS['move.start'](s, { op: 'move.start', player: p.id, then: { op: 'noop' } });
+    assert.equal(s.prompt.kind, 'room');
+    assert.ok(s.prompt.rooms.includes(exit.to), 'Contortionist may pass');
+    s.prompt = null; s.resume = null;
+    OPS['move.go'](s, { op: 'move.go', player: p.id, dest: exit.to, preserveDoor: true, noNoise: true, then: { op: 'noop' } });
+    assert.equal(p.room, exit.to);
+    assert.equal(corridor.door, 'closed', 'the door itself is not opened');
+});
+
+test('RXSET-33 Redux Fleshbeasts stay out of Technical Corridors without feeding the bag', () => {
+    const s = game();
+    const roomId = Object.keys(s.ship.rooms).find(id => s.ship.rooms[id].tech && (s.ship.rooms[id].techNums || []).length);
+    assert.ok(roomId, 'the ship has a Technical Corridor entry');
+    const num = s.ship.rooms[roomId].techNums[0];
+    s.ship.rooms[roomId].exits = [];                    // no ordinary exit with this number
+    const beast = spawnCarnomorph(s, 'fleshbeast', roomId);
+    const supplyBefore = s.carnomorphSupply.length, bagBefore = s.bag.length;
+    moveIntrudersByCorridor(s, num);
+    assert.ok(s.intruders[beast.uid], 'the Fleshbeast is not removed from the board');
+    assert.equal(s.intruders[beast.uid].room, roomId, 'blocked movement keeps it in its Room');
+    assert.equal(s.carnomorphSupply.length, supplyBefore, 'blocked movement adds no token to the bag');
+    assert.equal(s.bag.length, bagBefore);
+});
+
+test('RXSET-34 a drawn Butcher token activates an existing Butcher, and a dead one is replaced by a Shambler', () => {
+    const s = game(); s.queue = []; s.bagLast = {};
+    const p = s.players[0];
+    const farRoom = Object.keys(s.ship.rooms).find(id => id !== p.room);
+    const butcher = spawnCarnomorph(s, 'butcher', farRoom);
+    resolveCarnomorphEncounter(s, { op: 'carnomorph.encounter', room: p.room, token: { id: 'rx-butcher-enc', type: 'butcher', value: 4 } });
+    assert.equal(Object.values(s.intruders).filter(it => it.type === 'butcher').length, 1, 'never a second miniature');
+    assert.equal(s.queue.some(st => st.op === 'carnomorph.butcherActivate' && st.intruder === butcher.uid), true);
+
+    const dead = game(); dead.queue = []; dead.bagLast = {};
+    dead.carnomorphButcherDead = true;
+    const q = dead.players[0];
+    const count = () => Object.values(dead.intruders).filter(it => it.type === 'shambler').length;
+    const before = count();
+    resolveCarnomorphEncounter(dead, { op: 'carnomorph.encounter', room: q.room, token: { id: 'rx-butcher-dead', type: 'butcher', value: 4 } });
+    assert.equal(count(), before + 1, 'a Shambler is placed instead');
+    assert.equal(dead.carnomorphSupply.some(t => t.id === 'rx-butcher-dead'), false, 'the token leaves the game');
 });

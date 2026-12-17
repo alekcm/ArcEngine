@@ -27,7 +27,11 @@ OPS['move.start'] = (state, step) => {
         const door = state.ship.corridors[e.corridor];
         // Closed doors block ordinary character movement. A mutation may explicitly allow passage
         // without opening the door (Carnomorph Contortionist / Trickster).
-        if (door.door === 'closed' && !step.preserveDoor) continue;
+        // Redux mutation «Изворотливость»/Contortionist has this as a printed PASSIVE, so it applies
+        // to every Move of its owner — the door itself stays shut.
+        const squeezes = isReduxCarnomorphs(state) && p.mutationCard === 'contortionist';
+        if (door.door === 'closed' && !step.preserveDoor && !squeezes) continue;
+        if (squeezes && door.door === 'closed') step.preserveDoor = true;
         const explored = room(state, e.to).explored;
         if (step.filter === 'explored' && !explored) continue;
         if (step.filter === 'unexplored' && explored) continue;
@@ -116,23 +120,38 @@ OPS['move.go'] = (state, step) => {
         if (c && c.status === 'active' && c.room === from) { c.room = step.dest; recordTurretEntry(state, 'character', c.id, step.dest); log(state, pname(c) + ' идёт вместе.', 'action'); }
     }
     const after = { op: 'move.afterExplore', player: p.id, from, careful: step.careful, noNoise: step.noNoise, laikaOnArrival, then: step.then, enteredVia: from };
-    if (!room(state, step.dest).explored) next(state, { op: 'explore', player: p.id, room: step.dest, from, ignoreToken: step.ignoreToken }, after);
+    // Voidseeder Engine Rooms start explored but carry a face-down exploration token (p. 4, step 4).
+    const engineToken = state.enemySet === 'voidseeders' && state.ship.rooms[step.dest].kind === 'engine'
+        && !room(state, step.dest).tokenRevealed && !!state.secret.tokens[step.dest];
+    if (!room(state, step.dest).explored || engineToken)
+        next(state, { op: 'explore', player: p.id, room: step.dest, from, ignoreToken: step.ignoreToken }, after);
     else next(state, after);
 };
 
 OPS['explore'] = (state, step) => {
     const rs = room(state, step.room);
-    if (rs.explored) return;
-    rs.explored = true;
-    rs.tile = state.secret.tiles[step.room];
-    fx(state, { type: 'explore', room: step.room, tile: rs.tile });
+    // An Engine Room is explored from setup: walking in only turns its exploration token over.
+    const engineReveal = rs.explored && state.enemySet === 'voidseeders'
+        && state.ship.rooms[step.room].kind === 'engine' && !rs.tokenRevealed;
+    if (rs.explored && !engineReveal) return;
+    if (!rs.explored) {
+        rs.explored = true;
+        rs.tile = state.secret.tiles[step.room];
+        fx(state, { type: 'explore', room: step.room, tile: rs.tile });
+    }
+    rs.tokenRevealed = true;
     const token = state.secret.tokens[step.room];
     rs.token = token;
     const p = step.player !== undefined ? player(state, step.player) : null;
-    if (token && typeof token === 'object' && rs.tile !== 'nest' && rs.tile !== 'contaminated') {
+    const engineRoom = state.ship.rooms[step.room].kind === 'engine';
+    if (token && typeof token === 'object' && rs.tile !== 'nest' && rs.tile !== 'contaminated' && !engineRoom) {
         rs.itemsLeft = token.items;
     }
-    log(state, '🔎 Разведана комната ' + step.room + ': ' + ROOM_TILES[rs.tile].name + (typeof rs.itemsLeft === 'number' ? ' (предметов: ' + rs.itemsLeft + ')' : '') + '.', 'event');
+    if (engineRoom) {
+        log(state, '🔎 Двигатель ' + step.room + ': открыт жетон исследования (в двигателях нет предметов).', 'event');
+    } else {
+        log(state, '🔎 Разведана комната ' + step.room + ': ' + ROOM_TILES[rs.tile].name + (typeof rs.itemsLeft === 'number' ? ' (предметов: ' + rs.itemsLeft + ')' : '') + '.', 'event');
+    }
     if (state.enemySet === 'chytrids' && token) {
         const n = state.secret.chyExploreNumbers[step.room];
         if (n != null) { log(state, 'Жетон исследования хитридов: коридор ' + n + '.', 'event'); transmitChySpore(state, step.room, n); }
@@ -310,7 +329,10 @@ OPS['noise.roll'] = (state, step) => {
         r = 'danger';
         log(state, '🟢 Слизь: «Тишина» превращается в «Опасность»!', 'bad');
     }
-    if (state.enemySet === 'carnomorphs' && !step.laika && !step.mutationOffered && (p.mutationCard === 'senses' || (isReduxCarnomorphs(state) && p.mutationCard === 'sharpenedSenses' && step.source === 'movement')) && p.hand.some(isContam)) {
+    // Redux «Обострённые чувства» is a PASSIVE: it costs nothing, so it is offered without a
+    // Contamination in hand. The original pack's «Острые чувства» is an Action and still needs one.
+    const sensesPassive = isReduxCarnomorphs(state) && p.mutationCard === 'sharpenedSenses' && step.source === 'movement';
+    if (state.enemySet === 'carnomorphs' && !step.laika && !step.mutationOffered && (sensesPassive || (p.mutationCard === 'senses' && p.hand.some(isContam)))) {
         ask(state, { kind: 'choice', secret: !p.mutationRevealed, reaction: true, player: p.id,
             title: 'Использовать мутацию после броска шума?', options: [{ id: 'yes', label: 'Да' }, { id: 'no', label: 'Нет' }] },
             { op: 'mutation.offerSenses', player: p.id, trigger: p.mutationCard, first: r, noise: { ...step, room: roomId, mutationOffered: true } });

@@ -38,6 +38,8 @@ export function initCarnomorphs(state) {
     state.carnomorphAdaptations = { shambler: null, [third]: null, butcher: null };
     state.carnomorphRemoved = [];
     state.adaptations = []; state.weaknessMode = false; state.weaknesses = [];
+    // Redux's Bag Development board has two faces; it starts on BUTCHER UNAWAKENED (p. 2).
+    state.butcherAwake = false;
     if (isReduxCarnomorphs(state)) initButcherHealth(state);
     state.mutationDeck = shuffle(state, Object.keys(mutationDefs(state)));
     state.mutationDiscard = [];
@@ -135,6 +137,19 @@ function eat(state, roomId, food) {
     }
 }
 
+/**
+ * Printed p. 5, «08 Butcher Awakening»: the first Fleshbeast that feeds and evolves into the
+ * Butcher flips the Bag Development board to BUTCHER AWAKENED and puts a Butcher token into the
+ * bag. The face stays turned for the rest of the game, even after the Butcher dies.
+ */
+export function awakenButcher(state, roomId = null) {
+    if (!isReduxCarnomorphs(state) || state.butcherAwake) return false;
+    state.butcherAwake = true;
+    addCarnomorphToken(state, 'butcher');
+    log(state, '🔺 Мясник пробуждён' + (roomId ? ' в ' + roomName(state, roomId) : '') + ': жетон мясника добавлен в мешок.', 'event');
+    return true;
+}
+
 function feedOne(state, it, onlyHeavy = false) {
     const roomId = it.room, food = foodInRoom(state, roomId, it, onlyHeavy);
     if (!food) return false;
@@ -142,7 +157,11 @@ function feedOne(state, it, onlyHeavy = false) {
     const evolved = nextOf(state, it.type);
     const available = evolved && !(evolved === 'butcher' && state.carnomorphButcherDead) &&
         Object.values(state.intruders).filter(other => other.type === evolved).length < limitOf(state, evolved);
-    if (available) { it.type = evolved; revealType(state, evolved); }
+    if (available) {
+        const wasFleshbeast = it.type === rxThird(state);
+        it.type = evolved; revealType(state, evolved);
+        if (wasFleshbeast && evolved === 'butcher' && isReduxCarnomorphs(state)) awakenButcher(state, roomId);
+    }
     eat(state, roomId, food);
     log(state, '🍖 Карноморф кормится в ' + roomName(state, roomId) + ': ' + INTRUDER_NAMES[it.type] + '.', 'event');
     return true;
@@ -282,6 +301,23 @@ export function resolveCarnomorphEncounter(state, step) {
     }
     const type = tokenRank[token.type];
     if (!type) throw new Error('Invalid Carnomorph token');
+    if (isReduxCarnomorphs(state) && type === 'butcher') {
+        const alive = !state.carnomorphButcherDead && !state.butcherDead;
+        if (!alive) {
+            // Printed p. 2: a dead Butcher's token is removed from the game and a Shambler stands in.
+            spawnCarnomorph(state, 'shambler', step.room);
+            if (state.bagLast) state.bagLast.effect = 'Мясник мёртв: жетон убран из игры, в отсек помещён падальщик.';
+            return;
+        }
+        const onBoard = Object.values(state.intruders).find(it => it.type === 'butcher');
+        if (onBoard) {
+            // «If already on the board, activate it instead» — never a second miniature.
+            if (typeof token === 'object') state.carnomorphSupply.push(token);
+            if (state.bagLast) state.bagLast.effect = 'Мясник уже на поле: он активируется.';
+            next(state, { op: 'carnomorph.butcherActivate', intruder: onBoard.uid });
+            return;
+        }
+    }
     state.carnomorphSupply.push(token);
     const it = spawnCarnomorph(state, type, step.room);
     if (!it) { noiseAround(state, step.room); return; }
@@ -314,9 +350,23 @@ function carnomorphSurpriseNote(state, value) {
     return carnomorphSurpriseValue(state, value) !== value ? '«Ускорение»: порог +1.' : '';
 }
 
-/** Redux bag development, with metagorger/shambler/fleshbeast/butcher in the base game's
- *  larva/adult/drone/queen slots. The number on the reverse of a token is never used here. */
+/**
+ * Redux Bag Development, printed p. 5–6. The board has two faces and each cell is different, so the
+ * table below follows the face that is currently up:
+ *
+ * BUTCHER UNAWAKENED — Butcher: nothing (no Butcher token is in the bag); Shambler/Fleshbeast:
+ * +1 Fleshbeast token; Metagorger: +1 Shambler token; Blank: +2 Shambler tokens, Blank back to bag.
+ *
+ * BUTCHER AWAKENED — Butcher: activate it (alive but off the board → place it in the Hibernatorium,
+ * no Encounter and no Surprise Attack; dead → +1 random Shambler and remove the drawn token from the
+ * game); Shambler/Fleshbeast: +1 Butcher token while the Butcher is alive, otherwise +1 Fleshbeast
+ * token; Metagorger: +1 Shambler token; Blank: as above.
+ *
+ * Drawn non-Blank tokens go back to their pools unless an effect says otherwise.
+ */
 function rxDevelopCarnomorphBag(state, token, type) {
+    const alive = !state.carnomorphButcherDead && !state.butcherDead;
+    const back = () => { if (token && typeof token === 'object') state.carnomorphSupply.push(token); };
     if (type === 'blank') {
         for (let i = 0; i < 2; i++) addCarnomorphToken(state, 'shambler');
         state.bag.push('blank');
@@ -324,42 +374,50 @@ function rxDevelopCarnomorphBag(state, token, type) {
         return [];
     }
     if (type === 'metagorger') {
-        state.carnomorphSupply.push(token);
-        addCarnomorphToken(state, 'fleshbeast');
-        if (state.bagLast) state.bagLast.effect = 'Глодатель: в мешок добавлен жетон мясного зверя.';
+        back();
+        addCarnomorphToken(state, 'shambler');
+        if (state.bagLast) state.bagLast.effect = 'Глодатель: в мешок добавлен жетон падальщика.';
         return [];
     }
     if (type === 'shambler' || type === 'fleshbeast') {
-        state.carnomorphSupply.push(token);
-        addCarnomorphToken(state, 'butcher');
-        if (state.bagLast) state.bagLast.effect = 'В мешок добавлен жетон мясника.';
+        back();
+        if (!state.butcherAwake) {
+            addCarnomorphToken(state, 'fleshbeast');
+            if (state.bagLast) state.bagLast.effect = 'Мясник спит: в мешок добавлен жетон мясного зверя.';
+        } else if (alive) {
+            addCarnomorphToken(state, 'butcher');
+            if (state.bagLast) state.bagLast.effect = 'В мешок добавлен жетон мясника.';
+        } else {
+            addCarnomorphToken(state, 'fleshbeast');
+            if (state.bagLast) state.bagLast.effect = 'Мясник мёртв: в мешок добавлен жетон мясного зверя.';
+        }
         return [];
     }
-    if (type === 'butcher') {
-        if (state.butcherDead || state.carnomorphButcherDead) {
-            // Redux's dead Queen token is removed from the game rather than returned to its pool.
-            addCarnomorphToken(state, 'fleshbeast');
-            if (state.bagLast) state.bagLast.effect = 'Мясник мёртв: жетон убран из игры, в мешок добавлен мясной зверь.';
-            return [];
-        }
-        state.carnomorphSupply.push(token);
-        const butcher = Object.values(state.intruders).find(it => it.type === 'butcher');
-        if (!butcher) {
-            const hibernatorium = roomOfKind(state.ship, 'hibernatorium');
-            const spawned = hibernatorium ? spawnCarnomorph(state, 'butcher', hibernatorium.id) : null;
-            if (state.bagLast) state.bagLast.effect = 'Мясник пробуждён в Гибернаториуме (без внезапной атаки).';
-            return spawned ? [{ op: 'carnomorph.butcherActivate', intruder: spawned.uid }] : [];
-        }
-        if (state.bagLast) state.bagLast.effect = 'Мясник активируется.';
-        return [{ op: 'carnomorph.butcherActivate', intruder: butcher.uid }];
+    if (type !== 'butcher') throw new Error('Invalid Redux Carnomorph token: ' + type);
+    if (!alive) {
+        // The dead Queen token leaves the game instead of returning to its pool.
+        addCarnomorphToken(state, 'shambler');
+        if (state.bagLast) state.bagLast.effect = 'Мясник мёртв: жетон убран из игры, в мешок добавлен падальщик.';
+        return [];
     }
-    throw new Error('Invalid Redux Carnomorph token: ' + type);
+    back();
+    const butcher = Object.values(state.intruders).find(it => it.type === 'butcher');
+    if (!butcher) {
+        const hibernatorium = roomOfKind(state.ship, 'hibernatorium');
+        if (hibernatorium) spawnCarnomorph(state, 'butcher', hibernatorium.id);
+        // p. 6: placing the Butcher there is not an Encounter and never triggers a Surprise Attack.
+        if (state.bagLast) state.bagLast.effect = 'Мясник пробуждён в Гибернаториуме (без столкновения и внезапной атаки).';
+        return [];
+    }
+    if (state.bagLast) state.bagLast.effect = 'Мясник активируется.';
+    return [{ op: 'carnomorph.butcherActivate', intruder: butcher.uid }];
 }
 OPS['carnomorph.butcherActivate'] = (state, step) => {
     const it = state.intruders[step.intruder];
     if (!it || it.type !== 'butcher') return;
     if (playersInRoom(state, it.room).length) {
-        next(state, { op: 'attack', intruder: it.uid, context: 'surprise' });
+        // «Activate the Butcher» is a normal Attack; only a real Encounter uses «surprise».
+        next(state, { op: 'attack', intruder: it.uid, context: 'phase' });
         return;
     }
     const targets = state.players.filter(p => p.status === 'active' && !p.pod);
@@ -464,14 +522,14 @@ OPS['carnomorph.gainCard'] = (state, step) => {
     if (!p || p.status !== 'active' || p.mutationCard) return;
     const cards = state.mutationDeck.splice(0, 2);
     if (!cards.length) { log(state, 'Колода мутаций пуста.', 'minor'); return; }
-    if (cards.length === 1) { p.mutationCard = cards[0]; p.mutationRevealed = false; p.mutationRedux = isReduxCarnomorphs(state); return; }
+    if (cards.length === 1) { p.mutationCard = cards[0]; p.mutationRedux = isReduxCarnomorphs(state); p.mutationRevealed = p.mutationRedux; return; }
     ask(state, { kind: 'choice', secret: true, player: p.id, title: 'Выберите карту мутации',
         options: mutationOptions(cards, state) },
         { op: 'carnomorph.pickMutation', player: p.id, cards });
 };
 OPS['carnomorph.pickMutation'] = (state, step) => {
     const p = state.players[step.player];
-    p.mutationCard = step.answer; p.mutationRevealed = false; p.mutationRedux = isReduxCarnomorphs(state);
+    p.mutationCard = step.answer; p.mutationRedux = isReduxCarnomorphs(state); p.mutationRevealed = p.mutationRedux;
     state.mutationDeck.push(...step.cards.filter(id => id !== step.answer));
     shuffle(state, state.mutationDeck);
     log(state, p.name + ' получает карту мутации лицом вниз.', 'event');

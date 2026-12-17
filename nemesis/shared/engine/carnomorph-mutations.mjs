@@ -6,7 +6,7 @@ import { INTRUDER_NAMES, WOUNDS } from '../data/cards.mjs';
 import { OPS, ask, next, log, player, pname, room, roomName, playersInRoom, intrudersIn, inCombat,
     isContam, isInfected, discardCard, removeCardFromGame, gainContamination, drawCards,
     removeWound, restoreHealth, loseHealth, gainWound, maxAllowedHealth, needDice, fmtRoll,
-    corridorsOf, isOriginal, combatDieFor, dieId, roll, loseCarcasses } from './core.mjs';
+    corridorsOf, isOriginal, combatDieFor, dieId, roll, loseCarcasses, noiseDieFor } from './core.mjs';
 import { removeCarnomorphMutation, mutationOptions, hasCarnomorphAdaptation } from './carnomorphs.mjs';
 import { originalShootWounds } from './original.mjs';
 import { dealHits, applyHitsNoRoll } from './combat.mjs';
@@ -44,6 +44,16 @@ OPS['mutation.start'] = (state, step) => {
     if (!p || p.status !== 'active' || state.enemySet !== 'carnomorphs') { next(state, step.then); return; }
     const avail = step.trigger ? (p.mutationCard === step.trigger && p.hand.some(isContam) ? { ok: true } : null) : mutationActionAvailability(state, p);
     if (!avail || !avail.ok) { next(state, step.then); return; }
+    if (isReduxCarnomorphs(state) && !step.trigger) {
+        // Printed: «Discard 1 Contamination card from your hand and gain 1 Mutation point to resolve
+        // your Mutation card's Active effect… Do not scan the discarded Contamination.»
+        const card = p.hand.find(isContam);
+        discardCard(state, p, card);
+        log(state, '🧬 ' + pname(p) + ' применяет мутацию «' + defs(state)[p.mutationCard].name + '»: сбрасывает карту заражения без сканирования.', 'action');
+        next(state, { op: 'carnomorph.gainMarker', player: p.id },
+            { op: 'mutation.effect', player: p.id, card: p.mutationCard, infected: null, payload: step.payload, then: step.then });
+        return;
+    }
     ask(state, { kind: 'cards', secret: true, player: p.id, title: 'Мутация: выберите карту заражения для сканирования',
         cards: p.hand.filter(isContam), min: 1, max: 1 },
         { op: 'mutation.scan', player: p.id, card: p.mutationCard, payload: step.payload, then: step.then });
@@ -433,10 +443,24 @@ OPS['mutation.mimicryTarget'] = (state, step) => {
 };
 OPS['mutation.offerSenses'] = (state, step) => {
     if (step.answer !== 'yes') { next(state, { ...step.noise, mutationForced: step.first, mutationOffered: true }); return; }
+    if (isReduxCarnomorphs(state) && step.trigger === 'sharpenedSenses') {
+        // Printed PASSIVE: «When making a Noise Roll from movement, roll the Noise die twice and
+        // choose 1 result.» — a free reroll, no Contamination, no Mutation point, no scan.
+        const second = roll(state, noiseDieFor(state));
+        log(state, '🧬 Обострённые чувства: второй бросок шума — ' + fmtRoll(second) + '.', 'noise');
+        const label = value => value === 'encounter' ? 'Встреча' : value === 'silence' ? 'Тишина'
+            : value === 'danger' ? 'Опасность' : 'Коридор ' + value;
+        const values = [String(step.first), String(second)].filter((v, i, a) => a.indexOf(v) === i);
+        ask(state, { kind: 'choice', player: step.player, title: 'Обострённые чувства: какой результат шума оставить?',
+            options: values.map(v => ({ id: v, label: label(v === 'encounter' || Number.isNaN(Number(v)) ? v : Number(v)) })) },
+            { op: 'mutation.sensesResult', player: step.player, noise: step.noise, then: { op: 'noop' } });
+        return;
+    }
     next(state, { op: 'mutation.start', player: step.player, trigger: 'senses', payload: { noise: step.noise, first: step.first }, then: { op: 'noop' } });
 };
 OPS['mutation.sensesResult'] = (state, step) => {
-    const value = step.answer === 'encounter' ? 'encounter' : Number(step.answer);
+    const raw = String(step.answer);
+    const value = raw === 'encounter' || raw === 'silence' || raw === 'danger' ? raw : Number(raw);
     if (state.lastRoll && state.lastRoll.die === 'noise') state.lastRoll.value = value;
     log(state, '🧬 Острые чувства: результат шума изменён на «' + fmtRoll(value) + '».', 'noise');
     next(state, { ...step.noise, mutationForced: value, mutationOffered: true }, step.then);

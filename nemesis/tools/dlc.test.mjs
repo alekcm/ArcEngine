@@ -953,18 +953,23 @@ test('final check ignores clean infections without a mutation card and checks al
     p.hand = ['contam#clean']; clean.secret.contamInfected['contam#clean'] = false;
     next(clean, { op: 'game.end' }); run(clean);
     assert.equal(clean.result.results[0].alive, true); assert.equal(p.mutationCard, null); assert.equal(p.mutationMarkers, 0);
+
+    // Printed Step 2: a survivor with a Mutation card gains 1 Contamination card, shuffles it in and
+    // draws 4. With a single Contamination in the whole deck that card is always among the four.
     const mutated = finalMutationState('claw'), q = mutated.players[0]; q.mutationMarkers = 3;
-    q.deck = ['contam#clean']; mutated.secret.contamInfected['contam#clean'] = false;
     next(mutated, { op: 'game.end' }); run(mutated);
-    assert.equal(mutated.result.results[0].alive, false); assert.equal(q.mutationMarkers, 4);
+    assert.equal(q.mutationMarkers, 4, 'the new Contamination card is drawn → fourth point');
+    assert.equal(mutated.result.results[0].alive, false);
 });
 
-test('final check shuffles hand, deck and discard together and counts only four drawn cards', () => {
+test('final check shuffles hand, deck and discard together with the new Contamination card', () => {
     const s = finalMutationState('claw'), p = s.players[0]; p.mutationMarkers = 0;
-    p.hand = ['contam#a']; p.deck = ['contam#b']; p.discard = ['contam#c', 'contam#d', 'contam#e'];
+    p.hand = ['act#a']; p.deck = ['act#b']; p.discard = ['act#c'];
     next(s, { op: 'game.end' }); run(s);
-    assert.equal(p.hand.length, 4); assert.equal(p.deck.length, 1); assert.deepEqual(p.discard, []);
-    assert.equal(p.mutationMarkers, 4); assert.equal(s.result.results[0].alive, false);
+    // Three Action cards plus the single Contamination card gained in Step 2 = four cards drawn.
+    assert.equal(p.hand.length, 4); assert.equal(p.deck.length, 0); assert.deepEqual(p.discard, []);
+    assert.equal(p.hand.filter(c => String(c).startsWith('contam')).length, 1);
+    assert.equal(p.mutationMarkers, 1); assert.equal(s.result.results[0].alive, true);
 });
 
 test('Carnomorph one-die critical counts as one for the double-die toughness check', () => {

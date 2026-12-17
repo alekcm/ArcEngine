@@ -71,7 +71,13 @@ export function enemySetName(id, rules) {
     return set.nameRedux || set.name;
 }
 
-// The supplied token inventory supersedes the Voidseeders PDF's total of sixteen.
+// The 17 «Nightmare» Intruder tokens of «Кошмары». The pack's rules print «17 жетонов пришельцев
+// (1 пустой, 16 кошмаров)», while «Nemesis/dlc/Кошмары/Количество жетонов.txt» — the token-by-token
+// inventory of the physical box — lists seventeen numbered tokens: three «1», five «2», six «3» and
+// three «4». This table follows the inventory (it is the only source that says WHICH numbers exist),
+// and the blank token is kept separately, exactly as the rules describe it. These numbers are the
+// Surprise Attack thresholds of the Nightmare tokens, not the Search counters of the Lair tokens:
+// a Lair's counter is printed on the Lair token itself (`createGame({ lairTokenItems })`).
 export const VOIDSEEDER_TOKENS = Object.freeze([1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4]);
 
 /** Set up an expansion bag. The shuffled remainder is kept as a separate physical supply. */
@@ -81,15 +87,19 @@ export function initialExpansionBag(id, playerIds, rng, rules = 'original') {
     }
     if (id === 'carnomorphs') {
         if (rulesModeOf(rules) === 'redux') {
-            // Redux bag: 1 Blank, 5 Metagorgers and 5 + one per player adult Carnomorphs, all drawn
-            // at random from the physical supply listed in «Количество карт в колоде.txt».
+            // Printed Redux setup (rulebook p. 2, «01 Setup»): 1 Blank, 3 Metagorgers plus 1 per
+            // Character, exactly 1 Shambler and no Butcher tokens. The 4-Character example in the
+            // same box (1 Blank + 7 Metagorgers + 1 Shambler = 9 tokens) confirms the formula.
+            // Every token is drawn at random from the physical supply of
+            // «Количество карт в колоде.txt»; the untouched rest stays in its pools.
             const supply = shuffle(rng, Object.entries(RX_CARNOMORPH_TOKENS).flatMap(([type, values]) =>
                 values.map((value, index) => ({ id: 'rx-' + type + '-' + value + '-' + index, type, value }))));
             const metagorgers = supply.filter(t => t.type === 'metagorger');
-            const adults = supply.filter(t => t.type !== 'metagorger');
+            const shamblers = supply.filter(t => t.type === 'shambler');
+            const others = supply.filter(t => t.type !== 'metagorger' && t.type !== 'shambler');
             const take = (pool, n) => pool.splice(0, n);
-            const bag = shuffle(rng, ['blank', ...take(metagorgers, 5), ...take(adults, 5 + playerIds.length)]);
-            return { bag, supply: [...metagorgers, ...adults] };
+            const bag = shuffle(rng, ['blank', ...take(metagorgers, 3 + playerIds.length), ...take(shamblers, 1)]);
+            return { bag, supply: [...metagorgers, ...shamblers, ...others] };
         }
         const make = (type, values) => values.map((value, index) => ({ id: type + '-' + index, type, value }));
         const red = shuffle(rng, make('redMetagorger', [2, 2, 2, 2, 3, 3, 3, 3]));
