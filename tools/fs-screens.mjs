@@ -26,6 +26,7 @@ import vm from 'node:vm';
 import path from 'node:path';
 import url from 'node:url';
 import { createRequire } from 'node:module';
+import crypto from 'node:crypto';
 import { createEngineContext } from './fs-engine.mjs';
 
 export const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
@@ -296,11 +297,19 @@ screen('lobby-8', 'в сетке фракций стоят их настоящи
     (function walk(n) { if (/fs-faction-help-row/.test(n.className || '')) rows.push(n); for (const c of n.children || []) walk(c); })(overlay);
     if (rows.length !== all.length) return 'в памятке не все фракции: ' + rows.length;
     const text = textsOf(overlay).join(' ');
-    if (!/Массовая оборона/.test(text)) return 'в памятке нет стиля Имперской гвардии';
-    if (!/Мобильный рейд/.test(text)) return 'в памятке нет стиля Эльдар';
-    if (!/Крепость/.test(text)) return 'в памятке нет стиля Сестёр битвы';
+    if (!/Армия массы/.test(text)) return 'в памятке нет стиля Имперской гвардии';
+    if (!/Армия точного удара/.test(text)) return 'в памятке нет стиля Эльдар';
+    if (!/Армия веры и крепости/.test(text)) return 'в памятке нет стиля Сестёр битвы';
     if (!/Как играть за фракции/.test(text)) return 'у памятки нет заголовка';
-    if (Object.keys(FSUI.factionBriefs).length !== 12) return 'памятка заполнена не для всех двенадцати фракций';
+    const briefs = Object.values(FSUI.factionBriefs);
+    if (briefs.length !== 12) return 'памятка заполнена не для всех двенадцати фракций';
+    // Новичку нужен обзор армии, а не описание одной карты или одной механики:
+    // три предложения о характере, силе и цене, без названий карт в кавычках.
+    for (const brief of briefs) {
+        if (String(brief).length < 180) return 'слишком короткая памятка: ' + brief;
+        if ((String(brief).match(/[.!?](?:\s|$)/g) || []).length < 3) return 'памятка не объясняет стиль тремя фразами: ' + brief;
+        if (/«|»/.test(brief)) return 'памятка называет конкретную карту или механику: ' + brief;
+    }
     return true;
 });
 
@@ -4080,6 +4089,44 @@ screen('team-fight-1', 'союзники на одной стороне боя (
     return true;
 });
 
+screen('order-pick-switch-1', 'выбор жетона приказа не заперт первым вопросом: второй свой жетон выбирается сразу', () => {
+    const st = FS_RULES.newReadyGame({ seed: 'order-switch', players: [
+        { faction: 'имперская-гвардия', name: 'Гвардия', id: 'p0' },
+        { faction: 'орки', name: 'Орки', id: 'p1' },
+    ] });
+    const orders = ['advance', 'deploy', 'dominate', 'strategize'];
+    for (let i = 0; i < 20 && st.phase === 'planning'; i++) {
+        const seat = st.turn;
+        const sys = st.systems.find(x => FS_RULES.canPlaceOrder(st, seat, x.id));
+        const order = orders.find(o => FS_RULES.orderLeft(st, seat, o) > 0);
+        if (!sys || !order) break;
+        const res = FS_RULES.apply(st, seat, { type: 'placeOrder', system: sys.id, order });
+        if (!res.ok) return 'подготовка приказов: ' + res.error;
+    }
+    if (st.phase !== 'operations') return 'не дошли до фазы операций: ' + st.phase;
+    st.turn = 0;
+    // Два своих жетона в разных системах: второй должен выбираться, пока на
+    // первом ещё висит табличка «вскрыть или в колоду».
+    const first = st.systems[0], second = st.systems[1];
+    first.tokens.push({ seat: 0, order: 'advance', faceUp: false });
+    second.tokens.push({ seat: 0, order: 'deploy', faceUp: false });
+    const view = FS_RULES.view(st, 0);
+    const picks = [];
+    const game = Object.assign(Object.create(FS_GAME.prototype), {
+        state: view, mode: 'order', pending: { system: first.id }, status: '', hand: [],
+        app: {}, view: { scene: { pick: () => ({ hit: true, pickedMesh: { metadata: { fs: 'area', system: second.id } }, pickedPoint: null }) }, metrics: {} },
+        net: { cmd: cmd => { picks.push(cmd); return true; } },
+        pickable: () => true,
+        areaTarget: () => ({ system: second.id, pos: 'TL' }),
+        refresh: () => undefined,
+    });
+    game.onClick(20, 20);
+    if (!game.pending || game.pending.system !== second.id) return 'второй жетон не выбран: ' + JSON.stringify(game.pending);
+    if (picks.length) return 'щелчок по второму жетону отправил приказ вместо выбора';
+    if (game.mode !== 'order') return 'режим выбора приказа сброшен: ' + game.mode;
+    return true;
+});
+
 screen('combat-simul-ui-1', 'выбор карты одновременный: защитнику карты доступны уже на шаге атакующего, положивший карту ждёт и видит это на панели', () => {
     const st = FS_RULES.newBattleTest({ seed: 21, players: [
         { faction: 'имперская-гвардия', name: 'Гвардия', id: 'p0' },
@@ -6611,10 +6658,10 @@ screen('planet-paint-1', 'на планетах нет случайных зав
 });
 
 // ============================================================================
-//  Миры-корабли: столица-улей Тиранид и крафтворлд Эльдар — это корпус,
-//  а не круглая планета. Проверяем силуэт, палубу и табличку с данными мира.
+//  Миры-корабли: столица-улей Тиранид и крафтворлд Эльдар — это арт на
+//  планетном диске, а не 3D-корпус. Проверяем лицо, высоту и данные мира.
 // ============================================================================
-screen('ship-world-1', 'корабль-улей и крафтворлд строятся корпусом, а не планетным диском', () => {
+screen('ship-world-1', 'корабль-улей и крафтворлд — это арт на планетном диске, а не 3D-корпус', () => {
     if (!realBabylon) realBabylon = createRequire(import.meta.url)(path.join(ROOT, 'libs/babylon.js'));
     const B = realBabylon;
     const oldBabylon = ctx.BABYLON;
@@ -6631,25 +6678,30 @@ screen('ship-world-1', 'корабль-улей и крафтворлд стро
     if (icons) icons.canvas = () => undefined;
     const engine = new B.NullEngine();
     const scene = new B.Scene(engine);
+    const drawn = { fills: 0, strokes: 0, arcs: 0 };
     const fakeCtx = {
-        clearRect: () => undefined, fillRect: () => undefined, strokeRect: () => undefined,
-        save: () => undefined, restore: () => undefined,
+        clearRect: () => undefined, fillRect: () => { drawn.fills++; }, strokeRect: () => undefined,
+        save: () => undefined, restore: () => undefined, clip: () => undefined,
+        translate: () => undefined, rotate: () => undefined, scale: () => undefined,
         beginPath: () => undefined, closePath: () => undefined, moveTo: () => undefined,
-        lineTo: () => undefined, arc: () => undefined, ellipse: () => undefined,
-        fill: () => undefined, stroke: () => undefined, rect: () => undefined,
+        lineTo: () => undefined, quadraticCurveTo: () => undefined, bezierCurveTo: () => undefined,
+        arc: () => { drawn.arcs++; }, ellipse: () => undefined,
+        fill: () => { drawn.fills++; }, stroke: () => { drawn.strokes++; }, rect: () => undefined,
+        roundRect: () => undefined,
         createLinearGradient: () => ({ addColorStop: () => undefined }),
         createRadialGradient: () => ({ addColorStop: () => undefined }),
         measureText: () => ({ width: 0 }), fillText: () => undefined, strokeText: () => undefined,
         set font(v) { this._font = v; }, get font() { return this._font; },
     };
     const savedDT = B.DynamicTexture;
-    B.DynamicTexture = function () {
+    B.DynamicTexture = function (name) {
+        this.name = name;
         this.hasAlpha = false;
         this.getContext = () => fakeCtx;
         this.update = () => undefined;
     };
     const view = {
-        scene, materials: new Map(),
+        scene, materials: new Map(), planetMaterials: new Map(),
         material(name, hex, opts) {
             const key = name + '|' + hex + '|' + JSON.stringify(opts || {});
             if (!this.materials.has(key)) {
@@ -6664,27 +6716,26 @@ screen('ship-world-1', 'корабль-улей и крафтворлд стро
     };
     try {
         if (FS_VIEW.isShipWorld('Alco', { assets: ['forge'] })) return 'обычный мир принят за корабль';
-        for (const [name, style] of [['Hive Fleet Leviathan', 'tyranid'], ['Sunken', 'eldar']]) {
+        const shipMarks = {};
+        for (const [name, style] of [['Hive Fleet Leviathan', 'tyranid'], ['Sunken', 'eldar'], ['Emilien', 'eldar']]) {
             if (!FS_VIEW.isShipWorld(name, { assets: [] })) return name + ' не признан миром-кораблём';
             if (FS_VIEW.shipStyle(name) !== style) return name + ': неверный стиль ' + FS_VIEW.shipStyle(name);
-            const rec = FS_VIEW.createShipWorld({ location: { view: {} } }, view, 'test-' + style, name,
-                { name, capacity: 4, materiel: 2, assets: ['forge'] });
-            if (!rec.root || !rec.mesh || !rec.layers) return name + ': корабль не собрался';
-            if (rec.mesh.getTotalVertices() < 20 || rec.mesh.getTotalIndices() < 100) return name + ': у корпуса нет геометрии (' + rec.mesh.getTotalVertices() + '/' + rec.mesh.getTotalIndices() + ')';
-            if (rec.layers.length < 8) return name + ': слишком мало частей корпуса: ' + rec.layers.length;
-            if (rec.clouds !== null) return name + ': у корабля остались планетные облака';
-            if (!rec.layers.some(m => /plate/.test(m.name))) return name + ': нет таблички с данными мира';
-            const box = rec.mesh.getBoundingInfo().boundingBox;
-            const width = box.maximumWorld.x - box.minimumWorld.x;
-            const length = box.maximumWorld.z - box.minimumWorld.z;
-            if (width < 60 || length < 80) return name + ': корпус меньше мира: ' + Math.round(width) + '×' + Math.round(length);
-            if (Math.abs(box.maximumWorld.y - FS_VIEW.PLANET_H) > .1) return name + ': палуба не на высоте мира';
+            drawn.fills = 0; drawn.strokes = 0; drawn.arcs = 0;
+            const tex = FS_VIEW.shipWorldTexture(view, name, { name, capacity: 4, materiel: 2, assets: ['forge'] }, '?');
+            if (!tex || !/fs-ship-world/.test(tex.name)) return name + ': арт не нарисовался';
+            if (drawn.fills < 20 || drawn.strokes < 8 || drawn.arcs < 4) return name + ': арт слишком пустой';
+            shipMarks[name] = { ...drawn };
         }
-        // И на карте: система-корабль не строит диск, облака и ореол, а корпус
-        // получает данные мира и остаётся единственной точкой нажатия.
+        // The two craftworlds are different places; their painted faces must not
+        // be the same drawing with a different name stamp.
+        const sunken = shipMarks.Sunken, emilien = shipMarks.Emilien;
+        if (sunken.fills === emilien.fills && sunken.strokes === emilien.strokes && sunken.arcs === emilien.arcs) {
+            return 'Санкен и Эмилиен рисуются одинаково';
+        }
+        // На карте система-корабль — обычный планетный диск с нарисованным лицом.
         const app = { location: { terrain: { heightAt: () => 0 }, view: {} } };
         const mapView = {
-            scene, materials: view.materials, planets: new Map(),
+            scene, materials: view.materials, planetMaterials: new Map(), planets: new Map(),
             material: (...args) => view.material(...args),
         };
         const world = { name: 'Hive Fleet Leviathan', capacity: 4, materiel: 2, assets: ['forge'] };
@@ -6693,13 +6744,13 @@ screen('ship-world-1', 'корабль-улей и крафтворлд стро
         });
         const placed = mapView.planets.get('sys:TL');
         if (!placed || !placed.ship) return 'корабль не попал на карту';
-        if (!placed.root || !placed.mesh.name.startsWith('fs-ship-hull')) return 'на карте построен не корпус';
-        if (mapView.planets.get('sys:TL').mesh.name.startsWith('fs-world-')) return 'корабль нарисован планетным диском';
-        if (placed.layers.some(m => /fs-world-(body|clouds|halo)/.test(m.name))) return 'у корабля остались части планеты';
-        if (!placed.mesh.isPickable) return 'корпус корабля не нажимается';
-        if (placed.mesh.metadata.ship !== true || placed.mesh.metadata.world !== world.name) return 'у корпуса нет данных мира';
-        if (!placed.layers.filter(m => m !== placed.mesh).every(m => !m.isPickable)) return 'части корпуса перехватывают нажатие';
-        if (Math.abs(placed.root.position.y - 6.5) > 1e-6) return 'корабль стоит не на столе: ' + placed.root.position.y;
+        if (!placed.mesh || !placed.mesh.name.startsWith('fs-world-')) return 'на карте построен не планетный диск';
+        if (!placed.mesh.isPickable) return 'диск корабля не нажимается';
+        if (!placed.layers.some(m => m.name.startsWith('fs-world-body'))) return 'у диска нет тела мира';
+        if (placed.layers.some(m => /fs-ship-hull|fs-ship-spine|fs-ship-dome/.test(m.name))) return 'на карте остался 3D-корпус';
+        if (placed.mesh.metadata.ship !== true || placed.mesh.metadata.world !== world.name) return 'у диска нет данных мира';
+        if (!placed.layers.filter(m => m !== placed.mesh).every(m => !m.isPickable)) return 'части диска перехватывают нажатие';
+        if (Math.abs(placed.mesh.position.y - (6.5 + FS_VIEW.PLANET_H + .12)) > .2) return 'диск стоит не на высоте мира: ' + placed.mesh.position.y;
         return true;
     } finally {
         B.DynamicTexture = savedDT;
@@ -6758,16 +6809,55 @@ screen('faction-textures-1', 'флаги всех 12 фракций рисуют
     }
 });
 
-screen('battle-card-art-1', 'картинки боевых карт в руке и в просмотре видны целиком, а не обрезаны по краям', () => {
+screen('battle-card-art-1', 'картинки боевых карт заполняют отведённое окно с обрезкой, а не уменьшаются целиком до нечитаемого вида', () => {
     const css = fs.readFileSync(path.join(ROOT, 'js/fs/FSUI.css'), 'utf8');
     for (const name of ['fs-battle-card-art', 'fs-event-hand-art', 'fs-card-preview-art']) {
         const rule = new RegExp('\\.' + name + '\\{([^}]*)\\}').exec(css);
         if (!rule) return 'нет правила .' + name;
         const body = rule[1];
-        if (!/object-fit:contain/.test(body)) return name + ' всё ещё обрезает картинку: ' + body;
+        if (!/object-fit:cover/.test(body)) return name + ' всё ещё уменьшает картинку целиком вместо обрезки: ' + body;
+        if (/object-fit:contain/.test(body)) return name + ' оставил contain рядом с cover: ' + body;
         const h = /height:(\d+)px/.exec(body);
         if (!h || Number(h[1]) < 48) return name + ' слишком низкая';
     }
+    return true;
+});
+
+screen('battle-hand-size-1', 'на широком экране карты руки крупнее, а не уменьшены до нечитаемого вида', () => {
+    const css = fs.readFileSync(path.join(ROOT, 'js/fs/FSUI.css'), 'utf8');
+    const wide = css.match(/@media\(min-width:1000px\)\{\.fs-shell:not\(\.is-mobile\) \.fs-battle-hand\{([^}]*)\}\}/);
+    if (!wide) return 'нет крупного масштаба руки для широкого экрана';
+    const scale = Number((/--fs-hand-scale:([\d.]+)/.exec(wide[1]) || [])[1] || 0);
+    if (scale < .8) return 'карты на широком экране всё ещё мелкие: ' + scale;
+    return true;
+});
+
+screen('battle-hover-1', 'увеличенная карта в руке расставляет соседей, а не накрывает их собой', () => {
+    const css = fs.readFileSync(path.join(ROOT, 'js/fs/FSUI.css'), 'utf8');
+    const base = css.match(/\.fs-battle-card\{([^}]*)\}/);
+    if (!base || !/transform-origin:0 100%/.test(base[1])) return 'место карты не совпадает с её видимой шириной';
+    const hover = css.match(/\.fs-battle-card:hover:not\(:disabled\)\{([^}]*)\}/);
+    if (!hover) return 'нет правила наведения на карту';
+    const body = hover[1];
+    const scale = Number((/scale\(([\d.]+)\)/.exec(body) || [])[1] || 0);
+    if (!scale || scale > 1.25) return 'карта всё ещё накрывает соседей: scale ' + scale;
+    if (!/margin-left:\s*\d+px/.test(body) || !/margin-right:\s*\d+px/.test(body)) return 'наведение не расставляет соседние карты';
+    return true;
+});
+
+screen('card-art-unique-1', 'у каждой карты своя картинка: ни одна пара карт не делит один и тот же файл', () => {
+    const source = fs.readFileSync(path.join(ROOT, 'js/fs/FSCardArt.js'), 'utf8');
+    const byHash = new Map();
+    for (const m of source.matchAll(/^\s*"([^"]+)":\s*"([^"]+)",?$/gm)) {
+        const [, name, rel] = m;
+        const file = path.join(ROOT, rel);
+        if (!fs.existsSync(file)) return name + ': нет файла ' + rel;
+        const hash = crypto.createHash('md5').update(fs.readFileSync(file)).digest('hex');
+        if (!byHash.has(hash)) byHash.set(hash, []);
+        byHash.get(hash).push(name);
+    }
+    const dup = [...byHash.values()].find(names => names.length > 1);
+    if (dup) return 'одна картинка у нескольких карт: ' + dup.join(' = ');
     return true;
 });
 
@@ -6792,6 +6882,25 @@ screen('faction-crests-1', 'гербы фракций — двенадцать �
         if (!svg || /<text|<tspan/i.test(svg)) return id + ': герб рисуется буквами';
     }
     return true;
+});
+
+screen('faction-crest-drawer-1', 'в карточке фракции нарисован её герб, а не первая буква названия', () => {
+    return withAltUI(() => {
+        const st = party('drawer-crest');
+        const p = st.players[0];
+        FSUI.factionSeat = 0;
+        FSUI.drawerMounted = false;
+        const drawer = FSUI.renderFactionDrawer(FS_RULES.view(st, 0));
+        if (!drawer) return 'карточка фракции не собралась';
+        const crest = nodesWithClass(drawer, 'fs-drawer-crest')[0];
+        if (!crest) return 'в заголовке нет места под герб';
+        const icon = crest.getAttribute('data-icon');
+        if (!icon) return 'в заголовке осталась буква: ' + (crest.textContent || '');
+        const wanted = FS_ICONS_SCREENS.factionSigil(p.faction);
+        if (icon !== wanted) return 'показан не герб фракции: ' + icon + ' вместо ' + wanted;
+        if (crest.textContent) return 'рядом с гербом осталась буквенная подпись: ' + crest.textContent;
+        return true;
+    });
 });
 
 screen('faction-crests-2', 'исправленные гербы держат печатные признаки планшетов, а не прежние выдуманные фигуры', () => {

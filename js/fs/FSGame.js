@@ -4260,7 +4260,20 @@ class FSGame {
             this.refresh();
             return;
         }
-        if (this.mode === 'storm' || this.mode === 'order') {
+        if (this.mode === 'order') {
+            // Another own token may be picked while the plaque of the first one
+            // still asks «вскрыть или в колоду». The prompt is not a lock: the
+            // choice of system belongs to the player until he answers.
+            const top = meta && meta.system ? this.topOrderOf(s, meta.system) : null;
+            if (top && top.seat === me && GamePhase.of(s).is(GamePhase.OPERATIONS)
+                && GamePhase.of(s).isTurn(me) && !s.order) {
+                this.pending = { system: meta.system };
+                this.status = '';
+                this.refresh();
+            }
+            return;                            // the plaque and the buttons decide
+        }
+        if (this.mode === 'storm') {
             return;                            // the plaque and the buttons decide
         }
         // The island of the board assembly: the forces and the objectives.

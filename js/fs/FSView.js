@@ -2692,315 +2692,226 @@ const FSView = {
     // the Eldar craftworld. They keep the same footprint and picking data as a
     // world disc, but they are drawn as a hull with a stern dossier plate.
     isShipWorld(name, world) {
-        if (world && (world.kind === 'ship' || world.ship === true)) return true;
-        return /hive fleet|hive ship|craftworld|world ship|leviathan|^sunken$/i.test(name || '');
+        if (world && (world.kind === 'ship' || world.ship === true
+            || world.type === 'craftworld' || world.type === 'bioship')) return true;
+        return /hive fleet|hive ship|craftworld|world ship|leviathan|^sunken$|^emilien$/i.test(name || '');
     },
 
     shipStyle(name) {
         return /hive|leviathan/i.test(name || '') ? 'tyranid' : 'eldar';
     },
 
-    shipMaterial(view, key, hex, opts) {
-        const o = opts || {};
-        const mat = view.material('ship-' + key, hex, { emissive: !!o.emissive, alpha: o.alpha });
-        mat.backFaceCulling = false;
-        if (o.specular != null) mat.specularColor = new BABYLON.Color3(o.specular, o.specular, o.specular);
-        return mat;
-    },
-
-    // A flat extruded hull: the outline is a list of [x, z] points, the top
-    // and bottom are fans around the middle, the sides are quads. No earcut and
-    // no external model: the silhouette is enough at game zoom. An inset top
-    // bevels the sides, so the piece reads as a hull under the table light
-    // instead of a flat slab.
-    extrudedHull(name, points, height, scene, inset) {
-        const n = points.length;
-        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-        for (const [x, z] of points) {
-            minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-            minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
-        }
-        const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
-        const k = inset == null ? 1 : inset;
-        const topX = x => cx + (x - cx) * k, topZ = z => cz + (z - cz) * k;
-        const positions = [cx, height, cz, cx, 0, cz];
-        for (const [x, z] of points) positions.push(topX(x), height, topZ(z));
-        for (const [x, z] of points) positions.push(x, 0, z);
-        const top = i => 2 + i, bottom = i => 2 + n + i;
-        const indices = [];
-        for (let i = 0; i < n; i++) {
-            const j = (i + 1) % n;
-            indices.push(0, top(i), top(j));
-            indices.push(1, bottom(j), bottom(i));
-        }
-        for (let i = 0; i < n; i++) {
-            const j = (i + 1) % n;
-            indices.push(top(i), bottom(i), bottom(j));
-            indices.push(top(i), bottom(j), top(j));
-        }
-        const uvs = [];
-        const u = x => (x - minX) / Math.max(1, maxX - minX);
-        const v = z => (z - minZ) / Math.max(1, maxZ - minZ);
-        uvs.push(.5, .5, .5, .5);
-        for (const [x, z] of points) uvs.push(u(x), v(z));
-        for (const [x, z] of points) uvs.push(u(x), v(z));
-        const normals = [];
-        BABYLON.VertexData.ComputeNormals(positions, indices, normals);
-        const data = new BABYLON.VertexData();
-        data.positions = positions;
-        data.indices = indices;
-        data.uvs = uvs;
-        data.normals = normals;
-        const mesh = new BABYLON.Mesh(name, scene);
-        data.applyToMesh(mesh);
-        return mesh;
-    },
-
-    // Panelling for a ship hull: chitin ridges for the hive fleet, wraithbone
-    // plates and filigree for the craftworld. It repeats across the hull UVs and
-    // keeps a large flat deck from reading as a coloured blob.
-    shipHullTexture(view, style) {
-        const size = 512;
+    // A capital ship is a painted face on the world slot, not a 3D hull. The
+    // canvas draws the silhouette from above in the same palette as the fleet,
+    // keeps the command dossier on a plate at the foot and is sampled by the
+    // ordinary world disc — units stand on it exactly as on a planet.
+    shipWorldTexture(view, name, world, tile) {
+        const size = 512, R = size / 2;
+        const style = this.shipStyle(name);
         const tyranid = style === 'tyranid';
-        const tex = new BABYLON.DynamicTexture('fs-ship-hull-tex-' + style, { width: size, height: size }, view.scene, true);
+        // The two craftworlds in the campaign are different places, not one
+        // recoloured file: Sunken is a drowned, overgrown world ship, Emilien a
+        // bright maiden world with clean solar sails.
+        const sunken = !tyranid && /sunken/i.test(name || '');
+        const tex = new BABYLON.DynamicTexture('fs-ship-world-' + (tile || 'world') + '-' + name,
+            { width: size, height: size }, view.scene, true);
         tex.hasAlpha = false;
-        tex.uScale = 1.6; tex.vScale = 1.6;
         const ctx = /** @type {any} */ (tex.getContext());
         ctx.clearRect(0, 0, size, size);
-        let seed = tyranid ? 313 : 717;
+        let seed = 0;
+        for (let i = 0; i < name.length; i++) seed = (seed * 31 + name.charCodeAt(i)) >>> 0;
         const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-        const ground = ctx.createLinearGradient(0, 0, size, size);
-        if (tyranid) {
-            ground.addColorStop(0, '#5e3a66'); ground.addColorStop(.5, '#482b50'); ground.addColorStop(1, '#2a1832');
-        } else {
-            ground.addColorStop(0, '#f6f0dd'); ground.addColorStop(.55, '#e6dfca'); ground.addColorStop(1, '#c9c1ad');
+        const poly = (pts, fill, stroke, width) => {
+            ctx.beginPath();
+            pts.forEach(([x, y], i) => { if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+            ctx.closePath();
+            if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+            if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width || 2; ctx.stroke(); }
+        };
+        const line = (pts, stroke, width, alpha) => {
+            ctx.save(); ctx.globalAlpha = alpha == null ? 1 : alpha;
+            ctx.strokeStyle = stroke; ctx.lineWidth = width || 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.beginPath();
+            pts.forEach(([x, y], i) => { if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+            ctx.stroke(); ctx.restore();
+        };
+        ctx.save();
+        ctx.beginPath(); ctx.arc(R, R, R - 3, 0, Math.PI * 2); ctx.clip();
+        // Deep space behind the hull: a cool dark globe, not a flat card.
+        const space = ctx.createRadialGradient(R * .86, R * .72, 18, R, R, R);
+        space.addColorStop(0, tyranid ? '#2d2036' : '#173c49');
+        space.addColorStop(.55, tyranid ? '#1b1322' : '#0c2630');
+        space.addColorStop(1, tyranid ? '#08050b' : '#040d13');
+        ctx.fillStyle = space; ctx.fillRect(0, 0, size, size);
+        for (let i = 0; i < 54; i++) {
+            ctx.globalAlpha = .10 + rand() * .38;
+            ctx.fillStyle = i % 7 ? '#dfeaf2' : (tyranid ? '#b7f0a0' : '#9fe9ff');
+            ctx.beginPath(); ctx.arc(16 + rand() * (size - 32), 16 + rand() * (size - 32),
+                .7 + rand() * 1.7, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.fillStyle = ground; ctx.fillRect(0, 0, size, size);
+        ctx.globalAlpha = 1;
+        // A quiet halo under the piece lifts it off the black.
+        ctx.save();
+        ctx.shadowColor = tyranid ? 'rgba(126,238,110,.34)' : 'rgba(121,225,255,.30)';
+        ctx.shadowBlur = 34;
+        ctx.beginPath(); ctx.ellipse(R, R + 8, 152, 194, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,.01)'; ctx.fill();
+        ctx.restore();
+
         if (tyranid) {
-            // Chitin: broad darker plates with pale bone ridges between them.
-            for (let i = 0; i < 34; i++) {
-                ctx.globalAlpha = .12 + rand() * .16;
-                ctx.fillStyle = rand() > .5 ? '#2b1733' : '#6b4774';
-                ctx.beginPath();
-                ctx.ellipse(rand() * size, rand() * size, 18 + rand() * 58, 10 + rand() * 32,
-                    (rand() - .5) * 1.2, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            for (let i = 0; i < 9; i++) {
-                const x = size * (i + .5) / 9;
-                ctx.globalAlpha = .13 + rand() * .10;
-                ctx.strokeStyle = '#cdbf9d'; ctx.lineWidth = 1.5 + rand() * 2.5;
-                ctx.beginPath();
-                for (let k = 0; k <= 40; k++) {
-                    const y = size * k / 40;
-                    const xx = x + Math.sin(y / size * Math.PI * 2 * (1 + rand() * .1) + i) * 6;
-                    if (!k) ctx.moveTo(xx, y); else ctx.lineTo(xx, y);
+            // Bone tendrils trail behind the living hull.
+            for (const side of [-1, 1]) {
+                for (let i = 0; i < 3; i++) {
+                    const x0 = R + side * (58 + i * 26), y0 = 328 + i * 16;
+                    line([[x0, y0], [x0 + side * (16 + i * 8), y0 + 54], [x0 - side * 18, y0 + 92]],
+                        i % 2 ? '#cdbf9d' : '#8e7a67', 3.4 - i * .5, .72);
                 }
-                ctx.stroke();
             }
-            for (let i = 0; i < 26; i++) {
-                ctx.globalAlpha = .10 + rand() * .14;
-                ctx.fillStyle = '#a8ff8a';
-                ctx.beginPath();
-                ctx.arc(rand() * size, rand() * size, 1 + rand() * 2.4, 0, Math.PI * 2);
-                ctx.fill();
+            // Membrane wings, then the chitin body over them.
+            const wingL = [[256, 148], [150, 102], [126, 178], [154, 286], [212, 338], [242, 288]];
+            const wingR = wingL.map(([x, y]) => [size - x, y]);
+            for (const pts of [wingL, wingR]) {
+                const g = ctx.createLinearGradient(pts[1][0], pts[1][1], pts[4][0], pts[4][1]);
+                g.addColorStop(0, 'rgba(111,65,120,.92)'); g.addColorStop(1, 'rgba(42,23,52,.94)');
+                poly(pts, g, 'rgba(205,191,157,.50)', 3);
+            }
+            const body = [[256, 56], [300, 112], [326, 184], [318, 262], [286, 342], [262, 430],
+                [250, 430], [226, 342], [194, 262], [186, 184], [212, 112]];
+            const bg = ctx.createLinearGradient(180, 80, 330, 420);
+            bg.addColorStop(0, '#7f517f'); bg.addColorStop(.45, '#5b355f'); bg.addColorStop(1, '#30203a');
+            poly(body, bg, 'rgba(13,8,16,.88)', 5);
+            // A pale dorsal spine and ribs: one connected body, not floating plates.
+            poly([[256, 74], [270, 140], [276, 236], [268, 340], [256, 404], [244, 340], [236, 236], [242, 140]],
+                'rgba(205,191,157,.88)', 'rgba(44,28,30,.45)', 2);
+            for (let i = 0; i < 6; i++) {
+                const y = 132 + i * 43, half = 52 - i * 3;
+                line([[256 - half, y], [256, y + 12], [256 + half, y]], 'rgba(24,13,28,.75)', 3.2, .75);
+                line([[256 - half + 4, y + 4], [256 - half + 16, y + 18]], 'rgba(205,191,157,.46)', 2, .55);
+                line([[256 + half - 4, y + 4], [256 + half - 16, y + 18]], 'rgba(205,191,157,.46)', 2, .55);
+            }
+            // The head: a bone maw with two green eyes.
+            poly([[256, 46], [286, 76], [276, 120], [256, 142], [236, 120], [226, 76]],
+                '#cdbf9d', 'rgba(38,23,34,.85)', 3);
+            poly([[246, 92], [256, 126], [266, 92]], 'rgba(31,18,28,.9)');
+            ctx.fillStyle = '#a8ff8a';
+            for (const x of [242, 270]) { ctx.beginPath(); ctx.arc(x, 84, 4.4, 0, Math.PI * 2); ctx.fill(); }
+            for (let i = 0; i < 9; i++) {
+                const x = R + (rand() - .5) * 148, y = 178 + rand() * 190;
+                ctx.globalAlpha = .45 + rand() * .4; ctx.fillStyle = '#a8ff8a';
+                ctx.beginPath(); ctx.arc(x, y, 2 + rand() * 3, 0, Math.PI * 2); ctx.fill();
             }
         } else {
-            // Wraithbone: large plates with fine seams and gold filigree.
-            ctx.globalAlpha = .35;
-            ctx.strokeStyle = '#b3a88f'; ctx.lineWidth = 2;
-            for (let i = 0; i <= 8; i++) {
-                const p = i * size / 8;
-                ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, size); ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(size, p); ctx.stroke();
+            // Solar sails first: two pale translucent blades behind the hull.
+            for (const side of [-1, 1]) {
+                const pts = side < 0
+                    ? (sunken ? [[238, 144], [104, 96], [116, 196], [150, 300], [214, 318]]
+                        : [[238, 144], [112, 78], [92, 172], [130, 284], [212, 306]])
+                    : (sunken ? [[274, 144], [408, 96], [396, 196], [362, 300], [298, 318]]
+                        : [[274, 144], [400, 78], [420, 172], [382, 284], [300, 306]]);
+                const g = ctx.createLinearGradient(256, 90, side < 0 ? 100 : 412, 290);
+                if (sunken) {
+                    g.addColorStop(0, 'rgba(166,214,190,.84)'); g.addColorStop(1, 'rgba(38,96,86,.62)');
+                } else {
+                    g.addColorStop(0, 'rgba(223,241,250,.92)'); g.addColorStop(1, 'rgba(112,206,224,.58)');
+                }
+                poly(pts, g, sunken ? 'rgba(174,222,196,.50)' : 'rgba(228,246,255,.62)', 2.5);
+                line([[256, 152], [side < 0 ? 112 : 400, 104], [side < 0 ? 100 : 412, 184]],
+                    sunken ? 'rgba(56,130,112,.52)' : 'rgba(84,160,178,.55)', 2, .7);
+                if (sunken) {
+                    // Torn reefs run off the sail's trailing edge.
+                    line([[side < 0 ? 118 : 394, 196], [side < 0 ? 146 : 366, 258], [side < 0 ? 160 : 352, 330]],
+                        'rgba(96,143,121,.62)', 2.4, .8);
+                }
             }
-            for (let i = 0; i < 26; i++) {
-                ctx.globalAlpha = .10 + rand() * .16;
-                ctx.strokeStyle = rand() > .35 ? '#b99a5e' : '#8f9aa2';
-                ctx.lineWidth = 1 + rand() * 1.8;
-                ctx.beginPath();
-                ctx.arc(rand() * size, rand() * size, 10 + rand() * 46, rand() * Math.PI, (1 + rand()) * Math.PI);
-                ctx.stroke();
+            // The wraithbone hull: a long spearhead with a broad city deck.
+            const hull = [[256, 50], [298, 108], [322, 174], [338, 226], [318, 292], [288, 350], [264, 430],
+                [248, 430], [224, 350], [194, 292], [174, 226], [190, 174], [214, 108]];
+            const hg = ctx.createLinearGradient(170, 70, 342, 430);
+            if (sunken) {
+                hg.addColorStop(0, '#d9e8d8'); hg.addColorStop(.48, '#a9c1ad'); hg.addColorStop(1, '#6f8a7b');
+            } else {
+                hg.addColorStop(0, '#fbf6e6'); hg.addColorStop(.48, '#e7dfc9'); hg.addColorStop(1, '#b9b09a');
             }
-            for (let i = 0; i < 18; i++) {
-                ctx.globalAlpha = .05 + rand() * .07;
-                ctx.fillStyle = '#8f9aa2';
-                ctx.beginPath();
-                ctx.ellipse(rand() * size, rand() * size, 20 + rand() * 50, 5 + rand() * 10,
-                    (rand() - .5) * .5, 0, Math.PI * 2);
-                ctx.fill();
+            poly(hull, hg, 'rgba(30,42,36,.92)', 4);
+            // A dark teal deck inset, trimmed in gold, keeps it from reading as a bone blob.
+            poly([[256, 92], [286, 146], [302, 216], [284, 286], [260, 348], [252, 348], [228, 286], [210, 216], [226, 146]],
+                sunken ? 'rgba(20,58,54,.92)' : 'rgba(28,81,88,.88)',
+                sunken ? 'rgba(158,181,133,.70)' : 'rgba(221,182,105,.78)', 3);
+            for (let i = 0; i < 5; i++) {
+                const y = 164 + i * 42;
+                line([[214, y], [298, y]], sunken ? 'rgba(156,212,186,.26)' : 'rgba(194,240,238,.30)', 1.6, .8);
+            }
+            // Gold ribs along the hull and one glowing keel.
+            for (const side of [-1, 1]) {
+                line([[256, 60], [256 + side * 40, 120], [256 + side * 62, 206], [256 + side * 46, 292], [256 + side * 14, 414]],
+                    sunken ? 'rgba(158,181,133,.52)' : 'rgba(221,182,105,.55)', 2, .85);
+            }
+            line([[256, 92], [256, 408]], sunken ? 'rgba(120,226,190,.68)' : 'rgba(143,232,255,.72)', 3.4, .8);
+            // The dome and the forward spire.
+            const dome = ctx.createRadialGradient(246, 128, 3, 256, 136, 32);
+            if (sunken) {
+                dome.addColorStop(0, '#e8fff2'); dome.addColorStop(.42, '#9dcdb7'); dome.addColorStop(1, '#3d7064');
+            } else {
+                dome.addColorStop(0, '#f8fbff'); dome.addColorStop(.42, '#cfeaf2'); dome.addColorStop(1, '#6b9aa4');
+            }
+            ctx.beginPath(); ctx.arc(256, 136, 29, 0, Math.PI * 2); ctx.fillStyle = dome; ctx.fill();
+            ctx.strokeStyle = sunken ? 'rgba(158,181,133,.85)' : 'rgba(221,182,105,.85)'; ctx.lineWidth = 3; ctx.stroke();
+            poly([[242, 356], [256, 424], [270, 356]], sunken ? '#bcd3b8' : '#ecdfbd', 'rgba(42,52,44,.8)', 2);
+            ctx.fillStyle = sunken ? '#7fe8bd' : '#8fe8ff';
+            for (let i = 0; i < (sunken ? 4 : 7); i++) {
+                const y = 170 + i * (sunken ? 38 : 26);
+                ctx.beginPath(); ctx.arc(256, y, 3.2, 0, Math.PI * 2); ctx.fill();
+            }
+            if (sunken) {
+                // Weed and broken coral hang from the keel: the world ship sank
+                // once and grew over, which no other craftworld shares.
+                for (let i = 0; i < 7; i++) {
+                    const x = 206 + i * 17;
+                    line([[x, 402], [x + (i % 2 ? 10 : -7), 442], [x + (i % 2 ? 4 : -2), 486]],
+                        i % 2 ? 'rgba(78,142,116,.72)' : 'rgba(48,104,88,.76)', 2.2 + (i % 3) * .5, .8);
+                }
+                for (let i = 0; i < 5; i++) {
+                    const x = 196 + rand() * 120, y = 412 + rand() * 22;
+                    ctx.globalAlpha = .55 + rand() * .3; ctx.fillStyle = '#b8e6c9';
+                    ctx.beginPath(); ctx.arc(x, y, 1.8 + rand() * 2.4, 0, Math.PI * 2); ctx.fill();
+                }
+            } else {
+                for (let i = 0; i < 18; i++) {
+                    const x = 218 + rand() * 76, y = 156 + rand() * 190;
+                    ctx.globalAlpha = .55 + rand() * .4; ctx.fillStyle = '#ffd98a';
+                    ctx.beginPath(); ctx.arc(x, y, 1.4 + rand() * 1.8, 0, Math.PI * 2); ctx.fill();
+                }
             }
         }
         ctx.globalAlpha = 1;
+        ctx.restore();
+        // The command dossier: the same icons as a world's south cap, on a dark
+        // plate that belongs to the painted face.
+        ctx.fillStyle = 'rgba(6,10,14,.90)';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(40, 444, 432, 54, 13); else ctx.rect(40, 444, 432, 54);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(212,177,104,.62)'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(40, 444, 432, 54, 13); else ctx.rect(40, 444, 432, 54);
+        ctx.stroke();
+        this.drawWorldDossier(ctx, R, 471, world, { icon: 30, chip: 28, gap: 7, font: 32 });
+        // A quiet rim closes the piece on the table.
+        ctx.globalAlpha = .55; ctx.strokeStyle = tyranid ? 'rgba(170,236,160,.66)' : 'rgba(194,240,255,.74)';
+        ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(R, R, R - 5, 0, Math.PI * 2); ctx.stroke();
         tex.update(false);
         return tex;
-    },
-
-    // The world values on the stern of a ship-world. It is a small plate, not a
-    // planet cap, but the row of icons is the same as on a world.
-    shipPlateTexture(view, key, world) {
-        const tex = new BABYLON.DynamicTexture('fs-ship-plate-tex-' + key, { width: 512, height: 128 }, view.scene, true);
-        tex.hasAlpha = true;
-        const ctx = /** @type {any} */ (tex.getContext());
-        ctx.clearRect(0, 0, 512, 128);
-        ctx.fillStyle = 'rgba(8,12,16,.92)';
-        ctx.fillRect(4, 4, 504, 120);
-        ctx.strokeStyle = 'rgba(212,177,104,.6)';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(6, 6, 500, 116);
-        this.drawWorldDossier(ctx, 256, 64, world, { icon: 34, chip: 30, gap: 8, font: 38 });
-        tex.update(false);
-        return tex;
-    },
-
-    // Build a capital ship in place of a round world. Units stand on the same
-    // deck height as on a planet; the hull is the picking surface.
-    createShipWorld(app, view, key, name, world) {
-        const style = this.shipStyle(name);
-        const H = this.PLANET_H;
-        const root = new BABYLON.TransformNode('fs-ship-' + key, view.scene);
-        const layers = [];
-        const add = (mesh, shadow) => {
-            mesh.parent = root;
-            mesh.isPickable = false;
-            World3D.addObject(app.location.view, mesh, 'prop', { castShadow: !!shadow, ink: false, outline: false });
-            layers.push(mesh);
-            return mesh;
-        };
-        const tyranid = style === 'tyranid';
-        const points = tyranid ? [
-            [0, -48], [12, -34], [24, -18], [34, -2], [32, 12], [26, 26], [18, 38], [0, 46],
-            [-18, 38], [-26, 26], [-32, 12], [-34, -2], [-24, -18], [-12, -34],
-        ] : [
-            [0, -46], [14, -30], [26, -12], [32, 6], [24, 24], [12, 38], [0, 44],
-            [-12, 38], [-24, 24], [-32, 6], [-26, -12], [-14, -30],
-        ];
-        const hull = this.extrudedHull('fs-ship-hull-' + key, points, H, view.scene, .92);
-        const hullMat = this.shipMaterial(view, tyranid ? 'tyr-hull' : 'eldar-hull',
-            tyranid ? '#4b2d52' : '#e6dfca', { specular: tyranid ? .10 : .26 });
-        if (!hullMat.diffuseTexture) {
-            hullMat.diffuseTexture = this.shipHullTexture(view, style);
-            hullMat.diffuseColor = new BABYLON.Color3(1, 1, 1);
-        }
-        hull.material = hullMat;
-        hull.isPickable = true;
-        add(hull, true);
-
-        const bone = this.shipMaterial(view, tyranid ? 'tyr-bone' : 'eldar-bone', tyranid ? '#cdbf9d' : '#f4eeda');
-        const dark = this.shipMaterial(view, tyranid ? 'tyr-dark' : 'eldar-dark', tyranid ? '#211326' : '#65707a');
-        const glow = this.shipMaterial(view, tyranid ? 'tyr-glow' : 'eldar-glow', tyranid ? '#a8ff8a' : '#8fe8ff', { emissive: true });
-
-        // A dorsal spine and a head: the long axis reads as a ship, not a disc.
-        // The spine stays flush with the deck: units stand on it, not in it.
-        const spine = BABYLON.MeshBuilder.CreateBox('fs-ship-spine-' + key,
-            { width: tyranid ? 11 : 7, height: .12, depth: tyranid ? 64 : 58 }, view.scene);
-        spine.position.set(0, H + .01, tyranid ? -2 : 0);
-        spine.material = bone;
-        add(spine, true);
-
-        if (tyranid) {
-            const head = BABYLON.MeshBuilder.CreateSphere('fs-ship-head-' + key,
-                { diameter: 14, segments: 12 }, view.scene);
-            head.scaling.set(1, .45, 1);
-            head.position.set(0, H + 1.2, -42);
-            head.material = bone;
-            add(head, true);
-            // Organic side fins and a row of dorsal spikes.
-            for (const side of [-1, 1]) {
-                const fin = this.extrudedHull('fs-ship-fin-' + key + '-' + side,
-                    [[0, -14], [14, -2], [6, 14], [0, 6]], 2.2, view.scene);
-                fin.position.set(side * 31.5, H, 4);
-                fin.rotation.y = side > 0 ? 0 : Math.PI;
-                fin.material = dark;
-                add(fin, true);
-            }
-            for (let i = 0; i < 4; i++) {
-                const spike = BABYLON.MeshBuilder.CreateCylinder('fs-ship-spike-' + key + '-' + i,
-                    { height: 12, diameterTop: 0, diameterBottom: 4, tessellation: 8 }, view.scene);
-                spike.position.set(i % 2 ? 12 : -12, H + 4, -18 + i * 12);
-                spike.material = bone;
-                add(spike, true);
-            }
-            for (let i = 0; i < 3; i++) {
-                const nodule = BABYLON.MeshBuilder.CreateSphere('fs-ship-glow-' + key + '-' + i,
-                    { diameter: 5, segments: 8 }, view.scene);
-                nodule.position.set(i % 2 ? 14 : -14, H + 1.4, -10 + i * 10);
-                nodule.material = glow;
-                add(nodule, false);
-            }
-        } else {
-            // Wraithbone dome and the two solar sails make the craftworld.
-            const dome = BABYLON.MeshBuilder.CreateSphere('fs-ship-dome-' + key,
-                { diameter: 16, segments: 16 }, view.scene);
-            dome.scaling.set(1, .5, 1);
-            dome.position.set(0, H + 1.6, 42);
-            dome.material = bone;
-            add(dome, true);
-            for (const side of [-1, 1]) {
-                // Upright solar sails: a flat fin would read as a wing on the
-                // deck, while the tall glowing sail is the craftworld itself.
-                const sail = this.extrudedHull('fs-ship-sail-' + key + '-' + side,
-                    [[0, -12], [18, -3], [0, 12]], .6, view.scene);
-                sail.rotation.z = Math.PI / 2;
-                sail.position.set(side * 22, H + 12, -2);
-                sail.material = this.shipMaterial(view, 'eldar-sail-' + side, '#dfeaf2', { emissive: true, alpha: .82 });
-                add(sail, false);
-                const mast = BABYLON.MeshBuilder.CreateCylinder('fs-ship-mast-' + key + '-' + side,
-                    { height: 14, diameter: 1.6, tessellation: 8 }, view.scene);
-                mast.position.set(side * 21.7, H + 9, -2);
-                mast.material = dark;
-                add(mast, true);
-            }
-            for (const side of [-1, 1]) {
-                const tower = BABYLON.MeshBuilder.CreateCylinder('fs-ship-tower-' + key + '-' + side,
-                    { height: 10, diameterTop: 2, diameterBottom: 7, tessellation: 10 }, view.scene);
-                tower.position.set(side * 34, H + 4, 6);
-                tower.material = dark;
-                add(tower, true);
-            }
-            for (let i = 0; i < 4; i++) {
-                const light = BABYLON.MeshBuilder.CreateSphere('fs-ship-light-' + key + '-' + i,
-                    { diameter: 4, segments: 8 }, view.scene);
-                light.position.set(i % 2 ? 10 : -10, H + 1.2, -24 + i * 14);
-                light.material = glow;
-                add(light, false);
-            }
-        }
-
-        // The world values stay readable on a small command plate. The plate is
-        // cached by the world's values: a setup preview builds and removes the
-        // same ship on every hover, and must not make a new texture each time.
-        if (!view.shipPlates) view.shipPlates = new Map();
-        const plateKey = [name, world && world.capacity, world && world.materiel,
-            world && (world.assets || []).join('+')].join('|');
-        let plateMat = view.shipPlates.get(plateKey);
-        if (!plateMat) {
-            const plateTex = this.shipPlateTexture(view, plateKey, world);
-            plateMat = new BABYLON.StandardMaterial('fs-ship-plate-mat-' + plateKey, view.scene);
-            plateMat.diffuseTexture = plateTex;
-            plateMat.opacityTexture = plateTex;
-            plateMat.useAlphaFromDiffuseTexture = true;
-            plateMat.emissiveColor = new BABYLON.Color3(1, 1, 1);
-            plateMat.disableLighting = true;
-            plateMat.backFaceCulling = false;
-            view.shipPlates.set(plateKey, plateMat);
-        }
-        const plate = BABYLON.MeshBuilder.CreatePlane('fs-ship-plate-' + key,
-            { width: 40, height: 10, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, view.scene);
-        plate.rotation.x = -Math.PI / 2;
-        plate.position.set(0, H + .18, tyranid ? 6 : 4);
-        plate.material = plateMat;
-        add(plate, false);
-
-        return { root, mesh: hull, clouds: null, atmosphere: null, rim: null, layers, ship: style };
     },
 
     planetMaterial(view, name, world, tile) {
-        const materialKey = (tile || 'world') + ':' + name;
+        const ship = this.isShipWorld(name, world);
+        const materialKey = (tile || 'world') + ':' + name + (ship ? ':ship' : '');
         if (view.planetMaterials.has(materialKey)) return view.planetMaterials.get(materialKey);
         const profile = fsPlanetProfile(name, tile);
         const surface = new BABYLON.StandardMaterial('fs-planet-surface-' + materialKey, view.scene);
-        surface.diffuseTexture = this.planetTexture(view, name, world, tile);
+        // A capital ship is a painted face, not an extruded model: the same disc
+        // samples a top-down illustration instead of a planetary surface.
+        surface.diffuseTexture = ship ? this.shipWorldTexture(view, name, world, tile)
+            : this.planetTexture(view, name, world, tile);
         // The disc samples the texture vertically mirrored — flip it back, so the
         // poles print on the caps and the icons stand upright.
         const disc = /** @type {any} */ (surface.diffuseTexture);
@@ -3012,7 +2923,7 @@ const FSView = {
         const clouds = new BABYLON.StandardMaterial('fs-planet-cloud-mat-' + materialKey, view.scene);
         const cloudTex = this.planetCloudTexture(view, name, tile);
         clouds.diffuseTexture = cloudTex; clouds.opacityTexture = cloudTex;
-        clouds.useAlphaFromDiffuseTexture = true; clouds.alpha = .95;
+        clouds.useAlphaFromDiffuseTexture = true; clouds.alpha = ship ? 0 : .95;
         clouds.backFaceCulling = false; clouds.disableLighting = true;
         clouds.specularColor = BABYLON.Color3.Black();
         // A second, thinner veil drifts the other way. The two layers never
@@ -3020,7 +2931,7 @@ const FSView = {
         const clouds2 = new BABYLON.StandardMaterial('fs-planet-cloud2-mat-' + materialKey, view.scene);
         const cloudTex2 = this.planetCloudTexture(view, name, tile, 1);
         clouds2.diffuseTexture = cloudTex2; clouds2.opacityTexture = cloudTex2;
-        clouds2.useAlphaFromDiffuseTexture = true; clouds2.alpha = .62;
+        clouds2.useAlphaFromDiffuseTexture = true; clouds2.alpha = ship ? 0 : .62;
         clouds2.backFaceCulling = false; clouds2.disableLighting = true;
         clouds2.specularColor = BABYLON.Color3.Black();
         const rim = new BABYLON.StandardMaterial('fs-planet-rim-' + materialKey, view.scene);
@@ -3068,9 +2979,10 @@ const FSView = {
             active.add(key);
             let planet = view.planets.get(key);
             if (!planet) {
-                if (this.isShipWorld(name, area.world)) {
-                    planet = this.createShipWorld(app, view, key, name, area.world);
-                } else {
+                {
+                    // Every world, a capital ship included, is the same painted
+                    // disc on the same footprint. The ship supplies its own face.
+                    const shipStyle = this.isShipWorld(name, area.world) ? this.shipStyle(name) : null;
                     const mats = this.planetMaterial(view, name, area.world, sys.tile);
                     const diameter = this.worldDiameter(name, area.world, sys.tile);
                     const radius = diameter / 2;
@@ -3104,7 +3016,7 @@ const FSView = {
                     glow.material = mats.glow; glow.isPickable = false;
                     World3D.addObject(app.location.view, glow, 'prop', { castShadow: false, ink: false, outline: false });
                     let rings = null; const features = [];
-                    const profile = fsPlanetProfile(name, sys.tile);
+                    const profile = shipStyle ? null : fsPlanetProfile(name, sys.tile);
                     if (profile && profile.motif === 'ringed-continents') {
                         // Only Sarder has a true orbital ring system; Andelis' ring
                         // is an inhabited band on the face, not a second orbit.
@@ -3123,13 +3035,13 @@ const FSView = {
                             World3D.addObject(app.location.view, rock, 'prop', { castShadow: true, ink: false, outline: false });
                         }
                     }
-                    planet = { mesh: face, clouds, clouds2, atmosphere: glow, rim: body, rings, features, diameter };
+                    planet = { mesh: face, clouds, clouds2, atmosphere: glow, rim: body, rings, features, diameter, ship: shipStyle };
                     planet.layers = [body, face, clouds, clouds2, glow, rings, ...features].filter(Boolean);
                     // A breath of light in the built-up and molten worlds: the
                     // city and lava keep a quiet pulse instead of a still print.
                     const type = this.worldType(name, area.world, sys.tile);
                     const forge = !!(area.world.assets || []).includes('forge');
-                    if (/volcanic/.test(type) || /hive|necron/.test(type) || forge) {
+                    if (!shipStyle && (/volcanic/.test(type) || /hive|necron/.test(type) || forge)) {
                         const hex = /volcanic/.test(type) ? '#ff7136' : /necron/.test(type) ? '#5fd3c0' : '#e39a56';
                         let phase = 0;
                         for (let i = 0; i < name.length; i++) phase = (phase * 31 + name.charCodeAt(i)) % 1000;
@@ -3144,29 +3056,26 @@ const FSView = {
             }
             const disc = this.discAt(app, sys, area.pos, view.metrics);
             const cx = disc.x, cz = disc.z, base = disc.y - this.PLANET_H - .12;
-            if (planet.root) {
-                // A ship-world is built from local parts around one root.
-                planet.root.position.set(cx, base, cz);
-            } else {
-                planet.rim.position.set(cx, base + this.PLANET_H / 2, cz);
-                planet.mesh.position.set(cx, base + this.PLANET_H + .12, cz);
-                planet.clouds.position.set(cx, base + this.PLANET_H + .34, cz);
-                if (planet.clouds2) planet.clouds2.position.set(cx, base + this.PLANET_H + .44, cz);
-                planet.atmosphere.position.set(cx, base + this.PLANET_H + .2, cz);
-                if (planet.rings) planet.rings.position.set(cx, base + this.PLANET_H + .22, cz);
-                for (const feature of planet.features || []) {
-                    const orbit = feature.metadata && feature.metadata.fsOrbit;
-                    if (orbit) {
-                        feature.position.set(cx + Math.cos(orbit.angle) * orbit.radius,
-                            base + this.PLANET_H + orbit.height,
-                            cz + Math.sin(orbit.angle) * orbit.radius);
-                    } else {
-                        const [dx, dz, dy] = (feature.metadata && feature.metadata.fsOrbitOffset) || [0, 0, .45];
-                        feature.position.set(cx + dx, base + this.PLANET_H + dy, cz + dz);
-                    }
+            // A ship-world uses the same disc: its art is painted on the face,
+            // so it lines up with the other worlds and the troops on it.
+            planet.rim.position.set(cx, base + this.PLANET_H / 2, cz);
+            planet.mesh.position.set(cx, base + this.PLANET_H + .12, cz);
+            planet.clouds.position.set(cx, base + this.PLANET_H + .34, cz);
+            if (planet.clouds2) planet.clouds2.position.set(cx, base + this.PLANET_H + .44, cz);
+            planet.atmosphere.position.set(cx, base + this.PLANET_H + .2, cz);
+            if (planet.rings) planet.rings.position.set(cx, base + this.PLANET_H + .22, cz);
+            for (const feature of planet.features || []) {
+                const orbit = feature.metadata && feature.metadata.fsOrbit;
+                if (orbit) {
+                    feature.position.set(cx + Math.cos(orbit.angle) * orbit.radius,
+                        base + this.PLANET_H + orbit.height,
+                        cz + Math.sin(orbit.angle) * orbit.radius);
+                } else {
+                    const [dx, dz, dy] = (feature.metadata && feature.metadata.fsOrbitOffset) || [0, 0, .45];
+                    feature.position.set(cx + dx, base + this.PLANET_H + dy, cz + dz);
                 }
-                planet.center = { x: cx, y: base + this.PLANET_H, z: cz };
             }
+            planet.center = { x: cx, y: base + this.PLANET_H, z: cz };
             planet.mesh.metadata = Object.assign({}, planet.mesh.metadata, { fs: 'area', system: sys.id, pos: area.pos, world: name, ship: !!planet.ship });
             planet.mesh.isPickable = true;
             for (const layer of planet.layers || [planet.mesh]) layer.metadata = planet.mesh.metadata;
