@@ -10,32 +10,19 @@ changes. Automatic handling is not proof that a rule is correct.
   S1–S3, Flavor Packs: 219-1, 220-2, 268B, 270B, 202-3, 232-1/2, 319-x…335-x,
   419-x…435-x, 463B–465B) still run through the legacy text path, which
   interprets only some effects.
-- The 135 scripts added in this pass were written from the transcriptions and
-  passed an automatic both-options run on a plain table (one legal answer per
-  decision), not a line-by-line comparison with the printed cards. Review each
-  card, in particular the following approximations in `scriptDdExtra`
-  (`EURules.js`):
-  - `personalUnion` (269B A) offers married NPRs only, not married Vassals;
-  - `jointActivation` (460B B) grants two independent Activations instead of a
-    common destination;
-  - `iceAgeAid` (34A-4) uses the Event's affected list for "lost Towns";
-  - `harvestDraw` (13A-3 B) draws the revealed cards round-robin from ADM,
-    DIP, MIL instead of letting the player choose decks;
-  - `offerWhitePeace` (352-2) pays 1 Prestige per peace instead of per Tax;
-  - `freeCta`/`callToArms` add the Ally to the current Wars without checking
-    range or the printed CtA procedure;
-  - `nprToDnpr` (21A-3) picks the first free DNPR colour, not the one with the
-    most tokens in supply; `townToDnpr` (230-2) names the DNPR after the Town;
-  - `relocateUnits` (372B) uses graph distance for "nearest Friendly Area"
-    ignoring Sea Zones;
-  - `navalAllies` (266B) only sets a flag; PR Allies joining a Naval Battle is
-    not implemented;
+- The 135 scripts added for the main decks were checked against the text
+  transcriptions (one mismatch fixed: 130-1 A claims ISFAHAN). Remaining
+  approximations in `scriptDdExtra` (`EURules.js`):
+  - `relocateUnits` (372B) measures "nearest Friendly Area" by Land adjacency
+    (own or Allied Areas; ties are the owner's pick), not by Sea movement;
   - `claimedTowns` (22A-3) converts Provinces one by one through `province`
-    steps; the faith comparison uses the Area's faith token.
-- Trade grants (`ignorePirates`, `bonusNodes`, `doubleIncome`, `draw`,
-  `distantOnly`, `redrawIfNone`) are read by `EURules.tradeSheet` for the
-  granted seat only; the secondary-node branch of `EUTrade.sheet` does not
-  apply them.
+    steps; the faith comparison uses the Area's faith token;
+  - `navalJoin` (266B B) lets PR Allies at War with the other side sail one
+    place's whole Fleet in along a §9b route; partial Fleets are not offered;
+  - `jointActivation` (460B B) fixes the Ally's destination to the actor's
+    space; "within range" is the normal Activation range of each Fleet/Army;
+  - `nprToDnpr` (21A-3): one colour per DNPR in play, so every unused colour
+    counts as "most available tokens" and the actor picks among them.
 - `rulerHealth`, `govForm`, `moveCapital` and `electorArea` write state
   fields (`illHealth`, `governmentForm`, `capitalTokens`, `extraElectorAreas`)
   whose downstream rules (Ill Health mortality, Government Form effects,
