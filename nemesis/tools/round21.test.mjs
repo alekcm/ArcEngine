@@ -125,7 +125,8 @@ test('R21-02: the event is logged as movement / effect / dice inside one card', 
     const ev = EVENT_CARDS.find(e => e.id === 'bulkheadsOpen');
     const lines = eventLogLines(ev);
     assert.equal(lines[0], '📜 Событие: «Переборки открыты».');
-    assert.equal(lines[1], 'Движение чужих: Все чужие движутся к ближайшему персонажу.');
+    // The printed movement band ends with the tie-break, so the journal line carries it too.
+    assert.equal(lines[1], 'Движение чужих: Все чужие движутся к ближайшему персонажу. При равенстве — персонаж с наименьшим числом карт в руке, затем по порядку хода.');
     assert.equal(lines[2], 'Эффект: Откройте все двери (кроме уничтоженных).');
     assert.equal(lines[3], 'Встреча: Каждый персонаж без карт действий в руке разрешает встречу по порядку хода.');
 

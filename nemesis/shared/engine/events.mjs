@@ -42,7 +42,7 @@ const cap = (t) => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 function moveLine(ev) {
     const m = ev.move || {};
     if (m.type === 'corridor') return 'Все чужие движутся по коридору ' + m.num + '.';
-    if (m.type === 'closest') return 'Все чужие движутся к ближайшему персонажу.';
+    if (m.type === 'closest') return 'Все чужие движутся к ближайшему персонажу. При равенстве — персонаж с наименьшим числом карт в руке, затем по порядку хода.';
     return 'Чужие не движутся.';
 }
 /** What the card asks the characters to do, in one line: a Noise roll, an Encounter, or nothing.
@@ -87,9 +87,12 @@ export function eventLogLines(ev) {
     ];
     const sentences = String(ev.text || '').split(/(?<=\.)\s+/).map(x => x.trim()).filter(Boolean);
     const isRoll = x => /бросок|встреч/i.test(x);
-    const move = sentences.filter(x => /движ/i.test(x));
-    const roll = sentences.filter(x => !/движ/i.test(x) && isRoll(x));
-    const effect = sentences.filter(x => !/движ/i.test(x) && !isRoll(x));
+    // «Ties determined by lowest [card] in hand, then Turn order» is printed inside the movement
+    // band of the card, so it is logged with the movement and not with the effect.
+    const isTie = x => /^При равенстве — персонаж с наименьшим числом карт в руке/.test(x);
+    const move = sentences.filter(x => /движ/i.test(x) || isTie(x));
+    const roll = sentences.filter(x => !/движ/i.test(x) && !isTie(x) && isRoll(x));
+    const effect = sentences.filter(x => !/движ/i.test(x) && !isTie(x) && !isRoll(x));
     const lines = ['📜 Событие: «' + ev.name + '».'];
     lines.push('Движение чужих: ' + (move.length ? move.join(' ') : moveLine(ev)));
     if (effect.length) lines.push('Эффект: ' + effect.join(' '));

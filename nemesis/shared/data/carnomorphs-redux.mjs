@@ -131,8 +131,10 @@ export function rxCarnomorphEventText(card) {
     if (!card) return '';
     let movement;
     if (!card.move || card.move.type === 'none') movement = 'Движения нет.';
-    else if (card.move.type === 'closest') movement = 'Движение: все карноморфы — к ближайшему персонажу.';
-    else if (card.move.type === 'closestTwice') movement = 'Движение: все карноморфы — к ближайшему персонажу, затем ещё раз.';
+    // Every printed closest-movement band on this deck ends with «Break ties by fewest [cards] in hand,
+    // then Turn order», so the text carries the tie-break instead of dropping it.
+    else if (card.move.type === 'closest') movement = 'Движение: все карноморфы — к ближайшему персонажу. При равенстве — персонаж с наименьшим числом карт в руке, затем по порядку хода.';
+    else if (card.move.type === 'closestTwice') movement = 'Движение: все карноморфы — к ближайшему персонажу, затем ещё раз. При равенстве — персонаж с наименьшим числом карт в руке, затем по порядку хода.';
     else movement = 'Движение: все карноморфы — коридор ' + card.move.num + '.';
     return movement + ' ' + card.text + ' Бросок кубика: каждый персонаж делает бросок шума.';
 }
