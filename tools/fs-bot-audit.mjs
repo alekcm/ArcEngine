@@ -106,8 +106,8 @@ for (let g = 0; g < GAMES; g++) {
             combat = null;
         }
     }
-    // What each bot learned: a dead end is a system where three rounds of its
-    // attacks took nothing (or four attacks in one round).
+    // What each bot learned: a dead end is a system where two rounds of its
+    // attacks took nothing (or two attacks in one round).
     for (const bot of bots) {
         for (const rec of bot.memory.fights.values()) {
             if (!rec.futile) continue;

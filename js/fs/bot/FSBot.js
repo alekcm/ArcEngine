@@ -285,7 +285,7 @@ class FSBot {
 
     /**
      * The battle the bot is in and the battles it has already seen: a bot that
-     * fights three rounds in one system without taking it must try something
+     * fights two rounds in one system without taking it must try something
      * else, instead of feeding the same fire with fresh units.
      */
     observe(view) {
@@ -365,10 +365,10 @@ class FSBot {
             entry.losses += ownLost;
             entry.enemyLosses += enemyLost;
             // The bot is the one who attacked, not the one who defended, and
-            // the fight did not take the area. Three such rounds (or four
+            // the fight did not take the area. Two such rounds (or two
             // attacks in one round) are a dead end; an objective token is not
             // a dead end while it can still be won.
-            const repeatedInRound = entry.battles >= 4;
+            const repeatedInRound = entry.battles >= B.STALEMATE_ATTACKS;
             entry.futile = !entry.token && rec.side === 'attacker' && !gained && !held
                 && (entry.rounds.size >= B.STALEMATE_ROUNDS || repeatedInRound);
         }
@@ -376,13 +376,19 @@ class FSBot {
         fights.set(rec.system, entry);
     }
 
-    /** The battle record of a system, while its dead end is still fresh. */
+    /**
+     * The battle record of a system while its dead end is still remembered:
+     * full strength in the round it happened, half after one round, gone after
+     * two.
+     */
     staleAt(view, system) {
         const rec = this.memory.fights.get(system);
         if (!rec || !rec.futile) return null;
         const round = GamePhase.of(view).round || 0;
-        if (round - rec.lastRound > this.brain.STALEMATE_COOLDOWN) return null;
-        return rec;
+        const age = round - rec.lastRound;
+        if (age >= this.brain.STALEMATE_COOLDOWN) return null;
+        const weight = age >= 1 ? this.brain.STALEMATE_WEAKEN : 1;
+        return Object.assign({}, rec, { weight });
     }
 
     /** The dead ends that still bias this round: the plan turns away from them. */
@@ -495,7 +501,10 @@ class FSBot {
         // another ordinary battle is not what the materiel was bought for.
         const boughtRecently = !endgame && this.memory.boughtRound > 0
             && GamePhase.of(view).round - this.memory.boughtRound <= 1;
-        const stale = new Set(this.staleSystems(view).map(x => x.system));
+        const staleRecords = new Map(this.staleSystems(view).map(x => [x.system, x.rec]));
+        const stale = new Set(staleRecords.keys());
+        const staleWeight = system => (staleRecords.get(system) || {}).weight || 0;
+        const staleMax = stale.size ? Math.max(...[...staleRecords.values()].map(r => r.weight || 0)) : 0;
         // Grab: the cheapest of my tokens that are not mine yet — the steps to
         // it and the army on it, against my own army. An empty world is much
         // cheaper than a defended one: a token two marches away is a better
@@ -505,7 +514,7 @@ class FSBot {
         const cost = t => {
             let c = (Number.isFinite(t.steps) ? t.steps : 6) * (empty(t) ? 1.1 : 1.5);
             c += empty(t) ? 0 : 4 + t.defence / Math.max(1, myPower) * 7;
-            if (!empty(t) && stale.has(t.system)) c += 4;
+            if (!empty(t) && stale.has(t.system)) c += 4 * staleWeight(t.system);
             return c;
         };
         const open = targets.filter(t => t.control !== 'friendly').sort((a, b) => cost(a) - cost(b));
@@ -516,7 +525,7 @@ class FSBot {
             grab += Math.max(0, 7 - cost(nearest));
             if (empty(nearest) && nearest.steps <= 2) { grab += 4 * (trig.exposed || 1); grabTrigger = 'exposed'; }
             if (empty(nearest) && nearest.steps <= 1) grab += 2;
-            if (stale.has(nearest.system)) grab -= 2;
+            if (stale.has(nearest.system)) grab -= 2 * staleWeight(nearest.system);
         }
         if (endgame) { grab += 6 * (trig.endgame || 1); grabTrigger = 'endgame'; }
         const target = nearest ? nearest.id : null;
@@ -539,7 +548,7 @@ class FSBot {
             const theirPower = B.sidePower(view, p.seat);
             s += (myPower - theirPower) * 0.3 * w.risk;
             // A foe whose systems are all dead ends is not worth another army.
-            if (theirSystems.size && [...theirSystems].every(sys => stale.has(sys))) s -= 5;
+            if (theirSystems.size && [...theirSystems].every(sys => stale.has(sys))) s -= 5 * staleMax;
             // The new army needs a purpose, not a random fire to feed.
             if (boughtRecently && !leaders.includes(p.seat)) s -= 2;
             out.push({ kind: 'attack', foe: p.seat, target, score: s, trigger });
@@ -550,15 +559,15 @@ class FSBot {
         let d = 3 * w.turtle + threat * 1.2 * w.turtle;
         if (endgame && exposed.some(x => x.mine)) d += 3 * (trig.endgame || 1);
         let defendTrigger = null;
-        if (stale.size) { d += 3; defendTrigger = 'regroup'; }
+        if (stale.size) { d += 3 * staleMax; defendTrigger = 'regroup'; }
         out.push({ kind: 'defend', target, score: d, trigger: defendTrigger });
         // Build: the economy, while the party is young. It stops being the
         // first answer when an open token is already within a march or two.
         const cities = R.player(view, seat).cities();
         let b = 4 * w.greed * (1.2 - progress) + ((me.materiel || 0) >= 8 ? 2 : 0) + (cities < (ch.build.cities || 2) ? 2 * w.tech : 0);
         if (endgame) b -= 4;
-        if (nearest && empty(nearest) && nearest.steps <= 2 && !stale.has(nearest.system)) b -= 3;
-        if (stale.size) b += 1;
+        if (nearest && empty(nearest) && nearest.steps <= 2 && staleWeight(nearest.system) < 1) b -= 3;
+        if (stale.size) b += staleMax;
         if (boughtRecently) b += 1;
         out.push({ kind: 'build', target, score: b });
         return out;
@@ -1556,7 +1565,7 @@ class FSBot {
             // A system where three battles already bought nothing is not worth
             // another advance; a token there is still a reason to try.
             const stale = this.staleAt(view, sys.id);
-            if (stale) score -= f.myTargets.length ? B.STALEMATE_TOKEN_PENALTY : B.STALEMATE_PENALTY;
+            if (stale) score -= (f.myTargets.length ? B.STALEMATE_TOKEN_PENALTY : B.STALEMATE_PENALTY) * stale.weight;
             return score + 1;
         }
         if (kind === 'deploy') {
@@ -1932,7 +1941,7 @@ class FSBot {
             if (plan.kind === 'grab' && myToken) score += 3;
             // The same dead end for the third round: stop feeding it.
             const stale = this.staleAt(view, sys.id);
-            if (stale) score -= myToken ? B.STALEMATE_TOKEN_PENALTY : B.STALEMATE_PENALTY;
+            if (stale) score -= (myToken ? B.STALEMATE_TOKEN_PENALTY : B.STALEMATE_PENALTY) * stale.weight;
             // The void: a battle of ships has no world to win — only when they block the way.
             if (!area.world) score -= 2;
         } else {
@@ -2431,7 +2440,7 @@ class FSBot {
                 const stale = this.staleAt(view, field.system);
                 let stake = 1 + (myToken ? 1 : 0) + (side === 'defender' ? 0.5 : 0);
                 // A free unit is not a reason to feed a dead-end battle.
-                if (stale && !myToken) stake *= 0.45;
+                if (stale && !myToken) stake *= 1 - 0.55 * stale.weight;
                 const candidates = [];
                 for (let k = 0; k <= max; k++) candidates.push({ count: k, score: k * 1.4 * closeness * stake - k * (0.8 + 0.4 * w.turtle) * 0.6 });
                 count = (this.choose(rnd, candidates, 'reinforce') || { count: 0 }).count;

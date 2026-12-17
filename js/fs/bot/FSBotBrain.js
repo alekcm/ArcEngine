@@ -395,10 +395,14 @@ const FSBotBrain = {
     TOKEN_SURPLUS: 2,
 
     /** A system where this many rounds passed without a gain is a dead end: the bot changes its plan there. */
-    STALEMATE_ROUNDS: 3,
+    STALEMATE_ROUNDS: 2,
 
-    /** The dead end is remembered for this many rounds; then the map is read afresh. */
+    /** This many attacks of one round are a dead end even before the rounds pass. */
+    STALEMATE_ATTACKS: 2,
+
+    /** One round after the dead end the memory is half as strong; after this many rounds it is gone. */
     STALEMATE_COOLDOWN: 2,
+    STALEMATE_WEAKEN: 0.5,
 
     /** What another battle in a dead-end system costs, in materiel: a token fight is still worth something. */
     STALEMATE_PENALTY: 14,
