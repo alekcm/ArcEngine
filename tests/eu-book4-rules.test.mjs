@@ -1033,3 +1033,57 @@ test('14A-4 adjacency condition excludes Vassals and permits the marriage altern
     france.towns = [token('Paris')]; france.marriages = [{ realm: 'hungary' }];
     assert.equal(eligible(), true, 'marriage is an independent alternative');
 });
+
+test('124-1 B: political reforms benefit Hungary and the active player separately', () => {
+    const P = contentTable(['france', 'hungary'], 'S4-01');
+    P.s.mats[0].monarch.adm = 2; P.s.mats[1].monarch.adm = 2;
+    beginEvent(P, '124-1', 'B');
+    assert.equal(P.s.mats[1].monarch.adm, 3);
+    assert.equal(P.s.contentEvent.question.seat, 1);
+    success(answer(P, 'no'));
+    assert.equal(P.s.mats[0].monarch.adm, 3);
+    finishChoices(P);
+});
+
+test('219-2 B: the Bavarian loss and active player gain apply to different PRs', () => {
+    const P = contentTable(['france', 'bavaria'], 'S4-05');
+    P.s.turn.age = 2; P.s.mats[1].stability = 1; P.s.mats[1].advisors = [];
+    P.s.mats[0].monarch.adm = 2;
+    beginEvent(P, '219-2', 'B');
+    assert.equal(P.s.mats[1].stability, 0);
+    assert.equal(P.s.mats[0].monarch.adm, 4);
+    finishChoices(P);
+});
+
+test('102-3: marriage selector permits PRs but requires Influence for an NPR', () => {
+    const P = contentTable(['castile', 'france'], 'S4-01');
+    P.s.contentEvent = { actor: 0, id: '102-3', memory: { root: {} } };
+    const task = { who: 'castile', scope: 'root' };
+    const choices = () => P.get('scriptSelect')(P.s, task, { kind: 'realms', playersOrInfluenced: true }).map(x => x.id);
+    P.s.mats[0].influence = []; P.s.mats[0].marriages = [];
+    assert.ok(choices().includes('france'));
+    assert.equal(choices().includes('aragon'), false);
+    P.s.mats[0].influence = [{ area: 'ARAGON', value: 1 }];
+    assert.ok(choices().includes('aragon'));
+});
+
+test('219-2 A adopts Counter-Reformed faith before the optional Area change', () => {
+    const P = contentTable(['france', 'bavaria'], 'S4-05');
+    P.s.turn.age = 2; P.s.mats[1].religion = 'catholic';
+    beginEvent(P, '219-2', 'A');
+    assert.equal(P.s.mats[1].religion, 'counter-reformed');
+    assert.equal(P.s.contentEvent.question.seat, 1);
+    assert.equal(P.s.contentEvent.question.choices.some(c => c.id === 'no'), true);
+    finishChoices(P);
+});
+
+test('220-1 A changes Bohemia faith and gives the active player ADM', () => {
+    const P = contentTable(['france', 'bohemia'], 'S4-05');
+    P.s.turn.age = 2; P.s.mats[0].monarch.adm = 2;
+    for (const t of P.s.mats[1].towns) t.unrest = false;
+    beginEvent(P, '220-1', 'A');
+    assert.equal(P.R.faithOf('BOHEMIA', P.s), 'catholic');
+    finishChoices(P);
+    assert.equal(P.s.mats[0].monarch.adm, 3);
+    assert.equal(P.s.mats[1].towns.filter(t => t.unrest).length, Math.min(2, P.s.mats[1].towns.length));
+});

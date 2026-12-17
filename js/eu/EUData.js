@@ -62265,7 +62265,127 @@ const EU_DATA = {
           "character": "Mátyás I Hunyadi, 1458–1490; правитель Hungary; смертность — крест; 2 / 3 / 3; три символа пехоты.",
           "ruler": null,
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "near": "self"
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "action",
+                            "action": "recruit",
+                            "landOnly": true,
+                            "maximum": 7,
+                            "halfCost": true
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "adm": 1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "develop",
+                                            "selector": {
+                                              "kind": "towns",
+                                              "owner": "self",
+                                              "small": true
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "unrest",
+                                            "count": 2,
+                                            "selector": {
+                                              "kind": "towns",
+                                              "owner": "self",
+                                              "vassals": true
+                                            },
+                                            "remove": true
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "124-2",
@@ -63054,7 +63174,141 @@ const EU_DATA = {
           "character": "Enrique IV de Trastámara, 1454–1474; правитель Castile; смертность — треугольник; Administrative 1, Diplomatic 1, Military 1; красный перечёркнутый символ на ленте.",
           "ruler": null,
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": 1
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "dip": 3
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "influence",
+                                    "amount": 4,
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "ARAGON"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "influence",
+                            "amount": 3,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "PORTUGAL"
+                              ]
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "influence",
+                            "amount": -2,
+                            "selector": "ARAGON"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "each",
+                "who": "realm",
+                "steps": [
+                  {
+                    "op": "choice",
+                    "optional": true,
+                    "choices": [
+                      {
+                        "id": "yes",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "playersOrInfluenced": true
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "id": "no",
+                        "steps": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "106-3",
@@ -64257,7 +64511,99 @@ const EU_DATA = {
           "character": "Wilhelm V Wittelsbach, 1579–1597; правитель Bavaria; смертность — крест; Administrative 2, Diplomatic 2, Military 1; два Infantry Dice; герб Bavaria.",
           "ruler": null,
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "stateFaith",
+                            "religion": "counter-reformed"
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "faith",
+                                    "religion": "counter-reformed",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "owner": "self"
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "faith": "catholic",
+                              "hre": true
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "discardCharacter",
+                            "role": "advisor"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 2
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "220-1",
@@ -64293,7 +64639,112 @@ const EU_DATA = {
           "character": "Ferdinand I Habsburkové, 1526–1562; правитель Bohemia; смертность — треугольник; Administrative 2, Diplomatic 2, Military 3; один Infantry Die; герб Bohemia.",
           "ruler": null,
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "faith",
+                        "religion": "catholic",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "BOHEMIA"
+                          ]
+                        },
+                        "count": "all"
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "bohemia"
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "cardinal": 1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "faith",
+                        "religion": "protestant",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "BOHEMIA"
+                          ]
+                        },
+                        "count": "all"
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "influence",
+                            "amount": 4,
+                            "selector": {
+                              "kind": "areas",
+                              "faith": "protestant",
+                              "hre": true
+                            }
+                          },
+                          {
+                            "op": "endAlliance",
+                            "realm": "austria"
+                          },
+                          {
+                            "op": "influence",
+                            "amount": -4,
+                            "selector": {
+                              "kind": "areas",
+                              "faith": "catholic"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "BOHEMIA"
+                          ]
+                        },
+                        "count": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "220-2",

@@ -15282,6 +15282,7 @@ function scriptSelect(state, task, raw) {
         const all = [...new Map(EUNpr.realms(state).concat(Object.values(state.mats)).map(r => [r.id, r])).values()];
         result = all.filter(r => (!ids || ids.includes(r.id)) && r.id !== (s.allowSelf ? null : task.who))
             .filter(r => !s.npr || EUNpr.isNpr(state, r.id)).filter(r => !s.players || !!matOf(state, r.id))
+            .filter(r => !s.playersOrInfluenced || !!matOf(state, r.id) || scriptAreas(state, r.id).some(a => effectiveInfluence(state, mat || {}, a) > 0))
             .filter(r => scriptAreas(state, r.id).some(areaMatches))
             .filter(r => !faith || scriptFaithMatches(missionRealmFaith(state, r.id), faith))
             .filter(r => !notFaith || !scriptFaithMatches(missionRealmFaith(state, r.id), notFaith))

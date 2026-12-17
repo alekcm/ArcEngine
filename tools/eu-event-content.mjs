@@ -271,6 +271,22 @@ card('44A-2', gain({ prestige: 1 }), all(op('rightsResearch')),
 card('452B', all(either(cost({ adm: 3, mil: 2 }), [gain({ stability: -1 }), unrest('all', towns({ large: true }))])),
     all(when({ idea: 'Constitutional Monarchy' }, may(draw('dip'))), when({ idea: 'Absolute Monarchy' }, gain({ stability: -1, mil: 1 }))));
 
+// Defying Destiny Realm Events. Recipients and conditional continuations are
+// kept in printed order; the Event's historical ruler is handled separately.
+card('102-3', branch(
+    [R(gain({ stability: 1 }), unrest(2), either(gain({ dip: 3 }), influence(4, 'ARAGON'))), gain({ mil: 1 })],
+    R(influence(3, 'PORTUGAL'), gain({ stability: -1 }), discardInfluence(2, 'ARAGON'))),
+    R(may(marriage({ kind: 'realms', playersOrInfluenced: true }))));
+card('124-1', branch(
+    [R(gain({ mil: 1 }), claim(near()), act('recruit', { landOnly: true, maximum: 7, halfCost: true })), gain({ mil: 1 })],
+    [R(gain({ adm: 1 }), may(either(develop(), removeUnrest(2)))), gain({ adm: 1 })]));
+card('219-2', branch(
+    [R(stateFaith('counter-reformed'), may(faith('counter-reformed', realmAreas(), 1)), marriage({ kind: 'realms', faith: 'catholic', hre: true })), gain({ mil: 1 })],
+    [R(gain({ stability: -1 }), discard('advisor')), gain({ adm: 2 })]));
+card('220-1', branch(
+    [faith('catholic', 'BOHEMIA'), unrest(2, realmTowns('bohemia')), R(gain({ cardinal: 1 })), gain({ adm: 1 })],
+    [faith('protestant', 'BOHEMIA'), R(influence(4, { kind: 'areas', faith: 'protestant', hre: true }), op('endAlliance', { realm: 'austria' }), discardInfluence(4, { kind: 'areas', faith: 'catholic' })), claim('BOHEMIA')]));
+
 // Deluxe/Defying Destiny A-Events explicitly printed in S3-01 Event Decks.
 const growthA = [cost({ ducats: 3 }), develop(towns({ small: true, capital: true })), gain({ adm: 2 })];
 const growthB = [cost({ mil: 2 }), unrest(1), research('Serfdom')];
