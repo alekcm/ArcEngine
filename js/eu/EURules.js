@@ -6418,18 +6418,29 @@ function hasToken(mat, list, realm) {
  */
 EURules.add('influence', {
     hint:'разместить влияние в нескольких областях одним действием',
-    fields:{area:'string?',count:'int?',ducats:'bool?',lines:'array?',retrieve:'array?'},
+    fields:{area:'string?',count:'int?',ducats:'bool?',lines:'array?',retrieve:'array?',bonus:'string?'},
     apply(state,cmd,ctx) {
         const mat=state.mats[ctx.seat]; if(!mat||!isActive(state,ctx.seat)||mat.hasPassed) return {ok:false,reason:'нужен ваш незавершённый ход'};
-        if(Object.keys(cmd).some(k=>!['t','area','count','ducats','lines','retrieve'].includes(k)) || cmd.lines && cmd.area) return {ok:false,reason:'лишние параметры влияния'};
+        if(Object.keys(cmd).some(k=>!['t','area','count','ducats','lines','retrieve','bonus'].includes(k)) || cmd.lines && cmd.area) return {ok:false,reason:'лишние параметры влияния'};
+        // "Benign Diplomas": up to 3 Influence per Area per Action, and 3+ placed at
+        // once give one extra Influence free (`bonus` names its Area).
+        const benign=hasContentIdea(mat,'Benign Diplomas'), perArea=benign?EURulesData.DIPLO.BENIGN_PER_AREA:EURulesData.DIPLO.INFLUENCE_PER_TURN;
         const lines=cmd.lines || [{area:cmd.area,count:cmd.count??2,ducats:!!cmd.ducats}];
         if(!lines.length || lines.some(l=>!l||Object.keys(l).some(k=>!['area','count','ducats'].includes(k))||typeof l.area!=='string'||!Number.isInteger(l.count)||l.count<1||l.ducats!=null&&typeof l.ducats!=='boolean')) return {ok:false,reason:'укажите целое положительное число кубиков каждой области'};
         const reach=state.turn.reach?.[mat.id] || influenceReach(state,mat), placed=state.turn.influencePlaced?.[mat.id]||{}, totals={}, costs={power:0,ducats:0};
         let first=!(state.turn.influenceActions?.[mat.id]);
         for(const l of lines){const area=EUGeography.areaName(l.area,state); if(area&&EURules.isOffLimits(state,area))return {ok:false,reason:'область вне игры по сценарию'}; if(!area||!reach.includes(area)||!influenceAreaLegal(state,area)) return {ok:false,reason:'область вне досягаемости на начало хода или не допускает влияние'};
             totals[area]=(totals[area]||0)+l.count;
-            if(totals[area]+(placed[area]||0)>2) return {ok:false,reason:'не больше 2 кубиков на область за весь ход'};
+            if(totals[area]+(placed[area]||0)>perArea) return {ok:false,reason:`не больше ${perArea} кубиков на область за весь ход`};
             const dip=first?1:0; first=false; costs.power+=l.ducats?dip:l.count;costs.ducats+=l.ducats?(l.count-dip)*3:0;
+        }
+        const paidGain=Object.values(totals).reduce((a,b)=>a+b,0);
+        if(cmd.bonus!=null){
+            const area=EUGeography.areaName(cmd.bonus,state);
+            if(!benign||paidGain<EURulesData.DIPLO.BENIGN_FREE_AT) return {ok:false,reason:'Benign Diplomas: бесплатный кубик даётся при размещении 3+ за одно действие'};
+            if(!area||!reach.includes(area)||!influenceAreaLegal(state,area)) return {ok:false,reason:'область бесплатного кубика вне досягаемости или не допускает влияние'};
+            totals[area]=(totals[area]||0)+1;
+            if(totals[area]+(placed[area]||0)>perArea) return {ok:false,reason:`не больше ${perArea} кубиков на область за весь ход`};
         }
         const returned={};
         for(const r of cmd.retrieve||[]){const area=EUGeography.areaName(r?.area,state);if(!area||!Number.isInteger(r.count)||r.count<1||Object.keys(r).some(k=>!['area','count'].includes(k))) return {ok:false,reason:'неверный возврат кубиков'};returned[area]=(returned[area]||0)+r.count;}
@@ -6453,7 +6464,13 @@ function influenceAreaLegal(state,area) {
 function influenceReach(state,mat) {
     const bases=[...scriptAreas(state,mat.id),...(mat.influence||[]).filter(i=>i.value>0).map(i=>i.area),
         ...(mat.alliances||[]).map(id=>electionCapitalArea(state,id)),...(mat.marriages||[]).map(t=>electionCapitalArea(state,marriageRealmOf(t)))].map(a=>EUGeography.areaName(a,state)).filter(Boolean);
-    return [...new Set([...bases,...scriptAdjacent(state,bases,true)])];
+    const out=new Set([...bases,...scriptAdjacent(state,bases,true)]);
+    // "Benign Diplomas": Areas adjacent to any of the Realm's Ships count too.
+    if(hasContentIdea(mat,'Benign Diplomas')){
+        const zones=new Set((mat.armies||[]).filter(a=>a.onMap!==false&&(a.units||[]).some(u=>u.count>0&&EURulesData.ARMY.SEA.includes(u.type))).map(a=>EUGeography.seaName(a.where)).filter(Boolean).map(z=>String(z).toUpperCase()));
+        if(zones.size) for(const a of EUGeography.snapshot(state).areas) if([...EUColonies.seasOfArea(a.name,state)].some(z=>zones.has(String(z).toUpperCase()))) out.add(a.name);
+    }
+    return [...out];
 }
 function supplyCubesUsed(mat) {
     return (mat.influence||[]).filter(i=>!i.imperial).reduce((n,i)=>n+Math.max(0,i.value||0),0)
@@ -12162,6 +12179,13 @@ function advanceTurn(state, fromSeat) {
     snapshotTurnRules(state);
     if (done) { done.exploreRoll = null; done.ideaRoll = null; done.tookWinPower = false; }
     if (allPassed(state)) {
+        // "Industrial Revolution" (ADM-IDEA-06): at the end of Phase 2 a free Trade
+        // Action (any Merchant, cards from the top of the discard pile) or a free
+        // development of a Small Town — asked once per Round, before Phase 3.
+        if (!state.contentEvent && industrialRevolutionQueue(state)) {
+            state.procedureQueue.push({ who: state.mats[fromSeat].id, scope: 'root', step: { op: 'finishRuleTurn', seat: fromSeat } });
+            return { kind: 'ruleProcedure', data: { seat: fromSeat } };
+        }
         beginPeacePhase(state);
         return { kind: 'phase', data: { phase: 'peace' } };
     }
@@ -12169,6 +12193,22 @@ function advanceTurn(state, fromSeat) {
     state.turn.seat = next;
     state.pending = { kind: 'turn', seat: next };
     return { kind: 'turn', data: { seat: next } };
+}
+
+function industrialRevolutionQueue(state) {
+    const mark = state.turn.age + '.' + state.turn.round;
+    let queued = false;
+    for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+        if (!mat || mat.bot || !hasContentIdea(mat, 'Industrial Revolution') || mat.industrialRound === mark) continue;
+        mat.industrialRound = mark;
+        (state.procedureQueue ||= []).push({ who: mat.id, scope: 'root', step: { op: 'choice', label: 'Industrial Revolution: конец фазы 2', choices: [
+            { id: 'trade', label: 'Бесплатная торговля (любой купец, карты из сброса)', steps: [{ op: 'action', action: 'trade', anyMerchant: true, fromDiscard: true, accepted: true }] },
+            { id: 'develop', label: 'Развить малый город в большой бесплатно', steps: [{ op: 'develop', selector: { kind: 'towns', owner: 'self', small: true }, count: 1 }] },
+            { id: 'skip', label: 'Отказаться', steps: [] },
+        ] } });
+        queued = true;
+    }
+    return queued;
 }
 
 /**
@@ -18829,7 +18869,7 @@ function scriptAction(state, task) {
         for (const id of table.cards) {
             const card = EUTrade.card(id);
             for (const node of scriptCardNodes(card)) {
-                if (s.maritime && !node.maritime || EURules.tradePreview(state, seat, card, node.id).refused) continue;
+                if (s.maritime && !node.maritime || EURules.tradePreview(state, seat, card, node.id, { anyMerchant: !!s.anyMerchant }).refused) continue;
                 if (s.distantOnly && !EURulesData.TRADE.DISTANT_NODES.includes(node.id)) continue;
                 choices.push({ id: id + ':' + node.id, label: id + ' · ' + node.name, command: { t: 'tradePay', card: id, node: node.id } });
             }
@@ -19027,7 +19067,7 @@ function scriptPoliticalEffect(state, task) {
         const eligible = new Set(scriptSelectForEffect(state, { ...task, step: { op: 'influence', amount: 1, selector: { kind: 'areas' } } }).map(a => a.id));
         const paths = [];
         for (const node of [...new Map(EUTrade.nodes().filter(n => !n.maritime).map(n => [n.id, n])).values()]) {
-            if (EUTrade.reachable(state, mat, node.id).ok) continue;
+            if (tradeReachable(state, mat, node.id).ok) continue;
             const target = scriptNodeAreas(state, node.id);
             const queue = scriptAreas(state, task.who).map(a => ({ at: a, path: [] })), visited = new Set();
             while (queue.length) {
@@ -21329,18 +21369,21 @@ EURules.add('trade', {
         const mat = gate.mat;
         const cost = EURulesData.TRADE.ACTION_POWER;
         if ((mat.monarch.dip || 0) < cost) return { ok: false, reason: `нужна ${cost} дипломатическая власть` };
-        // §12.4: a Trade Action needs an available Merchant — one still upright.
-        if (!(EURules.merchantTable(state)[ctx.seat] || []).length) {
+        const spec = state.contentEvent?.executing?.action === 'trade' ? state.contentEvent.executing.spec || {} : {};
+        // §12.4: a Trade Action needs an available Merchant — one still upright
+        // ("Industrial Revolution": even an activated one).
+        const merchantsNow = EURules.merchantTable(state)[ctx.seat] || [];
+        const markNow = state.turn.age + '.' + state.turn.round;
+        if (!merchantsNow.length || !spec.anyMerchant && !merchantsNow.some(m => m.usedRound !== markNow)) {
             return { ok: false, reason: 'нет свободного купца' };
         }
         const cards = [];
-        const spec = state.contentEvent?.executing?.action === 'trade' ? state.contentEvent.executing.spec || {} : {};
         const drawCount = spec.draw || (hasContentIdea(mat, 'Shrewd Trade Practices') ? EURulesData.TRADE.SHREWD_DRAW : EURulesData.TRADE.DRAW);
         const distantNode = n => EURulesData.TRADE.DISTANT_NODES.includes(n.id);
         for (let attempt = 0; attempt < (spec.redrawIfNone ? 2 : 1); attempt++) {
             if (attempt) { for (const id of cards.splice(0)) state.tradeDeck.discard.push(id); }
             for (let i = 0; i < drawCount; i++) {
-                const id = drawTrade(state);
+                const id = spec.fromDiscard && state.tradeDeck?.discard?.length ? state.tradeDeck.discard.pop() : drawTrade(state);
                 if (id) cards.push(id);
             }
             if (!spec.distantOnly || cards.some(id => (EUTrade.card(id)?.nodes || []).some(distantNode))) break;
@@ -21411,8 +21454,8 @@ EURules.add('tradePay', {
         if (!EURules.tradeEligible(state, mat, card, node)) return { ok: false, reason: 'нет соединения или не выполнены Additional Requirements торговой карты' };
         const mark = state.turn.age + '.' + state.turn.round, table = EURules.merchantTable(state), mine = table[ctx.seat] || [];
         const at = mine.find(m => m.node && tradeNodeId(state, m.node) === nodeId) || null;
-        if (at?.usedRound === mark) return { ok: false, reason: 'купец в этом узле уже активирован в этом раунде' };
-        const free = at || mine.find(m => m.usedRound !== mark);
+        if (at?.usedRound === mark && !eventTrade.anyMerchant) return { ok: false, reason: 'купец в этом узле уже активирован в этом раунде' };
+        const free = at || mine.find(m => m.usedRound !== mark) || (eventTrade.anyMerchant ? mine[0] : null);
         if (!free) return { ok: false, reason: 'нет свободного купца' };
         free.node = node.name; free.usedRound = mark;
         const settlement = { seq: pending.seq, cards: pending.cards.slice(), shipMoved, shipApplied: true,
@@ -21710,8 +21753,29 @@ function ownsTradeKey(state, mat, name) {
     }
     return false;
 }
+/**
+ * §12.2 connection with "Trade Companies" (DIP-IDEA-10): for a node on a Distant
+ * Continent, a non-Hostile Distant Sea Zone faced by 1+ of the Realm's Ports
+ * counts as held without a Ship.
+ */
+function tradeReachable(state, mat, nodeId) {
+    if (!hasContentIdea(mat, 'Trade Companies')) return EUTrade.reachable(state, mat, nodeId);
+    const node = EUTrade.location(nodeId);
+    const distantZones = EUColonies.distantZones(state);
+    const distantNode = !!node && ((EUTrade.nodeAreas(state, node) || []).some(a => EUGeography.area(a, state)?.distant)
+        || (EUTrade.SHIP_ZONES[node.id] || []).some(z => distantZones.has(String(z).toUpperCase())));
+    if (!distantNode) return EUTrade.reachable(state, mat, nodeId);
+    const seat = seatOfRealm(state, mat.id);
+    const myPort = port => {
+        const owner = ownerOfProvince(state, port.province);
+        return owner && owner.id === mat.id || (mat.colonies || []).some(c => String(c.area).toUpperCase() === String(port.area).toUpperCase());
+    };
+    const zoneHeld = zone => distantZones.has(zone) && !hostileZone(state, seat, zone)
+        && portsFacing(state, zone).concat(portsFacing(state, EUGeography.seaName(zone) || zone)).some(myPort);
+    return EUTrade.reachable(state, mat, nodeId, undefined, zoneHeld);
+}
 EURules.tradeEligible = (state, mat, card, node) => {
-    if (!mat || !node || !EUTrade.reachable(state, mat, node.id).ok) return false;
+    if (!mat || !node || !tradeReachable(state, mat, node.id).ok) return false;
     const requirement = node.requirement || card?.requirement;
     if (!requirement) return true;
     if (requirement.includes('Own a Key Province')) return (node.provinces || []).some(p => ownsTradeKey(state, mat, p.name));
@@ -21767,10 +21831,10 @@ EURules.tradeSheet = function tradeSheet(state, card, nodeId, opts) {
 
 /** Read-only preview of choosing a node with the available Merchant moved there.
  * Pending ties are shown as choices, never as invented guaranteed payments. */
-EURules.tradePreview = function (state, seat, card, nodeId) {
+EURules.tradePreview = function (state, seat, card, nodeId, opts = {}) {
     const node = EUTrade.node(card, nodeId), mat = state.mats[seat], merchants = state.trade?.merchants?.[seat] || [];
     const mark = state.turn.age + '.' + state.turn.round, at = merchants.find(m => tradeNodeId(state, m.node) === nodeId);
-    const free = at ? at.usedRound !== mark : merchants.some(m => m.usedRound !== mark);
+    const free = opts.anyMerchant ? merchants.length > 0 : at ? at.usedRound !== mark : merchants.some(m => m.usedRound !== mark);
     const sheet = EURules.tradeSheet(state, card, nodeId, { active: seat, placeMerchant: seat });
     const refusal = !free ? 'нет свободного купца для этого узла' : !EURules.tradeEligible(state, mat, card, node)
         ? 'нет соединения или не выполнены Additional Requirements' : sheet.refused || null;
@@ -22019,8 +22083,28 @@ EURules.add('siege', {
         if ((mat.monarch.mil || 0) < power) return { ok: false, reason: `нужно ${power} военной власти` };
 
         mat.monarch.mil -= power;
-        const taken = [];
+        // "Defensive Mentality": the owner of a besieged Province rolls an Artillery
+        // Die per such Province; an Artillery face costs the besieger a Casualty and
+        // the owner may pay 1 Military Power to make the whole Siege fail (paid
+        // automatically when the owner can afford it).
+        const defensive = [];
+        let failed = false;
         for (const row of named) {
+            if (row.owner === 'npr') continue;
+            const owner = ownerOfProvince(state, row.name);
+            if (!owner || !hasContentIdea(owner, 'Defensive Mentality')) continue;
+            const face = rollDie(state, 'artillery');
+            const entry = { province: row.name, realm: owner.id, face, casualty: 0, paid: false };
+            if (face === 'artillery') {
+                entry.casualty = applyCasualties(state, mat, where, 1).removed;
+                if ((owner.monarch?.mil || 0) >= EURulesData.SIEGE.DEFENSIVE_MENTALITY_POWER) {
+                    owner.monarch.mil -= EURulesData.SIEGE.DEFENSIVE_MENTALITY_POWER; entry.paid = true; failed = true;
+                }
+            }
+            defensive.push(entry);
+        }
+        const taken = [];
+        for (const row of failed ? [] : named) {
             // An NPR Province is not on a mat: taking it is a token of mine laid on
             // it, and from then on my mat is where a Peace and the panel read it.
             if (row.owner === 'npr') {
@@ -22073,7 +22157,7 @@ EURules.add('siege', {
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'siege', data: {
             seat: ctx.seat, where, power, strength, provinces: taken,
-            npr: taken.filter(t => t.owner === 'npr').length, harbour,
+            npr: taken.filter(t => t.owner === 'npr').length, harbour, defensive, failed,
             next: moved.data.seat === undefined ? null : moved.data.seat } } };
     },
 });

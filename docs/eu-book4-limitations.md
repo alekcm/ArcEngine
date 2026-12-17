@@ -127,8 +127,8 @@ changes. Automatic handling is not proof that a rule is correct.
   Capitals count in Trade), Theocracy (Mercenary Leader as Ruler only under
   the Realm's flag; +1 ADM card in 1B with positive Stability), Steppe Horde
   (extra cavalry step; 2 Unrest in 3A at Peace; no War Unrest in 3H),
-  Adaptability (`drawCards {extra}` pays 1 ADM for one more card — no UI
-  control yet), Marcher Lords (on `declareWar` each side entering the War from
+  Adaptability (`drawCards {extra}` pays 1 ADM for one more card; the hand
+  panel offers one button per deck), Marcher Lords (on `declareWar` each side entering the War from
   Peace gets 1 Allied Infantry per 2 Vassals, max 4, in its Capital Area from
   the black pool — the card does not print a location). Not enforced:
   Adaptability's Change-National-Focus redraw, Transcontinental Unity (Distant
@@ -149,7 +149,8 @@ changes. Automatic handling is not proof that a rule is correct.
   National Bank (8/9 Ducat Loans; the "fewer Interest from Events / none
   from Gold cards" line is not enforced), Mass Conscription (6 per Power; no
   Serfdom research), Serfdom (`refreshManpower {unrestTowns}` — Unrest
-  instead of Power, 4 per Unrest; the 3G extra Unrest per Rebel Town is not
+  instead of Power, 4 per Unrest; the Army panel's refresh button picks the
+  calm Towns in mat order; the 3G extra Unrest per Rebel Town is not
   enforced), Colonization Policy (−1 cost), Inquisition (−1 ADM/−1 Ducat on
   Convert Area; not on the *Man of the Church* card), Pride and Glory (1 Claim
   per DIP; the Sea-Zone placement is not enforced), Shrewd Trade Practices
@@ -174,11 +175,24 @@ changes. Automatic handling is not proof that a rule is correct.
   Monarchy (optional 3 DIP → 1 Stability, asked), Absolute Monarchy (−1
   Stability, 2 Power of a chosen type; the display-card pick is not applied).
   Note: Event 34A-2 (Divine Right) now costs 2 Stability in total for option
-  A, the Event's own 1 plus the Idea's instant 1. Still unenforced: Benign
-  Diplomas, Trade Companies, Defensive Mentality's siege roll, Industrial
-  Revolution's end-of-Phase-2 free action, and the instant lines of Free
-  Trade / Trade Privileges / Superior Firepower / Guarantor / Transcontinental
-  Unity / Scientific Revolution. The card text is shown to the player.
+  A, the Event's own 1 plus the Idea's instant 1.
+  Also enforced: Benign Diplomas (`influence` allows 3 per Area per Action,
+  `bonus: area` places the free cube when 3+ are paid at once, and the
+  turn-start reach adds the Areas washed by a Sea Zone holding one of the
+  Realm's Ships), Trade Companies (`tradeReachable`: for a node on a Distant
+  Continent a non-Hostile Distant Sea Zone faced by one of the Realm's Ports
+  or Colonies counts as held without a Ship), Defensive Mentality (on
+  `siege` the owner rolls an Artillery Die per besieged Province; an
+  Artillery face costs the besieger a Casualty and, when the owner has 1 MIL,
+  it is paid automatically and the whole Siege fails — the besieger's Power is
+  still spent; the log carries `defensive`/`failed`), Industrial Revolution
+  (when the last seat passes, each holder is asked once per Round — a free
+  Trade Action with any Merchant and cards from the top of the discard pile,
+  a free Small→Large development, or nothing — before Phase 3 begins; bots
+  are skipped). Approximation: Defensive Mentality's "may pay 1 MIL" is not
+  asked of the owner. Still unenforced: the instant lines of Free Trade /
+  Trade Privileges / Superior Firepower / Guarantor / Transcontinental Unity /
+  Scientific Revolution. The card text is shown to the player.
 
 ## Verification
 

@@ -524,8 +524,19 @@ const EUApp = {
         refresh();
         const refreshAll = wrap.querySelector && wrap.querySelector('[data-refresh-all]');
         if (refreshAll) {
-            refreshAll.addEventListener('click', () =>
-                this.cmd('refreshManpower', { count: Math.min(army.reserve.exhausted, EURulesData.ARMY.REFRESH_PER_POWER) }));
+            refreshAll.addEventListener('click', () => {
+                // "Serfdom": Unrest in calm Towns instead of Military Power, 4 Manpower each.
+                if ((v.ideas?.mine || []).some(i => i.title === 'Serfdom')) {
+                    const calm = (mat.towns || []).filter(t => !t.unrest && !t.occupiedBy && !t.rebel).map(t => t.name);
+                    const count = Math.min(army.reserve.exhausted, EURulesData.ARMY.SERFDOM_REFRESH_PER_UNREST * calm.length);
+                    if (!count) return;
+                    const needed = Math.ceil(count / EURulesData.ARMY.SERFDOM_REFRESH_PER_UNREST);
+                    this.cmd('refreshManpower', { count, unrestTowns: calm.slice(0, needed) });
+                    return;
+                }
+                const per = (v.ideas?.mine || []).some(i => i.title === 'Mass Conscription') ? EURulesData.ARMY.MASS_CONSCRIPTION_REFRESH : EURulesData.ARMY.REFRESH_PER_POWER;
+                this.cmd('refreshManpower', { count: Math.min(army.reserve.exhausted, per) });
+            });
         }
         // Disbanding a unit the Realm owns: one button per unit on the mat.
         for (const btn of this.all(wrap, '[data-disband]')) {
@@ -1316,6 +1327,14 @@ const EUApp = {
             const btn = this.matButton('Взять карты', () => this.cmd('drawCards'));
             btn.className = 'eu-btn primary';
             wrap.appendChild(btn);
+            // DD "Adaptability": one extra card of a named deck for 1 Administrative Power.
+            if ((v.ideas?.mine || []).some(i => i.title === 'Adaptability')) {
+                for (const deck of EURulesData.CARDS.DECKS) {
+                    const extra = this.matButton('Взять карты + ' + deck + ' (Adaptability · 1 АВ)', () => this.cmd('drawCards', { extra: deck }));
+                    extra.className = 'eu-btn';
+                    wrap.appendChild(extra);
+                }
+            }
         }
         this.body.appendChild(wrap);
     },

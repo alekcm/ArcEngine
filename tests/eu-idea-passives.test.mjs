@@ -125,3 +125,82 @@ test('Deus Vult: Mercenaries cost 1 Ducat less while at War with a Realm of anot
     const r = Q.run({ t: 'recruit', lines: [{ where: cap, type: 'infantry', count: 1, mercenary: true }] }, 0);
     assert.equal(r.ok, true, r.reason); assert.equal(50 - n.ducats, paid - 1);
 });
+
+test('Benign Diplomas: 3 Influence per Area per Action, 3+ at once give one free, Areas next to own Ships are in reach', () => {
+    const P = contentTable(['france', 'castile'], ''), m = P.s.mats[0], s = P.s;
+    m.monarch.dip = 10; m.ducats = 20;
+    const legal = P.get('influenceAreaLegal'), reach = () => P.get('influenceReach')(s, m).filter(a => legal(s, a));
+    const areas = reach(); assert.ok(areas.length >= 2, 'нужны две доступные области');
+    const had = areas.map(a => P.get('influenceIn')(m, a));
+    assert.equal(P.run({ t: 'influence', area: areas[0], count: 3 }, 0).ok, false);
+    give(P, m, 'Benign Diplomas');
+    assert.equal(P.run({ t: 'influence', area: areas[0], count: 2, bonus: areas[1] }, 0).ok, false, 'бесплатный кубик только при 3+');
+    const r = P.run({ t: 'influence', area: areas[0], count: 3, bonus: areas[1] }, 0); assert.equal(r.ok, true, r.reason);
+    assert.equal(r.result.log.data.power, 3); assert.equal(r.result.log.data.lines[areas[1]], 1); assert.equal(r.result.log.data.count, 4);
+    assert.equal(P.get('influenceIn')(m, areas[0]), had[0] + 3); assert.equal(P.get('influenceIn')(m, areas[1]), had[1] + 1);
+    // A Ship in a Sea Zone adds the Areas it washes to the reach.
+    const Q = contentTable(['france', 'castile'], ''), n = Q.s.mats[0];
+    n.armies = [{ where: 'ADRIATIC SEA', units: [{ type: 'lightShip', count: 1 }] }];
+    const before = Q.get('influenceReach')(Q.s, n); give(Q, n, 'Benign Diplomas'); const after = Q.get('influenceReach')(Q.s, n);
+    assert.equal(before.includes('DALMATIA'), false); assert.equal(after.includes('DALMATIA'), true);
+});
+
+test('Defensive Mentality: the owner rolls an Artillery Die per besieged Province; an Artillery face costs a Casualty and 1 MIL fails the Siege', () => {
+    const base = contentTable(['castile', 'france'], ''), State = base.State;
+    const setup = (seed) => {
+        const P = contentTable(['castile', 'france'], ''), s = P.s, m = s.mats[0], f = s.mats[1];
+        s.seed = seed; s.wars = [{ id: 'w', attacker: 'castile', defender: 'france' }];
+        m.armies = [{ where: 'AQUITAINE', units: [{ type: 'infantry', count: 3 }] }]; m.monarch.mil = 6;
+        f.armies = (f.armies || []).filter(a => a.where !== 'AQUITAINE'); f.monarch.mil = 2;
+        give(P, f, 'Defensive Mentality');
+        return P;
+    };
+    let hit = null, miss = null;
+    for (let seed = 1; seed < 60 && !(hit && miss); seed++) {
+        const P = setup(seed), r = P.run({ t: 'siege', where: 'AQUITAINE', provinces: ['Armagnac'] }, 0); assert.equal(r.ok, true, r.reason);
+        const d = r.result.log.data; assert.equal(d.defensive.length, 1); assert.equal(d.defensive[0].realm, 'france');
+        if (d.defensive[0].face === 'artillery') hit = { P, d }; else miss = { P, d };
+    }
+    assert.ok(hit && miss, 'обе грани кубика должны встретиться');
+    assert.equal(hit.d.failed, true); assert.equal(hit.d.provinces.length, 0); assert.equal(hit.d.defensive[0].casualty, 1);
+    assert.equal(hit.P.s.mats[0].armies[0].units[0].count, 2); assert.equal(hit.P.s.mats[1].monarch.mil, 1);
+    assert.equal(hit.P.s.mats[1].towns.find(t => t.name === 'Armagnac').occupiedBy, undefined);
+    assert.equal(miss.d.failed, false); assert.equal(miss.d.provinces.length, 1); assert.equal(miss.P.s.mats[1].monarch.mil, 2);
+    assert.ok(State);
+});
+
+test('Trade Companies: a Distant Sea Zone faced by an own Port connects a Distant node without a Ship', () => {
+    const P = contentTable(['castile', 'france'], ''), m = P.s.mats[0];
+    m.towns = [{ name: 'Kilwa', area: 'KILWA', size: 'small', capital: true, unrest: false }]; m.armies = [];
+    const reach = P.get('tradeReachable');
+    assert.equal(reach(P.s, m, 'ivory-coast').ok, false);
+    give(P, m, 'Trade Companies');
+    assert.equal(reach(P.s, m, 'ivory-coast').ok, true);
+    assert.equal(reach(P.s, m, 'genoa').ok, false, 'узлы Европы по-прежнему требуют цепочку');
+});
+
+test('Industrial Revolution: when all pass, a free Trade (any Merchant, from the discard) or a free development is offered before Phase 3', () => {
+    const P = contentTable(['france', 'castile'], ''), s = P.s, m = s.mats[0];
+    give(P, m, 'Industrial Revolution');
+    m.towns.forEach(t => { t.size = 'large'; }); m.towns[0].size = 'small';
+    s.mats[1].hasPassed = true; s.turn.order = [1]; m.eventsTaken = 2; s.mats[1].eventsTaken = 2;
+    const r = P.run({ t: 'pass' }, 0); assert.equal(r.ok, true, r.reason);
+    assert.ok(s.contentEvent, 'вопрос Industrial Revolution задан'); assert.equal(s.turn.phase, 'action');
+    const q = s.contentEvent.question; assert.deepEqual([...q.choices.map(c => c.id)], ['trade', 'develop', 'skip']);
+    success(P.run({ t: 'answerEvent', event: s.contentEvent.id, decision: q.token, reward: 'develop' }, 0));
+    assert.equal(m.towns[0].size, 'large');
+    assert.equal(s.contentEvent, null); assert.equal(s.turn.phase, 'peace');
+    assert.equal(m.industrialRound, s.turn.age + '.' + s.turn.round);
+    // The Trade branch: every Merchant already activated, the cards come off the discard pile.
+    const Q = contentTable(['france', 'castile'], ''), t = Q.s, n = t.mats[0];
+    give(Q, n, 'Industrial Revolution'); n.eventsTaken = 2; t.mats[1].eventsTaken = 2; t.mats[1].hasPassed = true; t.turn.order = [1];
+    const mark = t.turn.age + '.' + t.turn.round; for (const mc of Q.R.merchantTable(t)[0]) mc.usedRound = mark;
+    t.tradeDeck = { draw: ['T-01', 'T-02', 'T-03', 'T-04'], discard: ['T-05', 'T-06', 'T-07'] }; n.monarch.dip = 0;
+    success(Q.run({ t: 'pass' }, 0));
+    const q2 = t.contentEvent.question;
+    success(Q.run({ t: 'answerEvent', event: t.contentEvent.id, decision: q2.token, reward: 'trade' }, 0));
+    assert.equal(t.contentEvent?.question?.kind, 'action'); assert.deepEqual([...t.trade.cards].sort(), ['T-05', 'T-06', 'T-07']);
+    assert.equal(n.monarch.dip, 0, 'бесплатное действие');
+    success(Q.run({ t: 'answerEvent', event: t.contentEvent.id, decision: t.contentEvent.question.token, reward: 'decline' }, 0));
+    assert.equal(t.turn.phase, 'peace');
+});

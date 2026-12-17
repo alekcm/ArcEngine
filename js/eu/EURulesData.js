@@ -857,6 +857,9 @@ const EURulesData = {
         // §9.8 step 2: the Action's own Military Power covers the first Unit,
         // and every further Unit taking part costs 1 more.
         ACTION_POWER: 1,
+        // MIL-IDEA-02 "Defensive Mentality": 1 Military Power makes a Siege fail
+        // after an Artillery face of the owner's die.
+        DEFENSIVE_MENTALITY_POWER: 1,
         // Printed Siege Strength (§09a): infantry 1, cavalry ½ rounded down,
         // artillery 2. The same numbers as the Unit table, read here by rule.
         STRENGTH: { infantry: 1, cavalry: 0.5, artillery: 2 },
@@ -1045,6 +1048,9 @@ const EURulesData = {
         // may be paid in Ducats (05-basic-actions "Influence").
         INFLUENCE_MAX: 5,
         INFLUENCE_PER_TURN: 2,
+        // DIP-IDEA-01 "Benign Diplomas": 3 per Area, and 3+ at once give one free.
+        BENIGN_PER_AREA: 3,
+        BENIGN_FREE_AT: 3,
         INFLUENCE_DUCATS: 3,
         INFLUENCE_POWER: 1,
         SUPPLY_CUBES: 30,

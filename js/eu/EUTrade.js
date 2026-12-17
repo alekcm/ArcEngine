@@ -150,9 +150,10 @@ const EUTrade = {
      * @param {any} mat
      * @param {string} nodeId
      * @param {(area:string)=>boolean} [holds] override of the "has something here" test
+     * @param {(zone:string)=>boolean} [zoneHolds] extra "holds this Zone" test (an Idea's)
      * @returns {{ok:boolean, reason?:string}}
      */
-    reachable(state, mat, nodeId, holds) {
+    reachable(state, mat, nodeId, holds, zoneHolds) {
         const node = this.location(nodeId);
         if (!node) return { ok: false, reason: 'нет такого узла на карте' };
         const realm = EUNpr.realmById(mat.id);
@@ -166,7 +167,8 @@ const EUTrade = {
             const row = (state.protection || {})[zone] || {};
             return (mat.armies || []).some(a => String(a.where).toUpperCase() === zone
                 && (a.units || []).some(u => u.count > 0 && u.type === 'lightShip'))
-                || !!seatOf && (Number(row[seatOf.seat]) || 0) > 0;
+                || !!seatOf && (Number(row[seatOf.seat]) || 0) > 0
+                || !!zoneHolds && zoneHolds(zone);
         };
         // Where the node itself sits: the Areas of its Provinces, and its Zones.
         const nodeAreas = new Set(this.nodeAreas(state, node));
