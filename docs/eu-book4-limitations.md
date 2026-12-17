@@ -52,8 +52,9 @@ changes. Automatic handling is not proof that a rule is correct.
 
 No tests or checks have been run on changes since commit `9bb4be1`, at the
 user's request. Added regression cases, the Event reprints, generated data and
-save migration all remain unverified. Run targeted tests and the full
-`node tools/check.mjs` only after the user explicitly authorizes checks.
+save migration all remain unverified. The user authorized running tests only at the end, after the remaining
+cards and rules are implemented; then run targeted tests and the full
+`node tools/check.mjs`.
 
 - DD Realm Events 102-3, 124-1, 219-2 and 220-1 have new script paths and
   regression cases, but remain untested. In particular, NPR recipients,
