@@ -202,7 +202,7 @@ test('guests and unsupported scenarios cannot initiate a campaign', () => {
     EUGame3D._startCampaign('england');
     assert.deepEqual(c.sent, []);
     c.client.connected = false;
-    EUGame3D.lobbyAction('create', { scenario: 'S4-01', name: 'Wrong' });
+    EUGame3D.lobbyAction('create', { scenario: 'S5-01', name: 'Wrong' });
     assert.deepEqual(c.calls.rooms, []);
 });
 

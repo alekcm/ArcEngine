@@ -203,3 +203,33 @@ test('S2-01 называет свой порядок картами базово
     assert.equal(state.powerStruggles.draw.length, P.All.powerstruggles.cards.length - 1,
         'ни одна печатная карта не потеряна');
 });
+
+test('public view exposes face-up struggles and scenario markers without the draw pile', () => {
+    const P = page();
+    const state = party(P);
+    const result = P.R.apply(state, { t: 'activatePowerStruggle', card: 'PS-1' }, { seat: 0 });
+    assert.equal(result.ok, true, result.reason);
+    state.battlegroundProvinces = ['Roma'];
+    state.extraElectorAreas = ['BAVARIA & SWABIA'];
+    const view = P.View.build(state, 0);
+    assert.equal(view.powerStruggles.active.join(','), 'PS-1');
+    assert.equal(view.powerStruggles.upcoming, state.powerStruggles.upcoming);
+    assert.equal('draw' in view.powerStruggles, false);
+    assert.equal(view.battleground.join(','), state.battleground.join(','));
+    assert.equal(view.battlegroundProvinces.join(','), 'Roma');
+    assert.equal(view.hre.extraElectorAreas.join(','), 'BAVARIA & SWABIA');
+    view.battleground.push('changed');
+    view.powerStruggles.active.push('changed');
+    assert.equal(state.battleground.includes('changed'), false);
+    assert.equal(state.powerStruggles.active.includes('changed'), false);
+});
+
+test('DD Mission headings specify two picks without replacing printed suggested decks', () => {
+    const P = page();
+    const scenarios = P.All.scenarios.scenarios;
+    for (const id of ['S4-01', 'S4-02', 'S4-09', 'S4-10']) {
+        assert.equal(scenarios.find(s => s.id === id).missions.picks, 2, id);
+    }
+    const s = scenarios.find(s => s.id === 'S4-05');
+    assert.equal(s.missions.printed.brandenburg.join(','), '1C,1E,1F');
+});

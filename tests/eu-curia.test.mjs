@@ -45,9 +45,8 @@ function party(P, scenario = 'S1-01') {
 test('Печатная стартовая курия сценариев прочитана', () => {
     const P = page();
     const book = P.Curia.scenarios;
-    // Scenarios I (S1-01…S1-06), II (S2-01…S2-07) and III (S3-01…S3-08) each print
-    // their own opening Papal Curia line — 6 + 7 + 8 Scenarios in all.
-    assert.equal(book.length, 21, 'все сценарии трёх буклетов (6 + 7 + 8)');
+    // Book IV adds seven printed openings to the 21 in the first three books.
+    assert.equal(book.length, 28, 'все напечатанные стартовые курии');
     const one = book.find(s => s.id === 'S1-01');
     assert.equal(one.cards.map(c => c.printed + '#' + c.slot).join(', '),
         'Castile#1, Austria#2, France#3, England#4');

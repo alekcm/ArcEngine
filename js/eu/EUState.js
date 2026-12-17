@@ -86,6 +86,8 @@ const EUState = {
         // Scenario deals it or an Event symbol activates the first card.
         powerStruggles: 'public',
         battleground: 'public',
+        battlegroundProvinces: 'public',
+        extraElectorAreas: 'public',
         // V25: Unrest on the Towns of a Realm with no mat (§13, §14.1). A seat's
         // Unrest lives on its Towns (`mat.towns[i].unrest`); an NPR owns Towns too,
         // and an Event that says "add [Unrest] to all [Towns] in BOHEMIA" must be
@@ -262,6 +264,8 @@ const EUState = {
             // V26: §17.4 — dealt on first use, never invented at setup.
             powerStruggles: { draw: [], active: [], upcoming: null, discard: [], dealt: false },
             battleground: [],
+            battlegroundProvinces: [],
+            extraElectorAreas: [],
             prestigeScoredRound: '',
             retired: [],
             eliminated: [],

@@ -18339,7 +18339,7 @@
       ],
       "variant": null,
       "missions": {
-        "picks": null,
+        "picks": 2,
         "noReplace": false,
         "completed": {},
         "fixed": {},
@@ -19651,7 +19651,7 @@
       ],
       "variant": null,
       "missions": {
-        "picks": null,
+        "picks": 2,
         "noReplace": false,
         "completed": {},
         "fixed": {},
@@ -26834,7 +26834,7 @@
       "powerStruggles": [],
       "variant": null,
       "missions": {
-        "picks": null,
+        "picks": 2,
         "noReplace": false,
         "completed": {},
         "fixed": {},
@@ -27554,7 +27554,7 @@
       "powerStruggles": [],
       "variant": null,
       "missions": {
-        "picks": null,
+        "picks": 2,
         "noReplace": false,
         "completed": {},
         "fixed": {},

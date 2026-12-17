@@ -16,15 +16,16 @@ function table() {
     return { state, map, view: () => View.build(state, 0), rules: env.get('EURulesData') };
 }
 
-test('faith palette covers all six rules identifiers plus a neutral unprinted/unknown faith', () => {
+test('faith palette covers the rules identifiers, expansion faiths and an unknown faith', () => {
     const { rules } = table();
-    assert.deepEqual(Object.keys(P.religions).filter(k => k !== 'unknown'), Array.from(rules.RELIGION.FAITHS));
-    assert.equal(new Set(Object.values(P.religions).map(f => f.color)).size, 7);
-    for (const id of rules.RELIGION.FAITHS) {
+    const faiths = [...rules.RELIGION.FAITHS, 'sunni', 'shia', 'inti'];
+    assert.deepEqual(new Set(Object.keys(P.religions)), new Set([...faiths, 'unknown']));
+    assert.equal(new Set(Object.values(P.religions).map(f => f.color)).size, faiths.length + 1);
+    for (const id of faiths) {
         assert.match(P.religion(id).color, /^#[0-9a-f]{6}$/);
         assert.ok(P.religion(id).label);
     }
-    for (const unknown of [null, undefined, '', 'sunni', 'shia', 'pagan', 'toString', '__proto__']) {
+    for (const unknown of [null, undefined, '', 'pagan', 'toString', '__proto__']) {
         assert.equal(P.religion(unknown), P.religions.unknown);
     }
 });

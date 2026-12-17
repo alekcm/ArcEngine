@@ -115541,7 +115541,7 @@ const EU_DATA = {
           ],
           "variant": null,
           "missions": {
-            "picks": null,
+            "picks": 2,
             "noReplace": false,
             "completed": {},
             "fixed": {},
@@ -116853,7 +116853,7 @@ const EU_DATA = {
           ],
           "variant": null,
           "missions": {
-            "picks": null,
+            "picks": 2,
             "noReplace": false,
             "completed": {},
             "fixed": {},
@@ -124036,7 +124036,7 @@ const EU_DATA = {
           "powerStruggles": [],
           "variant": null,
           "missions": {
-            "picks": null,
+            "picks": 2,
             "noReplace": false,
             "completed": {},
             "fixed": {},
@@ -124756,7 +124756,7 @@ const EU_DATA = {
           "powerStruggles": [],
           "variant": null,
           "missions": {
-            "picks": null,
+            "picks": 2,
             "noReplace": false,
             "completed": {},
             "fixed": {},

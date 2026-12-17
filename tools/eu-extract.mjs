@@ -2004,7 +2004,10 @@ function parseScenarios(realms, printCards = new Map(), actionCards = new Map(),
         const missionSection = /###\s*Missions(?:,[^\n]*)?\s*\n+([^\n]+(?:\n[^\n#][^\n]*)*)/.exec(text)
             || /^-\s*\*\*Missions(?:,[^*]*)?\*\*\s*([^\n]+(?:\n\s+[^\n]*)*)/im.exec(text);
         const missionText = missionSection ? missionSection[1] : '';
-        const picksMatch = /pick (\w+) (?:starting )?Missions/i.exec(missionText);
+        // DD uses a colon inside the bold heading. Read the pick instruction
+        // without replacing the independently sourced suggested Mission decks.
+        const ddMissionHeading = /^-\s*\*\*Missions[^*]*\*\*\s*([^\n]+)/im.exec(text);
+        const picksMatch = /pick (\w+) (?:starting )?Missions/i.exec(missionText || (ddMissionHeading ? ddMissionHeading[1] : ''));
         const WORD_NUM = { one: 1, two: 2, three: 3, four: 4 };
         const picks = picksMatch ? (WORD_NUM[picksMatch[1].toLowerCase()] || Number(picksMatch[1]) || null) : null;
 

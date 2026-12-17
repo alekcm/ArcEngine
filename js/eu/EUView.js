@@ -113,7 +113,12 @@ const EUView = {
             hreReligionLog: state.hreReligionLog || [],
             hreSweep: state.hreSweep || [],
             resolvedEvents: state.resolvedEvents || [],
-            hre: { left: state.hreLeft || {}, religion: state.hreReligion || null },
+            hre: { left: state.hreLeft || {}, religion: state.hreReligion || null,
+                extraElectorAreas: (state.extraElectorAreas || []).slice() },
+            powerStruggles: { active: (state.powerStruggles?.active || []).slice(),
+                upcoming: state.powerStruggles?.upcoming || null },
+            battleground: (state.battleground || []).slice(),
+            battlegroundProvinces: (state.battlegroundProvinces || []).slice(),
             pending: state.pending,
             round: state.round.slice(-3),
             // The Action Phase panel asks EUView, never EURules, for the turn clock.
@@ -830,7 +835,7 @@ const EUView = {
         // the board, and the panel shows who suffers it.
         'nprHoldings', 'nprOverlords', 'scenarioStartAreas', 'scenarioReplacements', 'nprUnrest', 'hreLeft', 'hreReligion', 'dnprLand', 'nprManpower', 'nprAllies', 'annexed', 'revolution', 'illHealthAreas', 'hreReligionLog', 'hreSweep', 'resolvedEvents', 'rebels',
         // §17.4: the face-up deck and the Battleground Areas are on the table.
-        'powerStruggles', 'battleground',
+        'powerStruggles', 'battleground', 'battlegroundProvinces', 'extraElectorAreas',
         'curia', 'excommunicated', 'prestigeScoredRound',
         'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks', 'provinceChoices', 'powerChoices', 'nprEmpire',
         // §13.3: which Realm a Dynamic NPR colour belongs to is a fact of the
