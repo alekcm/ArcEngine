@@ -213,12 +213,13 @@ class Teams {
     }
 
     /**
-     * Which tokens may share a tile: no two of one faction (the printed rule), and on map 2
-     * with its four tokens each no two of one TEAM. The key of the owner that the rule compares.
+     * Which objective tokens may share a system tile. Outside the coalition the owner is a
+     * player seat; in the coalition a team is one player for this rule on BOTH maps, so its
+     * members' tokens cannot be placed together on one tile.
      * @param {number} owner the seat whose token it is
      */
     tokenSlot(owner) {
-        return this.coalition && this.map === 2 ? this.key(owner) : 's' + owner;
+        return this.coalition ? this.key(owner) : 's' + owner;
     }
 
     /** How many warp storms the setup places: one for a player, in the coalition one for a team. */

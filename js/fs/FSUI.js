@@ -49,6 +49,10 @@ const FSUI = {
     renderState: null,
     /** @type {any} the panel context of the last render */
     renderCtx: null,
+    playersPanelPosition: null,
+    playersPanelPositionLoaded: false,
+    playersPanelDrag: null,
+    playersPanelDragHandlers: null,
 
     // The full-screen game shell is deliberately separate from ArcEngine's sample HUD.
     mount() {
@@ -103,10 +107,15 @@ const FSUI = {
         window.addEventListener('blur', () => {
             clearAlt();
             if (this.pressedPointer != null) release({ pointerId: this.pressedPointer });
+            this.finishPlayersPanelDrag();
         });
         document.addEventListener('visibilitychange', () => { if (document.hidden) clearAlt(); });
         window.addEventListener('resize', () => {
-            if (this.modernRoot) this.modernRoot.classList.toggle('is-mobile', window.innerWidth < 850 || IS_MOBILE);
+            if (this.modernRoot) {
+                this.modernRoot.classList.toggle('is-mobile', window.innerWidth < 850 || IS_MOBILE);
+                const rail = this.modernRoot.querySelector && this.modernRoot.querySelector('.fs-left-rail');
+                if (rail && this.getPlayersPanelPosition()) this.applyPlayersPanelPosition(rail);
+            }
         });
         return root;
     },
@@ -145,6 +154,12 @@ const FSUI = {
         }
         node.textContent = String(name);
         return node;
+    },
+
+    // A tactic resolves immediately; a scheme is kept in the player's hand.
+    // Use distinct, existing marks so their destinations are recognizable.
+    eventCardIcon(type) {
+        return type === 'scheme' ? 'ui.card' : 'order.event';
     },
 
     // The storm icon of an event card, as printed: a diagonal pair shares one
@@ -202,6 +217,112 @@ const FSUI = {
     panelState() {
         if (!this.panels) this.panels = { players: true, orders: false, topbar: true, battlePanel: 'third' };
         return this.panels;
+    },
+
+    // The roster can be moved out of the way. Its absolute position survives
+    // the frequent full UI rebuilds and is kept locally for the next visit.
+    getPlayersPanelPosition() {
+        if (!this.playersPanelPositionLoaded) {
+            this.playersPanelPositionLoaded = true;
+            try {
+                const storage = typeof window !== 'undefined' ? window.localStorage : null;
+                const raw = storage && storage.getItem('forbidden-stars:participants-panel-position');
+                const saved = raw ? JSON.parse(raw) : null;
+                if (saved && Number.isFinite(Number(saved.x)) && Number.isFinite(Number(saved.y))) {
+                    this.playersPanelPosition = { x: Number(saved.x), y: Number(saved.y) };
+                }
+            } catch (e) { /* local storage can be disabled in a private window */ }
+        }
+        return this.playersPanelPosition;
+    },
+    clampPlayersPanelPosition(position, rect) {
+        const viewportWidth = Number((typeof window !== 'undefined' && window.innerWidth)
+            || (typeof document !== 'undefined' && document.documentElement && document.documentElement.clientWidth) || 0);
+        const viewportHeight = Number((typeof window !== 'undefined' && window.innerHeight)
+            || (typeof document !== 'undefined' && document.documentElement && document.documentElement.clientHeight) || 0);
+        const width = Math.max(0, Number(rect && rect.width) || 0);
+        const height = Math.max(0, Number(rect && rect.height) || 0);
+        const x = Number(position && position.x);
+        const y = Number(position && position.y);
+        return {
+            x: Math.max(0, Math.min(Math.max(0, viewportWidth - width), Number.isFinite(x) ? x : 0)),
+            y: Math.max(0, Math.min(Math.max(0, viewportHeight - height), Number.isFinite(y) ? y : 0)),
+        };
+    },
+    setPlayersPanelPosition(rail, position, rect) {
+        if (!rail || !rail.style) return null;
+        const box = rect || (rail.getBoundingClientRect ? rail.getBoundingClientRect() : null);
+        const next = this.clampPlayersPanelPosition(position, box);
+        this.playersPanelPosition = next;
+        rail.style.left = next.x + 'px';
+        rail.style.top = next.y + 'px';
+        rail.style.right = 'auto';
+        rail.style.bottom = 'auto';
+        return next;
+    },
+    applyPlayersPanelPosition(rail) {
+        const position = this.getPlayersPanelPosition();
+        if (!position || !rail) return;
+        this.setPlayersPanelPosition(rail, position);
+    },
+    savePlayersPanelPosition() {
+        if (!this.playersPanelPosition) return;
+        try {
+            const storage = typeof window !== 'undefined' ? window.localStorage : null;
+            if (storage) storage.setItem('forbidden-stars:participants-panel-position', JSON.stringify(this.playersPanelPosition));
+        } catch (e) { /* positioning still works for this session without storage */ }
+    },
+    startPlayersPanelDrag(event, rail, handle) {
+        if (!event || !rail || this.playersPanelDrag
+            || (event.button != null && event.button !== 0) || event.isPrimary === false) return;
+        const target = event.target;
+        if (target && target.closest && target.closest('button,a,input,select,textarea')) return;
+        const rect = rail.getBoundingClientRect ? rail.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+        const startX = Number(event.clientX) || 0;
+        const startY = Number(event.clientY) || 0;
+        const drag = {
+            rail, handle, pointerId: event.pointerId,
+            startX, startY, left: Number(rect.left) || 0, top: Number(rect.top) || 0,
+            width: Number(rect.width) || 0, height: Number(rect.height) || 0, moved: false,
+        };
+        this.playersPanelDrag = drag;
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        if (rail.classList) rail.classList.add('is-dragging');
+        try { if (handle && handle.setPointerCapture && event.pointerId != null) handle.setPointerCapture(event.pointerId); } catch (e) { /* capture is optional */ }
+        const move = e => {
+            if (this.playersPanelDrag !== drag || (drag.pointerId != null && e.pointerId !== drag.pointerId)) return;
+            const dx = (Number(e.clientX) || 0) - drag.startX;
+            const dy = (Number(e.clientY) || 0) - drag.startY;
+            if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+            if (!drag.moved) return;
+            this.setPlayersPanelPosition(rail, { x: drag.left + dx, y: drag.top + dy }, drag);
+        };
+        const finish = e => this.finishPlayersPanelDrag(e);
+        this.playersPanelDragHandlers = { move, finish };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', finish);
+        window.addEventListener('pointercancel', finish);
+    },
+    finishPlayersPanelDrag(event) {
+        const drag = this.playersPanelDrag;
+        if (!drag || (event && drag.pointerId != null && event.pointerId != null && event.pointerId !== drag.pointerId)) return;
+        const handlers = this.playersPanelDragHandlers;
+        if (handlers) {
+            window.removeEventListener('pointermove', handlers.move);
+            window.removeEventListener('pointerup', handlers.finish);
+            window.removeEventListener('pointercancel', handlers.finish);
+        }
+        try { if (drag.handle && drag.handle.releasePointerCapture && drag.pointerId != null) drag.handle.releasePointerCapture(drag.pointerId); } catch (e) { /* capture is optional */ }
+        if (drag.rail && drag.rail.classList) drag.rail.classList.remove('is-dragging');
+        this.playersPanelDrag = null;
+        this.playersPanelDragHandlers = null;
+        if (drag.moved) {
+            this.setPlayersPanelPosition(drag.rail, this.playersPanelPosition || { x: drag.left, y: drag.top });
+            this.savePlayersPanelPosition();
+        }
+        const pending = this.deferredRender;
+        this.deferredRender = null;
+        if (pending) setTimeout(() => this.renderModern(pending.state, pending.ctx), 0);
     },
 
     // The window of the order tokens: what is still in the hand, what lies on the
@@ -298,7 +419,7 @@ const FSUI = {
     renderModern(state, ctx) {
         const root = this.modernRoot;
         if (!root) return;
-        if (this.pressedPointer != null) {
+        if (this.pressedPointer != null || this.playersPanelDrag) {
             this.deferredRender = { state, ctx };
             return;
         }
@@ -359,22 +480,13 @@ const FSUI = {
             }
             // A test party: one person plays both seats, the interface says which one is his now.
             if (state && state.solo) header.append(this.el('span', 'fs-room-pill is-solo', 'ТЕСТ · вы за обоих'));
-            // Компас: камеру теперь крутят правой кнопкой, и «где север» больше не
-            // очевидно. Стрелка показывает север карты в экранных координатах —
-            // по ней сторону шторма на карте события можно проверить глазами.
-            if (state && ctx.compass != null) {
-                const dial = this.el('span', 'fs-compass');
-                dial.title = 'Север карты';
-                const needle = this.el('i', 'fs-compass-needle');
-                needle.style.transform = 'rotate(' + Number(ctx.compass).toFixed(1) + 'deg)';
-                dial.append(needle, this.el('span', '', 'С'));
-                header.append(dial);
-            }
-            // The plaque with the round counter folds away: only the toggle stays.
-            const topbarBtn = this.el('button', 'fs-topbar-toggle' + (this.panelState().topbar ? '' : ' is-off'));
+            // The north indicator was removed from this phase bar: the phase
+            // and whose turn it is are the only status items shown here.
+            // The downward arrow folds the bar away; the upward arrow restores it.
+            const topbarBtn = this.el('button', 'fs-topbar-toggle');
             topbarBtn.type = 'button';
             topbarBtn.title = this.panelState().topbar ? 'Скрыть плашку' : 'Показать плашку';
-            topbarBtn.append(this.iconEl('ui.up'));
+            topbarBtn.append(this.iconEl(this.panelState().topbar ? 'ui.down' : 'ui.up'));
             topbarBtn.addEventListener('click', () => {
                 const ps = this.panelState();
                 ps.topbar = !ps.topbar;
@@ -447,7 +559,10 @@ const FSUI = {
         }
         const rail = this.el('div', 'fs-left-rail');
         let playersCard = this.el('section', 'fs-card');
-        const ph = this.el('div', 'fs-card-head');
+        const ph = this.el('div', 'fs-card-head fs-player-panel-grab');
+        ph.title = 'Перетащите мышью, чтобы переместить панель участников';
+        ph.setAttribute('aria-label', ph.title);
+        ph.addEventListener('pointerdown', e => this.startPlayersPanelDrag(e, rail, ph));
         const gal = BoardSetup.of(state);
         const boardProgress = game.is(GamePhase.SETUP) && gal.active
             ? 'КАРТА · ' + gal.placedTotal + '/' + gal.totalTiles
@@ -508,6 +623,7 @@ const FSUI = {
         playersCard.append(list);
         if (this.panelState().players) rail.append(playersCard); else playersCard = null;
         root.append(rail);
+        this.applyPlayersPanelPosition(rail);
 
         // The right panel holds the current action; battle numbers have their own
         // panel in the opposite corner, leaving the choices here unobstructed.
@@ -807,7 +923,7 @@ const FSUI = {
                 const box = this.el('button', 'fs-event-hand-card');
                 box.type = 'button';
                 const top = this.el('div', 'fs-event-hand-top');
-                top.append(this.iconEl('order.strategize', 'fs-event-ico'));
+                top.append(this.iconEl(this.eventCardIcon(card.type), 'fs-event-ico'));
                 top.append(this.el('b', 'fs-event-hand-name', card.name));
                 top.append(this.el('span', 'fs-event-kind', card.type === 'scheme' ? 'ПЛАН' : 'ТАКТИКА'));
                 box.append(top);
@@ -849,14 +965,15 @@ const FSUI = {
                 : inPlay ? 'in-play' : inHand ? 'in-hand' : 'deck';
             row.setAttribute('aria-label', [detail.kind, card.name, detail.text].filter(Boolean).join('. '));
             const icon = this.el('span', 'fs-event-ico');
-            icon.append(this.iconEl('order.strategize'));
+            icon.append(this.iconEl(this.eventCardIcon(card.type)));
             row.append(icon);
             const main = this.el('span', 'fs-event-main');
             main.append(this.el('span', 'fs-event-name', card.name));
             main.append(this.el('span', 'fs-event-kind', card.type === 'scheme' ? 'ПЛАН' : 'ТАКТИКА'));
             row.append(main);
             if (label) row.append(this.el('span', 'fs-event-status', label));
-            row.title = detail.text || detail.kind;
+            // Keep the richer in-game preview; a native title tooltip only
+            // repeats the same card text and is not useful here.
             this.bindPeek(row, Object.assign({}, detail, {
                 okLabel: label || 'Карта событий фракции',
             }));
@@ -1517,7 +1634,7 @@ const FSUI = {
         const cancel = this.el('button', 'fs-secondary'); cancel.type = 'button';
         cancel.textContent = 'Отмена';
         const go = this.el('button', 'fs-primary fs-event-modal-confirm'); go.type = 'button';
-        go.append(this.iconEl('ui.check', 'fs-primary-icon'), this.el('span', '', 'Разыграть событие'));
+        go.append(this.iconEl('ui.check', 'fs-primary-icon'), this.el('span', '', item.confirmLabel || 'Разыграть событие'));
         cancel.addEventListener('click', () => this.hideEventConfirm());
         go.addEventListener('click', () => { this.hideEventConfirm(); if (onConfirm) onConfirm(); });
         overlay.addEventListener('click', e => { if (e.target === overlay) this.hideEventConfirm(); });

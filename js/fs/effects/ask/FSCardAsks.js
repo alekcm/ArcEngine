@@ -541,11 +541,14 @@ class CardAsks {
     static guardDeploy(effects, f) {
         const { R, state, seat } = f;
         const active = state.order ? OrderContext.of(state.order).system : null;
+        // A factory is shared by both members of a coalition team, including when the Guard's
+        // faction ability names one factory for its nested Deploy. In every other mode only
+        // `shares` returns the seat's own factories.
         const factories = active
-            ? state.structures.filter(st => st.seat === seat && st.type === 'factory' && st.system === active)
+            ? state.structures.filter(st => Teams.of(state).shares(seat, st) && st.type === 'factory' && st.system === active)
             : [];
         if (!factories.length) {
-            R.log(state, seat, 'Способность «Массовое Производство» не применена: в активной системе нет вашей фабрики.');
+            R.log(state, seat, 'Способность «Массовое Производство» не применена: в активной системе нет доступной фабрики.');
             return null;
         }
         const areas = factories.map(st => ({ system: st.system, pos: st.area }));

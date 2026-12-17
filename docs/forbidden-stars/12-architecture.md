@@ -194,7 +194,7 @@
 
 ```
 node tools/check.mjs          # типы (tsc по JSDoc) + сверка правил + дым-тест
-node tools/fs-audit.mjs       # 415 проверок: каждая цитирует Rules Reference (команды 2×2 — team-1…27, «Коалиция» и её боты — coal-1…34)
+node tools/fs-audit.mjs       # 420 проверок: каждая цитирует Rules Reference (команды 2×2 — team-1…27, «Коалиция» и её боты — coal-1…35)
 node tools/fs-card-check.mjs  # карты одной фракции против их текстов (--faction=…; сейчас 65 ИГ, 29 некронов, 61 тираниды, 82 механикус, 59 хаос, 44 тау, 1 инквизиция)
 node tools/fs-coverage.mjs    # сколько предложений карт движок превращает в шаги
 node tools/fs-single-source.mjs  # у каждого правила одна реализация (цена покупки, жетон запасов)

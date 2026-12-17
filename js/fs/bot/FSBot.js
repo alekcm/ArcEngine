@@ -715,9 +715,9 @@ class FSBot {
                     let roomy = false;
                     for (const sys of view.systems) {
                         for (const area of sys.areas) {
-                            if (cityOnly && !view.structures.some(st => st.seat === seat && st.type === 'city'
+                            if (cityOnly && !view.structures.some(st => Teams.of(view).shares(seat, st) && st.type === 'city'
                                 && st.system === sys.id && st.area === area.pos)) continue;
-                            if (structureOnly && !view.structures.some(st => st.seat === seat
+                            if (structureOnly && !view.structures.some(st => Teams.of(view).shares(seat, st)
                                 && st.system === sys.id && st.area === area.pos)) continue;
                             if (voidOnly ? area.world : !area.world) continue;
                             if (this.roomAt(view, sys.id, area.pos) >= n) roomy = true;
@@ -878,7 +878,7 @@ class FSBot {
         const R = this.R;
         if (!FS_EFFECTS.abilityFor(R.faction(view, seat)).some(step => step.op === 'guardDeploy')) return false;
         const active = OrderContext.of(view.order).system;
-        return !view.structures.some(st => st.seat === seat && st.type === 'factory' && st.system === active
+        return !view.structures.some(st => Teams.of(view).shares(seat, st) && st.type === 'factory' && st.system === active
             && this.roomAt(view, st.system, st.area) >= 2);
     }
 
@@ -1449,10 +1449,11 @@ class FSBot {
             facts.set(sys.id, f);
             for (const kind of kinds) {
                 let score = this.orderScore(view, kind, sys, f, plan, budget);
-                // The same order twice in one system is worth less; the second
-                // advance in the same place is a reserve, not a plan.
-                const same = placed.filter(x => x.system === sys.id && x.kind === kind).length;
-                if (same) score -= 4 * same;
+                // The same order twice in one system is worth less. Count the visible top order of a teammate too;
+                // otherwise the bot may pile production onto the exact system the human just chose.
+                const same = placed.filter(x => x.system === sys.id && x.kind === kind).length
+                    + mate.orders.filter(x => x.system === sys.id && x.kind === kind).length;
+                if (same) score -= (kind === 'deploy' ? 8 : 4) * same;
                 candidates.push({ kind, system: sys.id, score });
             }
         }
@@ -1467,16 +1468,24 @@ class FSBot {
     }
 
     /**
-     * The orders the teammates have already laid this round, from what a partner may see of their sheet,
-     * and what they are expected to spend from the common pool: `{ deploys, strategizes, spend }`.
+     * The teammates' visible orders this round, the shared-pool spend inferred from their sheets, and
+     * each visible top order token: `{ deploys, strategizes, spend, orders }`.
      */
     teammatesPlaced(view) {
-        const B = this.brain, out = { deploys: 0, strategizes: 0, spend: 0 };
-        if (!this.teamwork || !Teams.of(view).coalition) return out;
-        for (const mate of Teams.of(view).mates(this.seat)) {
+        const B = this.brain, out = { deploys: 0, strategizes: 0, spend: 0, orders: [] };
+        const teams = Teams.of(view);
+        if (!this.teamwork || !teams.coalition) return out;
+        const mates = new Set(teams.mates(this.seat));
+        for (const mate of mates) {
             const placed = (view.players[mate] || {}).placedOf || {};
             out.deploys += placed.deploy || 0;
             out.strategizes += placed.strategize || 0;
+        }
+        // In planning a coalition teammate sees the face of the top token in a system.
+        // Use only that public-to-the-team information; orders buried below it stay unknown.
+        for (const sys of view.systems || []) {
+            const top = sys.tokens && sys.tokens[sys.tokens.length - 1];
+            if (top && mates.has(top.seat) && top.order) out.orders.push({ system: sys.id, kind: top.order });
         }
         out.spend = out.deploys * B.MATE_DEPLOY_SPEND + out.strategizes * B.MATE_STRATEGIZE_SPEND;
         return out;
@@ -1486,12 +1495,17 @@ class FSBot {
     systemFacts(view, systemId) {
         const R = this.R, B = this.brain, seat = this.seat;
         const sys = R.system(view, systemId);
-        const mine = B.presence(view, seat, systemId);
+        const teams = Teams.of(view);
+        const workingSeats = this.teamwork && teams.coalition ? teams.partners(seat) : [seat];
+        const mine = workingSeats.length === 1 ? B.presence(view, seat, systemId) : {
+            units: view.units.filter(u => workingSeats.includes(u.seat) && u.system === systemId),
+            structures: view.structures.filter(s => workingSeats.includes(s.seat) && s.system === systemId),
+            power: workingSeats.reduce((sum, member) => sum + B.presence(view, member, systemId).power, 0),
+        };
         const neighbours = R.neighbors(view, systemId).filter(n => !R.stormOn(view, systemId, n));
         const worlds = sys.areas.filter(a => a.world), voids = sys.areas.filter(a => !a.world);
         let foeGround = 0, foeShips = 0, foeValueGround = 0, foeValueShips = 0, foeStructures = 0, foeNear = 0;
         const foeSeats = new Set();
-        const teams = Teams.of(view);
         for (const u of view.units) {
             if (!teams.isFoe(seat, u.seat)) continue;
             const def = R.unitOf(view, u);
@@ -1533,7 +1547,8 @@ class FSBot {
         let income = 0, assets = 0, worldsFree = 0, worldsMine = 0;
         for (const a of worlds) {
             const state = R.areaState(view, seat, systemId, a.pos);
-            if (state === 'friendly') { worldsMine++; income += a.world.materiel || 0; assets += (a.world.assets || []).length; }
+            const heldByTeam = state === 'friendly' || (this.teamwork && teams.coalition && state === 'allied');
+            if (heldByTeam) { worldsMine++; income += a.world.materiel || 0; assets += (a.world.assets || []).length; }
             else if (state === 'empty' || state === 'uncontrolled') worldsFree += 1 + (a.world.materiel || 0) * 0.5;
         }
         const factory = R.hasFactory(view, seat, systemId);
@@ -2354,7 +2369,7 @@ class FSBot {
                 if (['placeUnit', 'placeFree', 'placeReinforcement', 'teleport'].includes(step.op)) {
                     const n = Math.max(1, Number(step.n) || 1);
                     const cityOnly = step.dest === 'friendlyWorldWithCityActive';
-                    const room = view.structures.some(st => st.seat === seat
+                    const room = view.structures.some(st => Teams.of(view).shares(seat, st)
                         && (st.type === 'city' || st.type === 'factory')
                         && this.roomAt(view, st.system, st.area) >= n);
                     if (cityOnly && !room) return true;

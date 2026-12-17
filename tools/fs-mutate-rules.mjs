@@ -1452,6 +1452,13 @@ const TABLE = [
         why: "у награды «чтобы получить …» нет собственного разрешения: цена и награда — одна способность",
     },
     {
+        check: "card-e2",
+        file: "js/fs/effects/ask/FSPlaceAsks.js",
+        old: "            if (step.price) {",
+        new: "            if (false) {",
+        why: "когда цена недоступна, журнал объясняет, почему способность не выполняется и награда не выдана",
+    },
+    {
         check: "card-e5",
         file: "js/fs/FSEffects.js",
         old: "            for (const one of tailSteps) if (one) delete one.ability;",
@@ -1459,11 +1466,18 @@ const TABLE = [
         why: "награда ветки «уничтожьте …, чтобы …» не спрашивается отдельно от цены",
     },
     {
-        check: "card-e2",
-        file: "js/fs/effects/ask/FSPlaceAsks.js",
-        old: "            if (step.price) {",
-        new: "            if (false) {",
-        why: "цену нечем платить — способность не выполняется, награда не выдаётся даром",
+        check: "card-e6",
+        file: "js/fs/effects/FSChooseSteps.js",
+        old: "        effects.markAsked(option);",
+        new: "        void option;",
+        why: "выбранная ветка принадлежит уже данному разрешению",
+    },
+    {
+        check: "card-e6",
+        file: "js/fs/FSEffects.js",
+        old: "        for (const one of step.steps || []) this.markAsked(one);",
+        new: "        for (const one of step.steps || []) void one;",
+        why: "шаги выбранной ветки-последовательности не спрашиваются заново",
     },
     {
         check: "card-e3",
@@ -1513,20 +1527,6 @@ const TABLE = [
         old: "                mk('spendDie', { n: 2, kind: 'any', pick: true, any: true, all: false, who: 'me' }, ab),",
         new: "                mk('spendDie', { n: 2, kind: 'any', pick: true, any: true, all: false, who: 'me' }, a),",
         why: "«Монт'ка» (Тау, способность отряда): плата и выплата — одно разрешение",
-    },
-    {
-        check: "card-e6",
-        file: "js/fs/effects/FSChooseSteps.js",
-        old: "        effects.markAsked(option);",
-        new: "        void option;",
-        why: "выбранная ветка принадлежит уже данному разрешению",
-    },
-    {
-        check: "card-e6",
-        file: "js/fs/FSEffects.js",
-        old: "        for (const one of step.steps || []) this.markAsked(one);",
-        new: "        for (const one of step.steps || []) void one;",
-        why: "шаги выбранной ветки-последовательности не спрашиваются заново",
     },
     {
         check: "deck-view-1",
@@ -1771,6 +1771,12 @@ const TABLE = [
         why: "защитника не спрашивают о плане при выборе карты",
     },
     {
+        check: "card-tok-2", file: "js/fs/FSEffects.js",
+        old: "        if (!step || !Array.isArray(step.then) || !step.then.length || !step.done) return false;",
+        new: "        if (!step || !Array.isArray(step.then) || !step.then.length) return false;",
+        why: "восстановление отступившего отряда не ждёт оплаты: отряд встаёт, даже если кубик не потрачен",
+    },
+    {
         check: "card-tok-2", file: "js/fs/effects/ask/FSPlaceAsks.js",
         old: "        const units = effects.unitsOf(R, state, target, combat, { includeReinforcements: true });\n        if (!units.length) return null;\n        return { question: { kind: 'units', who: effects.askerOf(step, target, seat), op: 'retreat'",
         new: "        const units = effects.unitsOf(R, state, target, combat, {});\n        if (!units.length) return null;\n        return { question: { kind: 'units', who: effects.askerOf(step, target, seat), op: 'retreat'",
@@ -1811,12 +1817,6 @@ const TABLE = [
         old: "        const ground = defs.length ? defs[0].type === 'ground' : (token ? token.type === 'ground' : true);",
         new: "        const ground = defs.length ? defs[0].type === 'ground' : true;",
         why: "жетон-корабль последний в космическом бою ищет мир, а не пустоту",
-    },
-    {
-        check: "card-tok-2", file: "js/fs/FSEffects.js",
-        old: "            out[0].then = [pay];",
-        new: "            out[0].then = [pay].concat(pay.then);\n            pay.then = [];",
-        why: "восстановление отступившего отряда не ждёт оплаты: отряд встаёт, даже если кубик не потрачен",
     },
     {
         check: "card-tok-2", file: "js/fs/effects/FSMoveSteps.js",
@@ -1947,9 +1947,9 @@ const TABLE = [
     },
     {
         check: "coal-7 ", file: "js/fs/core/FSTeams.js",
-        old: "        return this.coalition && this.map === 2 ? this.key(owner) : 's' + owner;",
-        new: "        return 's' + owner;",
-        why: "карта 2: на тайл ложится не больше одного жетона команды — правило считает по фракции",
+        old: "        return this.coalition ? this.key(owner) : 's' + owner;",
+        new: "        return this.coalition && this.map === 2 ? this.key(owner) : 's' + owner;",
+        why: "команда считается одним игроком и на карте 1, и на карте 2; жетоны её двух фракций не делят тайл",
     },
     {
         check: "coal-8 ", file: "js/fs/core/FSTeams.js",
@@ -2668,6 +2668,72 @@ const TABLE = [
         old: "    }, botDelay(room, step, state, turn.hold));",
         new: "    }, botDelay(room, step, state));",
         why: "сервер не передаёт пометку «ждать» в расчёт задержки",
+    },
+    {
+        check: "coal-35 ", file: "js/fs/bot/FSBot.js",
+        old: "            units: view.units.filter(u => workingSeats.includes(u.seat) && u.system === systemId),",
+        new: "            units: view.units.filter(u => u.seat === seat && u.system === systemId),",
+        why: "бот не учитывает отряды союзника в общей силе системы",
+    },
+    {
+        check: "coal-35 ", file: "js/fs/bot/FSBot.js",
+        old: "            structures: view.structures.filter(s => workingSeats.includes(s.seat) && s.system === systemId),",
+        new: "            structures: view.structures.filter(s => s.seat === seat && s.system === systemId),",
+        why: "бот не видит фабрику союзника в силах команды",
+    },
+    {
+        check: "coal-35 ", file: "js/fs/bot/FSBot.js",
+        old: "            power: workingSeats.reduce((sum, member) => sum + B.presence(view, member, systemId).power, 0),",
+        new: "            power: B.presence(view, seat, systemId).power,",
+        why: "бот не складывает силу обоих игроков команды при оценке системы",
+    },
+    {
+        check: "coal-35 ", file: "js/fs/bot/FSBot.js",
+        old: "            const heldByTeam = state === 'friendly' || (this.teamwork && teams.coalition && state === 'allied');",
+        new: "            const heldByTeam = state === 'friendly';",
+        why: "мир, удержанный только союзником, не считается ботом миром команды",
+    },
+    {
+        check: "coal-35 ", file: "js/fs/effects/ask/FSCardAsks.js",
+        old: "state.structures.filter(st => Teams.of(state).shares(seat, st) && st.type === 'factory' && st.system === active)",
+        new: "state.structures.filter(st => st.seat === seat && st.type === 'factory' && st.system === active)",
+        why: "«Массовое Производство» не разрешает использовать фабрику партнёра команды",
+    },
+    {
+        check: "coal-35 ", file: "js/fs/bot/FSBot.js",
+        old: "return !view.structures.some(st => Teams.of(view).shares(seat, st) && st.type === 'factory' && st.system === active",
+        new: "return !view.structures.some(st => st.seat === seat && st.type === 'factory' && st.system === active",
+        why: "бот ошибочно считает способность Гвардии бесполезной с фабрикой партнёра",
+    },
+    {
+        check: "coal-35 ", file: "js/fs/bot/FSBot.js",
+        old: "if (structureOnly && !view.structures.some(st => Teams.of(view).shares(seat, st)\n                                && st.system === sys.id && st.area === area.pos)) continue;",
+        new: "if (structureOnly && !view.structures.some(st => st.seat === seat\n                                && st.system === sys.id && st.area === area.pos)) continue;",
+        why: "бот не видит общую фабрику при проверке места под способность",
+    },
+    {
+        check: "coal-35 ", file: "js/fs/bot/FSBot.js",
+        old: "const factories = view.structures.filter(s => Teams.of(view).shares(seat, s) && s.type === 'factory');",
+        new: "const factories = view.structures.filter(s => s.seat === seat && s.type === 'factory');",
+        why: "ценность второй фабрики не учитывает уже имеющуюся фабрику союзника",
+    },
+    {
+        check: "coal-35 ", file: "js/fs/bot/FSBot.js",
+        old: "out.deploys += placed.deploy || 0;",
+        new: "out.deploys += 0;",
+        why: "бот забывает, что союзник уже потратил командный жетон Deploy",
+    },
+    {
+        check: "coal-35 ", file: "js/fs/bot/FSBot.js",
+        old: "            if (top && mates.has(top.seat) && top.order) out.orders.push({ system: sys.id, kind: top.order });",
+        new: "            if (false && top && mates.has(top.seat) && top.order) out.orders.push({ system: sys.id, kind: top.order });",
+        why: "бот не видит публичный верхний приказ союзника при выборе места",
+    },
+    {
+        check: "coal-35 ", file: "js/fs/bot/FSBot.js",
+        old: "                if (same) score -= (kind === 'deploy' ? 8 : 4) * same;",
+        new: "                if (same) score -= 0 * same;",
+        why: "бот не снижает оценку повторного Deploy в системе с приказом союзника",
     },
 ];
 

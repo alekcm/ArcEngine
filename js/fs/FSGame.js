@@ -1894,6 +1894,9 @@ class FSGame {
         if (!canForge) opts.forgeKl = false;
         const cl = FS_RULES.commandLevel(s, me);
         const mayBuild = faction && FS_RULES.hasFactory(s, me, OrderContext.of(order).system);
+        if (step === 'units' && !mayBuild) {
+            ctx.text = 'В этой области нет фабрики или её фракционного аналога, войска в ней производить нельзя.';
+        }
         if (step === 'units' && mayBuild && FS_RULES.unitsBought(order) < limit) {
             for (const def of faction.units) {
                 const n = supply[def.id] || 0;
@@ -2426,11 +2429,12 @@ class FSGame {
                 ctx.text = 'Жетона развития на колоде событий нет. Верхняя карта колоды вскрывается для движения шторма: её эффект не разыгрывается, шторм обязан сдвинуться по её стрелкам.';
                 ctx.status = 'Вскрыта карта: «' + (topName || '—') + '» — передвиньте шторм по её стрелкам.';
                 const full = topName ? FS_CARDS.detail(topName, p.faction, 'event') : {};
-                const wide = ok => Object.assign({}, full, {
+                const wide = (ok, confirmLabel) => Object.assign({}, full, {
                     kind: 'СОБЫТИЕ · ВСКРЫТА ДЛЯ ШТОРМА — НЕ РАЗЫГРЫВАЕТСЯ',
                     okLabel: ok,
+                    confirmLabel: confirmLabel || 'Понятно',
                 });
-                const modalItem = wide('Вернуть карту в колоду — дальше');
+                const modalItem = wide('Вернуть карту в колоду — дальше', 'Вернуть карту в колоду');
                 // Саму карту видно СРАЗУ — до того, как сдвинут шторм, как любую карту.
                 ctx.previewCard = Object.assign({}, full, {
                     kind: 'СОБЫТИЕ · ВСКРЫТА ДЛЯ ШТОРМА — НЕ РАЗЫГРЫВАЕТСЯ',
@@ -2438,10 +2442,9 @@ class FSGame {
                 });
                 ctx.handTitle = 'Карта вскрыта для шторма';
                 ctx.hand = topName ? [{
-                    icon: 'icon.morale', count: 1, label: topName,
+                    icon: FSUI.eventCardIcon(topData && topData.type), count: 1, label: topName,
                     kind: 'ВСКРЫТА ДЛЯ ШТОРМА',
-                    hint: (topData && topData.text) || '',
-                    onClick: () => FSUI.showEventConfirm(wide('Понятно'), () => this.refresh()),
+                    onClick: () => FSUI.showEventConfirm(wide('Понятно', 'Понятно'), () => this.refresh()),
                 }] : [];
                 const stormStepDone = event.stormMoved;
                 const canMove = FS_RULES.stormOptions(s, me).length > 0;
@@ -2463,24 +2466,28 @@ class FSGame {
             const counts = new Map();
             for (const name of event.drawn) counts.set(name, (counts.get(name) || 0) + 1);
             ctx.handTitle = 'Карты в руке';
-            // Choosing an event card is choosing its whole ability. The same
-            // catalogue prints every candidate, not just its name, and the
-            // click sends the plain card name the rules engine expects.
+            // Each compact candidate opens its complete card in a confirmation
+            // modal. Only confirming sends the selected name to the rules engine.
             /** @type {any} */
             const choices = [...counts.entries()].map(([name, count]) => {
                 const opt = FS_CARDS.option(name, p.faction, 'event');
-                return Object.assign({}, opt, { count, onClick: () =>
-                    FSUI.showEventConfirm(Object.assign({}, opt.detail, {
-                        okLabel: 'Выбрать это событие',
-                    }), () => this.net.cmd({ type: 'drawEvent', card: name })) });
+                const detail = opt.detail || FS_CARDS.detail(name, p.faction, 'event');
+                const type = detail.type || (FS_CATALOG.card('events', p.faction, name) || {}).type;
+                return {
+                    name, count, detail, type,
+                    onClick: () => FSUI.showEventConfirm(Object.assign({}, detail, {
+                        okLabel: 'Подтвердите выбор события',
+                        confirmLabel: 'Выбрать событие',
+                    }), () => this.net.cmd({ type: 'drawEvent', card: name })),
+                };
             });
-            choices.title = 'Выберите карту события — полная информация';
-            ctx.cardChoices = choices;
+            // The small hand rows choose a candidate; the full card opens in a
+            // confirmation modal and is not committed until that modal is accepted.
+            // Do not render the former full-text scroll column underneath them.
             ctx.hand = choices.map(c => ({
-                icon: c.detail.type === 'scheme' ? 'asset.materiel' : 'icon.morale',
-                count: c.count, label: c.name, kind: c.detail.type === 'scheme' ? 'ПЛАН' : 'ТАКТИКА',
-                hint: c.hint,
-                onClick: () => this.net.cmd({ type: 'drawEvent', card: c.name }),
+                icon: FSUI.eventCardIcon(c.type),
+                count: c.count, label: c.name, kind: c.type === 'scheme' ? 'ПЛАН · В РУКУ' : 'ТАКТИКА · СРАЗУ',
+                onClick: c.onClick,
             }));
             return;
         }

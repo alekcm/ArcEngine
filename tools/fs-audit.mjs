@@ -10542,6 +10542,8 @@ rule('card-e2', '«he must resolve all of it» — цену нечем плат�
         drainCard(st);
         eq(st.combat.tokens.attacker.att + st.combat.tokens.attacker.def, 0, name + ': жетоны без уничтоженного отряда не выданы');
         eq(ownUnits(st).length, 3, name + ': отряды целы');
+        eq(st.log.filter(entry => /нечем оплатить/.test(entry.text || '')).length, 1,
+            name + ': журнал объясняет, почему недоступная цена остановила способность');
     }
 });
 
@@ -10622,6 +10624,39 @@ rule('card-e6', '«the owner of the combat card makes all decisions» — выб
     for (const u of poor.units.filter(x => x.seat === 1)) u.routed = true;
     drainCard(poor, q => q.kind === 'choice' ? { choice: 1 } : null);
     eq(poor.structures.filter(b => b.seat === 1).length, 0, 'без отрядов для жертвы бастиона нет');
+
+    // The payment above is explicitly marked as part of the accepted sentence,
+    // so it cannot prove the general choice contract by itself. A multi-step
+    // branch must likewise inherit the permission already given to its parent.
+    const branched = FS_RULES.newBattleTest({ seed: 19,
+        players: [{ faction: 'тираниды', name: 'A' }, { faction: 'орки', name: 'B' }],
+        units: { 'гаунты': 1 }, foeUnits: { 'бойзы': 1 } });
+    const parent = 'Либо получите 1 `att. token`, либо получите 1 `def. token`.';
+    const branch = 'Получите жетон атаки и жетон защиты.';
+    const nested = [{ op: 'choice', ability: parent, text: parent, options: [{
+        op: 'sequence', ability: branch, steps: [
+            { op: 'gainToken', n: 1, kind: 'att', who: 'me', ability: branch },
+            { op: 'gainToken', n: 1, kind: 'def', who: 'me', ability: branch },
+        ],
+    }] }];
+    const started = FS_RULES.runEffects(branched, 0, nested,
+        { kind: 'combat', ctx: { side: 'attacker' }, optional: true });
+    if (!started.ok) return 'составную ветку нельзя запустить: ' + started.error;
+    const permissions = [];
+    for (let i = 0; i < 8 && branched.pending; i++) {
+        const q = branched.pending.question || {};
+        const seat = branched.pending.answerSeat === undefined ? branched.pending.seat : branched.pending.answerSeat;
+        if (q.kind === 'ability') permissions.push(q.text);
+        const answer = q.kind === 'ability' ? { yes: true }
+            : q.kind === 'choice' ? { choice: 0 }
+            : q.kind === 'dice' ? { dice: [] }
+            : q.kind === 'units' ? { units: (q.options || []).slice(0, q.n || 1) }
+            : {};
+        const res = FS_RULES.apply(branched, seat, { type: 'effect', answer });
+        if (!res.ok) return 'ответ на ветку отклонён: ' + res.error;
+    }
+    eq(permissions, [parent], 'составная выбранная ветка наследует разрешение родительского выбора');
+    eq(branched.combat.tokens.attacker, { att: 1, def: 1 }, 'обе операции выбранной ветки выполнены после одного разрешения');
 });
 
 rule('card-e7', '«A player can choose not to resolve one of his abilities» — плата «Уничтожьте …, чтобы …» тянет за собой только награду своего предложения: когда платить нечем, остальные предложения поля не пропадают', () => {
@@ -12645,7 +12680,7 @@ rule('coal-6', '«Вариант 2: четыре тайла команды — �
     eq(FS_RULES.setupForcesFit(fresh, 0, null, -1, null, { alone: true }), true, 'а счёт «только своё» — остаток одного игрока помещается');
 });
 
-rule('coal-7', '«Жетоны побед — у команды»: каждая команда отдаёт каждой другой по два жетона, команда побеждает, собрав своих жетонов столько, сколько в партии команд; в варианте 2 не больше одного жетона команды на тайл, в центре жетонов нет', () => {
+rule('coal-7', '«Жетоны побед — у команды»: каждая команда отдаёт каждой другой по два жетона, команда побеждает, собрав своих жетонов столько, сколько в партии команд; на тайле не больше одного жетона каждой команды, в центре жетонов нет', () => {
     for (const [n, map] of [[2, 1], [3, 1], [4, 1], [2, 2], [3, 2], [4, 2]]) {
         const { st } = coalSetup(n, map);
         const teams = Teams.of(st);
@@ -12669,7 +12704,7 @@ rule('coal-7', '«Жетоны побед — у команды»: каждая 
                 const team = teams.teamOf(FS_RULES.objectiveOwnerSeat(st, o));
                 perTeam[team] = (perTeam[team] || 0) + 1;
             }
-            if (map === 2) eq(Object.values(perTeam).every(k => k <= 1), true, 'на тайле ' + sys.id + ' не больше одного жетона каждой команды');
+            eq(Object.values(perTeam).every(k => k <= 1), true, 'на тайле ' + sys.id + ' не больше одного жетона каждой команды');
             if (sys.owner === null || sys.owner === undefined) eq(Object.keys(perTeam).length, 0, 'на нейтральном тайле жетонов нет');
         }
     }
@@ -13976,6 +14011,103 @@ rule('coal-34', '«Боты «Коалиции» играют вместе: бо
     eq(/function botDelay\(room, step, state, hold\)\s*\{\s*if \(!BOT_TEMPO\) return 0;[^}]*?if \(hold\) return BOT_DELAYS\.mate \* BOT_TEMPO;/.test(server), true, 'сервер: botDelay отдаёт BOT_DELAYS.mate, когда ход помечен «ждать»');
     eq(/botDelay\(room, step, state, turn\.hold\)/.test(server), true, 'сервер: пометку «ждать» из FS_BOT.turn берёт тот, кто назначает задержку');
     eq(/BOT_DELAYS = \{[^}]*\bmate: \d{4,}/.test(server), true, 'у ожидания есть своя задержка в секундах, не в долях секунды');
+});
+
+rule('coal-35', 'Бот «Коалиции» использует общие фабрики и миры союзника, а видимый приказ команды учитывает при планировании', () => {
+    // На мире стоит только фабрика союзника. Для команды она должна быть фабрикой,
+    // давать предел развёртывания и быть видна в оценке миров бота.
+    const st = coalEmpty(2, 1, 7, BOT_FACTIONS);
+    const spot = roomyWorld(st);
+    if (!spot) return 'на картах нет мира вместимости три и больше';
+    FS_RULES.addStructure(st, 0, 'factory', spot.sys.id, spot.pos);
+    guard(st, 0, spot.sys.id, spot.pos);
+    coalOrder(st, 0, 'dominate', spot.sys.id);
+    const view = FS_RULES.view(st, 2);
+    const bot = FS_BOT.create({ seat: 2, seed: 'coal-35', level: 'veteran' });
+    const facts = bot.systemFacts(view, spot.sys.id);
+    eq(facts.mine.structures.some(s => s.seat === 0 && s.type === 'factory'), true, 'фабрика союзника входит в силы команды, которые оценивает бот');
+    eq(facts.mine.units.some(u => u.seat === 0), true, 'отряды союзника входят в общую силу системы');
+    eq(facts.mine.power, FSBotBrain.presence(view, 0, spot.sys.id).power + FSBotBrain.presence(view, 2, spot.sys.id).power,
+        'бот складывает силу обоих игроков команды');
+    eq(facts.worldsMine > 0, true, 'мир, удержанный одним союзником, — мир команды для приказа доминирования');
+    eq([facts.factory, facts.deployLimit > 0], [true, true], 'бот видит фабрику союзника и её общий предел развёртывания');
+    eq(bot.guardProductionUseless(view, 0), false, 'способность Гвардии не объявляется бесполезной: фабрика союзника даёт место');
+    eq(bot.stepsWouldSpill(view, [{ op: 'placeUnit', dest: 'friendlyWorldWithStructureActive', n: 1 }]), false,
+        'при проверке места под отряд бот учитывает общую фабрику союзника');
+
+    // Фабрика команды доступна и особой способности Гвардии: карта не уточняет,
+    // что в активной системе должна быть фабрика именно выбранного игрока.
+    const guardState = coalEmpty(2, 1, 7, BOT_FACTIONS);
+    const guardSpot = roomyWorld(guardState);
+    if (!guardSpot) return 'на картах нет мира вместимости три и больше';
+    FS_RULES.addStructure(guardState, 2, 'factory', guardSpot.sys.id, guardSpot.pos);
+    guard(guardState, 2, guardSpot.sys.id, guardSpot.pos);
+    FS_RULES.player(guardState, 0).setMateriel(14);
+    guardState.players[0].supply.units['гвардейцы'] = 9;
+    coalOrder(guardState, 0, 'dominate', guardSpot.sys.id);
+    const guardView = FS_RULES.view(guardState, 0);
+    const guardBot = FS_BOT.create({ seat: 0, seed: 'coal-35|guard', level: 'veteran' });
+    eq(guardBot.guardProductionUseless(guardView, 0), false, 'бот не отбрасывает способность: фабрика партнёра вмещает пару');
+    FS_RULES.runEffects(guardState, 0, [{ op: 'guardDeploy' }], { kind: 'ability', ctx: null });
+    eq(PhasePlan.of(guardState.order).is('guardDeploy'), true, 'движок запускает способность на фабрике союзника');
+    eq(JSON.stringify(DeployScope.of(guardState.order).factory), JSON.stringify({ system: guardSpot.sys.id, pos: guardSpot.pos }),
+        'производство привязано к фабрике союзника');
+    eq(FS_RULES.apply(guardState, 0, { type: 'buyUnit', unit: 'гвардейцы', system: guardSpot.sys.id, pos: guardSpot.pos }).ok, true,
+        'владелец способности производит свои отряды на общей фабрике');
+
+    // Ещё одна фабрика разрешена на ДРУГОМ мире: общая фабрика снижает её
+    // стратегическую ценность, но правила не вводят запрета на вторую.
+    const build = coalEmpty(2, 1, 7, BOT_FACTIONS);
+    const buildSystem = build.systems[0];
+    const buildWorlds = buildSystem.areas.filter(a => a.world);
+    if (buildWorlds.length < 2) return 'в системе нет двух миров для проверки фабрик';
+    const usedWorld = buildWorlds[0].pos, newWorld = buildWorlds[1].pos;
+    FS_RULES.addStructure(build, 0, 'factory', buildSystem.id, usedWorld);
+    guard(build, 0, buildSystem.id, newWorld);
+    const buildView = FS_RULES.view(build, 2);
+    const candidate = bot.structureCandidates(buildView, FS_RULES.system(buildView, buildSystem.id), 14)
+        .find(c => c.structure === 'factory' && c.pos === newWorld);
+    eq(!!candidate, true, 'бот может законно предложить фабрику на другом мире команды');
+    eq(bot.structureCandidates(buildView, FS_RULES.system(buildView, buildSystem.id), 14)
+        .some(c => c.structure === 'factory' && c.pos === usedWorld), false, 'на мире фабрики партнёра второй постройки нет');
+    const baseline = coalEmpty(2, 1, 7, BOT_FACTIONS);
+    guard(baseline, 0, buildSystem.id, newWorld);
+    const baselineView = FS_RULES.view(baseline, 2);
+    const withoutFactory = bot.structureCandidates(baselineView, FS_RULES.system(baselineView, buildSystem.id), 14)
+        .find(c => c.structure === 'factory' && c.pos === newWorld);
+    eq(candidate.score < withoutFactory.score, true, 'уже имеющаяся фабрика команды понижает ценность, но не запрещает ещё одну');
+
+    // Игрок уже положил приказ Deploy в систему с фабрикой. Второй жетон этого
+    // вида разрешён правилами, но когда другой приказ выгоднее, бот не должен
+    // повторять производство в той же системе только потому, что не увидел ход партнёра.
+    const plan = coalPlanning(2);
+    const first = plan.systems[0], other = plan.systems[2];
+    FS_RULES.addStructure(plan, 0, 'factory', first.id, worldOf(plan, first.id));
+    FS_RULES.player(plan, 0).setMateriel(14);
+    plan.turn = 0;
+    eq(FS_RULES.apply(plan, 0, { type: 'placeOrder', system: first.id, order: 'deploy' }).ok, true, 'человек команды положил первое развёртывание');
+    plan.turn = 2;
+    const planningView = FS_RULES.view(plan, 2);
+    const top = planningView.systems.find(s => s.id === first.id).tokens.at(-1);
+    eq(top && top.seat === 0 && top.order, 'deploy', 'боту виден верхний жетон союзника');
+    eq(FS_RULES.orderLeft(planningView, 2, 'deploy'), 1, 'команде доступен ещё один, а не ноль жетонов Deploy');
+    eq(bot.teammatesPlaced(planningView).deploys, 1, 'бот знает, что одно развёртывание уже запланировано командой');
+    const legal = JSON.parse(JSON.stringify(plan));
+    legal.turn = 2;
+    eq(FS_RULES.apply(legal, 2, { type: 'placeOrder', system: first.id, order: 'deploy' }).ok, true,
+        'второй командный Deploy в той же системе законен: это выбор стратегии, не запрет правил');
+    const natural = FS_BOT.create({ seat: 2, seed: 'coal-35|actual', level: 'veteran' }).next(planningView);
+    eq(!!(natural && natural.cmd && natural.cmd.type === 'placeOrder'
+        && !(natural.cmd.order === 'deploy' && natural.cmd.system === first.id)), true,
+        'в настоящем состоянии бот не дублирует Deploy в системе партнёра, когда есть более подходящие варианты');
+    // Изолируем именно предпочтение места: даже если Deploy — единственный вид,
+    // которому тест разрешает высокий балл, видимый приказ партнёра даёт другой системе перевес.
+    const planner = FS_BOT.create({ seat: 2, seed: 'coal-35|planning', level: 'veteran' });
+    planner.orderScore = (_view, kind, sys) => kind === 'deploy'
+        ? (sys.id === first.id ? 100 : sys.id === other.id ? 99 : -100) : -100;
+    const step = planner.next(planningView);
+    eq(step && step.cmd && step.cmd.type === 'placeOrder' && step.cmd.order, 'deploy', 'бот использует оставшийся командный жетон развёртывания');
+    eq(step.cmd.system, other.id, 'бот кладёт второй приказ в другую подходящую систему');
 });
 
 // ============================================================================

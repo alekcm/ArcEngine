@@ -2728,13 +2728,60 @@ screen('event-panel-1', 'панель события соперника пока
     });
 });
 
+screen('event-choice-confirm-1', 'карта события открывается по нажатию, но выбирается только после подтверждения; текстовый скролл-столбец убран', () => {
+    return withAltUI(({ root }) => {
+        const st = party('event-choice-confirm');
+        const player = st.players[0];
+        const cards = FS_CATALOG_SCREENS.eventCards(player.faction);
+        const scheme = cards.find(card => card.type === 'scheme');
+        const tactic = cards.find(card => card.type === 'tactic');
+        if (!scheme || !tactic) return player.faction + ': нет схемы и тактики для проверки';
+        st.phase = 'refresh'; st.turn = 0;
+        st.event = { seat: 0, drawn: [scheme.name, tactic.name], chosen: null, stormMoved: false };
+        const view = FS_RULES.view(st, 0);
+        const sent = [];
+        const game = Object.assign(Object.create(FS_GAME.prototype), {
+            state: view, mode: 'idle', pending: null, status: '',
+            net: { cmd: command => { sent.push(command); return { ok: true }; } },
+        });
+        const panel = { title: '', text: '', status: '', actions: [], mode: 'idle' };
+        game.panelRefresh(view, panel);
+        if (panel.cardChoices) return 'внизу панели остался полный прокручиваемый список карт';
+        if (!panel.hand || panel.hand.length !== 2) return 'не показаны оба варианта события';
+        FSUI.update(view, panel);
+        if (root.querySelector('.fs-card-choices')) return 'в интерфейсе остался скролл-столбец полных карт';
+        const choices = nodesWithClass(root, 'fs-hand-card');
+        const rowFor = name => choices.find(row => textsOf(row).includes(name));
+        const schemeRow = rowFor(scheme.name), tacticRow = rowFor(tactic.name);
+        if (!schemeRow || !tacticRow) return 'не показаны названия обеих карт события';
+        if (schemeRow.title || tacticRow.title) return 'на карте события осталась стандартная браузерная подсказка';
+        const schemeIcon = schemeRow.querySelector('.fs-hand-icon');
+        const tacticIcon = tacticRow.querySelector('.fs-hand-icon');
+        if (!schemeIcon || schemeIcon.getAttribute('data-icon') !== 'ui.card') return 'карта, уходящая в руку, не получила уникальный значок';
+        if (!tacticIcon || tacticIcon.getAttribute('data-icon') !== 'order.event') return 'моментальная карта не получила уникальный значок';
+        schemeRow.click();
+        if (sent.length) return 'первый щелчок уже выбрал карту на сервере';
+        const modal = root.querySelector('.fs-event-overlay');
+        if (!modal || !textsOf(modal).includes(scheme.name) || !textsOf(modal).includes(scheme.text)) return 'по нажатию не показана сама карта целиком';
+        const confirm = nodesWithClass(modal, 'fs-event-modal-confirm')[0];
+        if (!confirm || !textsOf(confirm).includes('Выбрать событие')) return 'нет отдельного подтверждения выбора карты';
+        confirm.click();
+        if (sent.length !== 1 || sent[0].type !== 'drawEvent' || sent[0].card !== scheme.name) return 'подтверждение отправило не выбранную карту';
+        return true;
+    });
+});
+
 screen('layout-4', 'во время боя плашки раунда нет вовсе, после боя она возвращается с прежним состоянием', () => {
     return withAltUI(({ root }) => {
         const normal = party('layout-header');
         const { st } = chipBattle('layout-header-combat');
         FSUI.renderModern(normal, SCREEN_CTX);
         if (!root.querySelector('.fs-topbar')) return 'до боя пропала плашка партии';
-        root.querySelector('.fs-topbar-toggle').click();
+        if (root.querySelector('.fs-compass')) return 'в плашке фазы всё ещё отображается север';
+        const barToggle = root.querySelector('.fs-topbar-toggle');
+        if (!barToggle || barToggle.children[0].getAttribute('data-icon') !== 'ui.down') return 'открытая плашка не показывает значок «скрыть»';
+        barToggle.click();
+        if (root.querySelector('.fs-topbar-toggle').children[0].getAttribute('data-icon') !== 'ui.up') return 'скрытая плашка не показывает значок «раскрыть»';
         if (FSUI.panelState().topbar) return 'плашка не свернулась до боя';
         FSUI.renderModern(st, battleLayoutContext());
         if (root.querySelector('.fs-topbar') || root.querySelector('.fs-topbar-toggle')) return 'в бою плашка или её кнопка осталась';
@@ -2769,6 +2816,30 @@ screen('layout-5', 'участники видны в бою справа све�
         if (rail.querySelector('.fs-card')) return 'переключатель не скрыл участников';
         root.querySelector('.fs-panel-switch').click();
         if (!root.querySelector('.fs-left-rail').querySelector('.fs-card')) return 'переключатель не вернул участников';
+        return true;
+    });
+});
+
+screen('layout-players-drag-1', 'панель участников перетаскивается мышью, остаётся на месте после перерисовки и ограничена экраном', () => {
+    return withAltUI(({ root, fireWindow }) => {
+        const state = FS_RULES.view(party('players-panel-drag'), 0);
+        FSUI.renderModern(state, SCREEN_CTX);
+        const rail = root.querySelector('.fs-left-rail');
+        const grab = root.querySelector('.fs-player-panel-grab');
+        if (!rail || !grab) return 'не найдена панель участников или её область перетаскивания';
+        rail.getBoundingClientRect = () => ({ left: 500, top: 100, width: 300, height: 300 });
+        grab.dispatch('pointerdown', { button: 0, isPrimary: true, pointerId: 17, clientX: 510, clientY: 120 });
+        if (!FSUI.playersPanelDrag) return 'нажатие на заголовок не начинает перетаскивание';
+        fireWindow('pointermove', { pointerId: 17, clientX: 590, clientY: 210 });
+        if (rail.style.left !== '580px' || rail.style.top !== '190px') return 'панель не последовала за мышью: ' + rail.style.left + ', ' + rail.style.top;
+        fireWindow('pointerup', { pointerId: 17, clientX: 590, clientY: 210 });
+        if (FSUI.playersPanelDrag || !FSUI.playersPanelPosition) return 'перетаскивание не завершилось и не сохранило координаты';
+        FSUI.renderModern(state, SCREEN_CTX);
+        const rebuilt = root.querySelector('.fs-left-rail');
+        if (rebuilt.style.left !== '580px' || rebuilt.style.top !== '190px') return 'после перерисовки панель вернулась на прежнее место';
+        const styles = cssRules('js/fs/FSUI.css');
+        const grabStyle = styles.find(([selector]) => selector === '.fs-player-panel-grab');
+        if (!grabStyle || !/cursor\s*:\s*grab/.test(grabStyle[1])) return 'у заголовка нет подсказки мышью, что его можно перетаскивать';
         return true;
     });
 });
@@ -3960,6 +4031,26 @@ screen('team-strike-1', 'орбитальный удар по союзникам
     // Панель удара открывается только назначающему: союзник по стороне ждёт, а противник — тем более.
     const waiting = seat => vm.runInContext('StrikeDamage', ctx).of(FS_RULES.view(st, seat)).waiting(seat);
     if (JSON.stringify([0, 1, 2, 3].map(waiting)) !== '[false,true,false,false]') return 'панель удара открыта не одному месту 1: ' + [0, 1, 2, 3].map(waiting);
+    return true;
+});
+
+screen('deploy-no-factory-ui', 'приказ развёртывания прямо говорит, что без фабрики или её аналога нельзя производить войска', () => {
+    const st = party('deploy-no-factory');
+    st.units = []; st.structures = []; st.objectives = []; st.storms = [];
+    for (const sys of st.systems) sys.tokens = [];
+    const sys = st.systems[0];
+    st.phase = 'operations'; st.turn = 0;
+    st.order = { seat: 0, order: 'deploy', system: sys.id, pos: null, phase: 'deploy' };
+    const view = FS_RULES.view(st, 0);
+    const game = Object.assign(Object.create(FS_GAME.prototype), {
+        state: view, mode: 'idle', pending: null, status: '', warn: '', deployOpts: null,
+        refresh: nothing, highlightPlace: nothing, net: { cmd: nothing },
+    });
+    const panel = { title: '', text: '', status: '', actions: [], mode: 'idle' };
+    game.panelDeploy(view, panel);
+    const expected = 'В этой области нет фабрики или её фракционного аналога, войска в ней производить нельзя.';
+    if (panel.text !== expected) return 'пояснение об отсутствии фабрики не показано: ' + panel.text;
+    if (panel.actions.some(action => action.kind === 'pick' && ['mark.ground', 'mark.ship'].includes(action.icon))) return 'кнопки производства войск доступны без фабрики';
     return true;
 });
 
@@ -6117,6 +6208,8 @@ function withAltUI(check) {
         lobby: FSUI.currentLobby, pressed: FSUI.pressedPointer, deferred: FSUI.deferredRender,
         actionStage: FSUI.actionStage, renderState: FSUI.renderState, renderCtx: FSUI.renderCtx, lastCtx: FSUI.lastCtx, added: FSUI.added,
         panels: FSUI.panels, factionSeat: FSUI.factionSeat, drawerTab: FSUI.drawerTab, drawerHandIndex: FSUI.drawerHandIndex, drawerMounted: FSUI.drawerMounted, helpOpen: FSUI.helpOpen,
+        playersPanelPosition: FSUI.playersPanelPosition, playersPanelPositionLoaded: FSUI.playersPanelPositionLoaded,
+        playersPanelDrag: FSUI.playersPanelDrag, playersPanelDragHandlers: FSUI.playersPanelDragHandlers,
         plaqueEl: FSUI.plaqueEl, plaqueInfo: FSUI.plaqueInfo,
         body: ctx.document.body, create: ctx.document.createElement, createText: ctx.document.createTextNode, docAdd: ctx.document.addEventListener,
         docRemove: ctx.document.removeEventListener, hidden: ctx.document.hidden,
@@ -6138,7 +6231,12 @@ function withAltUI(check) {
         const events = new Map();
         n.addEventListener = listen(events);
         n.removeEventListener = unlisten(events);
-        n.click = () => { if (!n.disabled) for (const fn of events.get('click') || []) fn({ target: n, preventDefault: nothing }); };
+        n.dispatch = (type, data) => {
+            const event = Object.assign({ target: n, preventDefault: nothing }, data || {});
+            for (const fn of events.get(type) || []) fn(event);
+            return event;
+        };
+        n.click = () => { if (!n.disabled) n.dispatch('click'); };
         const classes = () => new Set(String(n.className).split(/\s+/).filter(Boolean));
         const write = set => { n.className = Array.from(set).join(' '); };
         n.classList = {
@@ -6185,6 +6283,7 @@ function withAltUI(check) {
         FSUI.currentLobby = null; FSUI.pressedPointer = null; FSUI.deferredRender = null;
         FSUI.renderState = null; FSUI.renderCtx = null; FSUI.panels = null;
         FSUI.factionSeat = null; FSUI.drawerTab = 'faction'; FSUI.drawerHandIndex = 0; FSUI.helpOpen = false; FSUI.plaqueEl = null; FSUI.plaqueInfo = null;
+        FSUI.playersPanelPosition = null; FSUI.playersPanelPositionLoaded = false; FSUI.playersPanelDrag = null; FSUI.playersPanelDragHandlers = null;
         const root = FSUI.mount();
         return check({ root, node, fireWindow: (type, data) => fire(winEvents, type, data),
             fireDocument: (type, data) => fire(docEvents, type, data) });
@@ -6195,6 +6294,8 @@ function withAltUI(check) {
         FSUI.lastCtx = saved.lastCtx; FSUI.added = saved.added;
         FSUI.panels = saved.panels; FSUI.factionSeat = saved.factionSeat; FSUI.drawerTab = saved.drawerTab; FSUI.drawerHandIndex = saved.drawerHandIndex; FSUI.drawerMounted = saved.drawerMounted;
         FSUI.helpOpen = saved.helpOpen; FSUI.plaqueEl = saved.plaqueEl; FSUI.plaqueInfo = saved.plaqueInfo;
+        FSUI.playersPanelPosition = saved.playersPanelPosition; FSUI.playersPanelPositionLoaded = saved.playersPanelPositionLoaded;
+        FSUI.playersPanelDrag = saved.playersPanelDrag; FSUI.playersPanelDragHandlers = saved.playersPanelDragHandlers;
         ctx.document.body = saved.body; ctx.document.createElement = saved.create; ctx.document.createTextNode = saved.createText;
         ctx.document.addEventListener = saved.docAdd; ctx.document.removeEventListener = saved.docRemove;
         ctx.document.hidden = saved.hidden; ctx.addEventListener = saved.windowAdd; ctx.removeEventListener = saved.windowRemove;
