@@ -6284,6 +6284,88 @@ screen('faction-unit-models-2', 'FSModelLoaders разбирает Хелебо�
 });
 
 // ============================================================================
+//  Планетные текстуры: линии и завихрения должны жить по всей планете.
+//  Обе картины рисуются на 2D-холсте, поэтому подменяем DynamicTexture
+//  записывающей заглушкой и смотрим, куда легли пути и эллипсы.
+// ============================================================================
+screen('planet-paint-1', 'погода, полосы газовых миров и облака покрывают всю планету, а не собираются в центр', () => {
+    const size = 512, R = size / 2;
+    const makeCanvas = () => {
+        const out = { strokes: [], fills: [], ellipses: [] };
+        let path = null;
+        const gradient = () => ({ addColorStop: () => undefined });
+        const c2d = {
+            clearRect: () => undefined, save: () => undefined, restore: () => undefined,
+            beginPath: () => { path = { pts: [] }; },
+            closePath: () => { if (path) path.closed = true; },
+            moveTo: (x, y) => { if (path) path.pts.push([x, y]); },
+            lineTo: (x, y) => { if (path) path.pts.push([x, y]); },
+            bezierCurveTo: () => undefined,
+            arc: () => undefined, clip: () => undefined,
+            fillRect: () => undefined, strokeRect: () => undefined,
+            ellipse: (x, y, rx, ry, rot) => out.ellipses.push({ x, y, rx, ry, rot }),
+            fill: () => { if (path) out.fills.push(path); path = null; },
+            stroke: () => { if (path) out.strokes.push(path); path = null; },
+            createRadialGradient: gradient, createLinearGradient: gradient,
+            measureText: () => ({ width: 0 }), fillText: () => undefined, strokeText: () => undefined,
+            setLineDash: () => undefined,
+        };
+        return { out, c2d };
+    };
+    const saved = ctx.BABYLON.DynamicTexture;
+    const canvases = [];
+    ctx.BABYLON.DynamicTexture = function () {
+        const made = makeCanvas();
+        canvases.push(made.out);
+        this.hasAlpha = false;
+        this.getContext = () => made.c2d;
+        this.update = () => undefined;
+        this.vScale = 1; this.vOffset = 0;
+    };
+    const view = { scene: null, planetMaterials: new Map() };
+    try {
+        // 1. Обычный мир: тонкие волны идут от края до края и разложены по
+        //    всей высоте диска, а не сбиваются в одну пачку.
+        FS_VIEW.planetTexture(view, 'Testworld', null);
+        const weather = canvases.at(-1).strokes.filter(p => p.pts.length >= 40);
+        if (weather.length < 16) return 'волн слишком мало: ' + weather.length;
+        for (const wave of weather) {
+            const xs = wave.pts.map(p => p[0]);
+            if (Math.min(...xs) > 2 || Math.max(...xs) < size - 2) return 'волна не проходит через всю планету: x ' + Math.min(...xs) + '…' + Math.max(...xs);
+        }
+        const ys = weather.map(p => p.pts[0][1]);
+        if (Math.min(...ys) > 40 || Math.max(...ys) < size - 40) return 'волны собрались в полосе: y ' + Math.min(...ys) + '…' + Math.max(...ys);
+
+        // 2. Газовый мир: каждая полоса — длинная волна через весь диск,
+        //    полосы покрывают почти всю высоту.
+        FS_VIEW.planetTexture(view, 'Vigilus', null);
+        const bands = canvases.at(-1).fills.filter(p => p.pts.length >= 100);
+        if (bands.length < 10) return 'полос газового мира слишком мало: ' + bands.length;
+        for (const band of bands) {
+            const xs = band.pts.map(p => p[0]);
+            if (Math.min(...xs) > 2 || Math.max(...xs) < size - 2) return 'полоса не проходит через всю планету';
+        }
+        const bandYs = bands.map(p => p.pts[0][1]);
+        if (Math.min(...bandYs) > 40 || Math.max(...bandYs) < size - 40) return 'полосы собрались в середине: y ' + Math.min(...bandYs) + '…' + Math.max(...bandYs);
+
+        // 3. Облака: центры распределены по площади диска, а не сидят клубком
+        //    в середине; край тоже получает свою погоду.
+        FS_VIEW.planetCloudTexture(view, 'Testcloud');
+        const clouds = canvases.at(-1).ellipses;
+        if (clouds.length < 24) return 'облаков слишком мало: ' + clouds.length;
+        const radii = clouds.map(c => Math.hypot(c.x - R, c.y - R));
+        if (Math.max(...radii) < R * .78) return 'облака не доходят до края: максимум ' + Math.round(Math.max(...radii));
+        if (radii.filter(r => r < R * .25).length > 3) return 'облака сбились в клубок в середине';
+        const quadrants = [0, 0, 0, 0];
+        for (const c of clouds) quadrants[(c.x >= R ? 1 : 0) + (c.y >= R ? 2 : 0)]++;
+        if (quadrants.some(n => n < 3)) return 'облака не во всех четвертях: ' + quadrants.join('/');
+        return true;
+    } finally {
+        ctx.BABYLON.DynamicTexture = saved;
+    }
+});
+
+// ============================================================================
 await Promise.all(pendingScreens);
 console.log('\n' + (failed.length
     ? C.red + C.b + '  Экраны: ' + failed.length + ' провалов из ' + done + '.' + C.r

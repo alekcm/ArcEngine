@@ -668,31 +668,76 @@ const FSView = {
             ground.addColorStop(0, base); ground.addColorStop(.55, base); ground.addColorStop(1, '#0a1119');
         }
         ctx.fillStyle = ground; ctx.fillRect(0, 0, size, size);
-        // Continents (gas worlds get long bands instead).
-        for (let i = 0; i < (gas ? 16 : 30); i++) {
-            const x = 24 + rand() * (size - 48), y = 24 + rand() * (size - 48);
-            if (Math.hypot(x - R, y - R) > R - 18) continue;
-            const rx = gas ? 46 + rand() * 120 : 14 + rand() * 62;
-            const ry = gas ? 6 + rand() * 16 : 10 + rand() * 44;
-            ctx.globalAlpha = gas ? .22 + rand() * .2 : .3 + rand() * .4;
-            ctx.fillStyle = gas ? (rand() > .5 ? '#f6e2b8' : '#7b5d78')
-                : ice ? (rand() > .45 ? '#eaf4f4' : '#96b3c1')
+        // Gas giants get long latitude bands, not blobs: every band runs from
+        // rim to rim, and the bands are spread over the whole disc instead of
+        // gathering into one bundle around the equator.
+        if (gas) {
+            const bands = 12;
+            for (let i = 0; i < bands; i++) {
+                const y = 8 + (size - 16) * (i + .5) / bands;
+                const amp = 4 + rand() * 11;
+                const period = 1.1 + rand() * 2.2;
+                const phase = rand() * Math.PI * 2;
+                const thick = 7 + rand() * 18;
+                ctx.globalAlpha = .16 + rand() * .22;
+                ctx.fillStyle = rand() > .45 ? '#f6e2b8' : '#7b5d78';
+                ctx.beginPath();
+                const steps = 72;
+                for (let k = 0; k <= steps; k++) {
+                    const x = size * k / steps;
+                    const yy = y + Math.sin(x / size * Math.PI * 2 * period + phase) * amp;
+                    if (!k) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+                }
+                for (let k = steps; k >= 0; k--) {
+                    const x = size * k / steps;
+                    const yy = y + thick + Math.sin(x / size * Math.PI * 2 * period + phase) * amp;
+                    ctx.lineTo(x, yy);
+                }
+                ctx.closePath(); ctx.fill();
+            }
+        } else {
+            // Ground: an even spiral of blobs over the whole disc (area-uniform),
+            // so no planet ends up with all of its continents in the middle.
+            const blobs = 26;
+            for (let i = 0; i < blobs; i++) {
+                const t = (i + .5) / blobs;
+                const rr = Math.sqrt(t) * (R - 30);
+                const angle = i * 2.399963229728653 + (rand() - .5) * .6;
+                const x = R + Math.cos(angle) * rr;
+                const y = R + Math.sin(angle) * rr;
+                const room = 1 - rr / R * .4;
+                const rx = (12 + rand() * 54) * room;
+                const ry = (9 + rand() * 34) * room;
+                ctx.globalAlpha = .26 + rand() * .34;
+                ctx.fillStyle = ice ? (rand() > .45 ? '#eaf4f4' : '#96b3c1')
                     : ocean ? (rand() > .42 ? '#78ab74' : '#cbb083')
                         : (rand() > .48 ? '#b98f63' : '#4b4e58');
-            ctx.beginPath(); ctx.ellipse(x, y, rx, ry, (rand() - .5) * 1.4, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.ellipse(x, y, rx, ry, (rand() - .5) * 1.4, 0, Math.PI * 2); ctx.fill();
+            }
         }
         // The poles.
         ctx.globalAlpha = .5;
         ctx.fillStyle = '#eaf6ff';
         ctx.beginPath(); ctx.ellipse(R, R * .1, R * .78, R * .16, 0, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.ellipse(R, size - R * .1, R * .82, R * .18, 0, 0, Math.PI * 2); ctx.fill();
-        // Weather.
-        for (let i = 0; i < 26; i++) {
-            const y = 20 + rand() * (size - 40);
-            ctx.globalAlpha = .05 + rand() * .12;
-            ctx.strokeStyle = '#e8f7ff'; ctx.lineWidth = 1 + rand() * 4;
+        // Weather: thin waves spread evenly from pole to pole. Each one crosses
+        // the whole face, so the pattern reads as a planet-wide current and not
+        // as a single tangle of lines.
+        const weather = 18;
+        for (let i = 0; i < weather; i++) {
+            const y = size * (i + .5) / weather + (rand() - .5) * size / weather * .5;
+            const amp = 3 + rand() * 8;
+            const period = .8 + rand() * 1.7;
+            const phase = rand() * Math.PI * 2;
+            ctx.globalAlpha = .05 + rand() * .1;
+            ctx.strokeStyle = '#e8f7ff'; ctx.lineWidth = .9 + rand() * 2.2;
             ctx.beginPath();
-            ctx.moveTo(0, y); ctx.bezierCurveTo(R * .7, y - 14, R * 1.4, y + 16, size, y - 2); ctx.stroke();
+            for (let k = 0; k <= 56; k++) {
+                const x = size * k / 56;
+                const yy = y + Math.sin(x / size * Math.PI * 2 * period + phase) * amp;
+                if (!k) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+            }
+            ctx.stroke();
         }
         // Lit from the top-left: a planet reads as a body, not as a sticker.
         ctx.globalAlpha = 1;
@@ -722,12 +767,26 @@ const FSView = {
         ctx.clearRect(0, 0, size, size);
         ctx.save();
         ctx.beginPath(); ctx.arc(R, R, R - 3, 0, Math.PI * 2); ctx.clip();
-        for (let i = 0; i < 22; i++) {
-            const y = 40 + rand() * (size - 80), h = 10 + rand() * 26;
-            ctx.globalAlpha = .06 + rand() * .13;
+        // Clouds: a golden-angle spiral covers the whole disc by area, so the
+        // swirls stay planet-sized and planet-wide instead of knotting in the
+        // middle. Near the rim the streaks turn with the edge and get shorter.
+        const clouds = 30;
+        for (let i = 0; i < clouds; i++) {
+            // Golden-angle placement by area: every ring of the disc gets its
+            // own share of the weather. The old random centres left the middle
+            // of the planet as one dense knot and the rim almost clear.
+            const rr = (R - 18) * Math.sqrt((i + .8) / clouds);
+            const angle = i * 2.399963229728653 + (rand() - .5) * .35;
+            const x = R + Math.cos(angle) * rr;
+            const y = R + Math.sin(angle) * rr;
+            const w = 26 + rand() * 74;
+            const h = 4 + rand() * 9;
+            ctx.globalAlpha = .05 + rand() * .11;
             ctx.fillStyle = '#f2fbff';
             ctx.beginPath();
-            ctx.ellipse(rand() * size, y, 60 + rand() * 130, h, (rand() - .5) * .5, 0, Math.PI * 2);
+            // Cloud streets follow the latitude, with a slight tilt, so the
+            // whole planet gets the same weather instead of a criss-cross knot.
+            ctx.ellipse(x, y, w, h, Math.sin(angle) * .3 + (rand() - .5) * .35, 0, Math.PI * 2);
             ctx.fill();
         }
         ctx.restore();
