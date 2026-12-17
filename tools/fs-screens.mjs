@@ -142,6 +142,7 @@ const CAMERA = vm.runInContext('CameraController', ctx);
 const FS_GAME = vm.runInContext('FSGame', ctx);
 const BOARD_SETUP = vm.runInContext('BoardSetup', ctx);
 const FS_CATALOG_SCREENS = vm.runInContext('FS_CATALOG', ctx);
+const FS_ICONS_SCREENS = vm.runInContext('FSIcons', ctx);
 const FS_BOT_SCREENS = vm.runInContext('FS_BOT', ctx);
 FSUI.modernRoot = el();
 
@@ -5711,7 +5712,55 @@ screen('view-keep-3', 'кубик летит в том же узле, пока �
     });
 });
 
-screen('coal-matte-1', 'фигуры командной партии матовые, без свечения: флаги, жетоны целей, жетоны приказов и запасные отряды не светятся; в обычной партии светятся, как прежде', () => {
+screen('faction-flags-1', 'у каждой фракции свой флаг-иконка; закрытый жетон приказа показывает его, а жетон цели — знамя цвета фракции на подставке того же цвета', () => {
+    const factionIds = FS_CATALOG_SCREENS.factions.map(f => f.id);
+    const sigils = factionIds.map(id => FS_ICONS_SCREENS.factionSigil(id));
+    if (new Set(sigils).size !== factionIds.length) return 'у фракций повторяются иконки: ' + sigils.join(', ');
+    for (const id of factionIds) if (!FS_ICONS_SCREENS.svg(FS_ICONS_SCREENS.factionSigil(id))) return id + ': иконка не рисуется';
+    return boardScene(({ scene, view, app }) => {
+        const st = party('faction-flags');
+        // Make the players' paints deliberately different from the faction
+        // colours: the objective token must still be faction-coloured.
+        st.players.forEach((p, i) => { p.color = i % 2 ? '#ff00ff' : '#00ffff'; });
+        const sys = st.systems.find(s => s.areas.some(a => a.world));
+        const owner = st.players.find(p => p.faction === 'имперская-гвардия') || st.players[0];
+        sys.tokens.push({ seat: owner.seat, order: 'advance', faceUp: false });
+        FS_VIEW.update(app, view, st);
+
+        for (const o of st.objectives) {
+            const plinth = scene.getMeshByName('fs-objective-plinth-' + o.id);
+            const face = scene.getMeshByName('fs-objective-face-' + o.id);
+            const cloth = scene.getMeshByName('fs-objective-flagcloth-' + o.id);
+            const emblem = scene.getMeshByName('fs-objective-flagemblem-' + o.id + '-1');
+            if (!plinth || !face || !cloth || !emblem) return 'жетон цели ' + o.id + ' собран не полностью';
+            const color = String(FS_CATALOG_SCREENS.factionColor(o.faction)).toLowerCase();
+            const paint = mesh => String(mesh.material && mesh.material.diffuseColor.toHexString()).toLowerCase();
+            if (paint(plinth) !== color) return o.faction + ': подставка ' + paint(plinth) + ' вместо ' + color;
+            if (paint(face) !== color) return o.faction + ': медальон ' + paint(face) + ' вместо ' + color;
+            if (paint(cloth) !== color) return o.faction + ': флаг ' + paint(cloth) + ' вместо ' + color;
+            if (!emblem.material.diffuseTexture || emblem.material.diffuseTexture.name !== 'fs-objective-flag-' + o.faction) {
+                return o.faction + ': на флаге нет иконки фракции';
+            }
+            for (const mesh of [plinth, face, cloth, emblem]) {
+                const e = mesh.material.emissiveColor;
+                if (e && e.r + e.g + e.b > 0.001) return o.faction + ': жетон цели светится';
+            }
+        }
+
+        const top = scene.getMeshByName('fs-tok-top-' + sys.id + '-' + (sys.tokens.length - 1));
+        if (!top || !top.material.diffuseTexture) return 'у закрытого жетона приказа нет лица';
+        if (top.material.diffuseTexture.name !== 'fs-faction-' + owner.faction) {
+            return 'закрытый жетон приказа показывает не флаг фракции: ' + top.material.diffuseTexture.name;
+        }
+        const body = scene.getMeshByName('fs-tok-body-' + sys.id + '-' + (sys.tokens.length - 1));
+        if (body && body.material.emissiveColor && body.material.emissiveColor.r + body.material.emissiveColor.g + body.material.emissiveColor.b > 0.001) {
+            return 'жетон приказа светится';
+        }
+        return true;
+    });
+});
+
+screen('coal-matte-1', 'фигуры командной партии матовые, без свечения; в обычной партии светятся только отряды, а жетоны приказов и целей — никогда', () => {
     const four = ['эльдары', 'орки', 'некроны', 'тираниды'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
     // What the player would see of the pieces of a table: every material of the flags, the objective gems, the order
     // tokens and the fallback unit meshes, and how many of them give light of their own.
@@ -5719,7 +5768,7 @@ screen('coal-matte-1', 'фигуры командной партии матов�
         const sys = state.systems.find(s => s.areas.some(a => a.world));
         sys.tokens.push({ seat: 0, order: 'advance', faceUp: false }, { seat: 1, order: 'dominate', faceUp: true });
         FS_VIEW.update(app, view, state);
-        const pieces = scene.materials.filter(m => /^fs-(flag-cloth|tok-body|objective|unit\d|unit-engine)/.test(m.name));
+        const pieces = scene.materials.filter(m => /^fs-(flag-cloth|flag-emblem|tok-body|objective|unit\d|unit-engine)/.test(m.name));
         const kinds = new Set(pieces.map(m => m.name.replace(/^fs-/, '').replace(/[-\d].*$/, '')));
         const glows = pieces.filter(m => m.emissiveColor && m.emissiveColor.r + m.emissiveColor.g + m.emissiveColor.b > 0.001);
         return { kinds: [...kinds].sort(), glows: glows.map(m => m.name), matte: !!view.matte };
@@ -5733,9 +5782,10 @@ screen('coal-matte-1', 'фигуры командной партии матов�
     }
     const ffa = lights(FS_RULES.newReadyGame({ seed: 'coal-matte', players: four }));
     if (ffa.matte) return 'обычная партия помечена матовой';
-    if (!ffa.glows.some(n => /flag-cloth/.test(n)) || !ffa.glows.some(n => /tok-body/.test(n)) || !ffa.glows.some(n => /objective/.test(n))
-        || !ffa.glows.some(n => /unit\d/.test(n)) || !ffa.glows.some(n => /unit-engine/.test(n))) {
-        return 'в обычной партии фигуры перестали светиться: ' + ffa.glows.join(', ');
+    const litTokens = ffa.glows.filter(n => /flag-cloth|flag-emblem|tok-body|objective/.test(n));
+    if (litTokens.length) return 'жетоны приказов и целей светятся и в обычной партии: ' + litTokens.join(', ');
+    if (!ffa.glows.some(n => /unit\d/.test(n)) || !ffa.glows.some(n => /unit-engine/.test(n))) {
+        return 'в обычной партии отряды перестали светиться: ' + ffa.glows.join(', ');
     }
     return true;
 });
@@ -6477,6 +6527,53 @@ screen('ship-world-1', 'корабль-улей и крафтворлд стро
         B.DynamicTexture = savedDT;
         World3D.addObject = savedAdd;
         if (icons) icons.canvas = savedIcon;
+        ctx.BABYLON = oldBabylon;
+        scene.dispose();
+        engine.dispose();
+    }
+});
+
+// ============================================================================
+//  Флаги фракций: лицо закрытого жетона приказа и полотно флага цели рисуются
+//  векторами, без буквенных сокращений и без шрифта вообще.
+// ============================================================================
+screen('faction-textures-1', 'флаги всех 12 фракций рисуются векторами, без двухбуквенных подписей', () => {
+    if (!realBabylon) realBabylon = createRequire(import.meta.url)(path.join(ROOT, 'libs/babylon.js'));
+    const B = realBabylon;
+    const oldBabylon = ctx.BABYLON;
+    ctx.BABYLON = B;
+    const engine = new B.NullEngine();
+    const scene = new B.Scene(engine);
+    const drawn = [];
+    const brush = new Proxy(function () {}, {
+        get: (target, key) => {
+            if (key === 'fillText' || key === 'strokeText') return (...args) => drawn.push([key, ...args]);
+            if (key === 'measureText') return () => ({ width: 10 });
+            if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => brush;
+            return () => brush;
+        },
+        set: () => true,
+        apply: () => brush,
+    });
+    const savedTexture = B.DynamicTexture;
+    B.DynamicTexture = function (name) {
+        this.name = name;
+        this.hasAlpha = false;
+        this.getContext = () => brush;
+        this.update = () => undefined;
+    };
+    const view = { scene, factionTex: new Map(), factionFlagTex: new Map() };
+    try {
+        for (const f of FS_CATALOG_SCREENS.factions) {
+            const face = FS_VIEW.factionTexture(view, f.id);
+            const flag = FS_VIEW.factionFlagTexture(view, f.id);
+            if (!face || !flag) return f.id + ': флаг не создался';
+        }
+        if (drawn.length) return 'на флаге появилась буквенная подпись: ' + drawn.slice(0, 3).join('|');
+        if (view.factionTex.size !== FS_CATALOG_SCREENS.factions.length) return 'не у всех фракций свой жетон';
+        return true;
+    } finally {
+        B.DynamicTexture = savedTexture;
         ctx.BABYLON = oldBabylon;
         scene.dispose();
         engine.dispose();

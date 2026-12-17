@@ -520,7 +520,9 @@ const FSView = {
         return tex;
     },
 
-    // The other face of the order token: the mark of the faction that laid it.
+    // The other face of the order token: the banner of the faction that laid
+    // it. The cloth carries the faction colour, the blazon is bone with a dark
+    // silhouette, so the token reads without a two-letter abbreviation.
     factionTexture(view, factionId) {
         if (!view.factionTex) view.factionTex = new Map();
         if (view.factionTex.has(factionId)) return view.factionTex.get(factionId);
@@ -528,28 +530,117 @@ const FSView = {
         const tex = new BABYLON.DynamicTexture('fs-faction-' + factionId, { width: S, height: S }, view.scene, true);
         tex.hasAlpha = true;
         const ctx = /** @type {any} */ (tex.getContext());
+        // The setup screens of the checks use a texture without a painter; the
+        // real DynamicTexture always has one.
+        if (!ctx || typeof ctx.clearRect !== 'function') return tex;
         const color = FS_CATALOG.factionColor(factionId);
         const c = S / 2;
         ctx.clearRect(0, 0, S, S);
         ctx.fillStyle = 'rgba(16,13,20,.92)';
         ctx.beginPath(); ctx.arc(c, c, c - 5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = color;
-        ctx.beginPath(); ctx.arc(c, c, c - 14, 0, Math.PI * 2); ctx.fill();
-        // The initials of the faction over the field of its colour.
-        const faction = FS_CATALOG.faction(factionId);
-        const words = ((faction && (faction.full || faction.name)) || '?').split(/\s+/).filter(Boolean);
-        const letters = words.slice(0, 2).map(w => w[0].toUpperCase()).join('');
-        ctx.fillStyle = 'rgba(18,14,20,.92)';
-        ctx.font = 'bold ' + (letters.length > 1 ? 54 : 66) + 'px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(letters, c, c + 3);
+        // A thin ring of the faction colour keeps the face readable even when
+        // the banner covers most of it.
+        ctx.strokeStyle = color; ctx.globalAlpha = .55; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(c, c, c - 17, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+        // The pole and the waving cloth.
+        ctx.fillStyle = 'rgba(244,236,217,.94)';
+        ctx.fillRect(c - 35, c - 46, 4.5, 90);
+        ctx.beginPath(); ctx.arc(c - 32.7, c - 48, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(c - 31, c - 42);
+        ctx.lineTo(c + 44, c - 36);
+        ctx.lineTo(c + 36, c - 14);
+        ctx.lineTo(c + 44, c + 10);
+        ctx.lineTo(c - 31, c + 18);
+        ctx.closePath();
+        ctx.fillStyle = color; ctx.fill();
+        ctx.strokeStyle = 'rgba(14,11,16,.9)'; ctx.lineWidth = 3; ctx.stroke();
+        // One fold of the cloth, then the blazon of the faction.
+        ctx.strokeStyle = 'rgba(14,11,16,.28)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(c + 1, c - 38); ctx.lineTo(c + 1, c + 14); ctx.stroke();
+        if (typeof FSIcons !== 'undefined' && FSIcons.canvas) {
+            const paint = this.emblemPaint(color);
+            FSIcons.canvas(ctx, FSIcons.factionSigil(factionId), c + 5, c - 11, 46,
+                { color: paint.ink, outline: paint.outline });
+        }
         ctx.strokeStyle = 'rgba(255,244,214,.85)';
         ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(c, c, c - 8, 0, Math.PI * 2); ctx.stroke();
         tex.update();
         view.factionTex.set(factionId, tex);
         return tex;
+    },
+
+    // The blazon on a banner must stay readable on both the pale orders and
+    // the dark ones: dark ink on a light faction colour, bone on a dark one.
+    emblemPaint(hex) {
+        const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+        if (!m) return { ink: '#f4ecd9', outline: '#171310' };
+        const n = parseInt(m[1], 16);
+        const lum = (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000;
+        return lum > 150 ? { ink: '#1a1418', outline: '#f4ecd9' } : { ink: '#f4ecd9', outline: '#171310' };
+    },
+
+    // The cloth of an objective flag: the faction colour and the same blazon
+    // that a closed order token shows. The pole and the stand are separate
+    // meshes, so the texture is only the banner itself.
+    factionFlagTexture(view, factionId) {
+        if (!view.factionFlagTex) view.factionFlagTex = new Map();
+        if (view.factionFlagTex.has(factionId)) return view.factionFlagTex.get(factionId);
+        const W = 256, H = 144;
+        const tex = new BABYLON.DynamicTexture('fs-objective-flag-' + factionId, { width: W, height: H }, view.scene, true);
+        tex.hasAlpha = true;
+        const ctx = /** @type {any} */ (tex.getContext());
+        if (!ctx || typeof ctx.clearRect !== 'function') return tex;
+        ctx.clearRect(0, 0, W, H);
+        // The cloth itself is the faction-coloured mesh; this texture only
+        // paints the bone blazon and the folds onto it, so the flag and the
+        // stand can use exactly the same colour value.
+        for (let i = 1; i < 8; i++) {
+            ctx.globalAlpha = .12;
+            ctx.strokeStyle = '#160f17';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(W * i / 9, 6);
+            ctx.lineTo(W * (i - .35) / 9, H - 6);
+            ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(244,236,217,.34)'; ctx.lineWidth = 4;
+        ctx.strokeRect(4, 4, W - 8, H - 8);
+        if (typeof FSIcons !== 'undefined' && FSIcons.canvas) {
+            const paint = this.emblemPaint(FS_CATALOG.factionColor(factionId));
+            FSIcons.canvas(ctx, FSIcons.factionSigil(factionId), W / 2, H / 2, 92,
+                { color: paint.ink, outline: paint.outline });
+        }
+        tex.update(false);
+        view.factionFlagTex.set(factionId, tex);
+        return tex;
+    },
+
+    // The material of an objective flag's cloth: a plain faction-coloured
+    // surface. The blazon lives on its own planes, so the cloth and the stand
+    // of the token can never drift to different factions.
+    factionFlagMaterial(view, factionId, color) {
+        const key = 'flag-cloth-' + factionId + '-' + color;
+        const mat = view.material(key, color);
+        mat.emissiveColor = BABYLON.Color3.Black();
+        return mat;
+    },
+
+    factionEmblemMaterial(view, factionId) {
+        const key = 'flag-emblem-' + factionId;
+        const mat = view.material(key, '#ffffff');
+        if (!mat.diffuseTexture) {
+            mat.diffuseTexture = this.factionFlagTexture(view, factionId);
+            mat.opacityTexture = mat.diffuseTexture;
+            mat.useAlphaFromDiffuseTexture = true;
+            mat.backFaceCulling = false;
+            mat.disableLighting = true;
+            mat.emissiveColor = BABYLON.Color3.Black();
+        }
+        return mat;
     },
 
     // The colour of a faction.
@@ -2303,28 +2394,42 @@ const FSView = {
         const p = this.areaPos(app, sys, o.area, view.metrics);
         const root = new BABYLON.TransformNode('fs-objective-' + o.id, view.scene);
         root.position.set(p.x + 40, h(p.x, p.y) + 6.5, p.y + 40);
+        // The token belongs to a faction, not to a paint of one of its players:
+        // the stand, the medallion and the flag share one colour. The crest
+        // stays bronze as a trim.
+        const color = this.factionColor(o.faction) || ownerColor || '#e3b64f';
         const gold = view.material('objective-bronze', '#b88a43');
-        const gem = view.material('objective-' + o.faction, this.factionColor(o.faction), { emissive: !view.matte });
+        const base = view.material('objective-base-' + color, color);
+        const gem = view.material('objective-' + o.faction + '-' + color, color);
         const plinth = BABYLON.MeshBuilder.CreateCylinder('fs-objective-plinth-' + o.id, { diameter: 17, height: 3, tessellation: 12 }, view.scene);
-        plinth.parent = root; plinth.position.y = 1.5; plinth.material = gold;
+        plinth.parent = root; plinth.position.y = 1.5; plinth.material = base;
         const medallion = BABYLON.MeshBuilder.CreateCylinder('fs-objective-face-' + o.id, { diameter: 13, height: 1.5, tessellation: 12 }, view.scene);
         medallion.parent = root; medallion.position.y = 3.4; medallion.material = gem;
         const crest = BABYLON.MeshBuilder.CreatePolyhedron('fs-objective-crest-' + o.id, { type: 1, size: 4 }, view.scene);
         crest.parent = root; crest.position.y = 5.3; crest.material = gold; crest.isPickable = false;
         // The flag of the objective stands ON the token — one piece, moved
-        // and collected as one, painted with the colour of the player who
-        // needs to take it. It stands where the token stands.
+        // and collected as one. Its cloth is the banner of the token's faction:
+        // the same colour as the stand and the same blazon as a closed order.
         const flag = new BABYLON.TransformNode('fs-objective-flag-' + o.id, view.scene);
         flag.parent = root;
         flag.position.y = 8.2;
         const pole = BABYLON.MeshBuilder.CreateCylinder('fs-objective-flagpole-' + o.id,
             { diameter: .9, height: 12, tessellation: 8 }, view.scene);
         pole.parent = flag; pole.position.y = 6; pole.material = view.material('flag-pole', '#8a94a0');
-        const cloth = BABYLON.MeshBuilder.CreateBox('fs-objective-flagcloth-' + o.id,
-            { width: 10, height: 5.6, depth: .5 }, view.scene);
+        const cloth = BABYLON.MeshBuilder.CreatePlane('fs-objective-flagcloth-' + o.id,
+            { width: 10, height: 5.6, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, view.scene);
         cloth.parent = flag; cloth.position.set(5.1, 10.4, 0);
-        cloth.material = view.material('flag-cloth-' + ownerColor, ownerColor, { emissive: !view.matte });
+        cloth.material = this.factionFlagMaterial(view, o.faction, color);
         pole.isPickable = false; cloth.isPickable = false;
+        for (const side of [1, -1]) {
+            const emblem = BABYLON.MeshBuilder.CreatePlane('fs-objective-flagemblem-' + o.id + '-' + side,
+                { width: 9.2, height: 5.15 }, view.scene);
+            emblem.parent = flag;
+            emblem.position.set(5.1, 10.4, side * .26);
+            if (side < 0) emblem.rotation.y = Math.PI;
+            emblem.material = this.factionEmblemMaterial(view, o.faction);
+            emblem.isPickable = false;
+        }
         const meta = { fs: 'area', system: o.system, pos: o.area };
         root.metadata = meta; plinth.metadata = meta; medallion.metadata = meta; crest.metadata = meta;
         this.addMarker(view, root, 'prop');
@@ -2346,7 +2451,9 @@ const FSView = {
                 diameter: 30, height: 6, tessellation: 6,
             }, view.scene);
             body.parent = root;
-            body.material = view.material('tok-body-' + color, color, { emissive: !view.matte });
+            // The order token does not light up: its flat colour and the
+            // banner on its face carry the seat and the faction.
+            body.material = view.material('tok-body-' + color, color);
             // The face of the token: while the order is closed the whole table
             // sees the faction of the owner and nothing else. The sign of the
             // order appears only when the player turns the token over.
@@ -2465,8 +2572,9 @@ const FSView = {
 
     // The whole board from the state.
     update(app, view, state) {
-        // A team game is drawn matte: the pieces painted with the colours of a team (the flags,
-        // the order tokens) do not glow, like the miniatures and the structures.
+        // A team game is drawn matte: the miniatures and the structures do not
+        // glow. The flags and the order tokens no longer glow at all — their
+        // colour and blazon carry the identity.
         view.matte = Teams.of(state).active;
         this.measure(app, view, state);
         // Reconcile before enabling slots: a rolled-back tile must not cover one.

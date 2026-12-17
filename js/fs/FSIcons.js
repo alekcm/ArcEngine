@@ -344,6 +344,134 @@ const FS_SHAPES = {
         color: '#cbd3dc',
         parts: [{ t: 'l', pts: [[24, 6], [10, 16], [24, 26]], width: 4 }, { t: 'l', pts: [[17, 6], [3, 16], [17, 26]], width: 4, alpha: 0.6 }],
     }),
+
+    // --- the factions ---------------------------------------------------------
+    // One bold blazon per faction, drawn in the same 32×32 box as every other
+    // icon. The order tokens and the objective flags paint it on a banner, so
+    // the table never needs a two-letter abbreviation.
+    'faction.guard': () => ({
+        color: '#f0e7d2',
+        parts: [
+            { t: 'p', pts: [[14.5, 15], [3, 8], [6.4, 12.2], [2, 15.4], [7.2, 18.2], [13.6, 19]] },
+            { t: 'p', pts: [[17.5, 15], [29, 8], [25.6, 12.2], [30, 15.4], [24.8, 18.2], [18.4, 19]] },
+            { t: 'p', pts: [[13.6, 8], [18.4, 8], [18.4, 21], [16, 26], [13.6, 21]] },
+            { t: 'c', x: 16, y: 8, r: 3 },
+            { t: 'p', pts: [[16, 6], [20.4, 8], [16, 10.2]] },
+        ],
+    }),
+    'faction.necron': () => ({
+        color: '#f0e7d2',
+        parts: [
+            { t: 'p', pts: [[16, 3.5], [28.5, 27], [22.2, 27], [16, 13], [9.8, 27], [3.5, 27]], fill: 'none', stroke: 2.7 },
+            { t: 'p', pts: [[16, 15], [21, 20.5], [16, 26], [11, 20.5]] },
+            { t: 'l', pts: [[8, 29.5], [24, 29.5]], width: 2.6 },
+        ],
+    }),
+    'faction.tyranid': () => ({
+        color: '#f0e7d2',
+        parts: [
+            { t: 'p', pts: [[14, 16], [6.5, 3], [12.2, 7.1], [15.4, 14]] },
+            { t: 'p', pts: [[18, 16], [25.5, 3], [19.8, 7.1], [16.6, 14]] },
+            { t: 'p', pts: [[14, 20], [9.5, 30], [16, 25]] },
+            { t: 'p', pts: [[18, 20], [22.5, 30], [16, 25]] },
+            { t: 'c', x: 16, y: 17.2, r: 4.2 },
+            { t: 'c', x: 16, y: 17.2, r: 1.7, fill: 'dark' },
+        ],
+    }),
+    'faction.eldar': () => ({
+        color: '#f0e7d2',
+        parts: [
+            { t: 'p', pts: [[16, 2.5], [24.5, 16], [16, 29.5], [7.5, 16]], fill: 'none', stroke: 2.6 },
+            { t: 'p', pts: [[16, 9], [20, 16], [16, 23], [12, 16]] },
+            { t: 'l', pts: [[16, 2.5], [16, 8]], width: 2.2 },
+        ],
+    }),
+    'faction.chaos': () => ({
+        color: '#f0e7d2',
+        parts: [
+            { t: 'p', pts: starPoints(8, 14, 5.1).map(p => [16 + p[0], 16 + p[1]]) },
+            { t: 'c', x: 16, y: 16, r: 3.6, fill: 'dark' },
+        ],
+    }),
+    'faction.ork': () => ({
+        color: '#f0e7d2',
+        parts: [
+            { t: 'p', pts: [[16, 3], [10, 8.5], [3, 4.5], [7, 15], [4, 24], [12, 22], [16, 30], [20, 22], [28, 24], [25, 15], [29, 4.5], [22, 8.5]] },
+            { t: 'c', x: 11, y: 14, r: 2.1, fill: 'dark' },
+            { t: 'c', x: 21, y: 14, r: 2.1, fill: 'dark' },
+            { t: 'p', pts: [[9.5, 20], [22.5, 20], [20.5, 24.2], [11.5, 24.2]], fill: 'dark' },
+        ],
+    }),
+    'faction.space-marine': () => ({
+        color: '#f0e7d2',
+        parts: [
+            { t: 'l', pts: [[7, 27], [7, 14], [9, 8], [16, 4.5], [23, 8], [25, 14], [25, 27]], width: 4.4 },
+            { t: 'p', pts: [[3.5, 29], [10.5, 29], [10.5, 26], [3.5, 26]] },
+            { t: 'p', pts: [[21.5, 29], [28.5, 29], [28.5, 26], [21.5, 26]] },
+        ],
+    }),
+    'faction.tau': () => ({
+        color: '#f0e7d2',
+        parts: [
+            { t: 'c', x: 16, y: 16, r: 4.2 },
+            { t: 'l', pts: [[16, 2.5], [16, 11.5]], width: 3.2 },
+            { t: 'l', pts: [[4.5, 9.5], [10.5, 16], [6.5, 23.5]], width: 3.2 },
+            { t: 'l', pts: [[27.5, 9.5], [21.5, 16], [25.5, 23.5]], width: 3.2 },
+        ],
+    }),
+    'faction.inquisition': () => ({
+        color: '#f0e7d2',
+        parts: [
+            { t: 'p', pts: [[14, 2.5], [18, 2.5], [18, 29.5], [14, 29.5]] },
+            { t: 'p', pts: [[6, 6], [26, 6], [26, 10], [6, 10]] },
+            { t: 'p', pts: [[8, 21], [24, 21], [24, 25], [8, 25]] },
+            { t: 'p', pts: [[16, 11.5], [21.5, 16], [16, 20.5], [10.5, 16]], fill: 'dark' },
+        ],
+    }),
+    'faction.dark-eldar': () => ({
+        color: '#f0e7d2',
+        parts: [
+            { t: 'l', pts: [[16, 2.5], [7.5, 16], [16, 29.5]], width: 2.8 },
+            { t: 'l', pts: [[16, 2.5], [24.5, 16], [16, 29.5]], width: 2.8 },
+            { t: 'p', pts: [[16, 10], [26, 5], [21, 16]] },
+            { t: 'p', pts: [[16, 22], [6, 27], [11, 16]] },
+            { t: 'c', x: 16, y: 16, r: 2.5 },
+        ],
+    }),
+    'faction.sisters': () => ({
+        color: '#f0e7d2',
+        parts: [
+            { t: 'p', pts: [[16, 2.5], [20.5, 11], [16, 15.5], [11.5, 11]] },
+            { t: 'p', pts: [[15.5, 15], [8, 6.5], [4.5, 14], [11.5, 18.5]] },
+            { t: 'p', pts: [[16.5, 15], [24, 6.5], [27.5, 14], [20.5, 18.5]] },
+            { t: 'p', pts: [[6.5, 20.5], [25.5, 20.5], [23, 25], [9, 25]] },
+        ],
+    }),
+    'faction.mechanicus': () => ({
+        color: '#f0e7d2',
+        parts: [
+            { t: 'p', pts: ringPolygon(16, 16, 14.2, 9.2, 8) },
+            { t: 'c', x: 16, y: 15, r: 5.2, fill: 'dark' },
+            { t: 'c', x: 16, y: 15, r: 2.3 },
+            { t: 'p', pts: [[11.5, 22], [20.5, 22], [18.5, 27.5], [13.5, 27.5]], fill: 'dark' },
+        ],
+    }),
+};
+
+// The id of a faction in the data → the key of its blazon.
+const FS_FACTION_SIGILS = {
+    'имперская-гвардия': 'faction.guard',
+    'некроны': 'faction.necron',
+    'тираниды': 'faction.tyranid',
+    'эльдары': 'faction.eldar',
+    'космодесант-хаоса': 'faction.chaos',
+    'орки': 'faction.ork',
+    'космодесант': 'faction.space-marine',
+    'империя-тау': 'faction.tau',
+    'инквизиция': 'faction.inquisition',
+    'темные-эльдары': 'faction.dark-eldar',
+    'сестры-битвы': 'faction.sisters',
+    'адептус-механикус': 'faction.mechanicus',
 };
 
 function shade(hex, k) {
@@ -419,6 +547,11 @@ const FSIcons = {
         const s = make();
         s.parts = s.parts || [];
         return s;
+    },
+
+    /** The blazon of a faction by its data id, with the guard's eagle as fallback. */
+    factionSigil(factionId) {
+        return FS_FACTION_SIGILS[factionId] || 'faction.guard';
     },
 
     resolve(part, base, opts) {
