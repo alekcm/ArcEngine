@@ -2789,17 +2789,34 @@ function parseDdBots() {
     if (!fs.existsSync(files(rel))) return [];
     const text = read(rel);
     const out = [];
+    // "| Bot | Realm(s) | Setup Card(s) | Manpower | Bot Deck removals (Age I / II / III / IV*) |":
+    // four groups of four card numbers separated by "·", one group per Age.
     for (const line of text.split('\n')) {
-        const m = /^\|\s*([A-Za-z]+Bot)\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|/.exec(line);
+        const m = /^\|\s*([A-Za-z]+Bot)\s*\|\s*([^|]*)\|\s*([^|]*)\|\s*([^|]*)\|\s*([^|]*)\|/.exec(line);
         if (!m) continue;
-        const realm = slug(m[1].replace(/Bot$/, ''));
-        const split = s => (s.match(/[A-Z0-9-]+/g) || []).filter(x => x !== '—');
+        const id = slug(m[1].replace(/Bot$/, ''));
+        const realms = (m[2].match(/›([A-Za-z' -]+)/g) || []).map(x => slug(x.replace(/^›/, '').trim()));
+        const setupCards = m[3].match(/\d{3}-\d/g) || [];
+        const manpower = /\+(\d)/.test(m[4]) ? Number(/\+(\d)/.exec(m[4])[1]) : 0;
+        const groups = m[5].split('·').map(g => (g.match(/\d+/g) || []).map(n => n.padStart(2, '0')));
         out.push({
-            id: realm, name: m[1].trim(),
-            removed: { I: split(m[2]), II: split(m[3]), III: split(m[4]), IV: split(m[5]) },
+            id, name: m[1].trim(), realms, setupCards, manpower,
+            removed: { I: groups[0] || [], II: groups[1] || [], III: groups[2] || [], IV: groups[3] || [] },
             source: rel,
         });
     }
+    // The printed special Military Actions of these Bots (dd-variants.md, "Дополнительно").
+    const special = {
+        horde: { raid: { nodes: { 1: 'Kiev', 2: 'Kiev', 3: 'Astrakhan', 4: 'Astrakhan', 5: 'Kazan', 6: 'Kazan' }, prestige: 2 } },
+        barbary: { raid: { nodes: { 1: 'Sevilla', 2: 'Sevilla', 3: 'Genoa', 4: 'Genoa', 5: 'Adriatic Sea', 6: 'Adriatic Sea' }, prestige: 2 } },
+        teutonic: { cleanseHeresy: { manpower: 1 } },
+    };
+    for (const bot of out) {
+        if (!special[bot.id]) continue;
+        if (text.includes('RAID (' + bot.name) || text.includes('CLEANSE HERESY (' + bot.name)) Object.assign(bot, special[bot.id]);
+        // Bots with no Realm column play the Realm of their name (NorwayBot → ›Norway).
+    }
+    for (const bot of out) if (!bot.realms.length) bot.realms = [bot.id === 'teutonic' ? 'teutonic-order' : bot.id];
     return out;
 }
 

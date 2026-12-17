@@ -22,7 +22,7 @@ const EUView = {
         // whether the printed variant is played, and who sits in every seat.
         host: ['setName', 'setScenario', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'pickSetupPower', 'start', 'say', 'undo',
             'electEmperor', 'nprEmperor', 'leaveHre', 'rejoinHre',
-            'setDnprs', 'setVariant', 'seatRoster',
+            'setDnprs', 'setVariant', 'setSeventh', 'seatRoster',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'answerEvent', 'endTurn', 'activatePowerStruggle',
             'drawCards', 'keepCard', 'playCard', 'useDisplay', 'discardCard',
@@ -37,7 +37,7 @@ const EUView = {
             'retire', 'botSeat', 'botTurn', 'botEvent', 'botCard', 'botScore', 'botSiege',
             'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
             'botNaval', 'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
-            'botSpendInfluence', 'botMilestone', 'botExplore', 'botClearUnrest', 'botCore',
+            'botSpendInfluence', 'botMilestone', 'botRaid', 'botCleanseHeresy', 'botExplore', 'botClearUnrest', 'botCore',
             'botConvert', 'botStateReligion', 'botFocus', 'botScoreFocus', 'botResearch', 'botSpy', 'cardinal', 'papalAction',
             'replaceDeadPaper', 'shiaDevelop'],
         player: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'pickSetupPower', 'say',
@@ -56,7 +56,7 @@ const EUView = {
             'retire', 'botEvent', 'botCard', 'botScore', 'botSiege',
             'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
             'botNaval', 'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
-            'botSpendInfluence', 'botMilestone', 'botExplore', 'botClearUnrest', 'botCore',
+            'botSpendInfluence', 'botMilestone', 'botRaid', 'botCleanseHeresy', 'botExplore', 'botClearUnrest', 'botCore',
             'botConvert', 'botStateReligion', 'botFocus', 'botScoreFocus', 'botResearch', 'botSpy', 'cardinal', 'papalAction',
             'replaceDeadPaper', 'shiaDevelop'],
         spectator: [],
@@ -404,6 +404,14 @@ const EUView = {
                             replaces: v.replaces || null, with: v.with || null, card: v.card || null,
                             swaps: (v.eventSwaps || []).slice() };
                     })(),
+                    // DD p. 23 "7-Player Variants": the page's offers and the host's choice.
+                    seventh: (() => {
+                        const page = (typeof EURules !== 'undefined' && EURules.scenarioOf) ? EURules.scenarioOf(state) : null;
+                        const options = page?.rules?.sevenPlayer?.options || [];
+                        if (!options.length) return null;
+                        return { offered: true, chosen: opts.seventh || null, noMissions: !!page.rules.sevenPlayer.noMissions,
+                            options: options.map(o => ({ realm: o.realm, colour: o.colour || null, order: o.order || null, cardinal: o.cardinal || null, card: o.card || null })) };
+                    })(),
                     // Who plays whom: the printed roster, each seat a person or a Bot.
                     roster: (sc.realms || []).map(realm => {
                         const seat = (state.seats || []).find(x => x.realm === realm);
@@ -678,7 +686,7 @@ const EUView = {
                         prestige: face ? face.prestige : 0, requirement: face ? face.requirement : '', met,
                         reward: state.mats[seat] ? EURules.missionRewards(state, state.mats[seat], face) : null };
                 }),
-                canReplace: state.phase === 'play' && state.turn.phase === 'draw' && !state.contentEvent && !EURules.scenarioOf(state)?.rules?.tierMissions && !EURules.scenarioOf(state)?.rules?.noMissions
+                canReplace: state.phase === 'play' && state.turn.phase === 'draw' && !state.contentEvent && !EURules.scenarioOf(state)?.rules?.tierMissions && !EURules.tableScenario(state)?.rules?.noMissions
                     && !((EURules.scenarioOf(state) || {}).missions || {}).noReplace,
                 candidates: state.turn.phase === 'draw' && state.mats[seat]
                     ? EURules.missionCandidates(state, state.mats[seat]).map(m => ({ id: m.id, title: m.title, requirement: m.requirement, prestige: m.prestige })) : [],

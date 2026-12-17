@@ -91,10 +91,12 @@ changes. Automatic handling is not proof that a rule is correct.
 
 ## Verification
 
-`node tools/check.mjs` was run at the end of this pass: types are clean;
-1688 tests, 1687 pass. The one failure, `HRE and Italy off-map powers cannot
-be subjugated or have their capital occupied`, also fails on the base commit
-`ee4cf96` and is unrelated to the Event work; it remains open.
+Final run of this pass (types via `tsc -p tsconfig.json`, every
+`tests/*.test.mjs` file run one by one with `node --test`): types are clean;
+96 test files, 1709 tests, all pass. The earlier failure `HRE and Italy off-map
+powers cannot be subjugated or have their capital occupied` is fixed:
+`peaceTermReason` now refuses Full Annexation of an off-map Realm (its Main
+Flag cannot be Sieged, HRE/Italy p. 11).
 
 - Three legacy-path tests (`eu-effects`, `eu-events`, `eu-tokens`) were moved
   from 369B/118-1/122-1 (now scripted) to unscripted 433-1/219-1/202-3; the
@@ -134,6 +136,34 @@ be subjugated or have their capital occupied`, also fails on the base commit
     keeps the Emperor; the winner takes the title and IA (+1 if below the
     Election floor) and may add an Elector Area (`electorArea`) while ≤ 5
     exist (must while ≤ 3). The NPR Emperor die (§18.8) is unchanged.
-- Remaining Priority 3–4 items (7-player setups, new Bot schemes and RAID,
-  direct Trade Node/Area adjacency, off-map PR recruitment and land
-  adjacency) were not implemented in this pass.
+- DD p. 23 "7-Player Variants" are playable: lobby command `setSeventh`
+  (`state.opts.seventh`), config `rules.sevenPlayer` in
+  `tools/eu-scenario-content.mjs` (S4-01 w/ ›Tunis 4th or ›Denmark 6th,
+  Cardinal #4; S4-05 w/ ›Florence 5th, Cardinal #1 or ›Netherlands 2nd,
+  Cardinal #5, no Missions). `tableScenario` inserts the seat at its printed
+  place in the Turn order, adds the printed Events to each half, composes the
+  Mission deck ("all native" + listed generic) and `openingCuria` seats the
+  Cardinal at the printed slot, shifting later cubes down. Tests:
+  `tests/eu-seven-player.test.mjs`. Approximations: the Setup Card is the
+  Realm's printed 1444/DD card (022-1/011-1/035-1/008-1 as the book names
+  them); the "light blue" colour is informational; the Extra Player Set's
+  physical components are not modelled.
+- DD p. 24 "New Bot Realms": `bots.json ddBots` now carries each row
+  correctly (realms, setup cards, Manpower, four removals per Age);
+  `EUBot.ddBot(realm)`/`deckFor` use them (GermanyBot for ›Bavaria/›Saxony,
+  ItalyBot, HordeBot, BarbaryBot, NorwayBot, ScotlandBot, PersiaBot,
+  TeutonicBot), a Bot gets the printed +1 Manpower at setup. Commands `botRaid`
+  (HordeBot/BarbaryBot: d6 → Node, foreign Merchants Exhausted, a Battleground
+  Province per affected PR, +2 Prestige) and `botCleanseHeresy` (TeutonicBot:
+  +1 Manpower, shield = Claim on an adjacent Area of another faith, else one
+  Small Town → Large) exist and are the Bot's Military Action **only because
+  the printed Military/Diplomatic flowcharts of these eight Bots are not
+  transcribed** (`dd-variants.md`, anomaly 3): when a chart exists, RAID's real
+  trigger inside it is unknown. "Province adjacent to the Trade Node" is read
+  as a Town/Vassal in an Area with a Key Province of the node, a neighbour of
+  such an Area, or an Area facing one of the node's Sea Zones; the Province is
+  the first unmarked one on the mat. HordeBot-as-›Crimea setup extras (Merchant
+  in Astrakhan, 2 Units, +1 Manpower token, 3 printed icons) are not applied.
+  Tests: `tests/eu-dd-bots.test.mjs`.
+- Remaining Priority 3–4 items (direct Trade Node/Area adjacency, off-map PR
+  recruitment and land adjacency) were not implemented in this pass.

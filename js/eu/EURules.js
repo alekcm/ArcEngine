@@ -639,6 +639,33 @@ EURules.add('setVariant', {
 });
 
 /**
+ * DD p. 23 "7-Player Variants": S4-01 w/ ›Tunis or ›Denmark, S4-05 w/ ›Florence
+ * or ›Netherlands. The seventh Realm, its seat in the Turn order, its Cardinal,
+ * Missions and Events are the page's; the host only names which one joins.
+ *   { realm: string|null }
+ */
+EURules.add('setSeventh', {
+    hint: 'добавить седьмую державу напечатанного 7-player варианта (лобби)',
+    fields: { realm: 'string?' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'седьмую державу выбирают в лобби' };
+        const sc = scenarioOf(state);
+        if (!sc) return { ok: false, reason: 'сценарий не назван' };
+        const options = sc.rules?.sevenPlayer?.options || [];
+        if (!options.length) return { ok: false, reason: `у сценария ${sc.id} напечатанного 7-player варианта нет` };
+        if (!cmd.realm) { state.opts.seventh = null; return { ok: true, log: { kind: 'lobby', data: { seventh: null } } }; }
+        const id = realmIdByTitle(cmd.realm) || cmd.realm;
+        const option = options.find(o => o.realm === id);
+        if (!option) return { ok: false, reason: 'вариант предлагает: ' + options.map(o => realmTitle(o.realm)).join(', ') };
+        const other = options.filter(o => o.realm !== id).map(o => o.realm);
+        if (state.seats.some(s2 => other.includes(s2.realm))) return { ok: false, reason: 'сначала освободите место другой седьмой державы' };
+        state.opts.seventh = id;
+        return { ok: true, log: { kind: 'lobby', data: { seventh: id, order: option.order } } };
+    },
+});
+
+/**
  * Who plays whom: the Scenario's printed roster dealt to seats, each one a person
  * or a Bot, and the Realms nobody took played as Bots — "за кого играю я, за кого
  * другие, кто останется ботом". The host makes the deal; a seat the host names is
@@ -818,6 +845,8 @@ function applyScenarioOpening(state, sc) {
         mat.prestige = rules.startingPrestige?.[mat.id] || 0;
         mat.ducats = (rules.startingDucats?.[mat.id] ?? mat.ducats) + (rules.extraDucats?.[mat.id] || 0);
         mat.manpowerBonus = rules.manpowerBonus?.[mat.id] || 0;
+        // DD p. 24 "New Bot Realms": the Manpower column ("+1") is a Bot's setup bonus.
+        if (mat.bot && EUBot.ddBot(mat.id)?.manpower) mat.manpowerBonus += EUBot.ddBot(mat.id).manpower;
         if (rules.capitals?.[mat.id]) {
             const cap = rules.capitals[mat.id];
             const found = (mat.towns || []).find(t => t.name === cap);
@@ -2132,7 +2161,7 @@ function tableScenario(state) {
     const base = scenarioOf(state);
     if (!base) return null;
     const opts = (state && state.opts) || {};
-    const sc = { ...base };
+    const sc = /** @type {any} */ ({ ...base });
     // The printed variant is a CHOICE: with it off, the page's own record stands and
     // its Event swaps must not touch the deck. `variant: null` is what the Event
     // deck reads to know there is nothing to swap.
@@ -2147,6 +2176,31 @@ function tableScenario(state) {
             // The replacement keeps the printed seat: turn order is by list index.
             sc.replaced = { out, in: into, card: base.variant.card || null };
         }
+    }
+    const seventh = opts.seventh && (base.rules?.sevenPlayer?.options || []).find(o => o.realm === opts.seventh);
+    if (seventh && !(sc.realms || []).includes(seventh.realm)) {
+        // DD p. 23: "Add ›Tunis (light blue, 4th in Turn order, …)": the seventh
+        // seat goes into the printed clockwise order at its printed place.
+        const realms = (sc.realms || []).slice();
+        realms.splice(Math.max(0, Math.min(realms.length, (Number(seventh.order) || realms.length + 1) - 1)), 0, seventh.realm);
+        sc.realms = realms;
+        sc.players = realms.length;
+        sc.seventh = seventh;
+        // "…along with the following Events": the Realm's own cards join each half.
+        sc.eventDecks = (base.eventDecks || []).map(d => {
+            const extra = seventh.events?.[d.age]; if (!extra) return d;
+            return { ...d, first: [...new Set([...(d.first || []), ...(extra.first || [])])], second: [...new Set([...(d.second || []), ...(extra.second || [])])] };
+        });
+        const rules = { ...(base.rules || {}) };
+        if (base.rules?.sevenPlayer?.noMissions) rules.noMissions = true;   // "played without any Missions"
+        sc.rules = rules;
+        if (!rules.noMissions && (seventh.nativeMissions || seventh.genericMissions)) {
+            // "with all their native Missions, and generic Missions 1A(2), …"
+            const decks = { ...((base.missions && base.missions.decks) || {}) };
+            decks[seventh.realm] = [...(seventh.nativeMissions === 'all' ? [{ deck: 'native', all: true }] : (seventh.nativeMissions || []).map(label => ({ deck: 'native', label }))),
+                ...(seventh.genericMissions || []).map(label => ({ deck: 'generic', label }))];
+            sc.missions = { ...(base.missions || {}), picks: base.missions?.picks ?? 2, decks };
+        } else if (rules.noMissions) sc.missions = { ...(base.missions || {}), picks: 0 };
     }
     const picked = Array.isArray(opts.dnprs) ? opts.dnprs : null;
     if (picked) {
@@ -2206,6 +2260,10 @@ EURules.openingCuria = function openingCuria(state) {
     if (!hit) return null;
     const track = [];
     for (const card of hit.cards.slice().sort((a, b) => a.slot - b.slot)) track.push(card.realm || null);
+    // DD p. 23: the seventh Realm's "Cardinal #N" takes printed slot N; the
+    // cubes from that slot on move one slot down the track.
+    const seventh = tableScenario(state)?.seventh;
+    if (seventh && seventh.cardinal && !track.includes(seventh.realm)) track.splice(Math.max(0, Math.min(track.length, seventh.cardinal - 1)), 0, seventh.realm);
     return { id: hit.id, roma: hit.roma || null, track };
 };
 
@@ -4994,7 +5052,7 @@ function mediterraneanObjectives(state, mat) {
 EURules.missionFaces = allMissionFaces;
 EURules.missionHandView = missionHandView;
 function missionPool(state, realmId) {
-    const sc = scenarioOf(state);
+    const sc = tableScenario(state);
     const scRules = sc && sc.rules ? sc.rules : null;
     if (scRules?.noMissions || scRules?.tierMissions || scRules?.tierMissionRealm === realmId) return [];
     const allowDd = !!(scRules && scRules.allowDdMissions);
@@ -5008,9 +5066,10 @@ function missionPool(state, realmId) {
     const composed = sc && sc.missions && sc.missions.decks && sc.missions.decks[realmId];
     let pool;
     if (Array.isArray(composed)) {
-        pool = composed.map(row => {
+        pool = composed.flatMap(row => {
             const source = row.deck === 'generic' || row.deck === 'general' ? generic : native;
-            return source.find(m => missionMark(m) === row.label);
+            if (row.all) return source;   // "with all their native Missions" (DD 7-player variants)
+            return [source.find(m => missionMark(m) === row.label)];
         }).filter(Boolean);
     } else pool = native.length ? native : generic;
     for (const sub of (sc && sc.missions && sc.missions.substitutions) || []) {
@@ -5023,7 +5082,7 @@ function missionPool(state, realmId) {
 
 function startingMissions(state, realmId) {
     const pool = missionPool(state, realmId);
-    const sc = scenarioOf(state);
+    const sc = tableScenario(state);
     const printed = sc && sc.missions && sc.missions.printed && sc.missions.printed[realmId];
     return pool.filter(m => Array.isArray(printed) && printed.length
         ? printed.includes(missionMark(m)) : /^1[A-Z](?:\(\d+\))?$/.test(missionMark(m) || ''));
@@ -7644,6 +7703,9 @@ function peaceTermReason(state, war, victorId, loser, term) {
     const rows = EUSiege.provinces(state), mine = EUSiege.realmProvinces(state, loser, rows);
     const cap = EUSiege.realmCapital(state, loser, rows);
     if (term === 'annexation' && other && !other.bot) return 'аннексия — только для NPR или бота';
+    // HRE/Italy p. 11: the Main Flag of an off-map Realm cannot be Sieged, so its
+    // Capital is never Occupied and Full Annexation is unavailable to its Enemies.
+    if (term === 'annexation' && scenarioOf(state)?.rules?.hreItalyOffMap?.[loser]) return 'заочную столицу нельзя оккупировать';
     if (term === 'humiliation' && !other) return 'унижение — только для PR';
     if (term === 'vassalization') {
         if (scenarioOf(state)?.rules?.hreItalyOffMap?.[loser]) return 'заочные державы нельзя вассализировать';
@@ -12173,6 +12235,93 @@ EURules.add('botCard', {
     },
 });
 
+/** The Provinces with a Town or Vassal token of a PR that lie next to a Trade
+ * Node: in an Area holding one of the node's Key Provinces, an Area adjacent to
+ * it, or an Area facing one of the node's Sea Zones. */
+function provincesNearTradeNode(state, mat, nodeId) {
+    const node = EUTrade.location(nodeId);
+    if (!node) return [];
+    const areas = new Set((node.provinces || []).map(p => EUGeography.province(p.name, state)).filter(Boolean).map(p => String(p.area || '').toUpperCase()));
+    for (const a of [...areas]) for (const n of EUTrade.areaNeighbours(state, a)) areas.add(n);
+    for (const z of EUTrade.SHIP_ZONES[node.id] || []) for (const a of EUTrade.zoneAreas(state, String(z).toUpperCase())) areas.add(a);
+    return (mat.towns || []).concat(mat.vassals || []).filter(t => t && areas.has(String(t.area || '').toUpperCase())).map(t => t.name);
+}
+
+/**
+ * DD p. 24 "*RAID (HordeBot / BarbaryBot)": instead of a normal Military Action,
+ * roll a d6 for a Trade Node (1–2 / 3–4 / 5–6 as printed), Exhaust every
+ * Merchant there except the Bot's, give each affected PR the Battleground icon
+ * in a Province with a Town or Vassal token adjacent to that Node, and score
+ * 2 Prestige. The Province is the first such printed on the mat.
+ */
+EURules.add('botRaid', {
+    hint: 'бот-орда/варвары: RAID вместо военного действия (DD, стр. 24)',
+    fields: { die: 'int?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat, dd = EUBot.ddBot(mat.id);
+        if (!dd?.raid) return { ok: false, reason: 'у этого бота нет действия RAID' };
+        const die = cmd.die >= 1 && cmd.die <= 6 ? cmd.die : EUState.pick(state, 6) + 1;
+        const nodeName = dd.raid.nodes[die], nodeId = tradeNodeId(state, nodeName);
+        if (!nodeId) return { ok: false, reason: 'узла торговли нет в колоде стола: ' + nodeName };
+        const round = state.turn.age + '.' + state.turn.round, affected = [];
+        for (const [seat, list] of Object.entries(merchantTable(state, true))) {
+            if (+seat === ctx.seat) continue;
+            let hit = false;
+            for (const m of list) if (tradeNodeId(state, m.node) === nodeId && m.usedRound !== round) { m.usedRound = round; hit = true; }
+            if (hit) affected.push(+seat);
+        }
+        const marked = [];
+        state.battlegroundProvinces ||= [];
+        for (const seat of affected) {
+            const other = state.mats[seat]; if (!other) continue;
+            const name = provincesNearTradeNode(state, other, nodeId).find(n => !state.battlegroundProvinces.includes(n));
+            if (name) { state.battlegroundProvinces.push(name); marked.push({ realm: other.id, province: name }); }
+        }
+        addPrestige(mat, dd.raid.prestige || 2);
+        mat.botChart = null; mat.botRoll = null; mat.hasTakenTurn = true;
+        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'bot', data: { action: 'RAID', die, node: nodeName, affected: affected.map(s => state.mats[s]?.id), marked,
+            prestige: dd.raid.prestige || 2, next: moved.data.seat === undefined ? null : moved.data.seat } } };
+    },
+});
+
+/**
+ * DD p. 24 "*CLEANSE HERESY (TeutonicBot)": +1 Manpower; then, if an Area
+ * adjacent to the Realm has a Religion other than its State Religion, the Bot
+ * gains the printed shield token there (read as a Claim); otherwise it develops
+ * one Small Town into a Large Town.
+ */
+EURules.add('botCleanseHeresy', {
+    hint: 'бот-тевтонцы: CLEANSE HERESY вместо военного действия (DD, стр. 24)',
+    fields: {},
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat, dd = EUBot.ddBot(mat.id);
+        if (!dd?.cleanseHeresy) return { ok: false, reason: 'у этого бота нет действия CLEANSE HERESY' };
+        mat.manpowerBonus = (mat.manpowerBonus || 0) + (dd.cleanseHeresy.manpower || 1);
+        const own = [...new Set((mat.towns || []).concat(mat.vassals || []).map(t => String(t.area || '').toUpperCase()))];
+        const faith = String(mat.religion || '').toLowerCase();
+        const near = [...new Set(own.flatMap(a => (state.adjacency || {})[a] || []))].filter(a => !own.includes(a) && !EURules.isOffLimits(state, a));
+        const heretic = near.find(a => { const f = EURules.faithOf(a, state); return f && String(f).toLowerCase() !== faith && !effectiveClaims(mat).includes(a); });
+        let result;
+        if (heretic) { mat.claims = (mat.claims || []).concat(heretic); result = { claim: heretic }; }
+        else {
+            const small = (mat.towns || []).find(t => t.size === 'small' && !t.capital);
+            if (small) { small.size = 'large'; result = { developed: small.name }; } else result = { nothing: true };
+        }
+        mat.botChart = null; mat.botRoll = null; mat.hasTakenTurn = true;
+        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'bot', data: { action: 'CLEANSE HERESY', ...result, next: moved.data.seat === undefined ? null : moved.data.seat } } };
+    },
+});
+
 /**
  * A Bot Action that is not one of the printed charts of this build (Colonize,
  * Explore, Spy): the command refuses with the booklet's own reason, so the bot's
@@ -13234,7 +13383,7 @@ function finishBotNavalTrade(state) {
         }
     }
     const { paid } = p.botTrade.settlement;
-    const prestige = scenarioOf(state)?.rules?.noMissions ? 0 : new Set(paid.filter(r => r.ducats > 0).map(r => r.seat)).size * EURulesData.BOT.NAVAL_TRADE_PRESTIGE;
+    const prestige = tableScenario(state)?.rules?.noMissions ? 0 : new Set(paid.filter(r => r.ducats > 0).map(r => r.seat)).size * EURulesData.BOT.NAVAL_TRADE_PRESTIGE;
     addPrestige(state.mats[p.actor], prestige);
     state.tradeDeck.discard.push(card.id);
     const gold = tradeGoldResults(state, p.id);

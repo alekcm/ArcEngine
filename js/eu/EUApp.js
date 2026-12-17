@@ -1592,6 +1592,14 @@ const EUApp = {
                 <button type="button" class="eu-btn${L.variant.on ? ' on' : ''}" data-variant="${L.variant.on ? 'off' : 'on'}"
                     ${host ? '' : ' disabled'}>${L.variant.on ? 'Играем вариант' : 'Играть вариант'}</button>
             </section>` : ''}
+            ${L.seventh ? `<section class="eu-lobby-seventh">
+                <b>7 игроков</b>
+                <p class="eu-hint">Седьмая держава по странице (${L.seventh.noMissions ? 'без миссий; ' : ''}место в порядке хода и кардинал — как напечатано).</p>
+                <select data-seventh${host ? '' : ' disabled'}>
+                    <option value=""${L.seventh.chosen ? '' : ' selected'}>— шесть держав —</option>
+                    ${L.seventh.options.map(o => `<option value="${esc(o.realm)}"${o.realm === L.seventh.chosen ? ' selected' : ''}>${esc(o.realm)} (${o.order}-я в ходу${o.cardinal ? ', кардинал #' + o.cardinal : ''}${o.card ? ', карта ' + esc(o.card) : ''})</option>`).join('')}
+                </select>
+            </section>` : ''}
             <section class="eu-lobby-roster">
                 <b>Кто за кого</b>
                 <p class="eu-hint">Каждая напечатанная держава — человек или бот; остальные садятся ботом.</p>
@@ -1617,6 +1625,10 @@ const EUApp = {
         const variant = this.all(box, '[data-variant]')[0];
         if (variant) {
             variant.addEventListener('click', () => send({ t: 'setVariant', on: variant.dataset.variant === 'on' }));
+        }
+        const seventh = this.all(box, '[data-seventh]')[0];
+        if (seventh) {
+            seventh.addEventListener('change', () => send({ t: 'setSeventh', realm: seventh.value || null }));
         }
         const fill = this.all(box, '[data-roster-fill]')[0];
         if (fill) {

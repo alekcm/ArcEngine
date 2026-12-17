@@ -83,11 +83,11 @@ Age I, хотя транскрипция печатает также необя�
 
 | Сценарий | Что нужно закончить или установить |
 |---|---|
-| S4-01 | Сверить setup, дополнительных NPR/manpower, DNPR expansion и выбор/порядок PS; полная колода в таблице выше имеет наибольший хвост событий. 7-игровые Tunis/Denmark — отдельный вариант, не отражён в `variant` записи. |
+| S4-01 | 7-player вариант (Tunis/Denmark) — `setSeventh`. Сверить setup, дополнительных NPR/manpower, DNPR expansion и выбор/порядок PS; полная колода в таблице выше имеет наибольший хвост событий. 7-игровые Tunis/Denmark — отдельный вариант, не отражён в `variant` записи. |
 | S4-02 | Сверить Speed Scenario, пас, Curia и белые PS; 3-player и вариант с Bot требуют отдельной инвентаризации и поддержки/проверки. |
 | S4-03 | Доска Asian Continent: Yarkand/Tibet, границы, Tax/faith, миграция save; общая Event-only HRE adjacency, а не только 23A-4; одно-/трёхэпохальный, 3-player/solo и 5-player варианты. |
 | S4-04 | HRE/Italy off-map, ёмкости и соседство Main Flag, Roma Cardinal; Even Faster и 3-player варианты. |
-| S4-05 | HRE/Italy и off-map; OR17–OR19 и Imperial Solidarity исполняются движком (`optionalRule`, `mergeNprs`, `imperialSolidarityWars/Phase2`, `queueAdvancedElection`; тесты `tests/eu-s4-05-optional-rules.test.mjs`), приближения — в limitations. Опциональные колоды эпох II–III, 5-player, Imperial Favors и 7-player варианты. |
+| S4-05 | HRE/Italy и off-map; OR17–OR19 и Imperial Solidarity исполняются движком (`optionalRule`, `mergeNprs`, `imperialSolidarityWars/Phase2`, `queueAdvancedElection`; тесты `tests/eu-s4-05-optional-rules.test.mjs`), приближения — в limitations. Опциональные колоды эпох II–III, 5-player, Imperial Favors; 7-player вариант (Florence/Netherlands) — `setSeventh`. |
 | S4-06 | Сверить замену дохода на Prestige, очки портов/слотов, исключение стартовых владений и торговую колоду; 4-player вариант. |
 | S4-07 | Сверить команды, перенос ограничений Interregnum, Event Battlegrounds и победу с правилами Team и вариантом S1-05 из книги IV. |
 | S4-08 | Сверить все особые процедуры OttomanBot: Siege Assault, DNPR expansion, Prestige, уничтожение и победа, колоды; Flavor Pack вариант и миссионное исключение. |
@@ -134,9 +134,8 @@ Age I, хотя транскрипция печатает также необя�
 - Структурные данные: `EU4/transcription/data/{scenarios,events,ideas,bots,
   targeting,trade,powerstruggles}.json`; настройки `tools/eu-scenario-content.mjs`,
   программы событий `tools/eu-event-content.mjs`; runtime `js/eu/`.
-- Последняя полная проверка (`node tools/check.mjs`): типы чистые, тесты —
-  1688, из них падает один (`HRE and Italy off-map powers cannot be
-  subjugated…`), который падает и на базовом коммите `ee4cf96`. Чтобы получить достоверное число полностью готовых требований,
+- Последняя полная проверка (tsc + все `tests/*.test.mjs` пофайлово): типы
+  чистые, 96 файлов, 1709 тестов, все проходят. Чтобы получить достоверное число полностью готовых требований,
   нужно составить по пунктам книги таблицу «источник → код → тест → результат»,
   завершить анализ вариантов и затем выполнить разрешённые пользователем тесты.
 

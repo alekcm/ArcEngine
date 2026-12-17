@@ -130,6 +130,7 @@ test('обход: четыре раунда всеми командами, ка�
     // the refusal IS the answer the walk reaches. The roster deal works anywhere.
     act(0, { t: 'setDnprs', on: true }, { must: false, reached: true });
     act(0, { t: 'setVariant', on: true }, { must: false, reached: true });
+    act(0, { t: 'setSeventh', realm: 'tunis' }, { must: false, reached: true });
     act(0, { t: 'seatRoster', humans: [{ seat: 0, realm: 'castile' }, { seat: 1, realm: 'france' }],
         level: 'normal' }, { must: false, reached: true });
     act(0, { t: 'pickProvinces', index: 0 }, { must: false, reached: true });
@@ -878,6 +879,10 @@ test('обход: четыре раунда всеми командами, ка�
     if (botFace) botStep({ t: 'botResearch', idea: botFace });
     // §p.13: the Explore chart, then the Covert action against an Opponent.
     botStep({ t: 'botExplore', action: 'quest' });
+    // DD p. 24: the special Military Actions of the new Bot Realms; a Realm
+    // without that printed row answers with the refusal, which the walk reaches.
+    botStep({ t: 'botRaid' });
+    botStep({ t: 'botCleanseHeresy' });
     const spyTarget = Object.values(state.mats).find(m => m && m.id !== state.mats[2].id);
     if (spyTarget) botStep({ t: 'botSpy', target: spyTarget.id, area: botAreas[0] });
 

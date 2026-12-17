@@ -35,10 +35,18 @@ const EUBot = {
      * @returns {{deck:string[], removed:string[], age:string|null}} the deck, the
      *   cards this Age takes out, and the Age as the booklet numbers it
      */
+    /** The DD "New Bot Realms" row a Realm plays by (GermanyBot for ›Bavaria/›Saxony …), or null. */
+    ddBot(realmId) {
+        const id = String(realmId || '').toLowerCase();
+        const dd = (typeof EU_DATA !== 'undefined' && EU_DATA.bots ? EU_DATA.bots.ddBots : []) || [];
+        return dd.find(b => (b.realms || []).includes(id) || b.id === id) || null;
+    },
+
     deckFor(realmId, age) {
         const full = this.deck().map(c => c.id);
         const book = (typeof EU_DATA !== 'undefined' && EU_DATA.targeting ? EU_DATA.targeting.bots : []) || [];
-        const bot = book.find(b => b.id === realmId) || null;
+        // DD p. 24: the eight new Bot Realms print their own four removals per Age.
+        const bot = book.find(b => b.id === realmId) || this.ddBot(realmId) || null;
         const roman = EURulesData.BOT.AGE_ROMAN[Math.max(0, (Number(age) || 1) - 1)] || 'I';
         const removed = (bot && bot.removed && bot.removed[roman]) || [];
         return { deck: full.filter(id => !removed.includes(id)), removed: removed.slice(), age: bot ? roman : null };
@@ -516,6 +524,13 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
         //    the Invalid Targets procedure when the roll lands on a Realm the page
         //    excludes. Nothing of ours is preferred: the die decides.
         const chart = EUBotTarget.chart(mat.id, 'military');
+        // DD p. 24–27: HordeBot/BarbaryBot RAID and TeutonicBot CLEANSE HERESY
+        // are printed "instead of a normal Military Action". Their targeting
+        // flowcharts are not transcribed, so the printed special Action is the
+        // one Military Action this build can play for them.
+        const dd = EUBot.ddBot(mat.id);
+        if (!chart && dd?.raid) return { step: 'raid', page: PAGE.MILITARY, why: dd.name + ': RAID вместо обычного военного действия' };
+        if (!chart && dd?.cleanseHeresy) return { step: 'cleanseHeresy', page: PAGE.MILITARY, why: dd.name + ': CLEANSE HERESY вместо обычного военного действия' };
         if (!chart) return { step: 'end', page: PAGE.MILITARY, why: NO_CHART };
 
         // ONE roll per Action: node 5 is walked once, and the chart remembers the
@@ -1048,6 +1063,10 @@ EUBot.militaryMove = function militaryMove(state, seat, plan) {
     if (!mat) return null;
     const step = plan || this.militaryPlan(state, seat);
     switch (step.step) {
+        case 'raid':
+            return { cmd: { t: 'botRaid' }, action: 'Military', why: step.why };
+        case 'cleanseHeresy':
+            return { cmd: { t: 'botCleanseHeresy' }, action: 'Military', why: step.why };
         case 'declareWar':
             return { cmd: { t: 'botDeclareWar', realm: step.realm, cost: step.cost },
                 action: 'Military', why: step.why };
