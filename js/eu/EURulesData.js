@@ -759,6 +759,8 @@ const EURulesData = {
         NAPOLEON_CAPITAL_BONUS: 5,
         DEFYING_DESTINY_AGE_MULTIPLIER: { 2: 1, 3: 2, 4: 3 },
         DEFYING_DESTINY_BONUS: 3,
+        MANUAL_CRITERIA_CARDS: ['PS-1', 'PS-5', 'PSB-5', 'PSB-7', 'PSB-8', 'PSB-10'],
+        PROVISIONAL_AREA_CARDS: ['PSB-2'],
     },
 
     /**

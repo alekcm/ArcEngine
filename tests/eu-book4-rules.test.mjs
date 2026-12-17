@@ -334,7 +334,7 @@ test('Silk Route scores a unique unit leader and printed realm town thresholds',
 
 test('Battleground vassals count once at half tax, not as full Towns too', () => {
     const P = contentTable(['austria'], ''), m = P.s.mats[0];
-    holdings(P, [], ['Praha']);
+    holdings(P, [], ['Olomouc']);
     const rows = P.get('scoreBattleground')(P.s, 'BOHEMIA', P.get('EURulesData').POWER_STRUGGLE);
     const tax = rows.find(r => r.realm === m.id && r.why.startsWith('налог'));
     assert.equal(tax.why, 'налог в области: 0.5');
@@ -534,4 +534,31 @@ test('Distant Trade counts an occupied Town for the occupier as well as the unde
     P.s.powerStruggles.active = ['PSB-2'];
     const rows = P.get('scorePowerStruggles')(P.s).rows;
     assert.ok(!rows.some(r => r.area === 'Indian Ocean' && r.prestige === 2), 'shared Town presence is not exclusive');
+});
+
+test('Battleground tax counts a Large Vassal as half its two-Tax Province', () => {
+    const P = contentTable(['austria'], ''), a = P.s.mats[0], cfg = P.get('EURulesData').POWER_STRUGGLE;
+    a.towns = []; a.vassals = [
+        { name: 'Praha', area: 'BOHEMIA', size: 'large' },
+        { name: 'Praha', area: 'BOHEMIA', size: 'large' },
+        { name: 'Olomouc', area: 'BOHEMIA', size: 'small' },
+    ];
+    const rows = P.get('scoreBattleground')(P.s, 'BOHEMIA', cfg);
+    const tax = rows.find(r => r.realm === 'austria' && r.why.startsWith('налог'));
+    assert.equal(tax.why, 'налог в области: 1.5');
+    assert.equal(tax.prestige, 2, 'round only after adding both Vassals');
+});
+
+test('face-up and scored struggles expose incomplete and provisional automation without leaking hidden cards', () => {
+    const P = contentTable(['austria'], ''), a = P.s.mats[0];
+    P.s.powerStruggles = { active: ['PS-1'], upcoming: 'PSB-2', draw: ['PS-5'], discard: [], dealt: true };
+    const view = P.View.build(P.s, 0).powerStruggles;
+    assert.equal(view.automation['PS-1'].manualCriteria, true);
+    assert.equal(view.automation['PSB-2'].provisionalAreas, true);
+    assert.equal(Object.hasOwn(view.automation, 'PS-5'), false);
+    const result = P.get('scorePowerStruggles')(P.s);
+    assert.equal(result.cards[0].automation.manualCriteria, true);
+    a.missionStart = null; P.s.powerStruggles.active = ['PS-3'];
+    const legacy = P.get('scorePowerStruggles')(P.s);
+    assert.equal(legacy.cards[0].automation.missingStartingTax.join(','), 'austria');
 });

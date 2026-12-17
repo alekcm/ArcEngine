@@ -1178,12 +1178,22 @@ const EUHud = {
         const book = EU_DATA.powerstruggles?.cards || [];
         const title = id => P.powerStruggle(book.find(c => c.id === id) || { id }).title;
         const ru = P._isRu(), label = (a, b) => ru ? a : b;
+        const notices = [...new Set([...active, deck.upcoming].filter(Boolean))].map(id => {
+            const status = deck.automation?.[id] || {}, warnings = [];
+            if (status.manualCriteria) warnings.push(label('дополнительные условия не подсчитываются автоматически', 'additional criteria are not scored automatically'));
+            if (status.provisionalAreas) warnings.push(label('области и подсчёт приблизительны — требуется сверка с картой', 'Areas and scoring are approximate — check the board'));
+            if (status.missingStartingTax?.length) warnings.push(label('нет исходного дохода для', 'starting Tax Income missing for') + ' ' + status.missingStartingTax.map(id => P.realm(id)).join(', '));
+            if (!warnings.length) return '';
+            const card = book.find(c => c.id === id), loc = P.powerStruggle(card || { id });
+            return `<details class="compact-details" data-struggle-warning="${P.esc(id)}"><summary>${P.esc(title(id))}: ${P.esc(warnings.join('; '))}</summary>${loc.bg ? `<p>${P.esc(loc.bg)}</p>` : ''}${(loc.criteria || []).map(line => `<p>${P.esc(line)}</p>`).join('')}</details>`;
+        }).join('');
         return `<section class="realm-card" data-term="battleground">
             <div class="realm-card-head"><h4>${P.icon('swords')} ${P.esc(label('Борьба за власть', 'Power Struggles'))}</h4></div>
             ${active.length ? `<div class="realm-kv"><span>${P.esc(label('Активные', 'Active'))}</span><b>${active.map(id => P.esc(title(id))).join(', ')}</b></div>` : ''}
             ${deck.upcoming ? `<div class="realm-kv"><span>${P.esc(label('Следующая', 'Upcoming'))}</span><b>${P.esc(title(deck.upcoming))}</b></div>` : ''}
             ${areas.length ? `<p class="muted small-note">${P.esc(label('Области борьбы', 'Battleground Areas'))}: ${areas.map(a => P.esc(P.entity(a))).join(', ')}</p>` : ''}
             ${provinces.length ? `<p class="muted small-note">${P.esc(label('Провинции с маркерами', 'Marked Provinces'))}: ${provinces.map(a => P.esc(P.entity(a))).join(', ')}</p>` : ''}
+            ${notices}
         </section>`;
     },
     _renderRealmPanel(view) {

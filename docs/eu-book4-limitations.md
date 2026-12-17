@@ -7,12 +7,12 @@ The scenario data retains the printed rules, but the following are not yet fully
 - Off-map HRE/Italy NPR Strength is calculated, but off-map military capacity, fleet strength and other special interactions still need implementation. The `hreAdjacentForEvents` and `asianBoardExtra` flags have no dedicated consumers. Event adjacency and extra Asian-board setup therefore need further implementation and verification.
 - S4-04's `noRomaCardinal` is not enforced: the source also describes a Roma symbol even when Roma is owned, so that interaction needs clarification before implementation.
 
-Players should apply these printed instructions manually until they are supported by the engine.
+The face-up-card panel and scoring result expose machine-readable warnings for manual or provisional rules. Manual scoring is not yet a complete in-game workflow: there is no general-purpose score correction command. PSB-2 still applies its approximate Areas and scores automatically, so its results must not be treated as verified.
 
 ## Verification status
 
 The shared scoring path has regression coverage for occupation of PR and NPR
-Provinces, Rebel control, Vassal tax, diplomatic scoring without local Towns,
+Provinces, Rebel control, Small and Large Vassal tax, diplomatic scoring without local Towns,
 and Defying Destiny's starting pieces and Age thresholds. Those tests do not
 prove every card-specific rule correct. In particular, direct node adjacency,
 Influence split between Areas, ties, and several card-specific ownership versus

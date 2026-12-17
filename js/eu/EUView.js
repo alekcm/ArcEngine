@@ -116,7 +116,9 @@ const EUView = {
             hre: { left: state.hreLeft || {}, religion: state.hreReligion || null,
                 extraElectorAreas: (state.extraElectorAreas || []).slice() },
             powerStruggles: { active: (state.powerStruggles?.active || []).slice(),
-                upcoming: state.powerStruggles?.upcoming || null },
+                upcoming: state.powerStruggles?.upcoming || null,
+                automation: Object.fromEntries([...new Set([...(state.powerStruggles?.active || []), state.powerStruggles?.upcoming].filter(Boolean))]
+                    .map(id => [id, EURules.powerStruggleStatus(state, id)])) },
             battleground: (state.battleground || []).slice(),
             battlegroundProvinces: (state.battlegroundProvinces || []).slice(),
             pending: state.pending,

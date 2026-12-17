@@ -170,6 +170,8 @@ const EURules = {
      * @type {(state:any, mat:any)=>Array<{name:string, area:string|null, town?:any, vassal?:any}>}
      */
     landOf: null,
+    /** @type {(state:any, id:string)=>{manualCriteria:boolean, provisionalAreas:boolean, missingStartingTax:string[]}} */
+    powerStruggleStatus: null,
     /**
      * §21: the Realm-Event of a Realm that left the game comes off the Event
      * display and the next card of the pile takes its place.
@@ -18703,6 +18705,17 @@ function powerStruggleAreas(state, card) {
     return [...areas];
 }
 
+/** Public, machine-readable limitations: never present incomplete scoring as complete. */
+EURules.powerStruggleStatus = function powerStruggleStatus(state, id) {
+    const cfg = EURulesData.POWER_STRUGGLE;
+    return {
+        manualCriteria: cfg.MANUAL_CRITERIA_CARDS.includes(id),
+        provisionalAreas: cfg.PROVISIONAL_AREA_CARDS.includes(id),
+        missingStartingTax: id === 'PS-3' ? matsAtTable(state).filter(({ mat }) => mat.missionStart?.taxes?.[mat.id] == null)
+            .map(({ mat }) => mat.id) : [],
+    };
+};
+
 /** Prepare the face-up Upcoming card without activating it. */
 function dealPowerStruggles(state) {
     if (!state.powerStruggles) {
@@ -18829,7 +18842,7 @@ function scoreBattleground(state, area, cfg, card = null, board = null) {
         let tax = 0;
         for (const p of inArea) if (controller(p) === mat.id && eligible(p)) {
             // An occupying Town is a Town, even when the piece beneath it is a Vassal.
-            tax += p.kind === 'vassal' && !p.occupiedBy ? 1 / cfg.VASSAL_TAX_HALF : EUSiege.taxValue(p);
+            tax += EUSiege.taxValue(p) / (p.kind === 'vassal' && !p.occupiedBy ? cfg.VASSAL_TAX_HALF : 1);
         }
         if (tax > 0) rows.push({ realm: mat.id, area: key, prestige: Math.ceil(tax) * cfg.PRESTIGE_PER_TAX,
             why: 'налог в области: ' + tax });
@@ -18993,7 +19006,8 @@ function scorePowerStruggles(state) {
             mat.prestige = Math.max(0, (mat.prestige || 0) + row.prestige);
         }
         rows.push(...scored);
-        cards.push({ id: card.id, title: card.title, areas, criteria: card.criteria || [] });
+        cards.push({ id: card.id, title: card.title, areas, criteria: card.criteria || [],
+            automation: EURules.powerStruggleStatus(state, card.id) });
     }
     const doneIds = deck.active.filter(id => !keepActive.includes(id));
     deck.discard = (deck.discard || []).concat(doneIds);
