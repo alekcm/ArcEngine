@@ -553,12 +553,109 @@ test('face-up and scored struggles expose incomplete and provisional automation 
     const P = contentTable(['austria'], ''), a = P.s.mats[0];
     P.s.powerStruggles = { active: ['PS-1'], upcoming: 'PSB-2', draw: ['PS-5'], discard: [], dealt: true };
     const view = P.View.build(P.s, 0).powerStruggles;
-    assert.equal(view.automation['PS-1'].manualCriteria, true);
+    assert.equal(view.automation['PS-1'].manualCriteria, false);
     assert.equal(view.automation['PSB-2'].provisionalAreas, true);
     assert.equal(Object.hasOwn(view.automation, 'PS-5'), false);
     const result = P.get('scorePowerStruggles')(P.s);
-    assert.equal(result.cards[0].automation.manualCriteria, true);
+    assert.equal(result.cards[0].automation.manualCriteria, false);
     a.missionStart = null; P.s.powerStruggles.active = ['PS-3'];
     const legacy = P.get('scorePowerStruggles')(P.s);
     assert.equal(legacy.cards[0].automation.missingStartingTax.join(','), 'austria');
+});
+
+test('Thirty Years War adjusts Authority before scoring Emperor and Allies', () => {
+    const P = contentTable(['austria', 'france', 'poland'], ''), [a, f, p] = Object.values(P.s.mats);
+    a.emperor = true; a.imperialAuthority = 3; f.alliances = ['austria']; p.alliances = [];
+    for (const name of P.get('EURulesData').HRE.ELECTOR_AREAS) P.s.areaFaiths[name] = 'catholic';
+    P.s.powerStruggles.active = ['PSB-5']; let rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.equal(a.imperialAuthority, 4);
+    assert.ok(rows.some(r => r.realm === 'austria' && r.prestige === 4 && r.why.includes('Тридцатилетней')));
+    assert.ok(rows.some(r => r.realm === 'france' && r.prestige === 2 && r.why.includes('Тридцатилетней')));
+    assert.ok(!rows.some(r => r.realm === 'poland' && r.why.includes('Тридцатилетней')));
+    for (const name of P.get('EURulesData').HRE.ELECTOR_AREAS) P.s.areaFaiths[name] = 'protestant';
+    a.imperialAuthority = 3; P.s.powerStruggles.active = ['PSB-5']; rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.equal(a.imperialAuthority, 1);
+    assert.ok(rows.some(r => r.realm === 'austria' && r.prestige === -2 && r.why.includes('Тридцатилетней')));
+    assert.ok(rows.some(r => r.realm === 'france' && r.prestige === -1 && r.why.includes('Тридцатилетней')));
+});
+
+test('The Deluge penalizes Poland for opponent Town tax and nearby PRs for insufficient Areas', () => {
+    const P = contentTable(['poland', 'austria', 'france'], ''), [p, a, f] = Object.values(P.s.mats);
+    p.towns = [{ name: 'Kraków', area: 'WIELKOPOLSKA', size: 'large' }]; p.vassals = [];
+    a.towns = [{ name: 'Praha', area: 'BOHEMIA', size: 'large' }, { name: 'Königsberg', area: 'PRUSSIA', size: 'large' }]; a.vassals = [];
+    f.towns = [{ name: 'Paris', area: 'SEINE', size: 'large' }]; f.vassals = [];
+    assert.ok(P.s.adjacency.WIELKOPOLSKA.includes('BOHEMIA'));
+    P.s.powerStruggles.active = ['PSB-7']; const rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'poland' && r.prestige === -2 && r.why.includes('соперников')));
+    assert.ok(rows.some(r => r.realm === 'austria' && r.prestige === -3 && r.why.includes('Потопа')));
+    assert.ok(!rows.some(r => r.realm === 'france' && r.prestige < 0));
+    assert.equal(P.R.powerStruggleStatus(P.s, 'PSB-7').manualCriteria, false);
+});
+
+test('El Dorado compares Heavy Ships and net Treasury including Interest', () => {
+    const P = contentTable(['england', 'france'], ''), [e, f] = [P.s.mats[0], P.s.mats[1]];
+    e.armies = [{ where: 'CARIBBEAN SEA', units: [{ type: 'heavyShip', count: 2 }] }];
+    f.armies = [{ where: 'CARIBBEAN SEA', units: [{ type: 'heavyShip', count: 1 }] }];
+    e.ducats = 10; e.interest = [{}, {}]; f.ducats = 5; f.interest = [];
+    P.s.powerStruggles.active = ['PS-5']; const rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'england' && r.prestige === 3 && r.why.endsWith('ships')));
+    assert.ok(rows.some(r => r.realm === 'france' && r.prestige === -3 && r.why.endsWith('ships')));
+    assert.ok(rows.some(r => r.realm === 'france' && r.prestige === 3 && r.why.endsWith('treasury')));
+    assert.ok(rows.some(r => r.realm === 'england' && r.prestige === -3 && r.why.endsWith('treasury')));
+});
+
+test('Spanish Succession scores the two Castilian relations only once and counts areas', () => {
+    const P = contentTable(['england', 'castile'], ''), [e, c] = [P.s.mats[0], P.s.mats[1]];
+    e.towns = []; e.vassals = []; e.alliances = ['castile']; e.marriages = ['castile']; c.towns = []; c.vassals = [];
+    P.s.powerStruggles.active = ['PSB-8']; let rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.equal(rows.filter(r => r.realm === 'england' && r.why.includes('наследство')).length, 1);
+    assert.ok(rows.some(r => r.realm === 'england' && r.prestige === -3));
+    e.marriages = []; P.s.powerStruggles.active = ['PSB-8']; rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(!rows.some(r => r.realm === 'england' && r.why.includes('наследство')));
+    assert.ok(P.get('powerStruggleNodeAreas')(P.s, 'N. America').length > 0, 'alias resolves node geography');
+});
+
+test('Seven Years War separately scores sole adjacent Towns and Ships', () => {
+    const P = contentTable(['england', 'france'], ''), [e, f] = [P.s.mats[0], P.s.mats[1]];
+    e.towns = [{ name: 'Bengal', area: 'BENGAL', size: 'small' }]; e.vassals = [];
+    f.towns = []; f.vassals = [];
+    e.armies = [{ where: 'INDIAN OCEAN', units: [{ type: 'heavyShip', count: 1 }] }]; f.armies = [];
+    P.s.powerStruggles.active = ['PSB-10']; let rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'england' && r.why.includes('городом') && r.prestige === 2));
+    assert.ok(rows.some(r => r.realm === 'england' && r.why.includes('кораблём') && r.prestige === 2));
+    f.armies = [{ where: 'INDIAN OCEAN', units: [{ type: 'lightShip', count: 1 }] }];
+    P.s.powerStruggles.active = ['PSB-10']; rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(!rows.some(r => r.area === 'Indian Ocean' && r.why.includes('кораблём')));
+});
+
+test('Barbary Pirate Menace scores controlled Ports, Merchants, Pirates and Ships', () => {
+    const P = contentTable(['england', 'ottomans'], ''), [e, o] = [P.s.mats[0], P.s.mats[1]];
+    e.towns = [{ name: 'Roma', area: 'CENTRAL ITALY', size: 'large' }]; e.vassals = [];
+    e.missionStart = { provinces: [], taxes: { england: 2 } }; e.religion = 'catholic';
+    o.towns = []; o.vassals = []; o.missionStart = { provinces: [], taxes: { ottomans: 2 } }; o.religion = 'shia';
+    e.armies = [{ where: 'CENTRAL MEDITERRANEAN', units: [{ type: 'lightShip', count: 2 }] }]; o.armies = [];
+    P.s.trade.merchants = { 0: [{ id: 'merchant', node: 'genoa' }], 1: [] };
+    P.s.trade.pirates = { genoa: 2 }; P.s.powerStruggles.active = ['PS-1'];
+    let rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(rows.some(r => r.realm === 'england' && r.prestige === 2 && r.why.startsWith('порты')));
+    assert.ok(rows.some(r => r.realm === 'england' && r.prestige === 2 && r.why.startsWith('купцы')));
+    assert.ok(rows.some(r => r.realm === 'england' && r.prestige === -4 && r.why.startsWith('пираты')));
+    assert.ok(rows.some(r => r.realm === 'england' && r.prestige === 2 && r.why.startsWith('корабли')));
+    assert.ok(rows.some(r => r.realm === 'ottomans' && r.prestige === 4 && r.why.startsWith('пираты')));
+    e.missionStart.provinces = ['Roma']; P.s.powerStruggles.active = ['PS-1']; rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.ok(!rows.some(r => r.realm === 'england' && r.why.startsWith('порты')), 'starting Ports excluded');
+    assert.equal(P.R.powerStruggleStatus(P.s, 'PS-1').manualCriteria, false);
+});
+
+test('Thirty Years War does not alter Authority in a scenario without HRE', () => {
+    const P = contentTable(['austria'], 'S4-04'), a = P.s.mats[0];
+    a.emperor = true; a.imperialAuthority = 3; P.s.powerStruggles.active = ['PSB-5'];
+    const rows = P.get('scorePowerStruggles')(P.s).rows;
+    assert.equal(a.imperialAuthority, 3);
+    assert.ok(!rows.some(r => r.why.includes('Тридцатилетней')));
+});
+
+test('unrecognized Trade Nodes never inherit unrelated node adjacency', () => {
+    const P = contentTable(['england'], '');
+    assert.equal(P.get('powerStruggleNodeAreas')(P.s, 'Unknown Trade Node').length, 0);
 });

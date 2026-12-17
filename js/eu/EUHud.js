@@ -1182,6 +1182,7 @@ const EUHud = {
             const status = deck.automation?.[id] || {}, warnings = [];
             if (status.manualCriteria) warnings.push(label('дополнительные условия не подсчитываются автоматически', 'additional criteria are not scored automatically'));
             if (status.provisionalAreas) warnings.push(label('области и подсчёт приблизительны — требуется сверка с картой', 'Areas and scoring are approximate — check the board'));
+            if (status.provisionalCriteria) warnings.push(label('отдельные условия требуют сверки с правилами', 'some criteria need verification against the rules'));
             if (status.missingStartingTax?.length) warnings.push(label('нет исходного дохода для', 'starting Tax Income missing for') + ' ' + status.missingStartingTax.map(id => P.realm(id)).join(', '));
             if (!warnings.length) return '';
             const card = book.find(c => c.id === id), loc = P.powerStruggle(card || { id });

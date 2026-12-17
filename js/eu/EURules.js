@@ -170,7 +170,7 @@ const EURules = {
      * @type {(state:any, mat:any)=>Array<{name:string, area:string|null, town?:any, vassal?:any}>}
      */
     landOf: null,
-    /** @type {(state:any, id:string)=>{manualCriteria:boolean, provisionalAreas:boolean, missingStartingTax:string[]}} */
+    /** @type {(state:any, id:string)=>{manualCriteria:boolean, provisionalAreas:boolean, provisionalCriteria:boolean, missingStartingTax:string[]}} */
     powerStruggleStatus: null,
     /**
      * §21: the Realm-Event of a Realm that left the game comes off the Event
@@ -18656,9 +18656,10 @@ function powerStruggleById(id) {
 
 /** Land Areas with a Port in a Sea Zone adjacent to the named maritime Node. */
 function powerStruggleNodeAreas(state, node) {
-    const areas = new Set();
+    const areas = new Set(), id = tradeNodeId(state, node);
+    if (!id) return [];
     for (const zone of EUGeography.book().seas.zones || []) {
-        if (!(zone.nodes || []).some(n => n.toLowerCase() === node.toLowerCase())) continue;
+        if (!(zone.nodes || []).some(n => tradeNodeId(state, n) === id)) continue;
         if (EURules.isOffLimits(state, zone.name)) continue;
         for (const port of zone.ports || []) {
             const area = EUGeography.province(port.name, state)?.area || EUGeography.areaName(port.name, state);
@@ -18711,6 +18712,7 @@ EURules.powerStruggleStatus = function powerStruggleStatus(state, id) {
     return {
         manualCriteria: cfg.MANUAL_CRITERIA_CARDS.includes(id),
         provisionalAreas: cfg.PROVISIONAL_AREA_CARDS.includes(id),
+        provisionalCriteria: cfg.PROVISIONAL_CRITERIA_CARDS.includes(id),
         missingStartingTax: id === 'PS-3' ? matsAtTable(state).filter(({ mat }) => mat.missionStart?.taxes?.[mat.id] == null)
             .map(({ mat }) => mat.id) : [],
     };
@@ -18929,6 +18931,108 @@ function scorePowerStruggles(state) {
                     >= cfg.IMPERIAL_BALANCE_INFLUENCE);
                 if (eligible.length === 1) scored.push({ realm: eligible[0].mat.id, area: '',
                     prestige: cfg.IMPERIAL_BALANCE_PER_NPR, why: 'единственная держава с влиянием в ' + realm.id });
+            }
+        }
+        if (card.id === 'PS-1') {
+            const zones = new Set(areas), nodes = new Set((EUGeography.book().seas.zones || [])
+                .filter(z => zones.has(z.name)).flatMap(z => (z.nodes || []).map(n => tradeNodeId(state, n))));
+            const pirates = Object.entries(state.trade?.pirates || {}).reduce((n, [id, count]) =>
+                n + (nodes.has(tradeNodeId(state, id)) ? Number(count) || 0 : 0), 0);
+            for (const { mat, seat } of matsAtTable(state)) {
+                const start = struggleStartingProvinces(state, mat);
+                let ports = 0;
+                for (const p of board) {
+                    const faces = (EUGeography.port(p.name, state)?.seas || []).some(z => zones.has(z));
+                    if (!faces || start.has(p.name)) continue;
+                    const owner = matOf(state, p.owner);
+                    const rebel = owner && [...(owner.towns || []), ...(owner.vassals || [])].some(t => t.name === p.name && t.rebel);
+                    const controller = p.occupiedBy?.realm || (!rebel ? EUSiege.lawfulRealm(state, p) : null);
+                    if (controller === mat.id) ports += EUSiege.taxValue(p) / (p.kind === 'vassal' && !p.occupiedBy ? cfg.BARBARY_PORT_DIVISOR : 1);
+                }
+                const merchants = (state.trade?.merchants?.[seat] || []).filter(m => nodes.has(tradeNodeId(state, m.node))).length;
+                const ships = (mat.armies || []).filter(a => a.onMap !== false && zones.has(a.where))
+                    .flatMap(a => a.units || []).filter(u => EURulesData.ARMY.SEA.includes(u.type))
+                    .reduce((n, u) => n + (u.count || 0), 0);
+                const faith = String(mat.religion || '').toLowerCase();
+                const pirateSign = scriptChristian(faith) ? -1 : ['muslim', 'sunni', 'shia', 'shiite'].includes(faith) ? 1 : 0;
+                const add = (prestige, why) => { if (prestige) scored.push({ realm: mat.id, area: '', prestige, why }); };
+                add(Math.ceil(ports), 'порты в борьбе с берберийскими пиратами');
+                add(merchants * cfg.BARBARY_MERCHANT_SCORE, 'купцы в борьбе с берберийскими пиратами');
+                add(pirates * pirateSign * cfg.BARBARY_PIRATE_SCORE, 'пираты в Средиземном море');
+                add(ships * cfg.BARBARY_SHIP_SCORE, 'корабли в Средиземном море');
+            }
+        }
+        if (card.id === 'PS-5') {
+            const players = matsAtTable(state);
+            const values = players.map(({ mat }) => ({ mat,
+                ships: (mat.armies || []).filter(a => a.onMap !== false && (EUBotNaval.distantZone(state, a.where)
+                    || String(a.where).startsWith('port:') && EUGeography.area(EUGeography.port(String(a.where).slice(5), state)?.area, state)?.distant))
+                    .flatMap(a => a.units || []).filter(u => u.type === 'heavyShip').reduce((n, u) => n + (u.count || 0), 0),
+                treasury: (mat.ducats || 0) - (mat.interest || []).length * cfg.EL_DORADO_INTEREST }));
+            if (values.length > 1) for (const metric of ['ships', 'treasury']) {
+                const high = Math.max(...values.map(v => v[metric])), low = Math.min(...values.map(v => v[metric]));
+                const winners = values.filter(v => v[metric] === high), losers = values.filter(v => v[metric] === low);
+                if (winners.length === 1) scored.push({ realm: winners[0].mat.id, area: '', prestige: cfg.EL_DORADO_SCORE,
+                    why: 'El Dorado: наибольшее значение ' + metric });
+                if (losers.length === 1) scored.push({ realm: losers[0].mat.id, area: '', prestige: -cfg.EL_DORADO_SCORE,
+                    why: 'El Dorado: наименьшее значение ' + metric });
+            }
+        }
+        if (card.id === 'PSB-8') {
+            const near = new Set(powerStruggleNodeAreas(state, 'N. America'));
+            for (const { mat } of matsAtTable(state)) {
+                const relations = mat.id !== 'castile' && (mat.alliances || []).includes('castile') && marriageWith(mat, 'castile');
+                const towns = struggleTownPieces(mat, board).filter(t => near.has(t.area)).length;
+                if (relations || towns >= cfg.SPANISH_SUCCESSION_TOWN_MIN) scored.push({ realm: mat.id, area: '',
+                    prestige: cfg.SPANISH_SUCCESSION_SCORE, why: 'условие войны за испанское наследство' });
+            }
+        }
+        if (card.id === 'PSB-10') {
+            const players = matsAtTable(state);
+            const nodes = [...new Map(EUTrade.nodes().filter(n => EUBotNaval.isDistant(n)).map(n => [n.id, n])).values()];
+            for (const node of nodes) {
+                const near = new Set(powerStruggleNodeAreas(state, node.name));
+                const zones = new Set((EUGeography.book().seas.zones || [])
+                    .filter(z => (z.nodes || []).some(n => tradeNodeId(state, n) === node.id) && !EURules.isOffLimits(state, z.name)).map(z => z.name));
+                const townOwners = players.filter(({ mat }) => struggleTownPieces(mat, board).some(t => near.has(t.area)));
+                const shipOwners = players.filter(({ mat }) => (mat.armies || []).some(a => a.onMap !== false && zones.has(a.where)
+                    && (a.units || []).some(u => EURulesData.ARMY.SEA.includes(u.type) && u.count > 0)));
+                if (townOwners.length === 1) scored.push({ realm: townOwners[0].mat.id, area: node.name,
+                    prestige: cfg.SEVEN_YEARS_EXCLUSIVE, why: 'единственная держава с городом у далёкого узла' });
+                if (shipOwners.length === 1) scored.push({ realm: shipOwners[0].mat.id, area: node.name,
+                    prestige: cfg.SEVEN_YEARS_EXCLUSIVE, why: 'единственная держава с кораблём у далёкого узла' });
+            }
+        }
+        if (card.id === 'PSB-5') {
+            const emperor = scRules.features?.hre === false ? null : emperorMat(state);
+            if (emperor) {
+                const electors = [...new Set([...EURulesData.HRE.ELECTOR_AREAS, ...(state.extraElectorAreas || [])])]
+                    .filter(area => !EURules.isOffLimits(state, area) && !areaLeftHre(state, area));
+                const catholics = electors.filter(area => CATHOLIC_FAMILY.includes(EURules.faithOf(area, state))).length;
+                moveAuthority(state, catholics >= cfg.THIRTY_YEARS_CATHOLIC_MIN
+                    ? cfg.THIRTY_YEARS_AUTHORITY_GAIN : -cfg.THIRTY_YEARS_AUTHORITY_LOSS);
+                const points = cfg.THIRTY_YEARS_AUTHORITY_FACTOR * emperor.imperialAuthority - cfg.THIRTY_YEARS_OFFSET;
+                if (matOf(state, emperor.id)) scored.push({ realm: emperor.id, area: '', prestige: points, why: 'имперская власть после Тридцатилетней войны' });
+                const half = Math.sign(points) * Math.ceil(Math.abs(points) / cfg.THIRTY_YEARS_ALLY_DIVISOR);
+                for (const { mat } of matsAtTable(state)) if (mat.id !== emperor.id
+                    && ((mat.alliances || []).includes(emperor.id) || (emperor.alliances || []).includes(mat.id)))
+                    scored.push({ realm: mat.id, area: '', prestige: half, why: 'союз с императором в Тридцатилетней войне' });
+            }
+        }
+        if (card.id === 'PSB-7') {
+            const players = matsAtTable(state), poland = matOf(state, 'poland'), region = new Set(areas);
+            if (poland) {
+                const tax = players.filter(({ mat }) => mat.id !== 'poland').flatMap(({ mat }) => struggleTownPieces(mat, board))
+                    .filter(t => region.has(t.area)).reduce((n, t) => n + EUSiege.taxValue(t), 0);
+                if (tax) scored.push({ realm: 'poland', area: '', prestige: -tax, why: 'города соперников во время Потопа' });
+            }
+            const polishAreas = scriptAreas(state, 'poland');
+            const adjacent = new Set(scriptAdjacent(state, polishAreas, true));
+            for (const { mat } of players) {
+                if (mat.id === 'poland' || !scriptAreas(state, mat.id).some(a => adjacent.has(a))) continue;
+                const count = new Set(struggleTownPieces(mat, board).filter(t => region.has(t.area)).map(t => t.area)).size;
+                if (count < cfg.DELUGE_MIN_AREAS) scored.push({ realm: mat.id, area: '', prestige: -cfg.DELUGE_PENALTY,
+                    why: 'недостаточно городов в областях Потопа' });
             }
         }
         if (card.id === 'PSB-9') {
