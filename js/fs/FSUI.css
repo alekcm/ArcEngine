@@ -320,24 +320,24 @@
 .fs-battle-target-state{font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:#c9a1ff}
 .fs-battle-target-state.is-faint{opacity:.6}
 /* The hand of the battle: the cards themselves, at the bottom of the screen. */
-.fs-battle-hand{--fs-hand-scale:.72;--fs-hand-margin:-49px;position:absolute;left:50%;bottom:0;transform:translateX(-50%);display:flex;justify-content:center;gap:10px;width:max-content;max-width:calc(100vw - 20px);padding:10px 14px 0;border-radius:16px 16px 0 0;background:#0a0f14d8;border:1px solid #d8b87344;box-shadow:0 18px 44px #0000008c;backdrop-filter:blur(12px);pointer-events:auto;z-index:5;overflow:visible}
+.fs-battle-hand{--fs-hand-scale:.72;--fs-hand-gap:8px;position:absolute;left:50%;bottom:0;transform:translateX(-50%);display:flex;justify-content:center;gap:10px;width:max-content;max-width:calc(100vw - 20px);padding:10px 14px 0;border-radius:16px 16px 0 0;background:#0a0f14d8;border:1px solid #d8b87344;box-shadow:0 18px 44px #0000008c;backdrop-filter:blur(12px);pointer-events:auto;z-index:5;overflow:visible}
 /* On a desktop the hand has room for cards that read at a glance; a phone keeps
    the smaller scale and the compact layout. */
-@media(min-width:1000px){.fs-shell:not(.is-mobile) .fs-battle-hand{--fs-hand-scale:.84;--fs-hand-margin:-58px}}
+@media(min-width:1000px){.fs-shell:not(.is-mobile) .fs-battle-hand{--fs-hand-scale:.84}}
 /* Let a zoomed card cover corner buttons, but not an open dossier or modal. */
 .fs-battle-hand:has(.fs-battle-card:hover:not(:disabled)){z-index:10}
-.fs-battle-cards{display:flex;gap:6px;align-items:flex-end;height:152px}
+.fs-battle-cards{display:flex;gap:0;align-items:flex-end;height:calc(238px * var(--fs-hand-scale))}
 /* The margin makes the layout slot match the scaled width. In the hand, long
    card texts must not grow up over the score; they open on hover instead. */
-.fs-battle-card{position:relative;width:176px;flex:0 0 176px;min-height:238px;max-height:238px;display:flex;flex-direction:column;gap:6px;padding:11px 12px;border:1px solid #ffffff22;border-radius:12px;background:linear-gradient(160deg,#211a26,#131017);cursor:pointer;transition:transform .16s,margin .16s,border-color .16s,box-shadow .16s;text-align:left;transform-origin:0 100%;transform:scale(var(--fs-hand-scale));margin-right:var(--fs-hand-margin)}
-.fs-battle-card:hover:not(:disabled){transform:translateY(-20px) scale(1.08);margin-left:34px;margin-right:34px;border-color:#f0d79a;box-shadow:0 22px 48px #000000cc;z-index:6;--fs-preview-max-height:calc(68vh - 12px);min-height:min(238px,var(--fs-preview-max-height));max-height:var(--fs-preview-max-height)}
+.fs-battle-card{position:relative;width:176px;flex:0 0 176px;min-height:238px;max-height:238px;display:flex;flex-direction:column;gap:6px;padding:11px 12px;border:1px solid #ffffff22;border-radius:12px;background:linear-gradient(160deg,#211a26,#131017);cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .16s;text-align:left;transform-origin:0 100%;transform:scale(var(--fs-hand-scale));margin-right:calc((var(--fs-hand-scale) - 1) * 176px + var(--fs-hand-gap))}
+.fs-battle-card:hover:not(:disabled){transform:translate(-6px,-18px) scale(1.07);border-color:#f0d79a;box-shadow:0 22px 48px #000000cc;z-index:6;--fs-preview-max-height:calc(70vh - 12px);min-height:min(238px,var(--fs-preview-max-height));max-height:var(--fs-preview-max-height)}
 /* Fit the enlarged card vertically; a very long text scrolls inside it. */
 .fs-battle-card:hover:not(:disabled) .fs-battle-card-text{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 /* Alt alone does not grow the hand — only the card under the mouse grows more. */
-.fs-battle-hand.is-alt .fs-battle-card:hover:not(:disabled){transform:translateY(-24px) scale(1.22);margin-left:58px;margin-right:58px;z-index:7}
-.fs-battle-hand.is-alt .fs-battle-card:hover:not(:disabled){--fs-preview-max-height:calc(45vh - 12px)}
+.fs-battle-hand.is-alt .fs-battle-card:hover:not(:disabled){transform:translate(-38px,-30px) scale(1.44);z-index:7}
+.fs-battle-hand.is-alt .fs-battle-card:hover:not(:disabled){--fs-preview-max-height:calc(76vh - 12px)}
 .fs-battle-card:disabled{opacity:.45;cursor:default}
-.fs-battle-card:disabled:hover{transform:scale(var(--fs-hand-scale));margin-left:0;margin-right:var(--fs-hand-margin)}
+.fs-battle-card:disabled:hover{transform:scale(var(--fs-hand-scale));margin-right:calc((var(--fs-hand-scale) - 1) * 176px + var(--fs-hand-gap))}
 .fs-battle-card-top{display:flex;justify-content:space-between;gap:4px}
 .fs-battle-card-name{font-size:13px;font-weight:700;line-height:1.25;color:#f0e6d0}
 .fs-battle-card .fs-card-icons{display:flex;flex-wrap:wrap;gap:5px;font-size:12px;color:#cfc6b4;margin-top:auto}
@@ -456,11 +456,11 @@ button.fs-event-hand-card:hover{border-color:#d8b87366}
 .fs-battle-target{display:flex;align-items:center;gap:6px}
 .fs-battle-target-health{font:700 11px/1 ui-monospace,monospace;color:#f0b8a4}
 .fs-palette-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 4px;padding:10px 12px;border:1px solid #ffffff16;border-radius:10px;background:#ffffff08}.fs-palette-title{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);font-weight:700}.fs-palette-field{display:flex;align-items:center;gap:6px;font-size:9px;color:var(--muted);cursor:pointer}.fs-palette-field input{width:30px;height:24px;padding:0;border:1px solid #ffffff2e;border-radius:6px;background:#070c10;cursor:pointer}.fs-pal-swatches{display:inline-flex;gap:3px;margin-left:2px}.fs-pal-swatches i{width:9px;height:9px;border-radius:3px;border:1px solid #ffffff30;display:block}
-.fs-battle-deal{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin-top:2px;padding:3px 7px;border-radius:7px;background:#b4463818;font-size:10px;color:#e8c9b8}.fs-battle-deal-icon{width:14px;height:14px;color:#e07a5f}.fs-battle-deal b{font:700 12px/1 ui-monospace,monospace;color:#ffd9c9;margin-left:auto}.fs-battle.fs-battle-panel{margin-top:0}.fs-battle-deal-take{color:#9fb3a8;font-weight:400;margin-left:8px}.fs-topbar-toggle{width:24px;height:24px;flex:none;display:grid;place-items:center;border:1px solid #ffffff22;border-radius:7px;background:#ffffff0a;color:#cbd3dc;cursor:pointer}.fs-topbar-toggle:hover{background:#ffffff1c}.fs-topbar-toggle .fs-ico{width:13px;height:13px;transition:transform .18s}.fs-topbar-toggle.is-off .fs-ico{transform:rotate(180deg)}.fs-shell.is-topbar-off .fs-topbar{padding:5px 8px;gap:8px}.fs-shell.is-topbar-off .fs-topbar>*:not(.fs-topbar-toggle){display:none}.fs-battle-sides{display:flex;gap:8px;align-items:stretch}.fs-battle-side{flex:1;min-width:0}.fs-battle-ctls{display:inline-flex;gap:5px}.fs-battle-ctl{width:24px;height:24px;display:grid;place-items:center;border:1px solid #ffffff22;border-radius:7px;background:#ffffff0a;color:#cbd3dc;cursor:pointer}.fs-battle-ctl:hover{background:#ffffff1c}.fs-battle-ctl .fs-ico{width:13px;height:13px}.fs-battle-restore{position:absolute;left:10px;bottom:10px;width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--glass);color:var(--gold-hi);cursor:pointer;pointer-events:auto;z-index:6}.fs-battle-restore .fs-ico{width:18px;height:18px}.fs-shell.is-battle:not(.is-mobile) .fs-battle-hand{left:calc((100% + var(--fs-score-w) + 10px - var(--fs-panel-w)) / 2);right:auto;transform:translateX(-50%)}.fs-shell.is-mobile.is-battle .fs-battle-hand{--fs-hand-scale:.46;--fs-hand-margin:-95px;left:calc((100% - min(330px,42vw)) / 2);right:auto;bottom:0;transform:translateX(-50%);overflow:visible;justify-content:center}
+.fs-battle-deal{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin-top:2px;padding:3px 7px;border-radius:7px;background:#b4463818;font-size:10px;color:#e8c9b8}.fs-battle-deal-icon{width:14px;height:14px;color:#e07a5f}.fs-battle-deal b{font:700 12px/1 ui-monospace,monospace;color:#ffd9c9;margin-left:auto}.fs-battle.fs-battle-panel{margin-top:0}.fs-battle-deal-take{color:#9fb3a8;font-weight:400;margin-left:8px}.fs-topbar-toggle{width:24px;height:24px;flex:none;display:grid;place-items:center;border:1px solid #ffffff22;border-radius:7px;background:#ffffff0a;color:#cbd3dc;cursor:pointer}.fs-topbar-toggle:hover{background:#ffffff1c}.fs-topbar-toggle .fs-ico{width:13px;height:13px;transition:transform .18s}.fs-topbar-toggle.is-off .fs-ico{transform:rotate(180deg)}.fs-shell.is-topbar-off .fs-topbar{padding:5px 8px;gap:8px}.fs-shell.is-topbar-off .fs-topbar>*:not(.fs-topbar-toggle){display:none}.fs-battle-sides{display:flex;gap:8px;align-items:stretch}.fs-battle-side{flex:1;min-width:0}.fs-battle-ctls{display:inline-flex;gap:5px}.fs-battle-ctl{width:24px;height:24px;display:grid;place-items:center;border:1px solid #ffffff22;border-radius:7px;background:#ffffff0a;color:#cbd3dc;cursor:pointer}.fs-battle-ctl:hover{background:#ffffff1c}.fs-battle-ctl .fs-ico{width:13px;height:13px}.fs-battle-restore{position:absolute;left:10px;bottom:10px;width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--glass);color:var(--gold-hi);cursor:pointer;pointer-events:auto;z-index:6}.fs-battle-restore .fs-ico{width:18px;height:18px}.fs-shell.is-battle:not(.is-mobile) .fs-battle-hand{left:calc((100% + var(--fs-score-w) + 10px - var(--fs-panel-w)) / 2);right:auto;transform:translateX(-50%)}.fs-shell.is-mobile.is-battle .fs-battle-hand{--fs-hand-scale:.46;left:calc((100% - min(330px,42vw)) / 2);right:auto;bottom:0;transform:translateX(-50%);overflow:visible;justify-content:center}
 /* Leave space between the players at the top and the action panel at the bottom.
    On smaller screens both panels scroll rather than covering each other. */
 .fs-shell.is-mobile.is-battle{--fs-hand-space:142px;--fs-hand-cards-height:120px}
-.fs-shell.is-mobile.is-battle .fs-battle-hand .fs-battle-cards{height:var(--fs-hand-cards-height)}
+
 .fs-shell.is-mobile.is-battle .fs-left-rail{top:55px;right:0;left:auto;bottom:auto;width:min(300px,calc(100vw - 20px));max-height:calc(48vh - 63px);flex-direction:column}
 .fs-shell.is-mobile.is-battle .fs-player-list{display:grid;overflow:visible}
 .fs-shell.is-mobile.is-battle .fs-player{min-width:0}
@@ -478,15 +478,15 @@ button.fs-event-hand-card:hover{border-color:#d8b87366}
 .fs-shell.is-mobile.is-battle .fs-main-panel>.fs-primary{position:static;font-size:14px;padding:9px;margin:6px 10px 10px}
 /* Clamp the preview of every card to the sides of a small screen. */
 .fs-shell.is-mobile.is-battle .fs-battle-card{
-    --fs-slot:calc(176px + var(--fs-hand-margin));
-    --fs-row:calc(var(--fs-hand-count) * var(--fs-slot) + (var(--fs-hand-count) - 1) * 6px);
+    --fs-slot:calc(176px * var(--fs-hand-scale) + var(--fs-hand-gap));
+    --fs-row:calc(var(--fs-hand-count) * var(--fs-slot) - var(--fs-hand-gap));
     --fs-hand-center:calc((100vw - min(330px,42vw)) / 2);
-    --fs-card-x:calc(var(--fs-hand-center) - var(--fs-row) / 2 + var(--fs-card-index) * (var(--fs-slot) + 6px));
+    --fs-card-x:calc(var(--fs-hand-center) - var(--fs-row) / 2 + var(--fs-card-index) * var(--fs-slot));
     --fs-preview-scale:1.08;
     --fs-preview-shift:clamp(calc(10px - var(--fs-card-x)),0px,calc(100vw - 10px - var(--fs-card-x) - 176px * var(--fs-preview-scale)));
 }
-.fs-shell.is-mobile.is-battle .fs-battle-card:hover:not(:disabled){transform:translateX(var(--fs-preview-shift)) translateY(-12px) scale(var(--fs-preview-scale));margin-left:0;margin-right:var(--fs-hand-margin)}
-.fs-shell.is-mobile.is-battle .fs-battle-hand.is-alt .fs-battle-card:hover:not(:disabled){--fs-preview-scale:1.22;transform:translateX(var(--fs-preview-shift)) translateY(-18px) scale(var(--fs-preview-scale));margin-left:0;margin-right:var(--fs-hand-margin)}
+.fs-shell.is-mobile.is-battle .fs-battle-card:hover:not(:disabled){transform:translateX(var(--fs-preview-shift)) translateY(-12px) scale(var(--fs-preview-scale))}
+.fs-shell.is-mobile.is-battle .fs-battle-hand.is-alt .fs-battle-card:hover:not(:disabled){--fs-preview-scale:1.34;transform:translateX(var(--fs-preview-shift)) translateY(-22px) scale(var(--fs-preview-scale))}
 .fs-shell.is-mobile.is-battle .fs-battle-panel{width:min(var(--fs-score-w),calc(100vw - min(330px,42vw) - 20px))}
 .fs-shell.is-mobile.is-battle:has(.fs-battle-hand) .fs-battle-panel,
 .fs-shell.is-mobile.is-battle:has(.fs-battle-hand) .fs-battle-restore{bottom:var(--fs-hand-space)}
@@ -495,7 +495,7 @@ button.fs-event-hand-card:hover{border-color:#d8b87366}
 /* Five cards fit between the two corners on a wide screen. On narrower screens
    the score sits just above the hand rather than covering cards or actions. */
 @media(max-width:1450px){
-    .fs-shell.is-battle:not(.is-mobile) .fs-battle-hand{--fs-hand-scale:.58;--fs-hand-margin:-74px}
+    .fs-shell.is-battle:not(.is-mobile) .fs-battle-hand{--fs-hand-scale:.58}
 }
 @media(max-width:1350px){
     .fs-shell.is-battle:not(.is-mobile):has(.fs-battle-hand) .fs-battle-panel,
@@ -504,15 +504,15 @@ button.fs-event-hand-card:hover{border-color:#d8b87366}
     .fs-shell.is-battle:not(.is-mobile) .fs-battle-hand{left:calc((100% - var(--fs-panel-w)) / 2)}
 }
 @media(max-width:1000px){
-    .fs-shell.is-battle:not(.is-mobile) .fs-battle-hand{--fs-hand-scale:.50;--fs-hand-margin:-88px}
+    .fs-shell.is-battle:not(.is-mobile) .fs-battle-hand{--fs-hand-scale:.50}
 }
 @media(max-width:760px){
     .fs-shell.is-mobile.is-battle{--fs-hand-space:127px;--fs-hand-cards-height:105px}
-    .fs-shell.is-mobile.is-battle .fs-battle-hand{--fs-hand-scale:.40;--fs-hand-margin:-106px}
+    .fs-shell.is-mobile.is-battle .fs-battle-hand{--fs-hand-scale:.40}
 }
 @media(max-width:680px){
     .fs-shell.is-mobile.is-battle{--fs-hand-space:117px;--fs-hand-cards-height:95px}
-    .fs-shell.is-mobile.is-battle .fs-battle-hand{--fs-hand-scale:.36;--fs-hand-margin:-113px}
+    .fs-shell.is-mobile.is-battle .fs-battle-hand{--fs-hand-scale:.36}
 }
 @media(max-width:700px) and (orientation:landscape){
     /* In a short landscape window the score reaches the roster vertically. */
@@ -524,11 +524,11 @@ button.fs-event-hand-card:hover{border-color:#d8b87366}
 }
 @media(max-width:620px) and (orientation:landscape){
     .fs-shell.is-mobile.is-battle{--fs-hand-space:102px;--fs-hand-cards-height:80px}
-    .fs-shell.is-mobile.is-battle .fs-battle-hand{--fs-hand-scale:.30;--fs-hand-margin:-123px}
+    .fs-shell.is-mobile.is-battle .fs-battle-hand{--fs-hand-scale:.30}
 }
 @media(max-width:550px) and (orientation:landscape){
     .fs-shell.is-mobile.is-battle{--fs-hand-space:92px;--fs-hand-cards-height:70px}
-    .fs-shell.is-mobile.is-battle .fs-battle-hand{--fs-hand-scale:.25;--fs-hand-margin:-132px}
+    .fs-shell.is-mobile.is-battle .fs-battle-hand{--fs-hand-scale:.25}
 }
 @media(max-width:620px) and (orientation:portrait){
     .fs-shell.is-mobile.is-battle .fs-left-rail{max-height:min(150px,20vh)}
@@ -547,14 +547,14 @@ button.fs-event-hand-card:hover{border-color:#d8b87366}
 }
 /* The Alt preview stays larger than the hover preview while fitting a phone. */
 @media(max-width:406px){
-    .fs-shell.is-mobile.is-battle .fs-battle-hand.is-alt .fs-battle-card:hover:not(:disabled){--fs-preview-scale:1.20;--fs-preview-max-height:calc(55vh - 12px)}
+    .fs-shell.is-mobile.is-battle .fs-battle-hand.is-alt .fs-battle-card:hover:not(:disabled){--fs-preview-scale:1.30;--fs-preview-max-height:calc(55vh - 12px)}
 }
 @media(max-width:340px){
-    .fs-shell.is-mobile.is-battle .fs-battle-hand.is-alt .fs-battle-card:hover:not(:disabled){--fs-preview-scale:1.16;--fs-preview-max-height:calc(58vh - 12px)}
+    .fs-shell.is-mobile.is-battle .fs-battle-hand.is-alt .fs-battle-card:hover:not(:disabled){--fs-preview-scale:1.26;--fs-preview-max-height:calc(58vh - 12px)}
 }
 @media(max-width:380px) and (orientation:portrait){
     .fs-shell.is-mobile.is-battle{--fs-hand-space:102px;--fs-hand-cards-height:80px}
-    .fs-shell.is-mobile.is-battle .fs-battle-hand{--fs-hand-scale:.30;--fs-hand-margin:-123px}
+    .fs-shell.is-mobile.is-battle .fs-battle-hand{--fs-hand-scale:.30}
     .fs-shell.is-mobile.is-battle:has(.fs-battle-hand) .fs-main-panel{bottom:calc(var(--fs-hand-space) + 26vh + 6px)}
     .fs-shell.is-mobile.is-battle .fs-battle-panel,
     .fs-shell.is-mobile.is-battle:has(.fs-battle-hand) .fs-battle-panel{max-height:26vh}
@@ -571,25 +571,25 @@ button.fs-event-hand-card:hover{border-color:#d8b87366}
 /* Some effects temporarily add two cards to a hand of five. Scale their slots,
    not the hover preview, so the extra cards remain reachable without covering
    the score or the action panel. */
-.fs-shell.is-battle:not(.is-mobile) .fs-battle-hand.has-extra{--fs-hand-scale:.40;--fs-hand-margin:-106px}
+.fs-shell.is-battle:not(.is-mobile) .fs-battle-hand.has-extra{--fs-hand-scale:.40}
 @media(min-width:1600px){
-    .fs-shell.is-battle:not(.is-mobile) .fs-battle-hand.has-extra{--fs-hand-scale:.58;--fs-hand-margin:-74px}
+    .fs-shell.is-battle:not(.is-mobile) .fs-battle-hand.has-extra{--fs-hand-scale:.58}
 }
 @media(max-width:1040px){
-    .fs-shell.is-battle:not(.is-mobile) .fs-battle-hand.has-extra{--fs-hand-scale:.34;--fs-hand-margin:-116px}
+    .fs-shell.is-battle:not(.is-mobile) .fs-battle-hand.has-extra{--fs-hand-scale:.34}
 }
-.fs-shell.is-mobile.is-battle .fs-battle-hand.has-extra{--fs-hand-scale:.25;--fs-hand-margin:-132px}
+.fs-shell.is-mobile.is-battle .fs-battle-hand.has-extra{--fs-hand-scale:.25}
 @media(max-width:620px) and (orientation:landscape){
-    .fs-shell.is-mobile.is-battle .fs-battle-hand.has-extra{--fs-hand-scale:.20;--fs-hand-margin:-141px}
+    .fs-shell.is-mobile.is-battle .fs-battle-hand.has-extra{--fs-hand-scale:.20}
 }
 @media(max-width:550px) and (orientation:landscape){
-    .fs-shell.is-mobile.is-battle .fs-battle-hand.has-extra{--fs-hand-scale:.17;--fs-hand-margin:-146px}
+    .fs-shell.is-mobile.is-battle .fs-battle-hand.has-extra{--fs-hand-scale:.17}
 }
 @media(max-width:380px) and (orientation:portrait){
-    .fs-shell.is-mobile.is-battle .fs-battle-hand.has-extra{--fs-hand-scale:.22;--fs-hand-margin:-137px}
+    .fs-shell.is-mobile.is-battle .fs-battle-hand.has-extra{--fs-hand-scale:.22}
 }
 @media(max-width:340px) and (orientation:portrait){
-    .fs-shell.is-mobile.is-battle .fs-battle-hand.has-extra{--fs-hand-scale:.19;--fs-hand-margin:-143px}
+    .fs-shell.is-mobile.is-battle .fs-battle-hand.has-extra{--fs-hand-scale:.19}
 }
 
 /* The income stat of the participants panel: how much materiel the player takes at the end of the round. */

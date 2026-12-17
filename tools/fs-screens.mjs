@@ -2793,7 +2793,7 @@ screen('layout-6', 'подложка руки следует ширине кар
         const desktop = styles.find(([sel]) => sel === '.fs-shell.is-battle:not(.is-mobile) .fs-battle-hand');
         const mobile = styles.find(([sel]) => sel === '.fs-shell.is-mobile.is-battle .fs-battle-hand');
         if (!base || !/width\s*:\s*max-content/.test(base[1])) return 'ширина подложки не следует содержимому';
-        if (!card || !/margin-right\s*:\s*var\(--fs-hand-margin\)/.test(card[1]) || !/transform-origin\s*:\s*0 100%/.test(card[1])) return 'место каждой карты не соответствует её видимой ширине';
+        if (!card || !/margin-right\s*:\s*calc\(/.test(card[1]) || !/--fs-hand-gap/.test(card[1]) || !/transform-origin\s*:\s*0 100%/.test(card[1])) return 'место каждой карты не соответствует её видимой ширине и промежутку';
         const longPreview = styles.find(([sel]) => sel === '.fs-battle-card:hover:not(:disabled)');
         const previewText = styles.find(([sel]) => sel === '.fs-battle-card:hover:not(:disabled) .fs-battle-card-text');
         const previewLayer = styles.find(([sel]) => sel === '.fs-battle-hand:has(.fs-battle-card:hover:not(:disabled))');
@@ -6731,36 +6731,34 @@ screen('ship-world-1', 'корабль-улей и крафтворлд — эт
         },
     };
     try {
-        if (FS_VIEW.isShipWorld('Alco', { assets: ['forge'] })) return 'обычный мир принят за корабль';
-        const shipMarks = {};
-        for (const [name, style] of [['Hive Fleet Leviathan', 'tyranid'], ['Sunken', 'eldar'], ['Emilien', 'eldar']]) {
-            if (!FS_VIEW.isShipWorld(name, { assets: [] })) return name + ' не признан миром-кораблём';
-            if (FS_VIEW.shipStyle(name) !== style) return name + ': неверный стиль ' + FS_VIEW.shipStyle(name);
-            drawn.fills = 0; drawn.strokes = 0; drawn.arcs = 0;
-            const tex = FS_VIEW.shipWorldTexture(view, name, { name, capacity: 4, materiel: 2, assets: ['forge'] }, '?');
-            if (!tex || !/fs-ship-world/.test(tex.name)) return name + ': арт не нарисовался';
-            if (drawn.fills < 20 || drawn.strokes < 8 || drawn.arcs < 4) return name + ': арт слишком пустой';
-            shipMarks[name] = { ...drawn };
-        }
-        // The two craftworlds are different places; their painted faces must not
-        // be the same drawing with a different name stamp.
-        const sunken = shipMarks.Sunken, emilien = shipMarks.Emilien;
-        if (sunken.fills === emilien.fills && sunken.strokes === emilien.strokes && sunken.arcs === emilien.arcs) {
-            return 'Санкен и Эмилиен рисуются одинаково';
-        }
-        // The visible face is a painted picture in the same muted style as the
-        // planets; the procedural drawing is only a fallback.
-        const art = {
-            'Hive Fleet Leviathan': 'docs/forbidden-stars/ship-art/leviathan.jpg',
-            'Sunken': 'docs/forbidden-stars/ship-art/sunken.jpg',
-            'Emilien': 'docs/forbidden-stars/ship-art/emilien.jpg',
+        // Capital ships are not a separate kind of visual object. They use the
+        // ordinary planet recipe (bioship / craftworld), the same clouds, the
+        // same dossier and the same disc as every rocky world.
+        const expected = {
+            'Hive Fleet Leviathan': 'bioship',
+            'Sunken': 'craftworld',
+            'Emilien': 'craftworld',
         };
-        if (new Set(Object.values(art)).size !== 3) return 'у трёх кораблей общий файл арта';
-        for (const [name, file] of Object.entries(art)) {
-            if (FS_VIEW.shipWorldArt(name) !== file) return name + ': неверный файл арта';
-            if (!fs.existsSync(path.join(ROOT, file))) return name + ': файла арта нет — ' + file;
+        for (const [name, type] of Object.entries(expected)) {
+            if (!FS_VIEW.isShipWorld(name, { assets: [] })) return name + ' не признан миром-кораблём';
+            if (FS_VIEW.worldType(name, { assets: [] }, '?') !== type) {
+                return name + ': неверный тип мира ' + FS_VIEW.worldType(name, { assets: [] }, '?');
+            }
+            if (FS_VIEW.shipWorldTexture || FS_VIEW.shipWorldArt || FS_VIEW.paintShipWorldPainting) {
+                return 'у миров-кораблей остался отдельный арт вместо планетного рецепта';
+            }
+            drawn.fills = 0; drawn.strokes = 0; drawn.arcs = 0;
+            const mats = FS_VIEW.planetMaterial(view, name, { name, capacity: 4, materiel: 2, assets: ['forge'] }, '?');
+            if (!mats || !mats.surface || !mats.surface.diffuseTexture) return name + ': нет планетной текстуры';
+            if (!/^fs-planet-disc-/.test(mats.surface.diffuseTexture.name)) {
+                return name + ': на диск попала не планетная текстура — ' + mats.surface.diffuseTexture.name;
+            }
+            if (drawn.fills < 2) return name + ': планетный рецепт не нарисовался';
+            if (mats.clouds.alpha === 0 || mats.clouds2.alpha === 0) return name + ': у мира-корабля отключены облака';
+            if (view.planetMaterials.has('?:' + name + ':ship')) return name + ': остался отдельный материал корабля';
         }
-        // На карте система-корабль — обычный планетный диск с нарисованным лицом.
+        // On the board it is the same disc, body, halo and picking data as a
+        // planet — no hull meshes and no separate label plate.
         const app = { location: { terrain: { heightAt: () => 0 }, view: {} } };
         const mapView = {
             scene, materials: view.materials, planetMaterials: new Map(), planets: new Map(),
@@ -6869,7 +6867,10 @@ screen('battle-hover-1', 'увеличенная карта в руке расс
     const body = hover[1];
     const scale = Number((/scale\(([\d.]+)\)/.exec(body) || [])[1] || 0);
     if (!scale || scale > 1.25) return 'карта всё ещё накрывает соседей: scale ' + scale;
-    if (!/margin-left:\s*\d+px/.test(body) || !/margin-right:\s*\d+px/.test(body)) return 'наведение не расставляет соседние карты';
+    if (/margin-(left|right):/.test(body)) return 'наведение меняет раскладку соседних карт вместо стабильного промежутка';
+    const alt = css.match(/\.fs-battle-hand\.is-alt \.fs-battle-card:hover:not\(:disabled\)\{([^}]*)\}/);
+    const altScale = Number((alt && /scale\(([\d.]+)\)/.exec(alt[1]) || [])[1] || 0);
+    if (altScale < 1.3) return 'alt не увеличивает карту заметно сильнее: scale ' + altScale;
     return true;
 });
 
