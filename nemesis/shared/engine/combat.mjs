@@ -1004,6 +1004,9 @@ export function dealHits(state, p, it, hits, mod, opts = {}) {
         // Voidseeders p. 4–5 under the original rules: the original Battle die decides the Wounds,
         // the Nightmare Attack cards decide the kill (Lair: better of two, arrows protect it).
         return originalDealHits(state, p, it, hits, mod, { ...opts,
+            // «Сильные убеждения» (карта уязвимости): при атаке Кошмаров пустая грань кубика боя
+            // считается попаданием. Грань «miss» есть только у оригинального кубика боя.
+            faceModifier: face => face === 'miss' && hasVoidWeakness(state, 'strongBeliefs') ? 'one' : face,
             damageCheck: wounds => {
                 const result = voidPowerCheck(state, it, wounds);
                 if (result && result.result === 'killed') { onKill(state, p, opts); return true; }

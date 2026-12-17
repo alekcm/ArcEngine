@@ -621,3 +621,21 @@ test('event art follows the physical sheet including movement number for stable 
     assert.equal(new Set(VOID_EVENT_CARDS.map(c=>c.sheetIndex)).size,20);
     for(const card of VOID_EVENT_CARDS)assert.deepEqual(sheet[card.sheetIndex],[card.effect,card.move.num],card.id);
 });
+
+test('«Сильные убеждения»: пустая грань кубика боя по Кошмару считается попаданием', () => {
+    const shot = (weak) => {
+        const s = createGame({ seed: 'strong-beliefs', rules: 'original', enemySet: 'voidseeders', draft: false,
+            players: [{ name: 'A', charId: 'soldier' }] });
+        s.queue = []; s.prompt = null; s.resume = null; s.intruders = {};
+        const p = s.players[0], it = spawnVoid(s, 'lurker', p.room);
+        if (weak) s.voidWeaknesses = ['strongBeliefs'];
+        const died = dealHits(s, p, it, 1, 0, { forcedRoll: 'miss', weapon: { item: 'smg' } });
+        return { face: s.lastCombatFace, died, drawn: s.attackDiscard.length, gone: !s.intruders[it.uid] };
+    };
+    const plain = shot(false);
+    assert.equal(plain.face, 'miss'); assert.equal(plain.died, false);
+    assert.equal(plain.drawn, 0, 'without the weakness a blank face is a miss');
+    const weak = shot(true);
+    assert.equal(weak.face, 'one', 'the blank face counts as the crosshair face');
+    assert.ok(weak.drawn >= 1, 'the hit is resolved against the Nightmare attack cards');
+});
