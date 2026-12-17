@@ -145,7 +145,8 @@ test('токены: превью и взятие читают один текс�
     const state = party(P);
     const R = P.env.get('EURules');
     const before = JSON.stringify(state.mats[0].influence || []);
-    const preview = R.eventPreview(state, '202-3', 'A');   // unscripted: the legacy text reader
+    delete P.env.get('EU_DATA').events.cards.find(c => c.id === '202-3').program;   // this page reads the legacy text path
+    const preview = R.eventPreview(state, '202-3', 'A');
     assert.equal(JSON.stringify(state.mats[0].influence || []), before, 'превью не пишет состояние');
     assert.ok(preview.steps.length > 0, 'превью видит шаги карты 202-3');
     for (const s of preview.steps) {
