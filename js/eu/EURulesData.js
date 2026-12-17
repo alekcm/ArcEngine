@@ -656,6 +656,7 @@ const EURulesData = {
             naplesSuccession: { provinces: ['Napoli', 'Salerno', 'Bari'], influence: 2 },
             reformation: { preferred: ['SWITZERLAND', 'SAXONY'], fallback: ['england', 'france', 'scotland', 'denmark'], count: 2 },
             religiousTurmoil: { areas: 2, unrest: [2, 1], rebels: [4, 2], adm: 4 },
+            religiousMigrations: { unrest: 2, colonists: 2 },
             lowCountries: { areas: ['NETHERLANDS', 'FLANDERS & WALLONIA'], rebelArea: 'FLANDERS & WALLONIA', rebels: 3, leavesAt: 3, independentRebels: 5 },
             scandinavia: { danishExtra: ['Slesvig', 'Holstein'], swedishExtra: 2 }, witchTrials: { areas: 2, unrest: 2 },
             civilWar: { areas: 2, extraUnrest: 2, rebels: 7 }, diplomaticCrisis: { lostPrestige: 3, prestige: 2 },
@@ -859,6 +860,7 @@ const EURulesData = {
         // This does not double Strength, Allied recruitment or +1 Manpower tokens.
         DISTANT_DEFENSE_MULTIPLIER: 2,
         OFF_MAP_STRENGTH_MULTIPLIER: 2,
+        OFF_MAP_ALLIANCE_COST: 3,
         // §13.5 step 2: "add Unrest to 2 Towns/Vassals belonging to players at War
         // with the NPR".
         INVASION_UNREST: 2,

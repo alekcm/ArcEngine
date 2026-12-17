@@ -2279,7 +2279,33 @@
       "character": "",
       "ruler": null,
       "source": "cards/dd-events-age-2-a-events.md",
-      "program": null
+      "program": {
+        "version": 2,
+        "script": [
+          {
+            "op": "choice",
+            "main": true,
+            "choices": [
+              {
+                "id": "A",
+                "steps": [
+                  {
+                    "op": "religiousMigrations"
+                  }
+                ]
+              },
+              {
+                "id": "B",
+                "steps": [
+                  {
+                    "op": "colonialMigrations"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "218-1",

@@ -709,3 +709,57 @@ test('The Deluge considers PRs sharing an Area with Poland adjacent', () => {
     const rows = P.get('scorePowerStruggles')(P.s).rows;
     assert.ok(rows.some(r => r.realm === 'austria' && r.why.includes('Потопа') && r.prestige === -3));
 });
+
+test('HRE and Italy printed off-map fleets contribute to their actual sea zones', () => {
+    const P = contentTable(['bavaria'], 'S4-05'), npr = P.get('EUNpr');
+    const eng = npr.ncSources(P.s, 'england', 'DOGGERBANK');
+    const channel = npr.ncSources(P.s, 'england', 'ENGLISH CHANNEL');
+    assert.ok(eng.some(s => s.name === 'off-map:england:DOGGERBANK' && s.capacity === 3));
+    assert.ok(channel.some(s => s.name === 'off-map:england:ENGLISH CHANNEL' && s.capacity === 5));
+    assert.ok(!npr.ncSources(P.s, 'england', 'NORTH SEA').some(s => s.name.startsWith('off-map:')));
+    assert.ok(!npr.ncSources(P.s, 'sweden', 'BALTIC SEA').some(s => s.name.startsWith('off-map:')));
+    P.s.turn.startForces = [{ where: 'DOGGERBANK', sea: 1, enemies: ['england'] }];
+    assert.ok(!npr.ncSources(P.s, 'england', 'DOGGERBANK').some(s => s.name.startsWith('off-map:')));
+});
+
+test('HRE and Italy off-map powers cannot be subjugated or have their capital occupied', () => {
+    const P = contentTable(['bavaria'], 'S4-05'), mat = P.s.mats[0];
+    const result = P.get('subjugation')(P.s, mat, 'france');
+    assert.match(result.error, /заочные/);
+    const war = { surrendered: null };
+    assert.match(P.get('peaceTermReason')(P.s, war, mat.id, 'france', 'annexation'), /заочную столицу/);
+    assert.equal(P.R.nprAllianceInfo(P.s, mat, 'france').price, 3);
+});
+
+test('Asian Continent adds Yarkand and Tibet without mutating the standard atlas', () => {
+    const P = contentTable(['persia'], 'S4-03'), geo = P.get('EUGeography'), npr = P.get('EUNpr');
+    assert.equal(geo.areaName('Yarkand', P.s), 'YARKAND');
+    assert.equal(geo.province('Yarkand', P.s).area, 'YARKAND');
+    assert.equal(geo.province('Tibet', P.s).area, 'TIBET');
+    assert.equal(geo.province('Tibet', 1444), null);
+    assert.ok(P.s.adjacency.YARKAND.includes('TIBET'));
+    assert.ok(P.s.adjacency.TIBET.includes('CHENGDU'));
+    assert.ok(!P.s.adjacency.SAMARKAND.includes('CHAGATAI'));
+    assert.equal(npr.overlord(P.s, 'yarkand'), 'chagatai');
+    assert.ok(npr.provinces(P.s, 'yarkand').some(p => p.name === 'Yarkand'));
+    assert.ok(npr.provinces(P.s, 'tsang').some(p => p.name === 'Tibet'));
+    assert.ok(npr.allProvinces(P.s, 'chagatai').some(p => p.name === 'Yarkand'));
+    const standard = P.State.create({ scenario: 'S2-01' });
+    assert.equal(geo.province('Tibet', standard), null);
+    assert.equal(npr.isNpr(standard, 'tsang'), false);
+    assert.equal(P.get('missionCoreOwner')(P.s, 'Tibet', true), 'tsang');
+    assert.equal(P.R.setFaith(P.s, 'Tibet', 'shia'), 'TIBET');
+    assert.equal(P.R.faithOf('Tibet', P.s), 'shia');
+    assert.equal(P.R.faithOf('Tibet', standard), null);
+    assert.ok(standard.adjacency.SAMARKAND.includes('CHAGATAI'));
+});
+
+test('S4-03 events treat the three printed Areas as land-adjacent to the off-map HRE', () => {
+    const P = contentTable(['persia'], 'S4-03');
+    const card = P.get('EU_DATA').events.cards.find(c => c.id === '23A-4');
+    assert.ok(JSON.stringify(card).includes('religiousMigrations'));
+    const possible = P.get('religiousMigrationAreas')(P.s);
+    for (const area of ['ROYAL HUNGARY', 'MAZOVIA & MALOPOLSKA', 'PRUSSIA']) assert.ok(possible.includes(area), area);
+    P.R.setFaith(P.s, 'PRUSSIA', 'protestant');
+    assert.ok(!P.get('religiousMigrationAreas')(P.s).includes('PRUSSIA'));
+});

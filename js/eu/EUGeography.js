@@ -22,8 +22,33 @@ const EUGeography = {
         return year;
     },
 
+    /** Scenario replacement boards must never mutate the shared base atlas. */
+    scenarioRules(state) {
+        const id = state && typeof state === 'object' && state.opts?.scenario;
+        return (typeof EU_DATA !== 'undefined' && EU_DATA.scenarios?.scenarios || [])
+            .find(s => s.id === id)?.rules || {};
+    },
+
     snapshot(stateOrYear) {
-        return this.book().years[this.year(stateOrYear)];
+        const base = this.book().years[this.year(stateOrYear)];
+        const extra = this.scenarioRules(stateOrYear).asianBoardExtra;
+        if (!extra?.provinces || this.year(stateOrYear) !== this.book().defaultYear) return base;
+        this._replacementSnapshots ||= new WeakMap();
+        if (this._replacementSnapshots.has(extra)) return this._replacementSnapshots.get(extra);
+        const snapshot = { ...base, areas: base.areas.slice(), provinces: { ...base.provinces },
+            province: { ...base.province }, faiths: { ...base.faiths }, capitals: base.capitals.slice() };
+        for (const row of extra.provinces) {
+            const source = 'EU4/Допчик/ddaeff23-f6bc-49e7-b6f5-61f65500ee18.webp';
+            snapshot.areas.push({ name: row.area, region: 'Индия и Аравия', distant: true,
+                provinces: [row.name], religion: null, elector: false, ports: [], hre: 'outside', source });
+            snapshot.province[row.name] = row.area;
+            snapshot.provinces[row.name] = { ...row, gold: false, capital: true, realm: extra.owners[row.name.toLowerCase()],
+                crown: false, hre: false, ports: [], island: false, source };
+            snapshot.faiths[row.area] = null;
+            snapshot.capitals.push({ province: row.name, realm: extra.owners[row.name.toLowerCase()], source });
+        }
+        this._replacementSnapshots.set(extra, snapshot);
+        return snapshot;
     },
 
     /** Typography only. Different words need explicit aliases in generated data. */
@@ -114,7 +139,7 @@ const EUGeography = {
         if (!realm) return null;
         const year = this.year(stateOrYear), field = 'capitalArea' + year;
         const raw = Object.hasOwn(realm, field) ? realm[field] : realm.capitalArea;
-        return raw ? this.areaName(raw, year) : null;
+        return raw ? this.areaName(raw, stateOrYear) : null;
     },
 
     /**
@@ -127,16 +152,27 @@ const EUGeography = {
      * @returns {string|null}
      */
     capitalAreaFor(realm, stateOrYear) {
-        const year = this.year(stateOrYear);
-        const own = this.capitalArea(realm, year);
+        const own = this.capitalArea(realm, stateOrYear);
         if (own) return own;
         const raw = realm && realm.capitalArea ? realm.capitalArea : '';
-        return raw ? this.areaName(raw, year) : null;
+        return raw ? this.areaName(raw, stateOrYear) : null;
     },
 
     /** A room owns its mutable copy: never write into the generated book. */
-    adjacency() {
-        return Object.fromEntries(Object.entries(this.book().adjacency).map(([name, list]) => [name, list.slice()]));
+    adjacency(state = null) {
+        const graph = Object.fromEntries(Object.entries(this.book().adjacency).map(([name, list]) => [name, list.slice()]));
+        const extra = this.scenarioRules(state).asianBoardExtra;
+        if (!extra || this.year(state) !== this.book().defaultYear) return graph;
+        for (const [a, b] of extra.removeEdges || []) {
+            if (graph[a]) graph[a] = graph[a].filter(n => n !== b);
+            if (graph[b]) graph[b] = graph[b].filter(n => n !== a);
+        }
+        for (const [a, b] of extra.addEdges || []) {
+            graph[a] ||= []; graph[b] ||= [];
+            if (!graph[a].includes(b)) graph[a].push(b);
+            if (!graph[b].includes(a)) graph[b].push(a);
+        }
+        return graph;
     },
 
     border(from, to) {

@@ -216,7 +216,7 @@ const EUState = {
             // §4.7 result, set when the game ends.
             final: null,
             // Both client and server start from the same approved land graph.
-            adjacency: EUGeography.adjacency(),
+            adjacency: EUGeography.adjacency({ opts: { scenario: named?.id || '', startYear } }),
             // §18.6: no «Not HRE» token is on the map until the rule or an Event
             // places one — every Area starts inside the printed border.
             hreLeft: {},

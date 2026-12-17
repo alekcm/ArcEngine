@@ -229,6 +229,7 @@ card('161B', branch(op('novgorodInfluence'), when({ unitsNear: 'novgorod', count
 card('162B', branch(op('crimeanSubmission'), [gain({ dip: 1 }), who('ottomans', discardInfluence('all', areas('CRIMEA')), influence(2, near('CRIMEA')))]));
 card('23A-1', op('reformation'));
 card('23A-2', all(op('religiousTurmoil')));
+card('23A-4', branch(op('religiousMigrations'), op('colonialMigrations')));
 card('24A-1', op('lowCountries', { independence: false }));
 card('24A-2', op('lowCountries', { independence: true }));
 card('251B', op('barbarossa'));

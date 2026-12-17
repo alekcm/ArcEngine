@@ -20222,8 +20222,72 @@
             "yarkand": "chagatai"
           },
           "owners": {
+            "yarkand": "yarkand",
             "tibet": "tsang"
-          }
+          },
+          "provinces": [
+            {
+              "name": "Yarkand",
+              "area": "YARKAND",
+              "size": "small",
+              "tax": 1
+            },
+            {
+              "name": "Tibet",
+              "area": "TIBET",
+              "size": "small",
+              "tax": 1
+            }
+          ],
+          "realms": [
+            {
+              "id": "tsang",
+              "name": "Tsang",
+              "boards": [
+                "DC"
+              ],
+              "capitalArea": "Tibet",
+              "capitalArea1444": "Tibet",
+              "religion1444": null,
+              "tax1444": 1
+            }
+          ],
+          "addEdges": [
+            [
+              "YARKAND",
+              "KAZAKHSTAN"
+            ],
+            [
+              "YARKAND",
+              "SAMARKAND"
+            ],
+            [
+              "YARKAND",
+              "BALKH"
+            ],
+            [
+              "YARKAND",
+              "CHAGATAI"
+            ],
+            [
+              "YARKAND",
+              "TIBET"
+            ],
+            [
+              "TIBET",
+              "CHAGATAI"
+            ],
+            [
+              "TIBET",
+              "CHENGDU"
+            ]
+          ],
+          "removeEdges": [
+            [
+              "SAMARKAND",
+              "CHAGATAI"
+            ]
+          ]
         },
         "shiaInPlay": true,
         "powerStrugglesByAge": {
@@ -21337,7 +21401,6 @@
           "england": {
             "manpower": 6,
             "fleets": {
-              "NORTH SEA": 3,
               "DOGGERBANK": 3,
               "ENGLISH CHANNEL": 5
             }
@@ -21355,8 +21418,7 @@
           "sweden": {
             "manpower": 4,
             "fleets": {
-              "SKAGERRAK": 4,
-              "BALTIC SEA": 4
+              "SKAGERRAK": 4
             }
           },
           "poland": {
@@ -22437,7 +22499,6 @@
           "england": {
             "manpower": 6,
             "fleets": {
-              "NORTH SEA": 3,
               "DOGGERBANK": 3,
               "ENGLISH CHANNEL": 5
             }
@@ -22455,8 +22516,7 @@
           "sweden": {
             "manpower": 4,
             "fleets": {
-              "SKAGERRAK": 4,
-              "BALTIC SEA": 4
+              "SKAGERRAK": 4
             }
           },
           "poland": {

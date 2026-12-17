@@ -11,13 +11,13 @@ const WESTERN_ONLY = {
     closedProvinces: ['Königsberg', 'Marienburg', 'Osterode', 'Szepes', 'Szabolcs'],
     closedSeas: ['GULF OF BOTHNIA', 'AEGEAN SEA', 'BLACK SEA', 'EASTERN MEDITERRANEAN', 'CASPIAN SEA'],
 };
-// Defying Destiny: HRE & Italy 1444 map board (modeled on the base board by
-// keeping the printed central-European/Italian core & 11 distant strip boxes open).
+// Defying Destiny: HRE & Italy 1444 map board, EU4/Допчик/27131f88-ab46-41f8-8a74-62c77cce7859.webp.
+// Ordinary areas are still modeled on the base board; flags and fleets below are printed on the replacement.
 const HRE_ITALY_OFFMAP = {
-    england: { manpower: 6, fleets: { 'NORTH SEA': 3, 'DOGGERBANK': 3, 'ENGLISH CHANNEL': 5 } },
+    england: { manpower: 6, fleets: { 'DOGGERBANK': 3, 'ENGLISH CHANNEL': 5 } },
     france: { manpower: 10, fleets: {} },
     denmark: { manpower: 6, fleets: { 'SKAGERRAK': 5 } },
-    sweden: { manpower: 4, fleets: { 'SKAGERRAK': 4, 'BALTIC SEA': 4 } },
+    sweden: { manpower: 4, fleets: { 'SKAGERRAK': 4 } },
     poland: { manpower: 6, fleets: {} },
     ottomans: { manpower: 10, fleets: { 'ADRIATIC SEA': 3 } },
     aragon: { manpower: 6, fleets: { 'GULF OF LION': 4 } },
@@ -69,7 +69,20 @@ const ASIAN_EASTERN_1444 = {
         'CENTRAL ATLANTIC', 'WESTERN MEDITERRANEAN', 'GULF OF LION', 'CENTRAL MEDITERRANEAN',
         'ADRIATIC SEA', 'NORTHWESTERN ATLANTIC', 'CARIBBEAN SEA', 'EASTERN PACIFIC',
         'SOUTHEASTERN PACIFIC', 'SOUTHWESTERN ATLANTIC', 'SOUTHEASTERN ATLANTIC', 'GREAT AUSTRALIAN BIGHT'],
-    asianBoardExtra: { areas: ['YARKAND', 'TIBET'], vassals: { yarkand: 'chagatai' }, owners: { tibet: 'tsang' } },
+    // Asian Continent 1444 replacement, EU4/Допчик/ddaeff23-f6bc-49e7-b6f5-61f65500ee18.webp.
+    asianBoardExtra: {
+        areas: ['YARKAND', 'TIBET'], vassals: { yarkand: 'chagatai' },
+        owners: { yarkand: 'yarkand', tibet: 'tsang' },
+        provinces: [
+            { name: 'Yarkand', area: 'YARKAND', size: 'small', tax: 1 },
+            { name: 'Tibet', area: 'TIBET', size: 'small', tax: 1 },
+        ],
+        realms: [{ id: 'tsang', name: 'Tsang', boards: ['DC'], capitalArea: 'Tibet',
+            capitalArea1444: 'Tibet', religion1444: null, tax1444: 1 }],
+        addEdges: [['YARKAND', 'KAZAKHSTAN'], ['YARKAND', 'SAMARKAND'], ['YARKAND', 'BALKH'],
+            ['YARKAND', 'CHAGATAI'], ['YARKAND', 'TIBET'], ['TIBET', 'CHAGATAI'], ['TIBET', 'CHENGDU']],
+        removeEdges: [['SAMARKAND', 'CHAGATAI']],
+    },
 };
 const DD_BASE = {
     allowDdEvents: true,

@@ -57,7 +57,9 @@ const EUNpr = {
     /** @returns {Array<any>} */
     realms(state) {
         const printed = (typeof EU_DATA !== 'undefined' && EU_DATA.realms ? EU_DATA.realms.realms : []) || [];
-        return [...printed, ...[...new Set(Object.values(state?.dnpr || {}))].filter(id => String(id).startsWith('dnpr-')).map(id => this.realmById(id))];
+        const added = this._scenario(state)?.rules?.asianBoardExtra?.realms || [];
+        return [...printed, ...added.filter(r => !printed.some(p => p.id === r.id)),
+            ...[...new Set(Object.values(state?.dnpr || {}))].filter(id => String(id).startsWith('dnpr-')).map(id => this.realmById(id))];
     },
 
     /**
@@ -143,6 +145,7 @@ const EUNpr = {
     /** Is this Realm an NPR — a Realm with no setup card at the table? */
     isNpr(state, id) {
         if (Object.values(state.mats || {}).some(m => m && m.id === id)) return false;
+        if (id === 'tsang' && !this._scenario(state)?.rules?.asianBoardExtra?.realms?.some(r => r.id === id)) return false;
         return !!this.realmById(id);
     },
 
@@ -150,7 +153,9 @@ const EUNpr = {
     /** @returns {any} */
     realmById(id) {
         if (String(id).startsWith('dnpr-')) return { id, name: 'Independent DNPR · ' + id.slice(5), capitalArea: null, tax1444: null, tax1618: null };
-        return this.realms().find(r => r.id === id) || null;
+        return this.realms().find(r => r.id === id)
+            || (typeof EU_DATA !== 'undefined' && EU_DATA.scenarios?.scenarios || [])
+                .flatMap(s => s.rules?.asianBoardExtra?.realms || []).find(r => r.id === id) || null;
     },
 
     /**
@@ -399,7 +404,10 @@ const EUNpr = {
         if (mat) return [...(mat.towns || []), ...(mat.colonies || []).map(c => ({ ...c, name: c.area, size: c.type }))]
             .map(t => ({ name: t.name, area: t.area, size: t.size, tax: t.size === 'large' ? 2 : 1, capital: !!t.capital }));
         const { closed, held, dynamic, excluded } = read;
-        const rows = (state.nprHoldings?.[id] || this.printedProvinces(state, id)).filter(p => !held.has(p.name) && (!dynamic[p.name] || dynamic[p.name] === id));
+        const extra = this._scenario(state)?.rules?.asianBoardExtra;
+        const explicit = (extra?.provinces || []).filter(p => extra.owners?.[p.name.toLowerCase()] === id);
+        const original = state.nprHoldings?.[id] || (explicit.length ? explicit : this.printedProvinces(state, id));
+        const rows = original.filter(p => !held.has(p.name) && (!dynamic[p.name] || dynamic[p.name] === id));
         for (const [name, owner] of Object.entries(dynamic)) if (owner === id && !held.has(name) && !rows.some(p => p.name === name)) {
             const province = EUGeography.province(name, state), area = province?.area || EUGeography.areaName(name, state);
             if (area) rows.push({ name, area, size: province?.size || 'small', tax: province?.size === 'large' ? 2 : 1 });
@@ -688,7 +696,9 @@ const EUNpr = {
     /** Current Overlord id, including explicit release of a printed Vassal.
      * @returns {string|null} */
     overlord(state, id) {
-        return Object.hasOwn(state.nprOverlords || {}, id) ? state.nprOverlords[id] : this.realmById(id)?.['overlordId' + EUGeography.year(state)] || null;
+        if (Object.hasOwn(state.nprOverlords || {}, id)) return state.nprOverlords[id];
+        return this._scenario(state)?.rules?.asianBoardExtra?.vassals?.[id]
+            || this.realmById(id)?.['overlordId' + EUGeography.year(state)] || null;
     },
 
     /**
@@ -703,7 +713,7 @@ const EUNpr = {
         const mat = Object.values(state.mats || {}).find(m => m?.id === id);
         if (mat) for (const v of mat.vassals || []) if (!out.some(p => p.name === v.name)) out.push({ name: v.name, area: v.area, size: v.size, tax: v.size === 'large' ? 2 : 1 });
         const seen = new Set(out.map(p => String(p.name).toLowerCase()));
-        for (const realm of this.realms()) {
+        for (const realm of this.realms(state)) {
             if (this.overlord(state, realm.id) !== id) continue;
             for (const province of this.provinces(state, realm.id)) {
                 if (seen.has(String(province.name).toLowerCase())) continue;
@@ -741,10 +751,17 @@ const EUNpr = {
             ...[...(m.towns||[]),...(m.vassals||[])].filter(t=>t.occupiedBy||t.rebel).map(t=>t.name)]));
         const atWar=other=>(state.wars||[]).some(w=>!w.ended&&(w.attacker===id&&w.defender===other||w.defender===id&&w.attacker===other));
         const blocked=new Set((state.turn.startForces||[]).filter(f=>f.sea>0&&(f.enemies||[]).includes(id)).map(f=>f.where));
-        return (npr?this.allProvinces(state,id):this.provinces(state,id)).filter(p=>!occupied.has(p.name)).filter(p=>{
+        const sources = (npr?this.allProvinces(state,id):this.provinces(state,id)).filter(p=>!occupied.has(p.name)).filter(p=>{
             const port=EUGeography.port(p.name,state)||EUGeography.port(p.area,state);
             return port&&(port.seas||[]).includes(key)&&!(npr&&!this.portActive(state,p.name))&&!(npr&&(port.seas||[]).some(z=>blocked.has(z)));
         }).map(p=>({...p,capacity:(npr?this.defenseTax(state,p):p.tax)*(this._scenario(state)?.id==='S1-05'&&id==='england'?2:1)}));
+        // HRE & Italy, p. 11: each printed Fleet Strength is equivalent to
+        // that many Ports facing its own Sea Zone, not to a Province or Town.
+        const fleet = npr && this._scenario(state)?.rules?.hreItalyOffMap?.[id]?.fleets?.[key];
+        if (fleet && !blocked.has(key) && !EURules.isOffLimits(state, key)) sources.push({
+            name: 'off-map:' + id + ':' + key, area: key, size: 'small', tax: 0, capacity: fleet,
+        });
+        return sources;
     },
 
     /** §13.4 doubles Distant Tax for NPR defense only. Ill Health removes the

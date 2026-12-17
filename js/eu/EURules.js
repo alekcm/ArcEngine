@@ -474,6 +474,7 @@ EURules.add('setScenario', {
         } else {
             state.opts.scenario = '';
         }
+        state.adjacency = EUGeography.adjacency(state);
         return { ok: true, log: { kind: 'scenario', data: { id: state.opts.scenario || null,
             title: id ? (list.find(s2 => s2.id === id) || {}).title || id : null,
             seats: state.opts.maxSeats } } };
@@ -1022,7 +1023,7 @@ EURules.add('start', {
                 if (marriageWith(mat, other) && !marriageWith(theirs, mat.id)) theirs.marriages.push(mat.id);
             }
         }
-        const startTax = Object.fromEntries(EUNpr.realms().map(r => [r.id,
+        const startTax = Object.fromEntries(EUNpr.realms(state).map(r => [r.id,
             matOf(state, r.id) ? EUBudget.taxIncome(matOf(state, r.id)).ducats : EUNpr.baseTax(state, r.id)]));
         const smallAtStart = Object.values(EUGeography.snapshot(state).provinces).filter(p => {
             const town = Object.values(state.mats).flatMap(m => m.towns || []).find(t => t.name === p.name);
@@ -1647,7 +1648,7 @@ function nprBlockedAtTurnStart(state,id,where,sea) {
 function nprSeaDefences(state, zone, seat) {
     const mover = matOf(state, seat >= 0 ? (state.mats[seat] || {}).id : null);
     const out = [];
-    for (const realm of EUNpr.realms()) {
+    for (const realm of EUNpr.realms(state)) {
         const id = realm.id;
         if (!EUNpr.isNpr(state, id)) continue;
         const atWar = state.wars.some(w => !w.ended && ((w.attacker === id && w.defender === (mover && mover.id))
@@ -2456,7 +2457,7 @@ EURules.add('papalAction', {
         // Call Crusade: an Area with at least 2 Provinces owned by Muslim Realms.
         // The Muslim Realms include the NPRs, which are on the map and not at the
         // table: the printed religion of the Realm is what counts, not the seat.
-        const area = areaNameOf(cmd.area);
+        const area = areaNameOf(cmd.area, state);
         if (!area) return { ok: false, reason: 'такой области на карте нет' };
         const muslim = (EU_DATA.realms.realms || [])
             .filter(r => r && String(r.religion1444 || '').toLowerCase() === 'muslim')
@@ -2789,8 +2790,8 @@ function rollRebelArea(state, mat, area, limit = Infinity, province = null) {
  * Put Rebel Units into an Area of a Realm (§14.3) — the one writer of that list.
  * @returns {{area:string, before:number, after:number, refused?:string}}
  */
-function applyRebelUnits(mat, area, amount) {
-    const name = areaNameOf(area);
+function applyRebelUnits(mat, area, amount, state = null) {
+    const name = areaNameOf(area, state);
     if (!name) return { area: String(area || ''), before: 0, after: 0, refused: 'на карте нет области «' + area + '»' };
     mat.rebelUnits = mat.rebelUnits || [];
     const slot = mat.rebelUnits.find(u => String(u.where).toUpperCase() === name.toUpperCase());
@@ -2865,7 +2866,7 @@ function answerPlace(state, mat, step) {
         let of = place.of;
         if (!matOf(state, of) && !EUNpr.realmById(String(of))) {
             const stem = String(of).replace(/(?:ian|ese|ish|ic|an|n)$/i, '');
-            const hit = EUNpr.realms().find(r => {
+            const hit = EUNpr.realms(state).find(r => {
                 const name = String(r.id).toLowerCase();
                 return stem && stem.length > 2
                     && (name.startsWith(stem.toLowerCase()) || stem.toLowerCase().startsWith(name));
@@ -2960,7 +2961,7 @@ function nprTownsIn(state, area) {
     const seated = new Set(Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
         .filter(Boolean).map(m => m.id));
     const out = [];
-    for (const realm of EUNpr.realms()) {
+    for (const realm of EUNpr.realms(state)) {
         if (seated.has(realm.id)) continue;
         for (const province of EUNpr.provinces(state, realm.id)) {
             if (String(province.area || '').toUpperCase() === key) {
@@ -3046,7 +3047,7 @@ function applyRebelStep(state, mat, step) {
     // "Add [Unrest] to all [Towns] … in NAPLES": the token goes on the Towns of
     // every Realm standing there, one per Realm, and each is written on its own mat.
     if (step.everyOwner) {
-        const area = areaNameOf(step.area);
+        const area = areaNameOf(step.area, state);
         if (!area) {
             return { field: step.field, who: mat.id, amount: 0, before: 0, after: 0,
                 printed: step.printed, clamped: false, refused: 'на карте нет области «' + step.area + '»' };
@@ -3069,13 +3070,13 @@ function applyRebelStep(state, mat, step) {
             rows, refused: rows.length ? undefined
                 : 'в области «' + area + '» ни у кого нет городов под беспокойство' };
     }
-    const area = areaNameOf(step.area);
+    const area = areaNameOf(step.area, state);
     if (!area) {
         return { field: step.field, who: mat.id, amount: 0, before: 0, after: 0,
             printed: step.printed, clamped: false, refused: 'на карте нет области «' + step.area + '»' };
     }
     if (step.field === 'rebelUnits') {
-        const moved = applyRebelUnits(mat, area, step.amount);
+        const moved = applyRebelUnits(mat, area, step.amount, state);
         return { field: 'rebelUnits', who: mat.id, area, amount: step.amount,
             before: moved.before, after: moved.after, printed: step.printed,
             clamped: false, refused: moved.refused };
@@ -3367,7 +3368,7 @@ EURules.add('placeRebels', {
         if (!target) return { ok: false, reason: 'нет такой державы: ' + (cmd.realm || '') };
         if (EURules.isOffLimits(state, cmd.area)) return { ok: false, reason: 'область вне игры по сценарию' };
         const count = Math.max(1, cmd.count | 0 || 1);
-        const applied = applyRebelUnits(target, cmd.area, count);
+        const applied = applyRebelUnits(target, cmd.area, count, state);
         if (applied.refused) return { ok: false, reason: applied.refused };
         return { ok: true, log: { kind: 'rebels', data: { realm: target.id, placed: applied } } };
     },
@@ -4186,7 +4187,7 @@ EURules.ownsAllProvinces = function ownsAllProvinces(state, realmId, area) {
 EURules.convertCheck = function convertCheck(state, realmId, area) {
     const mat = matOf(state, realmId);
     if (!mat) return { ok: false, reason: 'нет такой державы: ' + realmId };
-    const name = areaNameOf(area);
+    const name = areaNameOf(area, state);
     if (!name) return { ok: false, reason: 'такой области на карте нет' };
     if (EURules.isOffLimits(state, name)) return { ok: false, reason: 'область вне игры по сценарию' };
     const target = EURules.faithOf(name, state);
@@ -4209,7 +4210,7 @@ EURules.convertCheck = function convertCheck(state, realmId, area) {
         }
     }
     if (foreign.length) return { ok: false, reason: 'не все провинции области ваши или единоверцев' };
-    for (const realm of (typeof EUNpr !== 'undefined' ? EUNpr.realms() : [])) {
+    for (const realm of (typeof EUNpr !== 'undefined' ? EUNpr.realms(state) : [])) {
         if (realm.id === mat.id) continue;
         if (Object.values(state.mats || {}).some(m => m && m.id === realm.id)) continue;
         const faith = realm.religion1444 || null;
@@ -4413,7 +4414,7 @@ function scenarioAfterCommand(state, name) {
 
 function scenarioExtras(state, sc) {
     const rules = sc?.rules || {};
-    state.scenarioStartAreas = Object.fromEntries(EUNpr.realms().map(r => [r.id, EUNpr.areaNames(state, r.id)]));
+    state.scenarioStartAreas = Object.fromEntries(EUNpr.realms(state).map(r => [r.id, EUNpr.areaNames(state, r.id)]));
     if (rules.permanentAlliance) {
         const [a, b] = rules.permanentAlliance; const mat = matOf(state, a);
         if (mat) mat.alliances = [...new Set([...(mat.alliances || []), b])];
@@ -4766,7 +4767,7 @@ function scriptScenario(state, task) {
         const palette = ['pink', 'blue', 'green', 'orange', 'yellow', 'violet'];
         const colour = palette.find(c => !used.has(c));
         const usedRealms = new Set(Object.values(dnprByColour(state)));
-        const candidates = EUNpr.realms().filter(r => !matOf(state, r.id) && !usedRealms.has(r.id)
+        const candidates = EUNpr.realms(state).filter(r => !matOf(state, r.id) && !usedRealms.has(r.id)
             && EUNpr.provinces(state, r.id).length > 0 && !missionRealmAtWar(state, r.id));
         const pick = candidates.find(r => EUNpr.areaNames(state, r.id).some(a => (state.adjacency?.[a] || [])
             .some(adj => Object.values(state.mats || {}).some(m => m && realmAreas(state, m).includes(adj)))));
@@ -5277,6 +5278,8 @@ function missionCoreOwner(state, name, original) {
         if (dynamic) return dynamic;
         if (scenarioOf(state)?.id === 'S1-02' && matOf(state, 'netherlands')?.towns.some(t => t.name === province.name && !t.occupiedBy) && EU_DATA.geography.secondaryCores?.netherlands.includes(province.name)) return 'netherlands';
     }
+    const replacementOwner = scenarioOf(state)?.rules?.asianBoardExtra?.owners?.[province.name.toLowerCase()];
+    if (replacementOwner) return replacementOwner;
     const book = (EU_DATA['holdings' + EUGeography.year(state)] || {}).provinces || {};
     if (!missionCoreBooks.has(book)) missionCoreBooks.set(book, new Map(Object.entries(book).map(([n, id]) => [EUGeography.provinceName(n, state), id])));
     const printed = missionCoreBooks.get(book).get(province.name) || null;
@@ -5513,7 +5516,7 @@ function contentTargets(state, mat, step) {
             .map(t => t.name).sort();
     } else if (s.kind === 'npr') {
         const list = s.areas ? canonical(s.areas) : null;
-        return EUNpr.realms().filter(r => rewardNprEligible(state, mat, r.id, step.op)
+        return EUNpr.realms(state).filter(r => rewardNprEligible(state, mat, r.id, step.op)
             && !(state.retired || []).some(x => x.realm === r.id)
             && EUNpr.provinces(state, r.id).some(p => (!list || list.includes(p.area))
                 && (!s.influence || effectiveInfluence(state, mat, p.area) >= s.influence)
@@ -5821,7 +5824,7 @@ function applyContentPlan(state, mat, plan) {
             const town = [...(mat.towns || []), ...(mat.colonies || [])].find(t => (t.name || t.area) === step.target);
             if (!town) return { ok: false, reason: 'нет выбранного города' };
             town.unrest = true;
-            if (step.op === 'unrestRebel') applyRebelUnits(mat, town.area, 1);
+            if (step.op === 'unrestRebel') applyRebelUnits(mat, town.area, 1, state);
         } else if (step.op === 'discardAdvisor') {
             const index = Number(step.target);
             if (!Number.isInteger(index) || !mat.advisors[index]) return { ok: false, reason: 'нет выбранного советника' };
@@ -6493,7 +6496,7 @@ EURules.add('fabricateClaims', {
                     && [...EURules.landOf(state, x.mat), ...(x.mat.vassals || [])]
                         .some(p => String(p.area || '').toUpperCase() === area))
                 || (typeof EUNpr !== 'undefined' && EUNpr
-                    ? EUNpr.realms().some(realm => realm && realm.id !== mat.id
+                    ? EUNpr.realms(state).some(realm => realm && realm.id !== mat.id
                         && EUNpr.provinces(state, realm.id)
                             .some(p => String(p.area || '').toUpperCase() === area))
                     : false);
@@ -6689,7 +6692,7 @@ EURules.add('convertArea', {
         if (!gate.mat) return { ok: false, reason: gate.error };
         if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
         const mat = gate.mat;
-        const area = areaNameOf(cmd.area);
+        const area = areaNameOf(cmd.area, state);
         if (!area) return { ok: false, reason: 'такой области на карте нет' };
         if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
         // One test, shared with the bot's Convert chart: a chart and a player's
@@ -7073,7 +7076,9 @@ function relationInfluence(state, mat, id, colonists = false) {
 }
 function nprAllianceInfo(state, mat, id, minimum = EURulesData.DIPLO.FORGE_MIN_INFLUENCE) {
     const cfg = EURulesData.DIPLO;
-    const price = Math.max(cfg.FORGE_MIN_POWER, Math.min(cfg.FORGE_MAX_POWER, Math.ceil(EUNpr.baseTax(state, id) * cfg.FORGE_TAX_FACTOR)));
+    const offMap = scenarioOf(state)?.rules?.hreItalyOffMap?.[id];
+    const price = offMap ? EURulesData.NPR.OFF_MAP_ALLIANCE_COST
+        : Math.max(cfg.FORGE_MIN_POWER, Math.min(cfg.FORGE_MAX_POWER, Math.ceil(EUNpr.baseTax(state, id) * cfg.FORGE_TAX_FACTOR)));
     let reason = null;
     if (!EUNpr.isNpr(state, id) || !allianceGainEligible(state, mat, id, { replaceAny: true })) reason = 'нужна независимая мирная NPR без защищённого союза';
     else if (!realmAtPeace(state, mat)) reason = 'нельзя заключать союз во время войны';
@@ -7120,7 +7125,7 @@ EURules.diplomacyOptions = function diplomacyOptions(state, seat) {
     return { marriage: players.filter(m => !paidRelationReason(state, mat, m.id, ['marriage'], 'DIP')).map(m => m.id),
         combined: players.filter(m => !paidRelationReason(state, mat, m.id, ['marriage', 'alliance'], 'DIP')).map(m => m.id),
         alliance: players.filter(m => !paidRelationReason(state, mat, m.id, ['alliance'], 'DIP')).map(m => m.id),
-        forge: EUNpr.realms().flatMap(r => { const q = nprAllianceInfo(state, mat, r.id); return q.ok && mat.monarch.dip >= q.price ? [{ id: r.id, name: r.name, price: q.price }] : []; }) };
+        forge: EUNpr.realms(state).flatMap(r => { const q = nprAllianceInfo(state, mat, r.id); return q.ok && mat.monarch.dip >= q.price ? [{ id: r.id, name: r.name, price: q.price }] : []; }) };
 };
 
 /**
@@ -7566,11 +7571,13 @@ function peaceTermReason(state, war, victorId, loser, term) {
     if (term === 'annexation' && other && !other.bot) return 'аннексия — только для NPR или бота';
     if (term === 'humiliation' && !other) return 'унижение — только для PR';
     if (term === 'vassalization') {
+        if (scenarioOf(state)?.rules?.hreItalyOffMap?.[loser]) return 'заочные державы нельзя вассализировать';
         if (other) return 'вассализация — только для NPR';
         if (loser === 'papal-states' || emperorMat(state)?.id === loser) return 'Папскую область и императора СРИ нельзя вассализировать';
         if (!scenarioVassalAllowed(state, victor, loser)) return 'вассализация этой державы запрещена сценарием';
     }
     if (PEACE_TERMS[term].capital) {
+        if (scenarioOf(state)?.rules?.hreItalyOffMap?.[loser]) return 'заочную столицу нельзя оккупировать';
         const secondCapital = scenarioOf(state)?.id === 'S2-05' && loser === 'castile' && term === 'humiliation'
             ? rows.find(p => p.name === 'Wien' && p.owner === loser) : null;
         const surrendered = term === 'humiliation' && war.surrendered === loser;
@@ -10507,7 +10514,7 @@ function provinceOwners(state) {
         }
     }
     const seated = new Set(Object.values(state.mats || {}).filter(Boolean).map(m => m.id));
-    for (const realm of EUNpr.realms()) {
+    for (const realm of EUNpr.realms(state)) {
         const id = realm.id || realm;
         if (seated.has(id)) continue;
         for (const prov of EUNpr.provinces(state, id)) {
@@ -13360,6 +13367,7 @@ function subjugationDiscount(state, mat, areas) {
 function subjugation(state, mat, id, mode = 'vassalize') {
     if (!['vassalize', 'annex'].includes(mode)) return { error: 'неизвестный способ подчинения' };
     if (!EUNpr.isNpr(state, id)) return { error: 'подчиняют державу без игрока' };
+    if (scenarioOf(state)?.rules?.hreItalyOffMap?.[id]) return { error: 'заочные державы нельзя подчинять' };
     if (mode === 'vassalize' && (id === 'papal-states' || emperorMat(state)?.id === id)) return { error: 'Папскую область и императора нельзя вассализировать' };
     if (EUNpr.isDistant(state, id)) return { error: 'нельзя подчинять державу Дальних континентов' };
     if (missionRealmAtWar(state, mat.id) || missionRealmAtWar(state, id)) return { error: 'обе державы должны быть в мире' };
@@ -13465,7 +13473,7 @@ EURules.add('botAnnex', {
         if (cmd.tax != null && cmd.tax !== need) return { ok: false, reason: 'цена аннексии изменилась: ' + need };
         const provinces = EUNpr.provinces(state, id);
         if (!provinces.length || row.influence < need || row.cubes < spend) return { ok: false, reason: 'недостаточно влияния для аннексии' };
-        const dependents = EUNpr.realms().filter(r => EUNpr.overlord(state, r.id) === id && EUNpr.provinces(state, r.id).length).map(r => r.id);
+        const dependents = EUNpr.realms(state).filter(r => EUNpr.overlord(state, r.id) === id && EUNpr.provinces(state, r.id).length).map(r => r.id);
         const paid = removeInfluence(state, mat, spend, new Set(areas));
         const taken = provinces.map(p => ({ name: p.name, area: p.area, size: p.size || 'small' }));
         for (const province of provinces) scriptGrantProvince(state, mat.id, { ...province, owner: id }, { kind: 'town' });
@@ -13864,7 +13872,7 @@ function conditionHolds(state, when, who, other) {
     // the card's own.
     if (when.kind === 'holdOrInfluence') {
         if (!mat) return null;
-        const area = areaNameOf(when.area);
+        const area = areaNameOf(when.area, state);
         if (!area) return null;
         const town = EURules.landOf(state, mat).some(p => String(p.area || '').toUpperCase() === area);
         const cube = effectiveInfluence(state, mat, area) > 0;
@@ -13891,7 +13899,7 @@ function conditionHolds(state, when, who, other) {
     // Nothing about the table answers it; `eventPlay` records what happened.
     if (when.kind === 'chain') return null;
     if (when.kind === 'control') {
-        const area = areaNameOf(when.area);
+        const area = areaNameOf(when.area, state);
         if (!area) return null;
         // "Control every Province of the Area" — the owner is the Realm where the
         // map says so, and an Occupation counts as Control (§9.8).
@@ -13900,7 +13908,7 @@ function conditionHolds(state, when, who, other) {
         return rows.every(p => p.owner === who || (p.occupiedBy && p.occupiedBy.realm === who));
     }
     if (when.kind === 'adjacent') {
-        const area = areaNameOf(when.area);
+        const area = areaNameOf(when.area, state);
         if (!area || !mat) return null;
         const mine = new Set(EURules.landOf(state, mat).map(p => String(p.area || '').toUpperCase()));
         return (state.adjacency || {})[area] && state.adjacency[area]
@@ -13928,7 +13936,7 @@ function realmNamesOf(state) {
         if (mat && mat.id) out[mat.id] = true;
     }
     if (typeof EUNpr !== 'undefined' && EUNpr.realms) {
-        for (const realm of EUNpr.realms()) out[realm.id] = out[realm.id] || 'npr';
+        for (const realm of EUNpr.realms(state)) out[realm.id] = out[realm.id] || 'npr';
     }
     return out;
 }
@@ -14039,13 +14047,13 @@ function applyEventStep(state, step) {
         let left = step.amount;
         for (const area of touched) {
             if (left <= 0) break;
-            const moved = applyRebelUnits(target, area, left);
+            const moved = applyRebelUnits(target, area, left, state);
             if (moved.after > moved.before) { landed.push(area); left -= moved.after - moved.before; }
         }
         // Every Area took what it could: the rest goes where the card pointed first.
         if (left > 0 && touched.length) {
             const first = touched[0];
-            const more = applyRebelUnits(target, first, left);
+            const more = applyRebelUnits(target, first, left, state);
             if (more.after > more.before) left -= more.after - more.before;
         }
         // `after` is how many Units stand in the Areas once the card is done — the
@@ -14205,7 +14213,7 @@ EURules.faiths = function faiths(state) {
 
 /** The one writer of `state.areaFaiths`: a Religion token laid on an Area. */
 EURules.setFaith = function setFaith(state, area, faith) {
-    const name = areaNameOf(area);
+    const name = areaNameOf(area, state);
     if (!name) return null;
     state.areaFaiths = state.areaFaiths || {};
     const before = EURules.faithOf(name, state);
@@ -14219,7 +14227,7 @@ EURules.setFaith = function setFaith(state, area, faith) {
  * @returns {string|null} the faith, or null when the boards did not print one
  */
 EURules.faithOf = function faithOf(area, state) {
-    const name = areaNameOf(area);
+    const name = areaNameOf(area, state);
     if (!name) return null;
     return EURules.faiths(state)[name] || null;
 };
@@ -14241,7 +14249,7 @@ EURules.dissent = function dissent(state, id) {
     const areas = [];
     let unprinted = 0;
     for (const province of this.landOf(state, mat)) {
-        const area = province.area ? areaNameOf(province.area) : null;
+        const area = province.area ? areaNameOf(province.area, state) : null;
         if (!area || seen.has(area)) continue;
         seen.add(area);
         const faith = faiths[area] || null;
@@ -14267,7 +14275,7 @@ EURules.landOf = function landOf(state, mat) {
         const key = String(name).toLowerCase();
         if (!name || seen.has(key)) return;
         seen.add(key);
-        out.push({ name, area: area ? areaNameOf(area) || String(area).toUpperCase() : null });
+        out.push({ name, area: area ? areaNameOf(area, state) || String(area).toUpperCase() : null });
     };
     if (typeof EUNpr !== 'undefined' && EUNpr) {
         for (const p of EUNpr.allProvinces(state, mat.id)) add(p.name, p.area);
@@ -14288,8 +14296,8 @@ EURules.areaNames = function areaNames(state) {
  * open, never placed in an Area of the reader's invention.
  * @returns {string|null} the Area as the map prints it
  */
-function areaNameOf(raw) {
-    return EUGeography.areaName(raw);
+function areaNameOf(raw, state = null) {
+    return EUGeography.areaName(raw, state);
 }
 
 /** The Realm a token is placed on, by id or by printed name; null when not at the table. */
@@ -14400,7 +14408,7 @@ function applyFactWar(state, step) {
  */
 function applyTokenStep(state, mat, step) {
     if (step.field === 'influence' || step.field === 'claim') {
-        const area = areaNameOf(step.area);
+        const area = areaNameOf(step.area, state);
         if (!area) {
             return { field: step.field, who: mat.id, amount: 0, before: null, after: null,
                 printed: step.printed, clamped: false, refused: 'на карте нет области «' + step.area + '»' };
@@ -15452,7 +15460,7 @@ function marriageTargetEligible(state, mat, target) {
 }
 EURules.marriageTargetEligible = marriageTargetEligible;
 function queueCabinetMarriage(state, mat) {
-    const ids = EUNpr.realms().filter(r => EUNpr.isNpr(state, r.id)
+    const ids = EUNpr.realms(state).filter(r => EUNpr.isNpr(state, r.id)
         && scriptFaithMatches(missionRealmFaith(state, r.id), missionRealmFaith(state, mat.id))).map(r => r.id);
     const step = { op: 'relation', type: 'marriage', count: 1, upTo: true, label: 'Cabinet: необязательный брак с NPR вашей религии',
         selector: { kind: 'realms', ids, faith: missionRealmFaith(state, mat.id) } };
@@ -15568,7 +15576,7 @@ function scriptSelectForEffect(state, task) {
         ? influenceIn(mat || {}, r.id) > 0
         : !EUGeography.area(r.id, state)?.distant && !EUGeography.area(r.id, state)?.territory
             && influenceIn(mat || {}, r.id) < EURulesData.DIPLO.INFLUENCE_MAX
-            && (scriptTownRows(state).some(t => t.kind === 'vassal' && t.area === r.id) || EUNpr.realms().some(n => EUNpr.isNpr(state, n.id) && EUNpr.provinces(state, n.id).some(t => t.area === r.id))));
+            && (scriptTownRows(state).some(t => t.kind === 'vassal' && t.area === r.id) || EUNpr.realms(state).some(n => EUNpr.isNpr(state, n.id) && EUNpr.provinces(state, n.id).some(t => t.area === r.id))));
     if (s.op === 'develop') rows = rows.filter(r => (r.token.size || r.token.type) !== 'large');
     if (s.op === 'war') rows = rows.filter(r => scriptWarAllowed(state, task.who, r.id, s));
     if (s.op === 'claim') rows = rows.filter(r => !(mat?.claims || []).includes(r.id));
@@ -15920,7 +15928,7 @@ function scriptExecuteSelection(state, task, selected) {
                 touched.push(row.area);
                 if (!p.affected.includes(row.owner)) p.affected.push(row.owner);
                 p.unrestAdded = (p.unrestAdded || []).concat([{ owner: row.owner, name: row.name, area: row.area }]);
-                if (s.rebelsPer) applyRebelUnits(state.mats[row.seat], row.area, s.rebelsPer);
+                if (s.rebelsPer) applyRebelUnits(state.mats[row.seat], row.area, s.rebelsPer, state);
             }
         } else if (s.op === 'develop') { row.token.size = 'large'; if (row.kind === 'colony') row.token.type = 'large'; }
         else if (s.op === 'claim' || s.op === 'removeClaim') {
@@ -15936,7 +15944,7 @@ function scriptExecuteSelection(state, task, selected) {
             const target = typeof holder === 'string' ? matOf(state, holder) : holder;
             // Rebels are one force in the Area, never duplicated for every owner.
             const container = target || mat || state.mats[p.actor];
-            applyRebelUnits(container, id, s.distribute ? 1 : scriptMetric(state, task, s.amount));
+            applyRebelUnits(container, id, s.distribute ? 1 : scriptMetric(state, task, s.amount), state);
         } else if (s.op === 'succession') flipMarriagesOn(state, id);
         else if (s.op === 'expand') {
             const trade = tradeTable(state); trade.expanded = [...new Set([...(trade.expanded || []), id])];
@@ -16474,6 +16482,14 @@ function scriptUnits(state, task) {
     return true;
 }
 
+/** 23A-4: normal HRE Areas and land neighbours, plus scenario-only
+ * neighbours when the HRE itself is off the board (S4-03). */
+function religiousMigrationAreas(state) {
+    const hre = EUGeography.snapshot(state).areas.filter(a => a.hre !== 'outside' && !areaLeftHre(state, a.name)).map(a => a.name);
+    const names = new Set([...hre, ...scriptAdjacent(state, hre, false), ...(scenarioOf(state)?.rules?.hreAdjacentForEvents || [])]);
+    return [...names].filter(a => EUGeography.area(a, state) && !EURules.isOffLimits(state, a)
+        && EURules.faithOf(a, state) !== 'protestant');
+}
 function scriptSpecialEffect(state, task) {
     const s = task.step, mat = matOf(state, task.who), p = state.contentEvent, mem = scriptMemory(state, task);
     const q = (...steps) => scriptQueue(state, steps.flat(Infinity).filter(Boolean), task);
@@ -16663,7 +16679,7 @@ function scriptSpecialEffect(state, task) {
     }
     if (s.op === 'annexAllies') {
         if (!mat) return true;
-        const choices = EUNpr.realms().filter(r => EUNpr.isNpr(state, r.id) && EUNpr.baseTax(state, r.id) <= s.maxTax
+        const choices = EUNpr.realms(state).filter(r => EUNpr.isNpr(state, r.id) && EUNpr.baseTax(state, r.id) <= s.maxTax
             && ((mat.alliances || []).includes(r.id) || mat.vassals.some(v => missionCoreOwner(state, v.name, true) === r.id)));
         q(...choices.map(r => may(pay(s.price), fx('province', { kind: 'town', selector: { kind: 'provinces', core: r.id }, count: 'all' })))); return true;
     }
@@ -16843,6 +16859,34 @@ function scriptComplexEffect(state, task) {
             fx('faith', { religion: 'protestant', selector: areas(...eligible.filter(a => !preferred.includes(a))), count: Math.max(0, refCount - preferred.length) }),
             ...(eligible.length < refCount ? [fx('faith', { religion: 'protestant', selector: areas(...fallback), count: refCount - eligible.length })] : []),
             fx('faith', { religion: 'protestant', selector: { kind: 'areas', hre: true, faith: 'diverse' }, count: 'all' })); return true;
+    }
+    if (s.op === 'colonialMigrations') {
+        if (mat && EUColonies.colonialClaims(state, mat).length) q(gain({ colonists: costNumbers.religiousMigrations.colonists }));
+        return true;
+    }
+    if (s.op === 'religiousMigrations') {
+        if (!s.stage) {
+            q(select('migrationFirst', area(...religiousMigrationAreas(state))), { ...s, stage: 'first' });
+        } else if (s.stage === 'first') {
+            const first = mem.migrationFirst?.[0];
+            if (!first) return true;
+            EURules.setFaith(state, first, 'protestant');
+            const near = scriptAdjacent(state, [first], false).filter(a => !EURules.isOffLimits(state, a));
+            q(select('migrationSecond', area(...near)), { ...s, stage: 'second' });
+        } else {
+            const first = mem.migrationFirst?.[0], second = mem.migrationSecond?.[0];
+            if (second) EURules.setFaith(state, second, 'counter-reformed');
+            const mine = mat ? scriptAreas(state, mat.id) : [];
+            const affected = [first, second].filter(a => a && mine.includes(a));
+            if (affected.length) {
+                const options = [];
+                if (affected.includes(first)) options.push({ id: 'protestant', label: 'Принять протестантизм', steps: [fx('stateFaith', { religion: 'protestant' })] });
+                if (affected.includes(second)) options.push({ id: 'counter-reformed', label: 'Принять контрреформацию', steps: [fx('stateFaith', { religion: 'counter-reformed' })] });
+                options.push({ id: 'no', label: 'Не менять государственную религию', steps: [] });
+                q(unrest(costNumbers.religiousMigrations.unrest, towns({})), fx('choice', { optional: true, choices: options }));
+            }
+        }
+        return true;
     }
     if (s.op === 'religiousTurmoil') {
         if (!mat) return true;
@@ -17043,7 +17087,7 @@ function scriptSecondary(state, task) {
         const row = rows.find(r => r.area === s.chosen); if (!row) return true;
         row.vassals.forEach(v => { v.unrest = true; });
         const tax = row.vassals.length; // two tokens already represent a Large Province
-        if (seatOfRealm(state, mat.id) !== p.actor || p.unpicked) applyRebelUnits(mat, row.area, tax);
+        if (seatOfRealm(state, mat.id) !== p.actor || p.unpicked) applyRebelUnits(mat, row.area, tax, state);
         return result({ realm: mat.id, area: row.area, tax });
     }
     if (s.op === 'secondaryDNPR') {
@@ -17592,7 +17636,7 @@ function scriptPoliticalEffect(state, task) {
     if (s.op === 'hohenzollern') {
         if (!mat) return true;
         const adjacent = scriptSelect(state, task, { kind: 'realms', npr: true, near: 'self' }).map(r => r.id);
-        const ids = EUNpr.realms().filter(r => EUNpr.isNpr(state, r.id) && (adjacent.includes(r.id)
+        const ids = EUNpr.realms(state).filter(r => EUNpr.isNpr(state, r.id) && (adjacent.includes(r.id)
             || scriptAreas(state, r.id).some(a => EUGeography.area(a, state)?.hre !== 'outside' && !areaLeftHre(state, a) && effectiveInfluence(state, mat, a) >= 3)))
             .filter(r => scriptTokenEligible(state, task, r.id, 'alliance') || scriptTokenEligible(state, task, r.id, 'marriage')).map(r => r.id);
         if (!s.stage) q(pick('heirs', { kind: 'realms', ids }, 2), { ...s, stage: 'resolve' });
@@ -17689,7 +17733,7 @@ function scriptPoliticalEffect(state, task) {
             q(...mem.protectorAreas.map(a => fx('unrest', { selector: { kind: 'towns', owner: 'any', areas: [a], notOwnerFaith: 'orthodox' }, count: Math.ceil(scriptTownRows(state).filter(t => t.area === a && t.kind !== 'vassal' && missionRealmFaith(state, t.owner) !== 'orthodox').length / 2) })), { ...s, stage: 'claims' });
         } else {
             const players = Object.values(state.mats).filter(m => missionRealmFaith(state, m.id) === 'orthodox').sort((a, b) => EUBudget.taxIncome(b).ducats - EUBudget.taxIncome(a).ducats);
-            const best = Math.max(0, ...EUNpr.realms().filter(r => EUNpr.isNpr(state, r.id) && missionRealmFaith(state, r.id) === 'orthodox').map(r => EUNpr.baseTax(state, r.id)));
+            const best = Math.max(0, ...EUNpr.realms(state).filter(r => EUNpr.isNpr(state, r.id) && missionRealmFaith(state, r.id) === 'orthodox').map(r => EUNpr.baseTax(state, r.id)));
             if (players[0] && EUBudget.taxIncome(players[0]).ducats >= best) q(who(players[0].id, fx('claim', { selector: areas(...(mem.protectorAreas || [])), count: 3 })));
         } return true;
     }
@@ -18003,7 +18047,7 @@ function scriptRevolutionaryEffect(state, task) {
         const rows = mat.rebelUnits.filter(u => u.count).map(u => ({ id: u.where, label: u.where }));
         if (!s.chosen) return askOne(rows);
         if (!rows.some(r => r.id === s.chosen)) throw new Error('в этой области нет повстанцев');
-        applyRebelUnits(mat, s.chosen, -1); q({ ...s, chosen: null, count: s.count - 1 }); return true;
+        applyRebelUnits(mat, s.chosen, -1, state); q({ ...s, chosen: null, count: s.count - 1 }); return true;
     }
     if (s.op === 'moveRebels') {
         const locations = [...new Set(Object.values(state.mats).flatMap(m => (m.rebelUnits || []).filter(u => u.count > 0).map(u => u.where)))];
@@ -18012,7 +18056,7 @@ function scriptRevolutionaryEffect(state, task) {
         const destinations = scriptAdjacent(state, [s.chosen], false).filter(a => !EURules.isOffLimits(state, a));
         if (!s.to) { if (destinations.length) scriptQuestion(state, task, 'choice', destinations.map(id => ({ id, label: id, steps: [{ ...s, to: id }] }))); return true; }
         if (!destinations.includes(s.to)) throw new Error('области должны соседствовать по суше');
-        for (const m of Object.values(state.mats)) { const count = EURebels.rebelUnits(m, s.chosen); if (count) { applyRebelUnits(m, s.chosen, -count); applyRebelUnits(m, s.to, count); } }
+        for (const m of Object.values(state.mats)) { const count = EURebels.rebelUnits(m, s.chosen); if (count) { applyRebelUnits(m, s.chosen, -count, state); applyRebelUnits(m, s.to, count, state); } }
         return true;
     }
     if (s.op === 'industrialRevolution') {
@@ -18082,7 +18126,7 @@ function scriptRevolutionaryEffect(state, task) {
                 if (independence) { const owner = matOf(state, row.owner); owner.towns = owner.towns.filter(t => t !== row.token); owner.colonies = owner.colonies.filter(t => t !== row.token); }
                 else row.token.unrest = true;
             }
-            if (!independence && rows.length) applyRebelUnits(matOf(state, rows[0].owner), a, 1);
+            if (!independence && rows.length) applyRebelUnits(matOf(state, rows[0].owner), a, 1, state);
         }
         q(may(choose([{ id: 'war', steps: [fx('action', { action: 'war', target: realm })] },
             { id: 'alliance', steps: [fx('relation', { type: 'alliance', selector: { kind: 'realms', ids: [realm] }, count: 1 })] }]))); return true;
@@ -18483,7 +18527,7 @@ function nprDistantUnrest(state, limit) {
     if (typeof EUNpr === 'undefined' || !(limit > 0)) return [];
     const out = [];
     const seated = new Set(matsAtTable(state).map(x => x.mat.id));
-    for (const realm of EUNpr.realms()) {
+    for (const realm of EUNpr.realms(state)) {
         if (seated.has(realm.id)) continue;
         for (const province of EUNpr.provinces(state, realm.id)) {
             if (out.length >= limit) return out;
@@ -18548,7 +18592,7 @@ function applyDisloyal(state, activeSeat) {
     for (const { seat, mat } of matsAtTable(state)) {
         const byArea = new Map();
         for (const vassal of mat.vassals || []) {
-            const area = vassal.area ? areaNameOf(vassal.area) : null;
+            const area = vassal.area ? areaNameOf(vassal.area, state) : null;
             if (!area) continue;
             if (!byArea.has(area)) byArea.set(area, []);
             byArea.get(area).push(vassal);
@@ -18570,7 +18614,7 @@ function applyDisloyal(state, activeSeat) {
         }
         const rebels = seat === activeSeat
             ? { area: best.area, count: 0, said: 'действующее лицо ставит беспокойство, но не повстанцев' }
-            : { ...applyRebelUnits(mat, best.area, tax * EURulesData.EVENT.SECONDARY.DISLOYAL_REBEL_PER_TAX) };
+            : { ...applyRebelUnits(mat, best.area, tax * EURulesData.EVENT.SECONDARY.DISLOYAL_REBEL_PER_TAX, state) };
         applied.push({ realm: mat.id, area: best.area, vassals: unrest, rebels });
     }
     return applied;
@@ -19430,7 +19474,7 @@ function relationCardFace(mat, face) {
 }
 EURules.actionCardPrice = (mat, face) => EUBudget.cardCost(relationCardFace(mat, face));
 function relationCardTargets(state, mat, face) {
-    return EUNpr.realms().filter(r => EUNpr.isNpr(state, r.id) && scriptAreas(state, r.id).length
+    return EUNpr.realms(state).filter(r => EUNpr.isNpr(state, r.id) && scriptAreas(state, r.id).length
         && !scriptAreas(state, r.id).some(a => EURules.isOffLimits(state, a))
         && (face.group === 'DIP-04' ? marriageTargetEligible(state, mat, r.id) && !relationSupply(state, mat, 'marriage').needed
             && relationInfluence(state, mat, r.id) >= EURulesData.DIPLO.MARRIAGE_MIN_INFLUENCE : scriptIndependent(state, r.id))).map(r => r.id);

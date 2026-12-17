@@ -64076,7 +64076,33 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-2-a-events.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "religiousMigrations"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "colonialMigrations"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "218-1",
@@ -117424,8 +117450,72 @@ const EU_DATA = {
                 "yarkand": "chagatai"
               },
               "owners": {
+                "yarkand": "yarkand",
                 "tibet": "tsang"
-              }
+              },
+              "provinces": [
+                {
+                  "name": "Yarkand",
+                  "area": "YARKAND",
+                  "size": "small",
+                  "tax": 1
+                },
+                {
+                  "name": "Tibet",
+                  "area": "TIBET",
+                  "size": "small",
+                  "tax": 1
+                }
+              ],
+              "realms": [
+                {
+                  "id": "tsang",
+                  "name": "Tsang",
+                  "boards": [
+                    "DC"
+                  ],
+                  "capitalArea": "Tibet",
+                  "capitalArea1444": "Tibet",
+                  "religion1444": null,
+                  "tax1444": 1
+                }
+              ],
+              "addEdges": [
+                [
+                  "YARKAND",
+                  "KAZAKHSTAN"
+                ],
+                [
+                  "YARKAND",
+                  "SAMARKAND"
+                ],
+                [
+                  "YARKAND",
+                  "BALKH"
+                ],
+                [
+                  "YARKAND",
+                  "CHAGATAI"
+                ],
+                [
+                  "YARKAND",
+                  "TIBET"
+                ],
+                [
+                  "TIBET",
+                  "CHAGATAI"
+                ],
+                [
+                  "TIBET",
+                  "CHENGDU"
+                ]
+              ],
+              "removeEdges": [
+                [
+                  "SAMARKAND",
+                  "CHAGATAI"
+                ]
+              ]
             },
             "shiaInPlay": true,
             "powerStrugglesByAge": {
@@ -118539,7 +118629,6 @@ const EU_DATA = {
               "england": {
                 "manpower": 6,
                 "fleets": {
-                  "NORTH SEA": 3,
                   "DOGGERBANK": 3,
                   "ENGLISH CHANNEL": 5
                 }
@@ -118557,8 +118646,7 @@ const EU_DATA = {
               "sweden": {
                 "manpower": 4,
                 "fleets": {
-                  "SKAGERRAK": 4,
-                  "BALTIC SEA": 4
+                  "SKAGERRAK": 4
                 }
               },
               "poland": {
@@ -119639,7 +119727,6 @@ const EU_DATA = {
               "england": {
                 "manpower": 6,
                 "fleets": {
-                  "NORTH SEA": 3,
                   "DOGGERBANK": 3,
                   "ENGLISH CHANNEL": 5
                 }
@@ -119657,8 +119744,7 @@ const EU_DATA = {
               "sweden": {
                 "manpower": 4,
                 "fleets": {
-                  "SKAGERRAK": 4,
-                  "BALTIC SEA": 4
+                  "SKAGERRAK": 4
                 }
               },
               "poland": {
