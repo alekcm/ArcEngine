@@ -1562,7 +1562,7 @@ class FSBot {
             if (f.theirTokens.some(t => t.mine) && f.foeNear > f.side.power) score += 3 * w.turtle + (plan.kind === 'defend' ? 3 : 0);
             // Covering a token of another player delays his order: the cunning like it.
             if (f.topFoe !== null && ch.persona.cover) score += 2;
-            // A system where three battles already bought nothing is not worth
+            // A system where two battles already bought nothing is not worth
             // another advance; a token there is still a reason to try.
             const stale = this.staleAt(view, sys.id);
             if (stale) score -= (f.myTargets.length ? B.STALEMATE_TOKEN_PENALTY : B.STALEMATE_PENALTY) * stale.weight;
