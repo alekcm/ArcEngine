@@ -1104,6 +1104,8 @@ const EURulesData = {
         // §05 "Trade (1 Diplomatic Power)": the Action costs 1, and draws 3 cards.
         ACTION_POWER: 1,
         DRAW: 3,
+        // §12.6 the Trade Nodes of the Distant Continents (DD 265B, 365B, 42A-3).
+        DISTANT_NODES: ['n-america', 's-america', 'ivory-coast', 'indian-ocean', 'east-indies', 'china-japan'],
         // §05 step 2: "discard them all, collect 2 Ducats, and skip the rest".
         DECLINE_DUCATS: 2,
         // §12.4: each Merchant is worth this much Trade Power.

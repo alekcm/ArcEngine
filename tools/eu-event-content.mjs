@@ -309,6 +309,340 @@ card('367B', gain({ adm: 2 }), op('expand', { selector: { kind: 'nodes' } }),
     ] })));
 
 
+
+// ---------------------------------------------------------------------------
+// Scenario Book IV — Defying Destiny. Executable transcriptions of the DD
+// Event decks (EU4/transcription/cards/dd-events-age-*.md). Mercenary Leaders
+// follow dd-new-rules: option A may crown the Leader (leaderRuler /
+// historicalRuler check eligibility); option B appoints the General/Admiral.
+const P = (extra = {}) => ({ kind: 'realms', players: true, ...extra });
+const ids = (list, extra = {}) => ({ kind: 'realms', ids: Array.isArray(list) ? list : [list], ...extra });
+const anyRealm = (extra = {}) => ({ kind: 'realms', ...extra });
+const truce = (selector, count = 1, extra = {}) => op('truce', { selector: typeof selector === 'string' ? ids(selector) : selector, count, ...extra });
+const removeTruce = (selector, count = 1) => op('removeTruce', { selector: typeof selector === 'string' ? ids(selector) : selector, count });
+const endAlliance = (selector, count = 1, extra = {}) => op('endAlliance', { selector: typeof selector === 'string' ? ids(selector) : selector, count, ...extra });
+const endMarriage = (selector, count = 1) => op('endAlliance', { type: 'marriage', selector: typeof selector === 'string' ? ids(selector) : selector, count });
+const endAllAlliances = (extra = {}) => op('endAllAlliances', extra);
+const disputed = (realm = 'self') => op('succession', { selector: { kind: 'realms', ids: [realm], allowSelf: true } });
+const leader = (role = 'general', extra = {}) => op('eventLeader', { role, ...extra });
+const crowned = () => op('leaderRuler');
+const noRuler = () => op('noRuler');
+const advisorCard = () => op('eventAdvisorCard');
+const ill = (amount = 1) => op('rulerIll', { amount });
+const whitePeace = (realm, extra = {}) => op('endWarWhitePeace', { realm, ...extra });
+const pirate = (names, count = 1, extra = {}) => op('pirate', { selector: { kind: 'nodes', names }, count, ...extra });
+const core = (selector, count = 1) => op('core', { selector, count });
+const revolution = (selector = { kind: 'areas', owner: 'self' }, count = 1) => op('revolution', { selector, count });
+const removeRevolution = (selector = { kind: 'areas', owner: 'self' }, count = 1) => op('removeRevolution', { selector, count });
+const removeClaim = (selector, count = 1) => op('removeClaim', { selector: typeof selector === 'string' ? areas(selector) : selector, count });
+const halfRecruit = (maximum, extra = {}) => act('recruit', { halfCost: true, maximum, ...extra });
+const galleys = maximum => op('shipPaid', { maximum, type: 'galley', ducats: 2 });
+const accepted = key => ({ selector: { kind: 'realms', ids: ['$' + key] } });
+const dnpr = (realm, colour, selector, count = 'all', extra = {}) => op('dnpr', { realm, colour, selector, count, ...extra });
+const remove = (selector, extra = {}) => op('removeHoldings', { selector, ...extra });
+const flag = name => op('flag', { name });
+
+// --- Age I -----------------------------------------------------------------
+card('118-1', branch([R(remove({ kind: 'provinces', core: 'naples', owner: 'self', includeVassals: true }), take('town', province('Navarra'), { replace: true }), alliance('naples'), marriage('naples'),
+    either(gain({ cardinal: 1 }), influence(2, 'CENTRAL ITALY'))), gain({ dip: 2 })],
+    [R(gain({ cardinal: -1, stability: -1 }), unrest('all', towns({ vassals: true, areas: ['NAPLES'] }))), gain({ mil: 2 })]));
+card('118-2', branch([unrest(2, inAreas('LEON')), rebels(3, 'LEON'), R(gain({ prestige: 1 }), either(gain({ dip: 2 }), influence(3, 'CASTILE')), marriage('castile'), alliance('castile'))],
+    [R(gain({ prestige: -1 }), either(removeClaim('CASTILE'), discardInfluence(2, areas('CASTILE'))), gain({ stability: 1 }), pick('a', areas('NAPLES', 'CENTRAL ITALY')), influence(2, areas('$a'))), gain({ dip: 1 })]));
+card('119-1', branch([gain({ mil: 2 }), claim(near('bavaria')), who({ playersNear: '$last', except: ['actor'] }, claim(areas('$last')), gain({ mil: 1 }))],
+    R(op('removeOpponentTokens', { selector: near('self'), count: 2, upTo: true }), A(gain({ dip: '$claimsRemoved' })))));
+card('119-2', branch(either(develop(towns({ small: true, areas: ['BAVARIA & SWABIA'] })), [unrest(1, inAreas('BAVARIA & SWABIA')), rebels(2, 'BAVARIA & SWABIA'), gain({ mil: 1 })]),
+    [R(marriage('austria'), claim(areas('BAVARIA & SWABIA', 'RHINELAND'))), who('austria', op('cb', { target: { realmOwning: 'München' } })), gain({ dip: 1 })]));
+card('120-1', branch([R(may(research('Tolerance'), who('pope', may(op('excommunicate', { realm: 'bohemia' }))))), gain({ adm: 1 })],
+    [R(unrest(2), gain({ cardinal: 1 }), pick('n', nprs({ faith: 'catholic', outsideHre: true, influence: 1 })), marriage(ids('$n')), alliance(ids('$n'))), gain({ dip: 1 })]));
+card('120-2', branch([R(marriage('hungary')), pick('r', ids(['bohemia', 'hungary'], { allowSelf: true })), op('succession', { selector: { kind: 'realms', ids: ['$r'], allowSelf: true } }),
+    either(alliance(ids('$r')), claim({ kind: 'areas', owner: '$r', near: 'self' }))], [R(marriage('poland'), may(alliance('poland'))), gain({ dip: 1 })]));
+card('121-1', branch([R(gain({ prestige: 2, mil: 1 }), claim(near('RHINELAND', { include: true })), pick('n', nprs({ areas: '$last' })), op('nprWars', { realms: '$n', target: 'self' }),
+    who({ playersNear: '$last' }, claim(areas('$last'))))], may(cost({ ducats: 5 }), pick('a', areas('RHINELAND', 'SEINE', 'FLANDERS & WALLONIA')), unrest(2, inAreas('$a')), rebels(3, areas('$a')))));
+card('121-2', R(pick('p', P()), marriage(ids('$p')), alliance(ids('$p')), disputed('self')), gain({ mil: 1 }), claim('SEINE'),
+    branch(R(gain({ prestige: 2 }), unrest(2, towns({ vassalsOnly: true }))), R(gain({ prestige: -2, ducats: -6 }))));
+card('122-1', branch([R(pick('a', areas('NAPLES', 'LOMBARDY', 'VENETIA')), influence(4, areas('$a')), truce({ kind: 'realms', areas: ['NAPLES', 'LOMBARDY', 'VENETIA'], peaceful: true, notAtWarWith: 'self' }, 3, { upTo: true })), gain({ dip: 1 })],
+    [who({ playersNear: 'CENTRAL ITALY', land: true, include: true }, gain({ stability: -1 }), either(gain({ mil: 1 }), claim('CENTRAL ITALY'))),
+        who('pope', either([cost({ dip: 1 }), op('excommunicate', { realm: 'florence' })], gain({ prestige: -2 })))]));
+card('122-2', faith('diverse', near('CENTRAL ITALY', { land: true, include: true }), 1),
+    branch([who('pope', either(op('excommunicate', { realm: 'actor' }), gain({ prestige: -2 }))), gain({ stability: -1 }), may(removeUnrest(1)), gain({ adm: 2 }), crowned()],
+        [either(gain({ cardinal: 1 }), alliance(ids(['papal-states', 'florence']))), noRuler()]));
+card('123-1', gain({ mil: 1 }), who({ playersNear: 'realm', range: 2 }, op('choice', { main: true, choices: [
+    { id: 'A', steps: [R(claim(realmAreas('self'))), claim(realmAreas('realm')), gain({ mil: 1 }), R(gain({ mil: 1 }))] },
+    { id: 'B', steps: [op('transferDucats', { amount: 5, target: 'realm' }), when({ not: { atWar: true } }, either(truce('realm'), [cost({ ducats: 5 }), alliance('realm')]))] }] })));
+card('123-2', branch(R(may(cost({ mil: 2 }), exhaust(2), pick('a', areas('KAZAN', 'CRIMEA', 'CAUCASUS')), influence(3, areas('$a')), alliance(nprs({ areas: ['KAZAN', 'CRIMEA', 'CAUCASUS'] })), alliance('nogai'))),
+    [R(alliance(P({ near: 'self' }))), alliance(nprs({ near: 'great-horde' }))]));
+card('124-2', branch(R(marriage('bohemia'), alliance('bohemia')),
+    [R(reject(), gain({ adm: 1 }), disputed('self'), op('disband', { count: 4 })), gain({ mil: 2 }), claim({ kind: 'areas', owner: 'hungary', near: 'self' })]));
+card('12A-3', when({ cardinals: 1 }, may(cost({ dip: 1 }), claim({ kind: 'areas', distant: true, nearClaimTownOrShip: true }, 2), op('clearClaimsOf', { areas: '$last', dipPerClaim: 1 }))),
+    who('others', when({ cardinals: 1 }, may(cost({ dip: 1 }), claim({ kind: 'areas', distant: true, nearClaimTownOrShip: true, noCatholicToken: true })))));
+card('13A-3', branch([gain({ adm: 1, ducats: { metric: 'cardDucats' } })], op('harvestDraw')));
+card('163B', who({ realmOwning: 'Granada' }, may(cost({ adm: 1 }), gain({ cardinal: 1 }), faith('catholic', 'ANDALUCIA'))),
+    who({ playersWith: { selector: { kind: 'areas', owner: 'self', daggerSea: true } }, exceptOwnerOf: 'Granada' }, op('choice', { main: true, choices: [
+        { id: 'A', steps: [removeUnrest(1)] },
+        { id: 'B', steps: [gain({ stability: -1, cardinal: -1 }), research({}), appoint('advisor', 'discard', { top: 5 })] }] })));
+card('164B', pick('t', P({ allowSelf: true, troubled: true })), who('$t', op('choice', { main: true, choices: [
+    { id: 'A', steps: [op('ruler', { event: '164B' }), op('setStability', { value: -1 }), disputed('self')] },
+    { id: 'B', steps: [gain({ mil: 2 }), rebels(3, realmAreas('self'))] }] })));
+card('165B', who({ playersWith: { cardinals: 1 } }, op('choice', { main: true, choices: [
+    { id: 'A', steps: [gain({ cardinal: -1 })] },
+    { id: 'B', steps: [cost({ ducats: 5, dip: 1 }), gain({ cardinal: 1 }), when({ faith: 'catholic' }, either(gain({ adm: 1 }), [cost({ dip: 1, ducats: 2 }), gain({ cardinal: 1 }), may(cost({ dip: 1, ducats: 2 }), gain({ cardinal: 1 }))]))] }] })));
+card('166B', branch([remove(province('Albania'), { dnpr: true }), who('$removedOwners', claim('SERBIA & ALBANIA')), gain({ mil: 1 }), crowned()],
+    [cost({ ducats: 5 }), influence(2, 'SERBIA & ALBANIA'), units('infantry', 2, { mercenary: true, where: 'SERBIA & ALBANIA', selector: areas('SERBIA & ALBANIA') }), leader('general', { where: 'SERBIA & ALBANIA' }), alliance('albania'), noRuler()]));
+card('167B', branch([unrest(3, { ...inAreas(), faith: 'catholic' }, { upTo: true, minimum: 1 }), who('$affected', gain({ ducats: { metric: 'ownUnrestAdded', factor: 5 } })), who('pope', gain({ ducats: { metric: 'added', factor: 3 } })), faith('diverse', areas('$affectedAreas'), 1)],
+    [cost({ adm: 1 }), gain({ ducats: 12, interest: 1 }), may(advisorCard())]));
+card('168B', branch([unrest(2, { ...inAreas(), nearProvinces: ['Tirgoviste'] }), op('rebelDice', { areas: '$affectedAreas' }), gain({ mil: 1 }), crowned()],
+    [when({ near: 'wallachia' }, influence(2, 'WALLACHIA & BULGARIA'), alliance('wallachia'), may(cost({ mil: 1 }), units('infantry', 2, { mercenary: true }), leader('general'))), noRuler()]));
+card('169B', branch([disputed('self'), op('ruler', { event: '169B' }), endMarriage(nprs({ marriedTo: 'self' }), 2), who('$flippedMarriages', gain({ mil: 1 }))],
+    [pick('t', P()), who('$t', either(ill(1), op('succession', { selector: nprs({ marriedTo: 'self' }), count: 1 }))), gain({ mil: 1 })]));
+card('170B', branch([cost({ dip: 3 }), pick('n', nprs({ areas: ['CENTRAL ITALY', 'LOMBARDY'] })), influence(2, realmAreas('$n')), alliance(ids('$n')), claim(near('$n', { land: true })),
+    who('others', may(cost({ dip: 1 }), claim(realmAreas('$n')))), crowned()],
+    [cost({ ducats: 8 }), units('infantry', 3, { mercenary: true }), leader('general'), noRuler()]));
+card('106-3', branch(R(galleys(8), gain({ mil: { metric: 'spentQuarter' } })),
+    [R(pirate(['Genoa', 'Adriatic Sea']), unrest(1, { kind: 'towns', owner: 'any', nearNode: '$last' }), appoint('admiral', 'discard', { decks: ['dip', 'mil'] })), gain({ mil: 1 })]));
+card('125-1', branch([R(gain({ prestige: 2, stability: 1 }), alliance('poland'), marriage('poland'), influence(3, realmAreas('poland'))), either(gain({ dip: 1 }), claim({ kind: 'areas', owner: 'lithuania', near: 'self' }))],
+    [R(gain({ prestige: -1, stability: -1 }), endAlliance('poland'), gain({ mil: 1 }), claim(realmAreas('poland')), disputed('poland')), gain({ mil: 1 })]));
+card('125-2', who({ playersNear: 'EASTERN UKRAINE' }, claim(near('EASTERN UKRAINE', { include: true }), 1, { save: 'placed' })),
+    branch([gain({ mil: 2 }), alliance(ids(['livonian-order', 'crimea'])), act('war', { mandatory: true, selector: { kind: 'realms', near: 'EASTERN UKRAINE' }, repeat: 2 })],
+        [rebels(3, near('$placed')), gain({ mil: 1 })]));
+card('126-1', branch([who('others', when({ nearArea: 'actorCapital' }, claim(areas('$actorCapital')))), claim('LOMBARDY'), R(gain({ mil: 1 })), crowned()],
+    [cost({ ducats: 5 }), leader('general'), either(gain({ stability: -1 }), act('war', { target: 'milan', mandatory: true, free: true })), R(op('govForm', { form: 'republic' })), noRuler()]));
+card('126-2', branch([R(gain({ stability: 1 }), alliance('france')), who({ playersNear: 'LOMBARDY', except: ['realm'] }, gain({ mil: 1 }), claim('LOMBARDY')), gain({ mil: 1 })],
+    [R(gain({ stability: -1 }), endAlliance(P()), alliance(P({ notIds: ['$lastRealm'] }))), act('war')]));
+card('127-1', branch([R(gain({ stability: -1 }), discard('advisor'), unrest(2, inAreas('SOUTHERN MOROCCO')), rebels(2, 'SOUTHERN MOROCCO')),
+    who({ playersNear: 'morocco', land: true }, may(either(alliance('morocco'), removeTruce('morocco')))), gain({ mil: 1 })],
+    [R(reject(), unrest(2), gain({ stability: -2 }), discard('advisor')), gain({ adm: 1 })]));
+card('127-2', branch(R(may(cost({ adm: 2 }), research({ deck: 'adm' }), appoint('advisor', 'discard', { top: 5 })), unrest(2, inAreas('SOUTHERN MOROCCO')), rebels(1, 'SOUTHERN MOROCCO')),
+    R(when({ playersOwnAll: 'ANDALUCIA' }, claim('ANDALUCIA'), gain({ manpowerBonus: 1 }), may(develop())))));
+card('128-1', branch([R(gain({ adm: 2 }), unrest(1), discardInfluence(2, areas('SVEALAND')), removeTruce('sweden')), gain({ dip: 1 })],
+    [R(gain({ mil: 1 }), unrest(2), alliance('sweden')), who('denmark', war('norway', { breakTruce: true, breakAlliance: true, mandatory: true })), gain({ mil: 1 })]));
+card('128-2', branch([who('denmark', war('norway', { breakTruce: true, breakAlliance: true, mandatory: true })), R(gain({ stability: -1 }), unrest(2), gain({ prestige: 2, mil: 2 }), influence(2, 'SVEALAND')), gain({ mil: 1 })],
+    [R(unrest(1), alliance('denmark'), reject({ keep: true })), gain({ dip: 1 })]));
+card('129-1', branch([gain({ mil: 1 }), R(may(cost({ mil: 1 }), unrest(2, inAreas('MOSCOW & RYAZAN')), rebels(3, 'MOSCOW & RYAZAN'), A(may(cost({ mil: 1 }), pick('a', realmAreas('novgorod')), unrest(2, inAreas('$a')), rebels(3, areas('$a'))))))],
+    [R(gain({ prestige: -2 }), truce('muscovy')), gain({ dip: 1 })]));
+card('129-2', branch([R(alliance('lithuania'), marriage('lithuania'), unrest(2), endAlliance('muscovy'), removeTruce('muscovy')), gain({ mil: 1 }), crowned()],
+    [R(gain({ prestige: -2, stability: -1 }), discard('advisor'), endAlliance(ids(['lithuania', 'poland']), 2), alliance('muscovy'), marriage('muscovy')), noRuler()]));
+card('130-1', branch([R(exhaust(3), unrest(2), gain({ stability: -1 }), take('town', province('Urfa', 'Mush', 'Erzurum'), { replace: true }), claim(areas('CAUCASUS', 'PERSIA'), 2), alliance(ids(['georgia', 'trebizond']))), gain({ mil: 1 })],
+    R(reject({ keep: true }))));
+card('130-2', branch([pick('a', areas('TRANSCAUCASIA', 'CAUCASUS', 'KURDISTAN'), 3, { distribute: true }), unrest(3, inAreas('TRANSCAUCASIA', 'CAUCASUS', 'KURDISTAN')), op('setAreaFaith', { areas: ['TRANSCAUCASIA', 'CAUCASUS', 'KURDISTAN'], faith: 'shia' }),
+    R(gain({ stability: -1, manpowerBonus: 2 }), may(claim(near('self', { continents: ['Индия и Аравия'] }), 2)))],
+    R(reject(), may(cost({ mil: 3 }), research('Noble Knights')))));
+card('131-1', branch(R(marriage('france'), alliance('france'), influence(3, realmAreas('france')), discardInfluence(2, { kind: 'areas', hre: true })),
+    [R(marriage('emperor'), alliance('emperor'), influence(2, near('self', { hre: true })), gain({ stability: -1 }), discardInfluence(2, realmAreas('france'))), gain({ dip: 2 })]));
+card('131-2', branch([R(truce(P({ near: 'self', notAtWarWith: 'self' }), 'all'), who('$last', when({ unitsNear: 'LOMBARDY' }, claim('LOMBARDY'), gain({ mil: 1 }), may(act('activate', { landOnly: true, toAreasOf: 'savoy' }))))), gain({ dip: 2 })],
+    [R(gain({ stability: -1 })), either(gain({ mil: 2 }), claim('LOMBARDY'))]));
+card('132-1', unrest(2, inAreas('SAXONY')), branch([R(may(pick('t', towns({ areas: ['SAXONY'] })), op('townToDnpr', { town: '$t', marriage: true }), removeUnrest('all'), gain({ stability: 1 }))), gain({ adm: 1 })],
+    [R(gain({ stability: -1 }), rebels(2, 'SAXONY'), claim('BOHEMIA')), gain({ mil: 1 })]));
+card('132-2', branch([gain({ dip: 1 }), R(may(cost({ adm: 2, ducats: 5 }), either(research({ deck: 'adm' }), [draw('adm', 3), op('discardHand', { count: 1, deck: 'adm' })])))],
+    [R(influence(2, near('self')), marriage('bohemia')), who({ playersNear: 'BOHEMIA', except: ['realm'] }, claim('BOHEMIA'))]));
+card('133-1', unrest(1, inAreas('SCOTLAND')), rebels(2, 'SCOTLAND'), branch([R(may(cost({ adm: 2 }), gain({ stability: 1 }), op('removeRebels', { area: 'SCOTLAND', count: 2 }))), marriage(ids(['denmark', 'norway', 'england']))],
+    [R(gain({ mil: 1 })), either(gain({ mil: 1 }), claim('SCOTLAND'))]));
+card('133-2', unrest(1, inAreas('SCOTLAND')), rebels(2, 'SCOTLAND'), branch(R(may(either(cost({ dip: 1 }), cost({ mil: 1 })), either([removeUnrest('all', inAreas('SCOTLAND')), op('removeRebels', { area: 'SCOTLAND', count: 'all' })], claim('NORTHUMBRIA')))),
+    R(gain({ mil: 1 }), reject({ keep: true }))));
+card('134-1', branch([R(op('blockade', { selector: towns({ port: true }) })), who('poland', war('teutonic-order', { mandatory: true })), R(gain({ mil: 1 }), may(halfRecruit(5, { mercenaryOnly: true }))), gain({ mil: 1 }), claim('PRUSSIA')],
+    [R(gain({ prestige: -2, stability: -2 }), may(act('trade'))), gain({ dip: 1 })]));
+card('134-2', branch([R(alliance(anyRealm({ near: 'poland' }), 1, { save: 'ally' }), when({ npr: '$ally' }, influence(2, realmAreas('$ally')))), act('war')],
+    [R(gain({ prestige: -2, mil: -2, adm: 2 }), alliance('poland')), gain({ dip: 1 })]));
+card('135-1', branch([R(may(influence(2, { kind: 'areas', daggerSea: true })), either(develop(), op('expand', { selector: { kind: 'nodes', names: ['Genoa'] } }))), act('trade')],
+    [R(gain({ mil: 1 }), claim(areas('ALGERIA', 'NORTH SAHARA'))), act('recruit')]));
+card('135-2', branch([pirate(['Genoa', 'Adriatic Sea', 'Sevilla', 'Alexandria'], 3, { distribute: true }), R(unrest(1), may(act('trade', { ignorePirates: true })))],
+    [R(cost({ mil: 2 }), gain({ prestige: 1 }), influence(2, { kind: 'areas', faith: 'catholic' })), gain({ dip: 1 })]));
+
+// --- Age II ----------------------------------------------------------------
+card('21A-3', pick('n', nprs({ near: P({ allowSelf: true }), peaceful: true, mainMap: true })), op('nprToDnpr', { realm: '$n', extraProvinces: 3 }),
+    pick('a', near('$n')), rebels(3, areas('$a')), unrest(2, inAreas('$a')));
+card('22A-3', faith('protestant', areas('ROYAL HUNGARY', 'TRANSYLVANIA'), 1),
+    who({ playersWith: { any: [{ married: 'hungary' }, { truceWith: 'hungary' }] } }, claim({ kind: 'areas', realms: ['hungary', 'croatia'] }, 2, { upTo: true })),
+    may(either(cost({ dip: 3 }), cost({ mil: 3 })), op('claimedTowns', { realms: ['hungary', 'croatia'] })));
+card('23A-3', dnpr('mughals', 'pink', province('Delhi', 'Doab'), 'all', { replace: true, overrideCore: true }), dnpr('bukhara', 'green', province('Samarkand'), 'all', { replace: true, overrideCore: true }), dnpr('kazakh', 'blue', province('Kazakhstan'), 'all', { replace: true, overrideCore: true }),
+    branch(either(alliance(ids(['dnpr-pink', 'dnpr-green', 'dnpr-blue'])), act('trade', { draw: 5 })),
+        [gain({ mil: 1 }), claim({ kind: 'areas', near: ['dnpr-pink', 'dnpr-green', 'dnpr-blue'], nearOwnTownOrShip: true })]));
+card('22A-4', gain({ mil: 1 }), who({ playersWith: { any: [{ stabilityBelow: 0 }, { exhaustedAtLeast: 3 }, { dissent: true }] } }, op('choice', { main: true, choices: [
+    { id: 'A', steps: [cost({ adm: 3, ducats: 8 }), gain({ prestige: -3 })] },
+    { id: 'B', steps: [gain({ stability: -1 }), unrest(2, towns({ vassals: true }), { rebelsPer: 1 }), op('unrestPerNegativeStability', { unrest: 2, mil: 1 })] }] })));
+card('218-1', branch(R(reject(), when({ allied: 'castile' }, gain({ mil: 2 }), who('castile', gain({ mil: 2 }))), alliance('castile'), marriage('castile')),
+    [op('marriageToClaim', { a: 'aragon', b: 'castile' }), R(marriage('france')), gain({ mil: 1 })]));
+card('218-2', branch([R(alliance(ids(['papal-states', 'venice', 'florence', 'genoa']), 2, { save: 'league' }), influence(3, realmAreas('$league'))),
+    who({ playersWith: { faith: 'muslim' } }, either(gain({ mil: 1 }), [cost({ dip: 1 }), claim({ kind: 'areas', areasOrNear: [['SICILY'], ['SICILY']], hasHoldingOf: 'aragon', orNames: ['SICILY'] })]))],
+    [pirate(['Genoa']), units('galley', 3)]));
+card('265B', branch([who({ playersWith: { distantTowns: true } }, unrest(2, towns({ core: 'self' }))), gain({ dip: 2 })],
+    [unrest(2, towns({ distant: true })), research('Tolerance'), who({ playersWith: { distantTowns: true }, except: ['actor'] }, unrest(1, towns({ distant: true })))]));
+card('266B', branch([galleys(8), crowned()], [either(act('naval'), act('war')), op('navalAllies'), when({ cardinals: 1, selector: { kind: 'fleets', galley: true } }, may(leader('admiral'))), noRuler()]));
+card('267B', branch(may(cost({ ducats: 4 }), act('explore', { ignoreSkull: true, onTerritory: [gain({ colonists: 2 })], onDistantNpr: [either(gain({ dip: 1 }), gain({ mil: 1 }))] })),
+    may(cost({ dip: 2 }), research('Quest for the New World', {}, { noPrestige: true }))));
+card('269B', branch(op('personalUnion'), [marriage(nprs({ near: 'self' }), 1, { save: 'bride' }), influence(3, realmAreas('$bride'))]));
+card('271B', dnpr('moldavia', 'blue', { kind: 'provinces', names: ['Hunyad', 'Torda', 'Tirgoviste', 'Buzau', 'Suceava', 'Basarabia'] }, 5, { upTo: true, replace: true, overrideCore: true }),
+    who({ playersNear: '$affectedAreas' }, claim(areas('$affectedAreas'))),
+    branch([pick('a', { kind: 'areas', names: '$affectedAreas', near: 'self' }), influence(2, areas('$a')), take('vassal', { kind: 'provinces', names: ['Hunyad', 'Torda', 'Tirgoviste', 'Buzau', 'Suceava', 'Basarabia'], areas: ['$a'] }, { count: 2, replace: true })],
+        unrest(2, inAreas('MOLDAVIA'), { near: true })));
+card('272B', influence(2, 'ESTONIA & LIVONIA'), who({ playersWith: { influenceIn: 'ESTONIA & LIVONIA' } }, claim('ESTONIA & LIVONIA')),
+    branch(when({ nearAreas: ['ESTONIA & LIVONIA'] }, take('vassal', { kind: 'provinces', npr: true, areas: ['ESTONIA & LIVONIA'] }, { count: { metric: 'influenceIn', area: 'ESTONIA & LIVONIA' }, replace: true })),
+        [gain({ mil: 1 }), op('dnprOfAdjacent', { owner: 'livonian-order' })]));
+card('273B', branch([either(act('war'), [cost({ mil: 3 }), research({ deck: 'mil' })]), crowned()],
+    [cost({ mil: 1 }), leader('general'), act('activate', { landOnly: true, siegeReward: { mil: 1, ducats: 10, cardinal: -1, illHealthToken: true } }), noRuler()]));
+card('274B', op('ideaRow'), branch(may(faith('diverse', realmAreas('self'), 1), advisorCard()), may(cost({ dip: 3 }), research({ deck: 'dip' }))));
+card('221-1', branch([pirate(['North Sea']), R(op('shipPaid', { maximum: 4, type: 'lightShip', ducats: 1, vassalPorts: true })), gain({ mil: 1 })],
+    [R(either(cost({ dip: 2 }), cost({ ducats: 6 })), either(marriage({ kind: 'realms', ownsProvince: 'Lothian' }), influence(2, 'SCOTLAND'))), gain({ dip: 1 })]));
+card('221-2', branch([pick('a', realmAreas('burgundy')), either(faith('counter-reformed', areas('$a')), faith('protestant', areas('$a'))), unrest(2, inAreas('$a')), rebels(4, areas('$a')), R(gain({ mil: 1 })), gain({ mil: 1 })],
+    R(truce(P({ near: 'self', peaceful: true })), may(cost({ adm: 3 }), research('Tolerance'), removeUnrest(1), op('moveCapital', { optional: true })))));
+card('222-1', branch([R(gain({ prestige: 1 }), claim(areas('LOMBARDY', 'CENTRAL ITALY')), may(alliance(ids(['castile', 'emperor']), 1, { both: { mil: 1 } }))), gain({ mil: 1 })],
+    [gain({ adm: 1 }), R(may(either(halfRecruit(4, { mercenaryOnly: true }), [cost({ mil: 2 }), research('Defensive Mentality')])))]));
+card('222-2', branch(R(endAlliance(P()), alliance(P({ notIds: ['$lastRealm'] })), may(either([cost({ adm: 2 }), research('Bureaucracy')], [cost({ dip: 2 }), research('Shrewd Trade Practices')]))),
+    [gain({ adm: 1 }), R(may(cost({ adm: 3 }), either(gain({ stability: 1 }), research('Tolerance'))))]));
+card('223-1', branch([R(may(either(cost({ dip: 3 }), cost({ mil: 3 })), op('annexAllies', { maxTax: 4, count: 2, adjacent: true }))), gain({ mil: 1 })],
+    [R(gain({ mil: -1 }), reject(), may(op('expand', { selector: { kind: 'nodes' } }))), act('trade')]));
+card('223-2', branch([R(alliance('ottomans', 1, { both: { mil: 1 } }), claim({ kind: 'areas', near: 'self', alsoNear: 'ottomans' })), gain({ mil: 1 })],
+    [R(pick('d', near('self', { distant: true }), 2), who('self', either(claim(areas('$d')), alliance(nprs({ areas: '$d' }))), either(claim(areas('$d')), alliance(nprs({ areas: '$d' }))))), gain({ dip: 1 })]));
+card('224-1', branch([R(may(alliance(ids(['ottomans', 'poland'])))), who('austria', gain({ mil: 2 }))],
+    [R(reject(), marriage('austria'), alliance('austria')), unrest(2, inAreas('TRANSYLVANIA')), gain({ dip: 1 }), disputed('hungary')]));
+card('224-2', faith('protestant', 'TRANSYLVANIA'), branch(R(may(cost({ adm: 2 }), research('Tolerance'), removeUnrest(1), stateFaith('protestant')), who({ playersNear: 'hungary', land: true }, may(cost({ adm: 3 }), research('Tolerance')))),
+    R(may(cost({ adm: 3 }), research('Inquisition')))));
+card('225-1', branch([R(either(influence(4, realmAreas('poland')), [cost({ ducats: 6 }), gain({ stability: -1 }), op('vassalsToTowns', { core: ['poland', 'mazovia'] })])), gain({ dip: 1 })],
+    [R(reject(), discardInfluence(3, realmAreas('poland')), may(removeUnrest(2, towns()))), gain({ mil: 1 })]));
+card('225-2', branch([R(may(cost({ adm: 3 }), research({ deck: 'adm' }), faith('counter-reformed', near('LITHUANIA', { include: true }), 1))), gain({ adm: 2 }), crowned()],
+    [R(may(either(leader('general'), appoint('general', 'discard')), act('activate', { landOnly: true }))), gain({ mil: 1 }), noRuler()]));
+card('226-1', branch([R(endAlliance(P()), alliance(P({ notIds: ['$lastRealm'] }), 1, { save: 'ally' }), when(accepted('ally'), when({ nearRealm: '$ally' }, gain({ dip: 1 }), who('$ally', gain({ dip: 1 }))))), gain({ mil: 1 })],
+    [R(gain({ prestige: -2 }), marriage('castile'), alliance('castile'), op('rulerHealth', { amount: 1 })), claim('LOMBARDY')]));
+card('226-2', branch([R(alliance(P({ near: 'self' }), 1, { save: 'ally' }), marriage(ids('$ally')), when(accepted('ally'), gain({ stability: 1 }), removeClaim({ kind: 'areas' }, 'all'))), may(develop()), crowned()],
+    [cost({ mil: 1 }), leader('any'), act('activate'), noRuler()]));
+card('227-1', branch([unrest(1, inAreas('NORTHERN MOROCCO')), rebels(2, 'NORTHERN MOROCCO'), removeUnrest('all', inAreas('SOUTHERN MOROCCO')), op('removeRebels', { area: 'SOUTHERN MOROCCO', count: 'all' }),
+    who({ playersNear: 'NORTHERN MOROCCO' }, may(cost({ dip: 1 }), claim('NORTHERN MOROCCO'))), R(gain({ mil: 3, stability: -1 }), endAllAlliances())],
+    [R(gain({ stability: 1, ducats: -7 }), reject()), gain({ dip: 1 })]));
+card('227-2', branch([R(may(either(claim(near('self', { continents: ['Африка'] })), alliance(ids(['timbuktu', 'mali', 'songhai']))))), either(gain({ mil: 1 }), gain({ colonists: 2 }))],
+    [R(may(either(develop(towns({ small: true, names: ['Marrakech', 'Sus', 'Tafilalt'] })), act('trade')))), gain({ dip: 1 })]));
+card('228-1', branch([R(gain({ cardinal: 1 }), may(op('removeFaithToken', { faith: 'protestant', selector: realmAreas('self') }))), either(claim('ØSTLANDET'), gain({ dip: 2 }))],
+    [faith('protestant', 'ØSTLANDET'), R(reject(), may(either([stateFaith('protestant'), gain({ ducats: 8 })], [gain({ mil: 1 }), claim('SVEALAND')])))]));
+card('228-2', branch([R(may(develop()), either(marriage('scotland'), op('expand', { selector: { kind: 'nodes', names: ['North Sea'] } }))), act('trade')],
+    [gain({ dip: 1 }), R(may(either(act('explore'), [cost({ dip: 3 }), research('Mercantilism')])))]));
+card('229-1', branch([pick('a', near('NOVGOROD')), unrest(2, inAreas('$a')), rebels(2, areas('$a')), may(cost({ mil: 1 }), claim({ kind: 'areas', hasUnrest: true }), alliance(anyRealm({ near: 'muscovy' }))), crowned()],
+    [may(cost({ dip: 1 }), leader('general'), either(claim('ESTONIA & LIVONIA'), influence(2, 'ESTONIA & LIVONIA'), op('removeCoreToken', { area: 'ESTONIA & LIVONIA' }))), noRuler()]));
+card('229-2', branch(R(when({ ownsAllIn: ['MOSCOW & RYAZAN'] }, gain({ mil: 3 }), may(reject({ keep: true }), op('changeRealm', { realm: 'muscovy' })))),
+    R(op('reduceTown', { selector: towns({ names: ['Novgorod'] }), count: 1 }), gain({ prestige: -2 }), alliance('lithuania'), when({ ownsAllIn: ['LITHUANIA'] }, may(op('changeRealm', { realm: 'lithuania' }))))));
+card('230-1', branch([unrest(2, inAreas('TRANSCAUCASIA')), rebels(3, 'TRANSCAUCASIA'), R(gain({ adm: 2 })), gain({ mil: 1 })],
+    [who({ playersNear: 'persia' }, may(cost({ dip: 1, ducats: 3 }), unrest(1, realmTowns('persia', { vassals: true })), either(claim(areas('$affectedAreas')), rebels(2, areas('$affectedAreas'))))),
+        R(may(either(gain({ mil: '$claimsPlacedHere' }), alliance('venice'))))]));
+card('230-2', branch([R(may(either([cost({ mil: 3 }), research('Tercios/Janissaries')], core({ kind: 'areas', owner: 'self', distant: true })))), gain({ adm: 1 })],
+    [R(may(either([cost({ mil: 3 }), research('Cannons')], [cost({ mil: 1 }), op('playDiscardCard', { deck: 'mil' })]))), gain({ dip: 1 })]));
+card('231-1', branch([who({ realmOwning: 'Piemonte' }, may(develop(towns({ names: ['Piemonte'] }))), may(op('moveCapital', { selector: towns({ names: ['Piemonte'] }) })), removeClaim('LOMBARDY', 'all')), crowned()],
+    [when({ not: { atWarWith: 'savoy' } }, cost({ ducats: 5 }), leader('general'), alliance('savoy'), war({ kind: 'realms', enemyOf: 'savoy' }, { count: 'all', breakTruce: true })), R(gain({ mil: 1 })), noRuler()]));
+card('231-2', branch([R(unrest(1, towns({ names: ['Genève'] })), either(gain({ mil: 1 }), claim(near('self'))), act('war', { mandatory: true, selector: nprs({ validCb: true }) })), gain({ mil: 1 })],
+    [R(endAlliance(P()), alliance(P({ notIds: ['$lastRealm'] }))), act('war')]));
+card('233-1', unrest(1, inAreas('SCOTLAND')), either(faith('protestant', 'SCOTLAND'), rebels(2, 'SCOTLAND')), gain({ mil: 2 }),
+    branch([R(marriage('france')), who('england', war('scotland', { mandatory: true, breakTruce: true, breakAlliance: true }))], R(marriage('england'), gain({ prestige: -2 }), endAlliance('france'))));
+card('233-2', R(marriage('england'), alliance('england'), may(stateFaith('protestant'))),
+    branch(R(when({ faith: 'protestant' }, gain({ stability: 1, ducats: 8, dip: -2 }), influence(3, near('self')))), [R(reject(), gain({ stability: -1 }), either(gain({ mil: 2 }), claim('IRELAND'))), gain({ mil: 1 })]));
+card('234-1', branch([R(may(cost({ adm: 1, dip: 2 }), take('town', { kind: 'provinces', owner: 'livonian-order', includeVassals: true }, { replace: true }))), who({ playersNear: 'ESTONIA & LIVONIA' }, claim('ESTONIA & LIVONIA')), gain({ stability: -1 }), crowned()],
+    [R(gain({ stability: -1 }), op('govForm', { lose: true, form: 'theocracy' }), stateFaith('protestant'), marriage('poland'), alliance('poland')), noRuler()]));
+card('234-2', branch([marriage('poland'), alliance(anyRealm({ near: 'poland' }), 1, { save: 'ally' }), influence(2, realmAreas('$ally')), disputed('poland'), act('war'), faith('counter-reformed', near('WIELKOPOLSKA'), 1), crowned()],
+    [R(alliance('poland'), gain({ adm: 1, dip: 1 })), noRuler()]));
+card('235-1', branch(R(gain({ prestige: -1 }), may(op('removePirate')), alliance(anyRealm({ near: 'self' }))),
+    [may(cost({ mil: 1, ducats: 3 }), op('movePirate'), op('movePirate')), gain({ mil: 1 }), claim(realmAreas('tunis')), R(gain({ stability: { metric: 'piratesIn', nodes: ['Adriatic Sea', 'Genoa'], factor: -1 } }))]));
+card('235-2', R(endAllAlliances(), alliance(P({ near: 'self' }))), branch([R(galleys(6)), gain({ mil: 1 }), pirate({ kind: 'nodes' }, 1)], R(may(appoint('advisor', 'discard', { top: 5 })))));
+
+// --- Age III ---------------------------------------------------------------
+card('32A-3', gain({ adm: 2 }), who({ playersWith: { any: [{ stabilityAtLeast: 2 }, { idea: 'Absolute Monarchy' }] } }, draw(undefined, 2), op('choice', { main: true, choices: [
+    { id: 'A', steps: [op('powerForUnrest', { max: 5 })] },
+    { id: 'B', steps: [pick('c', { kind: 'areas', onlyOwnProvinces: true }, 2, { upTo: true, minimum: 1 }), core(areas('$c'), 'all'), unrest(2, towns({ areas: ['$c'] }), { perArea: 2 })] }] })));
+card('33A-3', pirate(['North America', 'South America', 'Indian Ocean'], 3, { distribute: true, exact: true }),
+    branch(act('naval', { piratesOnly: true }), [unrest(3, { kind: 'towns', owner: 'any', port: true, nearPirates: true }), when({ count: 2, selector: towns({ port: true, nearPirates: true }) }, gain({ ducats: 5 }))]));
+card('34A-4', cost({ adm: 1 }), who('others', op('choice', { main: true, choices: [
+    { id: 'A', steps: [gain({ prestige: -1 }), exhaust(2), flag('iceHelp')] },
+    { id: 'B', steps: [unrest(2), exhaust({ metric: 'count', selector: { kind: 'areas', owner: 'self', mainMap: true } }), gain({ ducats: { metric: 'count', selector: { kind: 'areas', owner: 'self', mainMap: true }, factor: -2 } })] }] })),
+    op('iceAgeAid'));
+card('318-1', gain({ mil: 1 }), claim(areas('AQUITAINE', 'LANGUEDOC', 'ARAGON', 'NAPLES')),
+    branch(R(gain({ mil: 1 }), may(op('takeGeneral', { from: 'france' }))), [pick('a', areas('AQUITAINE', 'LANGUEDOC', 'ARAGON', 'NAPLES')), unrest(3, inAreas('$a')), rebels(4, areas('$a'))]));
+card('318-2', disputed('castile'), branch([R(alliance('castile')), unrest(3, inAreas('LOMBARDY', 'CENTRAL ITALY', 'NAPLES')), gain({ mil: 1 }), claim(areas('LOMBARDY', 'CENTRAL ITALY', 'NAPLES'))],
+    [pick('a', areas('ARAGON', 'CASTILE')), unrest(2, inAreas('$a')), rebels(5, areas('$a'))]));
+card('365B', branch([who({ playersWith: { distantTowns: true } }, unrest(2, towns({ core: 'self' }))), either([cost({ adm: 2 }), research('Tolerance')], gain({ dip: 2 }))],
+    [who({ highestTax: true, chooser: 'actor' }, unrest(3, towns({ nonCore: true }))), may(either(claim(areas('$affectedAreas')), influence(2, areas('$affectedAreas'))))]));
+card('366B', who({ playersWith: { atWarWithPlayers: true }, actorLast: true }, op('choice', { main: true, choices: [
+    { id: 'A', steps: [op('offerWhitePeace', { toAll: true, reward: { dip: 1 }, prestigePerTax: 1 })] },
+    { id: 'B', steps: [gain({ mil: 1 }), who({ playersNear: 'self', except: ['self'] }, gain({ mil: 1 }))] }] })));
+card('368B', branch([gain({ adm: 1 }), either(claim({ anyOf: [near('TRANSCAUCASIA', { include: true }), { kind: 'areas', continents: ['Индия и Аравия'] }] }), alliance(nprs({ anyOf: [{ kind: 'realms', npr: true, near: 'TRANSCAUCASIA', include: true }, { kind: 'realms', npr: true, continents: ['Индия и Аравия'] }] })))],
+    [op('refreshMerchant'), act('trade', { draw: 5, bonusNodes: ['Astrakhan', 'Black Sea', 'Indian Ocean'], bonusPower: 2 })]));
+card('369B', branch([gain({ mil: 4 }), act('recruit'), gain({ stability: -2 }), crowned()],
+    [cost({ ducats: 5 }), leader('general'), pick('a', { kind: 'areas', ownPresence: true }), unrest(2, { kind: 'towns', owner: 'any', vassals: true, areas: ['$a'] }), halfRecruit(6, { mercenaryOnly: true, where: '$a' }), act('activate', { landOnly: true }), noRuler()]));
+card('371B', remove(province('Mantova'), { dnpr: true }), op('succession', { selector: { kind: 'realms', capitals: ['LOMBARDY'], allowSelf: true }, count: 'all' }), gain({ mil: 1 }),
+    branch([gain({ prestige: -2 }), may(removeUnrest(2)), crowned()], [may(cost({ ducats: 6 }), leader('general'), claim('LOMBARDY')), noRuler()]));
+card('372B', branch([pick('e', { kind: 'realms', players: true, enemyOf: 'self' }), who('$e', remove({ kind: 'provinces', owner: 'self', deJureOfAlliesOf: 'actor' }, { count: 2, upTo: true }), op('relocateUnits', { from: 'actor' })), crowned()],
+    [when({ notRealm: 'france' }, may(cost({ mil: 1 }), leader('general'), act('activate', { landOnly: true }))), noRuler()]));
+card('373B', branch([gain({ mil: 1 }), when({ nearAreas: ['EASTERN UKRAINE'] }, may(halfRecruit(6, { types: ['cavalry'] })))],
+    [claim(near('self', { continents: ['Северная и Центральная Азия'] })), may(unrest(1, { kind: 'towns', owner: 'any', near: '$last' }), claim(near('$last')))]));
+card('374B', branch([develop(towns({ names: ['Neva'] })), act('recruit'), crowned()], [either(leader('any'), act('activate', { landOnly: true, seaBridges: ['SKAGERRAK', 'GULF OF BOTHNIA'] })), noRuler()]));
+card('321-1', branch([R(may(cost({ ducats: 4 }), act('trade'), pirate(['English Channel', 'North Sea']))), gain({ dip: 1 })],
+    [R(alliance(ids(['castile', 'austria']), 1, { save: 'ally' }), endAllAlliances({ except: ['$ally'] })), gain({ mil: 1 })]));
+card('321-2', branch([gain({ mil: 1 }), alliance('bavaria'), R(alliance(ids(['castile', 'france', 'austria']), 1, { save: 'ally' }), endAlliance(ids(['castile', 'france', 'austria'], { notIds: ['$ally'] }), 2)), crowned()],
+    [leader('general'), R(may(cost({ mil: 3 }), research({ deck: 'mil' }))), noRuler()]));
+card('322-1', branch([R(gain({ prestige: 2, interest: 2, cardinal: -1 }), may(research('Scientific Revolution'))), gain({ adm: 1 })],
+    may(cost({ ducats: 6 }), claim('CENTRAL ITALY'), act('war', { selector: anyRealm({ areas: ['CENTRAL ITALY'] }), mandatory: true, save: 'target' }), who({ playersNear: '$target', land: true, except: ['actor'] }, gain({ mil: 1 })))));
+card('322-2', branch([R(op('swapIdea', { lose: ['Tolerance', 'Scientific Revolution'], gain: 'Church Attendance Duty' })), gain({ adm: 1 })],
+    [R(gain({ ducats: -10 }), removeClaim({ kind: 'areas' }, 'all'), truce(P({ near: 'self', notAtWarWith: 'self' }), 'all')), gain({ dip: 2 })]));
+card('324-1', branch([R(endAlliance('austria'), gain({ adm: 1 }), either(alliance('ottomans'), claim({ kind: 'areas', owner: 'austria', near: 'self' }))), faith('protestant', 'HUNGARIAN PLAIN')],
+    [R(may(cost({ adm: 3 }), research({ deck: 'adm' }))), faith('counter-reformed', 'ROYAL HUNGARY')]));
+card('324-2', branch([unrest('all', { kind: 'towns', owner: 'any', notOwner: 'hungary', core: 'hungary', townsOnly: true }), R(endAlliance('austria'), alliance(P({ notIds: ['austria'] })), gain({ mil: 1 })), gain({ mil: 1 })],
+    [R(reject(), unrest(2), gain({ prestige: -2, adm: 3 }), alliance('austria'), marriage('austria')), gain({ dip: 1 })]));
+card('325-1', branch([R(remove({ kind: 'provinces', owner: 'self', enemyControlled: true, coreAny: ['poland', 'brandenburg-prussia', 'teutonic-order'] }, { count: 4, upTo: true }), endAlliance('poland'),
+    may(pick('e', { kind: 'realms', enemyOf: 'self' }), whitePeace('$e'), alliance(ids('$e')))), crowned()],
+    [may(leader('general')), who({ realmOwning: 'Warszawa' }, gain({ mil: 3 })), noRuler()]));
+card('325-2', branch([gain({ dip: 1 }), R(op('replaceAdvisors'))], [R(gain({ stability: -1 }), unrest(3), exhaust(4)), claim({ kind: 'areas', owner: 'lithuania', near: 'self' }), gain({ mil: 2 })]));
+card('330-1', R(claim({ anyOf: [areas('CAUCASUS'), near('self', { distant: true })] })),
+    branch([R(when({ atPeace: true }, may(removeUnrest(2)), may(cost({ adm: 2 }), gain({ stability: 1 })))), gain({ adm: 1 })], [R(gain({ interest: 3 }), discard('advisor', { onlyDeck: 'adm' })), gain({ dip: 1 })]));
+card('330-2', branch([R(unrest(3, towns({ vassals: true, anyOf: [{ kind: 'towns', owner: 'persia', vassals: true, nearProvinces: ['Nogai', 'Samarkand'] }, { kind: 'towns', owner: 'persia', vassals: true, names: ['Nogai', 'Samarkand'] }] })), rebels(2, areas('$affectedAreas'), { each: true })),
+    either(gain({ mil: 2 }), claim(near('$affectedAreas', { include: true }), 2))],
+    [R(gain({ stability: -1 }), op('upkeepNow')), gain({ dip: 1 })]));
+card('331-1', branch(R(discardInfluence(3, areas('LOMBARDY', 'CENTRAL ITALY')), disputed('self'), alliance('france')),
+    [R(gain({ cardinal: 1 }), unrest(2), op('reduceTown', { selector: towns({ large: true }), count: 1 })), gain({ mil: 1 })]));
+card('331-2', branch([R(endAlliance({ kind: 'realms', alliedWith: 'self', highestTaxOnly: true }), claim(areas('LOMBARDY', 'SARDINIA & CORSICA', 'SICILY')), alliance(anyRealm({ near: 'self', notIds: ['$lastRealm'] }))), gain({ mil: 2 })],
+    R(may(cost({ adm: 2 }), research({})))));
+card('334-1', branch([R(alliance(anyRealm({ near: 'PRUSSIA' })), may(halfRecruit(6, { shipsOnly: true }))), gain({ dip: 1 }), crowned()],
+    [R(alliance(anyRealm({ hre: true })), act('war', { mandatory: true, selector: { anyOf: [anyRealm({ hre: true, notIds: ['$lastRealm'] }), anyRealm({ enemyOf: 'emperor' })] } })), gain({ mil: 1 }), noRuler()]));
+card('334-2', branch(R(when({ ownsAllIn: ['BRANDENBURG'] }, may(flag('king'), op('changeRealm', { realm: 'brandenburg-prussia' }), unrest({ metric: 'count', selector: towns({ outsideAreas: ['PRUSSIA'], outsideHre: true }), factor: 0.5 }, towns({ outsideAreas: ['PRUSSIA'], outsideHre: true })))),
+    when({ not: { flag: 'king' } }, alliance('brandenburg'), marriage('brandenburg'))), R(reject(), gain({ dip: 3 }))));
+
+// --- Age IV ----------------------------------------------------------------
+card('41A-3', who({ playersWith: { hasAlliances: true } }, op('choice', { main: true, choices: [
+    { id: 'A', steps: [endAllAlliances(), gain({ dip: 2 })] },
+    { id: 'B', steps: [gain({ dip: -1 }), may(alliance(P({ notAtWarWith: 'self', notAlliedBefore: true }), 1, { both: { mil: 1 } }))] }] })));
+card('42A-3', act('trade', { draw: 4, distantOnly: true, redrawIfNone: true, save: 'node' }),
+    branch(unrest(2, { kind: 'towns', owner: 'any', vassals: true, nearNode: '$node' }, { doubleIncome: true }), when({ mostTradePower: '$node' }, op('exhaustMerchants', { selector: { kind: 'nodes', names: ['$node'] }, count: 1, opponentsOnly: true }))));
+card('43A-3', branch([pick('a', { kind: 'areas', hasOwnTown: true, noOwnCore: true }), op('liberateArea', { area: '$a' }), influence(2, areas('$a')), alliance(nprs({ areas: ['$a'] }), 1, { save: 'ally' }),
+    unrest('all', { kind: 'towns', owner: 'any', near: '$a', notOwner: 'self' }), when({ atWar: true }, op('freeCta', { ally: '$ally' }))],
+    [gain({ mil: 2 }), unrest(2, towns({ nonCore: true }))]));
+card('44A-3', pick('n', nprs({ mainMap: true, nearPlayers: 2 })), who({ playersNear: '$n' }, op('choice', { main: true, choices: [
+    { id: 'A', steps: [cost({ dip: 1, mil: 1 }), take('town', { kind: 'provinces', owner: '$n' }, { count: 3, upTo: true, replace: true, provisional: 'partition' }), flag('partitionA')] },
+    { id: 'B', steps: [either(gain({ dip: 1 }), gain({ prestige: 1 }))] }] })), op('partitionSettle'));
+card('418-1', branch([R(may(cost({ dip: 3 }), research(['Shrewd Trade Practices', 'Mercantilism']), develop())), gain({ adm: 1 })],
+    [R(reject(), pick('n', nprs({ near: 'CENTRAL ITALY', land: true, include: true })), marriage(ids('$n')), alliance(ids('$n'))), gain({ dip: 2 })]));
+card('418-2', branch([revolution(areas('ARAGON')), R(may(research(['Revolutionary Regime', 'Constitutional Monarchy'])))],
+    [gain({ mil: 1 }), may(removeRevolution()), R(unrest(2), claim({ kind: 'areas', near: 'self', revolutionary: true }))]));
+card('459B', pick('t', P()), claim({ kind: 'areas', distant: true, near: 'self', hasHoldingOf: '$t' }, 3, { upTo: true, save: 'mine' }), who('$t', claim({ kind: 'areas', distant: true, near: 'self', hasHoldingOf: 'actor' }, 2, { upTo: true })),
+    unrest(1, { kind: 'towns', owner: 'any', vassals: true, areas: ['$mine'] }), act('war', { target: '$t', onDeclared: [gain({ mil: 1, prestige: 2 })] }));
+card('460B', branch([gain({ mil: 4, adm: -1, dip: -1 }), all(may(cost({ dip: 1 }), claim(near('self'))))], [leader('any'), op('jointActivation')]));
+card('462B', branch(may(cost({ dip: 1 }), pick('w', { kind: 'realms', enemyOf: 'self' }), whitePeace('$w', { keepBoard: true, noTruce: true })),
+    [pick('n', nprs({ enemyOf: 'self', capitalOccupiedBy: 'self' })), whitePeace('$n'), alliance(ids('$n')), influence(2, { kind: 'areas', capitalOf: '$n' }), may(cost({ dip: 1 }), op('callToArms', { ally: '$n' }))]));
+card('466B', branch([may(cost({ dip: 2 }), research('Constitutional Monarchy')), when({ capitalIn: ['LOMBARDY', 'VENETIA', 'CENTRAL ITALY'] }, core(areas('LOMBARDY', 'VENETIA', 'CENTRAL ITALY'), 'all', { force: true })), crowned()],
+    [either(research('Revolutionary Regime', {}, { discount: 3 }), when({ idea: 'Revolutionary Regime' }, gain({ mil: 2 }), claim('LOMBARDY'))), noRuler()]));
+card('467B', branch([pick('t', P({ allianceWithPlayers: true })), who('$t', either(gain({ stability: -2 }), [endAlliance(P()), who('$lastRealm', op('cb', { target: '$t' }))])), gain({ mil: 1 })],
+    [pick('t', P()), who('others', when({ notRealm: '$t' }, may(cost({ dip: 1 }), claim({ kind: 'areas', owner: '$t', near: 'self' }), gain({ mil: 1 }))))]));
+card('468B', branch([may(gain({ stability: -1 }), pick('w', { kind: 'realms', enemyOf: 'self', controlsAtMostDeJure: 2 }), whitePeace('$w')), alliance(P()), crowned()],
+    [leader('general'), draw('mil', 3), noRuler()]));
+card('421-1', R(endAllAlliances()), claim(areas('FLANDERS & WALLONIA', 'RHINELAND')),
+    branch([R(alliance('austria'), marriage('austria')), crowned()], [R(alliance(ids(['france', 'england']))), leader('general'), noRuler()]));
+card('421-2', branch([R(unrest(3), may(research('Constitutional Monarchy')), may(removeRevolution())), gain({ dip: 1 })],
+    [R(reject(), may(research('Revolutionary Regime')), revolution()), pick('a', realmAreas('burgundy')), unrest(2, inAreas('$a')), rebels(4, areas('$a'))]));
+card('424-1', branch(R(gain({ stability: -1 }), endAlliance('austria'), reject(), gain({ adm: 2 }), may(research({ deck: 'mil' }))),
+    [faith('protestant', 'TRANSYLVANIA'), R(alliance('austria'), marriage('austria'), unrest(2), may(op('drawKeep', { count: 2, keep: 1 })))]));
+card('424-2', R(unrest(3, towns({ vassals: true, areas: ['TRANSYLVANIA', 'MOLDAVIA', 'WALLACHIA & BULGARIA'] }))),
+    branch([rebels(4, areas('$affectedAreas')), either(gain({ mil: 1 }), claim(areas('TRANSYLVANIA', 'MOLDAVIA', 'WALLACHIA & BULGARIA')))],
+        [faith('orthodox', 'TRANSYLVANIA'), R(gain({ prestige: -2, stability: -1 }), may(removeUnrest(3)))]));
+card('425-1', branch([gain({ stability: -1 }), alliance(P(), 1, { save: 'ally', both: { mil: 1 } }), when(accepted('ally'), op('saveCapital', { key: 'cap' }), who({ playersNear: ['self', '$ally'], except: ['self', '$ally'] }, claim(near('$cap')))), R(gain({ mil: 1 })), crowned()],
+    [R(may(unrest(3), research('Absolute Monarchy'))), gain({ mil: 1 }), noRuler()]));
+card('425-2', branch([R(loseIdea('Absolute Monarchy'), may(op('playDiscardCard', { deck: 'adm' }))), gain({ adm: 1 })],
+    [act('war', { mandatory: true, selector: anyRealm({ near: 'LITHUANIA' }) }), may(research('Revolutionary Regime', {}, { discount: 2 }))]));
+card('430-1', branch([unrest(2, { ...inAreas('CAUCASUS', 'RUM', 'KURDISTAN', 'IRAQ', 'Balkh', 'Samarkand') }, { rebelsPer: 2 }), R(claim(near('Balkh'))), gain({ mil: 1 }), claim({ kind: 'areas', hasHoldingOf: 'persia', townsOnly: true })],
+    [R(gain({ stability: -1 }), unrest(3), op('rulerHealth', { amount: 1 })), gain({ dip: 2 })]));
+card('430-2', R(unrest(2, { kind: 'towns', owner: 'any', vassals: true, near: 'Balkh' })), may(endAlliance('persia')),
+    branch(R(may(cost({ adm: 2 }), research('Tolerance'))), [R(may(removeUnrest('all', towns({ vassals: true, areas: ['TRANSCAUCASIA', 'Isfahan'] }))), may(cost({ adm: 3 }), gain({ stability: 1 }))), gain({ dip: 1 })]));
+
 export function scriptEvent(card) {
     const script = F[card.id];
     return script ? { version: 2, script } : null;

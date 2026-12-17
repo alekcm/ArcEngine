@@ -5,10 +5,44 @@ changes. Automatic handling is not proof that a rule is correct.
 
 ## Events
 
-- Many Defying Destiny A-, B- and Realm Events still have no dedicated script
-  (for example 21A-3, 32A-3, 265B and 365B). The legacy Event path interprets
-  only some effects; choices, conditions and continuations must not be assumed
-  complete. Review each card against the printed source and add coverage.
+- Every Event ID of the main S4-01–S4-10 decks now has a script, but 46 DD
+  cards outside those decks (S4-05 optional Ages II–III, Book IV variants of
+  S1–S3, Flavor Packs: 219-1, 220-2, 268B, 270B, 202-3, 232-1/2, 319-x…335-x,
+  419-x…435-x, 463B–465B) still run through the legacy text path, which
+  interprets only some effects.
+- The 135 scripts added in this pass were written from the transcriptions and
+  passed an automatic both-options run on a plain table (one legal answer per
+  decision), not a line-by-line comparison with the printed cards. Review each
+  card, in particular the following approximations in `scriptDdExtra`
+  (`EURules.js`):
+  - `personalUnion` (269B A) offers married NPRs only, not married Vassals;
+  - `partitionSettle` (44A-3) expects Towns marked `partition`, which the
+    Town placement of the A option does not yet set, so the "2+ PRs" removal
+    does not fire;
+  - `jointActivation` (460B B) grants two independent Activations instead of a
+    common destination;
+  - `iceAgeAid` (34A-4) uses the Event's affected list for "lost Towns";
+  - `harvestDraw` (13A-3 B) draws the revealed cards round-robin from ADM,
+    DIP, MIL instead of letting the player choose decks;
+  - `offerWhitePeace` (352-2) pays 1 Prestige per peace instead of per Tax;
+  - `freeCta`/`callToArms` add the Ally to the current Wars without checking
+    range or the printed CtA procedure;
+  - `nprToDnpr` (21A-3) picks the first free DNPR colour, not the one with the
+    most tokens in supply; `townToDnpr` (230-2) names the DNPR after the Town;
+  - `relocateUnits` (372B) uses graph distance for "nearest Friendly Area"
+    ignoring Sea Zones;
+  - `navalAllies` (266B) only sets a flag; PR Allies joining a Naval Battle is
+    not implemented;
+  - `claimedTowns` (22A-3) converts Provinces one by one through `province`
+    steps; the faith comparison uses the Area's faith token.
+- Trade grants (`ignorePirates`, `bonusNodes`, `doubleIncome`, `draw`,
+  `distantOnly`, `redrawIfNone`) are read by `EURules.tradeSheet` for the
+  granted seat only; the secondary-node branch of `EUTrade.sheet` does not
+  apply them.
+- `rulerHealth`, `govForm`, `moveCapital` and `electorArea` write state
+  fields (`illHealth`, `governmentForm`, `capitalTokens`, `extraElectorAreas`)
+  whose downstream rules (Ill Health mortality, Government Form effects,
+  Capital token limits) need their own review.
 - 367B uses the shared Event Area-adjacency model, which needs map-rule review.
 - 370B and 461B reuse the existing 455B coalition implementation. Verify its
   declaration, coalition-war representation and existing-war edge cases against
@@ -50,12 +84,14 @@ changes. Automatic handling is not proof that a rule is correct.
 
 ## Verification
 
-No tests or checks have been run on changes since commit `9bb4be1`, at the
-user's request. Added regression cases, the Event reprints, generated data and
-save migration all remain unverified. The user authorized running tests only at the end, after the remaining
-cards and rules are implemented; then run targeted tests and the full
-`node tools/check.mjs`.
+`node tools/check.mjs` was run at the end of this pass: types are clean;
+1688 tests, 1687 pass. The one failure, `HRE and Italy off-map powers cannot
+be subjugated or have their capital occupied`, also fails on the base commit
+`ee4cf96` and is unrelated to the Event work; it remains open.
 
-- DD Realm Events 102-3, 124-1, 219-2 and 220-1 have new script paths and
-  regression cases, but remain untested. In particular, NPR recipients,
-  relation eligibility, ruler transitions and both branches need full review.
+- Three legacy-path tests (`eu-effects`, `eu-events`, `eu-tokens`) were moved
+  from 369B/118-1/122-1 (now scripted) to unscripted 433-1/219-1/202-3; the
+  legacy behaviour they assert is unchanged.
+- Priority 3–4 items of the handoff (S4-05 OR17–OR19 / Imperial Solidarity,
+  7-player setups, new Bot schemes and RAID, direct Trade Node/Area adjacency,
+  off-map PR recruitment and land adjacency) were not implemented in this pass.

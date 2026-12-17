@@ -2379,14 +2379,48 @@ function parseTargeting() {
 }
 
 // Read printed portraits at extraction time, never parse prose in the engine.
+// Base-game portraits print "характеристики 3 / 1 / 1"; the Defying Destiny
+// reprints print either "3 / 1 / 1" or "Administrative 2, Diplomatic 2,
+// Military 3", a Russian dice legend, a split/golden shield (Mercenary
+// Leader), Home Areas in parentheses and a Religious Family symbol.
+const DD_DICE_WORDS = { 'один': 1, 'одна': 1, 'два': 2, 'две': 2, 'три': 3, 'четыре': 4 };
 function parseEventRuler(text, id) {
-    const skills = /(?:навыки|характеристики)\s*(\d)\s*\/\s*(\d)\s*\/\s*(\d)/i.exec(text);
-    if (!skills) return null;
-    const health = /\[Ill Health token\]/i.test(text) ? 1 : 0;
+    let skills = /(?:навыки|характеристики)\s*(\d)\s*\/\s*(\d)\s*\/\s*(\d)/i.exec(text)
+        || /(?:^|;)\s*(\d)\s*\/\s*(\d)\s*\/\s*(\d)\s*(?:[;.]|$)/.exec(text);
+    const named = /Administrative\s*(\d)\s*,\s*Diplomatic\s*(\d)\s*,\s*Military\s*(\d)/i.exec(text);
+    const advisor = /Administrative\s*\+(\d)|Diplomatic\s*\+(\d)|Military\s*\+(\d)/i.exec(text);
+    if (!skills && named) skills = named;
+    const generalOnly = /Administrative\s*—/i.test(text);
+    if (!skills && !advisor && !generalOnly) return null;
+    const health = /\[Ill Health token\]|значок Ill Health/i.test(text) ? 1 : 0;
     const mortality = /(?:смертности|смертность)\s*[:—]\s*(круг|квадрат|крест|треугольник)/i.exec(text)?.[1] || '';
-    const battleDice = /(?:\d+ (?:Infantry|Cavalry|Artillery|Battle) Dic?e?(?: of (?:your )?choice)?|\d+ (?:Infantry|Cavalry|Artillery) Die)/i.exec(text)?.[0] || '';
-    const name = ({ '358B': 'Oliver Cromwell', '359B': 'Armand Jean de Richelieu' })[id] || text.split(';')[0].trim();
-    return { name, abilities: { adm: +skills[1], dip: +skills[2], mil: +skills[3] }, mortality, battleDice, illHealth: health };
+    let battleDice = /(?:\d+ (?:Infantry|Cavalry|Artillery|Battle) Dic?e?(?: of (?:your )?choice)?|\d+ (?:Infantry|Cavalry|Artillery) Die)/i.exec(text)?.[0] || '';
+    if (!battleDice) {
+        const ru = /(один|одна|два|две|три|четыре)\s+(?:символ[а-я]*|кубик[а-я]*)\s+(пехоты|кавалерии|артиллерии)/i.exec(text)
+            || /(один|одна|два|две|три|четыре)\s+(Infantry|Cavalry|Artillery)\s+Dic?e/i.exec(text);
+        if (ru) {
+            const n = DD_DICE_WORDS[ru[1].toLowerCase()];
+            const type = ({ 'пехоты': 'Infantry', 'кавалерии': 'Cavalry', 'артиллерии': 'Artillery' })[ru[2].toLowerCase()] || ru[2];
+            battleDice = n + ' ' + type + (n === 1 ? ' Die' : ' Dice');
+        }
+    }
+    const head = text.split(';')[0].trim();
+    const name = ({ '358B': 'Oliver Cromwell', '359B': 'Armand Jean de Richelieu' })[id]
+        || head.replace(/\s*\((?![IVX]+\))[A-Z][A-Z .&\/,'’-]*\)\s*,?/g, ' ').replace(/,?\s*(?:\(?\b(?:b\.|d\.)?\s*\d{3,4}.*)$/, '').replace(/\s+/g, ' ').replace(/,\s*$/, '').trim() || head;
+    const homes = /\((?![IVX]+\))([A-Z][A-Z .&\/,'’-]*)\)/.exec(head);
+    const homeAreas = homes ? homes[1].split(/[,\/]/).map(a => a.trim()).filter(a => a.length > 2 && !/^[IVX]+$/.test(a) && !/^\d/.test(a)) : [];
+    const mercenary = /золотой щит/i.test(text) || /вторая половина золот/i.test(text);
+    const families = [];
+    if (/крест у портрета/i.test(text)) families.push('christian');
+    if (/полумесяц/i.test(text)) families.push('muslim');
+    const kind = advisor ? 'advisor' : mercenary || generalOnly || homeAreas.length || families.length ? 'leader' : 'ruler';
+    const council = /Privy Council/i.test(head) || /May not Declare War/i.test(text);
+    const cleanName = name.replace(/,\s*правитель.*$/i, '').trim();
+    const abilities = skills ? { adm: +skills[1], dip: +skills[2], mil: +skills[3] } : null;
+    const advisorInfo = advisor ? { type: advisor[1] ? 'adm' : advisor[2] ? 'dip' : 'mil', skill: +(advisor[1] || advisor[2] || advisor[3]), upkeep: +(/стоимость\s*(\d)/i.exec(text)?.[1] || 0) } : null;
+    return { name: /Privy Council/i.test(head) ? 'Privy Council' : cleanName, abilities: abilities || (generalOnly ? null : { adm: 1, dip: 1, mil: 1 }), mortality, battleDice, illHealth: health,
+        kind, ...(homeAreas.length ? { homeAreas } : {}), ...(families.length ? { families } : {}), ...(advisorInfo ? { advisor: advisorInfo } : {}),
+        ...(council ? { council: true, noWar: true, noMarriage: true } : {}) };
 }
 
 function parseEvents(realms) {

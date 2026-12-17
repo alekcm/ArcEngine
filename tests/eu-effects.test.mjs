@@ -94,16 +94,15 @@ test('эффекты: взятие карты двигает то, что нап
     const P = page();
     const R = P.env.get('EURules');
     const state = party(P);
-    const slot = stage(state, P, '369B');   // A: +4 Military Power, −2 Stability
+    // An unscripted card keeps the legacy text reader: 433-1 B "You gain 2 [Diplomatic Power]".
+    const slot = stage(state, P, '433-1');
     slot.ducats = 0;
-    const before = { mil: state.mats[0].monarch.mil, stability: state.mats[0].stability };
-    const r = R.apply(state, { t: 'takeEvent', event: '369B', option: 'A' }, { seat: 0 });
+    const before = { dip: state.mats[0].monarch.dip };
+    const r = R.apply(state, { t: 'takeEvent', event: '433-1', option: 'B' }, { seat: 0 });
     assert.equal(r.ok, true, r.reason);
-    assert.equal(state.mats[0].monarch.mil, Math.min(P.env.get('EURulesData').MONARCH.CAP, before.mil + 4));
-    assert.equal(state.mats[0].stability, before.stability - 2);
+    assert.equal(state.mats[0].monarch.dip, Math.min(P.env.get('EURulesData').MONARCH.CAP, before.dip + 2));
     const steps = r.result.log.data.steps;
-    assert.equal(steps.map(s => s.field + ':' + s.before + '>' + s.after).join(','),
-        'mil:' + before.mil + '>' + (before.mil + 4) + ',stability:' + before.stability + '>' + (before.stability - 2));
+    assert.equal(steps.map(s => s.field + ':' + s.before + '>' + s.after).join(','), 'dip:' + before.dip + '>' + (before.dip + 2));
 });
 
 test('эффекты: запас не уходит в минус, и это видно в записи', () => {
@@ -134,13 +133,14 @@ test('эффекты: превью карты совпадает с тем, чт
     const P = page();
     const R = P.env.get('EURules');
     const state = party(P);
-    const preview = R.eventPreview(state, '369B', 'A');
-    assert.equal(preview.steps.map(s => s.field + ':' + s.amount).join(','), 'mil:4,stability:-2');
-    assert.equal(preview.refused.length, 0);
-    stage(state, P, '369B');
-    const r = R.apply(state, { t: 'takeEvent', event: '369B', option: 'A' }, { seat: 0 });
+    const preview = R.eventPreview(state, '433-1', 'B');   // unscripted: the legacy text reader
+    assert.equal(preview.steps.map(s => s.field + ':' + s.amount).join(','), 'dip:2');
+    // "›Scotland rejects James Francis" is named as refused, never silently dropped.
+    assert.equal(preview.refused.length, 1);
+    stage(state, P, '433-1');
+    const r = R.apply(state, { t: 'takeEvent', event: '433-1', option: 'B' }, { seat: 0 });
     assert.equal(r.result.log.data.steps.map(s => s.field + ':' + s.amount).join(','),
-        'mil:4,stability:-2', 'превью и взятие говорят одно');
+        'dip:2', 'превью и взятие говорят одно');
 });
 
 test('эффекты: вид отдаёт превью у каждой открытой карты и закрытой — нет', () => {

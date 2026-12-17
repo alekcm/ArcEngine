@@ -1,6 +1,6 @@
 # Инвентаризация книги сценариев IV — Defying Destiny
 
-Снимок данных текущей ветки после добавления программ 102-3, 124-1, 219-2 и 220-1. Область: содержимое книги IV,
+Снимок данных текущей ветки после добавления программ всех DD-событий основных колод S4-01–S4-10 (135 карт в этом проходе) и расширения словаря скриптов. Область: содержимое книги IV,
 включая её варианты к сценариям I–III, новые правила и ботов; карты вне самой
 книги рассматриваются как зависимости, когда сценарии их используют. Это
 инвентаризация наличия данных и путей исполнения, **не акт приёмки**. Проверки
@@ -20,13 +20,14 @@
   сценарные настройки; **10 из 10 требуют полноценной сверки**, в том числе
   исполнения и поддержанных вариантов. Это не оценка «0 работают».
 - В текущих `eventDecks` основных сценариев записано 248 разных ID событий:
-  108 имеют программу версии 2, 5 — программу другого вида, 135 — не имеют
-  программы и передаются в старый частичный обработчик. Все 248 ID есть в
-  карточном каталоге. Другой вид программы не означает, что он полон.
-- Все 135 без программы в этом срезе — DD-события. Дополнительно имеются
-  другие DD-события, используемые вариантами или иными режимами; **нельзя
-  приписывать все 181 отсутствующих из полного DD-каталога непосредственно
-  десяти основным сценариям**.
+  243 имеют программу версии 2, 5 — программу другого вида, 0 — без
+  программы. Все 248 ID есть в карточном каталоге. Другой вид программы не
+  означает, что он полон; программа v2 означает исполняемую транскрипцию, а не
+  построчную приёмку.
+- Без программы остаются 46 DD-событий вне основных колод (необязательные
+  эпохи II–III S4-05, варианты книги IV для S1–S3 и Flavor Packs: 219-1,
+  220-2, 268B, 270B, 202-3, 232-x, 319-x…335-x, 419-x…435-x, 463B–465B); они
+  идут через старый текстовый обработчик.
 - На всех 16 картах Power Struggle в данных есть пути автоматического подсчёта:
   6 DD и 10 базовых. Есть известные приближения и спорные трактовки; все
   применимые к книге карты требуют отдельной проверки критериев.
@@ -35,10 +36,14 @@
   количество записей, а не количество законченных реализаций.
 
 Сравнение истории событий: в базовом коммите `f0e7192` в данных было 192
-DD-события и ни одной программы; на `124ba1f` — 3 программы, сейчас — 11.
-Следовательно, за текущую ветку добавлено **11 программ**, но это не число всей
-сделанной работы и не число полностью проверенных событий. Изначальные
-тексты DD-событий уже присутствовали в базовом коммите.
+DD-события и ни одной программы; на `124ba1f` — 3 программы, на `ee4cf96` —
+11, сейчас — 146 (всего программ v2 в каталоге 353). Программы покрывают оба
+варианта каждой карты, портреты Mercenary Leaders (корона / генерал-адмирал /
+советник) и правителей с Ill Health. Автоматический прогон обоих вариантов всех
+135 новых карт на простом столе завершается без ошибок; три карты (125-2 A,
+322-1 B, 425-2 B) останавливаются на обязательном Declare War, которое
+требует команды действия — это ожидаемо. Это не число полностью проверенных
+событий: смысловая сверка каждой карты с печатью ещё нужна.
 
 ## События: десять основных сценариев
 
@@ -51,23 +56,24 @@ Age I, хотя транскрипция печатает также необя�
 
 | Сценарий | ID в данных | Программа v2 | Другая программа | Нет программы |
 |---|---:|---:|---:|---:|
-| S4-01 | 112 | 33 | 4 | 75 |
-| S4-02 | 20 | 9 | 1 | 10 |
-| S4-03 | 40 | 23 | 0 | 17 |
-| S4-04 | 54 | 24 | 0 | 30 |
-| S4-05 | 28 | 11 | 1 | 16 |
-| S4-06 | 48 | 23 | 0 | 25 |
-| S4-07 | 30 | 20 | 1 | 9 |
-| S4-08 | 56 | 33 | 1 | 22 |
-| S4-09 | 48 | 33 | 1 | 14 |
-| S4-10 | 48 | 25 | 2 | 21 |
+| S4-01 | 112 | 108 | 4 | 0 |
+| S4-02 | 20 | 19 | 1 | 0 |
+| S4-03 | 40 | 40 | 0 | 0 |
+| S4-04 | 54 | 54 | 0 | 0 |
+| S4-05 | 28 | 27 | 1 | 0 |
+| S4-06 | 48 | 48 | 0 | 0 |
+| S4-07 | 30 | 29 | 1 | 0 |
+| S4-08 | 56 | 55 | 1 | 0 |
+| S4-09 | 48 | 47 | 1 | 0 |
+| S4-10 | 48 | 46 | 2 | 0 |
 
 Пять карточек с программой другого вида: 159B, 21A-2, 33A-2, 34A-2,
-44A-1. Одиннадцать DD-карт с программой: 11A-4, 14A-4, 23A-4, 31A-3, 367B,
-370B, 461B, 102-3, 124-1, 219-2, 220-1. Последние две входят в печатную
-необязательную эпоху II S4-05 и не входят в таблицу основных колод. Для 367B, 370B и 461B остаются известные вопросы к смежности и
-исполнению коалиционной войны. Программа также не гарантирует поддержку всех
-условий и персонажей.
+44A-1. Все остальные DD-карты основных колод имеют программу v2
+(`tools/eu-event-content.mjs`, раздел «Scenario Book IV»). Для 367B, 370B и
+461B остаются известные вопросы к смежности и исполнению коалиционной войны.
+Приближения новых операций (`personalUnion`, `partitionSettle`,
+`jointActivation`, `iceAgeAid`, `harvestDraw`, `offerWhitePeace`,
+`nprToDnpr`, `freeCta`) перечислены в `docs/eu-book4-limitations.md`.
 
 ## Состояние и остаток по сценариям
 
@@ -127,15 +133,16 @@ Age I, хотя транскрипция печатает также необя�
 - Структурные данные: `EU4/transcription/data/{scenarios,events,ideas,bots,
   targeting,trade,powerstruggles}.json`; настройки `tools/eu-scenario-content.mjs`,
   программы событий `tools/eu-event-content.mjs`; runtime `js/eu/`.
-- Последняя полная проверка была на `9bb4be1`; последующие исправления и тесты
-  не запускались. Чтобы получить достоверное число полностью готовых требований,
+- Последняя полная проверка (`node tools/check.mjs`): типы чистые, тесты —
+  1688, из них падает один (`HRE and Italy off-map powers cannot be
+  subjugated…`), который падает и на базовом коммите `ee4cf96`. Чтобы получить достоверное число полностью готовых требований,
   нужно составить по пунктам книги таблицу «источник → код → тест → результат»,
   завершить анализ вариантов и затем выполнить разрешённые пользователем тесты.
 
 ## Полный перечень событий из текущих основных колод
 
 Статус: `v2` — программа версии 2; `other` — иная программа; `legacy` —
-программы нет (старый частичный обработчик). Это механический статус, не
+программы нет (старый частичный обработчик; в основных колодах таких не осталось). Это механический статус, не
 заключение о точности карточки. DD в графе «Источник» означает происхождение
 записи из DD-транскрипций; остальные — базовые события.
 
@@ -148,7 +155,7 @@ Age I, хотя транскрипция печатает также необя�
 | 104-1 | End of Hundred Years' War | базовый | v2 |
 | 104-2 | Claim to Throne of Naples | базовый | v2 |
 | 106-1 | Veneto-Turkish Conflict | базовый | v2 |
-| 106-3 | The Great Naval Reform | DD | legacy |
+| 106-3 | The Great Naval Reform | DD | v2 |
 | 107-1 | Successor of Władysław III | базовый | v2 |
 | 107-2 | Polish Golden Age | базовый | v2 |
 | 110-1 | The Duke of Coimbra | базовый | v2 |
@@ -161,52 +168,52 @@ Age I, хотя транскрипция печатает также необя�
 | 114-2 | Aegean Tension | базовый | v2 |
 | 115-1 | Anatolian Relations | базовый | v2 |
 | 115-2 | A Common Enemy | базовый | v2 |
-| 118-1 | The Aragonese Succession | DD | legacy |
-| 118-2 | The Catholic Monarchs | DD | legacy |
-| 119-1 | The Princes’ War | DD | legacy |
-| 119-2 | Reunification of the Duchy | DD | legacy |
+| 118-1 | The Aragonese Succession | DD | v2 |
+| 118-2 | The Catholic Monarchs | DD | v2 |
+| 119-1 | The Princes’ War | DD | v2 |
+| 119-2 | Reunification of the Duchy | DD | v2 |
 | 11A-1 | Comet Sighted | базовый | v2 |
 | 11A-2 | Black Army of Hungary | базовый | v2 |
 | 11A-3 | Imperial Intervention | базовый | v2 |
 | 11A-4 | Growth of Cities | DD | v2 |
-| 120-1 | King of Two Peoples | DD | legacy |
-| 120-2 | Jagiellonian Dynasties | DD | legacy |
-| 121-1 | Hubris of Charles the Bold | DD | legacy |
-| 121-2 | End of a Dynasty | DD | legacy |
-| 122-1 | Florentine Golden Age | DD | legacy |
-| 122-2 | Bonfire of the Vanities | DD | legacy |
-| 123-1 | Great Stand on the Ugra | DD | legacy |
-| 123-2 | Headstrong Khans | DD | legacy |
+| 120-1 | King of Two Peoples | DD | v2 |
+| 120-2 | Jagiellonian Dynasties | DD | v2 |
+| 121-1 | Hubris of Charles the Bold | DD | v2 |
+| 121-2 | End of a Dynasty | DD | v2 |
+| 122-1 | Florentine Golden Age | DD | v2 |
+| 122-2 | Bonfire of the Vanities | DD | v2 |
+| 123-1 | Great Stand on the Ugra | DD | v2 |
+| 123-2 | Headstrong Khans | DD | v2 |
 | 124-1 | Consolidation of Power | DD | v2 |
-| 124-2 | War of Succession | DD | legacy |
-| 125-1 | The Polish Throne | DD | legacy |
-| 125-2 | Muscovite-Lithuanian Wars | DD | legacy |
-| 126-1 | Golden Ambrosian Republic | DD | legacy |
-| 126-2 | Ludovico’s Ambition | DD | legacy |
-| 127-1 | Moroccan Revolution | DD | legacy |
-| 127-2 | Moorish Refugees | DD | legacy |
-| 128-1 | Viceroy Erik’s Murder | DD | legacy |
-| 128-2 | Knut Alvsson’s Rebellion | DD | legacy |
-| 129-1 | Muscovite Civil War | DD | legacy |
-| 129-2 | Boyar Factions at Odds | DD | legacy |
+| 124-2 | War of Succession | DD | v2 |
+| 125-1 | The Polish Throne | DD | v2 |
+| 125-2 | Muscovite-Lithuanian Wars | DD | v2 |
+| 126-1 | Golden Ambrosian Republic | DD | v2 |
+| 126-2 | Ludovico’s Ambition | DD | v2 |
+| 127-1 | Moroccan Revolution | DD | v2 |
+| 127-2 | Moorish Refugees | DD | v2 |
+| 128-1 | Viceroy Erik’s Murder | DD | v2 |
+| 128-2 | Knut Alvsson’s Rebellion | DD | v2 |
+| 129-1 | Muscovite Civil War | DD | v2 |
+| 129-2 | Boyar Factions at Odds | DD | v2 |
 | 12A-1 | Revolts | базовый | v2 |
 | 12A-2 | Disputed Succession | базовый | v2 |
-| 12A-3 | Treaty of Tordesillas | DD | legacy |
-| 130-1 | Tribal Power Struggle | DD | legacy |
-| 130-2 | Rise of the Safawiyyah | DD | legacy |
-| 131-1 | The French Princess’ Advice | DD | legacy |
-| 131-2 | Gatekeeper of the Alps | DD | legacy |
-| 132-1 | Saxon Fratricidal War | DD | legacy |
-| 132-2 | University of Wittenberg | DD | legacy |
-| 133-1 | Black Earls of Douglas | DD | legacy |
-| 133-2 | Son Against Father | DD | legacy |
-| 134-1 | The Prussian Confederation | DD | legacy |
-| 134-2 | War of the Priests | DD | legacy |
-| 135-1 | Ifriqiyan Splendour | DD | legacy |
-| 135-2 | The Barbarossa Brothers | DD | legacy |
+| 12A-3 | Treaty of Tordesillas | DD | v2 |
+| 130-1 | Tribal Power Struggle | DD | v2 |
+| 130-2 | Rise of the Safawiyyah | DD | v2 |
+| 131-1 | The French Princess’ Advice | DD | v2 |
+| 131-2 | Gatekeeper of the Alps | DD | v2 |
+| 132-1 | Saxon Fratricidal War | DD | v2 |
+| 132-2 | University of Wittenberg | DD | v2 |
+| 133-1 | Black Earls of Douglas | DD | v2 |
+| 133-2 | Son Against Father | DD | v2 |
+| 134-1 | The Prussian Confederation | DD | v2 |
+| 134-2 | War of the Priests | DD | v2 |
+| 135-1 | Ifriqiyan Splendour | DD | v2 |
+| 135-2 | The Barbarossa Brothers | DD | v2 |
 | 13A-1 | Plague | базовый | v2 |
 | 13A-2 | The Peasants’ War | базовый | v2 |
-| 13A-3 | A Bountiful Harvest | DD | legacy |
+| 13A-3 | A Bountiful Harvest | DD | v2 |
 | 14A-1 | Border Friction | базовый | v2 |
 | 14A-3 | Disloyal Allies | базовый | v2 |
 | 14A-4 | Death of Matthias Corvinus | DD | v2 |
@@ -216,14 +223,14 @@ Age I, хотя транскрипция печатает также необя�
 | 159B | The Printing Press | базовый | other |
 | 160B | Tatar Raids I | базовый | v2 |
 | 162B | Fate of the Crimean Khanate | базовый | v2 |
-| 163B | Iberian Diaspora | DD | legacy |
-| 164B | Pretender to the Throne | DD | legacy |
-| 165B | Scandal at the Curia | DD | legacy |
-| 166B | Skanderbeg | DD | legacy |
-| 167B | Jakob the Rich | DD | legacy |
-| 168B | Vlad the Impaler | DD | legacy |
-| 169B | Tragedy Strikes at the Court | DD | legacy |
-| 170B | Cardinal and Condottiero | DD | legacy |
+| 163B | Iberian Diaspora | DD | v2 |
+| 164B | Pretender to the Throne | DD | v2 |
+| 165B | Scandal at the Curia | DD | v2 |
+| 166B | Skanderbeg | DD | v2 |
+| 167B | Jakob the Rich | DD | v2 |
+| 168B | Vlad the Impaler | DD | v2 |
+| 169B | Tragedy Strikes at the Court | DD | v2 |
+| 170B | Cardinal and Condottiero | DD | v2 |
 | 201-1 | The Shadow Kingdom | базовый | v2 |
 | 201-2 | League of Schmalkalden | базовый | v2 |
 | 202-1 | The Italian Wars II | базовый | v2 |
@@ -242,46 +249,46 @@ Age I, хотя транскрипция печатает также необя�
 | 214-2 | Spice Trade Threatened | базовый | v2 |
 | 215-1 | Deceitful Governors | базовый | v2 |
 | 215-2 | Pilgrims and Merchants | базовый | v2 |
-| 218-1 | A Male Trastámara Heir! | DD | legacy |
-| 218-2 | The Muslim Threat at Sea | DD | legacy |
+| 218-1 | A Male Trastámara Heir! | DD | v2 |
+| 218-2 | The Muslim Threat at Sea | DD | v2 |
 | 21A-1 | Comet Sighted | базовый | v2 |
 | 21A-2 | Council of Trent | базовый | other |
-| 21A-3 | An Ambitious Prince | DD | legacy |
-| 221-1 | Scottish Privateers | DD | legacy |
-| 221-2 | Calvinism Takes Hold | DD | legacy |
-| 222-1 | Grand Duchy of Tuscany | DD | legacy |
-| 222-2 | Commerce and Tolerance | DD | legacy |
-| 223-1 | One Last Chance to Unite | DD | legacy |
-| 223-2 | Golden Dawn, Silver Moon | DD | legacy |
-| 224-1 | Two Kings, One Crown | DD | legacy |
-| 224-2 | Edict of Torda | DD | legacy |
-| 225-1 | Union of Lublin | DD | legacy |
-| 225-2 | Great Hetman Era | DD | legacy |
-| 226-1 | The Last Sforza | DD | legacy |
-| 226-2 | The Spanish Road | DD | legacy |
-| 227-1 | Stirrings in the South | DD | legacy |
-| 227-2 | The Gold of Mansa Musa | DD | legacy |
-| 228-1 | Archbishop Olav’s Schemes | DD | legacy |
-| 228-2 | Growth of Commerce | DD | legacy |
-| 229-1 | Russian and Baltic Interests | DD | legacy |
-| 229-2 | The Fate of Veliky Novgorod | DD | legacy |
+| 21A-3 | An Ambitious Prince | DD | v2 |
+| 221-1 | Scottish Privateers | DD | v2 |
+| 221-2 | Calvinism Takes Hold | DD | v2 |
+| 222-1 | Grand Duchy of Tuscany | DD | v2 |
+| 222-2 | Commerce and Tolerance | DD | v2 |
+| 223-1 | One Last Chance to Unite | DD | v2 |
+| 223-2 | Golden Dawn, Silver Moon | DD | v2 |
+| 224-1 | Two Kings, One Crown | DD | v2 |
+| 224-2 | Edict of Torda | DD | v2 |
+| 225-1 | Union of Lublin | DD | v2 |
+| 225-2 | Great Hetman Era | DD | v2 |
+| 226-1 | The Last Sforza | DD | v2 |
+| 226-2 | The Spanish Road | DD | v2 |
+| 227-1 | Stirrings in the South | DD | v2 |
+| 227-2 | The Gold of Mansa Musa | DD | v2 |
+| 228-1 | Archbishop Olav’s Schemes | DD | v2 |
+| 228-2 | Growth of Commerce | DD | v2 |
+| 229-1 | Russian and Baltic Interests | DD | v2 |
+| 229-2 | The Fate of Veliky Novgorod | DD | v2 |
 | 22A-1 | Plague | базовый | v2 |
 | 22A-2 | Disputed Succession | базовый | v2 |
-| 22A-3 | Hungarian Power Vacuum | DD | legacy |
-| 22A-4 | The Great Peasants’ War | DD | legacy |
-| 230-1 | Turmoil and Threats | DD | legacy |
-| 230-2 | Abbas the Great | DD | legacy |
-| 231-1 | The Ironhead | DD | legacy |
-| 231-2 | The Hothead | DD | legacy |
-| 233-1 | The Marriage of Mary | DD | legacy |
-| 233-2 | The English Crown | DD | legacy |
-| 234-1 | Reforming the Order | DD | legacy |
-| 234-2 | War of the Polish Succession | DD | legacy |
-| 235-1 | Caught Between Giants | DD | legacy |
-| 235-2 | Foundations of a New Era | DD | legacy |
+| 22A-3 | Hungarian Power Vacuum | DD | v2 |
+| 22A-4 | The Great Peasants’ War | DD | v2 |
+| 230-1 | Turmoil and Threats | DD | v2 |
+| 230-2 | Abbas the Great | DD | v2 |
+| 231-1 | The Ironhead | DD | v2 |
+| 231-2 | The Hothead | DD | v2 |
+| 233-1 | The Marriage of Mary | DD | v2 |
+| 233-2 | The English Crown | DD | v2 |
+| 234-1 | Reforming the Order | DD | v2 |
+| 234-2 | War of the Polish Succession | DD | v2 |
+| 235-1 | Caught Between Giants | DD | v2 |
+| 235-2 | Foundations of a New Era | DD | v2 |
 | 23A-1 | The Reformation Spreads | базовый | v2 |
 | 23A-2 | Religious Turmoil | базовый | v2 |
-| 23A-3 | Mughal Rise, Timurid Demise | DD | legacy |
+| 23A-3 | Mughal Rise, Timurid Demise | DD | v2 |
 | 23A-4 | Religious Migrations | DD | v2 |
 | 24A-1 | Revolts in the Low Countries | базовый | v2 |
 | 24A-2 | Dutch Declare Independence | базовый | v2 |
@@ -294,14 +301,14 @@ Age I, хотя транскрипция печатает также необя�
 | 262B | A Scandinavian Power | базовый | v2 |
 | 263B | Tatar Raids II | базовый | v2 |
 | 264B | Carpathian Principalities | базовый | v2 |
-| 265B | The Valladolid Debate | DD | legacy |
-| 266B | Holy League Armada | DD | legacy |
-| 267B | Voyages of Verrazzano | DD | legacy |
-| 269B | A Personal Union | DD | legacy |
-| 271B | Moldavian Magnate Wars | DD | legacy |
-| 272B | Livonian Wars | DD | legacy |
-| 273B | Opportunist Condottiero | DD | legacy |
-| 274B | A Broadened Worldview | DD | legacy |
+| 265B | The Valladolid Debate | DD | v2 |
+| 266B | Holy League Armada | DD | v2 |
+| 267B | Voyages of Verrazzano | DD | v2 |
+| 269B | A Personal Union | DD | v2 |
+| 271B | Moldavian Magnate Wars | DD | v2 |
+| 272B | Livonian Wars | DD | v2 |
+| 273B | Opportunist Condottiero | DD | v2 |
+| 274B | A Broadened Worldview | DD | v2 |
 | 301-1 | The Catholic League | базовый | v2 |
 | 301-2 | Noble Revolt in Hungary | базовый | v2 |
 | 302-1 | The Iberian Revolts | базовый | v2 |
@@ -316,79 +323,79 @@ Age I, хотя транскрипция печатает также необя�
 | 312-2 | Grand Administrative Reform | базовый | v2 |
 | 315-1 | Factional Power Struggle | базовый | v2 |
 | 315-2 | Bedouin Raiders | базовый | v2 |
-| 318-1 | The Fronde and Reaper’s War | DD | legacy |
-| 318-2 | Castilian Succession Issue | DD | legacy |
+| 318-1 | The Fronde and Reaper’s War | DD | v2 |
+| 318-2 | Castilian Succession Issue | DD | v2 |
 | 31A-1 | Comet Sighted | базовый | v2 |
 | 31A-2 | Global Trade | базовый | v2 |
 | 31A-3 | A Wind of Patriotism | DD | v2 |
-| 321-1 | End of the 12 Years’ Truce | DD | legacy |
-| 321-2 | Change of Fronts | DD | legacy |
-| 322-1 | Patron of Galileo Galilei | DD | legacy |
-| 322-2 | Decline of the Grand Duchy | DD | legacy |
-| 324-1 | Anti-Habsburg Insurrection | DD | legacy |
-| 324-2 | Great Kuruc Uprisings | DD | legacy |
-| 325-1 | The Headstrong Hetman | DD | legacy |
-| 325-2 | Magnate Oligarchy | DD | legacy |
+| 321-1 | End of the 12 Years’ Truce | DD | v2 |
+| 321-2 | Change of Fronts | DD | v2 |
+| 322-1 | Patron of Galileo Galilei | DD | v2 |
+| 322-2 | Decline of the Grand Duchy | DD | v2 |
+| 324-1 | Anti-Habsburg Insurrection | DD | v2 |
+| 324-2 | Great Kuruc Uprisings | DD | v2 |
+| 325-1 | The Headstrong Hetman | DD | v2 |
+| 325-2 | Magnate Oligarchy | DD | v2 |
 | 32A-1 | Privateers | базовый | v2 |
 | 32A-2 | Disputed Succession | базовый | v2 |
-| 32A-3 | Centralization of Power | DD | legacy |
-| 330-1 | A Reign of Contrasts | DD | legacy |
-| 330-2 | Decline of the Safavids | DD | legacy |
-| 331-1 | Piedmontese Civil War | DD | legacy |
-| 331-2 | Kingly Ambitions | DD | legacy |
-| 334-1 | Shaping a Baltic Power | DD | legacy |
-| 334-2 | King in Prussia | DD | legacy |
+| 32A-3 | Centralization of Power | DD | v2 |
+| 330-1 | A Reign of Contrasts | DD | v2 |
+| 330-2 | Decline of the Safavids | DD | v2 |
+| 331-1 | Piedmontese Civil War | DD | v2 |
+| 331-2 | Kingly Ambitions | DD | v2 |
+| 334-1 | Shaping a Baltic Power | DD | v2 |
+| 334-2 | King in Prussia | DD | v2 |
 | 33A-1 | Plague | базовый | v2 |
 | 33A-2 | Decadent Government | базовый | other |
-| 33A-3 | Golden Age of Piracy | DD | legacy |
+| 33A-3 | Golden Age of Piracy | DD | v2 |
 | 34A-1 | A Protestant Union | базовый | v2 |
 | 34A-2 | Divine Right of Kings | базовый | other |
 | 34A-3 | Border Friction | базовый | v2 |
-| 34A-4 | Little Ice Age | DD | legacy |
+| 34A-4 | Little Ice Age | DD | v2 |
 | 353B | Royal Letter of Bohemia | базовый | v2 |
 | 355B | Treacherous General | базовый | v2 |
 | 357B | Corsairs | базовый | v2 |
 | 359B | Influential Minister | базовый | v2 |
 | 362B | Diplomatic Crisis | базовый | v2 |
 | 364B | Russian Imperial Expansion | базовый | v2 |
-| 365B | Anti-Imperialist Sentiments | DD | legacy |
-| 366B | Peace of Westphalia | DD | legacy |
+| 365B | Anti-Imperialist Sentiments | DD | v2 |
+| 366B | Peace of Westphalia | DD | v2 |
 | 367B | Interconnected Economies | DD | v2 |
-| 368B | Travels of Jean Chardin | DD | legacy |
-| 369B | Unruly Mercenary Leader | DD | legacy |
+| 368B | Travels of Jean Chardin | DD | v2 |
+| 369B | Unruly Mercenary Leader | DD | v2 |
 | 370B | Grand Alliance | DD | v2 |
-| 371B | War of Mantuan Succession | DD | legacy |
-| 372B | Prince and Commander | DD | legacy |
-| 373B | Cossacks in our Service | DD | legacy |
-| 374B | Baltic Campaigns | DD | legacy |
-| 418-1 | Aragonese Renaissance | DD | legacy |
-| 418-2 | Winds of Change | DD | legacy |
+| 371B | War of Mantuan Succession | DD | v2 |
+| 372B | Prince and Commander | DD | v2 |
+| 373B | Cossacks in our Service | DD | v2 |
+| 374B | Baltic Campaigns | DD | v2 |
+| 418-1 | Aragonese Renaissance | DD | v2 |
+| 418-2 | Winds of Change | DD | v2 |
 | 41A-2 | The Industrial Revolution | базовый | v2 |
-| 41A-3 | Diplomatic Revolution | DD | legacy |
-| 421-1 | Fragmented Allegiances | DD | legacy |
-| 421-2 | Brabant Revolution | DD | legacy |
-| 424-1 | Cultural Renaissance | DD | legacy |
-| 424-2 | Romanian Peasant Revolt | DD | legacy |
-| 425-1 | The Dark Times | DD | legacy |
-| 425-2 | Provisional Government | DD | legacy |
+| 41A-3 | Diplomatic Revolution | DD | v2 |
+| 421-1 | Fragmented Allegiances | DD | v2 |
+| 421-2 | Brabant Revolution | DD | v2 |
+| 424-1 | Cultural Renaissance | DD | v2 |
+| 424-2 | Romanian Peasant Revolt | DD | v2 |
+| 425-1 | The Dark Times | DD | v2 |
+| 425-2 | Provisional Government | DD | v2 |
 | 42A-1 | Disputed Succession | базовый | v2 |
-| 42A-3 | Colonial Monopoly | DD | legacy |
-| 430-1 | The Sword of Persia | DD | legacy |
-| 430-2 | Turmoil to Tranquility | DD | legacy |
+| 42A-3 | Colonial Monopoly | DD | v2 |
+| 430-1 | The Sword of Persia | DD | v2 |
+| 430-2 | Turmoil to Tranquility | DD | v2 |
 | 43A-2 | Vive la révolution ! | базовый | v2 |
-| 43A-3 | Independence Claims | DD | legacy |
+| 43A-3 | Independence Claims | DD | v2 |
 | 44A-1 | Soaring Bread Prices | базовый | other |
-| 44A-3 | Partitioning the Pie | DD | legacy |
+| 44A-3 | Partitioning the Pie | DD | v2 |
 | 453B | Mass Desertion | базовый | v2 |
 | 455B | Grand Coalition | базовый | v2 |
 | 458B | Reign of Terror | базовый | v2 |
-| 459B | Imperial Struggle | DD | legacy |
-| 460B | Military Academy | DD | legacy |
+| 459B | Imperial Struggle | DD | v2 |
+| 460B | Military Academy | DD | v2 |
 | 461B | Grand Coalition II | DD | v2 |
-| 462B | Peace Treaty Negotiated | DD | legacy |
-| 466B | Kingdom of Italy | DD | legacy |
-| 467B | Confederation of Magnates | DD | legacy |
-| 468B | Revolutionary to Royalty | DD | legacy |
+| 462B | Peace Treaty Negotiated | DD | v2 |
+| 466B | Kingdom of Italy | DD | v2 |
+| 467B | Confederation of Magnates | DD | v2 |
+| 468B | Revolutionary to Royalty | DD | v2 |
 
 ## Начата проверка по требованиям: 14A-4
 

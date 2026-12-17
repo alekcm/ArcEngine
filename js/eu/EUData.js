@@ -61831,9 +61831,157 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Joan II de Trastámara, 1458–1479; правитель Aragon; смертность — круг; 3 / 1 / 1; три символа кавалерии.",
-          "ruler": null,
+          "ruler": {
+            "name": "Joan II de Trastámara",
+            "abilities": {
+              "adm": 3,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "круг",
+            "battleDice": "3 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "removeHoldings",
+                            "selector": {
+                              "kind": "provinces",
+                              "core": "naples",
+                              "owner": "self",
+                              "includeVassals": true
+                            }
+                          },
+                          {
+                            "op": "province",
+                            "kind": "town",
+                            "selector": {
+                              "kind": "provinces",
+                              "names": [
+                                "Navarra"
+                              ]
+                            },
+                            "count": "all",
+                            "replace": true
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "naples"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "naples"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "cardinal": 1
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "influence",
+                                    "amount": 2,
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "CENTRAL ITALY"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 2
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "cardinal": -1,
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": "all",
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "vassals": true,
+                              "areas": [
+                                "NAPLES"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 2
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "118-2",
@@ -61867,9 +62015,208 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ferran II de Trastámara, 1475–1516; правитель Aragon; смертность — квадрат; 2 / 4 / 3; три символа пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ferran II de Trastámara",
+            "abilities": {
+              "adm": 2,
+              "dip": 4,
+              "mil": 3
+            },
+            "mortality": "квадрат",
+            "battleDice": "3 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "LEON"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 3,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "LEON"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": 1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "dip": 2
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "influence",
+                                    "amount": 3,
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "CASTILE"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "castile"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "castile"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "removeClaim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "CASTILE"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "influence",
+                                    "amount": -2,
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "CASTILE"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": 1
+                            }
+                          },
+                          {
+                            "op": "select",
+                            "key": "a",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "NAPLES",
+                                "CENTRAL ITALY"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "influence",
+                            "amount": 2,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "$a"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "119-1",
@@ -61903,9 +62250,108 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ludwig IX Wittelsbach, 1450–1479; правитель Bavaria; смертность — крест; 3 / 2 / 1; два символа пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ludwig IX Wittelsbach",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 2
+                        }
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "near": "bavaria"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersNear": "$last",
+                          "except": [
+                            "actor"
+                          ]
+                        },
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "$last"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "removeOpponentTokens",
+                            "selector": {
+                              "kind": "areas",
+                              "near": "self"
+                            },
+                            "count": 2,
+                            "upTo": true
+                          },
+                          {
+                            "op": "each",
+                            "who": "actor",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "dip": "$claimsRemoved"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "119-2",
@@ -61939,9 +62385,141 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Albrecht IV Wittelsbach, 1467/1503–1508; правитель Bavaria; смертность — круг; 4 / 2 / 1; один символ пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Albrecht IV Wittelsbach",
+            "abilities": {
+              "adm": 4,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "круг",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "develop",
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "self",
+                                  "small": true,
+                                  "areas": [
+                                    "BAVARIA & SWABIA"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "unrest",
+                                "count": 1,
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "any",
+                                  "vassals": true,
+                                  "areas": [
+                                    "BAVARIA & SWABIA"
+                                  ]
+                                }
+                              },
+                              {
+                                "op": "rebels",
+                                "amount": 2,
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "BAVARIA & SWABIA"
+                                  ]
+                                }
+                              },
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 1
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "BAVARIA & SWABIA",
+                                "RHINELAND"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "austria",
+                        "steps": [
+                          {
+                            "op": "cb",
+                            "target": {
+                              "realmOwning": "München"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "120-1",
@@ -61975,9 +62553,157 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Jiří z Poděbrad, 1458–1471; правитель Bohemia; смертность — квадрат; 3 / 3 / 2; один символ пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Jiří z Poděbrad",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "квадрат",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "research",
+                                    "idea": "Tolerance",
+                                    "values": {}
+                                  },
+                                  {
+                                    "op": "each",
+                                    "who": "pope",
+                                    "steps": [
+                                      {
+                                        "op": "choice",
+                                        "optional": true,
+                                        "choices": [
+                                          {
+                                            "id": "yes",
+                                            "steps": [
+                                              {
+                                                "op": "excommunicate",
+                                                "realm": "bohemia"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "id": "no",
+                                            "steps": []
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "cardinal": 1
+                            }
+                          },
+                          {
+                            "op": "select",
+                            "key": "n",
+                            "selector": {
+                              "kind": "realms",
+                              "npr": true,
+                              "faith": "catholic",
+                              "outsideHre": true,
+                              "influence": 1
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "$n"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "$n"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "120-2",
@@ -62011,9 +62737,164 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Vladislav II Jagellonský, 1471–1516; правитель Bohemia; смертность — треугольник; 1 / 3 / 1; один символ пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Vladislav II Jagellonský",
+            "abilities": {
+              "adm": 1,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "треугольник",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "hungary"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "select",
+                        "key": "r",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "bohemia",
+                            "hungary"
+                          ],
+                          "allowSelf": true
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "succession",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "$r"
+                          ],
+                          "allowSelf": true
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "relation",
+                                "type": "alliance",
+                                "selector": {
+                                  "kind": "realms",
+                                  "ids": [
+                                    "$r"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "owner": "$r",
+                                  "near": "self"
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "poland"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "ids": [
+                                        "poland"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "121-1",
@@ -62047,9 +62928,151 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Charles I de Valois-Bourgogne, 1467–1477; правитель Burgundy; смертность — крест; 2 / 1 / 3; два символа пехоты; красный перечёркнутый символ на ленте.",
-          "ruler": null,
+          "ruler": {
+            "name": "Charles I de Valois-Bourgogne",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 3
+            },
+            "mortality": "крест",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": 2,
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "near": "RHINELAND",
+                              "include": true
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "select",
+                            "key": "n",
+                            "selector": {
+                              "kind": "realms",
+                              "npr": true,
+                              "areas": "$last"
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "nprWars",
+                            "realms": "$n",
+                            "target": "self"
+                          },
+                          {
+                            "op": "each",
+                            "who": {
+                              "playersNear": "$last"
+                            },
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "$last"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "ducats": 5
+                                }
+                              },
+                              {
+                                "op": "select",
+                                "key": "a",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "RHINELAND",
+                                    "SEINE",
+                                    "FLANDERS & WALLONIA"
+                                  ]
+                                },
+                                "count": 1
+                              },
+                              {
+                                "op": "unrest",
+                                "count": 2,
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "any",
+                                  "vassals": true,
+                                  "areas": [
+                                    "$a"
+                                  ]
+                                }
+                              },
+                              {
+                                "op": "rebels",
+                                "amount": 3,
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "$a"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "121-2",
@@ -62083,9 +63106,137 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Philippe IV Habsbourg, 1482–1506; правитель Burgundy; смертность — квадрат; 1 / 2 / 1; один символ пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Philippe IV Habsbourg",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "квадрат",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": "realm",
+                "steps": [
+                  {
+                    "op": "select",
+                    "key": "p",
+                    "selector": {
+                      "kind": "realms",
+                      "players": true
+                    },
+                    "count": 1
+                  },
+                  {
+                    "op": "relation",
+                    "type": "marriage",
+                    "selector": {
+                      "kind": "realms",
+                      "ids": [
+                        "$p"
+                      ]
+                    },
+                    "count": 1
+                  },
+                  {
+                    "op": "relation",
+                    "type": "alliance",
+                    "selector": {
+                      "kind": "realms",
+                      "ids": [
+                        "$p"
+                      ]
+                    },
+                    "count": 1
+                  },
+                  {
+                    "op": "succession",
+                    "selector": {
+                      "kind": "realms",
+                      "ids": [
+                        "self"
+                      ],
+                      "allowSelf": true
+                    }
+                  }
+                ]
+              },
+              {
+                "op": "gain",
+                "values": {
+                  "mil": 1
+                }
+              },
+              {
+                "op": "claim",
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "SEINE"
+                  ]
+                },
+                "count": 1
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": 2
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "vassalsOnly": true
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2,
+                              "ducats": -6
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "122-1",
@@ -62119,9 +63270,174 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Lorenzo de’ Medici, 1469–1492; правитель Florence; смертность — треугольник; 4 / 3 / 2.",
-          "ruler": null,
+          "ruler": {
+            "name": "Lorenzo de’ Medici",
+            "abilities": {
+              "adm": 4,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "select",
+                            "key": "a",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "NAPLES",
+                                "LOMBARDY",
+                                "VENETIA"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "influence",
+                            "amount": 4,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "$a"
+                              ]
+                            }
+                          },
+                          {
+                            "op": "truce",
+                            "selector": {
+                              "kind": "realms",
+                              "areas": [
+                                "NAPLES",
+                                "LOMBARDY",
+                                "VENETIA"
+                              ],
+                              "peaceful": true,
+                              "notAtWarWith": "self"
+                            },
+                            "count": 3,
+                            "upTo": true
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersNear": "CENTRAL ITALY",
+                          "land": true,
+                          "include": true
+                        },
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "mil": 1
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "CENTRAL ITALY"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "pope",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "excommunicate",
+                                    "realm": "florence"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "prestige": -2
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "122-2",
@@ -62155,9 +63471,161 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Girolamo (C. ITALY), Savonarola, 1494–1498; смертность — крест; 3 / 3 / 2; герб Florence, красный перечёркнутый символ на ленте. Корона перед A сохранена без предположения о её значении.",
-          "ruler": null,
+          "ruler": {
+            "name": "Girolamo Savonarola",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "крест",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "C. ITALY"
+            ]
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "faith",
+                "religion": "diverse",
+                "selector": {
+                  "kind": "areas",
+                  "near": "CENTRAL ITALY",
+                  "land": true,
+                  "include": true
+                },
+                "count": 1
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "pope",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "excommunicate",
+                                    "realm": "actor"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "prestige": -2
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "stability": -1
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "unrest",
+                                "count": 1,
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "self",
+                                  "vassals": true
+                                },
+                                "remove": true
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 2
+                        }
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "cardinal": 1
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "relation",
+                                "type": "alliance",
+                                "selector": {
+                                  "kind": "realms",
+                                  "ids": [
+                                    "papal-states",
+                                    "florence"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "123-1",
@@ -62191,9 +63659,152 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ahmad Borjigin, 1465–1481; правитель Great Horde; смертность — круг; 1 / 2 / 2; один символ кавалерии.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ahmad Borjigin",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "круг",
+            "battleDice": "1 Cavalry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "gain",
+                "values": {
+                  "mil": 1
+                }
+              },
+              {
+                "op": "each",
+                "who": {
+                  "playersNear": "realm",
+                  "range": 2
+                },
+                "steps": [
+                  {
+                    "op": "choice",
+                    "main": true,
+                    "choices": [
+                      {
+                        "id": "A",
+                        "steps": [
+                          {
+                            "op": "each",
+                            "who": "realm",
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "owner": "self"
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "owner": "realm"
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "each",
+                            "who": "realm",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 1
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "id": "B",
+                        "steps": [
+                          {
+                            "op": "transferDucats",
+                            "amount": 5,
+                            "target": "realm"
+                          },
+                          {
+                            "op": "if",
+                            "condition": {
+                              "not": {
+                                "atWar": true
+                              }
+                            },
+                            "steps": [
+                              {
+                                "op": "choice",
+                                "choices": [
+                                  {
+                                    "id": "0",
+                                    "steps": [
+                                      {
+                                        "op": "truce",
+                                        "selector": {
+                                          "kind": "realms",
+                                          "ids": [
+                                            "realm"
+                                          ]
+                                        },
+                                        "count": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "1",
+                                    "steps": [
+                                      {
+                                        "op": "pay",
+                                        "values": {
+                                          "ducats": 5
+                                        }
+                                      },
+                                      {
+                                        "op": "relation",
+                                        "type": "alliance",
+                                        "selector": {
+                                          "kind": "realms",
+                                          "ids": [
+                                            "realm"
+                                          ]
+                                        },
+                                        "count": 1
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "123-2",
@@ -62227,9 +63838,145 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Shaikh Ahmad Borjigin, 1481–1502; правитель Great Horde; смертность — квадрат; 1 / 1 / 1; один символ кавалерии.",
-          "ruler": null,
+          "ruler": {
+            "name": "Shaikh Ahmad Borjigin",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "квадрат",
+            "battleDice": "1 Cavalry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "mil": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "exhaust",
+                                    "amount": 2
+                                  },
+                                  {
+                                    "op": "select",
+                                    "key": "a",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "KAZAN",
+                                        "CRIMEA",
+                                        "CAUCASUS"
+                                      ]
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "influence",
+                                    "amount": 3,
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "$a"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "npr": true,
+                                      "areas": [
+                                        "KAZAN",
+                                        "CRIMEA",
+                                        "CAUCASUS"
+                                      ]
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "ids": [
+                                        "nogai"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true,
+                              "near": "self"
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "npr": true,
+                          "near": "great-horde"
+                        },
+                        "count": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "124-1",
@@ -62263,7 +64010,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Mátyás I Hunyadi, 1458–1490; правитель Hungary; смертность — крест; 2 / 3 / 3; три символа пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Mátyás I Hunyadi",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 3
+            },
+            "mortality": "крест",
+            "battleDice": "3 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
           "program": {
             "version": 2,
@@ -62419,9 +64177,112 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ulászló II Jagelló, 1490–1516; правитель Hungary; смертность — треугольник; 1 / 3 / 1; один символ пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ulászló II Jagelló",
+            "abilities": {
+              "adm": 1,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "треугольник",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-aragon-hungary.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "bohemia"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "bohemia"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "adm": 1
+                            }
+                          },
+                          {
+                            "op": "succession",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "self"
+                              ],
+                              "allowSelf": true
+                            }
+                          },
+                          {
+                            "op": "disband",
+                            "count": 4
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 2
+                        }
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "hungary",
+                          "near": "self"
+                        },
+                        "count": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "11A-4",
@@ -62647,7 +64508,99 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "if",
+                "condition": {
+                  "cardinals": 1
+                },
+                "steps": [
+                  {
+                    "op": "choice",
+                    "optional": true,
+                    "choices": [
+                      {
+                        "id": "yes",
+                        "steps": [
+                          {
+                            "op": "pay",
+                            "values": {
+                              "dip": 1
+                            }
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "distant": true,
+                              "nearClaimTownOrShip": true
+                            },
+                            "count": 2
+                          },
+                          {
+                            "op": "clearClaimsOf",
+                            "areas": "$last",
+                            "dipPerClaim": 1
+                          }
+                        ]
+                      },
+                      {
+                        "id": "no",
+                        "steps": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "each",
+                "who": "others",
+                "steps": [
+                  {
+                    "op": "if",
+                    "condition": {
+                      "cardinals": 1
+                    },
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 1
+                                }
+                              },
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "distant": true,
+                                  "nearClaimTownOrShip": true,
+                                  "noCatholicToken": true
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "13A-3",
@@ -62683,7 +64636,39 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1,
+                          "ducats": {
+                            "metric": "cardDucats"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "harvestDraw"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "14A-4",
@@ -62881,7 +64866,116 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": {
+                  "realmOwning": "Granada"
+                },
+                "steps": [
+                  {
+                    "op": "choice",
+                    "optional": true,
+                    "choices": [
+                      {
+                        "id": "yes",
+                        "steps": [
+                          {
+                            "op": "pay",
+                            "values": {
+                              "adm": 1
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "cardinal": 1
+                            }
+                          },
+                          {
+                            "op": "faith",
+                            "religion": "catholic",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "ANDALUCIA"
+                              ]
+                            },
+                            "count": "all"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "no",
+                        "steps": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "each",
+                "who": {
+                  "playersWith": {
+                    "selector": {
+                      "kind": "areas",
+                      "owner": "self",
+                      "daggerSea": true
+                    }
+                  },
+                  "exceptOwnerOf": "Granada"
+                },
+                "steps": [
+                  {
+                    "op": "choice",
+                    "main": true,
+                    "choices": [
+                      {
+                        "id": "A",
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "vassals": true
+                            },
+                            "remove": true
+                          }
+                        ]
+                      },
+                      {
+                        "id": "B",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1,
+                              "cardinal": -1
+                            }
+                          },
+                          {
+                            "op": "research",
+                            "idea": {},
+                            "values": {}
+                          },
+                          {
+                            "op": "appoint",
+                            "role": "advisor",
+                            "source": "discard",
+                            "top": 5
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "164B",
@@ -62915,9 +65009,89 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Novus Rex, правитель; смертность — треугольник; Administrative 2, Diplomatic 2, Military 3; на ленте два символа пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Novus Rex",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "select",
+                "key": "t",
+                "selector": {
+                  "kind": "realms",
+                  "players": true,
+                  "allowSelf": true,
+                  "troubled": true
+                },
+                "count": 1
+              },
+              {
+                "op": "each",
+                "who": "$t",
+                "steps": [
+                  {
+                    "op": "choice",
+                    "main": true,
+                    "choices": [
+                      {
+                        "id": "A",
+                        "steps": [
+                          {
+                            "op": "ruler",
+                            "event": "164B"
+                          },
+                          {
+                            "op": "setStability",
+                            "value": -1
+                          },
+                          {
+                            "op": "succession",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "self"
+                              ],
+                              "allowSelf": true
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "id": "B",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 2
+                            }
+                          },
+                          {
+                            "op": "rebels",
+                            "amount": 3,
+                            "selector": {
+                              "kind": "areas",
+                              "owner": "self"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "165B",
@@ -62958,7 +65132,126 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": {
+                  "playersWith": {
+                    "cardinals": 1
+                  }
+                },
+                "steps": [
+                  {
+                    "op": "choice",
+                    "main": true,
+                    "choices": [
+                      {
+                        "id": "A",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "cardinal": -1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "id": "B",
+                        "steps": [
+                          {
+                            "op": "pay",
+                            "values": {
+                              "ducats": 5,
+                              "dip": 1
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "cardinal": 1
+                            }
+                          },
+                          {
+                            "op": "if",
+                            "condition": {
+                              "faith": "catholic"
+                            },
+                            "steps": [
+                              {
+                                "op": "choice",
+                                "choices": [
+                                  {
+                                    "id": "0",
+                                    "steps": [
+                                      {
+                                        "op": "gain",
+                                        "values": {
+                                          "adm": 1
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "1",
+                                    "steps": [
+                                      {
+                                        "op": "pay",
+                                        "values": {
+                                          "dip": 1,
+                                          "ducats": 2
+                                        }
+                                      },
+                                      {
+                                        "op": "gain",
+                                        "values": {
+                                          "cardinal": 1
+                                        }
+                                      },
+                                      {
+                                        "op": "choice",
+                                        "optional": true,
+                                        "choices": [
+                                          {
+                                            "id": "yes",
+                                            "steps": [
+                                              {
+                                                "op": "pay",
+                                                "values": {
+                                                  "dip": 1,
+                                                  "ducats": 2
+                                                }
+                                              },
+                                              {
+                                                "op": "gain",
+                                                "values": {
+                                                  "cardinal": 1
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "id": "no",
+                                            "steps": []
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "166B",
@@ -62992,9 +65285,126 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Gjergj (SERB. & ALBANIA), Skanderbeg, 1443–1468; смертность — квадрат; Administrative 3, Diplomatic 3, Military 4; три символа кавалерии; золотой щит.",
-          "ruler": null,
+          "ruler": {
+            "name": "Gjergj Skanderbeg",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 4
+            },
+            "mortality": "квадрат",
+            "battleDice": "3 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "SERB. & ALBANIA"
+            ]
+          },
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "removeHoldings",
+                        "selector": {
+                          "kind": "provinces",
+                          "names": [
+                            "Albania"
+                          ]
+                        },
+                        "dnpr": true
+                      },
+                      {
+                        "op": "each",
+                        "who": "$removedOwners",
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "SERBIA & ALBANIA"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "pay",
+                        "values": {
+                          "ducats": 5
+                        }
+                      },
+                      {
+                        "op": "influence",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "SERBIA & ALBANIA"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "units",
+                        "type": "infantry",
+                        "amount": 2,
+                        "mercenary": true,
+                        "where": "SERBIA & ALBANIA",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "SERBIA & ALBANIA"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "eventLeader",
+                        "role": "general",
+                        "where": "SERBIA & ALBANIA"
+                      },
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "albania"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "167B",
@@ -63028,9 +65438,130 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Jakob Fugger, b. 1459 – d. 1525; советник, смертность — треугольник; Administrative +3; стоимость 4.",
-          "ruler": null,
+          "ruler": {
+            "name": "Jakob Fugger",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "треугольник",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "advisor",
+            "advisor": {
+              "type": "adm",
+              "skill": 3,
+              "upkeep": 4
+            }
+          },
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 3,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [],
+                          "faith": "catholic"
+                        },
+                        "upTo": true,
+                        "minimum": 1
+                      },
+                      {
+                        "op": "each",
+                        "who": "$affected",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "ducats": {
+                                "metric": "ownUnrestAdded",
+                                "factor": 5
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "pope",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "ducats": {
+                                "metric": "added",
+                                "factor": 3
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "faith",
+                        "religion": "diverse",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$affectedAreas"
+                          ]
+                        },
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "pay",
+                        "values": {
+                          "adm": 1
+                        }
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "ducats": 12,
+                          "interest": 1
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "eventAdvisorCard"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "168B",
@@ -63064,9 +65595,132 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Vlad (WALLACHIA & BUL.), Dracula, 1448, 56–62, and 76; смертность — квадрат; Administrative 1, Diplomatic 1, Military 3; три символа кавалерии; золотой щит.",
-          "ruler": null,
+          "ruler": {
+            "name": "Vlad Dracula",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 3
+            },
+            "mortality": "квадрат",
+            "battleDice": "3 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "WALLACHIA & BUL."
+            ]
+          },
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [],
+                          "nearProvinces": [
+                            "Tirgoviste"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "rebelDice",
+                        "areas": "$affectedAreas"
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "if",
+                        "condition": {
+                          "near": "wallachia"
+                        },
+                        "steps": [
+                          {
+                            "op": "influence",
+                            "amount": 2,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "WALLACHIA & BULGARIA"
+                              ]
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "wallachia"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "mil": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "units",
+                                    "type": "infantry",
+                                    "amount": 2,
+                                    "mercenary": true
+                                  },
+                                  {
+                                    "op": "eventLeader",
+                                    "role": "general"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "169B",
@@ -63100,9 +65754,125 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Anne de Valois, (1483–1491); правитель, смертность — треугольник; Administrative 4, Diplomatic 3, Military 1.",
-          "ruler": null,
+          "ruler": {
+            "name": "Anne de Valois",
+            "abilities": {
+              "adm": 4,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "треугольник",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "succession",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "self"
+                          ],
+                          "allowSelf": true
+                        }
+                      },
+                      {
+                        "op": "ruler",
+                        "event": "169B"
+                      },
+                      {
+                        "op": "endAlliance",
+                        "type": "marriage",
+                        "selector": {
+                          "kind": "realms",
+                          "npr": true,
+                          "marriedTo": "self"
+                        },
+                        "count": 2
+                      },
+                      {
+                        "op": "each",
+                        "who": "$flippedMarriages",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "t",
+                        "selector": {
+                          "kind": "realms",
+                          "players": true
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "each",
+                        "who": "$t",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "rulerIll",
+                                    "amount": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "succession",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "npr": true,
+                                      "marriedTo": "self"
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "170B",
@@ -63136,9 +65906,147 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Cesare (CENTRAL ITALY), Borgia, b. 1475 – d. 1507; смертность — треугольник; Administrative 3, Diplomatic 1, Military 2; два символа пехоты; золотой щит.",
-          "ruler": null,
+          "ruler": {
+            "name": "Cesare Borgia",
+            "abilities": {
+              "adm": 3,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "CENTRAL ITALY"
+            ]
+          },
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "pay",
+                        "values": {
+                          "dip": 3
+                        }
+                      },
+                      {
+                        "op": "select",
+                        "key": "n",
+                        "selector": {
+                          "kind": "realms",
+                          "npr": true,
+                          "areas": [
+                            "CENTRAL ITALY",
+                            "LOMBARDY"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "influence",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "$n"
+                        }
+                      },
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "$n"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "near": "$n",
+                          "land": true
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "each",
+                        "who": "others",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "owner": "$n"
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "pay",
+                        "values": {
+                          "ducats": 8
+                        }
+                      },
+                      {
+                        "op": "units",
+                        "type": "infantry",
+                        "amount": 3,
+                        "mercenary": true
+                      },
+                      {
+                        "op": "eventLeader",
+                        "role": "general"
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "102-3",
@@ -63172,7 +66080,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Enrique IV de Trastámara, 1454–1474; правитель Castile; смертность — треугольник; Administrative 1, Diplomatic 1, Military 1; красный перечёркнутый символ на ленте.",
-          "ruler": null,
+          "ruler": {
+            "name": "Enrique IV de Trastámara",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "треугольник",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-general.md",
           "program": {
             "version": 2,
@@ -63342,9 +66261,101 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Bayezid II Osmanlı, 1481–1512; правитель Ottomans; смертность — крест; Administrative 2, Diplomatic 2, Military 3; два символа пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Bayezid II Osmanlı",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "крест",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-general.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "shipPaid",
+                            "maximum": 8,
+                            "type": "galley",
+                            "ducats": 2
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": {
+                                "metric": "spentQuarter"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "pirate",
+                            "selector": {
+                              "kind": "nodes",
+                              "names": [
+                                "Genoa",
+                                "Adriatic Sea"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "any",
+                              "nearNode": "$last"
+                            }
+                          },
+                          {
+                            "op": "appoint",
+                            "role": "admiral",
+                            "source": "discard",
+                            "decks": [
+                              "dip",
+                              "mil"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "125-1",
@@ -63380,7 +66391,153 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": 2,
+                              "stability": 1
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "poland"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "poland"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "influence",
+                            "amount": 3,
+                            "selector": {
+                              "kind": "areas",
+                              "owner": "poland"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "dip": 1
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "owner": "lithuania",
+                                  "near": "self"
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -1,
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "poland"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "owner": "poland"
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "succession",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "poland"
+                              ],
+                              "allowSelf": true
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "125-2",
@@ -63414,9 +66571,99 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Aleksandras Jogailaitis, 1492–1506; правитель Lithuania; смертность — круг; 2 / 3 / 1; один символ кавалерии.",
-          "ruler": null,
+          "ruler": {
+            "name": "Aleksandras Jogailaitis",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "круг",
+            "battleDice": "1 Cavalry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": {
+                  "playersNear": "EASTERN UKRAINE"
+                },
+                "steps": [
+                  {
+                    "op": "claim",
+                    "selector": {
+                      "kind": "areas",
+                      "near": "EASTERN UKRAINE",
+                      "include": true
+                    },
+                    "count": 1
+                  }
+                ]
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 2
+                        }
+                      },
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "livonian-order",
+                            "crimea"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "action",
+                        "action": "war",
+                        "mandatory": true,
+                        "selector": {
+                          "kind": "realms",
+                          "near": "EASTERN UKRAINE"
+                        },
+                        "repeat": 2
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "rebels",
+                        "amount": 3,
+                        "selector": {
+                          "kind": "areas",
+                          "near": "$placed"
+                        }
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "126-1",
@@ -63450,9 +66697,143 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Francesco I (C. ITALY), Sforza, 1450–1466; смертность — треугольник; 3 / 3 / 3; три символа пехоты; герб Milan.",
-          "ruler": null,
+          "ruler": {
+            "name": "Francesco I Sforza",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 3
+            },
+            "mortality": "треугольник",
+            "battleDice": "3 Infantry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "C. ITALY"
+            ]
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "others",
+                        "steps": [
+                          {
+                            "op": "if",
+                            "condition": {
+                              "nearArea": "actorCapital"
+                            },
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "$actorCapital"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "LOMBARDY"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "pay",
+                        "values": {
+                          "ducats": 5
+                        }
+                      },
+                      {
+                        "op": "eventLeader",
+                        "role": "general"
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "stability": -1
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "action",
+                                "action": "war",
+                                "target": "milan",
+                                "mandatory": true,
+                                "free": true
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "govForm",
+                            "form": "republic"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "126-2",
@@ -63486,9 +66867,132 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ludovico I Sforza, 1494–1499; правитель Milan; смертность — квадрат; 3 / 3 / 3; три символа пехоты и красный перечёркнутый символ на ленте.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ludovico I Sforza",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 3
+            },
+            "mortality": "квадрат",
+            "battleDice": "3 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": 1
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "france"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersNear": "LOMBARDY",
+                          "except": [
+                            "realm"
+                          ]
+                        },
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "LOMBARDY"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true,
+                              "notIds": [
+                                "$lastRealm"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "action",
+                        "action": "war"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "127-1",
@@ -63522,9 +67026,177 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Muhammad I al-Wattāsīyīn, 1472–1504; правитель Morocco; смертность — круг; 2 / 3 / 2; один символ кавалерии.",
-          "ruler": null,
+          "ruler": {
+            "name": "Muhammad I al-Wattāsīyīn",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "круг",
+            "battleDice": "1 Cavalry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "discardCharacter",
+                            "role": "advisor"
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "any",
+                              "vassals": true,
+                              "areas": [
+                                "SOUTHERN MOROCCO"
+                              ]
+                            }
+                          },
+                          {
+                            "op": "rebels",
+                            "amount": 2,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "SOUTHERN MOROCCO"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersNear": "morocco",
+                          "land": true
+                        },
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "relation",
+                                            "type": "alliance",
+                                            "selector": {
+                                              "kind": "realms",
+                                              "ids": [
+                                                "morocco"
+                                              ]
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "removeTruce",
+                                            "selector": {
+                                              "kind": "realms",
+                                              "ids": [
+                                                "morocco"
+                                              ]
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -2
+                            }
+                          },
+                          {
+                            "op": "discardCharacter",
+                            "role": "advisor"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "127-2",
@@ -63558,9 +67230,156 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Muhammad II al-Wattāsīyīn, 1504–1524; правитель Morocco; смертность — треугольник; 1 / 2 / 1; один символ кавалерии.",
-          "ruler": null,
+          "ruler": {
+            "name": "Muhammad II al-Wattāsīyīn",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "треугольник",
+            "battleDice": "1 Cavalry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": {
+                                      "deck": "adm"
+                                    },
+                                    "values": {}
+                                  },
+                                  {
+                                    "op": "appoint",
+                                    "role": "advisor",
+                                    "source": "discard",
+                                    "top": 5
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "any",
+                              "vassals": true,
+                              "areas": [
+                                "SOUTHERN MOROCCO"
+                              ]
+                            }
+                          },
+                          {
+                            "op": "rebels",
+                            "amount": 1,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "SOUTHERN MOROCCO"
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "if",
+                            "condition": {
+                              "playersOwnAll": "ANDALUCIA"
+                            },
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "ANDALUCIA"
+                                  ]
+                                },
+                                "count": 1
+                              },
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "manpowerBonus": 1
+                                }
+                              },
+                              {
+                                "op": "choice",
+                                "optional": true,
+                                "choices": [
+                                  {
+                                    "id": "yes",
+                                    "steps": [
+                                      {
+                                        "op": "develop",
+                                        "selector": {
+                                          "kind": "towns",
+                                          "owner": "self",
+                                          "small": true
+                                        },
+                                        "count": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "no",
+                                    "steps": []
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "128-1",
@@ -63594,9 +67413,144 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "(Privy Council); правитель Norway; 1 / 1 / 1. На ленте: “May not Declare War or enter [Royal Marriage]”. Символ смертности не напечатан.",
-          "ruler": null,
+          "ruler": {
+            "name": "Privy Council",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler",
+            "council": true,
+            "noWar": true,
+            "noMarriage": true
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "adm": 2
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "influence",
+                            "amount": -2,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "SVEALAND"
+                              ]
+                            }
+                          },
+                          {
+                            "op": "removeTruce",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "sweden"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "sweden"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "denmark",
+                        "steps": [
+                          {
+                            "op": "war",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "norway"
+                              ]
+                            },
+                            "breakTruce": true,
+                            "breakAlliance": true,
+                            "mandatory": true
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "128-2",
@@ -63630,9 +67584,136 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Knut Alvsson Tre Rosor, b. 1455 – d. 1502; правитель Norway; смертность — квадрат; 1 / 2 / 2; два символа пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Knut Alvsson Tre Rosor",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "квадрат",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "denmark",
+                        "steps": [
+                          {
+                            "op": "war",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "norway"
+                              ]
+                            },
+                            "breakTruce": true,
+                            "breakAlliance": true,
+                            "mandatory": true
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": 2,
+                              "mil": 2
+                            }
+                          },
+                          {
+                            "op": "influence",
+                            "amount": 2,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "SVEALAND"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "denmark"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "reject",
+                            "keep": true
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "129-1",
@@ -63666,9 +67747,181 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Iona, 1459–1470; правитель Novgorod; смертность — крест; 2 / 2 / 1; красный перечёркнутый символ на ленте, портрет не напечатан.",
-          "ruler": null,
+          "ruler": {
+            "name": "Iona",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "mil": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "unrest",
+                                    "count": 2,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "any",
+                                      "vassals": true,
+                                      "areas": [
+                                        "MOSCOW & RYAZAN"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "op": "rebels",
+                                    "amount": 3,
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "MOSCOW & RYAZAN"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "op": "each",
+                                    "who": "actor",
+                                    "steps": [
+                                      {
+                                        "op": "choice",
+                                        "optional": true,
+                                        "choices": [
+                                          {
+                                            "id": "yes",
+                                            "steps": [
+                                              {
+                                                "op": "pay",
+                                                "values": {
+                                                  "mil": 1
+                                                }
+                                              },
+                                              {
+                                                "op": "select",
+                                                "key": "a",
+                                                "selector": {
+                                                  "kind": "areas",
+                                                  "owner": "novgorod"
+                                                },
+                                                "count": 1
+                                              },
+                                              {
+                                                "op": "unrest",
+                                                "count": 2,
+                                                "selector": {
+                                                  "kind": "towns",
+                                                  "owner": "any",
+                                                  "vassals": true,
+                                                  "areas": [
+                                                    "$a"
+                                                  ]
+                                                }
+                                              },
+                                              {
+                                                "op": "rebels",
+                                                "amount": 3,
+                                                "selector": {
+                                                  "kind": "areas",
+                                                  "names": [
+                                                    "$a"
+                                                  ]
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "id": "no",
+                                            "steps": []
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2
+                            }
+                          },
+                          {
+                            "op": "truce",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "muscovy"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "129-2",
@@ -63702,9 +67955,161 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Mikhail (WHITE RUTHENIA), Olelkovich, 1470–1471; смертность — треугольник; 2 / 3 / 1; один символ кавалерии, герб Novgorod; портрет не напечатан.",
-          "ruler": null,
+          "ruler": {
+            "name": "Mikhail Olelkovich",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "треугольник",
+            "battleDice": "1 Cavalry Die",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "WHITE RUTHENIA"
+            ]
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "lithuania"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "lithuania"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "muscovy"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "removeTruce",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "muscovy"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2,
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "discardCharacter",
+                            "role": "advisor"
+                          },
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "lithuania",
+                                "poland"
+                              ]
+                            },
+                            "count": 2
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "muscovy"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "muscovy"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "130-1",
@@ -63738,9 +68143,117 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Uzun Hasan, Aq Qoyunlu, 1452/67–1478; правитель Persia; смертность — круг; 2 / 3 / 4; три символа кавалерии.",
-          "ruler": null,
+          "ruler": {
+            "name": "Uzun Hasan, Aq Qoyunlu",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 4
+            },
+            "mortality": "круг",
+            "battleDice": "3 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "exhaust",
+                            "amount": 3
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "province",
+                            "kind": "town",
+                            "selector": {
+                              "kind": "provinces",
+                              "names": [
+                                "Urfa",
+                                "Mush",
+                                "Erzurum"
+                              ]
+                            },
+                            "count": "all",
+                            "replace": true
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "CAUCASUS",
+                                "PERSIA"
+                              ]
+                            },
+                            "count": 2
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "georgia",
+                                "trebizond"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject",
+                            "keep": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "130-2",
@@ -63774,9 +68287,151 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ismā‘īl I Safavi, 1483–1524; правитель Persia; смертность — треугольник; 4 / 3 / 3; три символа кавалерии.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ismā‘īl I Safavi",
+            "abilities": {
+              "adm": 4,
+              "dip": 3,
+              "mil": 3
+            },
+            "mortality": "треугольник",
+            "battleDice": "3 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "a",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "TRANSCAUCASIA",
+                            "CAUCASUS",
+                            "KURDISTAN"
+                          ]
+                        },
+                        "count": 3,
+                        "distribute": true
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 3,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "TRANSCAUCASIA",
+                            "CAUCASUS",
+                            "KURDISTAN"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "setAreaFaith",
+                        "areas": [
+                          "TRANSCAUCASIA",
+                          "CAUCASUS",
+                          "KURDISTAN"
+                        ],
+                        "faith": "shia"
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1,
+                              "manpowerBonus": 2
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "near": "self",
+                                      "continents": [
+                                        "Индия и Аравия"
+                                      ]
+                                    },
+                                    "count": 2
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "mil": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": "Noble Knights",
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "131-1",
@@ -63810,9 +68465,141 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Amedeo IX di Savoia, 1465–1472; правитель Savoy; смертность — крест; 2 / 1 / 1; один символ пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Amedeo IX di Savoia",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "france"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "france"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "influence",
+                            "amount": 3,
+                            "selector": {
+                              "kind": "areas",
+                              "owner": "france"
+                            }
+                          },
+                          {
+                            "op": "influence",
+                            "amount": -2,
+                            "selector": {
+                              "kind": "areas",
+                              "hre": true
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "emperor"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "emperor"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "influence",
+                            "amount": 2,
+                            "selector": {
+                              "kind": "areas",
+                              "near": "self",
+                              "hre": true
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "influence",
+                            "amount": -2,
+                            "selector": {
+                              "kind": "areas",
+                              "owner": "france"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 2
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "131-2",
@@ -63846,9 +68633,156 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Carlo III di Savoia, 1504–1553; правитель Savoy; смертность — квадрат; 1 / 3 / 1.",
-          "ruler": null,
+          "ruler": {
+            "name": "Carlo III di Savoia",
+            "abilities": {
+              "adm": 1,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "квадрат",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "truce",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true,
+                              "near": "self",
+                              "notAtWarWith": "self"
+                            },
+                            "count": "all"
+                          },
+                          {
+                            "op": "each",
+                            "who": "$last",
+                            "steps": [
+                              {
+                                "op": "if",
+                                "condition": {
+                                  "unitsNear": "LOMBARDY"
+                                },
+                                "steps": [
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "LOMBARDY"
+                                      ]
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "mil": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "choice",
+                                    "optional": true,
+                                    "choices": [
+                                      {
+                                        "id": "yes",
+                                        "steps": [
+                                          {
+                                            "op": "action",
+                                            "action": "activate",
+                                            "landOnly": true,
+                                            "toAreasOf": "savoy"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "no",
+                                        "steps": []
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 2
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 2
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "LOMBARDY"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "132-1",
@@ -63882,9 +68816,150 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ernst von Wettin, 1464–1486; правитель Saxony; смертность — круг; 1 / 2 / 1; один символ пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ernst von Wettin",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "круг",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "unrest",
+                "count": 2,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "vassals": true,
+                  "areas": [
+                    "SAXONY"
+                  ]
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "select",
+                                    "key": "t",
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "areas": [
+                                        "SAXONY"
+                                      ]
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "townToDnpr",
+                                    "town": "$t",
+                                    "marriage": true
+                                  },
+                                  {
+                                    "op": "unrest",
+                                    "count": "all",
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "vassals": true
+                                    },
+                                    "remove": true
+                                  },
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "stability": 1
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "rebels",
+                            "amount": 2,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "SAXONY"
+                              ]
+                            }
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "BOHEMIA"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "132-2",
@@ -63918,9 +68993,152 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Frederick III von Wettin, 1486–1525; правитель Saxony; смертность — треугольник; 3 / 3 / 2; один символ пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Frederick III von Wettin",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 2,
+                                      "ducats": 5
+                                    }
+                                  },
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "research",
+                                            "idea": {
+                                              "deck": "adm"
+                                            },
+                                            "values": {}
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "draw",
+                                            "deck": "adm",
+                                            "count": 3
+                                          },
+                                          {
+                                            "op": "discardHand",
+                                            "count": 1,
+                                            "deck": "adm"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "influence",
+                            "amount": 2,
+                            "selector": {
+                              "kind": "areas",
+                              "near": "self"
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "bohemia"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersNear": "BOHEMIA",
+                          "except": [
+                            "realm"
+                          ]
+                        },
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "BOHEMIA"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "133-1",
@@ -63954,9 +69172,156 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "James III Stuart, 1460–1488; правитель Scotland; смертность — крест; 1 / 2 / 1; один символ пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "James III Stuart",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "unrest",
+                "count": 1,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "vassals": true,
+                  "areas": [
+                    "SCOTLAND"
+                  ]
+                }
+              },
+              {
+                "op": "rebels",
+                "amount": 2,
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "SCOTLAND"
+                  ]
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "stability": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "removeRebels",
+                                    "area": "SCOTLAND",
+                                    "count": 2
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "relation",
+                        "type": "marriage",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "denmark",
+                            "norway",
+                            "england"
+                          ]
+                        },
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 1
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "SCOTLAND"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "133-2",
@@ -63990,9 +69355,169 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "James IV Stuart, 1488–1513; правитель Scotland; смертность — квадрат; 2 / 3 / 1; два символа пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "James IV Stuart",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "квадрат",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "unrest",
+                "count": 1,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "vassals": true,
+                  "areas": [
+                    "SCOTLAND"
+                  ]
+                }
+              },
+              {
+                "op": "rebels",
+                "amount": 2,
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "SCOTLAND"
+                  ]
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "dip": 1
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "mil": 1
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "unrest",
+                                            "count": "all",
+                                            "selector": {
+                                              "kind": "towns",
+                                              "owner": "any",
+                                              "vassals": true,
+                                              "areas": [
+                                                "SCOTLAND"
+                                              ]
+                                            },
+                                            "remove": true
+                                          },
+                                          {
+                                            "op": "removeRebels",
+                                            "area": "SCOTLAND",
+                                            "count": "all"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "claim",
+                                            "selector": {
+                                              "kind": "areas",
+                                              "names": [
+                                                "NORTHUMBRIA"
+                                              ]
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "reject",
+                            "keep": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "134-1",
@@ -64026,9 +69551,158 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ludwig von Erlichshausen, 1449–1467; правитель Teutonic Order; смертность — крест; 1 / 1 / 1; один символ кавалерии, портрет не напечатан.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ludwig von Erlichshausen",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "1 Cavalry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "blockade",
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "port": true
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "poland",
+                        "steps": [
+                          {
+                            "op": "war",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "teutonic-order"
+                              ]
+                            },
+                            "mandatory": true
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "action",
+                                    "action": "recruit",
+                                    "halfCost": true,
+                                    "maximum": 5,
+                                    "mercenaryOnly": true
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "PRUSSIA"
+                          ]
+                        },
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2,
+                              "stability": -2
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "action",
+                                    "action": "trade"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "134-2",
@@ -64062,9 +69736,107 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Martin von Wetzhausen, 1477–1489; правитель Teutonic Order; смертность — треугольник; 2 / 1 / 2; один символ кавалерии, портрет не напечатан.",
-          "ruler": null,
+          "ruler": {
+            "name": "Martin von Wetzhausen",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "1 Cavalry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "near": "poland"
+                            },
+                            "count": 1,
+                            "save": "ally"
+                          },
+                          {
+                            "op": "if",
+                            "condition": {
+                              "npr": "$ally"
+                            },
+                            "steps": [
+                              {
+                                "op": "influence",
+                                "amount": 2,
+                                "selector": {
+                                  "kind": "areas",
+                                  "owner": "$ally"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "action",
+                        "action": "war"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2,
+                              "mil": -2,
+                              "adm": 2
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "poland"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "135-1",
@@ -64100,7 +69872,120 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "influence",
+                                    "amount": 2,
+                                    "selector": {
+                                      "kind": "areas",
+                                      "daggerSea": true
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "develop",
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "small": true
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "expand",
+                                    "selector": {
+                                      "kind": "nodes",
+                                      "names": [
+                                        "Genoa"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "action",
+                        "action": "trade"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "ALGERIA",
+                                "NORTH SAHARA"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "action",
+                        "action": "recruit"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "135-2",
@@ -64134,9 +70019,120 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Muhammad IV Hafsid, 1494–1526; правитель Tunis; смертность — круг; 2 / 1 / 1; один символ пехоты.",
-          "ruler": null,
+          "ruler": {
+            "name": "Muhammad IV Hafsid",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "круг",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-1-lithuania-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "pirate",
+                        "selector": {
+                          "kind": "nodes",
+                          "names": [
+                            "Genoa",
+                            "Adriatic Sea",
+                            "Sevilla",
+                            "Alexandria"
+                          ]
+                        },
+                        "count": 3,
+                        "distribute": true
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "action",
+                                    "action": "trade",
+                                    "ignorePirates": true
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "pay",
+                            "values": {
+                              "mil": 2
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": 1
+                            }
+                          },
+                          {
+                            "op": "influence",
+                            "amount": 2,
+                            "selector": {
+                              "kind": "areas",
+                              "faith": "catholic"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "21A-3",
@@ -64171,7 +70167,63 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-2-a-events.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "select",
+                "key": "n",
+                "selector": {
+                  "kind": "realms",
+                  "npr": true,
+                  "near": {
+                    "kind": "realms",
+                    "players": true,
+                    "allowSelf": true
+                  },
+                  "peaceful": true,
+                  "mainMap": true
+                },
+                "count": 1
+              },
+              {
+                "op": "nprToDnpr",
+                "realm": "$n",
+                "extraProvinces": 3
+              },
+              {
+                "op": "select",
+                "key": "a",
+                "selector": {
+                  "kind": "areas",
+                  "near": "$n"
+                },
+                "count": 1
+              },
+              {
+                "op": "rebels",
+                "amount": 3,
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "$a"
+                  ]
+                }
+              },
+              {
+                "op": "unrest",
+                "count": 2,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "vassals": true,
+                  "areas": [
+                    "$a"
+                  ]
+                }
+              }
+            ]
+          }
         },
         {
           "id": "22A-3",
@@ -64205,7 +70257,100 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-2-a-events.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "faith",
+                "religion": "protestant",
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "ROYAL HUNGARY",
+                    "TRANSYLVANIA"
+                  ]
+                },
+                "count": 1
+              },
+              {
+                "op": "each",
+                "who": {
+                  "playersWith": {
+                    "any": [
+                      {
+                        "married": "hungary"
+                      },
+                      {
+                        "truceWith": "hungary"
+                      }
+                    ]
+                  }
+                },
+                "steps": [
+                  {
+                    "op": "claim",
+                    "selector": {
+                      "kind": "areas",
+                      "realms": [
+                        "hungary",
+                        "croatia"
+                      ]
+                    },
+                    "count": 2
+                  }
+                ]
+              },
+              {
+                "op": "choice",
+                "optional": true,
+                "choices": [
+                  {
+                    "id": "yes",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 3
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "mil": 3
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "claimedTowns",
+                        "realms": [
+                          "hungary",
+                          "croatia"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "no",
+                    "steps": []
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "23A-3",
@@ -64253,7 +70398,122 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-2-a-events.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "dnpr",
+                "realm": "mughals",
+                "colour": "pink",
+                "selector": {
+                  "kind": "provinces",
+                  "names": [
+                    "Delhi",
+                    "Doab"
+                  ]
+                },
+                "count": "all",
+                "replace": true,
+                "overrideCore": true
+              },
+              {
+                "op": "dnpr",
+                "realm": "bukhara",
+                "colour": "green",
+                "selector": {
+                  "kind": "provinces",
+                  "names": [
+                    "Samarkand"
+                  ]
+                },
+                "count": "all",
+                "replace": true,
+                "overrideCore": true
+              },
+              {
+                "op": "dnpr",
+                "realm": "kazakh",
+                "colour": "blue",
+                "selector": {
+                  "kind": "provinces",
+                  "names": [
+                    "Kazakhstan"
+                  ]
+                },
+                "count": "all",
+                "replace": true,
+                "overrideCore": true
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "relation",
+                                "type": "alliance",
+                                "selector": {
+                                  "kind": "realms",
+                                  "ids": [
+                                    "dnpr-pink",
+                                    "dnpr-green",
+                                    "dnpr-blue"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "action",
+                                "action": "trade",
+                                "draw": 5
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "near": [
+                            "dnpr-pink",
+                            "dnpr-green",
+                            "dnpr-blue"
+                          ],
+                          "nearOwnTownOrShip": true
+                        },
+                        "count": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "22A-4",
@@ -64297,7 +70557,87 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-2-a-events.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "gain",
+                "values": {
+                  "mil": 1
+                }
+              },
+              {
+                "op": "each",
+                "who": {
+                  "playersWith": {
+                    "any": [
+                      {
+                        "stabilityBelow": 0
+                      },
+                      {
+                        "exhaustedAtLeast": 3
+                      },
+                      {
+                        "dissent": true
+                      }
+                    ]
+                  }
+                },
+                "steps": [
+                  {
+                    "op": "choice",
+                    "main": true,
+                    "choices": [
+                      {
+                        "id": "A",
+                        "steps": [
+                          {
+                            "op": "pay",
+                            "values": {
+                              "adm": 3,
+                              "ducats": 8
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -3
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "id": "B",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "vassals": true
+                            },
+                            "rebelsPer": 1
+                          },
+                          {
+                            "op": "unrestPerNegativeStability",
+                            "unrest": 2,
+                            "mil": 1
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "23A-4",
@@ -64401,9 +70741,125 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Joan III de Trastámara, b. 1509 – d. 1509; правитель Aragon; смертность — треугольник; Administrative 1, Diplomatic 3, Military 3; три Infantry Dice; герб Aragon; значок Ill Health на ленте.",
-          "ruler": null,
+          "ruler": {
+            "name": "Joan III de Trastámara",
+            "abilities": {
+              "adm": 1,
+              "dip": 3,
+              "mil": 3
+            },
+            "mortality": "треугольник",
+            "battleDice": "3 Infantry Dice",
+            "illHealth": 1,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "if",
+                            "condition": {
+                              "allied": "castile"
+                            },
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 2
+                                }
+                              },
+                              {
+                                "op": "each",
+                                "who": "castile",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "mil": 2
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "castile"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "castile"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "marriageToClaim",
+                        "a": "aragon",
+                        "b": "castile"
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "france"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "218-2",
@@ -64437,9 +70893,140 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ferran d’Aragón, (1566–1575); правитель Aragon; смертность — квадрат; Administrative 3, Diplomatic 2, Military 1; один Infantry Die; герб Aragon.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ferran d’Aragón",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "квадрат",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "papal-states",
+                                "venice",
+                                "florence",
+                                "genoa"
+                              ]
+                            },
+                            "count": 2,
+                            "save": "league"
+                          },
+                          {
+                            "op": "influence",
+                            "amount": 3,
+                            "selector": {
+                              "kind": "areas",
+                              "owner": "$league"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersWith": {
+                            "faith": "muslim"
+                          }
+                        },
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "mil": 1
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "areasOrNear": [
+                                        [
+                                          "SICILY"
+                                        ],
+                                        [
+                                          "SICILY"
+                                        ]
+                                      ],
+                                      "hasHoldingOf": "aragon",
+                                      "orNames": [
+                                        "SICILY"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "pirate",
+                        "selector": {
+                          "kind": "nodes",
+                          "names": [
+                            "Genoa"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "units",
+                        "type": "galley",
+                        "amount": 3
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "219-1",
@@ -64473,7 +71060,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Wilhelm IV Wittelsbach, 1508–1550; правитель Bavaria; смертность — круг; Administrative 3, Diplomatic 1, Military 1; два Infantry Dice; герб Bavaria.",
-          "ruler": null,
+          "ruler": {
+            "name": "Wilhelm IV Wittelsbach",
+            "abilities": {
+              "adm": 3,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "круг",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md",
           "program": null
         },
@@ -64509,7 +71107,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Wilhelm V Wittelsbach, 1579–1597; правитель Bavaria; смертность — крест; Administrative 2, Diplomatic 2, Military 1; два Infantry Dice; герб Bavaria.",
-          "ruler": null,
+          "ruler": {
+            "name": "Wilhelm V Wittelsbach",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md",
           "program": {
             "version": 2,
@@ -64637,7 +71246,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ferdinand I Habsburkové, 1526–1562; правитель Bohemia; смертность — треугольник; Administrative 2, Diplomatic 2, Military 3; один Infantry Die; герб Bohemia.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ferdinand I Habsburkové",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "треугольник",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md",
           "program": {
             "version": 2,
@@ -64778,7 +71398,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Rudolf II Habsburkové, 1576–1612; правитель Bohemia; смертность — квадрат; Administrative 3, Diplomatic 2, Military 1; один Infantry Die; герб Bohemia.",
-          "ruler": null,
+          "ruler": {
+            "name": "Rudolf II Habsburkové",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "квадрат",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md",
           "program": null
         },
@@ -64823,7 +71454,88 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-2-b-events-265-269.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersWith": {
+                            "distantTowns": true
+                          }
+                        },
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "core": "self"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 2
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self",
+                          "distant": true
+                        }
+                      },
+                      {
+                        "op": "research",
+                        "idea": "Tolerance",
+                        "values": {}
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersWith": {
+                            "distantTowns": true
+                          },
+                          "except": [
+                            "actor"
+                          ]
+                        },
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "distant": true
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "266B",
@@ -64857,9 +71569,115 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Andrea (LOMBARDY), Doria, b. 1466 – d. 1560; смертность — треугольник; Administrative 2, Diplomatic 2, Military 2; три Artillery Dice; золотой щит; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Andrea Doria",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "3 Artillery Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "LOMBARDY"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-2-b-events-265-269.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "shipPaid",
+                        "maximum": 8,
+                        "type": "galley",
+                        "ducats": 2
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "action",
+                                "action": "naval"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "action",
+                                "action": "war"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "navalAllies"
+                      },
+                      {
+                        "op": "if",
+                        "condition": {
+                          "cardinals": 1,
+                          "selector": {
+                            "kind": "fleets",
+                            "galley": true
+                          }
+                        },
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "eventLeader",
+                                    "role": "admiral"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "267B",
@@ -64905,7 +71723,117 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-2-b-events-265-269.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "ducats": 4
+                                }
+                              },
+                              {
+                                "op": "action",
+                                "action": "explore",
+                                "ignoreSkull": true,
+                                "onTerritory": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "colonists": 2
+                                    }
+                                  }
+                                ],
+                                "onDistantNpr": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "gain",
+                                            "values": {
+                                              "dip": 1
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "gain",
+                                            "values": {
+                                              "mil": 1
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 2
+                                }
+                              },
+                              {
+                                "op": "research",
+                                "idea": "Quest for the New World",
+                                "values": {},
+                                "noPrestige": true
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "268B",
@@ -64992,7 +71920,48 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-2-b-events-265-269.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "personalUnion"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "relation",
+                        "type": "marriage",
+                        "selector": {
+                          "kind": "realms",
+                          "npr": true,
+                          "near": "self"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "influence",
+                        "amount": 3,
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "$bride"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "270B",
@@ -65084,7 +72053,118 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-2-b-events-270-274.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "dnpr",
+                "realm": "moldavia",
+                "colour": "blue",
+                "selector": {
+                  "kind": "provinces",
+                  "names": [
+                    "Hunyad",
+                    "Torda",
+                    "Tirgoviste",
+                    "Buzau",
+                    "Suceava",
+                    "Basarabia"
+                  ]
+                },
+                "count": 5,
+                "upTo": true,
+                "replace": true,
+                "overrideCore": true
+              },
+              {
+                "op": "each",
+                "who": {
+                  "playersNear": "$affectedAreas"
+                },
+                "steps": [
+                  {
+                    "op": "claim",
+                    "selector": {
+                      "kind": "areas",
+                      "names": [
+                        "$affectedAreas"
+                      ]
+                    },
+                    "count": 1
+                  }
+                ]
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "a",
+                        "selector": {
+                          "kind": "areas",
+                          "names": "$affectedAreas",
+                          "near": "self"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "influence",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$a"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "province",
+                        "kind": "vassal",
+                        "selector": {
+                          "kind": "provinces",
+                          "names": [
+                            "Hunyad",
+                            "Torda",
+                            "Tirgoviste",
+                            "Buzau",
+                            "Suceava",
+                            "Basarabia"
+                          ],
+                          "areas": [
+                            "$a"
+                          ]
+                        },
+                        "count": 2,
+                        "replace": true
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "MOLDAVIA"
+                          ]
+                        },
+                        "near": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "272B",
@@ -65130,7 +72210,93 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-2-b-events-270-274.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "influence",
+                "amount": 2,
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "ESTONIA & LIVONIA"
+                  ]
+                }
+              },
+              {
+                "op": "each",
+                "who": {
+                  "playersWith": {
+                    "influenceIn": "ESTONIA & LIVONIA"
+                  }
+                },
+                "steps": [
+                  {
+                    "op": "claim",
+                    "selector": {
+                      "kind": "areas",
+                      "names": [
+                        "ESTONIA & LIVONIA"
+                      ]
+                    },
+                    "count": 1
+                  }
+                ]
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "if",
+                        "condition": {
+                          "nearAreas": [
+                            "ESTONIA & LIVONIA"
+                          ]
+                        },
+                        "steps": [
+                          {
+                            "op": "province",
+                            "kind": "vassal",
+                            "selector": {
+                              "kind": "provinces",
+                              "npr": true,
+                              "areas": [
+                                "ESTONIA & LIVONIA"
+                              ]
+                            },
+                            "count": {
+                              "metric": "influenceIn",
+                              "area": "ESTONIA & LIVONIA"
+                            },
+                            "replace": true
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "dnprOfAdjacent",
+                        "owner": "livonian-order"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "273B",
@@ -65164,9 +72330,105 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ferrante (LOMBARDY), Gonzaga, b. 1507 – d. 1557; смертность — крест; Administrative 2, Diplomatic 1, Military 3; три Cavalry Dice; золотой щит; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ferrante Gonzaga",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 3
+            },
+            "mortality": "крест",
+            "battleDice": "3 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "LOMBARDY"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-2-b-events-270-274.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "action",
+                                "action": "war"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "mil": 3
+                                }
+                              },
+                              {
+                                "op": "research",
+                                "idea": {
+                                  "deck": "mil"
+                                },
+                                "values": {}
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "pay",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "eventLeader",
+                        "role": "general"
+                      },
+                      {
+                        "op": "action",
+                        "action": "activate",
+                        "landOnly": true,
+                        "siegeReward": {
+                          "mil": 1,
+                          "ducats": 10,
+                          "cardinal": -1,
+                          "illHealthToken": true
+                        }
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "274B",
@@ -65200,9 +72462,103 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Erasmus Roterodamus, b. 1466 – d. 1536; советник; смертность — крест; Administrative +3; стоимость 4.",
-          "ruler": null,
+          "ruler": {
+            "name": "Erasmus Roterodamus",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "advisor",
+            "advisor": {
+              "type": "adm",
+              "skill": 3,
+              "upkeep": 4
+            }
+          },
           "source": "cards/dd-events-age-2-b-events-270-274.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "ideaRow"
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "faith",
+                                "religion": "diverse",
+                                "selector": {
+                                  "kind": "areas",
+                                  "owner": "self"
+                                },
+                                "count": 1
+                              },
+                              {
+                                "op": "eventAdvisorCard"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 3
+                                }
+                              },
+                              {
+                                "op": "research",
+                                "idea": {
+                                  "deck": "dip"
+                                },
+                                "values": {}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "202-3",
@@ -65236,7 +72592,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Carlos I (V) Habsburgo, 1516–1556; правитель Castile; смертность — крест; Administrative 2, Diplomatic 3, Military 3; три Infantry Dice; герб Castile.",
-          "ruler": null,
+          "ruler": {
+            "name": "Carlos I (V) Habsburgo",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 3
+            },
+            "mortality": "крест",
+            "battleDice": "3 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-b-events-270-274.md",
           "program": null
         },
@@ -65272,9 +72639,142 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Marie Habsbourg, (1531–1555); правитель Burgundy; смертность — круг; Administrative 4, Diplomatic 1, Military 1; герб Burgundy.",
-          "ruler": null,
+          "ruler": {
+            "name": "Marie Habsbourg",
+            "abilities": {
+              "adm": 4,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "круг",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "pirate",
+                        "selector": {
+                          "kind": "nodes",
+                          "names": [
+                            "North Sea"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "shipPaid",
+                            "maximum": 4,
+                            "type": "lightShip",
+                            "ducats": 1,
+                            "vassalPorts": true
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 2
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "ducats": 6
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "relation",
+                                    "type": "marriage",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "ownsProvince": "Lothian"
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "influence",
+                                    "amount": 2,
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "SCOTLAND"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "221-2",
@@ -65308,9 +72808,182 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Albert Habsburg, 1598–1621; правитель Burgundy; смертность — крест; Administrative 2, Diplomatic 2, Military 2; один Infantry Die; герб Burgundy.",
-          "ruler": null,
+          "ruler": {
+            "name": "Albert Habsburg",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "крест",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "a",
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "burgundy"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "faith",
+                                "religion": "counter-reformed",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "$a"
+                                  ]
+                                },
+                                "count": "all"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "faith",
+                                "religion": "protestant",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "$a"
+                                  ]
+                                },
+                                "count": "all"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "$a"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 4,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$a"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "truce",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true,
+                              "near": "self",
+                              "peaceful": true
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": "Tolerance",
+                                    "values": {}
+                                  },
+                                  {
+                                    "op": "unrest",
+                                    "count": 1,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "vassals": true
+                                    },
+                                    "remove": true
+                                  },
+                                  {
+                                    "op": "moveCapital",
+                                    "optional": true
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "222-1",
@@ -65344,9 +73017,159 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Cosimo I de’ Medici, 1537–1574; правитель Florence; смертность — треугольник; Administrative 2, Diplomatic 3, Military 3; один Infantry Die; герб Florence.",
-          "ruler": null,
+          "ruler": {
+            "name": "Cosimo I de’ Medici",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 3
+            },
+            "mortality": "треугольник",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": 1
+                            }
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "LOMBARDY",
+                                "CENTRAL ITALY"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "ids": [
+                                        "castile",
+                                        "emperor"
+                                      ]
+                                    },
+                                    "count": 1,
+                                    "both": {
+                                      "mil": 1
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "action",
+                                            "action": "recruit",
+                                            "halfCost": true,
+                                            "maximum": 4,
+                                            "mercenaryOnly": true
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "mil": 2
+                                            }
+                                          },
+                                          {
+                                            "op": "research",
+                                            "idea": "Defensive Mentality",
+                                            "values": {}
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "222-2",
@@ -65380,9 +73203,177 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ferdinando I de’ Medici, 1587–1609; правитель Florence; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; герб Florence.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ferdinando I de’ Medici",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "квадрат",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true,
+                              "notIds": [
+                                "$lastRealm"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "adm": 2
+                                            }
+                                          },
+                                          {
+                                            "op": "research",
+                                            "idea": "Bureaucracy",
+                                            "values": {}
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "dip": 2
+                                            }
+                                          },
+                                          {
+                                            "op": "research",
+                                            "idea": "Shrewd Trade Practices",
+                                            "values": {}
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "gain",
+                                            "values": {
+                                              "stability": 1
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "research",
+                                            "idea": "Tolerance",
+                                            "values": {}
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "223-1",
@@ -65416,9 +73407,140 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Devlet I Giray, (1551–1577); правитель Great Horde; смертность — круг; Administrative 1, Diplomatic 2, Military 3; два Cavalry Dice; герб Great Horde.",
-          "ruler": null,
+          "ruler": {
+            "name": "Devlet I Giray",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "круг",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "dip": 3
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "mil": 3
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "annexAllies",
+                                    "maxTax": 4,
+                                    "count": 2,
+                                    "adjacent": true
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": -1
+                            }
+                          },
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "expand",
+                                    "selector": {
+                                      "kind": "nodes"
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "action",
+                        "action": "trade"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "223-2",
@@ -65452,9 +73574,173 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ghazi II Giray, (1588–1596, 1597–1607); правитель Great Horde; смертность — треугольник; Administrative 2, Diplomatic 1, Military 2; два Infantry Dice; герб Great Horde.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ghazi II Giray",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "ottomans"
+                              ]
+                            },
+                            "count": 1,
+                            "both": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "near": "self",
+                              "alsoNear": "ottomans"
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "select",
+                            "key": "d",
+                            "selector": {
+                              "kind": "areas",
+                              "near": "self",
+                              "distant": true
+                            },
+                            "count": 2
+                          },
+                          {
+                            "op": "each",
+                            "who": "self",
+                            "steps": [
+                              {
+                                "op": "choice",
+                                "choices": [
+                                  {
+                                    "id": "0",
+                                    "steps": [
+                                      {
+                                        "op": "claim",
+                                        "selector": {
+                                          "kind": "areas",
+                                          "names": [
+                                            "$d"
+                                          ]
+                                        },
+                                        "count": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "1",
+                                    "steps": [
+                                      {
+                                        "op": "relation",
+                                        "type": "alliance",
+                                        "selector": {
+                                          "kind": "realms",
+                                          "npr": true,
+                                          "areas": "$d"
+                                        },
+                                        "count": 1
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "choice",
+                                "choices": [
+                                  {
+                                    "id": "0",
+                                    "steps": [
+                                      {
+                                        "op": "claim",
+                                        "selector": {
+                                          "kind": "areas",
+                                          "names": [
+                                            "$d"
+                                          ]
+                                        },
+                                        "count": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "1",
+                                    "steps": [
+                                      {
+                                        "op": "relation",
+                                        "type": "alliance",
+                                        "selector": {
+                                          "kind": "realms",
+                                          "npr": true,
+                                          "areas": "$d"
+                                        },
+                                        "count": 1
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "224-1",
@@ -65488,9 +73774,144 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "János I Szapolyai, 1526–1540; правитель Hungary; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; два Infantry Dice; герб Hungary.",
-          "ruler": null,
+          "ruler": {
+            "name": "János I Szapolyai",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "квадрат",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-hungary-lithuania-milan.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "ids": [
+                                        "ottomans",
+                                        "poland"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "austria",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 2
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "TRANSYLVANIA"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      },
+                      {
+                        "op": "succession",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "hungary"
+                          ],
+                          "allowSelf": true
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "224-2",
@@ -65524,9 +73945,164 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "János II Szapolyai, 1540–51 and 1556–70; правитель Hungary; смертность — крест; Administrative 1, Diplomatic 2, Military 1; герб Hungary; значок Ill Health на ленте. Последняя цифра второго диапазона дат на изображении мелкая; чтение «70» не вполне уверенное. Портрет не напечатан.",
-          "ruler": null,
+          "ruler": {
+            "name": "János II Szapolyai",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "",
+            "illHealth": 1,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-hungary-lithuania-milan.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "faith",
+                "religion": "protestant",
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "TRANSYLVANIA"
+                  ]
+                },
+                "count": "all"
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": "Tolerance",
+                                    "values": {}
+                                  },
+                                  {
+                                    "op": "unrest",
+                                    "count": 1,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "vassals": true
+                                    },
+                                    "remove": true
+                                  },
+                                  {
+                                    "op": "stateFaith",
+                                    "religion": "protestant"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "each",
+                            "who": {
+                              "playersNear": "hungary",
+                              "land": true
+                            },
+                            "steps": [
+                              {
+                                "op": "choice",
+                                "optional": true,
+                                "choices": [
+                                  {
+                                    "id": "yes",
+                                    "steps": [
+                                      {
+                                        "op": "pay",
+                                        "values": {
+                                          "adm": 3
+                                        }
+                                      },
+                                      {
+                                        "op": "research",
+                                        "idea": "Tolerance",
+                                        "values": {}
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "no",
+                                    "steps": []
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": "Inquisition",
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "225-1",
@@ -65560,9 +74136,141 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Žygimantas II Jogailaitis, 1548–1572; правитель Lithuania; смертность — круг; Administrative 2, Diplomatic 2, Military 1; один Cavalry Die; герб Lithuania.",
-          "ruler": null,
+          "ruler": {
+            "name": "Žygimantas II Jogailaitis",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "круг",
+            "battleDice": "1 Cavalry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-hungary-lithuania-milan.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "influence",
+                                    "amount": 4,
+                                    "selector": {
+                                      "kind": "areas",
+                                      "owner": "poland"
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "ducats": 6
+                                    }
+                                  },
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "stability": -1
+                                    }
+                                  },
+                                  {
+                                    "op": "vassalsToTowns",
+                                    "core": [
+                                      "poland",
+                                      "mazovia"
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "influence",
+                            "amount": -3,
+                            "selector": {
+                              "kind": "areas",
+                              "owner": "poland"
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "unrest",
+                                    "count": 2,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self"
+                                    },
+                                    "remove": true
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "225-2",
@@ -65596,9 +74304,159 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Steponas (TRANSYLV. / RED RUTH.), Batoras, 1576–1586; смертность — треугольник; Administrative 3, Diplomatic 1, Military 4; два Cavalry Dice; герб Lithuania на половине щита, вторая половина золотая; крест у портрета; значок Ill Health на ленте.",
-          "ruler": null,
+          "ruler": {
+            "name": "Steponas Batoras",
+            "abilities": {
+              "adm": 3,
+              "dip": 1,
+              "mil": 4
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 1,
+            "kind": "leader",
+            "homeAreas": [
+              "TRANSYLV.",
+              "RED RUTH."
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-2-hungary-lithuania-milan.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": {
+                                      "deck": "adm"
+                                    },
+                                    "values": {}
+                                  },
+                                  {
+                                    "op": "faith",
+                                    "religion": "counter-reformed",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "near": "LITHUANIA",
+                                      "include": true
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 2
+                        }
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "eventLeader",
+                                            "role": "general"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "appoint",
+                                            "role": "general",
+                                            "source": "discard"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "op": "action",
+                                    "action": "activate",
+                                    "landOnly": true
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "226-1",
@@ -65632,9 +74490,160 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Francesco II Sforza, 1521–1535; правитель Milan; смертность — крест; Administrative 3, Diplomatic 1, Military 1; один Infantry Die; герб Milan.",
-          "ruler": null,
+          "ruler": {
+            "name": "Francesco II Sforza",
+            "abilities": {
+              "adm": 3,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-hungary-lithuania-milan.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true,
+                              "notIds": [
+                                "$lastRealm"
+                              ]
+                            },
+                            "count": 1,
+                            "save": "ally"
+                          },
+                          {
+                            "op": "if",
+                            "condition": {
+                              "selector": {
+                                "kind": "realms",
+                                "ids": [
+                                  "$ally"
+                                ]
+                              }
+                            },
+                            "steps": [
+                              {
+                                "op": "if",
+                                "condition": {
+                                  "nearRealm": "$ally"
+                                },
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "dip": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "each",
+                                    "who": "$ally",
+                                    "steps": [
+                                      {
+                                        "op": "gain",
+                                        "values": {
+                                          "dip": 1
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "castile"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "castile"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "rulerHealth",
+                            "amount": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "LOMBARDY"
+                          ]
+                        },
+                        "count": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "226-2",
@@ -65668,9 +74677,145 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Carlo (SICILY, C. ITALY), d’Aragona Tagliavia, (1583–1592); смертность — треугольник; Administrative 3, Diplomatic 1, Military 2; два Artillery Dice; герб Milan на половине щита, вторая половина золотая; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Carlo d’Aragona Tagliavia",
+            "abilities": {
+              "adm": 3,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Artillery Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "SICILY",
+              "C. ITALY"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-2-hungary-lithuania-milan.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true,
+                              "near": "self"
+                            },
+                            "count": 1,
+                            "save": "ally"
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "$ally"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "if",
+                            "condition": {
+                              "selector": {
+                                "kind": "realms",
+                                "ids": [
+                                  "$ally"
+                                ]
+                              }
+                            },
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "stability": 1
+                                }
+                              },
+                              {
+                                "op": "removeClaim",
+                                "selector": {
+                                  "kind": "areas"
+                                },
+                                "count": "all"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "develop",
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "self",
+                                  "small": true
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "pay",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "eventLeader",
+                        "role": "any"
+                      },
+                      {
+                        "op": "action",
+                        "action": "activate"
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "227-1",
@@ -65704,9 +74849,157 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Muhammad I, as-sa’diyyūn, 1544–1557; правитель Morocco; смертность — круг; Administrative 3, Diplomatic 2, Military 3; три Cavalry Dice; герб Morocco.",
-          "ruler": null,
+          "ruler": {
+            "name": "Muhammad I, as-sa’diyyūn",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "круг",
+            "battleDice": "3 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-morocco-norway-novgorod.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "NORTHERN MOROCCO"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "NORTHERN MOROCCO"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "unrest",
+                        "count": "all",
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "SOUTHERN MOROCCO"
+                          ]
+                        },
+                        "remove": true
+                      },
+                      {
+                        "op": "removeRebels",
+                        "area": "SOUTHERN MOROCCO",
+                        "count": "all"
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersNear": "NORTHERN MOROCCO"
+                        },
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "NORTHERN MOROCCO"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 3,
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "endAllAlliances"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": 1,
+                              "ducats": -7
+                            }
+                          },
+                          {
+                            "op": "reject"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "227-2",
@@ -65740,9 +75033,187 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ahmad II, as-sa’diyyūn, 1578–1603; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 2, Military 4; два Cavalry Dice; герб Morocco.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ahmad II, as-sa’diyyūn",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 4
+            },
+            "mortality": "квадрат",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-morocco-norway-novgorod.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "claim",
+                                            "selector": {
+                                              "kind": "areas",
+                                              "near": "self",
+                                              "continents": [
+                                                "Африка"
+                                              ]
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "relation",
+                                            "type": "alliance",
+                                            "selector": {
+                                              "kind": "realms",
+                                              "ids": [
+                                                "timbuktu",
+                                                "mali",
+                                                "songhai"
+                                              ]
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 1
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "colonists": 2
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "develop",
+                                            "selector": {
+                                              "kind": "towns",
+                                              "owner": "self",
+                                              "small": true,
+                                              "names": [
+                                                "Marrakech",
+                                                "Sus",
+                                                "Tafilalt"
+                                              ]
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "action",
+                                            "action": "trade"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "228-1",
@@ -65776,9 +75247,182 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Christian II Oldenburg, 1513–1523, d. 1559; правитель Norway; смертность — крест; Administrative 2, Diplomatic 2, Military 1; два Infantry Dice; герб Norway.",
-          "ruler": null,
+          "ruler": {
+            "name": "Christian II Oldenburg",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-morocco-norway-novgorod.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "cardinal": 1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "removeFaithToken",
+                                    "faith": "protestant",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "owner": "self"
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "ØSTLANDET"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "dip": 2
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "faith",
+                        "religion": "protestant",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "ØSTLANDET"
+                          ]
+                        },
+                        "count": "all"
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "stateFaith",
+                                            "religion": "protestant"
+                                          },
+                                          {
+                                            "op": "gain",
+                                            "values": {
+                                              "ducats": 8
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "gain",
+                                            "values": {
+                                              "mil": 1
+                                            }
+                                          },
+                                          {
+                                            "op": "claim",
+                                            "selector": {
+                                              "kind": "areas",
+                                              "names": [
+                                                "SVEALAND"
+                                              ]
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "228-2",
@@ -65812,9 +75456,166 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Christina Oldenburg, b. 1521 – d. 1590; правитель Norway; смертность — треугольник; Administrative 2, Diplomatic 3, Military 2; герб Norway.",
-          "ruler": null,
+          "ruler": {
+            "name": "Christina Oldenburg",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-morocco-norway-novgorod.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "develop",
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "small": true
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "relation",
+                                    "type": "marriage",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "ids": [
+                                        "scotland"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "expand",
+                                    "selector": {
+                                      "kind": "nodes",
+                                      "names": [
+                                        "North Sea"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "action",
+                        "action": "trade"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "action",
+                                            "action": "explore"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "dip": 3
+                                            }
+                                          },
+                                          {
+                                            "op": "research",
+                                            "idea": "Mercantilism",
+                                            "values": {}
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "229-1",
@@ -65848,9 +75649,190 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Andrey (CENTRAL RUSSIA), Kurbsky, b. 1528 – d. 1583; смертность — круг; Administrative 2, Diplomatic 2, Military 3; два Cavalry Dice; герб Novgorod; фиолетовый православный крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Andrey Kurbsky",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "круг",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "CENTRAL RUSSIA"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-2-morocco-norway-novgorod.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "a",
+                        "selector": {
+                          "kind": "areas",
+                          "near": "NOVGOROD"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "$a"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$a"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "mil": 1
+                                }
+                              },
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "hasUnrest": true
+                                },
+                                "count": 1
+                              },
+                              {
+                                "op": "relation",
+                                "type": "alliance",
+                                "selector": {
+                                  "kind": "realms",
+                                  "near": "muscovy"
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 1
+                                }
+                              },
+                              {
+                                "op": "eventLeader",
+                                "role": "general"
+                              },
+                              {
+                                "op": "choice",
+                                "choices": [
+                                  {
+                                    "id": "0",
+                                    "steps": [
+                                      {
+                                        "op": "claim",
+                                        "selector": {
+                                          "kind": "areas",
+                                          "names": [
+                                            "ESTONIA & LIVONIA"
+                                          ]
+                                        },
+                                        "count": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "1",
+                                    "steps": [
+                                      {
+                                        "op": "influence",
+                                        "amount": 2,
+                                        "selector": {
+                                          "kind": "areas",
+                                          "names": [
+                                            "ESTONIA & LIVONIA"
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "2",
+                                    "steps": [
+                                      {
+                                        "op": "removeCoreToken",
+                                        "area": "ESTONIA & LIVONIA"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "229-2",
@@ -65884,9 +75866,148 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Pimen, 1552–1570; правитель Novgorod; смертность — квадрат; Administrative 2, Diplomatic 3, Military 1; герб Novgorod; портрет не напечатан.",
-          "ruler": null,
+          "ruler": {
+            "name": "Pimen",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "квадрат",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-morocco-norway-novgorod.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "if",
+                            "condition": {
+                              "ownsAllIn": [
+                                "MOSCOW & RYAZAN"
+                              ]
+                            },
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 3
+                                }
+                              },
+                              {
+                                "op": "choice",
+                                "optional": true,
+                                "choices": [
+                                  {
+                                    "id": "yes",
+                                    "steps": [
+                                      {
+                                        "op": "reject",
+                                        "keep": true
+                                      },
+                                      {
+                                        "op": "changeRealm",
+                                        "realm": "muscovy"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "no",
+                                    "steps": []
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reduceTown",
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "names": [
+                                "Novgorod"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "lithuania"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "if",
+                            "condition": {
+                              "ownsAllIn": [
+                                "LITHUANIA"
+                              ]
+                            },
+                            "steps": [
+                              {
+                                "op": "choice",
+                                "optional": true,
+                                "choices": [
+                                  {
+                                    "id": "yes",
+                                    "steps": [
+                                      {
+                                        "op": "changeRealm",
+                                        "realm": "lithuania"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "no",
+                                    "steps": []
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "230-1",
@@ -65920,9 +76041,207 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Thamāsp I Ṣafavī, 1524–1576; правитель Persia; смертность — треугольник; Administrative 2, Diplomatic 1, Military 2; два Cavalry Dice; герб Persia.",
-          "ruler": null,
+          "ruler": {
+            "name": "Thamāsp I Ṣafavī",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "TRANSCAUCASIA"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 3,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "TRANSCAUCASIA"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "adm": 2
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersNear": "persia"
+                        },
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 1,
+                                      "ducats": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "unrest",
+                                    "count": 1,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "persia",
+                                      "vassals": true
+                                    }
+                                  },
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "claim",
+                                            "selector": {
+                                              "kind": "areas",
+                                              "names": [
+                                                "$affectedAreas"
+                                              ]
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "rebels",
+                                            "amount": 2,
+                                            "selector": {
+                                              "kind": "areas",
+                                              "names": [
+                                                "$affectedAreas"
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "gain",
+                                            "values": {
+                                              "mil": "$claimsPlacedHere"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "relation",
+                                            "type": "alliance",
+                                            "selector": {
+                                              "kind": "realms",
+                                              "ids": [
+                                                "venice"
+                                              ]
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "230-2",
@@ -65956,9 +76275,165 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Abbas I Ṣafavī, 1588–1629; правитель Persia; смертность — круг; Administrative 3, Diplomatic 3, Military 4; три Cavalry Dice; герб Persia.",
-          "ruler": null,
+          "ruler": {
+            "name": "Abbas I Ṣafavī",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 4
+            },
+            "mortality": "круг",
+            "battleDice": "3 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "mil": 3
+                                            }
+                                          },
+                                          {
+                                            "op": "research",
+                                            "idea": "Tercios/Janissaries",
+                                            "values": {}
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "core",
+                                            "selector": {
+                                              "kind": "areas",
+                                              "owner": "self",
+                                              "distant": true
+                                            },
+                                            "count": 1
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "choice",
+                                    "choices": [
+                                      {
+                                        "id": "0",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "mil": 3
+                                            }
+                                          },
+                                          {
+                                            "op": "research",
+                                            "idea": "Cannons",
+                                            "values": {}
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "id": "1",
+                                        "steps": [
+                                          {
+                                            "op": "pay",
+                                            "values": {
+                                              "mil": 1
+                                            }
+                                          },
+                                          {
+                                            "op": "playDiscardCard",
+                                            "deck": "mil"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "231-1",
@@ -65992,9 +76467,173 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Emanuele I (LOMBARDY), di Savoia, 1553–1580; смертность — крест; Administrative 3, Diplomatic 3, Military 3; три Infantry Dice; герб Savoy на половине щита, вторая половина золотая; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Emanuele I di Savoia",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 3
+            },
+            "mortality": "крест",
+            "battleDice": "3 Infantry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "LOMBARDY"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": {
+                          "realmOwning": "Piemonte"
+                        },
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "develop",
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "names": [
+                                        "Piemonte"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "moveCapital",
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "names": [
+                                        "Piemonte"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "removeClaim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "LOMBARDY"
+                              ]
+                            },
+                            "count": "all"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "if",
+                        "condition": {
+                          "not": {
+                            "atWarWith": "savoy"
+                          }
+                        },
+                        "steps": [
+                          {
+                            "op": "pay",
+                            "values": {
+                              "ducats": 5
+                            }
+                          },
+                          {
+                            "op": "eventLeader",
+                            "role": "general"
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "savoy"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "war",
+                            "selector": {
+                              "kind": "realms",
+                              "enemyOf": "savoy"
+                            },
+                            "count": "all",
+                            "breakTruce": true
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "231-2",
@@ -66028,9 +76667,132 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Carlo Emanuele I di Savoia, 1580–1630; правитель Savoy; смертность — треугольник; Administrative 1, Diplomatic 2, Military 2; три Infantry Dice; герб Savoy.",
-          "ruler": null,
+          "ruler": {
+            "name": "Carlo Emanuele I di Savoia",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "3 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "names": [
+                                "Genève"
+                              ]
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "mil": 1
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "near": "self"
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "op": "action",
+                            "action": "war",
+                            "mandatory": true,
+                            "selector": {
+                              "kind": "realms",
+                              "npr": true,
+                              "validCb": true
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true,
+                              "notIds": [
+                                "$lastRealm"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "action",
+                        "action": "war"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "232-1",
@@ -66064,7 +76826,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Moritz I von Wettin, 1541–1553; правитель Saxony; смертность — крест; Administrative 1, Diplomatic 1, Military 3; два Infantry Dice; герб Saxony.",
-          "ruler": null,
+          "ruler": {
+            "name": "Moritz I von Wettin",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 3
+            },
+            "mortality": "крест",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md",
           "program": null
         },
@@ -66100,7 +76873,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "August von Wettin, 1553–1586; правитель Saxony; смертность — квадрат; Administrative 3, Diplomatic 2, Military 1; один Infantry Die; герб Saxony.",
-          "ruler": null,
+          "ruler": {
+            "name": "August von Wettin",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "квадрат",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md",
           "program": null
         },
@@ -66136,9 +76920,162 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Mary I Stuart, 1542–1567; правитель Scotland; смертность — круг; Administrative 2, Diplomatic 2, Military 2; герб Scotland.",
-          "ruler": null,
+          "ruler": {
+            "name": "Mary I Stuart",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "круг",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-scotland-teutonic-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "unrest",
+                "count": 1,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "vassals": true,
+                  "areas": [
+                    "SCOTLAND"
+                  ]
+                }
+              },
+              {
+                "op": "choice",
+                "choices": [
+                  {
+                    "id": "0",
+                    "steps": [
+                      {
+                        "op": "faith",
+                        "religion": "protestant",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "SCOTLAND"
+                          ]
+                        },
+                        "count": "all"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "1",
+                    "steps": [
+                      {
+                        "op": "rebels",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "SCOTLAND"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "gain",
+                "values": {
+                  "mil": 2
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "france"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "england",
+                        "steps": [
+                          {
+                            "op": "war",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "scotland"
+                              ]
+                            },
+                            "mandatory": true,
+                            "breakTruce": true,
+                            "breakAlliance": true
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "england"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2
+                            }
+                          },
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "france"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "233-2",
@@ -66172,9 +77109,169 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "James VI Stuart, 1603–1625; правитель Scotland; смертность — крест; Administrative 1, Diplomatic 2, Military 3; один Infantry Die; герб Scotland.",
-          "ruler": null,
+          "ruler": {
+            "name": "James VI Stuart",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "крест",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-scotland-teutonic-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": "realm",
+                "steps": [
+                  {
+                    "op": "relation",
+                    "type": "marriage",
+                    "selector": {
+                      "kind": "realms",
+                      "ids": [
+                        "england"
+                      ]
+                    },
+                    "count": 1
+                  },
+                  {
+                    "op": "relation",
+                    "type": "alliance",
+                    "selector": {
+                      "kind": "realms",
+                      "ids": [
+                        "england"
+                      ]
+                    },
+                    "count": 1
+                  },
+                  {
+                    "op": "choice",
+                    "optional": true,
+                    "choices": [
+                      {
+                        "id": "yes",
+                        "steps": [
+                          {
+                            "op": "stateFaith",
+                            "religion": "protestant"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "no",
+                        "steps": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "if",
+                            "condition": {
+                              "faith": "protestant"
+                            },
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "stability": 1,
+                                  "ducats": 8,
+                                  "dip": -2
+                                }
+                              },
+                              {
+                                "op": "influence",
+                                "amount": 3,
+                                "selector": {
+                                  "kind": "areas",
+                                  "near": "self"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "mil": 2
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "IRELAND"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "234-1",
@@ -66208,9 +77305,155 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Wolter (ESTONIA & LIVONIA), von Plettenberg, (1494–1535); смертность — треугольник; Administrative 3, Diplomatic 2, Military 3; два Cavalry Dice; герб Teutonic Order на половине щита, вторая половина золотая.",
-          "ruler": null,
+          "ruler": {
+            "name": "Wolter von Plettenberg",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "ESTONIA & LIVONIA"
+            ]
+          },
           "source": "cards/dd-events-age-2-scotland-teutonic-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 1,
+                                      "dip": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "province",
+                                    "kind": "town",
+                                    "selector": {
+                                      "kind": "provinces",
+                                      "owner": "livonian-order",
+                                      "includeVassals": true
+                                    },
+                                    "count": "all",
+                                    "replace": true
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersNear": "ESTONIA & LIVONIA"
+                        },
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "ESTONIA & LIVONIA"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "stability": -1
+                        }
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "govForm",
+                            "lose": true,
+                            "form": "theocracy"
+                          },
+                          {
+                            "op": "stateFaith",
+                            "religion": "protestant"
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "poland"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "poland"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "234-2",
@@ -66244,9 +77487,126 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Maximilian (MAZ. & MAL. / ROYAL HUN.), Habsburg, b. 1558 – d. 1618; смертность — квадрат; Administrative 1, Diplomatic 2, Military 2; два Cavalry Dice; герб Teutonic Order на половине щита, вторая половина золотая.",
-          "ruler": null,
+          "ruler": {
+            "name": "Maximilian Habsburg",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "квадрат",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "MAZ. & MAL.",
+              "ROYAL HUN."
+            ]
+          },
           "source": "cards/dd-events-age-2-scotland-teutonic-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "relation",
+                        "type": "marriage",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "poland"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "near": "poland"
+                        },
+                        "count": 1,
+                        "save": "ally"
+                      },
+                      {
+                        "op": "influence",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "$ally"
+                        }
+                      },
+                      {
+                        "op": "succession",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "poland"
+                          ],
+                          "allowSelf": true
+                        }
+                      },
+                      {
+                        "op": "action",
+                        "action": "war"
+                      },
+                      {
+                        "op": "faith",
+                        "religion": "counter-reformed",
+                        "selector": {
+                          "kind": "areas",
+                          "near": "WIELKOPOLSKA"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "poland"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "adm": 1,
+                              "dip": 1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "235-1",
@@ -66280,9 +77640,140 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ahmad III Hafsid, 1542–1573; правитель Tunis; смертность — круг; Administrative 1, Diplomatic 1, Military 2; один Infantry Die; герб Tunis; портрет не напечатан.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ahmad III Hafsid",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "круг",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-scotland-teutonic-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "removePirate"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "near": "self"
+                            },
+                            "count": 1
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "mil": 1,
+                                  "ducats": 3
+                                }
+                              },
+                              {
+                                "op": "movePirate"
+                              },
+                              {
+                                "op": "movePirate"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "tunis"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": {
+                                "metric": "piratesIn",
+                                "nodes": [
+                                  "Adriatic Sea",
+                                  "Genoa"
+                                ],
+                                "factor": -1
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "235-2",
@@ -66316,9 +77807,114 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Uthman Uthmanid, 1593–1610; правитель Tunis; смертность — треугольник; Administrative 3, Diplomatic 3, Military 2; три Artillery Dice; герб Tunis.",
-          "ruler": null,
+          "ruler": {
+            "name": "Uthman Uthmanid",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "3 Artillery Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-2-scotland-teutonic-tunis.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": "realm",
+                "steps": [
+                  {
+                    "op": "endAllAlliances"
+                  },
+                  {
+                    "op": "relation",
+                    "type": "alliance",
+                    "selector": {
+                      "kind": "realms",
+                      "players": true,
+                      "near": "self"
+                    },
+                    "count": 1
+                  }
+                ]
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "shipPaid",
+                            "maximum": 6,
+                            "type": "galley",
+                            "ducats": 2
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "pirate",
+                        "selector": {
+                          "kind": "nodes",
+                          "names": {
+                            "kind": "nodes"
+                          }
+                        },
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "appoint",
+                                    "role": "advisor",
+                                    "source": "discard",
+                                    "top": 5
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "31A-3",
@@ -66421,7 +78017,91 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-3-a-events.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "gain",
+                "values": {
+                  "adm": 2
+                }
+              },
+              {
+                "op": "each",
+                "who": {
+                  "playersWith": {
+                    "any": [
+                      {
+                        "stabilityAtLeast": 2
+                      },
+                      {
+                        "idea": "Absolute Monarchy"
+                      }
+                    ]
+                  }
+                },
+                "steps": [
+                  {
+                    "op": "draw",
+                    "count": 2
+                  },
+                  {
+                    "op": "choice",
+                    "main": true,
+                    "choices": [
+                      {
+                        "id": "A",
+                        "steps": [
+                          {
+                            "op": "powerForUnrest",
+                            "max": 5
+                          }
+                        ]
+                      },
+                      {
+                        "id": "B",
+                        "steps": [
+                          {
+                            "op": "select",
+                            "key": "c",
+                            "selector": {
+                              "kind": "areas",
+                              "onlyOwnProvinces": true
+                            },
+                            "count": 2,
+                            "upTo": true,
+                            "minimum": 1
+                          },
+                          {
+                            "op": "core",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "$c"
+                              ]
+                            },
+                            "count": "all"
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "areas": [
+                                "$c"
+                              ]
+                            },
+                            "perArea": 2
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "33A-3",
@@ -66465,7 +78145,76 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-3-a-events.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "pirate",
+                "selector": {
+                  "kind": "nodes",
+                  "names": [
+                    "North America",
+                    "South America",
+                    "Indian Ocean"
+                  ]
+                },
+                "count": 3,
+                "distribute": true,
+                "exact": true
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "action",
+                        "action": "naval",
+                        "piratesOnly": true
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 3,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "port": true,
+                          "nearPirates": true
+                        }
+                      },
+                      {
+                        "op": "if",
+                        "condition": {
+                          "count": 2,
+                          "selector": {
+                            "kind": "towns",
+                            "owner": "self",
+                            "port": true,
+                            "nearPirates": true
+                          }
+                        },
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "ducats": 5
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "34A-4",
@@ -66512,7 +78261,89 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-3-a-events.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "pay",
+                "values": {
+                  "adm": 1
+                }
+              },
+              {
+                "op": "each",
+                "who": "others",
+                "steps": [
+                  {
+                    "op": "choice",
+                    "main": true,
+                    "choices": [
+                      {
+                        "id": "A",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -1
+                            }
+                          },
+                          {
+                            "op": "exhaust",
+                            "amount": 2
+                          },
+                          {
+                            "op": "flag",
+                            "name": "iceHelp"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "B",
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "exhaust",
+                            "amount": {
+                              "metric": "count",
+                              "selector": {
+                                "kind": "areas",
+                                "owner": "self",
+                                "mainMap": true
+                              }
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "ducats": {
+                                "metric": "count",
+                                "selector": {
+                                  "kind": "areas",
+                                  "owner": "self",
+                                  "mainMap": true
+                                },
+                                "factor": -2
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "iceAgeAid"
+              }
+            ]
+          }
         },
         {
           "id": "318-1",
@@ -66546,9 +78377,126 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ferran de Borja, (1621–1632); правитель Aragon; смертность — крест; Administrative 2, Diplomatic 3, Military 1; один Infantry Die; герб Aragon.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ferran de Borja",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "gain",
+                "values": {
+                  "mil": 1
+                }
+              },
+              {
+                "op": "claim",
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "AQUITAINE",
+                    "LANGUEDOC",
+                    "ARAGON",
+                    "NAPLES"
+                  ]
+                },
+                "count": 1
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "takeGeneral",
+                                    "from": "france"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "a",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "AQUITAINE",
+                            "LANGUEDOC",
+                            "ARAGON",
+                            "NAPLES"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 3,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "$a"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 4,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$a"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "318-2",
@@ -66582,9 +78530,133 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Joan Josep d’Austria, (1669–1676); правитель Aragon; смертность — круг; Administrative 1, Diplomatic 2, Military 3; два Infantry Dice; герб Aragon; значок Ill Health на ленте.",
-          "ruler": null,
+          "ruler": {
+            "name": "Joan Josep d’Austria",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "круг",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 1,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "succession",
+                "selector": {
+                  "kind": "realms",
+                  "ids": [
+                    "castile"
+                  ],
+                  "allowSelf": true
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "castile"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 3,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "LOMBARDY",
+                            "CENTRAL ITALY",
+                            "NAPLES"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "LOMBARDY",
+                            "CENTRAL ITALY",
+                            "NAPLES"
+                          ]
+                        },
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "a",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "ARAGON",
+                            "CASTILE"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "$a"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 5,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$a"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "319-1",
@@ -66618,7 +78690,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Maximilian I Wittelsbach, 1597–1651; правитель Bavaria; смертность — крест; Administrative 2, Diplomatic 3, Military 1; два Infantry Dice; герб Bavaria.",
-          "ruler": null,
+          "ruler": {
+            "name": "Maximilian I Wittelsbach",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
           "program": null
         },
@@ -66654,7 +78737,24 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Maximilian II (BAV. & SWA.), Wittelsbach, 1679–1726; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; два Artillery Dice; герб Bavaria на половине щита, вторая половина золотая; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Maximilian II Wittelsbach",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "квадрат",
+            "battleDice": "2 Artillery Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "BAV. & SWA."
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
           "program": null
         },
@@ -66690,7 +78790,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Fridrich I Wittelsbach, 1619–1620; правитель Bohemia; смертность — треугольник; Administrative 1, Diplomatic 2, Military 2; один Infantry Die; герб Bohemia; значок Ill Health на ленте.",
-          "ruler": null,
+          "ruler": {
+            "name": "Fridrich I Wittelsbach",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 1,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
           "program": null
         },
@@ -66726,7 +78837,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Leopold I Habsburg, 1656–1705; правитель Bohemia; смертность — круг; Administrative 2, Diplomatic 2, Military 3; один Infantry Die; герб Bohemia.",
-          "ruler": null,
+          "ruler": {
+            "name": "Leopold I Habsburg",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "круг",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
           "program": null
         },
@@ -66771,7 +78893,146 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-3-b-events-365-369.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersWith": {
+                            "distantTowns": true
+                          }
+                        },
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "core": "self"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "adm": 2
+                                }
+                              },
+                              {
+                                "op": "research",
+                                "idea": "Tolerance",
+                                "values": {}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "dip": 2
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": {
+                          "highestTax": true,
+                          "chooser": "actor"
+                        },
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 3,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "nonCore": true
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "choice",
+                                "choices": [
+                                  {
+                                    "id": "0",
+                                    "steps": [
+                                      {
+                                        "op": "claim",
+                                        "selector": {
+                                          "kind": "areas",
+                                          "names": [
+                                            "$affectedAreas"
+                                          ]
+                                        },
+                                        "count": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "1",
+                                    "steps": [
+                                      {
+                                        "op": "influence",
+                                        "amount": 2,
+                                        "selector": {
+                                          "kind": "areas",
+                                          "names": [
+                                            "$affectedAreas"
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "366B",
@@ -66812,7 +79073,69 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-3-b-events-365-369.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": {
+                  "playersWith": {
+                    "atWarWithPlayers": true
+                  },
+                  "actorLast": true
+                },
+                "steps": [
+                  {
+                    "op": "choice",
+                    "main": true,
+                    "choices": [
+                      {
+                        "id": "A",
+                        "steps": [
+                          {
+                            "op": "offerWhitePeace",
+                            "toAll": true,
+                            "reward": {
+                              "dip": 1
+                            },
+                            "prestigePerTax": 1
+                          }
+                        ]
+                      },
+                      {
+                        "id": "B",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "each",
+                            "who": {
+                              "playersNear": "self",
+                              "except": [
+                                "self"
+                              ]
+                            },
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 1
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "367B",
@@ -67014,7 +79337,105 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-3-b-events-365-369.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "anyOf": [
+                                    {
+                                      "kind": "areas",
+                                      "near": "TRANSCAUCASIA",
+                                      "include": true
+                                    },
+                                    {
+                                      "kind": "areas",
+                                      "continents": [
+                                        "Индия и Аравия"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "relation",
+                                "type": "alliance",
+                                "selector": {
+                                  "kind": "realms",
+                                  "npr": true,
+                                  "anyOf": [
+                                    {
+                                      "kind": "realms",
+                                      "npr": true,
+                                      "near": "TRANSCAUCASIA",
+                                      "include": true
+                                    },
+                                    {
+                                      "kind": "realms",
+                                      "npr": true,
+                                      "continents": [
+                                        "Индия и Аравия"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "refreshMerchant"
+                      },
+                      {
+                        "op": "action",
+                        "action": "trade",
+                        "draw": 5,
+                        "bonusNodes": [
+                          "Astrakhan",
+                          "Black Sea",
+                          "Indian Ocean"
+                        ],
+                        "bonusPower": 2
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "369B",
@@ -67048,9 +79469,112 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Albrecht (BOHEMIA), Wallenstein, b. 1583 – d. 1634; смертность — треугольник; Administrative 2, Diplomatic 1, Military 3; три Cavalry Dice; золотой щит; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Albrecht Wallenstein",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 3
+            },
+            "mortality": "треугольник",
+            "battleDice": "3 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "BOHEMIA"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-3-b-events-365-369.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 4
+                        }
+                      },
+                      {
+                        "op": "action",
+                        "action": "recruit"
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "stability": -2
+                        }
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "pay",
+                        "values": {
+                          "ducats": 5
+                        }
+                      },
+                      {
+                        "op": "eventLeader",
+                        "role": "general"
+                      },
+                      {
+                        "op": "select",
+                        "key": "a",
+                        "selector": {
+                          "kind": "areas",
+                          "ownPresence": true
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "$a"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "action",
+                        "action": "recruit",
+                        "halfCost": true,
+                        "maximum": 6,
+                        "mercenaryOnly": true,
+                        "where": "$a"
+                      },
+                      {
+                        "op": "action",
+                        "action": "activate",
+                        "landOnly": true
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "370B",
@@ -67131,9 +79655,145 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ottavio (CENTRAL ITALY), Piccolomini, b. 1599 – d. 1656; смертность — квадрат; Administrative 1, Diplomatic 2, Military 3; три Infantry Dice; золотой щит; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ottavio Piccolomini",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "квадрат",
+            "battleDice": "3 Infantry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "CENTRAL ITALY"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-3-b-events-370-374.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "removeHoldings",
+                "selector": {
+                  "kind": "provinces",
+                  "names": [
+                    "Mantova"
+                  ]
+                },
+                "dnpr": true
+              },
+              {
+                "op": "succession",
+                "selector": {
+                  "kind": "realms",
+                  "capitals": [
+                    "LOMBARDY"
+                  ],
+                  "allowSelf": true
+                },
+                "count": "all"
+              },
+              {
+                "op": "gain",
+                "values": {
+                  "mil": 1
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "prestige": -2
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "unrest",
+                                "count": 2,
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "self",
+                                  "vassals": true
+                                },
+                                "remove": true
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "ducats": 6
+                                }
+                              },
+                              {
+                                "op": "eventLeader",
+                                "role": "general"
+                              },
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "LOMBARDY"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "372B",
@@ -67167,9 +79827,121 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Eugene (LOMBARDY, WESTPHALIA), Savoy-Carignano, b. 1663 – d. 1736; смертность — треугольник; Administrative 1, Diplomatic 3, Military 4; три Cavalry Dice; золотой щит; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Eugene Savoy-Carignano",
+            "abilities": {
+              "adm": 1,
+              "dip": 3,
+              "mil": 4
+            },
+            "mortality": "треугольник",
+            "battleDice": "3 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "LOMBARDY",
+              "WESTPHALIA"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-3-b-events-370-374.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "e",
+                        "selector": {
+                          "kind": "realms",
+                          "players": true,
+                          "enemyOf": "self"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "each",
+                        "who": "$e",
+                        "steps": [
+                          {
+                            "op": "removeHoldings",
+                            "selector": {
+                              "kind": "provinces",
+                              "owner": "self",
+                              "deJureOfAlliesOf": "actor"
+                            },
+                            "count": 2,
+                            "upTo": true
+                          },
+                          {
+                            "op": "relocateUnits",
+                            "from": "actor"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "if",
+                        "condition": {
+                          "notRealm": "france"
+                        },
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "mil": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "eventLeader",
+                                    "role": "general"
+                                  },
+                                  {
+                                    "op": "action",
+                                    "action": "activate",
+                                    "landOnly": true
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "373B",
@@ -67217,7 +79989,110 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-3-b-events-370-374.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "if",
+                        "condition": {
+                          "nearAreas": [
+                            "EASTERN UKRAINE"
+                          ]
+                        },
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "action",
+                                    "action": "recruit",
+                                    "halfCost": true,
+                                    "maximum": 6,
+                                    "types": [
+                                      "cavalry"
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "near": "self",
+                          "continents": [
+                            "Северная и Центральная Азия"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "unrest",
+                                "count": 1,
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "any",
+                                  "near": "$last"
+                                }
+                              },
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "near": "$last"
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "374B",
@@ -67251,9 +80126,95 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Alexander (NOVGOROD), Menshikov, b. 1673 – d. 1729; смертность — квадрат; Administrative 2, Diplomatic 1, Military 4; два Artillery Dice; золотой щит; фиолетовый православный крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Alexander Menshikov",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 4
+            },
+            "mortality": "квадрат",
+            "battleDice": "2 Artillery Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "NOVGOROD"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-3-b-events-370-374.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "develop",
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self",
+                          "names": [
+                            "Neva"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "action",
+                        "action": "recruit"
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "eventLeader",
+                                "role": "any"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "action",
+                                "action": "activate",
+                                "landOnly": true,
+                                "seaBridges": [
+                                  "SKAGERRAK",
+                                  "GULF OF BOTHNIA"
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "321-1",
@@ -67287,9 +80248,119 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Isabella Clara Eugenia Habsburg, (1598/1621–33); правитель Burgundy; смертность — крест; Administrative 4, Diplomatic 1, Military 1; герб Burgundy; значок Ill Health на ленте.",
-          "ruler": null,
+          "ruler": {
+            "name": "Isabella Clara Eugenia Habsburg",
+            "abilities": {
+              "adm": 4,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "",
+            "illHealth": 1,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "ducats": 4
+                                    }
+                                  },
+                                  {
+                                    "op": "action",
+                                    "action": "trade"
+                                  },
+                                  {
+                                    "op": "pirate",
+                                    "selector": {
+                                      "kind": "nodes",
+                                      "names": [
+                                        "English Channel",
+                                        "North Sea"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "castile",
+                                "austria"
+                              ]
+                            },
+                            "count": 1,
+                            "save": "ally"
+                          },
+                          {
+                            "op": "endAllAlliances",
+                            "except": [
+                              "$ally"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "321-2",
@@ -67323,9 +80394,142 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Maximilian (BAV. & SWAB.), Wittelsbach, (1692–1706); смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; два Artillery Dice; герб Burgundy на половине щита, вторая половина золотая; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Maximilian Wittelsbach",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "квадрат",
+            "battleDice": "2 Artillery Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "BAV. & SWAB."
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "bavaria"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "castile",
+                                "france",
+                                "austria"
+                              ]
+                            },
+                            "count": 1,
+                            "save": "ally"
+                          },
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "castile",
+                                "france",
+                                "austria"
+                              ],
+                              "notIds": [
+                                "$ally"
+                              ]
+                            },
+                            "count": 2
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "eventLeader",
+                        "role": "general"
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "mil": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": {
+                                      "deck": "mil"
+                                    },
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "322-1",
@@ -67359,9 +80563,141 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ferdinando II de’ Medici, 1621–1670; правитель Florence/Tuscany; смертность — треугольник; Administrative 1, Diplomatic 3, Military 2; герб Florence/Tuscany.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ferdinando II de’ Medici",
+            "abilities": {
+              "adm": 1,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": 2,
+                              "interest": 2,
+                              "cardinal": -1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "research",
+                                    "idea": "Scientific Revolution",
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "ducats": 6
+                                }
+                              },
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "CENTRAL ITALY"
+                                  ]
+                                },
+                                "count": 1
+                              },
+                              {
+                                "op": "action",
+                                "action": "war",
+                                "selector": {
+                                  "kind": "realms",
+                                  "areas": [
+                                    "CENTRAL ITALY"
+                                  ]
+                                },
+                                "mandatory": true,
+                                "save": "target"
+                              },
+                              {
+                                "op": "each",
+                                "who": {
+                                  "playersNear": "$target",
+                                  "land": true,
+                                  "except": [
+                                    "actor"
+                                  ]
+                                },
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "mil": 1
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "322-2",
@@ -67395,9 +80731,95 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Cosimo III de’ Medici, 1670–1723; правитель Florence/Tuscany; смертность — круг; Administrative 1, Diplomatic 2, Military 3; один Infantry Die; герб Florence/Tuscany.",
-          "ruler": null,
+          "ruler": {
+            "name": "Cosimo III de’ Medici",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "круг",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "swapIdea",
+                            "lose": [
+                              "Tolerance",
+                              "Scientific Revolution"
+                            ],
+                            "gain": "Church Attendance Duty"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "ducats": -10
+                            }
+                          },
+                          {
+                            "op": "removeClaim",
+                            "selector": {
+                              "kind": "areas"
+                            },
+                            "count": "all"
+                          },
+                          {
+                            "op": "truce",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true,
+                              "near": "self",
+                              "notAtWarWith": "self"
+                            },
+                            "count": "all"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 2
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "323-1",
@@ -67431,7 +80853,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Kho Orluk Torghut, (1633–1644); правитель Great Horde; смертность — треугольник; Administrative 2, Diplomatic 1, Military 2; два Cavalry Dice; герб Great Horde.",
-          "ruler": null,
+          "ruler": {
+            "name": "Kho Orluk Torghut",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md",
           "program": null
         },
@@ -67467,7 +80900,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ayuka Torghut, (1672–1723); правитель Great Horde; смертность — квадрат; Administrative 2, Diplomatic 3, Military 3; два Cavalry Dice; герб Great Horde.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ayuka Torghut",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 3
+            },
+            "mortality": "квадрат",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md",
           "program": null
         },
@@ -67503,9 +80947,153 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Gábor Bethlen, 1620–21 (1613–29); правитель Hungary; смертность — крест; Administrative 3, Diplomatic 3, Military 2; три Cavalry Dice; герб Hungary.",
-          "ruler": null,
+          "ruler": {
+            "name": "Gábor Bethlen",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "крест",
+            "battleDice": "3 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "adm": 1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "ids": [
+                                        "ottomans"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "owner": "austria",
+                                      "near": "self"
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "faith",
+                        "religion": "protestant",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "HUNGARIAN PLAIN"
+                          ]
+                        },
+                        "count": "all"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": {
+                                      "deck": "adm"
+                                    },
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "faith",
+                        "religion": "counter-reformed",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "ROYAL HUNGARY"
+                          ]
+                        },
+                        "count": "all"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "324-2",
@@ -67539,9 +81127,143 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ferenc II Rákóczi, (1704–1711); правитель Hungary; смертность — круг; Administrative 2, Diplomatic 3, Military 3; два Cavalry Dice; герб Hungary.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ferenc II Rákóczi",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 3
+            },
+            "mortality": "круг",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": "all",
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "notOwner": "hungary",
+                          "core": "hungary",
+                          "townsOnly": true
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "players": true,
+                              "notIds": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2,
+                              "adm": 3
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "325-1",
@@ -67575,9 +81297,155 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Jonušas (WHITE RUTHENIA), Radvila, b. 1612 – d. 1655; смертность — треугольник; Administrative 1, Diplomatic 3, Military 3; два Cavalry Dice; герб Lithuania на половине щита, вторая половина золотая; синий крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Jonušas Radvila",
+            "abilities": {
+              "adm": 1,
+              "dip": 3,
+              "mil": 3
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "WHITE RUTHENIA"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "removeHoldings",
+                            "selector": {
+                              "kind": "provinces",
+                              "owner": "self",
+                              "enemyControlled": true,
+                              "coreAny": [
+                                "poland",
+                                "brandenburg-prussia",
+                                "teutonic-order"
+                              ]
+                            },
+                            "count": 4,
+                            "upTo": true
+                          },
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "poland"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "select",
+                                    "key": "e",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "enemyOf": "self"
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "endWarWhitePeace",
+                                    "realm": "$e"
+                                  },
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "ids": [
+                                        "$e"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "eventLeader",
+                                "role": "general"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "realmOwning": "Warszawa"
+                        },
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 3
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "325-2",
@@ -67611,9 +81479,94 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Mykolas I Višnioveckis, 1669–1673; правитель Lithuania; смертность — крест; Administrative 1, Diplomatic 1, Military 1; герб Lithuania; значок Ill Health на ленте.",
-          "ruler": null,
+          "ruler": {
+            "name": "Mykolas I Višnioveckis",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "",
+            "illHealth": 1,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "replaceAdvisors"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 3,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "exhaust",
+                            "amount": 4
+                          }
+                        ]
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "lithuania",
+                          "near": "self"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 2
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "327-1",
@@ -67647,7 +81600,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Muhammad III as-sa’diyyūn, 1636–1655; правитель Morocco; смертность — круг; Administrative 1, Diplomatic 1, Military 1; один Infantry Die; герб Morocco.",
-          "ruler": null,
+          "ruler": {
+            "name": "Muhammad III as-sa’diyyūn",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "круг",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md",
           "program": null
         },
@@ -67683,7 +81647,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ismā’īl al-’alawiyyūn, 1672–1727; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 3, Military 4; три Cavalry Dice; герб Morocco.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ismā’īl al-’alawiyyūn",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 4
+            },
+            "mortality": "квадрат",
+            "battleDice": "3 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md",
           "program": null
         },
@@ -67719,7 +81694,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Hannibal Sehested, (1642–1651); правитель Norway; смертность — крест; Administrative 3, Diplomatic 1, Military 2; один Infantry Die; герб Norway.",
-          "ruler": null,
+          "ruler": {
+            "name": "Hannibal Sehested",
+            "abilities": {
+              "adm": 3,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "крест",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-norway-persia-savoy.md",
           "program": null
         },
@@ -67755,7 +81741,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ulrik Frederik Gyldenløve, (1664–1699); правитель Norway; смертность — треугольник; Administrative 3, Diplomatic 2, Military 2; два Infantry Dice; герб Norway.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ulrik Frederik Gyldenløve",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-norway-persia-savoy.md",
           "program": null
         },
@@ -67791,9 +81788,160 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Abbas II Ṣafavī, 1642–1666; правитель Persia; смертность — треугольник; Administrative 2, Diplomatic 3, Military 2; два Cavalry Dice; герб Persia.",
-          "ruler": null,
+          "ruler": {
+            "name": "Abbas II Ṣafavī",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-norway-persia-savoy.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": "realm",
+                "steps": [
+                  {
+                    "op": "claim",
+                    "selector": {
+                      "anyOf": [
+                        {
+                          "kind": "areas",
+                          "names": [
+                            "CAUCASUS"
+                          ]
+                        },
+                        {
+                          "kind": "areas",
+                          "near": "self",
+                          "distant": true
+                        }
+                      ]
+                    },
+                    "count": 1
+                  }
+                ]
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "if",
+                            "condition": {
+                              "atPeace": true
+                            },
+                            "steps": [
+                              {
+                                "op": "choice",
+                                "optional": true,
+                                "choices": [
+                                  {
+                                    "id": "yes",
+                                    "steps": [
+                                      {
+                                        "op": "unrest",
+                                        "count": 2,
+                                        "selector": {
+                                          "kind": "towns",
+                                          "owner": "self",
+                                          "vassals": true
+                                        },
+                                        "remove": true
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "no",
+                                    "steps": []
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "choice",
+                                "optional": true,
+                                "choices": [
+                                  {
+                                    "id": "yes",
+                                    "steps": [
+                                      {
+                                        "op": "pay",
+                                        "values": {
+                                          "adm": 2
+                                        }
+                                      },
+                                      {
+                                        "op": "gain",
+                                        "values": {
+                                          "stability": 1
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "no",
+                                    "steps": []
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "interest": 3
+                            }
+                          },
+                          {
+                            "op": "discardCharacter",
+                            "role": "advisor",
+                            "onlyDeck": "adm"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "330-2",
@@ -67827,9 +81975,137 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Suleiman I Ṣafavī, 1666–1694; правитель Persia; смертность — круг; Administrative 1, Diplomatic 2, Military 1; герб Persia.",
-          "ruler": null,
+          "ruler": {
+            "name": "Suleiman I Ṣafavī",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "круг",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-norway-persia-savoy.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 3,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "vassals": true,
+                              "anyOf": [
+                                {
+                                  "kind": "towns",
+                                  "owner": "persia",
+                                  "vassals": true,
+                                  "nearProvinces": [
+                                    "Nogai",
+                                    "Samarkand"
+                                  ]
+                                },
+                                {
+                                  "kind": "towns",
+                                  "owner": "persia",
+                                  "vassals": true,
+                                  "names": [
+                                    "Nogai",
+                                    "Samarkand"
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "op": "rebels",
+                            "amount": 2,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "$affectedAreas"
+                              ]
+                            },
+                            "each": true
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 2
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "near": "$affectedAreas",
+                                  "include": true
+                                },
+                                "count": 2
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "upkeepNow"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "331-1",
@@ -67863,9 +82139,113 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Carlo Emanuele II di Savoia, 1639–1675; правитель Savoy/Piedmont; смертность — крест; Administrative 2, Diplomatic 1, Military 2; герб Savoy.",
-          "ruler": null,
+          "ruler": {
+            "name": "Carlo Emanuele II di Savoia",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "крест",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-norway-persia-savoy.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "influence",
+                            "amount": -3,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "LOMBARDY",
+                                "CENTRAL ITALY"
+                              ]
+                            }
+                          },
+                          {
+                            "op": "succession",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "self"
+                              ],
+                              "allowSelf": true
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "france"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "cardinal": 1
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "reduceTown",
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "large": true
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "331-2",
@@ -67899,9 +82279,117 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Vittorio Amedeo II di Savoia, 1675–1730; правитель Savoy/Piedmont; смертность — квадрат; Administrative 3, Diplomatic 4, Military 3; два Infantry Dice; герб Savoy.",
-          "ruler": null,
+          "ruler": {
+            "name": "Vittorio Amedeo II di Savoia",
+            "abilities": {
+              "adm": 3,
+              "dip": 4,
+              "mil": 3
+            },
+            "mortality": "квадрат",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-norway-persia-savoy.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "alliedWith": "self",
+                              "highestTaxOnly": true
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "LOMBARDY",
+                                "SARDINIA & CORSICA",
+                                "SICILY"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "near": "self",
+                              "notIds": [
+                                "$lastRealm"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 2
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": {},
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "332-1",
@@ -67935,7 +82423,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Johann Georg I von Wettin, 1611–1656; правитель Saxony; смертность — треугольник; Administrative 2, Diplomatic 2, Military 3; два Infantry Dice; герб Saxony.",
-          "ruler": null,
+          "ruler": {
+            "name": "Johann Georg I von Wettin",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md",
           "program": null
         },
@@ -67971,7 +82470,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Friedrich August I von Wettin, 1694–1733; правитель Saxony; смертность — круг; Administrative 2, Diplomatic 1, Military 1; один Infantry Die; герб Saxony.",
-          "ruler": null,
+          "ruler": {
+            "name": "Friedrich August I von Wettin",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "круг",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md",
           "program": null
         },
@@ -68007,7 +82517,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Charles I Stuart, 1625–1649; правитель Scotland; смертность — треугольник; Administrative 2, Diplomatic 2, Military 1; один Infantry Die; герб Scotland.",
-          "ruler": null,
+          "ruler": {
+            "name": "Charles I Stuart",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "треугольник",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md",
           "program": null
         },
@@ -68043,7 +82564,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Charles II Stuart, 1649–51 and 1660–85; правитель Scotland; смертность — крест; Administrative 1, Diplomatic 2, Military 2; два Infantry Dice; герб Scotland.",
-          "ruler": null,
+          "ruler": {
+            "name": "Charles II Stuart",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "крест",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md",
           "program": null
         },
@@ -68079,9 +82611,136 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Jakob (ESTONIA & LIVONIA), von Kettler, 1619–1640; смертность — квадрат; Administrative 2, Diplomatic 2, Military 3; два Infantry Dice; герб Teutonic Order на половине щита, вторая половина золотая; синий крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Jakob von Kettler",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "квадрат",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "ESTONIA & LIVONIA"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "near": "PRUSSIA"
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "action",
+                                    "action": "recruit",
+                                    "halfCost": true,
+                                    "maximum": 6,
+                                    "shipsOnly": true
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "hre": true
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "action",
+                            "action": "war",
+                            "mandatory": true,
+                            "selector": {
+                              "anyOf": [
+                                {
+                                  "kind": "realms",
+                                  "hre": true,
+                                  "notIds": [
+                                    "$lastRealm"
+                                  ]
+                                },
+                                {
+                                  "kind": "realms",
+                                  "enemyOf": "emperor"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "334-2",
@@ -68115,9 +82774,149 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Friedrich I Hohenzollern, 1681–1713; правитель Teutonic Order; смертность — крест; Administrative 4, Diplomatic 3, Military 2; два Infantry Dice; герб Teutonic Order.",
-          "ruler": null,
+          "ruler": {
+            "name": "Friedrich I Hohenzollern",
+            "abilities": {
+              "adm": 4,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "крест",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "if",
+                            "condition": {
+                              "ownsAllIn": [
+                                "BRANDENBURG"
+                              ]
+                            },
+                            "steps": [
+                              {
+                                "op": "choice",
+                                "optional": true,
+                                "choices": [
+                                  {
+                                    "id": "yes",
+                                    "steps": [
+                                      {
+                                        "op": "flag",
+                                        "name": "king"
+                                      },
+                                      {
+                                        "op": "changeRealm",
+                                        "realm": "brandenburg-prussia"
+                                      },
+                                      {
+                                        "op": "unrest",
+                                        "count": {
+                                          "metric": "count",
+                                          "selector": {
+                                            "kind": "towns",
+                                            "owner": "self",
+                                            "outsideAreas": [
+                                              "PRUSSIA"
+                                            ],
+                                            "outsideHre": true
+                                          },
+                                          "factor": 0.5
+                                        },
+                                        "selector": {
+                                          "kind": "towns",
+                                          "owner": "self",
+                                          "outsideAreas": [
+                                            "PRUSSIA"
+                                          ],
+                                          "outsideHre": true
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "no",
+                                    "steps": []
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "op": "if",
+                            "condition": {
+                              "not": {
+                                "flag": "king"
+                              }
+                            },
+                            "steps": [
+                              {
+                                "op": "relation",
+                                "type": "alliance",
+                                "selector": {
+                                  "kind": "realms",
+                                  "ids": [
+                                    "brandenburg"
+                                  ]
+                                },
+                                "count": 1
+                              },
+                              {
+                                "op": "relation",
+                                "type": "marriage",
+                                "selector": {
+                                  "kind": "realms",
+                                  "ids": [
+                                    "brandenburg"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "dip": 3
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "335-1",
@@ -68151,7 +82950,25 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Murad I (TUNISIA, ALGIERS), Muradid, 1613–1631; смертность — треугольник; Administrative 3, Diplomatic 3, Military 2; два Artillery Dice; герб Tunis на половине щита, вторая половина золотая; зелёный полумесяц у портрета. Портрет на изображении карты отсутствует.",
-          "ruler": null,
+          "ruler": {
+            "name": "Murad I Muradid",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Artillery Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "TUNISIA",
+              "ALGIERS"
+            ],
+            "families": [
+              "muslim"
+            ]
+          },
           "source": "cards/dd-events-age-3-tunis.md",
           "program": null
         },
@@ -68187,7 +83004,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Muhammad II Muradid, 1675–1696; правитель Tunis; смертность — круг; Administrative 2, Diplomatic 2, Military 2; один Cavalry Die; герб Tunis. Портрет на изображении карты отсутствует.",
-          "ruler": null,
+          "ruler": {
+            "name": "Muhammad II Muradid",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "круг",
+            "battleDice": "1 Cavalry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-3-tunis.md",
           "program": null
         },
@@ -68238,7 +83066,81 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-4-a-events.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": {
+                  "playersWith": {
+                    "hasAlliances": true
+                  }
+                },
+                "steps": [
+                  {
+                    "op": "choice",
+                    "main": true,
+                    "choices": [
+                      {
+                        "id": "A",
+                        "steps": [
+                          {
+                            "op": "endAllAlliances"
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "dip": 2
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "id": "B",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "dip": -1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "players": true,
+                                      "notAtWarWith": "self",
+                                      "notAlliedBefore": true
+                                    },
+                                    "count": 1,
+                                    "both": {
+                                      "mil": 1
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "42A-3",
@@ -68288,7 +83190,65 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-4-a-events.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "action",
+                "action": "trade",
+                "draw": 4,
+                "distantOnly": true,
+                "redrawIfNone": true,
+                "save": "node"
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "nearNode": "$node"
+                        },
+                        "doubleIncome": true
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "if",
+                        "condition": {
+                          "mostTradePower": "$node"
+                        },
+                        "steps": [
+                          {
+                            "op": "exhaustMerchants",
+                            "selector": {
+                              "kind": "nodes",
+                              "names": [
+                                "$node"
+                              ]
+                            },
+                            "count": 1,
+                            "opponentsOnly": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "43A-3",
@@ -68334,7 +83294,101 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-4-a-events.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "a",
+                        "selector": {
+                          "kind": "areas",
+                          "hasOwnTown": true,
+                          "noOwnCore": true
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "liberateArea",
+                        "area": "$a"
+                      },
+                      {
+                        "op": "influence",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$a"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "npr": true,
+                          "areas": [
+                            "$a"
+                          ]
+                        },
+                        "count": 1,
+                        "save": "ally"
+                      },
+                      {
+                        "op": "unrest",
+                        "count": "all",
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "near": "$a",
+                          "notOwner": "self"
+                        }
+                      },
+                      {
+                        "op": "if",
+                        "condition": {
+                          "atWar": true
+                        },
+                        "steps": [
+                          {
+                            "op": "freeCta",
+                            "ally": "$ally"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 2
+                        }
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self",
+                          "nonCore": true
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "44A-3",
@@ -68380,7 +83434,99 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-4-a-events.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "select",
+                "key": "n",
+                "selector": {
+                  "kind": "realms",
+                  "npr": true,
+                  "mainMap": true,
+                  "nearPlayers": 2
+                },
+                "count": 1
+              },
+              {
+                "op": "each",
+                "who": {
+                  "playersNear": "$n"
+                },
+                "steps": [
+                  {
+                    "op": "choice",
+                    "main": true,
+                    "choices": [
+                      {
+                        "id": "A",
+                        "steps": [
+                          {
+                            "op": "pay",
+                            "values": {
+                              "dip": 1,
+                              "mil": 1
+                            }
+                          },
+                          {
+                            "op": "province",
+                            "kind": "town",
+                            "selector": {
+                              "kind": "provinces",
+                              "owner": "$n"
+                            },
+                            "count": 3,
+                            "upTo": true,
+                            "replace": true,
+                            "provisional": "partition"
+                          },
+                          {
+                            "op": "flag",
+                            "name": "partitionA"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "B",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "dip": 1
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "prestige": 1
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "partitionSettle"
+              }
+            ]
+          }
         },
         {
           "id": "418-1",
@@ -68414,9 +83560,139 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Carles III Habsburg, 1705–1714, d. 1740; правитель Aragon; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; один Infantry Die; герб Aragon.",
-          "ruler": null,
+          "ruler": {
+            "name": "Carles III Habsburg",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "квадрат",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": [
+                                      "Shrewd Trade Practices",
+                                      "Mercantilism"
+                                    ],
+                                    "values": {}
+                                  },
+                                  {
+                                    "op": "develop",
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "small": true
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "select",
+                            "key": "n",
+                            "selector": {
+                              "kind": "realms",
+                              "npr": true,
+                              "near": "CENTRAL ITALY",
+                              "land": true,
+                              "include": true
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "$n"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "$n"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 2
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "418-2",
@@ -68450,9 +83726,131 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Supreme Central Junta; Administrative 2, Diplomatic 2, Military 2; герб Aragon. На изображении карты даты и символ смертности не указаны.",
-          "ruler": null,
+          "ruler": {
+            "name": "Supreme Central Junta",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "revolution",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "ARAGON"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "research",
+                                    "idea": [
+                                      "Revolutionary Regime",
+                                      "Constitutional Monarchy"
+                                    ],
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "removeRevolution",
+                                "selector": {
+                                  "kind": "areas",
+                                  "owner": "self"
+                                },
+                                "count": 1
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "near": "self",
+                              "revolutionary": true
+                            },
+                            "count": 1
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "419-1",
@@ -68486,7 +83884,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Karl Albrecht I Wittelsbach, 1726–1745; правитель Bavaria; смертность — круг; Administrative 1, Diplomatic 3, Military 2; один Artillery Die; герб Bavaria.",
-          "ruler": null,
+          "ruler": {
+            "name": "Karl Albrecht I Wittelsbach",
+            "abilities": {
+              "adm": 1,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "круг",
+            "battleDice": "1 Artillery Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md",
           "program": null
         },
@@ -68522,7 +83931,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Maximilian IV Joseph Wittelsbach, 1799–1825; правитель Bavaria; смертность — квадрат; Administrative 3, Diplomatic 3, Military 1; один Infantry Die; герб Bavaria.",
-          "ruler": null,
+          "ruler": {
+            "name": "Maximilian IV Joseph Wittelsbach",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "квадрат",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md",
           "program": null
         },
@@ -68558,7 +83978,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Karel III Wittelsbach, 1741–1743; правитель Bohemia; смертность — круг; Administrative 1, Diplomatic 3, Military 2; один Artillery Die; герб Bohemia.",
-          "ruler": null,
+          "ruler": {
+            "name": "Karel III Wittelsbach",
+            "abilities": {
+              "adm": 1,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "круг",
+            "battleDice": "1 Artillery Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md",
           "program": null
         },
@@ -68594,7 +84025,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "František I Habsbursko-Lotrinská, 1792–1835; правитель Bohemia; смертность — крест; Administrative 1, Diplomatic 3, Military 1; один Infantry Die; герб Bohemia.",
-          "ruler": null,
+          "ruler": {
+            "name": "František I Habsbursko-Lotrinská",
+            "abilities": {
+              "adm": 1,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md",
           "program": null
         },
@@ -68628,7 +84070,72 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-4-b-events-459-463.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "select",
+                "key": "t",
+                "selector": {
+                  "kind": "realms",
+                  "players": true
+                },
+                "count": 1
+              },
+              {
+                "op": "claim",
+                "selector": {
+                  "kind": "areas",
+                  "distant": true,
+                  "near": "self",
+                  "hasHoldingOf": "$t"
+                },
+                "count": 3
+              },
+              {
+                "op": "each",
+                "who": "$t",
+                "steps": [
+                  {
+                    "op": "claim",
+                    "selector": {
+                      "kind": "areas",
+                      "distant": true,
+                      "near": "self",
+                      "hasHoldingOf": "actor"
+                    },
+                    "count": 2
+                  }
+                ]
+              },
+              {
+                "op": "unrest",
+                "count": 1,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "vassals": true,
+                  "areas": [
+                    "$mine"
+                  ]
+                }
+              },
+              {
+                "op": "action",
+                "action": "war",
+                "target": "$t",
+                "onDeclared": [
+                  {
+                    "op": "gain",
+                    "values": {
+                      "mil": 1,
+                      "prestige": 2
+                    }
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "460B",
@@ -68662,9 +84169,86 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Arthur Wellesley, b. 1769 – d. 1852; смертность — треугольник; Administrative —, Diplomatic —, Military —; три Artillery Dice.",
-          "ruler": null,
+          "ruler": {
+            "name": "Arthur Wellesley",
+            "abilities": null,
+            "mortality": "треугольник",
+            "battleDice": "3 Artillery Dice",
+            "illHealth": 0,
+            "kind": "leader"
+          },
           "source": "cards/dd-events-age-4-b-events-459-463.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 4,
+                          "adm": -1,
+                          "dip": -1
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "all",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 1
+                                    }
+                                  },
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "near": "self"
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "eventLeader",
+                        "role": "any"
+                      },
+                      {
+                        "op": "jointActivation"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "461B",
@@ -68749,7 +84333,122 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-4-b-events-459-463.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 1
+                                }
+                              },
+                              {
+                                "op": "select",
+                                "key": "w",
+                                "selector": {
+                                  "kind": "realms",
+                                  "enemyOf": "self"
+                                },
+                                "count": 1
+                              },
+                              {
+                                "op": "endWarWhitePeace",
+                                "realm": "$w",
+                                "keepBoard": true,
+                                "noTruce": true
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "n",
+                        "selector": {
+                          "kind": "realms",
+                          "npr": true,
+                          "enemyOf": "self",
+                          "capitalOccupiedBy": "self"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "endWarWhitePeace",
+                        "realm": "$n"
+                      },
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "$n"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "influence",
+                        "amount": 2,
+                        "selector": {
+                          "kind": "areas",
+                          "capitalOf": "$n"
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 1
+                                }
+                              },
+                              {
+                                "op": "callToArms",
+                                "ally": "$n"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "463B",
@@ -68877,7 +84576,24 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Francesco III (LOMBARDY), d’Este, b. 1698 – d. 1780; смертность — круг; Administrative 2, Diplomatic 1, Military 2; два Infantry Dice; золотой щит; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Francesco III d’Este",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "круг",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "LOMBARDY"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-4-b-events-464-468.md",
           "program": null
         },
@@ -68913,9 +84629,148 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Eugène (SEINE, LOMBARDY), de Beauharnais, (1805–1814); смертность — треугольник; Administrative 3, Diplomatic 2, Military 3; два Infantry Dice; золотой щит; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Eugène de Beauharnais",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "SEINE",
+              "LOMBARDY"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-4-b-events-464-468.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 2
+                                }
+                              },
+                              {
+                                "op": "research",
+                                "idea": "Constitutional Monarchy",
+                                "values": {}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      },
+                      {
+                        "op": "if",
+                        "condition": {
+                          "capitalIn": [
+                            "LOMBARDY",
+                            "VENETIA",
+                            "CENTRAL ITALY"
+                          ]
+                        },
+                        "steps": [
+                          {
+                            "op": "core",
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "LOMBARDY",
+                                "VENETIA",
+                                "CENTRAL ITALY"
+                              ]
+                            },
+                            "count": "all"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "research",
+                                "idea": "Revolutionary Regime",
+                                "values": {},
+                                "discount": 3
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "if",
+                                "condition": {
+                                  "idea": "Revolutionary Regime"
+                                },
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "mil": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "claim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "LOMBARDY"
+                                      ]
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "467B",
@@ -68960,7 +84815,147 @@ const EU_DATA = {
           "character": "",
           "ruler": null,
           "source": "cards/dd-events-age-4-b-events-464-468.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "t",
+                        "selector": {
+                          "kind": "realms",
+                          "players": true,
+                          "allianceWithPlayers": true
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "each",
+                        "who": "$t",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "0",
+                                "steps": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "stability": -2
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "1",
+                                "steps": [
+                                  {
+                                    "op": "endAlliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "players": true
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "each",
+                                    "who": "$lastRealm",
+                                    "steps": [
+                                      {
+                                        "op": "cb",
+                                        "target": "$t"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "t",
+                        "selector": {
+                          "kind": "realms",
+                          "players": true
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "each",
+                        "who": "others",
+                        "steps": [
+                          {
+                            "op": "if",
+                            "condition": {
+                              "notRealm": "$t"
+                            },
+                            "steps": [
+                              {
+                                "op": "choice",
+                                "optional": true,
+                                "choices": [
+                                  {
+                                    "id": "yes",
+                                    "steps": [
+                                      {
+                                        "op": "pay",
+                                        "values": {
+                                          "dip": 1
+                                        }
+                                      },
+                                      {
+                                        "op": "claim",
+                                        "selector": {
+                                          "kind": "areas",
+                                          "owner": "$t",
+                                          "near": "self"
+                                        },
+                                        "count": 1
+                                      },
+                                      {
+                                        "op": "gain",
+                                        "values": {
+                                          "mil": 1
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "no",
+                                    "steps": []
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "468B",
@@ -68994,9 +84989,102 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Jean-Baptiste Bernadotte, b. 1763 – d. 1844; смертность — треугольник; Administrative 3, Diplomatic 3, Military 3; три Infantry Dice; золотой щит; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Jean-Baptiste Bernadotte",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 3
+            },
+            "mortality": "треугольник",
+            "battleDice": "3 Infantry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-4-b-events-464-468.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "stability": -1
+                                }
+                              },
+                              {
+                                "op": "select",
+                                "key": "w",
+                                "selector": {
+                                  "kind": "realms",
+                                  "enemyOf": "self",
+                                  "controlsAtMostDeJure": 2
+                                },
+                                "count": 1
+                              },
+                              {
+                                "op": "endWarWhitePeace",
+                                "realm": "$w"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      },
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "players": true
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "eventLeader",
+                        "role": "general"
+                      },
+                      {
+                        "op": "draw",
+                        "deck": "mil",
+                        "count": 3
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "421-1",
@@ -69030,9 +85118,122 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Karl (RHINELAND), von Lothringen, (1744–1780); смертность — треугольник; Administrative 2, Diplomatic 3, Military 1; один Artillery Die; герб Burgundy на половине щита, вторая половина золотая; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Karl von Lothringen",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "треугольник",
+            "battleDice": "1 Artillery Die",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "RHINELAND"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": "realm",
+                "steps": [
+                  {
+                    "op": "endAllAlliances"
+                  }
+                ]
+              },
+              {
+                "op": "claim",
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "FLANDERS & WALLONIA",
+                    "RHINELAND"
+                  ]
+                },
+                "count": 1
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "france",
+                                "england"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "eventLeader",
+                        "role": "general"
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "421-2",
@@ -69066,9 +85267,171 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Hendrik van der Noot, (1790); правитель Burgundy; смертность — квадрат; Administrative 2, Diplomatic 1, Military 2; один Artillery Die; герб Burgundy.",
-          "ruler": null,
+          "ruler": {
+            "name": "Hendrik van der Noot",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "квадрат",
+            "battleDice": "1 Artillery Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 3,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "research",
+                                    "idea": "Constitutional Monarchy",
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "removeRevolution",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "owner": "self"
+                                    },
+                                    "count": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "research",
+                                    "idea": "Revolutionary Regime",
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "revolution",
+                            "selector": {
+                              "kind": "areas",
+                              "owner": "self"
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "select",
+                        "key": "a",
+                        "selector": {
+                          "kind": "areas",
+                          "owner": "burgundy"
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "$a"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "rebels",
+                        "amount": 4,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$a"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "422-1",
@@ -69102,7 +85465,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Gian Gastone de’ Medici, 1723–1737; правитель Florence/Tuscany; смертность — треугольник; Administrative 2, Diplomatic 3, Military 1; герб Florence/Tuscany; значок Ill Health на ленте.",
-          "ruler": null,
+          "ruler": {
+            "name": "Gian Gastone de’ Medici",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "треугольник",
+            "battleDice": "",
+            "illHealth": 1,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md",
           "program": null
         },
@@ -69138,7 +85512,21 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Lodovico I (C. ITALY), Borbone di Parma, 1801–1803; смертность — крест; Administrative 2, Diplomatic 2, Military 1; один Infantry Die; герб Florence на половине щита, вторая половина золотая; значок Ill Health на ленте.",
-          "ruler": null,
+          "ruler": {
+            "name": "Lodovico I Borbone di Parma",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 1,
+            "kind": "leader",
+            "homeAreas": [
+              "C. ITALY"
+            ]
+          },
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md",
           "program": null
         },
@@ -69174,7 +85562,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Donduk Dashi Torghut, (1741–1761); правитель Great Horde; смертность — крест; Administrative 1, Diplomatic 2, Military 2; два Cavalry Dice; герб Great Horde.",
-          "ruler": null,
+          "ruler": {
+            "name": "Donduk Dashi Torghut",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "крест",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md",
           "program": null
         },
@@ -69210,7 +85609,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Ubashi Torghut, (1761–1771); правитель Great Horde; смертность — круг; Administrative 1, Diplomatic 3, Military 1; два Infantry Dice; герб Great Horde.",
-          "ruler": null,
+          "ruler": {
+            "name": "Ubashi Torghut",
+            "abilities": {
+              "adm": 1,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "круг",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md",
           "program": null
         },
@@ -69246,9 +85656,160 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Mária Terézia Habsburg, 1745–1765; правитель Hungary; смертность — треугольник; Administrative 3, Diplomatic 3, Military 2; герб Hungary.",
-          "ruler": null,
+          "ruler": {
+            "name": "Mária Terézia Habsburg",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "endAlliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "adm": 2
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "research",
+                                    "idea": {
+                                      "deck": "mil"
+                                    },
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "faith",
+                        "religion": "protestant",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "TRANSYLVANIA"
+                          ]
+                        },
+                        "count": "all"
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "austria"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "drawKeep",
+                                    "count": 2,
+                                    "keep": 1
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "424-2",
@@ -69282,9 +85843,152 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Estates General; Administrative 2, Diplomatic 1, Military 2; герб Hungary. На изображении карты даты и символ смертности не указаны.",
-          "ruler": null,
+          "ruler": {
+            "name": "Estates General",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": "realm",
+                "steps": [
+                  {
+                    "op": "unrest",
+                    "count": 3,
+                    "selector": {
+                      "kind": "towns",
+                      "owner": "self",
+                      "vassals": true,
+                      "areas": [
+                        "TRANSYLVANIA",
+                        "MOLDAVIA",
+                        "WALLACHIA & BULGARIA"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "rebels",
+                        "amount": 4,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$affectedAreas"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "mil": 1
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "TRANSYLVANIA",
+                                    "MOLDAVIA",
+                                    "WALLACHIA & BULGARIA"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "faith",
+                        "religion": "orthodox",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "TRANSYLVANIA"
+                          ]
+                        },
+                        "count": "all"
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2,
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "unrest",
+                                    "count": 3,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "vassals": true
+                                    },
+                                    "remove": true
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "425-1",
@@ -69318,9 +86022,163 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Stanislovas I (RED RUTHENIA), Leščinskis, 1704–09, 1733–36; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; один Cavalry Die; герб Lithuania на половине щита, вторая половина золотая; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Stanislovas I Leščinskis",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "квадрат",
+            "battleDice": "1 Cavalry Die",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "RED RUTHENIA"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "gain",
+                        "values": {
+                          "stability": -1
+                        }
+                      },
+                      {
+                        "op": "relation",
+                        "type": "alliance",
+                        "selector": {
+                          "kind": "realms",
+                          "players": true
+                        },
+                        "count": 1,
+                        "save": "ally",
+                        "both": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "if",
+                        "condition": {
+                          "selector": {
+                            "kind": "realms",
+                            "ids": [
+                              "$ally"
+                            ]
+                          }
+                        },
+                        "steps": [
+                          {
+                            "op": "saveCapital",
+                            "key": "cap"
+                          },
+                          {
+                            "op": "each",
+                            "who": {
+                              "playersNear": [
+                                "self",
+                                "$ally"
+                              ],
+                              "except": [
+                                "self",
+                                "$ally"
+                              ]
+                            },
+                            "steps": [
+                              {
+                                "op": "claim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "near": "$cap"
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "mil": 1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "leaderRuler"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "unrest",
+                                    "count": 3,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self"
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": "Absolute Monarchy",
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "noRuler"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "425-2",
@@ -69354,9 +86212,105 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Governing Commission, 1812–1813; Administrative 2, Diplomatic 2, Military 1; герб Lithuania. Символ смертности на изображении карты не указан.",
-          "ruler": null,
+          "ruler": {
+            "name": "Governing Commission",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "loseIdea",
+                            "idea": "Absolute Monarchy"
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "playDiscardCard",
+                                    "deck": "adm"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "adm": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "action",
+                        "action": "war",
+                        "mandatory": true,
+                        "selector": {
+                          "kind": "realms",
+                          "near": "LITHUANIA"
+                        }
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "research",
+                                "idea": "Revolutionary Regime",
+                                "values": {},
+                                "discount": 2
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "427-1",
@@ -69390,7 +86344,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "’Abd Allāh Alawi, 1729–34 ... 1748–57; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 1, Military 1; один Cavalry Die; герб Morocco. Портрет на изображении карты отсутствует.",
-          "ruler": null,
+          "ruler": {
+            "name": "’Abd Allāh Alawi",
+            "abilities": {
+              "adm": 3,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "квадрат",
+            "battleDice": "1 Cavalry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md",
           "program": null
         },
@@ -69426,7 +86391,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Muhammad III Alawi, 1757–1790; правитель Morocco; смертность — круг; Administrative 3, Diplomatic 3, Military 2; два Cavalry Dice; герб Morocco.",
-          "ruler": null,
+          "ruler": {
+            "name": "Muhammad III Alawi",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "круг",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md",
           "program": null
         },
@@ -69462,7 +86438,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Waldemar Løvendal, (1710–1712), d. 1740; правитель Norway; смертность — крест; Administrative 3, Diplomatic 2, Military 2; два Infantry Dice; герб Norway.",
-          "ruler": null,
+          "ruler": {
+            "name": "Waldemar Løvendal",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "крест",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-norway-persia-savoy.md",
           "program": null
         },
@@ -69498,7 +86485,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Christian Frederik Oldenburg, 1814; правитель Norway; смертность — треугольник; Administrative 1, Diplomatic 1, Military 1; один Infantry Die; герб Norway.",
-          "ruler": null,
+          "ruler": {
+            "name": "Christian Frederik Oldenburg",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 1
+            },
+            "mortality": "треугольник",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-norway-persia-savoy.md",
           "program": null
         },
@@ -69534,9 +86532,117 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Nadir Afsharid, 1736–1747; правитель Persia; смертность — круг; Administrative 1, Diplomatic 3, Military 4; три Cavalry Dice; герб Persia.",
-          "ruler": null,
+          "ruler": {
+            "name": "Nadir Afsharid",
+            "abilities": {
+              "adm": 1,
+              "dip": 3,
+              "mil": 4
+            },
+            "mortality": "круг",
+            "battleDice": "3 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-norway-persia-savoy.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "CAUCASUS",
+                            "RUM",
+                            "KURDISTAN",
+                            "IRAQ",
+                            "Balkh",
+                            "Samarkand"
+                          ]
+                        },
+                        "rebelsPer": 2
+                      },
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "near": "Balkh"
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "mil": 1
+                        }
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "hasHoldingOf": "persia",
+                          "townsOnly": true
+                        },
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 3,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "rulerHealth",
+                            "amount": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 2
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "430-2",
@@ -69570,9 +86676,181 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Karim Khan Zand, 1751–1779; правитель Persia; смертность — треугольник; Administrative 3, Diplomatic 2, Military 2; два Infantry Dice; герб Persia.",
-          "ruler": null,
+          "ruler": {
+            "name": "Karim Khan Zand",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-norway-persia-savoy.md",
-          "program": null
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": "realm",
+                "steps": [
+                  {
+                    "op": "unrest",
+                    "count": 2,
+                    "selector": {
+                      "kind": "towns",
+                      "owner": "any",
+                      "vassals": true,
+                      "near": "Balkh"
+                    }
+                  }
+                ]
+              },
+              {
+                "op": "choice",
+                "optional": true,
+                "choices": [
+                  {
+                    "id": "yes",
+                    "steps": [
+                      {
+                        "op": "endAlliance",
+                        "selector": {
+                          "kind": "realms",
+                          "ids": [
+                            "persia"
+                          ]
+                        },
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "id": "no",
+                    "steps": []
+                  }
+                ]
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": "Tolerance",
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "unrest",
+                                    "count": "all",
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "vassals": true,
+                                      "areas": [
+                                        "TRANSCAUCASIA",
+                                        "Isfahan"
+                                      ]
+                                    },
+                                    "remove": true
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "adm": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "stability": 1
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         },
         {
           "id": "431-1",
@@ -69606,7 +86884,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Carlo Emanuele III di Savoia, 1730–1773; правитель Savoy/Piedmont; смертность — крест; Administrative 3, Diplomatic 3, Military 4; два Artillery Dice; герб Savoy.",
-          "ruler": null,
+          "ruler": {
+            "name": "Carlo Emanuele III di Savoia",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 4
+            },
+            "mortality": "крест",
+            "battleDice": "2 Artillery Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-norway-persia-savoy.md",
           "program": null
         },
@@ -69642,7 +86931,21 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Provisional gov. (LOMBARDY), 1798–1799; смертность — квадрат; Administrative 3, Diplomatic 2, Military 1; герб Savoy на половине щита, вторая половина золотая.",
-          "ruler": null,
+          "ruler": {
+            "name": "Provisional gov.",
+            "abilities": {
+              "adm": 3,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "квадрат",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "LOMBARDY"
+            ]
+          },
           "source": "cards/dd-events-age-4-norway-persia-savoy.md",
           "program": null
         },
@@ -69678,7 +86981,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Friedrich August II von Wettin, 1733–1763; правитель Saxony; смертность — круг; Administrative 1, Diplomatic 2, Military 1; один Infantry Die; герб Saxony.",
-          "ruler": null,
+          "ruler": {
+            "name": "Friedrich August II von Wettin",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "круг",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md",
           "program": null
         },
@@ -69714,7 +87028,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Friedrich August III von Wettin, 1763–1827; правитель Saxony; смертность — треугольник; Administrative 3, Diplomatic 1, Military 2; два Infantry Dice; герб Saxony.",
-          "ruler": null,
+          "ruler": {
+            "name": "Friedrich August III von Wettin",
+            "abilities": {
+              "adm": 3,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md",
           "program": null
         },
@@ -69750,7 +87075,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "James Francis Stuart, (1701–1766); правитель Scotland; смертность — крест; Administrative 2, Diplomatic 2, Military 1; один Infantry Die; герб Scotland.",
-          "ruler": null,
+          "ruler": {
+            "name": "James Francis Stuart",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "крест",
+            "battleDice": "1 Infantry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md",
           "program": null
         },
@@ -69786,7 +87122,24 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Charles (NORTHUMBRIA), Stuart, (1766–1788); смертность — круг; Administrative 2, Diplomatic 1, Military 2; два Infantry Dice; герб Scotland на половине щита, вторая половина золотая; крест у портрета.",
-          "ruler": null,
+          "ruler": {
+            "name": "Charles Stuart",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "круг",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "NORTHUMBRIA"
+            ],
+            "families": [
+              "christian"
+            ]
+          },
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md",
           "program": null
         },
@@ -69822,7 +87175,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Abu Husaynid, 1735–1756; правитель Tunis; смертность — треугольник; Administrative 1, Diplomatic 2, Military 2; два Cavalry Dice; герб Tunis; портрет отсутствует в источнике.",
-          "ruler": null,
+          "ruler": {
+            "name": "Abu Husaynid",
+            "abilities": {
+              "adm": 1,
+              "dip": 2,
+              "mil": 2
+            },
+            "mortality": "треугольник",
+            "battleDice": "2 Cavalry Dice",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md",
           "program": null
         },
@@ -69858,7 +87222,18 @@ const EU_DATA = {
           },
           "bottom": "",
           "character": "Hammuda Husaynid, 1782–1814; правитель Tunis; смертность — квадрат; Administrative 2, Diplomatic 1, Military 2; один Cavalry Die; герб Tunis.",
-          "ruler": null,
+          "ruler": {
+            "name": "Hammuda Husaynid",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 2
+            },
+            "mortality": "квадрат",
+            "battleDice": "1 Cavalry Die",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md",
           "program": null
         },
@@ -72031,7 +89406,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row03.md",
           "program": {
@@ -72181,7 +89557,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row03.md",
           "program": {
@@ -72322,7 +89699,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row03.md",
           "program": {
@@ -72463,7 +89841,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row03.md",
           "program": {
@@ -72632,7 +90011,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "3 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row03.md",
           "program": {
@@ -72721,7 +90101,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row03.md",
           "program": {
@@ -72894,7 +90275,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row03.md",
           "program": {
@@ -73044,7 +90426,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "3 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row04.md",
           "program": {
@@ -73200,7 +90583,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row04.md",
           "program": {
@@ -73328,7 +90712,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row04.md",
           "program": {
@@ -73424,7 +90809,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row04.md",
           "program": {
@@ -73581,7 +90967,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "2 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row04.md",
           "program": {
@@ -73740,7 +91127,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "2 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row04.md",
           "program": {
@@ -73928,7 +91316,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "3 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row04.md",
           "program": {
@@ -74094,7 +91483,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "2 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row04.md",
           "program": {
@@ -74215,7 +91605,11 @@ const EU_DATA = {
             },
             "mortality": "",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler",
+            "council": true,
+            "noWar": true,
+            "noMarriage": true
           },
           "source": "cards/events-age-1-row04.md",
           "program": {
@@ -74317,7 +91711,11 @@ const EU_DATA = {
             },
             "mortality": "",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler",
+            "council": true,
+            "noWar": true,
+            "noMarriage": true
           },
           "source": "cards/events-age-1-row04.md",
           "program": {
@@ -74662,7 +92060,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row05.md",
           "program": {
@@ -74763,7 +92162,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row05.md",
           "program": {
@@ -74870,7 +92270,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row05.md",
           "program": {
@@ -75010,7 +92411,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "1 Cavalry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row05.md",
           "program": {
@@ -75152,7 +92554,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "1 Cavalry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row05.md",
           "program": {
@@ -75309,7 +92712,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row05.md",
           "program": {
@@ -75416,7 +92820,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row05.md",
           "program": {
@@ -75509,7 +92914,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row05.md",
           "program": {
@@ -75665,7 +93071,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row05.md",
           "program": {
@@ -75831,7 +93238,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row06.md",
           "program": {
@@ -76007,7 +93415,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row06.md",
           "program": {
@@ -76162,7 +93571,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row06.md",
           "program": {
@@ -76345,7 +93755,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row06.md",
           "program": {
@@ -76498,7 +93909,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row06.md",
           "program": {
@@ -76658,7 +94070,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-1-row06.md",
           "program": {
@@ -77506,7 +94919,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "3 Artillery Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row02.md",
           "program": {
@@ -78855,7 +96269,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row03.md",
           "program": {
@@ -79012,7 +96427,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row03.md",
           "program": {
@@ -79133,7 +96549,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row03.md",
           "program": {
@@ -79298,7 +96715,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row03.md",
           "program": {
@@ -79398,7 +96816,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "3 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row03.md",
           "program": {
@@ -79550,7 +96969,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row03.md",
           "program": {
@@ -79670,7 +97090,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row04.md",
           "program": {
@@ -79806,7 +97227,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row04.md",
           "program": {
@@ -79955,7 +97377,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "3 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row04.md",
           "program": {
@@ -80082,7 +97505,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row04.md",
           "program": {
@@ -80234,7 +97658,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "3 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row04.md",
           "program": {
@@ -80364,7 +97789,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "3 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row04.md",
           "program": {
@@ -80538,7 +97964,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "2 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row04.md",
           "program": {
@@ -80699,7 +98126,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "2 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row04.md",
           "program": {
@@ -80849,7 +98277,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "3 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row04.md",
           "program": {
@@ -80985,7 +98414,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Infantry Die",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row04.md",
           "program": {
@@ -81108,7 +98538,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "3 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row05.md",
           "program": {
@@ -81236,7 +98667,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "3 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row05.md",
           "program": {
@@ -81363,7 +98795,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "3 Artillery Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row05.md",
           "program": {
@@ -81512,7 +98945,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "1 Infantry Die",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row05.md",
           "program": {
@@ -81627,7 +99061,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row05.md",
           "program": {
@@ -81770,7 +99205,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row05.md",
           "program": {
@@ -81901,7 +99337,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Cavalry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row05.md",
           "program": {
@@ -81999,7 +99436,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "2 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row05.md",
           "program": {
@@ -82144,7 +99582,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row05.md",
           "program": {
@@ -82290,7 +99729,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "2 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row05.md",
           "program": {
@@ -82464,7 +99904,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row06.md",
           "program": {
@@ -82632,7 +100073,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row06.md",
           "program": {
@@ -82742,7 +100184,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row06.md",
           "program": {
@@ -82909,7 +100352,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row06.md",
           "program": {
@@ -83040,7 +100484,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "2 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row06.md",
           "program": {
@@ -83140,7 +100585,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row06.md",
           "program": {
@@ -83322,7 +100768,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row06.md",
           "program": {
@@ -83492,7 +100939,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-2-row06.md",
           "program": {
@@ -85339,7 +102787,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "3 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row02.md",
           "program": {
@@ -85417,7 +102866,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row02.md",
           "program": {
@@ -86052,7 +103502,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row03.md",
           "program": {
@@ -86181,7 +103632,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row03.md",
           "program": {
@@ -86309,7 +103761,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "3 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row03.md",
           "program": {
@@ -86425,7 +103878,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row03.md",
           "program": {
@@ -86564,7 +104018,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row03.md",
           "program": {
@@ -86719,7 +104174,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row03.md",
           "program": {
@@ -86823,7 +104279,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row03.md",
           "program": {
@@ -86991,7 +104448,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row04.md",
           "program": {
@@ -87153,7 +104611,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row04.md",
           "program": {
@@ -87268,7 +104727,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row04.md",
           "program": {
@@ -87418,7 +104878,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row04.md",
           "program": {
@@ -87579,7 +105040,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row04.md",
           "program": {
@@ -87736,7 +105198,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "2 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row04.md",
           "program": {
@@ -87904,7 +105367,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "2 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row04.md",
           "program": {
@@ -88030,7 +105494,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Cavalry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row04.md",
           "program": {
@@ -88180,7 +105645,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row04.md",
           "program": {
@@ -88328,7 +105794,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "3 Artillery Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row04.md",
           "program": {
@@ -88471,7 +105938,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row05.md",
           "program": {
@@ -88618,7 +106086,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "3 Artillery Dice",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row05.md",
           "program": {
@@ -88773,7 +106242,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row05.md",
           "program": {
@@ -88932,7 +106402,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row05.md",
           "program": {
@@ -89066,7 +106537,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row05.md",
           "program": {
@@ -89215,7 +106687,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "2 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row05.md",
           "program": {
@@ -89323,7 +106796,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "3 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row05.md",
           "program": {
@@ -89502,7 +106976,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row05.md",
           "program": {
@@ -89685,7 +107160,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row05.md",
           "program": {
@@ -89725,7 +107201,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "3 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row05.md",
           "program": {
@@ -89784,7 +107261,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row06.md",
           "program": {
@@ -89946,7 +107424,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "3 Battle Dice of choice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row06.md",
           "program": {
@@ -90094,7 +107573,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "3 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row06.md",
           "program": {
@@ -90214,7 +107694,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row06.md",
           "program": {
@@ -90404,7 +107885,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row06.md",
           "program": {
@@ -90521,7 +108003,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Artillery Die",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row06.md",
           "program": {
@@ -90644,7 +108127,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-3-row06.md",
           "program": {
@@ -92057,7 +109541,8 @@ const EU_DATA = {
             },
             "mortality": "",
             "battleDice": "3 Battle Dice of choice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row02.md",
           "program": {
@@ -92155,7 +109640,8 @@ const EU_DATA = {
             },
             "mortality": "",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row02.md",
           "program": {
@@ -92214,7 +109700,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row02.md",
           "program": {
@@ -92379,7 +109866,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row02.md",
           "program": {
@@ -92522,7 +110010,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row02.md",
           "program": {
@@ -92581,7 +110070,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row02.md",
           "program": {
@@ -92728,7 +110218,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "3 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row03.md",
           "program": {
@@ -92888,7 +110379,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row03.md",
           "program": {
@@ -93014,7 +110506,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row03.md",
           "program": {
@@ -93136,7 +110629,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row03.md",
           "program": {
@@ -93285,7 +110779,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row03.md",
           "program": {
@@ -93446,7 +110941,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row03.md",
           "program": {
@@ -93588,7 +111084,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row03.md",
           "program": {
@@ -93720,7 +111217,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row03.md",
           "program": {
@@ -93864,7 +111362,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "2 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row03.md",
           "program": {
@@ -94007,7 +111506,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "3 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row03.md",
           "program": {
@@ -94155,7 +111655,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row04.md",
           "program": {
@@ -94312,7 +111813,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row04.md",
           "program": {
@@ -94487,7 +111989,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row04.md",
           "program": {
@@ -94587,7 +112090,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row04.md",
           "program": {
@@ -94742,7 +112246,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row04.md",
           "program": {
@@ -94932,7 +112437,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row04.md",
           "program": {
@@ -95023,7 +112529,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row04.md",
           "program": {
@@ -95204,7 +112711,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row04.md",
           "program": {
@@ -95362,7 +112870,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "1 Cavalry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row04.md",
           "program": {
@@ -95503,7 +113012,8 @@ const EU_DATA = {
             },
             "mortality": "круг",
             "battleDice": "2 Cavalry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row04.md",
           "program": {
@@ -95650,7 +113160,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row05.md",
           "program": {
@@ -95792,7 +113303,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row05.md",
           "program": {
@@ -95957,7 +113469,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "3 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row05.md",
           "program": {
@@ -96085,7 +113598,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row05.md",
           "program": {
@@ -96218,7 +113732,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row05.md",
           "program": {
@@ -96360,7 +113875,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "1 Infantry Die",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row05.md",
           "program": {
@@ -96529,7 +114045,8 @@ const EU_DATA = {
             },
             "mortality": "крест",
             "battleDice": "3 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row05.md",
           "program": {
@@ -96672,7 +114189,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "2 Infantry Dice",
-            "illHealth": 0
+            "illHealth": 0,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row05.md",
           "program": {
@@ -96821,7 +114339,8 @@ const EU_DATA = {
             },
             "mortality": "треугольник",
             "battleDice": "2 Artillery Dice",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row05.md",
           "program": {
@@ -96945,7 +114464,8 @@ const EU_DATA = {
             },
             "mortality": "квадрат",
             "battleDice": "",
-            "illHealth": 1
+            "illHealth": 1,
+            "kind": "ruler"
           },
           "source": "cards/events-age-4-row05.md",
           "program": {

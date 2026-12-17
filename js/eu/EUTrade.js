@@ -104,7 +104,8 @@ const EUTrade = {
      *   +N — the extra "+" signs printed after a Key Province.
      * Key Provinces count for the primary node only, never for a secondary one.
      * @param {{ownsProvince:(name:string)=>boolean, hasMerchant:(nodeId:string)=>boolean,
-     *          shipsFor:(nodeId:string)=>number, primary?:boolean}} pieces
+     *          shipsFor:(nodeId:string)=>number, primary?:boolean,
+     *          extraPower?:(nodeId:string)=>number}} pieces
      */
     power(node, pieces) {
         if (!node) return 0;
@@ -120,6 +121,8 @@ const EUTrade = {
         if (EURulesData.TRADE.SHIP_MOVE && node.maritime && EUTrade.SHIP_ZONES[node.id]) {
             power += Math.max(0, (pieces.shipsFor ? pieces.shipsFor(node.id) : 0));
         }
+        // Event-granted extra Trade Power (DD 135-2, 368B) is a plain addend.
+        if (pieces.extraPower) power += pieces.extraPower(node.id) | 0;
         return power;
     },
 
@@ -306,8 +309,10 @@ const EUTrade = {
      * @param {string} nodeId the node the Active Player selected
      * @param {{seats:number[], active:number, expanded:boolean, pirates:number,
      *          primary:boolean, order?:number[],
+     *          ignoresPirates?:(seat:number)=>boolean, doubleFor?:(seat:number)=>boolean,
      *          piecesOf:(seat:number)=>{ownsProvince:(n:string)=>boolean,
-     *              hasMerchant:(id:string)=>boolean, shipsFor:(id:string)=>number}}} ctx
+     *              hasMerchant:(id:string)=>boolean, shipsFor:(id:string)=>number,
+     *              extraPower?:(id:string)=>number}}} ctx
      * @returns {{nodeId:string, node:any, rows:any[], table:any[], paid:any[], total:number,
      *           refused?:string, tie?:{seats:number[],power:number,row:number}|null}}
      */
@@ -358,12 +363,14 @@ const EUTrade = {
             // rules consequence and does not require a meaningless prompt.
             const c = group.find(c => c.seat === preferred) || group[0];
             contenders.splice(contenders.indexOf(c), 1);
-            const collect = qualified >= 0 && row < rows.length;
-            const entry = { seat: c.seat, power: c.power, qualified, row: collect ? row : null,
-                ducats: collect ? this.income(card, row, !!ctx.expanded) : 0 };
+            // A seat that ignores Pirates (DD 135-2) is not shifted down by them.
+            const shift = ctx.ignoresPirates && ctx.ignoresPirates(c.seat) ? Math.max(qualified, next) : row;
+            const collect = qualified >= 0 && shift < rows.length;
+            const entry = { seat: c.seat, power: c.power, qualified, row: collect ? shift : null,
+                ducats: collect ? this.income(card, shift, !!ctx.expanded) * (ctx.doubleFor && ctx.doubleFor(c.seat) ? 2 : 1) : 0 };
             table.push(entry);
             if (collect) paid.push(entry);
-            next = row + 1;
+            next = shift + 1;
         }
         return { nodeId: node.id, node, rows, table, paid, tie,
             total: paid.reduce((n, e) => n + e.ducats, 0) };
