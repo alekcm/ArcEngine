@@ -325,7 +325,8 @@ const EUTrade = {
         if (ctx.primary === false) {
             // §12.5 "Secondary Trade Nodes": a Pirate forbids the choice, a higher
             // Trade Power elsewhere forbids the income, and only the bottom row pays.
-            if (pirates) return { nodeId: node.id, node, rows, table: [], paid: [], total: 0,
+            // A seat whose Event grant ignores Pirates (DD 135-2) may still pick it.
+            if (pirates && !(ctx.ignoresPirates && ctx.ignoresPirates(ctx.active))) return { nodeId: node.id, node, rows, table: [], paid: [], total: 0,
                 refused: 'в этом узле пират: вторичный узел выбрать нельзя' };
             const pieces = ctx.piecesOf(ctx.active);
             if (!pieces.hasMerchant(node.id)) return { nodeId: node.id, node, rows, table: [], paid: [], total: 0,
@@ -337,7 +338,8 @@ const EUTrade = {
             if (rivals.length) return { nodeId: node.id, node, rows, table: [], paid: [], total: 0,
                 refused: 'у соперника больше торгового могущества: ' + rivals.map(r => r.seat + '=' + r.power).join(', ') };
             const row = rows.length - 1;
-            const entry = { seat: ctx.active, power: mine, qualified: row, row, ducats: this.income(card, row, !!ctx.expanded) };
+            const entry = { seat: ctx.active, power: mine, qualified: row, row,
+                ducats: this.income(card, row, !!ctx.expanded) * (ctx.doubleFor && ctx.doubleFor(ctx.active) ? 2 : 1) };
             return { nodeId: node.id, node, rows, table: [entry], paid: [entry], total: entry.ducats };
         }
 

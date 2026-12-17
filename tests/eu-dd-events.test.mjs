@@ -101,3 +101,56 @@ test('DD 12A-3: Claims cleared by the Treaty pay their owners Diplomatic Power',
     assert.equal(P.s.contentEvent.tasks.length, 1, 'the payment is queued for the owner');
     assert.equal(P.s.contentEvent.memory.root.claimsRemoved, 1);
 });
+
+test('DD 366B: an Event White Peace pays each party Prestige per Tax Value returned', () => {
+    const P = contentTable(['austria', 'france'], 'S4-01');
+    P.s.wars = [{ id: 'w1', attacker: 'austria', defender: 'france', ended: false, allies: [], started: { age: 1, round: 1 } }];
+    const french = P.s.mats[1].towns.find(t => !t.capital) || P.s.mats[1].towns[0];
+    french.occupiedBy = { realm: 'austria' };
+    const tax = french.size === 'large' ? 2 : 1;
+    const before = [P.s.mats[0].prestige || 0, P.s.mats[1].prestige || 0, P.s.mats[0].monarch.dip, P.s.mats[1].monarch.dip];
+    P.s.contentEvent = { actor: 0, id: '366B', memory: { root: {} }, steps: [], affected: [], rejected: {}, qseq: 0, tasks: [] };
+    const task = { who: 'austria', scope: 'root', step: { op: 'endWarWhitePeace', realm: 'france', reward: { dip: 1 }, prestigePerTax: 1 } };
+    P.get('scriptDdEffect')(P.s, task);
+    assert.equal(P.s.wars.some(w => !w.ended), false, 'the War is over');
+    assert.equal(P.s.mats[0].monarch.dip, before[2] + 1, 'the offering party gains 1 DIP');
+    assert.equal(P.s.mats[1].monarch.dip, before[3] + 1, 'the accepting party gains 1 DIP');
+    const whitePeace = P.get('EURulesData').DIPLO.WHITE_PRESTIGE;
+    assert.equal(P.s.mats[0].prestige, before[0] - whitePeace + tax, 'the occupier scores the returned Tax Value');
+    assert.equal(P.s.mats[1].prestige, before[1] - whitePeace, 'the other side returned nothing');
+});
+
+test('DD 34A-4: the actor pays 5 Ducats per PR who accepted help and scores 2 Prestige each', () => {
+    const P = contentTable(['austria', 'france', 'castile'], 'S4-01');
+    P.s.mats[0].ducats = 12; P.s.mats[0].prestige = 0;
+    P.s.contentEvent = { actor: 0, id: '34A-4', memory: { root: {}, 'root/1-0': { iceHelp: true }, 'root/1-1': { iceHelp: true } }, steps: [], affected: [], rejected: {}, qseq: 0, tasks: [] };
+    P.get('scriptSpecialEffect')(P.s, { who: 'austria', scope: 'root', step: { op: 'iceAgeAid' } });
+    assert.equal(P.s.mats[0].ducats, 2, 'two helps are paid, the third would not be affordable');
+    assert.equal(P.s.mats[0].prestige, 4);
+});
+
+test('DD: the flag step writes the named memory key read by flag conditions', () => {
+    const P = contentTable(['austria'], 'S4-01');
+    P.s.contentEvent = { actor: 0, id: '334-2', memory: { root: {} }, steps: [], affected: [], rejected: {}, qseq: 0, tasks: [] };
+    const task = { who: 'austria', scope: 'root', step: { op: 'flag', key: 'king', value: true } };
+    assert.ok(P.get('scriptDdEffect')(P.s, task) || P.get('scriptSpecialEffect')(P.s, task));
+    assert.equal(P.get('scriptCondition')(P.s, task, { flag: 'king' }), true);
+    assert.equal(P.get('scriptCondition')(P.s, task, { not: { flag: 'king' } }), false);
+});
+
+test('DD 44A-3: partition Towns stay only when two or more PRs shared the spoils', () => {
+    const P = contentTable(['austria', 'france', 'castile'], 'S4-01');
+    P.s.contentEvent = { actor: 0, id: '44A-3', memory: { root: {} }, steps: [], affected: [], rejected: {}, qseq: 0, tasks: [] };
+    const rows = P.get('EUSiege').provinces(P.s).filter(r => r.owner === 'npr' && !r.territory);
+    const grant = P.get('scriptGrantProvince');
+    grant(P.s, 'austria', rows[0], { kind: 'town', provisional: 'partition' });
+    assert.equal(P.s.mats[0].towns.find(t => t.name === rows[0].name)?.partition, '44A-3');
+    const settle = () => assert.ok(P.get('scriptSpecialEffect')(P.s, { who: 'austria', scope: 'root', step: { op: 'partitionSettle' } }));
+    settle();
+    assert.equal(P.s.mats[0].towns.some(t => t.name === rows[0].name), false, 'a lone taker loses the Town');
+    grant(P.s, 'austria', rows[1], { kind: 'town', provisional: 'partition' });
+    grant(P.s, 'france', rows[2], { kind: 'town', provisional: 'partition' });
+    settle();
+    assert.ok(P.s.mats[0].towns.some(t => t.name === rows[1].name && !t.partition), 'two takers keep their Towns');
+    assert.ok(P.s.mats[1].towns.some(t => t.name === rows[2].name));
+});

@@ -340,7 +340,7 @@ const galleys = maximum => op('shipPaid', { maximum, type: 'galley', ducats: 2 }
 const accepted = key => ({ selector: { kind: 'realms', ids: ['$' + key] } });
 const dnpr = (realm, colour, selector, count = 'all', extra = {}) => op('dnpr', { realm, colour, selector, count, ...extra });
 const remove = (selector, extra = {}) => op('removeHoldings', { selector, ...extra });
-const flag = name => op('flag', { name });
+const flag = (name, value = true) => op('flag', { key: name, value });
 
 // --- Age I -----------------------------------------------------------------
 card('118-1', branch([R(remove({ kind: 'provinces', core: 'naples', owner: 'self', includeVassals: true }), take('town', province('Navarra'), { replace: true }), alliance('naples'), marriage('naples'),
@@ -466,7 +466,7 @@ card('218-2', branch([R(alliance(ids(['papal-states', 'venice', 'florence', 'gen
     [pirate(['Genoa']), units('galley', 3)]));
 card('265B', branch([who({ playersWith: { distantTowns: true } }, unrest(2, towns({ core: 'self' }))), gain({ dip: 2 })],
     [unrest(2, towns({ distant: true })), research('Tolerance'), who({ playersWith: { distantTowns: true }, except: ['actor'] }, unrest(1, towns({ distant: true })))]));
-card('266B', branch([galleys(8), crowned()], [either(act('naval'), act('war')), op('navalAllies'), when({ cardinals: 1, selector: { kind: 'fleets', galley: true } }, may(leader('admiral'))), noRuler()]));
+card('266B', branch([galleys(8), crowned()], [op('navalAllies'), either(act('naval'), act('war')), when({ cardinals: 1, selector: { kind: 'fleets', galley: true } }, may(leader('admiral'))), noRuler()]));
 card('267B', branch(may(cost({ ducats: 4 }), act('explore', { ignoreSkull: true, onTerritory: [gain({ colonists: 2 })], onDistantNpr: [either(gain({ dip: 1 }), gain({ mil: 1 }))] })),
     may(cost({ dip: 2 }), research('Quest for the New World', {}, { noPrestige: true }))));
 card('269B', branch(op('personalUnion'), [marriage(nprs({ near: 'self' }), 1, { save: 'bride' }), influence(3, realmAreas('$bride'))]));
@@ -618,7 +618,7 @@ card('459B', pick('t', P()), claim({ kind: 'areas', distant: true, near: 'self',
     unrest(1, { kind: 'towns', owner: 'any', vassals: true, areas: ['$mine'] }), act('war', { target: '$t', onDeclared: [gain({ mil: 1, prestige: 2 })] }));
 card('460B', branch([gain({ mil: 4, adm: -1, dip: -1 }), all(may(cost({ dip: 1 }), claim(near('self'))))], [leader('any'), op('jointActivation')]));
 card('462B', branch(may(cost({ dip: 1 }), pick('w', { kind: 'realms', enemyOf: 'self' }), whitePeace('$w', { keepBoard: true, noTruce: true })),
-    [pick('n', nprs({ enemyOf: 'self', capitalOccupiedBy: 'self' })), whitePeace('$n'), alliance(ids('$n')), influence(2, { kind: 'areas', capitalOf: '$n' }), may(cost({ dip: 1 }), op('callToArms', { ally: '$n' }))]));
+    [pick('n', nprs({ enemyOf: 'self', capitalOccupiedBy: 'self' })), whitePeace('$n'), alliance(ids('$n')), influence(2, { kind: 'areas', capitalOf: '$n' }), may(op('callToArms', { ally: '$n', cost: { dip: 1 } }))]));
 card('466B', branch([may(cost({ dip: 2 }), research('Constitutional Monarchy')), when({ capitalIn: ['LOMBARDY', 'VENETIA', 'CENTRAL ITALY'] }, core(areas('LOMBARDY', 'VENETIA', 'CENTRAL ITALY'), 'all', { force: true })), crowned()],
     [either(research('Revolutionary Regime', {}, { discount: 3 }), when({ idea: 'Revolutionary Regime' }, gain({ mil: 2 }), claim('LOMBARDY'))), noRuler()]));
 card('467B', branch([pick('t', P({ allianceWithPlayers: true })), who('$t', either(gain({ stability: -2 }), [endAlliance(P()), who('$lastRealm', op('cb', { target: '$t' }))])), gain({ mil: 1 })],

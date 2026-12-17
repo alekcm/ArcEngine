@@ -71613,6 +71613,9 @@ const EU_DATA = {
                     "id": "B",
                     "steps": [
                       {
+                        "op": "navalAllies"
+                      },
+                      {
                         "op": "choice",
                         "choices": [
                           {
@@ -71634,9 +71637,6 @@ const EU_DATA = {
                             ]
                           }
                         ]
-                      },
-                      {
-                        "op": "navalAllies"
                       },
                       {
                         "op": "if",
@@ -78293,7 +78293,8 @@ const EU_DATA = {
                           },
                           {
                             "op": "flag",
-                            "name": "iceHelp"
+                            "key": "iceHelp",
+                            "value": true
                           }
                         ]
                       },
@@ -82818,7 +82819,8 @@ const EU_DATA = {
                                     "steps": [
                                       {
                                         "op": "flag",
-                                        "name": "king"
+                                        "key": "king",
+                                        "value": true
                                       },
                                       {
                                         "op": "changeRealm",
@@ -83482,7 +83484,8 @@ const EU_DATA = {
                           },
                           {
                             "op": "flag",
-                            "name": "partitionA"
+                            "key": "partitionA",
+                            "value": true
                           }
                         ]
                       },
@@ -84426,14 +84429,11 @@ const EU_DATA = {
                             "id": "yes",
                             "steps": [
                               {
-                                "op": "pay",
-                                "values": {
+                                "op": "callToArms",
+                                "ally": "$n",
+                                "cost": {
                                   "dip": 1
                                 }
-                              },
-                              {
-                                "op": "callToArms",
-                                "ally": "$n"
                               }
                             ]
                           },

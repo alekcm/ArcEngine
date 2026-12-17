@@ -9816,6 +9816,9 @@
                 "id": "B",
                 "steps": [
                   {
+                    "op": "navalAllies"
+                  },
+                  {
                     "op": "choice",
                     "choices": [
                       {
@@ -9837,9 +9840,6 @@
                         ]
                       }
                     ]
-                  },
-                  {
-                    "op": "navalAllies"
                   },
                   {
                     "op": "if",
@@ -16496,7 +16496,8 @@
                       },
                       {
                         "op": "flag",
-                        "name": "iceHelp"
+                        "key": "iceHelp",
+                        "value": true
                       }
                     ]
                   },
@@ -21021,7 +21022,8 @@
                                 "steps": [
                                   {
                                     "op": "flag",
-                                    "name": "king"
+                                    "key": "king",
+                                    "value": true
                                   },
                                   {
                                     "op": "changeRealm",
@@ -21685,7 +21687,8 @@
                       },
                       {
                         "op": "flag",
-                        "name": "partitionA"
+                        "key": "partitionA",
+                        "value": true
                       }
                     ]
                   },
@@ -22629,14 +22632,11 @@
                         "id": "yes",
                         "steps": [
                           {
-                            "op": "pay",
-                            "values": {
+                            "op": "callToArms",
+                            "ally": "$n",
+                            "cost": {
                               "dip": 1
                             }
-                          },
-                          {
-                            "op": "callToArms",
-                            "ally": "$n"
                           }
                         ]
                       },
