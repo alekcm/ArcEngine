@@ -504,6 +504,17 @@ test('ITEM-AUDIT-03: Yellow deck items work per card text (Extinguisher, Duct Ta
     assert.equal(state.roomState[p.room].malfunction, false, 'Duct tape repaired malfunction');
 });
 
+test('ITEM-ENG-03: Engineering Equipment never opens an empty menu when nothing is left to do', () => {
+    const state = createGame({ seed: 'test-eng-equip-empty', players: [{ name: 'P', charId: 'soldier' }] });
+    const p = state.players[0];
+    for (const rs of Object.values(state.roomState)) { rs.fire = false; rs.malfunction = false; }
+    for (const c of Object.values(state.ship.corridors)) if (c.id !== 'tech') c.door = 'destroyed';
+    p.items.push({ uid: 'ee-empty', item: 'engineeringEquipment' });
+    state.prompt = null; state.queue = [{ op: 'item.use', player: p.id, uid: 'ee-empty' }];
+    engine.run(state);
+    const emptyChoice = !!state.prompt && state.prompt.kind === 'choice' && !state.prompt.options.length;
+    assert.equal(emptyChoice, false, 'the item cannot open an empty menu (soft lock)');
+});
 test('ITEM-AUDIT-04: Support deck items work per card text (Engineering Equipment, Security Control)', () => {
     const state = createGame({ seed: 'test-support-items', players: [{ name: 'P', charId: 'sentry' }] });
     const p = state.players[0];
