@@ -250,6 +250,237 @@ function fsMainSpot(rand, R, minFrac, maxFrac) {
     };
 }
 
+/** @typedef {{ x: number, y: number, s: number, angle?: number, aspect?: number, single?: boolean, simple?: boolean, color?: string }} LandPlanSpot */
+
+// One seeded landform on the disc. Coordinates are normalized to the globe;
+// small bounded jitter avoids stamp-like layouts without changing a world's map
+// between redraws.
+function fsLandPlanSpot(rand, R, u, v, size, aspect, angle, single, color) {
+    return {
+        x: R + R * (u + (rand() - .5) * .035),
+        y: R + R * (v + (rand() - .5) * .035),
+        s: R * size * (.94 + rand() * .12),
+        angle: (angle || 0) + (rand() - .5) * .55,
+        aspect: aspect == null ? .62 : aspect + (rand() - .5) * .08,
+        single: single !== false,
+        simple: false,
+        color,
+    };
+}
+
+// Named blue-water worlds keep their own coastline composition. A motif may
+// call for a broad western land, a split pair, an island chain, or several
+// continents; defaulting every survey to one limb-spanning blob erased those
+// distinctions. Coordinates are normalized to the disc and the small seeded
+// jitter keeps the same world stable while avoiding stamp-like geometry.
+function fsTerraLandPlan(rand, R, motif) {
+    const a = motif || '';
+    const spot = (u, v, size, aspect, angle, single, color) =>
+        fsLandPlanSpot(rand, R, u, v, size, aspect, angle, single, color);
+    switch (a) {
+        case 'continent-west':
+            // Smgrna's broad western supercontinent covers nearly the whole
+            // face; the signature pass cuts one small inland lake into it.
+            return [spot(-.08, 0, 1.18, .94, -.24, false)];
+        case 'ice-channel':
+            return [spot(-.38, .03, .20, .72, -.18), spot(.38, -.02, .20, .68, .2)];
+        case 'broken-continents':
+            return [spot(-.43, -.30, .17, .62, -.5), spot(.17, -.39, .17, .58, .25),
+                spot(.44, .25, .16, .70, -.3), spot(-.13, .43, .15, .62, .45)];
+        case 'continents-north':
+            return [spot(-.39, -.30, .19, .62, -.15), spot(.39, -.26, .19, .65, .3),
+                spot(.02, .43, .11, .72, -.5)];
+        case 'continent-south':
+            return [spot(-.02, .33, .39, .57, .25, false),
+                spot(-.34, -.39, .12, .68, -.3), spot(.31, -.35, .13, .62, .4)];
+        case 'ice-bands-islands': {
+            // Eisen is a true archipelago: a golden-angle field of one hundred
+            // tiny islands, individually seeded rather than five larger blobs.
+            const total = 100, phase = rand() * Math.PI * 2, islands = [];
+            for (let i = 0; i < total; i++) {
+                const angle = phase + i * 2.399963229728653;
+                const distance = R * (.06 + .84 * Math.sqrt((i + .5) / total));
+                islands.push({
+                    x: R + Math.cos(angle) * distance + (rand() - .5) * 5,
+                    y: R + Math.sin(angle) * distance * .88 + (rand() - .5) * 5,
+                    s: R * (.014 + rand() * .013),
+                    angle: angle + (rand() - .5) * 1.1,
+                    aspect: .46 + rand() * .4,
+                    single: true, simple: true,
+                    color: i % 11 === 0 ? 'accent' : i % 5 === 0 ? 'light' : 'land',
+                });
+            }
+            return islands;
+        }
+        case 'three-continents':
+            return [spot(-.40, -.22, .205, .67, -.2, true, 'land'),
+                spot(.40, -.19, .20, .62, .35, true, 'accent'),
+                spot(.01, .41, .21, .70, -.15, true, 'light')];
+        case 'coastal-shelves':
+            return [spot(-.40, .13, .22, .42, -.35), spot(.40, -.10, .22, .44, .34)];
+        case 'fractured-coasts':
+            return [spot(-.40, -.31, .16, .62, -.35), spot(.31, -.38, .16, .58, .3),
+                spot(.42, .31, .15, .67, -.2), spot(-.27, .39, .14, .60, .5)];
+        case 'bright-nodes-coasts':
+            return [spot(.31, -.03, .25, .59, .3), spot(-.32, -.23, .13, .67, -.5),
+                spot(-.20, .34, .11, .62, .2), spot(-.46, .08, .10, .7, -.2)];
+        case 'land-water-braid':
+            return [spot(-.02, -.35, .28, .36, -.1), spot(.04, .01, .30, .34, .12),
+                spot(-.01, .37, .27, .37, -.08)];
+        case 'shadowed-continents':
+            return [spot(-.40, -.13, .23, .56, -.24), spot(.40, .13, .21, .72, .3)];
+        case 'cloud-continent':
+            return [spot(.22, .25, .43, .58, -.26, false),
+                spot(-.34, -.28, .13, .72, .2), spot(-.32, .34, .11, .65, -.4)];
+        case 'industrial-ring':
+            return [spot(-.38, -.12, .17, .62, -.25), spot(.38, -.12, .17, .62, .25),
+                spot(0, .40, .16, .70, -.1)];
+        case 'ringed-continents':
+            return [spot(-.42, -.18, .13, .66, -.2), spot(-.13, .16, .13, .68, .25),
+                spot(.19, -.13, .14, .62, -.28), spot(.44, .16, .12, .70, .3)];
+        case 'green-blue-continents':
+            return [spot(-.40, -.12, .22, .62, -.25, true, 'land'),
+                spot(.40, .11, .22, .68, .28, true, 'accent')];
+        case 'mottled-green-continents':
+            return [spot(-.38, -.29, .155, .67, -.3), spot(.28, -.35, .155, .60, .35),
+                spot(.40, .25, .15, .72, -.2), spot(-.19, .38, .14, .62, .45)];
+        case 'blue-water-coasts':
+            return [spot(-.46, -.27, .12, .66, -.25), spot(-.20, .19, .13, .60, .25),
+                spot(.12, -.27, .14, .68, -.1), spot(.46, .03, .12, .62, .35),
+                spot(.14, .42, .11, .7, -.35)];
+        default:
+            return null;
+    }
+}
+
+// Dry worlds have plateaus and shelves rather than oceanic continents. Their
+// landforms still follow the survey cue, but not the same limb-spanning outline.
+function fsRockyLandPlan(rand, R, motif) {
+    const spot = (u, v, size, aspect, angle) => fsLandPlanSpot(rand, R, u, v, size, aspect, angle, true);
+    switch (motif || '') {
+        case 'wind-shelves':
+            return [spot(-.34, -.22, .25, .42, -.32), spot(.34, .22, .23, .46, .28)];
+        case 'ash-diagonal':
+            return [spot(-.42, -.23, .17, .58, -.42), spot(-.02, .03, .21, .48, .28),
+                spot(.41, .27, .16, .62, -.3)];
+        case 'folded-dunes':
+            return [spot(-.34, -.31, .19, .38, -.28), spot(.05, .02, .24, .40, .22),
+                spot(.35, .33, .17, .43, -.3)];
+        case 'folded-crater':
+            return [spot(-.33, -.12, .23, .50, -.28), spot(.33, .17, .21, .54, .3)];
+        case 'ash-ribbon':
+            return [spot(-.30, .20, .25, .35, -.35), spot(.31, -.18, .22, .40, -.35)];
+        case 'dry-folds':
+            return [spot(-.37, -.27, .18, .42, -.28), spot(.02, .02, .22, .40, .26),
+                spot(.37, .27, .17, .44, -.3)];
+        case 'sand-arcs':
+            return [spot(-.37, -.12, .20, .48, -.2), spot(.02, .20, .23, .52, .18),
+                spot(.39, -.17, .17, .46, -.32)];
+        case 'ridge-scar':
+            return [spot(-.38, .05, .23, .42, -.32), spot(.38, -.04, .21, .46, .3)];
+        case 'ash-channels':
+            return [spot(-.35, -.28, .18, .40, -.12), spot(.02, .02, .23, .38, .1),
+                spot(.35, .29, .17, .42, -.12)];
+        case 'folded-blue-ridge':
+            return [spot(-.35, -.13, .23, .42, -.34), spot(.35, .13, .22, .48, .32)];
+        case 'great-rift':
+            return [spot(-.40, -.05, .22, .60, -.18), spot(.40, .06, .20, .66, .2)];
+        case 'black-filigree':
+            return [spot(-.36, -.24, .19, .58, -.3), spot(.28, -.25, .18, .56, .3),
+                spot(.34, .30, .18, .62, -.2), spot(-.22, .35, .16, .58, .4)];
+        default:
+            // Basin and dense-crater recipes deliberately keep their exposed
+            // central plate; their crater pattern is the landform.
+            return null;
+    }
+}
+
+// Living crusts grow as provinces and branches. Keep the eye-world's central
+// silhouette and let the other biological motifs break into their own regions.
+function fsOrganicLandPlan(rand, R, motif) {
+    const spot = (u, v, size, aspect, angle) => fsLandPlanSpot(rand, R, u, v, size, aspect, angle, true);
+    switch (motif || '') {
+        case 'spiral-seas':
+            return [spot(-.38, -.10, .23, .58, -.25), spot(.38, .12, .22, .62, .28)];
+        case 'looping-seas':
+            return [spot(-.36, -.22, .20, .55, -.35), spot(.34, -.16, .19, .62, .24),
+                spot(.06, .39, .17, .58, -.2)];
+        case 'parallel-ridges':
+            return [spot(-.02, -.35, .26, .34, -.08), spot(.04, .01, .28, .34, .1),
+                spot(-.02, .37, .25, .36, -.08)];
+        case 'concentric-ridges':
+            return [spot(-.34, -.14, .22, .55, -.2), spot(.32, .17, .21, .58, .22)];
+        case 'machine-spiral':
+            return [spot(-.33, -.25, .22, .56, -.25), spot(.31, .24, .22, .62, .3)];
+        case 'tooth-spires':
+            return [spot(.02, -.02, .32, .58, -.18), spot(-.39, .30, .12, .6, .3),
+                spot(.39, -.30, .13, .62, -.35)];
+        case 'burnt-rifts':
+            return [spot(-.38, -.10, .22, .56, -.3), spot(.37, .12, .20, .60, .28)];
+        case 'veined-delta':
+            return [spot(-.34, -.28, .18, .54, -.25), spot(.02, .02, .23, .52, .2),
+                spot(.35, .30, .17, .58, -.3)];
+        case 'boundary-vortex':
+            return [spot(-.39, -.19, .16, .60, -.3), spot(.36, -.25, .17, .56, .25),
+                spot(.35, .29, .15, .62, -.2), spot(-.20, .37, .14, .58, .4)];
+        case 'marbled-red':
+            return [spot(-.38, -.25, .17, .60, -.3), spot(.23, -.34, .18, .58, .3),
+                spot(.39, .22, .16, .62, -.2), spot(-.17, .36, .15, .56, .4)];
+        case 'violet-veins':
+            return [spot(-.36, -.11, .22, .58, -.28), spot(.35, .13, .20, .62, .28)];
+        default:
+            return null;
+    }
+}
+
+// Ice worlds can be floes, tongues, or fractured crags. Isthar's broad shelf is
+// left intact so its hand-painted equatorial sea remains the focal feature.
+function fsIceLandPlan(rand, R, motif) {
+    const spot = (u, v, size, aspect, angle) => fsLandPlanSpot(rand, R, u, v, size, aspect, angle, true);
+    switch (motif || '') {
+        case 'ice-tongues':
+            return [spot(-.36, -.20, .20, .44, -.28), spot(.02, .05, .25, .38, .16),
+                spot(.37, .28, .18, .46, -.24)];
+        case 'white-crags':
+            return [spot(-.38, -.28, .17, .66, -.3), spot(.27, -.35, .18, .62, .3),
+                spot(.39, .25, .16, .70, -.2), spot(-.18, .39, .14, .62, .4)];
+        case 'mottled-ice':
+            return [spot(-.33, -.18, .22, .58, -.25), spot(.34, .18, .21, .62, .25),
+                spot(.02, -.38, .15, .68, -.1)];
+        case 'moon-and-frost':
+            return [spot(-.37, .04, .23, .54, -.32), spot(.38, -.05, .20, .60, .3)];
+        default:
+            return null;
+    }
+}
+
+// Basalt crust separates into plates around the signature heat: the molten
+// eastern sea has its own composition, so Naraka deliberately uses its original
+// single plate and exact lava-limb painting.
+function fsVolcanicLandPlan(rand, R, motif) {
+    const spot = (u, v, size, aspect, angle) => fsLandPlanSpot(rand, R, u, v, size, aspect, angle, true);
+    switch (motif || '') {
+        case 'forge-nodes':
+            return [spot(-.35, -.24, .18, .62, -.3), spot(.03, .14, .23, .55, .2),
+                spot(.37, -.18, .17, .66, -.2)];
+        case 'ash-vortex':
+            return [spot(-.32, -.27, .19, .58, -.3), spot(.32, -.22, .18, .62, .3),
+                spot(.02, .36, .18, .66, -.1)];
+        case 'crater-lava-field':
+            return [spot(-.39, -.29, .16, .62, -.3), spot(.29, -.35, .16, .60, .3),
+                spot(.38, .24, .15, .66, -.2), spot(-.18, .39, .14, .62, .4)];
+        case 'orbital-forge':
+            return [spot(-.38, .13, .22, .44, -.28), spot(.38, -.13, .22, .44, .28)];
+        case 'blue-hotspot':
+            return [spot(-.36, -.12, .23, .58, -.3), spot(.36, .12, .21, .62, .3)];
+        case 'molten-mottling':
+            return [spot(-.38, -.26, .17, .64, -.3), spot(.28, -.35, .17, .60, .3),
+                spot(.40, .24, .16, .68, -.2), spot(-.18, .37, .14, .62, .4)];
+        default:
+            return null;
+    }
+}
+
 function fsTraceLandInto(ctx, pts) {
     const n = pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const start = mid(pts[n - 1], pts[0]);
@@ -1647,6 +1878,14 @@ const FSView = {
             }
             for (let i = 0; i < 8; i++) patch(x + (rand() - .5) * 160, y + (rand() - .5) * 100,
                 18 + rand() * 38, 5 + rand() * 10, i % 2 ? light : accent, .14 + rand() * .09, a + (rand() - .5));
+        } else if (p.motif === 'continent-west') {
+            // Smgrna: one inland lake in the broad western continent. The small
+            // inlet has its own water colour and a quiet shore, not a channel.
+            const lakeX = x + 68, lakeY = y + 27;
+            ctx.globalAlpha = .82; ctx.fillStyle = p.base;
+            ctx.beginPath(); ctx.ellipse(lakeX, lakeY, 15, 9, a, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = .38; ctx.strokeStyle = light; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(lakeX, lakeY, 18, 12, a, 0, Math.PI * 2); ctx.stroke();
         } else if (/continent|coast|land|mottled|delta|sea|channel|islands|archipelago/.test(p.motif)) {
             // The base painter already lays the main continent and its capes.
             // Only true island recipes add separate islets here; extra closed
@@ -2195,34 +2434,46 @@ const FSView = {
                 ctx.closePath(); ctx.fill();
             }
         } else if (type === 'terran' || type === 'ringed') {
-            // Blue water and a handful of real coastlines: each body is one
-            // closed landmass with its own relief, not a heap of soft ovals.
-            // One real continent, one or two neighbours and two islets. The
-            // earlier five equal blobs read as a scatter of asteroids, not as
-            // a map; a size hierarchy and attached capes make a landmass.
-            // The main continent runs off the visible limb: a shore that
-            // continues beyond the globe reads as a landmass, while a complete
-            // oval in the middle of the sea reads as an island or an asteroid.
-            const mainAngle = rand() * Math.PI * 2;
-            const mainDist = R * (.44 + rand() * .17);
-            let plan = [{
-                x: R + Math.cos(mainAngle) * mainDist,
-                y: R + Math.sin(mainAngle) * mainDist * .92,
-                s: R * (.55 + rand() * .09),
-            }];
-            for (const [i, spot] of plan.entries()) {
-                // The pale recipe colour is a coastal tint, not a whole continent:
-                // a cream landmass on blue water reads as a cloud.
-                const fill = profile ? fsShade(profile.land, i ? .80 : .86)
-                    : (i % 3 ? '#5f7d4c' : '#947f58');
-                const angle = (rand() - .5) * 1.6;
+            // Blue-water worlds use the land layout named by their survey motif:
+            // a western supercontinent, split halves, braided shelves, or true
+            // multi-continent/island maps. New motifs retain the old safe fallback
+            // until their own landform is art-directed.
+            const landPlan = fsTerraLandPlan(rand, R, profile && profile.motif);
+            if (landPlan) {
+                for (const [i, spot] of landPlan.entries()) {
+                    const color = profile && spot.color && profile[spot.color] ? profile[spot.color]
+                        : (profile ? profile.land : null);
+                    const tone = spot.color === 'light' ? .90 : spot.color === 'accent' ? .84 : [ .86, .80, .83 ][i % 3];
+                    const fill = profile ? fsShade(color, tone) : (i % 3 ? '#5f7d4c' : '#947f58');
+                    if (spot.simple) {
+                        const pts = fsLandPoints(rand, spot.x, spot.y, spot.s, spot.angle, spot.aspect, 10);
+                        ctx.globalAlpha = .92; ctx.fillStyle = fill;
+                        fsTraceLand(ctx, pts); ctx.fill();
+                        ctx.globalAlpha = .36; ctx.strokeStyle = profile ? profile.shadow : '#132a22';
+                        ctx.lineWidth = 1; ctx.lineJoin = 'round';
+                        fsTraceLand(ctx, pts); ctx.stroke();
+                    } else {
+                        brushLand(spot.x, spot.y, spot.s, fill, {
+                            angle: spot.angle, aspect: spot.aspect, single: spot.single,
+                            dark: profile ? profile.shadow : '#132a22',
+                            light: profile ? profile.light : '#d6d4af',
+                            relief: spot.s > R * .28 ? 5 : 3,
+                        });
+                    }
+                }
+            } else {
+                const mainAngle = rand() * Math.PI * 2;
+                const mainDist = R * (.44 + rand() * .17);
+                const spot = {
+                    x: R + Math.cos(mainAngle) * mainDist,
+                    y: R + Math.sin(mainAngle) * mainDist * .92,
+                    s: R * (.55 + rand() * .09),
+                };
+                const fill = profile ? fsShade(profile.land, .86) : '#947f58';
                 brushLand(spot.x, spot.y, spot.s, fill, {
-                    angle, aspect: .54 + rand() * .24,
+                    angle: (rand() - .5) * 1.6, aspect: .54 + rand() * .24,
                     dark: profile ? profile.shadow : '#132a22', light: profile ? profile.light : '#d6d4af',
                 });
-                // Two or three capes grow out of the main continent. They share
-                // its fill and carry no shelf of their own, so the coast becomes
-                // a compound silhouette instead of a single round island.
                 if (spot.s > 90) {
                     const capes = 2 + (rand() > .5 ? 1 : 0);
                     for (let k = 0; k < capes; k++) {
@@ -2293,16 +2544,22 @@ const FSView = {
         } else if (type === 'ice') {
             // Isthar / Chrysten: a solid cold crust, not a blue cloud ball. A few
             // coherent ice shelves carry the surface; fine frost dust breaks them.
-            const iAngle = rand() * Math.PI * 2;
-            const iDist = R * (.44 + rand() * .16);
-            const shelves = [{
-                x: R + Math.cos(iAngle) * iDist,
-                y: R + Math.sin(iAngle) * iDist * .92,
-                s: R * (.54 + rand() * .09),
-            }];
+            /** @type {LandPlanSpot[] | null} */
+            let shelves = fsIceLandPlan(rand, R, profile && profile.motif);
+            if (!shelves) {
+                const iAngle = rand() * Math.PI * 2;
+                const iDist = R * (.44 + rand() * .16);
+                shelves = [{
+                    x: R + Math.cos(iAngle) * iDist,
+                    y: R + Math.sin(iAngle) * iDist * .92,
+                    s: R * (.54 + rand() * .09),
+                }];
+            }
             for (const [i, spot] of shelves.entries()) {
                 brushLand(spot.x, spot.y, spot.s, i === 0 ? '#e6e9e1' : (i % 2 ? '#c6ccc8' : '#eef0e8'), {
-                    angle: (rand() - .5) * 1.2, aspect: .46 + rand() * .24, alpha: .92 + rand() * .05,
+                    angle: spot.angle != null ? spot.angle : (rand() - .5) * 1.2,
+                    aspect: spot.aspect != null ? spot.aspect : .46 + rand() * .24,
+                    single: spot.single, alpha: .92 + rand() * .05,
                     shelf: '#3c464c', light: '#f4f6ef', relief: 7,
                 });
             }
@@ -2341,11 +2598,15 @@ const FSView = {
             // then dust and craters. The old translucent ovals read as fog on the
             // rock; a shelf with its own edge reads as ground.
             const impactProfile = profile && profile.motif === 'impact-basin-debris';
-            const shelves = [fsMainSpot(rand, R, .50, .60)];
+            /** @type {LandPlanSpot[] | null} */
+            let shelves = fsRockyLandPlan(rand, R, profile && profile.motif);
+            if (!shelves) shelves = [fsMainSpot(rand, R, .50, .60)];
             for (const [i, spot] of shelves.entries()) {
                 const fill = profile ? fsShade(i ? profile.land : profile.light, .80) : (i ? '#7d7364' : '#555c5c');
                 brushLand(spot.x, spot.y, spot.s, fill, {
-                    angle: rand() * Math.PI, aspect: .5 + rand() * .28, alpha: .9 + rand() * .07,
+                    angle: spot.angle != null ? spot.angle : rand() * Math.PI,
+                    aspect: spot.aspect != null ? spot.aspect : .5 + rand() * .28,
+                    single: spot.single, alpha: .9 + rand() * .07,
                     shelf: profile ? profile.shadow : '#1d2225', light: profile ? profile.light : '#cdc2a8',
                     relief: 5,
                 });
@@ -2494,10 +2755,14 @@ const FSView = {
             // is not a scatter of orange zigzags — it follows a few connected
             // rivers and pools, so the world reads as a molten place.
             {
-                const plates = [fsMainSpot(rand, R, .50, .60)];
+                /** @type {LandPlanSpot[] | null} */
+                let plates = fsVolcanicLandPlan(rand, R, profile && profile.motif);
+                if (!plates) plates = [fsMainSpot(rand, R, .50, .60)];
                 for (const [i, spot] of plates.entries()) {
                     brushLand(spot.x, spot.y, spot.s, i ? (profile ? profile.shadow : '#171b21') : (profile ? profile.land : '#5a3329'), {
-                        angle: (rand() - .5) * 1.5, aspect: .48 + rand() * .24, alpha: .78 + rand() * .12,
+                        angle: spot.angle != null ? spot.angle : (rand() - .5) * 1.5,
+                        aspect: spot.aspect != null ? spot.aspect : .48 + rand() * .24,
+                        single: spot.single, alpha: .78 + rand() * .12,
                         shelf: '#08070a', light: profile ? profile.land : '#6b3a2e', dark: '#08070a', relief: 6,
                     });
                 }
@@ -2530,20 +2795,24 @@ const FSView = {
             }
         } else if (type === 'organic' || type === 'bioship') {
             // Fleshy terrain: coherent growths with a cuticle rim, not floating
-            // veils. The hue changes by world, the silhouette stays solid.
-            // A living world is mostly one connected growth: a single fleshy
-            // province running off the limb, with one smaller satellite. Three
-            // equal blobs read as amoebas in a dish.
-            const gAngle = rand() * Math.PI * 2;
-            const gDist = R * (.44 + rand() * .16);
-            const growths = [{
-                x: R + Math.cos(gAngle) * gDist,
-                y: R + Math.sin(gAngle) * gDist * .92,
-                s: R * (.54 + rand() * .09),
-            }];
+            // veils. Survey motifs choose a broad province, split growth, or
+            // branching cluster; each keeps a solid coast and its world palette.
+            /** @type {LandPlanSpot[] | null} */
+            let growths = type === 'organic' ? fsOrganicLandPlan(rand, R, profile && profile.motif) : null;
+            if (!growths) {
+                const gAngle = rand() * Math.PI * 2;
+                const gDist = R * (.44 + rand() * .16);
+                growths = [{
+                    x: R + Math.cos(gAngle) * gDist,
+                    y: R + Math.sin(gAngle) * gDist * .92,
+                    s: R * (.54 + rand() * .09),
+                }];
+            }
             for (const [i, spot] of growths.entries()) {
                 brushLand(spot.x, spot.y, spot.s, profile ? fsShade(i ? profile.land : profile.light, .84) : (i ? '#5f6a46' : '#8e5651'), {
-                    angle: (rand() - .5) * 1.5, aspect: .50 + rand() * .22, alpha: .90 + rand() * .06,
+                    angle: spot.angle != null ? spot.angle : (rand() - .5) * 1.5,
+                    aspect: spot.aspect != null ? spot.aspect : .50 + rand() * .22,
+                    single: spot.single, alpha: .90 + rand() * .06,
                     shelf: profile ? profile.shadow : '#221a16', light: profile ? profile.light : '#c08b73',
                     dark: profile ? profile.shadow : '#3a2b22', relief: 6,
                 });

@@ -6728,7 +6728,7 @@ screen('planet-prototypes', 'у каждого названного мира с�
     return true;
 });
 
-screen('planet-paint-1', 'на планетах нет случайных завихрений и ломаных линий; суша сплошная, кузня выпуклая, газовые полосы и город остаются', () => {
+screen('planet-paint-1', 'у планет есть разные устойчивые формы суши; кузня выпуклая, газовые полосы, города и особые мотивы остаются', () => {
     const size = 512, R = size / 2;
     const makeCanvas = () => {
         const out = { strokes: [], fills: [], ellipses: [], rects: [] };
@@ -6857,10 +6857,93 @@ screen('planet-paint-1', 'на планетах нет случайных зав
         if (canvases.at(-1).strokes.some(p => p.pts.length >= 20 && !p.closed)) return 'у Eisen остались случайные ломаные линии';
         FS_VIEW.planetTexture(view, 'Dysunn', null, '?');
         if (canvases.at(-1).strokes.some(p => p.pts.length >= 20 && !p.closed)) return 'у Dysunn остались случайные завихрения';
+        const drawEisenIslands = () => {
+            FS_VIEW.planetTexture(view, 'Eisen', null, '?');
+            return canvases.at(-1).fills.filter(p => p.closed && p.pts.length === 11);
+        };
+        const eisenIslands = drawEisenIslands();
+        if (eisenIslands.length !== 100) return 'у Эйзена должно быть сто малых островов: ' + eisenIslands.length;
+        const islandTooLarge = eisenIslands.some(p => {
+            const xs = p.pts.map(point => point[0]), ys = p.pts.map(point => point[1]);
+            return Math.max(...xs) - Math.min(...xs) > 34 || Math.max(...ys) - Math.min(...ys) > 34;
+        });
+        if (islandTooLarge) return 'острова Эйзена стали слишком крупными';
+        const islandShape = spots => JSON.stringify(spots.map(p => p.pts));
+        if (islandShape(drawEisenIslands()) !== islandShape(eisenIslands)) return 'архипелаг Эйзена меняется при повторной отрисовке';
 
         // 7. Настоящий рельеф не трогаем: лавовые разломы Нараки остаются.
         FS_VIEW.planetTexture(view, 'Naraka', null, '?');
         if (!canvases.at(-1).strokes.length) return 'у Нараки пропали лавовые разломы';
+
+        // 8. Голубые миры больше не сводятся к одному большому силуэту:
+        //    три континента, обломанные материки и водные ленты дают разные карты.
+        const sampleLand = name => {
+            const calls = [], original = ctx.fsPaintLand;
+            ctx.fsPaintLand = function (...args) {
+                calls.push({ x: args[3], y: args[4], scale: args[5], fill: args[6],
+                    aspect: args[7] && args[7].aspect, single: args[7] && args[7].single });
+                return original.apply(this, args);
+            };
+            try { FS_VIEW.planetTexture(view, name, null, '?'); }
+            finally { ctx.fsPaintLand = original; }
+            return calls;
+        };
+        const separated = spots => spots.every((a, i) => spots.slice(i + 1).every(b =>
+            Math.hypot(a.x - b.x, a.y - b.y) > (a.scale + b.scale) * 1.35));
+        const zaridge = sampleLand('Zaridge');
+        if (zaridge.length !== 3 || !separated(zaridge)) return 'у Зариджа должно быть три отдельных материка: ' + zaridge.length;
+        if (new Set(zaridge.map(spot => spot.fill)).size !== 3) return 'три материка Зариджа должны отличаться цветом';
+        const tyllerca = sampleLand('Tyllerca');
+        if (tyllerca.length !== 4 || !separated(tyllerca)) return 'у Тиллерки пропали обломанные материки: ' + tyllerca.length;
+        const braid = sampleLand('Caerfridous');
+        if (braid.length !== 3 || braid.some(p => p.aspect >= .5)) return 'у Кэрфридуса пропала узкая водная коса';
+        const western = sampleLand('Smgrna');
+        if (western.length !== 1 || western[0].scale < R * 1.05 || western[0].single !== false
+            || Math.abs(western[0].x - R) > R * .2 || Math.abs(western[0].y - R) > R * .2) {
+            return 'у Смгрны нет почти сплошного материка';
+        }
+        FS_VIEW.planetTexture(view, 'Smgrna', null, '?');
+        const smgrnaMap = canvases.at(-1);
+        const lakeX = .32 * size + 68, lakeY = .36 * size + 27;
+        const lake = smgrnaMap.ellipses.some(e => Math.abs(e.x - lakeX) < .01 && Math.abs(e.y - lakeY) < .01
+            && e.rx === 15 && e.ry === 9);
+        const lakeShore = smgrnaMap.ellipses.some(e => Math.abs(e.x - lakeX) < .01 && Math.abs(e.y - lakeY) < .01
+            && e.rx === 18 && e.ry === 12);
+        if (!lake || !lakeShore) return 'на материке Смгрны пропало небольшое озеро с берегом';
+        const sanctuary = sampleLand('Antique Sanctuary');
+        if (sanctuary.length !== 2 || !separated(sanctuary) || sanctuary[0].fill === sanctuary[1].fill) {
+            return 'континенты Святилища Древних должны быть отдельными и разных цветов';
+        }
+        const rocky = sampleLand('Umar');
+        if (rocky.length !== 2) return 'скальные террасы Умара не разделены: ' + rocky.length;
+        const organic = sampleLand('Darutha');
+        if (organic.length !== 2) return 'живая суша Даруты не обрамляет внутренние моря: ' + organic.length;
+        const ice = sampleLand('Lemmos');
+        if (ice.length !== 3) return 'ледяные языки Леммоса не распались на отдельные шельфы: ' + ice.length;
+        const lavaField = sampleLand('Tanvonne');
+        if (lavaField.length !== 4) return 'базальтовая корка Танвонна не расколота: ' + lavaField.length;
+        const forgeWorld = sampleLand('Machtraumung');
+        const forgeProfile = vm.runInContext("FS_PLANET_PROFILES['machtraumung']", ctx);
+        if (forgeWorld.length !== 2 || FS_VIEW.worldType('Machtraumung', null, '?') !== 'volcanic'
+            || !forgeProfile || forgeProfile.motif !== 'orbital-forge') {
+            return 'у мира-кузни Махтраумунг пропали базальтовые плиты или его особый мотив';
+        }
+        const impact = sampleLand('An Torren Tooth');
+        if (impact.length !== 1) return 'у Ан Торрен Туза изменён особый ударный ландшафт';
+        const isthar = sampleLand('Isthar');
+        if (isthar.length !== 1) return 'у Истара потерян цельный шельф под экваториальным морем';
+        const naraka = sampleLand('Naraka');
+        if (naraka.length !== 1 || !canvases.at(-1).strokes.length) return 'у Нараки нарушен особый лавовый край';
+        const layouts = [zaridge, tyllerca, braid, western, rocky, organic, ice, lavaField, forgeWorld]
+            .map(layout => JSON.stringify(layout));
+        if (new Set(layouts).size !== layouts.length) return 'разные мотивы суши свелись к одной композиции';
+        const blueWaterWorlds = ['Et Glor BH', 'Twyll', 'Tiltora', 'Andelis', 'Aelonia',
+            'Albrechts Hold', 'Echolysis', 'Haamus Foor', 'Salissa', 'Sarder', 'Antique Sanctuary',
+            'Poenitentiarium', 'Aterarium 10'];
+        for (const name of blueWaterWorlds) {
+            if (sampleLand(name).length < 2) return name + ': named coastline fell back to a single landmass';
+        }
+        if (JSON.stringify(sampleLand('Zaridge')) !== JSON.stringify(zaridge)) return 'форма суши Зариджа меняется при повторной отрисовке';
         return true;
     } finally {
         ctx.BABYLON.DynamicTexture = saved;
