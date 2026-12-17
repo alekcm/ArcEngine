@@ -62,12 +62,19 @@ function iconMap(pts, cx, cy, r) {
 // t: 'p' — filled polygon, 'l' — a stroked line, 'c' — a filled circle.
 const FS_SHAPES = {
     // --- the combat symbols ---------------------------------------------------
-    // cube.* — the plain blazon (dice counts, card icons); token.* — the same
-    // blazon enclosed in a circle, as the combat tokens of the game are.
-    'cube.att': () => cubeShape('att'),
-    'cube.def': () => cubeShape('def'),
-    'cube.morale': () => cubeShape('morale'),
-    'cube.any': () => cubeShape('any'),
+    // icon.* — the bare blazon as it is printed on a card's own column;
+    // cube.* — the same blazon on a combat die, inside a square frame;
+    // token.* — the same blazon on a combat token, inside a circle.
+    // The three wrappers must never be confused: a card's printed contribution
+    // is a bare icon, a cube is framed squarely and a token is round.
+    'icon.att': () => cubeShape('att'),
+    'icon.def': () => cubeShape('def'),
+    'icon.morale': () => cubeShape('morale'),
+    'icon.any': () => cubeShape('any'),
+    'cube.att': () => framedCubeShape('att'),
+    'cube.def': () => framedCubeShape('def'),
+    'cube.morale': () => framedCubeShape('morale'),
+    'cube.any': () => framedCubeShape('any'),
     'token.att': () => tokenShape('att'),
     'token.def': () => tokenShape('def'),
     'token.morale': () => tokenShape('morale'),
@@ -354,6 +361,21 @@ function cubeShape(kind) {
     return { color, parts: glyphParts(kind, 16, 16, 12.5, 'main') };
 }
 
+// The same blazon enclosed in a square: the face of a combat die. The frame is
+// drawn as four strokes, so it keeps the blazon's colour instead of turning
+// into a dark outline; the faint fill inside makes it read as a solid face.
+function framedCubeShape(kind) {
+    const color = FS_ICON_COLOR[kind] || FS_ICON_COLOR.any;
+    return {
+        color,
+        parts: [
+            { t: 'p', pts: [[4.2, 4.2], [27.8, 4.2], [27.8, 27.8], [4.2, 27.8]], fill: 'main', alpha: 0.13 },
+            { t: 'l', pts: [[4.2, 4.2], [27.8, 4.2], [27.8, 27.8], [4.2, 27.8], [4.2, 4.2]], width: 2.4 },
+            ...glyphParts(kind, 16, 16, 7.4, 'main'),
+        ],
+    };
+}
+
 // The same blazon enclosed in a circle: the combat token of the game.
 function tokenShape(kind) {
     const color = FS_ICON_COLOR[kind] || FS_ICON_COLOR.any;
@@ -517,7 +539,10 @@ const FSIcons = {
         if (w === '?') return 'cube.any';
         const kind = /^att/.test(w) ? 'att' : /^def/.test(w) ? 'def' : /^morale/.test(w) ? 'morale' : 'any';
         const token = /token/.test(w);
-        return (token ? 'token.' : 'cube.') + kind;
+        if (token) return 'token.' + kind;
+        // A word without a wrapper («att. icon») is the bare sign; «att. cube»
+        // is the square-framed die face and «att. token» the round token.
+        return (/cube/.test(w) ? 'cube.' : 'icon.') + kind;
     },
 
     // --- the rich text of the cards -------------------------------------------

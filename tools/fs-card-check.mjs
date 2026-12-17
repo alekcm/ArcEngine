@@ -852,9 +852,10 @@ check('Шустрое судно', 'до 2 `att. cube` превращаются 
     refuseReinforce(st);
     // The second sentence (the morale cube for the tokens) is refused, so that
     // only the conversion of the first one is visible in the dice.
-    let seen = 0;
     play(st, 0, 0, (s, q) => {
-        if (q.kind === 'ability') { seen++; return seen === 2 ? { no: true } : {}; }
+        // The payment and its reward are one question now: no die ticked is
+        // the refusal, so the converted cube stays.
+        if (q.op === 'spendDie') return { dice: [] };
         if (q.op === 'flipDie') return { dice: (q.options || []).slice(0, 2) };
         return firstOption(s, q);
     });
@@ -1017,6 +1018,9 @@ check('Гнев машины', 'куб морали не удалён — жет
     let seen = 0;
     play(st, 0, 0, (s, q) => {
         if (q.kind === 'ability') { seen++; return seen > 1 ? { no: true } : {}; }
+        // The payment and its reward are one question: the empty choice is
+        // «не тратить», and no second permission is asked.
+        if (q.op === 'spendDie') return { dice: [] };
         return firstOption(s, q);
     });
     nextRound(st);
@@ -1141,6 +1145,234 @@ function effectAnswer(st, answer, limit = 40) {
     }
     return st;
 }
+
+// ============================================================================
+//  Особенности фракций в приказе доминирования
+// ============================================================================
+// The twelve abilities are printed on the faction sheets and played when the
+// dominate order ends. The checks below run the real order — `finishDominate`
+// starts the ability — and read the board, not the parse.
+head('Способности фракций');
+check('Выбор кубиков', '«любое количество» подтверждается кнопкой даже при одном кубике', () => {
+    eq(FS_EFFECTS.diceAnswer({ question: { kind: 'dice', n: 1, any: true } }).multi, true,
+        'можно не потратить — нужен подтверждающий клик');
+    eq(FS_EFFECTS.diceAnswer({ question: { kind: 'dice', n: 1 } }).multi, false,
+        'ровно один кубик — клик завершает вопрос');
+    return eq(FS_EFFECTS.diceAnswer({ question: { kind: 'dice', n: 2 } }).multi, true,
+        'два кубика — только после подтверждения');
+});
+
+check('Выбор отрядов', 'первый клик отвечает только на вопрос ровно об одном отряде', () => {
+    const exact = { question: { kind: 'units', n: 1, strictUnits: true } };
+    eq(FS_EFFECTS.unitAnswerIsClick(exact), true, 'ровно один отряд — клик завершает вопрос');
+    const optional = { question: { kind: 'units', n: 1, any: true } };
+    eq(FS_EFFECTS.unitAnswerIsClick(optional), false, 'можно не выбрать — нужен подтверждающий клик');
+    const several = { question: { kind: 'units', n: 2 } };
+    return eq(FS_EFFECTS.unitAnswerIsClick(several), false, 'несколько отрядов — только после подтверждения');
+});
+
+
+check('Массовое Производство', 'фабрика активной системы выпускает отряды со скидкой 1', () => {
+    const st = orderState('dominate', { faction: 'имперская-гвардия', units: { 'гвардейцы': 1 },
+        structures: ['factory', 'city'], materiel: 10 });
+    const sys = st.systems[0], pos = worldOf(st, sys.id);
+    const before = myUnits(st).length;
+    const res = FS_RULES.apply(st, 0, { type: 'finishDominate' });
+    ok(res.ok, 'способность не запущена: ' + res.error);
+    eq(st.order && st.order.phase, 'guardDeploy', 'фабрика начала производство');
+    // «цена на 1 меньше»: Огрин стоит 3, здесь — 2.
+    const one = FS_RULES.apply(st, 0, { type: 'buyUnit', unit: 'огрины', system: sys.id, pos });
+    ok(one.ok, 'первый Огрин не куплен: ' + one.error);
+    const two = FS_RULES.apply(st, 0, { type: 'buyUnit', unit: 'огрины', system: sys.id, pos });
+    ok(two.ok, 'второй Огрин не куплен: ' + two.error);
+    eq(myUnits(st).length, before + 2, 'два отряда развёрнуты');
+    const ship = FS_RULES.apply(st, 0, { type: 'buyUnit', unit: 'крейсеры', system: sys.id, pos: voidOf(st, sys.id) });
+    eq(ship.ok, false, 'способность производит только наземные отряды');
+    const fin = FS_RULES.apply(st, 0, { type: 'finishGuardDeploy' });
+    ok(fin.ok, 'производство не закончено: ' + fin.error);
+    eq(fin.paid, 4, 'два Огрина стоили по 2 вместо 3');
+    return eq(st.order, null, 'приказ закрыт производством');
+});
+
+check('Массовое Производство', 'два Гвардейца покупаются за 1 материю и жетон запасов', () => {
+    const st = orderState('dominate', { faction: 'имперская-гвардия', units: { 'гвардейцы': 1 },
+        structures: ['factory'], materiel: 10, assets: { cache: 1 } });
+    const sys = st.systems[0], pos = worldOf(st, sys.id);
+    const before = myUnits(st).filter(u => (FS_RULES.unitOf(st, u) || {}).id === 'гвардейцы').length;
+    ok(FS_RULES.apply(st, 0, { type: 'finishDominate' }).ok, 'способность не запущена');
+    ok(FS_RULES.apply(st, 0, { type: 'buyUnit', unit: 'гвардейцы', system: sys.id, pos }).ok, 'первый Гвардеец не куплен');
+    ok(FS_RULES.apply(st, 0, { type: 'buyUnit', unit: 'гвардейцы', system: sys.id, pos }).ok, 'второй Гвардеец не куплен');
+    const fin = FS_RULES.apply(st, 0, { type: 'finishGuardDeploy' });
+    ok(fin.ok, 'производство не закончено: ' + fin.error);
+    eq(myUnits(st).filter(u => (FS_RULES.unitOf(st, u) || {}).id === 'гвардейцы').length, before + 2,
+        'пара Гвардейцев развёрнута');
+    eq([fin.paid, st.players[0].assets.cache], [1, 0], 'пара стоила 1 материю и 1 жетон запасов');
+    return eq(st.order, null, 'приказ закрыт');
+});
+
+check('Тёмный Портал', 'любое число отрядов из одного мира идёт в дружественный мир с постройкой', () => {
+    const st = orderState('dominate', { faction: 'некроны', units: { 'воины': 2 },
+        structures: ['city'], before(s2, sys2) {
+            const source = worldOf(s2, sys2.id);
+            const dest = sys2.areas.find(a => a.world && a.pos !== source);
+            s2.structures.push({ id: 'portal', seat: 0, type: 'city', system: sys2.id, area: dest.pos });
+        } });
+    const sys = st.systems[0], source = worldOf(st, sys.id);
+    const dest = sys.areas.find(a => a.world && a.pos !== source).pos;
+    const ids = myUnits(st).filter(u => u.area === source).map(u => u.id);
+    ok(FS_RULES.apply(st, 0, { type: 'finishDominate' }).ok, 'приказ доминирования не завершён');
+    effectAnswer(st, (s2, q) => {
+        if (q.kind === 'ability') return { yes: true };
+        if (q.kind === 'areas' && q.answerKey === 'source') return { source: { system: sys.id, pos: source } };
+        if (q.kind === 'units') return { units: ids };
+        if (q.kind === 'areas') return { area: { system: sys.id, pos: dest } };
+        return firstOption(s2, q);
+    }, 8);
+    eq(ids.length, 2, 'в исходном мире два отряда');
+    return eq(ids.every(id => {
+        const u = st.units.find(x => x.id === id);
+        return u && u.system === sys.id && u.area === dest;
+    }), true, 'оба отряда стоят в мире с постройкой');
+});
+
+check('Глубочайший Ужас', 'крейсер деморализуется, чтобы деморализовать вражеский корабль рядом', () => {
+    const st = orderState('dominate', { faction: 'инквизиция', ships: { 'инквизиторские-крейсеры': 1 },
+        before(s2, sys2) {
+            const adj = s2.systems.find(x => x.id !== sys2.id);
+            FS_RULES.addUnit(s2, 1, 'крейсеры', adj.id, voidOf(s2, adj.id));
+        } });
+    const own = myUnits(st).find(u => (FS_RULES.unitOf(st, u) || {}).type === 'ship');
+    const foe = st.units.find(u => u.seat === 1 && (FS_RULES.unitOf(st, u) || {}).type === 'ship');
+    ok(!!own && !own.routed, 'свой крейсер недеморализован');
+    ok(!!foe && !foe.routed, 'вражеский корабль рядом');
+    // The round must not end: the next player has an order of his own.
+    st.systems[1].tokens.push({ seat: 1, order: 'deploy', faceUp: false });
+    ok(FS_RULES.apply(st, 0, { type: 'finishDominate' }).ok, 'приказ доминирования не завершён');
+    effectAnswer(st, (s2, q) => {
+        if (q.kind === 'ability') return { yes: true };
+        if (q.kind === 'choice') return { choice: 0 };
+        if (q.kind === 'units') return { units: [q.options[0]] };
+        return firstOption(s2, q);
+    }, 8);
+    eq(own.routed, true, 'свой крейсер деморализован — цена заплачена');
+    return eq(foe.routed, true, 'вражеский корабль деморализован');
+});
+
+check('Неутолимая Жажда', 'жетоны подкрепления за чужие миры, затем необязательный переход корабля', () => {
+    const st = orderState('dominate', { faction: 'темные-эльдары', ships: { 'крейсеры-пыток': 1 },
+        foeUnits: { 'гвардейцы': 1 } });
+    const active = st.order.system;
+    const sys = st.systems.find(x => x.id === active);
+    const worlds = sys.areas.filter(a => a.world);
+    const expected = worlds.filter(a => {
+        const standing = FS_EFFECTS.areaStanding(st, 0, active, a.pos);
+        return standing !== 'friendly' && standing !== 'allied';
+    }).length;
+    const ship = myUnits(st).find(u => (FS_RULES.unitOf(st, u) || {}).type === 'ship');
+    const from = ship.area;
+    let dest = null;
+    ok(FS_RULES.apply(st, 0, { type: 'finishDominate' }).ok, 'приказ доминирования не завершён');
+    effectAnswer(st, (s2, q) => {
+        if (q.kind === 'ability') return { yes: true };
+        if (q.kind === 'choice') return { choice: 0 };
+        if (q.kind === 'units') return { units: [ship.id] };
+        if (q.kind === 'areas') {
+            dest = q.options.find(a => !(a.system === ship.system && a.pos === from)) || q.options[0];
+            return { area: dest };
+        }
+        return firstOption(s2, q);
+    }, 10);
+    eq(st.players[0].assets.reinforcement, Math.min(expected, 3), 'по жетону за каждый чужой мир (до предела 3)');
+    eq(ship.system, active, 'корабль остался в активной системе');
+    return eq([!!dest, ship.area], [true, dest && dest.pos], 'корабль перешёл в выбранную дружественную пустоту');
+});
+
+check('Ритуал Вечного Крестового Похода', 'постройка покупается в дружественный мир активной системы', () => {
+    const st = orderState('dominate', { faction: 'сестры-битвы', units: { 'сестры-битвы': 1 },
+        materiel: 10 });
+    const sys = st.systems[0], pos = worldOf(st, sys.id);
+    const before = st.structures.filter(x => x.seat === 0).length;
+    st.systems[1].tokens.push({ seat: 1, order: 'deploy', faceUp: false });
+    ok(FS_RULES.apply(st, 0, { type: 'finishDominate' }).ok, 'приказ доминирования не завершён');
+    effectAnswer(st, (s2, q) => {
+        if (q.kind === 'ability') return { yes: true };
+        if (q.kind === 'structureTypes') return { type: 'factory' };
+        if (q.kind === 'areas') return { area: { system: sys.id, pos } };
+        return firstOption(s2, q);
+    }, 8);
+    eq(st.structures.filter(x => x.seat === 0).length, before + 1, 'постройка появилась');
+    eq(st.structures.some(x => x.seat === 0 && x.type === 'factory' && x.system === sys.id && x.area === pos), true,
+        'фабрика стоит в дружественном мире активной системы');
+    return ok(st.players[0].materiel < 10, 'постройка оплачена');
+});
+
+// ============================================================================
+//  Разбор всех карт: ни одна строка не осталась пояснением
+// ============================================================================
+// The engine reads every printed line of every faction. A `note` step is the
+// parser's way of saying «this sentence has no rule of the engine». The list
+// below is exhaustive on purpose: a new note fails this check until it is
+// either implemented or consciously accepted here. Three of them are manual
+// effects that the players perform by hand (a battle with a borrowed profile,
+// a strike on ships, an orbital strike above a bastion).
+head('Разбор текстов', null);
+check('Все карты всех фракций', 'ни одна строка не осталась пояснением без решения', () => {
+    const found = [];
+    const manual = [];
+    const scan = (steps, where) => {
+        for (const s of steps || []) {
+            if (!s || !s.op) continue;
+            if (s.op === 'note') {
+                found.push(where + ': ' + (s.text || ''));
+                if (s.manual) manual.push(where + ': ' + s.manual);
+            }
+            scan(s.steps, where);
+            scan(s.then, where);
+            scan(s.else, where);
+            if (Array.isArray(s.options)) for (const o of s.options) scan(Array.isArray(o) ? o : [o], where);
+        }
+    };
+    for (const f of FS_DATA.factions) {
+        const ab = FS_EFFECTS.abilityFor(f);
+        if (ab) scan(Array.isArray(ab) ? ab : FS_EFFECTS.parse(ab, { kind: 'ability', faction: f.id }), f.id + ':способность');
+        for (const c of FS_DATA.combat.filter(x => x.faction === f.id)) {
+            if (c.general && !/^\s*[—-]\s*$/.test(c.general)) {
+                scan(FS_EFFECTS.parse(c.general, { kind: 'combat', faction: f.id }), f.id + ':боевая:' + c.name + ':G');
+            }
+            if (c.unit) scan(FS_EFFECTS.parse(c.unit, { kind: 'combat-unit', faction: f.id }), f.id + ':боевая:' + c.name + ':U');
+        }
+        for (const c of FS_DATA.orders.filter(x => x.faction === f.id)) {
+            scan(FS_EFFECTS.parse(c.text, { kind: 'order', faction: f.id }), f.id + ':приказ:' + c.name);
+        }
+        for (const c of FS_DATA.events.filter(x => x.faction === f.id)) {
+            scan(FS_EFFECTS.parse(c.text, { kind: 'event', faction: f.id }), f.id + ':событие:' + c.name);
+        }
+    }
+    // The clarifications that only repeat a rule, plus the manual effects.
+    const known = [
+        'имперская-гвардия:приказ:Принудительная вербовка: Дополнительная вместимость распространяется только на Гвардейцев.',
+        'некроны:приказ:Набег жнецов: Этот отряд получит урон первым во время этого орбитального удара.',
+        'тираниды:боевая:Аколыты-гибриды:U: Если одинаково, выбираете Вы.',
+        'тираниды:приказ:Капиллярные башни: Вы можете разместить их на дружественных и неконтролируемых пустотах в активной системе.',
+        'тираниды:приказ:Капиллярные башни: Неиспользованный остаток материалов пропадает.',
+        'тираниды:приказ:Капиллярные башни: Уничтоженный город засчитывается в ваш командный уровень на время выполнения этого приказа.',
+        'эльдары:боевая:Волновой змей:U: Это может привести к новому сражению по завершении текущего.',
+        'орки:боевая:Сокрушающий гаргант:U: выберите 1 отряд противника.',
+        'инквизиция:приказ:Ужасный удар: Бастионы противника не могут предотвратить этот орбитальный удар. Во время выполнения орбитального удара вы можете потратить 1 `def. cube` — тогда противник обязан либо деморализовать 1 отряд, либо потратить 2 `def. cube`, чтобы отступить 1 отрядом. Один раз за раунд.',
+        'темные-эльдары:способность: Корабль остаётся на месте.',
+        'сестры-битвы:приказ:Священное пламя: Во время этого орбитального удара вы можете деморализовать любое количество кораблей, участвующих в этом орбитальном ударе.',
+        'сестры-битвы:приказ:Священное пламя: За каждый деморализованный корабль переверните до 2 ваших `def. cube` или `att. cube` на `morale cube`.',
+        'сестры-битвы:событие:Рождение героини: ',
+    ].sort();
+    const knownManual = [
+        'инквизиция:приказ:Ужасный удар: ужасный-удар',
+        'сестры-битвы:приказ:Священное пламя: священное-пламя',
+        'сестры-битвы:приказ:Священное пламя: священное-пламя',
+        'сестры-битвы:событие:Рождение героини: рождение-героини',
+    ].sort();
+    eq(found.sort(), known, 'пояснения вне согласованного списка');
+    return eq(manual.sort(), knownManual, 'вручную выполняемые эффекты');
+});
 
 // --- Сервочерепа-стражи -----------------------------------------------------
 check('Сервочерепа-стражи', 'карта сгорает в приказе наступления и ждёт этапа подготовки боя', () => {
@@ -2553,10 +2785,31 @@ check('Дождь из спор', 'Пожиратель уничтожен, Во
     FS_RULES.addUnit(st, 0, 'пожиратели', sys.id, voidPos);
     refuseReinforce(st);
     const before = dice(st, 'attacker').length;
-    play(st, 0, 0, (s, q) => (q.kind === 'units' ? { units: (q.options || []).slice(0, 1) } : firstOption(s, q)));
+    let permission = 0;
+    play(st, 0, 0, (s, q) => {
+        if (q.kind === 'ability' && /уничтожьте/i.test(q.text || '')) permission++;
+        return q.kind === 'units' ? { units: (q.options || []).slice(0, 1) } : firstOption(s, q);
+    });
+    eq(permission, 0, 'цена и награда — один вопрос, отдельного разрешения нет');
     eq(tyrUnits(st, 0)['Пожиратели'] || 0, 1, 'один Пожиратель уничтожен');
     eq(tyrUnits(st, 0)['Воины'] || 0, 1, 'Воин размещён');
     return eq(dice(st, 'attacker').length - before, 2, 'два кубика получены');
+});
+
+check('Дождь из спор', 'отказ уничтожить Пожирателя не даёт ни Воина, ни кубиков', () => {
+    const st = tyrBattle({ card: 'Дождь из спор', units: { 'гаунты': 1 } });
+    const sys = FS_RULES.system(st, st.combat.system);
+    const voidPos = (sys.areas.find(a => !a.world) || sys.areas[0]).pos;
+    FS_RULES.addUnit(st, 0, 'пожиратели', sys.id, voidPos);
+    refuseReinforce(st);
+    const before = dice(st, 'attacker').length;
+    play(st, 0, 0, (s, q) => {
+        if (q.kind === 'units') return { units: [] };
+        return firstOption(s, q);
+    });
+    eq(tyrUnits(st, 0)['Пожиратели'] || 0, 1, 'Пожиратель уцелел');
+    eq(tyrUnits(st, 0)['Воины'] || 0, 0, 'Воин не размещён');
+    return eq(dice(st, 'attacker').length - before, 0, 'кубики не получены');
 });
 
 // --- Выводок хормагаунов ----------------------------------------------------
@@ -2575,6 +2828,29 @@ check('Выводок хормагаунов', 'жетон обороны и 3 �
 // «Потратьте любое количество `morale cube`. За каждый потраченный `morale
 //  cube` Вы получаете либо 1 `att. cube`, либо 1 `def. cube`.»
 // «*Биомитан/Корабль Улья:* восстановите все свои деморализованные отряды.»
+check('Выводок хормагаунов', 'без Гаунта и Пожирателя способность отряда не звучит', () => {
+    const st = tyrBattle({ card: 'Выводок хормагаунов', units: { 'воины': 1 } });
+    refuseReinforce(st);
+    const trace = play(st, 0, 0, null);
+    ok(!trace.some(t => t.op === 'destroy'), 'уничтожать некого — вопроса нет');
+    eq(tyrUnits(st, 0)['Воины'] || 0, 1, 'Воин не уничтожен');
+    return eq([tokens(st, 'attacker').def, tokens(st, 'attacker').att], [1, 0], 'только жетон обороны');
+});
+
+check('Выводок хормагаунов', 'отказ уничтожить Гаунта не даёт жетонов атаки', () => {
+    const st = tyrBattle({ card: 'Выводок хормагаунов', units: { 'гаунты': 2 } });
+    refuseReinforce(st);
+    let permission = 0;
+    play(st, 0, 0, (s2, q) => {
+        if (q.kind === 'ability' && /уничтожьте/i.test(q.text || '')) permission++;
+        if (q.kind === 'units') return { units: [] };
+        return firstOption(s2, q);
+    });
+    eq(permission, 0, 'цена и награда — один вопрос, отдельного разрешения нет');
+    eq(tyrUnits(st, 0)['Гаунты'] || 0, 2, 'Гаунт уцелел');
+    return eq([tokens(st, 'attacker').def, tokens(st, 'attacker').att], [1, 0], 'только жетон обороны');
+});
+
 check('Величие роя', 'за каждый потраченный куб морали — кубик выбранного значения', () => {
     const st = tyrBattle({ card: 'Величие роя', dice: ['morale', 'morale', 'att'] });
     refuseReinforce(st);
@@ -2763,20 +3039,6 @@ check('Крылатый ужас', 'противник не позволяет �
     return eq(tokens(st, 'attacker').att, 2, 'жетоны атаки пришли в следующем раунде');
 });
 
-// --- Крылатый ужас (другая редакция) ----------------------------------------
-// «*Воин/Пожиратель:* Ваш противник деморализует один отряд; он может избежать
-//  этого, если потратит 1 `morale cube`.»
-check('Крылатый ужас (другая редакция)', 'противник деморализует отряд, если не заплатит', () => {
-    const st = tyrBattle({ card: 'Крылатый ужас (другая редакция)', units: { 'воины': 1 }, foeUnits: { 'гвардейцы': 2 } });
-    refuseReinforce(st);
-    play(st, 0, 0, (s, q) => {
-        if (q.kind === 'units') return { units: (q.options || []).slice(0, 1) };
-        if (q.kind === 'yesno') return { dice: [] };
-        return firstOption(s, q);
-    });
-    return eq(foeUnits(st).filter(u => u.routed).length, 1, 'один отряд противника деморализован');
-});
-
 // --- Выводок воинов ---------------------------------------------------------
 // «Уничтожьте 1 вашего недеморализованного юнита, чтобы получить 2
 //  `def. token` в этом и следующем раундах.»
@@ -2806,42 +3068,6 @@ check('Выводок воинов', 'способность отряда пер
     ok(!!asked, 'значения кубиков не спросили');
     return eq([count(st, 'attacker', 'att'), count(st, 'attacker', 'morale'), count(st, 'attacker', 'def')],
         [0, 2, 1], 'кубики атаки перебросились в мораль, оборона не тронута');
-});
-
-// --- Выводок воинов (другая редакция) ---------------------------------------
-// «Потратьте либо 1 `att. cube`, либо 1 `morale cube`, чтобы получить 3
-//  `def. token`.»
-// «*Воин/Корабль Улья:* за каждого недеморализованного Воина или Корабля-Улья
-//  потратьте 1 кубик, чтобы получить 1 `att. cube`, 1 `morale cube` либо
-//  1 `def. cube`.»
-check('Выводок воинов (другая редакция)', 'кубик атаки или морали даёт три жетона обороны', () => {
-    const st = tyrBattle({ card: 'Выводок воинов (другая редакция)', units: { 'воины': 1 }, dice: ['att', 'morale'] });
-    refuseReinforce(st);
-    play(st, 0, 0, (s, q) => (q.kind === 'dice' ? { dice: (q.options || []).slice(0, 1) } : firstOption(s, q)));
-    eq(dice(st, 'attacker').length, 1, 'один кубик потрачен');
-    return eq(tokens(st, 'attacker').def, 3, 'три жетона обороны');
-});
-
-check('Выводок воинов (другая редакция)', 'по кубику за каждого Воина: трата и начисление', () => {
-    const st = tyrBattle({
-        card: 'Выводок воинов (другая редакция)', units: { 'воины': 2 },
-        dice: ['morale', 'morale', 'morale', 'morale'],
-    });
-    refuseReinforce(st);
-    // The first question is the payment of the general ability (one cube), the
-    // second is the payment of the unit ability (one cube per Воин).
-    let asked = 0;
-    play(st, 0, 0, (s, q) => {
-        if (q.kind === 'dice') { asked++; return { dice: (q.options || []).slice(0, asked === 1 ? 1 : 2) }; }
-        if (q.kind === 'choice') return { choice: 0 };
-        return firstOption(s, q);
-    });
-    eq(asked, 2, 'два вопроса о кубиках: общая способность и способность отряда');
-    eq(tokens(st, 'attacker').def, 3, 'три жетона обороны за кубик общей способности');
-    // Four cubes of morale in: one pays the general ability, two pay for the two
-    // Воина, and two cubes of the chosen value come back.
-    return eq([count(st, 'attacker', 'morale'), count(st, 'attacker', 'att')], [1, 2],
-        'три кубика потрачены, два кубика атаки получены');
 });
 
 // --- Рой потрошителей (способность отряда) ----------------------------------
@@ -2956,25 +3182,6 @@ check('Выводок термаганов', 'жетоны обороны сле
     answerAll(st, null, 0);
     nextRound(st);
     return eq(tokens(st, 'attacker').def, 1, 'один жетон обороны за одного потерянного юнита');
-});
-
-// --- Выводок термаганов (другая редакция) -----------------------------------
-// «Уничтожьте 1 недеморализованного Гаунта или Пожирателя, чтобы получить 4
-//  `def. token`.» / «*Гаунт/Пожиратель:* получите 1 `att. token` за каждого
-//  недеморализованного Гаунта или Пожирателя.»
-check('Выводок термаганов (другая редакция)', 'четыре жетона обороны за Гаунта', () => {
-    const st = tyrBattle({ card: 'Выводок термаганов (другая редакция)', units: { 'гаунты': 2 } });
-    refuseReinforce(st);
-    play(st, 0, 0, (s, q) => (q.kind === 'units' ? { units: (q.options || []).slice(0, 1) } : firstOption(s, q)));
-    eq(tyrUnits(st, 0)['Гаунты'] || 0, 1, 'Гаунт уничтожен');
-    return eq(tokens(st, 'attacker').def, 4, 'четыре жетона обороны');
-});
-
-check('Выводок термаганов (другая редакция)', 'по жетону атаки за каждого Гаунта', () => {
-    const st = tyrBattle({ card: 'Выводок термаганов (другая редакция)', units: { 'гаунты': 3 } });
-    refuseReinforce(st);
-    play(st, 0, 0, (s, q) => (q.kind === 'units' ? { units: (q.options || []).slice(0, 1) } : firstOption(s, q)));
-    return eq(tokens(st, 'attacker').att, 2, 'два жетона атаки за двух оставшихся Гаунтов');
 });
 
 // --- Синаптический контроль -------------------------------------------------
@@ -3371,6 +3578,26 @@ const tyrEvent = (name, o) => {
 
 // --- Флот-осколок -----------------------------------------------------------
 // «Разместите 1 Пожирателя в любую дружественную пустоту.»
+check('Гнездо выводка', 'отказ перед раскрытием оставляет план в игре', () => {
+    const st = FS_RULES.newReadyGame({ seed: 5, players: players(TYR, FOE) });
+    for (const sys of st.systems) sys.tokens = [];
+    st.units = []; st.structures = []; st.objectives = []; st.storms = [];
+    st.phase = 'operations'; st.turn = 0; st.order = null;
+    FS_RULES.trimQueue(st).clear();
+    const sys0 = st.systems[0], other = st.systems[1];
+    FS_RULES.addUnit(st, 0, 'гаунты', sys0.id, worldOf(st, sys0.id));
+    FS_RULES.addUnit(st, 0, 'гаунты', other.id, worldOf(st, other.id));
+    sys0.tokens.push({ seat: 0, order: 'advance', faceUp: false });
+    st.systems[2].tokens.push({ seat: 1, order: 'deploy', faceUp: false });
+    st.players[0].placedTokens = 1; st.players[1].placedTokens = 1;
+    schemeInPlay(st, 'Гнездо выводка', TYR);
+    const res = FS_RULES.apply(st, 0, { type: 'resolveOrder', system: sys0.id });
+    ok(res.ok && res.pending, 'план не предложен');
+    ok(FS_RULES.apply(st, 0, { type: 'effect', answer: { no: true } }).ok, 'отказ принят');
+    eq([st.order && st.order.order, sys0.tokens.length], ['advance', 0], 'приказ раскрыт после отказа');
+    return eq(st.players[0].schemes.length, 1, 'план остался в игре');
+});
+
 check('Флот-осколок', 'Пожиратель встаёт в дружественную пустоту', () => {
     // The void is friendly because a ship of the player already holds it.
     const st = tyrEvent('Флот-осколок', { units: { 'гаунты': 1 }, ships: { 'пожиратели': 1 } });
@@ -3414,30 +3641,46 @@ check('Пожиратель миров', 'материя приходит с д�
     const st = tyrEvent('Пожиратель миров', { units: { 'гаунты': 1 }, materiel: 0 });
     const q = pending(st);
     ok(!!q && q.kind === 'systems', 'карта не спрашивает систему');
-    // The world the units stand on is friendly: its materiel is the income.
+    // Both worlds of the chosen system are friendly: the card pays for both.
     const sys = FS_RULES.system(st, st.sys);
     const area = FS_RULES.area(sys, st.pos);
-    const want = area.world.materiel || 0;
+    const other = sys.areas.find(a => a.world && a.pos !== st.pos);
+    ok(!!other, 'во второй области системы есть мир');
+    FS_RULES.addUnit(st, 0, 'гаунты', sys.id, other.pos);
+    // A friendly world of ANOTHER system must not be counted.
+    const far = FS_RULES.system(st, st.systems[2].id);
+    const farPos = worldOf(st, far.id);
+    FS_RULES.addUnit(st, 0, 'гаунты', far.id, farPos);
+    const want = (area.world.materiel || 0) + (other.world.materiel || 0);
     effectAnswer(st, (s, qq) => (qq.kind === 'systems' ? { system: st.sys } : firstOption(s, qq)), 8);
-    ok(want > 0, 'в мире напечатана материя');
-    return eq(st.players[0].materiel, want, 'материя равна доходу дружественного мира');
+    ok(want > 0, 'в мирах напечатана материя');
+    return eq(st.players[0].materiel, want, 'материя со всех дружественных миров только выбранной системы');
 });
 
 // --- Гнездо выводка ---------------------------------------------------------
 // «…разместить бесплатно по 1 Гаунту в двух разных дружественных мирах.»
-check('Гнездо выводка', 'по Гаунту в двух разных дружественных мирах', () => {
-    const st = orderState('advance', {
-        faction: TYR, units: { 'гаунты': 1 }, materiel: 6,
-    });
-    // Two friendly worlds: the card places a model in each of them.
-    const sys0 = st.systems[0];
-    const other = sys0.areas.filter(a => a.world).find(a => a.pos !== worldOf(st, sys0.id));
-    FS_RULES.addUnit(st, 0, 'гаунты', sys0.id, other.pos);
+check('Гнездо выводка', 'вместо приказа: по Гаунту в двух разных дружественных мирах', () => {
+    const st = FS_RULES.newReadyGame({ seed: 5, players: players(TYR, FOE) });
+    for (const sys of st.systems) sys.tokens = [];
+    st.units = []; st.structures = []; st.objectives = []; st.storms = [];
+    st.phase = 'operations'; st.turn = 0; st.order = null;
+    FS_RULES.trimQueue(st).clear();
+    const sys0 = st.systems[0], other = st.systems[1];
+    const pos = worldOf(st, sys0.id), pos1 = worldOf(st, other.id);
+    FS_RULES.addUnit(st, 0, 'гаунты', sys0.id, pos);
+    FS_RULES.addUnit(st, 0, 'гаунты', other.id, pos1);
+    sys0.tokens.push({ seat: 0, order: 'advance', faceUp: false });
+    st.systems[2].tokens.push({ seat: 1, order: 'deploy', faceUp: false });
+    st.players[0].placedTokens = 1; st.players[1].placedTokens = 1;
     const scheme = schemeInPlay(st, 'Гнездо выводка', TYR);
     eq(scheme.steps.length, 2, 'план размещает два отряда');
     const was = st.units.filter(u => u.seat === 0).length;
-    FS_RULES.runEffects(st, 0, scheme.steps, { kind: 'event', ctx: null });
+    const res = FS_RULES.apply(st, 0, { type: 'resolveOrder', system: sys0.id });
+    ok(res.ok && res.pending, 'план не предложен перед раскрытием приказа');
+    const asks = [];
     answerAll(st, (s, q) => {
+        asks.push(q);
+        if (q.kind === 'scheme') return { choice: 0 };
         if (q.kind === 'types') return { type: q.options[0] };
         if (q.kind === 'areas') return { area: q.options[0] };
         return firstOption(s, q);
@@ -3445,7 +3688,17 @@ check('Гнездо выводка', 'по Гаунту в двух разных
     const placed = st.units.filter(u => u.seat === 0).slice(was);
     eq(placed.length, 2, 'два Гаунта размещены');
     const worlds = new Set(placed.map(u => u.system + '|' + u.area));
-    return eq(worlds.size, 2, 'миры разные');
+    eq(worlds.size, 2, 'миры разные');
+    eq(placed.every(u => FS_RULES.control(st, 0, u.system, u.area) === 'friendly'), true, 'оба мира дружественные');
+    const areaAsks = asks.filter(q => q.kind === 'areas');
+    eq(areaAsks.length, 2, 'мир спрашивается дважды');
+    const first = placed[0];
+    eq(areaAsks[1].options.some(o => o.system === first.system && o.pos === first.area), false,
+        'второй мир не повторяет первый');
+    eq(st.players[0].schemes.length, 0, 'план сброшен');
+    eq([sys0.tokens.length, st.order && st.order.order, st.order && st.order.system],
+        [0, 'advance', sys0.id], 'после плана приказ всё равно раскрыт');
+    return ok(true, 'раскрытие приказа не пропущено');
 });
 
 // --- Восстание верных -------------------------------------------------------
@@ -3506,8 +3759,12 @@ check('Восстание верных', 'в начале фазы действ�
 check('Тень в варпе', 'противник не может призвать подкрепление в этом бою', () => {
     const st = tyrBattle({ units: { 'гаунты': 2 }, foeUnits: { 'гвардейцы': 2 } });
     st.players[1].assets.reinforcement = 3;
-    const scheme = schemeInPlay(st, 'Тень в варпе', TYR);
-    FS_RULES.runEffects(st, 0, scheme.steps, { kind: 'combat', ctx: { side: 'attacker' } });
+    schemeInPlay(st, 'Тень в варпе', TYR);
+    ok(FS_RULES.maybeScheme(st, 0, 'combat-start', { kind: 'combat', ctx: { side: 'attacker' } }),
+        'в начале боя план не предложен');
+    eq([pending(st)?.kind, pending(st)?.options], ['scheme', ['Тень в варпе']], 'предложен именно этот план');
+    effectAnswer(st, { choice: 0 });
+    eq(st.players[0].schemes.length, 0, 'план сброшен');
     eq(st.combat.noReinforceSeat, 1, 'запрет называет противника');
     const res = FS_RULES.apply(st, 1, { type: 'combat', action: 'reinforce', count: 2 });
     eq(res.ok, false, 'призыв подкрепления запрещён');
@@ -3526,8 +3783,11 @@ check('Разум улья', 'командный уровень растёт п�
         structures: ['city', 'factory'], materiel: 10,
     });
     const before = FS_RULES.commandLevel(st, 0);
-    const scheme = schemeInPlay(st, 'Разум улья', TYR);
-    FS_RULES.runEffects(st, 0, scheme.steps, { kind: 'order', ctx: null });
+    schemeInPlay(st, 'Разум улья', TYR);
+    ok(FS_RULES.maybeScheme(st, 0, 'order', { kind: 'order', ctx: null }),
+        'при выполнении приказа план не предложен');
+    effectAnswer(st, { choice: 0 });
+    eq(st.players[0].schemes.length, 0, 'план сброшен');
     return eq([before, FS_RULES.commandLevel(st, 0)], [1, 3], 'один город и два Корабля Улья');
 });
 
@@ -4527,6 +4787,26 @@ check('Осколок обманщика', 'верхняя карта колод
     return eq(st.log.some(l => /только её боевые значения/.test(String(l && l.text || l))), true, 'карта не разыграна, только значения');
 });
 
+check('Осколок обманщика', 'Ктан размещается в любом дружественном мире', () => {
+    const st = battle({ faction: 'некроны', foeFaction: 'имперская-гвардия', card: 'Осколок обманщика',
+        units: { 'воины': 2, 'ктан': 1 }, foeUnits: { 'гвардейцы': 2 }, dice: [], noFoeCard: true });
+    const sys = st.systems.find(s => s.id !== st.combat.system);
+    const pos = worldOf(st, sys.id);
+    FS_RULES.addStructure(st, 0, 'city', sys.id, pos);
+    const supply = st.players[0].supply.units['ктан'] || 0;
+    let areaQ = null;
+    play(st, 0, 0, (s2, q) => {
+        if (q.kind === 'areas') { areaQ = q; return { area: q.options.find(o => o.system === sys.id && o.pos === pos) || q.options[0] }; }
+        return null;
+    });
+    ok(areaQ, 'вопрос о мире задан');
+    eq(st.units.filter(u => u.seat === 0 && u.unit === 'ктан' && u.system === sys.id && u.area === pos).length, 1,
+        'Ктан стоит в выбранном мире');
+    eq(st.units.filter(u => u.seat === 0 && u.unit === 'ктан' && u.system === st.combat.system && u.area === st.combat.pos).length, 0,
+        'Ктан ушёл из боя');
+    return eq(st.players[0].supply.units['ктан'] || 0, supply, 'запас не тронут');
+});
+
 check('Осколок несущего ночь', '3 `att. token` и уничтожение юнита 0-го КЛ', () => {
     const st = battle({ faction: 'некроны', foeFaction: 'имперская-гвардия', card: 'Осколок несущего ночь', units: { 'воины': 2 }, foeUnits: { 'гвардейцы': 2, 'огрины': 1 }, dice: [], noFoeCard: true });
     // «Уничтожьте 1 юнита 0-го командного уровня» — любой отряд на поле,
@@ -4815,16 +5095,14 @@ check('Гибельные косы', 'план: деморализовать д�
     ok(!(st.players[0].schemes || []).some(x => x.name === 'Гибельные косы'), 'израсходованный план сброшен');
     return eq(lost.alive, 0, 'на столе не осталось живых жетонов');
 });
-check('Гибельные косы', 'план: деморализовать до 2 своих — противник теряет жетон подкрепления за каждый', () => {
+check('Гибельные косы', 'план: можно деморализовать только 1 свой — противник теряет ровно 1 жетон', () => {
     const st = eventState('Гибельные косы', { faction: 'некроны' });
     const sys = st.systems[0];
     const w = worldOf(st, sys.id);
     ok(playEvent(st).ok, 'событие не разыграно');
-    // Карта типа «план» остаётся в игровой зоне, а не уходит в колоду.
     const plan = (st.players[0].schemes || []).find(x => x.name === 'Гибельные косы');
     ok(!!plan, 'карта не стала планом');
     eq(plan.trigger, 'round', 'план ждёт начала раунда боя');
-    // Бой: план предлагается уже на старте.
     st.units = [];
     for (let i = 0; i < 2; i++) FS_RULES.addUnit(st, 0, 'воины', sys.id, w);
     for (let i = 0; i < 2; i++) FS_RULES.addUnit(st, 1, 'гвардейцы', sys.id, w);
@@ -4837,17 +5115,17 @@ check('Гибельные косы', 'план: деморализовать д�
     if (st.combat.step === 'reinforce-attacker')
         ok(FS_RULES.apply(st, 0, { type: 'combat', action: 'reinforce', count: 0 }).ok, 'атакующий без жетонов');
     ok(FS_RULES.apply(st, 1, { type: 'combat', action: 'reinforce', count: 2 }).ok, 'защитник разместил жетоны');
-    const q = pending(st);
-    ok(!!q && q.kind === 'scheme', 'план не предложен в начале раунда');
+    ok(!!pending(st) && pending(st).kind === 'scheme', 'план не предложен в начале раунда');
+    // «деморализовать ДО 2»: one is a legal choice, and only one token is lost.
     answerAll(st, (s2, qq) => {
         if (qq.kind === 'scheme') return { choice: 0 };
-        if (qq.op === 'route') return { units: (qq.options || []).slice(0, 2) };
+        if (qq.op === 'route') return { units: (qq.options || []).slice(0, 1) };
         return firstOption(s2, qq);
     });
-    eq(st.units.filter(u => u.seat === 0 && u.routed).length, 2, 'деморализованы оба названных отряда');
-    eq(ctxLosses(st).destroyed, 2, 'противник потерял два жетона подкрепления');
-    ok(!(st.players[0].schemes || []).some(x => x.name === 'Гибельные косы'), 'израсходованный план сброшен');
-    return eq(ctxLosses(st).alive, 0, 'на столе не осталось живых жетонов');
+    eq(st.units.filter(u => u.seat === 0 && u.routed).length, 1, 'деморализован ровно один отряд');
+    eq(ctxLosses(st).destroyed, 1, 'противник потерял ровно один жетон подкрепления');
+    eq(!(st.players[0].schemes || []).some(x => x.name === 'Гибельные косы'), true, 'израсходованный план сброшен');
+    return eq(ctxLosses(st).alive, 1, 'один жетон подкрепления остался');
 });
 
 check('Миры-гробницы', 'доп. бастион покупается только после покупки приказом', () => {
@@ -5851,7 +6129,29 @@ check('Военный совет', 'план восстанавливает вс
     return eq(st.players[0].schemes.length, 0, 'план сброшен');
 });
 
+check('Военный совет', 'план перед раскрытием не заменяет приказ: жетон раскрывается следом', () => {
+    const st = tauEvent('Военный совет', { units: { 'воины-огня': 1 } });
+    ok(playEvent(st).ok, 'план взят');
+    for (const sys of st.systems) sys.tokens = [];
+    st.phase = 'operations'; st.turn = 0; st.order = null;
+    FS_RULES.trimQueue(st).clear();
+    const sys0 = st.systems[0];
+    const routed = FS_RULES.addUnit(st, 0, 'воины-огня', sys0.id, worldOf(st, sys0.id));
+    routed.routed = true;
+    sys0.tokens.push({ seat: 0, order: 'advance', faceUp: false });
+    st.systems[2].tokens.push({ seat: 1, order: 'deploy', faceUp: false });
+    st.players[0].placedTokens = 1; st.players[1].placedTokens = 1;
+    const res = FS_RULES.apply(st, 0, { type: 'resolveOrder', system: sys0.id });
+    ok(res.ok && res.pending, 'план не предложен перед раскрытием');
+    effectAnswer(st, (s2, q) => (q.kind === 'scheme' ? { choice: 0 }
+        : (q.kind === 'systems' ? { system: sys0.id } : firstOption(s2, q))));
+    eq(routed.routed, false, 'отряд восстановлен');
+    eq([st.order && st.order.order, sys0.tokens.length], ['advance', 0], 'приказ раскрыт после плана');
+    return eq(st.players[0].schemes.length, 0, 'план сброшен');
+});
+
 check('Все планы Тау', 'новый план оставляет не больше двух планов в игре', () => {
+
     const st = tauEvent('Критический удар', {});
     st.players[0].schemes = ['A', 'B', 'C'].map(name => ({
         name, trigger: 'operations', steps: [{ op: 'note', text: name }],
@@ -6941,12 +7241,14 @@ check('Обе плашки карты', ' cardSteps и настоящий роз
     const card = FS_DATA.combat.find(c => c.faction === CHAOS && c.name === name);
     const withReq = chaosBattle({ card: name, dice: ['att', 'morale'], foeDice: ['def', 'def'] });
     const steps = FS_RULES.cardSteps(withReq, 0, card);
-    eq(steps.map(x => x.op), ['spendDie', 'gainToken', 'route'], 'верхняя и нижняя плашки');
+    eq(steps.map(x => x.op), ['spendDie', 'route'], 'верхняя и нижняя плашки');
+    eq((steps[0].then || []).map(x => x.op), ['gainToken'], 'награда вложена в оплату');
     ok(steps.every(x => x.op !== 'note' && x.op !== 'manual'), 'обе плашки без заглушек');
     const noReq = chaosBattle({ card: name, units: { 'хелбруты': 1 },
         dice: ['att', 'morale'], foeDice: ['def', 'def'] });
-    eq(FS_RULES.cardSteps(noReq, 0, card).map(x => x.op), ['spendDie', 'gainToken'],
-        'нижняя плашка требует своего отряда');
+    const noReqSteps = FS_RULES.cardSteps(noReq, 0, card);
+    eq(noReqSteps.map(x => x.op), ['spendDie'], 'нижняя плашка требует своего отряда');
+    eq((noReqSteps[0].then || []).map(x => x.op), ['gainToken'], 'награда остаётся при оплате');
     refuseReinforce(withReq);
     play(withReq, 0, 0, firstOption);
     eq(tokens(withReq, 'attacker').att, 3, 'верхняя способность через реальный розыгрыш');
@@ -7916,6 +8218,12 @@ check('Задетый варпом', 'жертва культиста даёт �
         { id: 's0', system: st.sys, side: 'N', moved: false },
         { id: 's1', system: st.sys, side: 'E', moved: false },
     ];
+    // The pile contains a KL 3 upgrade: two storms on the borders of the
+    // sacrificed cultist's system must keep it out of the offered cards.
+    const pile = FS_CARDS.combatDeck(FS_RULES, st, 0).upgradePile();
+    if (!pile.includes('Смерть и отчаяние')) pile.push('Смерть и отчаяние');
+    const kl = new Map(FS_CATALOG.upgradeCombatCards(CHAOS)
+        .concat(FS_CATALOG.orderCards(CHAOS)).map(c => [c.name, c.kl || 0]));
     const res = playEvent(st);
     ok(res.ok, 'событие не разыграно: ' + res.error);
     chaosEffectAnswer(st, (s, q) => {
@@ -7927,7 +8235,11 @@ check('Задетый варпом', 'жертва культиста даёт �
     eq(st.chaosLastSystem, st.sys, 'система жертвы запомнена');
     ok(st.players[0].decks.combat.some(n => /Отметка|Объединённый|Нечеловеч|Демоническ/.test(n)),
         'в колоде появилась карта боевого улучшения');
-    return eq(st.players[0].materiel, 3, 'улучшение бесплатно');
+    eq(st.players[0].materiel, 3, 'улучшение бесплатно');
+    const got = st.players[0].decks.combat.find(n => /Отметка|Объединённый|Нечеловеч|Демоническ/.test(n));
+    return kl.get(got) <= 2
+        ? true
+        : 'карта КЛ ' + kl.get(got) + ' при двух штормах: ' + got;
 });
 check('Пророчества и знамения', 'первая ветка ставит 2 культистов в мир системы без культистов', () => {
     const st = chaosEvent('Пророчества и знамения', { structures: ['factory'] });
@@ -8363,6 +8675,9 @@ check('Отрава Нургла', 'после отказа план снова 
     const sys0 = st.systems[0], sys1 = st.systems[1];
     const pos = worldOf(st, sys0.id);
     FS_RULES.addUnit(st, 0, 'культисты', sys0.id, pos);
+    FS_RULES.addUnit(st, 1, 'гвардейцы', sys0.id, pos);
+    // The second order is offered only in a system with a unit of the owner.
+    FS_RULES.addUnit(st, 0, 'культисты', sys1.id, worldOf(st, sys1.id));
     sys0.tokens.push({ seat: 0, order: 'advance', faceUp: false });
     sys1.tokens.push({ seat: 0, order: 'deploy', faceUp: false });
     st.phase = 'operations'; st.turn = 0; st.order = null; FS_RULES.trimQueue(st).clear();
@@ -8380,6 +8695,23 @@ check('Отрава Нургла', 'после отказа план снова 
     ok(pending(st) && pending(st).kind === 'scheme', 'план не предложен вместо второго приказа');
     return eq(st.players[0].schemes.length, 1, 'план всё ещё ждёт своего момента');
 });
+check('Отрава Нургла', 'без врага в системе со своим отрядом план не предлагается и не сгорает', () => {
+    const st = FS_RULES.newReadyGame({ seed: 5, players: players(CHAOS, CHAOS_FOE) });
+    for (const sys of st.systems) sys.tokens = [];
+    st.units = []; st.structures = []; st.objectives = []; st.storms = [];
+    const sys0 = st.systems[0], sys1 = st.systems[1];
+    FS_RULES.addUnit(st, 0, 'культисты', sys0.id, worldOf(st, sys0.id));
+    FS_RULES.addUnit(st, 1, 'гвардейцы', sys1.id, worldOf(st, sys1.id));
+    sys1.tokens.push({ seat: 0, order: 'advance', faceUp: false });
+    st.phase = 'operations'; st.turn = 0; st.order = null; FS_RULES.trimQueue(st).clear();
+    st.players[0].placedTokens = 1;
+    st.players[0].schemes = [chaosScheme('Отрава Нургла')];
+    const res = FS_RULES.apply(st, 0, { type: 'resolveOrder', system: sys1.id });
+    ok(res.ok, 'приказ не раскрыт: ' + res.error);
+    eq(!st.pending || st.pending.kind !== 'scheme', true, 'плана без цели в этом бою нет');
+    return eq(st.players[0].schemes.length, 1, 'план остался на столе');
+});
+
 check('Отрава Нургла', 'план не предлагается как обычный план начала фазы действий', () => {
     const st = chaosEvent('Отрава Нургла', {});
     const res = playEvent(st);
@@ -8650,6 +8982,27 @@ check('Отбрыски Темпестус', 'отряд 2 уровня не в�
     return eq(foeUnits(st).filter(u => u.routed).length, 0, 'деморализованных нет');
 });
 
+check('Отбрыски Темпестус', 'цель — в своей или соседней системе, КЛ не выше 1', () => {
+    const st = guardEvent('Отбрыски Темпестус', { units: { 'гвардейцы': 1 } });
+    const near = FS_RULES.neighbors(st, st.sys)[0];
+    ok(!!near, 'у системы есть сосед');
+    const nearPos = worldOf(st, near);
+    const kl0 = FS_RULES.addUnit(st, 1, 'воины', near, nearPos);
+    const kl1 = FS_RULES.addUnit(st, 1, 'бессмертные', near, nearPos);
+    const kl2 = FS_RULES.addUnit(st, 1, 'монолиты', near, nearPos);
+    const far = st.systems.find(x => x.id !== st.sys && !FS_RULES.neighbors(st, st.sys).includes(x.id));
+    ok(!!far, 'есть система не по соседству');
+    const farUnit = FS_RULES.addUnit(st, 1, 'воины', far.id, worldOf(st, far.id));
+    playEvent(st);
+    const q = pending(st);
+    eq(q && q.op, 'route', 'спрошен вражеский отряд');
+    ok(q.options.includes(kl0.id) && q.options.includes(kl1.id), 'КЛ 0 и 1 из соседней системы допустимы');
+    ok(!q.options.includes(kl2.id), 'КЛ 2 не предложен');
+    ok(!q.options.includes(farUnit.id), 'отряд не по соседству не предложен');
+    answerAll(st, (s2, q2) => (q2.op === 'route' ? { units: [kl1.id] } : firstOption(s2, q2)));
+    return eq(stateUnit(st, kl1.id).routed, true, 'выбранный отряд КЛ 1 деморализован');
+});
+
 check('Отбрыски Темпестус', 'без своих отрядов карта ничего не делает', () => {
     const st = guardEvent('Отбрыски Темпестус', { foeUnits: { 'воины': 2 } });
     playEvent(st);
@@ -8726,14 +9079,19 @@ check('Имперская десятина', 'два бесплатных Гва
     ok(!!q && q.kind === 'choice', 'выбора ветки нет');
     eq((q.options || []).length, 2, 'две ветки');
     // Ветка с фабрикой требует мира с фабрикой: без неё предлагается только вторая.
+    const before = st.players[0].materiel;
     effectAnswer(st, effectPick(0));
     eq(namedUnits(st, 0).filter(n => n === 'Гвардейцы').length, 2, 'два Гвардейца размещены');
-    return eq(st.players[0].materiel, st.players[0].materiel, 'размещение бесплатное');
+    const placed = st.units.filter(u => u.seat === 0 && u.unit === 'гвардейцы');
+    eq(placed.every(u => u.system === st.sys && u.area === st.pos), true, 'оба — в мире с фабрикой');
+    return eq(st.players[0].materiel, before, 'размещение бесплатное');
 });
 
 check('Имперская десятина', 'один Гвардеец в любом дружественном мире', () => {
     const st = guardEvent('Имперская десятина', { units: { 'огрины': 1 } });
     playEvent(st);
+    const q = pending(st);
+    eq(q.kind === 'choice' ? q.options.length : 1, 1, 'без фабрики ветки с двумя Гвардейцами нет');
     effectAnswer(st, effectPick(1));
     return eq(namedUnits(st, 0).filter(n => n === 'Гвардейцы').length, 1, 'один Гвардеец размещён');
 });
@@ -9023,6 +9381,7 @@ check('Ракета «Death Strike»', 'срабатывает до повтор
             ok(FS_RULES.apply(st, guard, { type: 'effect', answer: { choice: branch } }).ok, 'ветка ракеты после JSON');
             const q = pending(st);
             eq([st.pending?.seat, q?.kind, q?.op], [guard, 'units', branch ? 'route' : 'destroy'], 'цель ракеты');
+            if (branch) eq(q.options, [mono], 'деморализовать можно только отряд КЛ 2, не 0–1');
             const target = branch ? mono : q.options.find(id => st.units.find(u => u.id === id && u.seat === necron && u.unit === 'воины'));
             ok(q.options.includes(target), 'подходящая цель предложена');
             // The first step is over. Give the repeated step nonzero damage so
@@ -10786,17 +11145,55 @@ check('Догма Министорума', 'скидка на боевое ул�
     ok(FS_RULES.player(st, 0).combatDeck.cards().includes('Руководство по вере'), 'карта куплена');
 });
 
-check('Псионическая война', 'план раскрытия приказа: переворот улучшения противника — вручную', () => {
+check('Псионическая война', 'план раскрытия приказа: улучшение противника использовано до конца раунда', () => {
     const st = inqEvent('Псионическая война', { units: { 'инквизиторские-штурмовики': 1 } });
     ok(playEvent(st).ok, 'план взят');
     const plan = st.players[0].schemes.find(x => x.name === 'Псионическая война');
-    ok(!!plan && plan.trigger === 'operations' && plan.note === true, 'план ждёт фазы действий и выполняется вручную');
+    ok(!!plan && plan.trigger === 'operations' && plan.note === false, 'план ждёт фазы действий');
+    st.players[1].upgrades.push({ name: 'Пси-мастерство', used: false, order: 'strategize' });
+    const foeUpgrade = st.players[1].upgrades[0];
     st.phase = 'operations';
     st.turn = 0;
     ok(FS_RULES.maybeScheme(st, 0, 'operations', { kind: 'order', ctx: null }), 'план предложен при раскрытии приказа');
-    ok(/вручную/.test(pending(st).text), 'игроку сказано выполнить эффект вручную');
-    effectAnswer(st, { choice: 0 });
+    ok(!/вручную/.test(pending(st).text), 'эффект выполняет движок, а не игрок');
+    const accept = FS_RULES.apply(st, 0, { type: 'effect', answer: { choice: 0 } });
+    ok(accept.ok, 'план принят: ' + accept.error);
+    eq([pending(st).op, pending(st).kind], ['disableFoeUpgrade', 'cards'], 'спрошено улучшение противника');
+    eq(pending(st).options, ['Пси-мастерство'], 'предложено улучшение противника');
+    eq(FS_RULES.apply(st, 0, { type: 'effect', answer: { card: 'Не существует' } }).ok, false, 'чужое имя отклонено');
+    ok(FS_RULES.apply(st, 0, { type: 'effect', answer: { card: 'Пси-мастерство' } }).ok, 'улучшение перевёрнуто');
+    eq(foeUpgrade.used, true, 'улучшение непригодно до конца раунда');
+    eq(st.pending, null, 'вопрос закрыт');
     ok(!st.players[0].schemes.length, 'план сброшен');
+    // Without an unused upgrade of the foe the plan simply has no effect.
+    const st2 = inqEvent('Псионическая война', { units: { 'инквизиторские-штурмовики': 1 } });
+    ok(playEvent(st2).ok, 'план взят без цели');
+    st2.phase = 'operations';
+    st2.turn = 0;
+    ok(FS_RULES.maybeScheme(st2, 0, 'operations', { kind: 'order', ctx: null }), 'план предложен');
+    ok(FS_RULES.apply(st2, 0, { type: 'effect', answer: { choice: 0 } }).ok, 'план принят без цели');
+    eq(st2.pending, null, 'вопрос не задан без улучшений противника');
+    ok(!st2.players[0].schemes.length, 'план сброшен без цели');
+});
+
+check('Псионическая война', 'план перед раскрытием не заменяет приказ: жетон раскрывается следом', () => {
+    const st = inqEvent('Псионическая война', { units: { 'инквизиторские-штурмовики': 1 } });
+    ok(playEvent(st).ok, 'план взят');
+    st.players[1].upgrades.push({ name: 'Пси-мастерство', used: false, order: 'strategize' });
+    for (const sys of st.systems) sys.tokens = [];
+    st.phase = 'operations'; st.turn = 0; st.order = null;
+    FS_RULES.trimQueue(st).clear();
+    const sys0 = st.systems[0];
+    sys0.tokens.push({ seat: 0, order: 'advance', faceUp: false });
+    st.systems[2].tokens.push({ seat: 1, order: 'deploy', faceUp: false });
+    st.players[0].placedTokens = 1; st.players[1].placedTokens = 1;
+    const res = FS_RULES.apply(st, 0, { type: 'resolveOrder', system: sys0.id });
+    ok(res.ok && res.pending, 'план не предложен перед раскрытием');
+    eq([pending(st)?.kind, pending(st)?.options], ['scheme', ['Псионическая война']], 'предложен план');
+    effectAnswer(st, (s2, q) => (q.op === 'disableFoeUpgrade' ? { card: 'Пси-мастерство' } : { choice: 0 }));
+    eq(st.players[1].upgrades[0].used, true, 'улучшение противника перевёрнуто');
+    eq([st.order && st.order.order, sys0.tokens.length], ['advance', 0], 'приказ раскрыт после плана');
+    return eq(st.players[0].schemes.length, 0, 'план сброшен');
 });
 
 check('Радикалы и пуритане', 'постройка со скидкой 1 — или своя постройка в материю со стоимостью плюс 1', () => {
@@ -11203,6 +11600,13 @@ check('Мощь Императора', 'отряд: любое число `att. 
     ok(!q.options.includes(2), 'кубик обороны потратить нельзя');
     eq(tokens(st, 'attacker').att, 4, 'четыре жетона атаки за два кубика');
     return eq(count(st, 'attacker', 'att'), 0, 'кубики атаки потрачены');
+});
+
+check('Мощь Императора', 'общая способность — 2 `any cube` без отряда-реквизита', () => {
+    const st = smBattle({ card: 'Мощь Императора', dice: ['att'] });
+    withFixedDice(['def', 'morale'], () => smPlay(st));
+    eq(dice(st, 'attacker'), ['att', 'def', 'def'], 'получены два случайных кубика');
+    return eq(tokens(st, 'attacker').att, 0, 'способность отряда без Титана не звучит');
 });
 
 check('Держать строй', '2 `def. token`; в обороне восстанавливается 1 отряд; отряд: `def. cube` или `morale cube`', () => {
@@ -12005,6 +12409,42 @@ check('Шута бойз', 'все свои кубики обороны пере
     return eq(st.combat.dice.defender.filter(d => d === 'morale').length, 2, 'два кубика противника (по бойзу) переброшены');
 });
 
+check("'Ард бойз", 'обязательный переброс своих att; противник — по кубику за каждого бойза', () => {
+    const st = orkBattle({ card: "'Ард бойз", units: { 'бойзы': 2, 'нобзы': 1 }, foeUnits: { 'гвардейцы': 1 },
+        dice: ['att', 'att', 'def'], foeDice: ['att', 'att', 'def', 'morale'], roundEnd: true });
+    const trace = withFixedDice(['def'], () => orkPlay(st, null));
+    eq(dice(st, 'attacker'), ['def', 'def', 'def'], 'все свои att переброшены');
+    const theirs = trace.filter(t => t.op === 'rerollDie' && t.seat === 1);
+    eq(theirs.length, 1, 'противника спросили о перебросе');
+    eq(theirs[0].options.length, 2, 'по кубику за каждого из двух бойзов');
+    return eq(dice(st, 'defender'), ['def', 'def', 'def', 'morale'], 'оба att противника переброшены');
+});
+
+check('Слугга бойз', 'оба игрока перебрасывают все morale; бойз восстанавливает свой отряд', () => {
+    const st = orkBattle({ card: 'Слугга бойз', units: { 'бойзы': 2 }, foeUnits: { 'гвардейцы': 1 },
+        dice: ['morale', 'morale', 'att'], foeDice: ['morale', 'def'], roundEnd: true, routed: [0] });
+    withFixedDice(['def'], () => orkPlay(st, null));
+    eq(dice(st, 'attacker'), ['def', 'def', 'att'], 'свои morale переброшены');
+    eq(dice(st, 'defender'), ['def', 'def'], 'morale противника переброшена');
+    return eq(myUnits(st).filter(u => u.routed).length, 0, 'деморализованный бойз восстановлен');
+});
+
+check('Мега нобз', 'противник перебрасывает все def; с нобзами — жетон обороны', () => {
+    const st = orkBattle({ card: 'Мега нобз', units: { 'нобзы': 1 }, foeUnits: { 'гвардейцы': 1 },
+        dice: ['att'], foeDice: ['def', 'def', 'att'], roundEnd: true });
+    withFixedDice(['morale'], () => orkPlay(st, null));
+    eq(dice(st, 'defender'), ['morale', 'morale', 'att'], 'все def противника переброшены');
+    return eq(tokens(st, 'attacker').def, 1, 'жетон обороны за нобзов');
+});
+
+check('Байкер нобзы', 'противник перебрасывает все att; с нобзами — жетон атаки', () => {
+    const st = orkBattle({ card: 'Байкер нобзы', units: { 'нобзы': 1 }, foeUnits: { 'гвардейцы': 1 },
+        dice: ['att'], foeDice: ['att', 'att', 'def'], roundEnd: true });
+    withFixedDice(['morale'], () => orkPlay(st, null));
+    eq(dice(st, 'defender'), ['morale', 'morale', 'def'], 'все att противника переброшены');
+    return eq(tokens(st, 'attacker').att, 1, 'жетон атаки за нобзов');
+});
+
 head('Приказы (05)', ORK);
 check('Грабь!', 'во время удара: +1 кубик; за кубик на ваш выбор — +1 материя вам, −1 противнику', () => {
     const st = orkStrike({ upgrades: ['Грабь!'], foeUnits: { 'гвардейцы': 1 }, materiel: 3 });
@@ -12147,6 +12587,8 @@ check('Как мы сюда попадем?', 'отряд из любого ми
     eq([q.op, q.kind], ['moveUnit', 'areas'], 'затем — мир');
     ok(q.options.some(a => a.system === target.system && a.pos === target.pos), 'неконтролируемый мир другой системы предложен');
     ok(!q.options.some(a => a.system === st.sys && a.pos === st.pos), 'свой мир не предложен');
+    ok(q.options.every(a => FS_EFFECTS.areaStanding(st, 0, a.system, a.pos) === 'uncontrolled'),
+        'только никем не контролируемые миры');
     effectAnswer(st, { area: target });
     return eq([myUnits(st)[0].system, myUnits(st)[0].area], [target.system, target.pos], 'бойз переехал');
 });
@@ -12173,41 +12615,68 @@ check('В бой!', 'с нобзами: 2 бойза в их мир; без но
     return eq(myUnits(st).length, 2, 'один бойз размещён');
 });
 
-check('Сокруши это!', 'план: в начале шага урона уничтожается постройка мира боя', () => {
-    const st = orkEvent('Сокруши это!', { units: { 'бойзы': 2 } });
-    ok(playEvent(st).ok, 'план взят');
-    eq(st.players[0].schemes.map(s => s.trigger), ['damage'], 'план ждёт шага урона');
-    const b = orkBattle({ card: 'Шута бойз', units: { 'бойзы': 2 }, foeUnits: { 'гвардейцы': 2 }, roundEnd: true });
-    b.players[0].schemes = st.players[0].schemes;
-    const field = BattleField.of(b.combat);
-    b.structures.push({ id: 'foeCity', seat: 1, type: 'city', system: field.system, area: field.pos });
-    const r = orkRound(b, (s, q) => {
-        if (q.kind === 'scheme') return { choice: 0 };
-        if (q.op === 'rerollDie') return { dice: [q.options[0]] };
-        return null;
-    });
-    void r;
-    return eq(b.structures.filter(s => s.id === 'foeCity').length, 0, 'город противника уничтожен планом');
+check('Сокруши это!', 'план: после шага урона уничтожается постройка мира боя', () => {
+    let st = orkBattle({ card: 'Шута бойз', units: { 'бойзы': 2 }, foeUnits: { 'огрины': 1 }, dice: ['att'], foeDice: [], roundEnd: true });
+    FS_RULES.keepEventScheme(st, 0, FS_DATA.events.find(c => c.faction === ORK && c.name === 'Сокруши это!'));
+    const field = BattleField.of(st.combat);
+    st.structures.push({ id: 'foeCity', seat: 1, type: 'city', system: field.system, area: field.pos });
+    refuseReinforce(st);
+    eq(st.pending || null, null, 'до конца шага урона план не предлагается');
+    st.combat.dice.attacker = ['att']; st.combat.dice.defender = []; st.combat.step = 'damage-defender';
+    const ogryn = foeUnits(st)[0];
+    ok(FS_RULES.apply(st, 1, { type: 'combat', action: 'damage', targets: [ogryn.id] }).ok, 'урон назначен');
+    eq([st.pending?.seat, pending(st)?.kind], [0, 'scheme'], 'план предложен в конце шага урона');
+    st = JSON.parse(JSON.stringify(st));
+    ok(FS_RULES.apply(st, 0, { type: 'effect', answer: { choice: 0 } }).ok, 'план принят после JSON');
+    eq(pending(st)?.op, 'destroyStructureHere', 'спрошена постройка');
+    ok((pending(st).options || []).includes('foeCity'), 'город противника предложен');
+    ok(FS_RULES.apply(st, 0, { type: 'effect', answer: { structure: 'foeCity' } }).ok, 'город уничтожен');
+    eq(st.structures.filter(x => x.id === 'foeCity').length, 0, 'постройка мира боя уничтожена');
+    return eq(st.players[0].schemes.some(x => x.name === 'Сокруши это!'), false, 'план сброшен');
 });
 
-check('Добить их!', 'план: в начале шага урона уничтожается деморализованный отряд противника', () => {
-    const st = orkEvent('Добить их!', { units: { 'бойзы': 2 } });
-    ok(playEvent(st).ok, 'план взят');
-    const b = orkBattle({ card: 'Шута бойз', units: { 'бойзы': 2 }, foeUnits: { 'гвардейцы': 2 }, roundEnd: true, foeRouted: [0] });
-    void orkLog;
-    b.players[0].schemes = st.players[0].schemes;
-    const routed = b.units.find(u => u.seat === 1 && u.routed).id;
-    const trace = [];
-    orkRound(b, (s, q) => {
-        trace.push([q.kind, q.op, q.options]);
-        if (q.kind === 'scheme') return { choice: 0 };
-        if (q.op === 'rerollDie') return { dice: [q.options[0]] };
-        return null;
-    });
-    const ask = trace.find(t => t[1] === 'destroyDamagedFoe');
-    eq(ask && ask[2], [routed], 'на выбор — только деморализованный отряд противника');
-    ok(orkLog(b).some(l => /уничтожен отряд противника, ставший добычей/.test(l)), 'отряд уничтожен планом');
-    return eq(b.players[0].schemes.length, 0, 'план сброшен');
+check('Добить их!', 'план: отряд противника, только что получивший урон и деморализованный, уничтожается', () => {
+    let st = orkBattle({ units: { 'бойзы': 1 }, foeUnits: { 'огрины': 1 }, dice: ['att'], foeDice: [], roundEnd: true });
+    const card = FS_DATA.events.find(c => c.faction === ORK && c.name === 'Добить их!');
+    FS_RULES.keepEventScheme(st, 0, card);
+    refuseReinforce(st);
+    // The card is a reaction: at the start of the damage step it is not offered.
+    eq(st.pending || null, null, 'до урона план не предлагается');
+    const guard = foeUnits(st)[0];
+    st.combat.dice.attacker = ['att']; st.combat.dice.defender = [];
+    st.combat.step = 'damage-defender';
+    ok(FS_RULES.apply(st, 1, { type: 'combat', action: 'damage', targets: [guard.id] }).ok, 'урон назначен');
+    eq(stateUnit(st, guard.id)?.routed, true, 'Огрин деморализован, но жив');
+    eq([st.pending?.seat, pending(st)?.kind, st.pending?.ctx?.ctx?.damageTargets], [0, 'scheme', [guard.id]],
+        'план предложен после урона, целью — раненый отряд');
+    st = JSON.parse(JSON.stringify(st));
+    ok(FS_RULES.apply(st, 0, { type: 'effect', answer: { choice: 0 } }).ok, 'план принят после JSON');
+    eq([pending(st)?.op, pending(st)?.options], ['destroyDamagedFoe', [guard.id]], 'на выбор — только этот отряд');
+    ok(FS_RULES.apply(st, 0, { type: 'effect', answer: { units: [guard.id] } }).ok, 'отряд уничтожен');
+    eq(stateUnit(st, guard.id), null, 'деморализованный Огрин уничтожен');
+    ok(!st.players[0].schemes.some(x => x.name === 'Добить их!'), 'план сброшен');
+});
+
+check('Добить их!', 'отказ и гибель от удара: план не уничтожает другую цель', () => {
+    // A refusal leaves the routed unit alone.
+    let st = orkBattle({ units: { 'бойзы': 1 }, foeUnits: { 'огрины': 1 }, dice: ['att'], foeDice: [], roundEnd: true });
+    FS_RULES.keepEventScheme(st, 0, FS_DATA.events.find(c => c.faction === ORK && c.name === 'Добить их!'));
+    refuseReinforce(st);
+    const guard = foeUnits(st)[0];
+    st.combat.dice.attacker = ['att']; st.combat.dice.defender = []; st.combat.step = 'damage-defender';
+    ok(FS_RULES.apply(st, 1, { type: 'combat', action: 'damage', targets: [guard.id] }).ok, 'урон назначен');
+    ok(FS_RULES.apply(st, 0, { type: 'effect', answer: { no: true } }).ok, 'план отклонён');
+    eq([stateUnit(st, guard.id)?.routed, st.players[0].schemes.some(x => x.name === 'Добить их!')], [true, true],
+        'отряд остался деморализованным, план не сброшен');
+    // A lethal hit destroys the unit outright: there is no routed unit to react to.
+    st = orkBattle({ units: { 'бойзы': 2 }, foeUnits: { 'гвардейцы': 1 }, dice: ['att'], foeDice: [], roundEnd: true });
+    FS_RULES.keepEventScheme(st, 0, FS_DATA.events.find(c => c.faction === ORK && c.name === 'Добить их!'));
+    refuseReinforce(st);
+    const victim = foeUnits(st)[0];
+    st.combat.dice.attacker = ['att']; st.combat.dice.defender = []; st.combat.step = 'damage-defender';
+    ok(FS_RULES.apply(st, 1, { type: 'combat', action: 'damage', targets: [victim.id] }).ok, 'смертельный урон назначен');
+    eq([stateUnit(st, victim.id), st.pending], [null, null], 'убитый отряд не даёт реакции');
+    return eq(st.players[0].schemes.some(x => x.name === 'Добить их!'), true, 'план остался на случай другого урона');
 });
 
 check('Вперёд!', 'план вместо раскрытия приказа: продвижение в системе с двумя отрядами, жетон приказа не тронут', () => {
@@ -12274,14 +12743,21 @@ check('Варбосс', 'отказ от плана — покупка идёт 
     return eq(st.players[0].schemes.length, 1, 'план остался');
 });
 
-check('Воруй тихо', '+2 материи; противник теряет жетон ценного ресурса на ваш выбор', () => {
-    const st = orkEvent('Воруй тихо', { units: { 'бойзы': 1 }, materiel: 2 });
+check('Воруй тихо', '+2 материи; противник сам выбирает, какой ценный ресурс теряет', () => {
+    let st = orkEvent('Воруй тихо', { units: { 'бойзы': 1 }, materiel: 2 });
     st.players[1].assets.forge = 1;
     st.players[1].assets.cache = 1;
     ok(playEvent(st).ok, 'событие разыграно');
-    deAnswer(st, (s, q) => (q.kind === 'assetType' || q.kind === 'assets' ? { asset: 'cache' } : null), 6);
+    eq([st.pending?.seat, pending(st)?.kind, pending(st)?.options], [0, 'foes', [1]], 'сначала орк выбирает противника');
+    ok(FS_RULES.apply(st, 0, { type: 'effect', answer: { foe: 1 } }).ok, 'противник выбран');
+    // «Этот противник теряет 1 ценный ресурс на свой выбор»: the question
+    // belongs to the owner of the tokens, not to the Ork.
+    eq([pending(st)?.who, st.pending?.answerSeat, pending(st)?.kind], [1, 1, 'assets'], 'выбирает противник');
+    eq(FS_RULES.apply(st, 0, { type: 'effect', answer: { asset: 'cache' } }).ok, false, 'чужой выбор отклонён');
+    st = JSON.parse(JSON.stringify(st));
+    ok(FS_RULES.apply(st, 1, { type: 'effect', answer: { asset: 'cache' } }).ok, 'противник выбрал жетон после JSON');
     eq(st.players[0].materiel, 4, '+2 материи');
-    return eq([st.players[1].assets.forge, st.players[1].assets.cache], [1, 0], 'противник потерял выбранный жетон');
+    return eq([st.players[1].assets.forge, st.players[1].assets.cache], [1, 0], 'противник потерял выбранный им жетон');
 });
 
 head('Особенность фракции', ORK);
@@ -12375,6 +12851,20 @@ check('Стойкость духа', 'атакуя — противник тер
     eq(tokens(st, 'defender').att, 2, 'жетоны атаки в нападении не теряются');
 });
 
+check('Стойкость духа', 'защищаясь — противник теряет 2 att. token и кубик, отряд даёт 2 any cube', () => {
+    const st = battle({ faction: FOE, foeFaction: SB, units: { 'гвардейцы': 2 }, foeUnits: { 'сестры-битвы': 1 },
+        dice: ['att', 'morale'], foeDice: ['def'] });
+    st.combat.tokens.attacker.att = 3;
+    const card = FS_DATA.combat.find(c => c.faction === SB && c.name === 'Стойкость духа');
+    FS_RULES.runEffects(st, 1, FS_EFFECTS.parse(card.general, { kind: 'combat', faction: SB }), { kind: 'combat' });
+    answerAll(st, (s2, q) => (q.op === 'loseDie' ? { dice: [1] } : null), 1);
+    eq(tokens(st, 'attacker').att, 1, 'противник потерял два жетона атаки');
+    eq(dice(st, 'attacker'), ['att'], 'потерян выбранный кубик морали');
+    FS_RULES.runEffects(st, 1, FS_EFFECTS.parse(card.unit, { kind: 'combat', faction: SB }), { kind: 'combat' });
+    answerAll(st, null, 1);
+    return eq(dice(st, 'defender').length, 3, 'отряд защитника дал 2 `any cube`');
+});
+
 check('Божественное благословение', 'за каждый потраченный def./morale куб противник теряет att. cube', () => {
     const st = sbBattle({ card: 'Божественное благословение', units: { 'живая-святая': 1 },
         dice: ['def', 'morale', 'att'], foeDice: ['att', 'att', 'att', 'def'] });
@@ -12396,6 +12886,15 @@ check('Фанатичное рвение', 'атакуя — противник�
     eq(bans.forbidsRestore('defender'), true, 'восстановление защитника запрещено');
     eq(bans.forbidsRestore('attacker'), false, 'свои восстанавливаются');
     eq(tokens(st, 'attacker').att, 1, 'выбран жетон атаки');
+});
+
+check('Фанатичное рвение', 'защищаясь — свой деморализованный отряд восстанавливается', () => {
+    const st = battle({ faction: FOE, foeFaction: SB, units: { 'гвардейцы': 2 }, foeUnits: { 'сестры-битвы': 2 },
+        dice: ['att'], foeDice: ['morale', 'def'], foeRouted: [0] });
+    const card = FS_DATA.combat.find(c => c.faction === SB && c.name === 'Фанатичное рвение');
+    FS_RULES.runEffects(st, 1, FS_EFFECTS.parse(card.unit, { kind: 'combat', faction: SB }), { kind: 'combat' });
+    answerAll(st, (s2, q) => (q.kind === 'choice' ? { choice: 0 } : null), 1);
+    return eq(foeUnits(st).filter(u => u.routed).length, 0, 'отряд защитника восстановлен');
 });
 
 check('Вера защитит нас', 'ветка Экзорциста: при большем числе morale cube противник деморализует отряд', () => {
@@ -12445,6 +12944,13 @@ check('Кара Божья', 'способность отряда: жетон а
     eq(ctx.CombatBans.of(c).ignoresFoeAttack('defender'), true, 'вражеские кубики атаки игнорируются');
     eq(ctx.CombatBans.of(c).ignoresFoeAttack('attacker'), false, 'свои — нет');
     eq(FS_RULES.combatValues(st, 'defender').att, 0, 'атака противника без кубиков');
+});
+
+check('Кара Божья', 'ветка переворота: до двух кубиков становятся моралью, жетоны — за каждый', () => {
+    const st = sbBattle({ card: 'Кара Божья', units: { 'живая-святая': 1 }, dice: ['def', 'att', 'morale'] });
+    sbPlay(st, branch(1, (s2, q) => (q.op === 'flipDie' ? { dice: [0, 1] } : null)));
+    eq(dice(st, 'attacker'), ['morale', 'morale', 'morale'], 'оба выбранных кубика стали моралью');
+    return eq(tokens(st, 'attacker').att, 3, 'жетон атаки за каждый из трёх кубиков морали');
 });
 
 check('Снисхождение ангела', 'общая способность: жетон обороны за каждый недеморализованный отряд, не более 3', () => {
@@ -12829,14 +13335,46 @@ check('Абсолютная покорность', 'Сестра Битвы — 
     eq(st.players[0].materiel, materiel, 'бесплатно');
 });
 
+check('Абсолютная покорность', 'ветка Репентии: любой дружественный мир, даже без отряда', () => {
+    const st = sbEvent('Абсолютная покорность', { units: { 'сестры-ренетентии': 1 } });
+    const materiel = st.players[0].materiel;
+    // A friendly world with only a city, and an enemy world that must stay out.
+    const other = st.systems[1];
+    const w2 = worldOf(st, other.id);
+    st.structures.push({ id: 'test-city', seat: 0, type: 'city', system: other.id, area: w2 });
+    const enemy = st.systems[2];
+    FS_RULES.addUnit(st, 1, 'гвардейцы', enemy.id, worldOf(st, enemy.id));
+    ok(playEvent(st).ok, 'событие сыграно');
+    effectAnswer(st, (s2, q) => (q.kind === 'choice' ? { choice: 1 } : null), 1);
+    const t = pending(st);
+    ok(!!t && t.kind === 'types', 'спрашивается отряд');
+    eq(t.options, ['сестры-ренетентии'], 'только Репентя');
+    effectAnswer(st, { type: 'сестры-ренетентии' }, 1);
+    const q = pending(st);
+    ok(!!q && q.kind === 'areas', 'спрашивается мир');
+    ok(q.options.some(a => a.system === other.id && a.pos === w2), 'дружественный мир без отряда подходит');
+    ok(!q.options.some(a => a.system === enemy.id), 'вражеский мир не подходит');
+    effectAnswer(st, { area: q.options.find(a => a.system === other.id) });
+    eq(myUnits(st).filter(u => u.system === other.id).length, 1, 'Репентя размещена в мире с городом');
+    eq(st.players[0].materiel, materiel, 'бесплатно');
+});
+
 check('Размещение десантного собора', 'бесплатный город в дружественном мире без построек', () => {
     const st = sbEvent('Размещение десантного собора', { units: { 'сестры-битвы': 1 }, materiel: 4 });
+    // A friendly world that already has a building — of either side — is out.
+    const other = st.systems[1];
+    const w2 = worldOf(st, other.id);
+    FS_RULES.addUnit(st, 0, 'сестры-ренетентии', other.id, w2);
+    st.structures.push({ id: 'test-city', seat: 0, type: 'city', system: other.id, area: w2 });
+    const before = st.structures.length;
     ok(playEvent(st).ok, 'событие сыграно');
     effectAnswer(st, (s2, q) => (q.kind === 'choice' ? { choice: 0 } : null), 1);
     const q = pending(st);
     ok(!!q && q.kind === 'areas', 'спрашивается мир');
+    ok(!q.options.some(a => a.system === other.id && a.pos === w2), 'мир с постройкой не предлагается');
     effectAnswer(st, { area: q.options[0] });
-    eq(st.structures.filter(s => s.seat === 0 && s.type === 'city').length, 1, 'город построен');
+    eq(st.structures.length, before + 1, 'город построен');
+    eq(st.structures.at(-1).system, q.options[0].system, 'город в выбранном мире');
     eq(st.players[0].materiel, 4, 'бесплатно');
 });
 
@@ -12894,13 +13432,42 @@ check('Свершившийся факт', 'вместо раскрытия пр
     effectAnswer(st, (s2, q) => {
         if (q.kind === 'scheme') return { choice: 0 };
         if (q.op === 'teleport' && q.kind === 'units') return { units: [myUnits(st).find(u => u.system === other.id).id] };
-        if (q.op === 'teleport' && q.kind === 'areas') return { area: q.options.find(a => a.system === sys.id) };
+        if (q.op === 'teleport' && q.kind === 'areas') {
+            ok(q.options.every(a => FS_RULES.control(st, 0, a.system, a.pos) === 'friendly'),
+                'только дружественные миры назначения');
+            return { area: q.options.find(a => a.system === sys.id) };
+        }
         return null;
     });
     eq(myUnits(st).filter(u => u.system === sys.id).length, 2, 'Сестра Битвы перенесена в первый мир');
     eq(sys.tokens.length, 1, 'жетон приказа остался закрытым');
     eq(sys.tokens[0].faceUp, false, 'приказ не раскрыт');
     eq(st.turn, 1, 'ход перешёл к противнику');
+});
+
+check('Рождение героини', 'вместо раскрытия приказа: карта сбрасывается, бой с чужой карточкой — по договорённости', () => {
+    const st = sbEvent('Рождение героини', { units: { 'сестры-битвы': 1 } });
+    ok(playEvent(st).ok, 'план взят');
+    const plan = st.players[0].schemes.find(x => x.name === 'Рождение героини');
+    eq([plan && plan.trigger, plan && plan.insteadOfOrder, plan && plan.note], ['operations', true, true],
+        'план заменяет приказ и выполняется вручную');
+    st.phase = 'operations';
+    st.turn = 0;
+    st.order = null;
+    FS_RULES.trimQueue(st).clear();
+    const sys = st.systems[0];
+    sys.tokens.push({ seat: 0, order: 'advance', faceUp: false });
+    st.systems[2].tokens.push({ seat: 1, order: 'deploy', faceUp: false });
+    st.players[0].placedTokens = 1;
+    st.players[1].placedTokens = 1;
+    const res = FS_RULES.apply(st, 0, { type: 'resolveOrder', system: sys.id });
+    ok(res.ok && res.pending, 'план предложен вместо раскрытия');
+    ok(/вручную/.test(pending(st).text), 'игроку сказано выполнить эффект вручную');
+    ok(FS_RULES.apply(st, 0, { type: 'effect', answer: { choice: 0 } }).ok, 'план принят');
+    eq(pending(st), null, 'вопросов больше нет');
+    eq(sys.tokens[0].faceUp, false, 'приказ не раскрыт');
+    eq(st.turn, 1, 'ход перешёл к противнику');
+    ok(!st.players[0].schemes.some(x => x.name === 'Рождение героини'), 'план сброшен');
 });
 
 check('Несгибаемая вера', 'в начале раунда: свои отряды нельзя деморализовать в этом раунде', () => {
@@ -13009,6 +13576,14 @@ check('Охота на слабых', 'вторая ветка: потратит
     dePlay(st, branch(1));
     eq(dice(st, 'attacker').length, 2, 'куб потрачен, кубик способности отряда получен');
     eq(myUnits(st).filter(u => u.routed).length, 0, 'отряд восстановлен');
+});
+
+check('Охота на слабых', 'первая ветка: 1 `att. cube` без оплаты; способность отряда даёт `any cube`', () => {
+    const st = deBattle({ card: 'Охота на слабых', units: { 'каббалиты-воины': 2 }, dice: ['def'] });
+    dePlay(st, branch(0));
+    eq(dice(st, 'attacker'), ['def', 'att', 'att'], 'два полученных кубика атаки и любой');
+    eq(tokens(st, 'attacker').att, 0, 'жетонов атаки нет');
+    return eq(myUnits(st).filter(u => u.routed).length, 0, 'отряды не тронуты');
 });
 
 check('Крылатый удар', 'вторая ветка способности: карта с руки даёт значки до конца битвы, но не способности', () => {
@@ -13202,6 +13777,17 @@ check('Движимые ненавистью', 'способность отря�
     dePlay(st, branch(0));
     eq(tokens(st, 'attacker').att, 2, 'первая ветка — два жетона атаки');
     eq(dice(st, 'defender'), ['att'], 'потеряны att, def и morale');
+});
+
+check('Движимые ненавистью', 'вторая ветка — 2 `def. token`, третья — куб за 2 жетона каждого вида', () => {
+    const defs = deBattle({ card: 'Движимые ненавистью', units: { 'опустошители': 1 }, dice: [], foeDice: ['att'] });
+    dePlay(defs, branch(1));
+    eq(tokens(defs, 'attacker').def, 2, 'вторая ветка — два жетона обороны');
+    eq(tokens(defs, 'attacker').att, 0, 'жетонов атаки нет');
+    const paid = deBattle({ card: 'Движимые ненавистью', units: { 'опустошители': 1 }, dice: ['def'], foeDice: ['att'] });
+    dePlay(paid, branch(2, (s2, q) => (q.op === 'spendDie' ? { dice: [0] } : null)));
+    eq([tokens(paid, 'attacker').att, tokens(paid, 'attacker').def], [2, 2], 'третья ветка — оба вида жетонов');
+    return eq(dice(paid, 'attacker').length, 0, 'куб потрачен');
 });
 
 check('Коварная одержимость', 'если противник не получил урона — он деморализует отряд в конце шага урона', () => {
@@ -13519,6 +14105,8 @@ check('Рейд из Паутины', 'вместо раскрытия прик�
     const q = pending(st);
     ok(!!q && q.op === 'gainWorldAssets' && q.kind === 'areas', 'выбирается мир');
     ok(!q.options.some(a => a.system === st.sys && a.pos === st.pos), 'свой мир не предлагается');
+    ok(q.options.every(a => FS_EFFECTS.areaStanding(st, 0, a.system, a.pos) === 'uncontrolled'),
+        'предлагаются только неконтролируемые миры');
     // A world with a production value and an asset of its own.
     const worldOfPick = a => (FS_RULES.area(FS_RULES.system(st, a.system), a.pos) || {}).world || {};
     const pick = q.options.find(a => worldOfPick(a).materiel && (worldOfPick(a).assets || []).length) || q.options[0];
@@ -13633,6 +14221,21 @@ check('Видения Комморры', 'в начале фазы планир�
     ok(!st.players[0].schemes.some(x => x.name === 'Видения Комморры'), 'план сброшен');
 });
 
+check('Видения Комморры', 'вне своей очереди план откладывает размещение до круга игрока', () => {
+    const st = deEvent('Видения Комморры', { units: { 'каббалиты-воины': 1 } });
+    ok(playEvent(st).ok, 'план взят');
+    st.phase = 'planning';
+    st.turn = 1;
+    for (const p of st.players) { p.placedTokens = 0; p.placedOf = {}; p.planningPass = false; }
+    FS_RULES.offerPlanningSchemes(st, 0);
+    const q = pending(st);
+    ok(!!q && q.kind === 'scheme', 'план предложен до очереди игрока');
+    effectAnswer(st, { choice: 0 });
+    eq([st.players[0].planningPass, st.turn], [true, 1], 'пропуск отложен, очередь не тронута');
+    eq(FS_RULES.nextPlanner(st, 1), 1, 'круг сразу перешагивает игрока');
+    return eq(st.players[0].planningPass, false, 'отложенный пропуск израсходован');
+});
+
 // ============================================================================
 //  Эльдары — real combat-card commands against 04-combat-cards.md.
 //  This is deliberately not a claim that orders and schemes are covered yet.
@@ -13710,6 +14313,13 @@ check('Прикрытие призрачных стражей', 'оплата д
     eq(myUnits(st).filter(u => u.routed).length, 0, 'отряд восстановлен');
     eq(count(st, 'attacker', 'def'), 1, 'атака перевёрнута на оборону');
 });
+check('Прикрытие призрачных стражей', 'ветка `any cube`: получен случайный кубик, переворот всё равно происходит', () => {
+    const st = eldarBattle({ card: 'Прикрытие призрачных стражей', units: { 'аспектные-воины': 1 }, dice: ['morale', 'att'] });
+    withFixedDice(['morale'], () => eldarPlay(st, (s, q) => q.kind === 'choice' ? { choice: 0 } : null));
+    eq(dice(st, 'attacker'), ['morale', 'def', 'morale'], 'получен кубик и перевёрнута атака');
+    return eq(count(st, 'attacker', 'def'), 1, 'переворот не потерян');
+});
+
 check('Парящие ястребы', 'за morale носитель даёт два жетона', () => {
     const st = eldarBattle({ card: 'Парящие ястребы', dice: ['morale'] });
     eldarPlay(st);
@@ -13839,6 +14449,14 @@ check('Руководство Аутарха', 'выбор морали и до�
     ok(st.combat.cards.attacker.played.some(c => c.name === 'Бей и беги' && c.valuesOnly), 'карта только значками');
     eq(tokens(st, 'attacker').att, 0, 'способность второй карты не сработала');
 });
+check('Атакующие скорпионы', 'без Аспектного воина общая способность даёт только 1 `any cube`', () => {
+    const st = eldarBattle({ card: 'Атакующие скорпионы', units: { 'призрачные-стражи': 1 }, dice: ['def'] });
+    const trace = eldarPlay(st, null);
+    ok(!trace.some(t => t.op === 'loseDie'), 'способность отряда без реквизита не звучит');
+    eq(dice(st, 'defender'), ['att', 'def'], 'кубики противника не тронуты');
+    return eq(dice(st, 'attacker').length, 2, 'получен один кубик');
+});
+
 check('Атакующие скорпионы', 'противник выбирает и теряет один свой кубик', () => {
     const st = eldarBattle({ card: 'Атакующие скорпионы', foeDice: ['att', 'def', 'morale'] });
     const tr = eldarPlay(st, (s, q) => q.op === 'loseDie' ? { dice: [q.options.at(-1)] } : null);
@@ -13846,6 +14464,15 @@ check('Атакующие скорпионы', 'противник выбира�
     ok(loss && loss.seat === 1, 'выбор кубика за противником');
     eq(dice(st, 'defender'), ['att', 'def'], 'потерян выбранный кубик морали');
 });
+check('Руководство Аутарха', 'ветка восстановления: свой деморализованный отряд возвращается вместо морали', () => {
+    const st = eldarBattle({ card: 'Руководство Аутарха', hand: ['Руководство Аутарха', 'Бей и беги'], dice: [], routed: [0] });
+    ok(myUnits(st).some(u => u.routed), 'есть деморализованный отряд');
+    eldarPlay(st, (s, q) => q.kind === 'choice' ? { choice: 0 } : null);
+    eq(myUnits(st).filter(u => u.routed).length, 0, 'отряд восстановлен');
+    eq(count(st, 'attacker', 'morale'), 0, 'мораль не получена');
+    return ok(st.combat.cards.attacker.played.some(c => c.name === 'Бей и беги' && c.valuesOnly), 'вторая карта сыграна значками');
+});
+
 check('Наступление призрачных стражей', 'противник платит morale или сам выбирает отряд для деморализации', () => {
     for (const pay of [true, false]) {
         const st = eldarBattle({ card: 'Наступление призрачных стражей', foeDice: ['morale', 'def'], dice: ['def'] });

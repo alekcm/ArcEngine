@@ -1422,12 +1422,12 @@ const FS_EFFECTS = {
             // «Во время раскрытия приказа в Фазу Действий вы можете сбросить эту
             // карту, чтобы выбрать и перевернуть улучшение приказа вашего
             // противника, сделав его непригодным к использованию в этом раунде»:
-            // the players turn the card by hand.
+            // the order upgrade of a foe is spent for the round.
             put(et('Псионическая война'), [
                 mk('scheme', { who: 'me' }, ab),
                 mk('trigger', {
-                    trigger: 'operations', who: 'me', note: true, defer: false, text: ab,
-                    steps: [sub('note', { manual: 'псионическая-война', who: 'me' }, ab)],
+                    trigger: 'operations', who: 'me', note: false, defer: false, text: ab,
+                    steps: [sub('disableFoeUpgrade', { who: 'me' }, ab)],
                 }, ab),
             ]);
             // «Вы можете сбросить эту карту перед тем, как положить свой первый
@@ -1700,6 +1700,68 @@ const FS_EFFECTS = {
     // The text of a card -> the steps of the game.
     // ctx: {faction, kind: 'combat'|'event'|'order'|'ability'}
     parse(text, ctx) {
+        return this.combinePayments(this.parseRaw(text, ctx));
+    },
+
+    /**
+     * «Уничтожьте X, чтобы получить Y», «Потратьте куб, чтобы …», «Удалите
+     * куб, чтобы …»: the price and its reward are ONE ability. Read as two
+     * steps they were two permissions — the player could refuse the price and
+     * still be offered the reward. The reward goes into `then` of the payment:
+     * `thenSteps` performs it only when the payment has actually happened
+     * (`step.done`), and the permission is asked once.
+     */
+    combinePayments(list) {
+        if (!Array.isArray(list)) return list;
+        const payOps = ['destroy', 'spendDie'];
+        const marker = /(?:^|[,\s]+)чтобы(?=\s|$|[,.;:])|для\s+того,?\s+чтобы|за\s+кажд[а-яёa-z]*[^.]{0,50}?(?:потраченн|уничтоженн|потерянн|деморализованн|потратил)/i;
+        // The nested lists are read first: a sentence may have been parsed
+        // into a branch of a choice or into an already nested `then`.
+        for (const step of list) {
+            if (!step) continue;
+            if (Array.isArray(step.then)) this.combinePayments(step.then);
+            if (Array.isArray(step.steps)) this.combinePayments(step.steps);
+            for (const option of step.options || []) {
+                if (!option) continue;
+                this.combinePayments(Array.isArray(option) ? option : [option]);
+                if (!Array.isArray(option)) {
+                    if (Array.isArray(option.then)) this.combinePayments(option.then);
+                    if (Array.isArray(option.steps)) this.combinePayments(option.steps);
+                }
+            }
+        }
+        for (let i = 0; i < list.length; i++) {
+            const pay = list[i];
+            if (!pay || !payOps.includes(pay.op) || (pay.then && pay.then.length)) continue;
+            const ability = pay.ability || pay.text || '';
+            if (!marker.test(String(ability))) continue;
+            const reward = [];
+            for (let j = i + 1; j < list.length; j++) {
+                const next = list[j];
+                if (!next || ['note', 'manual', 'trigger', 'scheme'].includes(next.op)) break;
+                // A reward of the same sentence only: the next sentence has its
+                // own permission and its own conditions.
+                if (String(next.ability || '') !== String(pay.ability || '')) break;
+                // The next payment starts a new sentence/branch.
+                if (payOps.includes(next.op)) break;
+                reward.push(next);
+            }
+            if (!reward.length) continue;
+            pay.then = (pay.then || []).concat(reward);
+            // The payment and its reward are one question, not two: the choice
+            // of what to pay is also the permission. An optional price allows
+            // the empty choice — «ничего не платить» — and that is the skip.
+            if (!this.abilityIsMust(ability)) {
+                pay.noAbilityQuestion = true;
+                if (pay.op === 'destroy') pay.upTo = true;
+                if (pay.op === 'spendDie') pay.any = true;
+            }
+            list.splice(i + 1, reward.length);
+        }
+        return list;
+    },
+
+    parseRaw(text, ctx) {
         // «Скитарии-инфильтраторы» (04-combat-cards.md): the attacker-only
         // peek and the die choice are separate sentences. The choice also works
         // in defence. Parse them independently so the generic condition carry
@@ -1814,6 +1876,10 @@ const FS_EFFECTS = {
             // the paragraph of a unit ability; the sentence itself starts with
             // the words of the condition.
             const sentence = String(raw).replace(/^\s*\*\s*/, '');
+            // Clarifications and echoes of a condition that is read already:
+            // they explain or repeat, they do not act. Such a fragment must not
+            // become a note step that asks the player to resolve it by hand.
+            if (/^(?:не нарушая базовых правил размещения|таким образом можно опустить здоровье до 0 и убить мгновенно|в начале раунда боя|когда начнётся бой|выберите один из бастионов или отрядов противника 2 или 3 командного уровня)\.?$/i.test(sentence)) continue;
             marks.push({ sentence, at: steps.length });
             // «В начале раунда битвы вы можете сбросить эту карту. Уничтожьте 1
             // ваш отряд …, чтобы переместить …» («Праздник кровопролития»):
@@ -2613,6 +2679,10 @@ const FS_EFFECTS = {
     parseSentence(sentence, ctx) {
         const s = sentence.trim();
         if (!s || s === '—') return [];
+        // Clarifications and echoes of a condition that is read already: they
+        // explain or repeat, they do not act. A standalone fragment is not a
+        // manual effect and must not become a note step in the play area.
+        if (/^(?:не нарушая базовых правил размещения|таким образом можно опустить здоровье до 0 и убить мгновенно|в начале раунда боя|когда начнётся бой)\.?$/i.test(s)) return [];
         // «Ваш противник должен выбрать и деморализовать 1 свой отряд» — the
         // foe chooses one of his own units and routs it («Ратлинг стрелок»).
         const mFoeRoute = /^(?:ваш\s+)?противник\s+должен\s+выбрать\s+и\s+деморализовать\s+(?:(\d+)\s+)?(?:один\s+)?сво[а-яёa-z]*\s+отряд[а-яёa-z]*(?:\s+с командным уровнем\s+(\d+))?/i.exec(s);
@@ -2831,7 +2901,13 @@ const FS_EFFECTS = {
             }
             if (options.length > 1) {
                 const scope = this.scope(s);
-                return [{ op: 'choice', options: options.map(o => this.withScope(o, scope)), text: s }];
+                // A branch that only places a piece is offered only while the
+                // piece, the price and a legal world exist («Имперская
+                // десятина»: no factory world means no two-guards branch).
+                const places = ['placeUnit', 'placeFree', 'placeStructure'];
+                const placeable = options.some(o => o && (places.includes(o.op)
+                    || (o.op === 'sequence' && (o.steps || []).some(x => x && places.includes(x.op)))));
+                return [{ op: 'choice', options: options.map(o => this.withScope(o, scope)), text: s, placeable }];
             }
         }
         // The scope: me, the opponent or both.
@@ -3129,6 +3205,14 @@ const FS_EFFECTS = {
         }
         if (c.ctx && c.ctx.resumePlanningSchemes !== undefined) R.offerPlanningSchemes(state, c.ctx.resumePlanningSchemes);
         if (c.ctx && c.ctx.resumeEndPlanningSchemes !== undefined) R.offerEndPlanningSchemes(state, c.ctx.resumeEndPlanningSchemes);
+        // «Перед тем как раскрыть приказ…» («Гнездо выводка», «Военный совет»,
+        // «Псионическая война»): the plan did not replace the reveal — the
+        // order of the same token is revealed now.
+        if (c.ctx && c.ctx.resumeOrderReveal && !Question.of(state).waiting && !state.order
+            && !state.combat && typeof R.cmdResolveOrder === 'function') {
+            const rv = c.ctx.resumeOrderReveal;
+            R.cmdResolveOrder(state, rv.seat, { system: rv.system });
+        }
         // «Отрава Нургла» takes the place of revealing an order (01-rules-
         // reference.md, «instead of revealing an order»): no token is revealed
         // or discarded, and the next player takes his turn. A refusal of the
@@ -3938,6 +4022,28 @@ const FS_EFFECTS = {
             return this.unitStepSelectionMode(step);
         }
         return q.strictUnits;
+    },
+
+    /**
+     * May a click on ONE unit on the board answer the question at once? Only
+     * when the question asks for exactly one unit and no fewer («уничтожьте
+     * 1 отряд»). A question that asks for several, or lets the player stop at
+     * zero («любое количество», «до двух»), is ticked: the answer goes with
+     * the confirm button, so the first click never spends the effect.
+     * @param {any} pending
+     * @returns {boolean}
+     */
+    unitAnswerIsClick(pending) {
+        const q = pending && pending.question;
+        if (!q || q.kind !== 'units') return false;
+        const n = q.n === undefined ? 1 : Number(q.n);
+        if (n > 1) return false;
+        // «любое количество» and «до N» are ticked even when N happens to be 1:
+        // the player may also choose none, and the panel holds that button.
+        if (q.any || q.upTo || q.all || q.multi) return false;
+        const step = pending.choice || ((pending.steps || [])[pending.index]);
+        if (step && (step.any || step.upTo || step.all)) return false;
+        return true;
     },
 
     // The same distinction for rerolls: accepting a combat ability means
@@ -5171,6 +5277,9 @@ const FS_EFFECTS = {
         // side assigns damage, even when there is no damage to assign. Reactive
         // plans (when a particular unit is hurt) keep their separate trigger.
         if (/в начал[а-яёa-z]*\s+шага\s+нанесения (?:урон|поврежд)/.test(s)) return 'damage-start';
+        // «… в конце шага нанесения повреждений …» («Сокруши это!»): the window
+        // opens after the damage of both sides, not before it.
+        if (/в конце\s+шага\s+нанесения (?:урон|поврежд)/.test(s)) return 'damage-end';
         if (/шаг[а-яёa-z]*\s+нанесения (?:урон|поврежд)/.test(s)) return 'damage';
         if (/становится деморализован/.test(s)) return 'damage';
         if (/деморализован или уничтожен|уничтожен или деморализован/.test(s)) return 'damage';
@@ -5374,8 +5483,13 @@ const RULES = [
             // «Когда 1 из ваших отрядов … деморализован или уничтожен, вы можете
             // сбросить эту карту» — a reaction of the combat: the card is not
             // offered before the damage, only when the unit falls.
-            const reaction = /^\s*когда\s+1\s+из\s+ваших\s+отрядов/i.test(s)
-                && /деморализован\s+или\s+уничтожен/i.test(s);
+            // «Когда отряд противника становится деморализованным во время
+            // боя, вы можете сбросить эту карту …» («Добить их!»): the foe unit
+            // is routed by the damage that has just been assigned, so the card
+            // is offered after that damage, with the hit unit as its target.
+            const reaction = (/^\s*когда\s+1\s+из\s+ваших\s+отрядов/i.test(s)
+                && /деморализован\s+или\s+уничтожен/i.test(s))
+                || /^\s*когда\s+отряд\s+противника\s+становится\s+деморализован/i.test(s);
             // «… в конце первого шага нанесения повреждений …» («Ракета Death
             // Strike»): the effect of the card waits for that moment of the fight,
             // not for the moment the card is discarded.
@@ -6070,12 +6184,17 @@ const RULES = [
         re: /(?<!не)деморализ(?!ованн)[а-яёa-z]*\s+(?:до\s+)?(?:([\d]+)\s*)?(?:одного|одну|один|1)?\s*(?:ваш[а-яёa-z]*|сво[а-яёa-z]*|вражеск[а-яёa-z]*|противник[а-яёa-z]*)?\s*(?:отряд[а-яёa-z]*|юнит[а-яёa-z]*)?(?:\s+с командным уровнем\s+(\d+)(?:\s+или\s+(\d+))?)?/i,
         build: (m, ctx, s) => {
             const foe = /вражеск|противник/i.test(m[0]);
-            const kl = m[3] ? Number(m[3]) : null;
-            const klMax = m[4] ? Number(m[4]) : kl;
+            const kl = m[2] ? Number(m[2]) : null;
+            const klMax = m[3] ? Number(m[3]) : kl;
+            // «с командным уровнем 2» («Ракета Death Strike») is the very level;
+            // «0 или 1» is a range and «2 или ниже» is a ceiling.
+            const exact = kl !== null && m[3] === undefined
+                && !/или\s+ниже|не\s+превышает/i.test(String(s || ''));
             return {
                 op: 'route', n: num(m[1]), pick: true,
                 who: foe ? 'foe' : 'me',
                 maxKl: klMax === null ? undefined : klMax,
+                minKl: exact ? kl : (m[3] ? Math.min(kl, klMax) : undefined),
                 max: /до\s+/i.test(m[0]),
                 // «в системе, содержащей хотя бы 1 из ваших отрядов, либо
                 // находящийся в соседней с ней системе» («Отбрыски Темпестус»).

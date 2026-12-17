@@ -5,7 +5,7 @@
 // приходит параметром effects, а общая рамка шага — объектом f (FSStepContext).
 
 class PlaySteps {
-    static ops = ['playEvent', 'playCard', 'playAnyCard', 'activateEvents', 'chooseEventAbility', 'discardFoeCard', 'discardHand', 'drawCombatCards'];
+    static ops = ['playEvent', 'playCard', 'playAnyCard', 'activateEvents', 'chooseEventAbility', 'discardFoeCard', 'discardHand', 'drawCombatCards', 'disableFoeUpgrade'];
 
     static playEvent(effects, f) {
         const { R, state, seat, step, answer, p, other } = f;
@@ -95,6 +95,29 @@ class PlaySteps {
             return { replace: returns };
         }
         return { replace: steps.concat([{ op: 'returnActivatedEvent', name }], returns) };
+    }
+
+    // «… выбрать и перевернуть улучшение приказа вашего противника, сделав
+    // его непригодным к использованию в этом раунде» («Псионическая война»):
+    // the flag `used` already means exactly that for order upgrades, and the
+    // refresh turns every upgrade face up again.
+    static disableFoeUpgrade(effects, f) {
+        const { R, state, seat, step, answer } = f;
+        const name = answer.card;
+        if (!name) return { ok: false, error: 'Выберите улучшение приказа противника.' };
+        for (const p2 of state.players) {
+            if (!Teams.of(state).isFoe(seat, p2.seat)) continue;
+            for (const u of p2.upgrades || []) {
+                if (u.name !== name || u.used) continue;
+                u.used = true;
+                R.log(state, seat, state.players[seat].name
+                    + ' переворачивает улучшение приказа противника «' + name
+                    + '»: в этом раунде оно непригодно.');
+                step.done = true;
+                return null;
+            }
+        }
+        return { ok: false, error: 'Это улучшение уже использовано или не принадлежит противнику.' };
     }
 
     static discardFoeCard(effects, f) {

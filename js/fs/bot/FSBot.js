@@ -763,7 +763,14 @@ class FSBot {
             case 'unit-pair': return 3.2;
             case 'combat-upgrade': return 2.4;
             case 'holdfields': return 1.7;
-            case 'prepare': return (p.eventHand || []).length ? 2 : 0.4;
+            // Prepare chooses from the whole Event deck, which the view carries
+            // as a size only (its names are hidden information); during setup
+            // the deck may not be created yet, but every faction has its cards.
+            case 'prepare': {
+                const deck = p.decks && p.decks.event;
+                const size = p.eventDeckInitialized ? (Array.isArray(deck) ? deck.length : Number(deck) || 0) : 8;
+                return size > 0 ? 2 : 0.4;
+            }
             default: return 1;
         }
     }
@@ -800,7 +807,10 @@ class FSBot {
             const icons = upgrade && upgrade.icons || {};
             return 2 + (icons.att || 0) + (icons.def || 0) + (icons.morale || 0) * 0.7;
         }
-        if (option.kind === 'prepare') return 1.5;
+        if (option.kind === 'prepare') {
+            const event = FS_CATALOG.card('events', view.players[this.seat].faction, option.event);
+            return 1.5 + (event && event.text ? this.brain.textWorth(event.text) * 0.15 : 0);
+        }
         if (option.kind === 'swap') return 1.2;
         return 1;
     }
@@ -837,7 +847,11 @@ class FSBot {
             const cards = (me.requisitions || []).map(id => FS_REQUISITIONS.card(id)).filter(Boolean);
             const candidates = cards.map(card => {
                 const options = R.requisitionOptions(view, seat, card.id);
-                const unavailable = options.length ? 0 : -10;
+                // An automatic card (materiel, assets, Holdfields) and Prepare
+                // resolve without a list of targets; only a card that is
+                // waiting for a target can be out of reach right now.
+                const automatic = ['materiel', 'asset', 'holdfields', 'prepare'].includes(card.effect);
+                const unavailable = options.length || automatic ? 0 : -10;
                 return { card, options, score: unavailable + this.requisitionCardScore(view, card) + options.length * 0.15 + rnd() * 0.25 };
             });
             const pick = this.choose(rnd, candidates, 'requisitionChoice');

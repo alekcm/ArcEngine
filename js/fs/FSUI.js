@@ -521,7 +521,7 @@ const FSUI = {
         if (ctx.battle && this.panelState().battlePanel === 'hidden') {
             const rb = this.el('button', 'fs-battle-restore'); rb.type = 'button';
             rb.title = 'Показать панель боя';
-            rb.append(this.iconEl('cube.att'));
+            rb.append(this.iconEl('icon.att'));
             rb.addEventListener('click', () => {
                 this.panelState().battlePanel = 'third';
                 this.update(this.renderState, this.renderCtx);
@@ -642,7 +642,9 @@ const FSUI = {
     // The cubes combat card gives in a fight, printed one icon per cube —
     // never a digit after a single icon.
     appendCubeIcons(parent, icons) {
-        const faces = { att: 'cube.att', def: 'cube.def', morale: 'cube.morale' };
+        // A card's own printed column is the BARE sign — never a framed cube or a
+        // round token; those wrappers belong to effects and components.
+        const faces = { att: 'icon.att', def: 'icon.def', morale: 'icon.morale' };
         let any = false;
         for (const kind of ['att', 'def', 'morale']) {
             const n = (icons && icons[kind]) || 0;
@@ -803,6 +805,12 @@ const FSUI = {
                 top.append(this.el('b', 'fs-event-hand-name', card.name));
                 top.append(this.el('span', 'fs-event-kind', card.type === 'scheme' ? 'ПЛАН' : 'ТАКТИКА'));
                 box.append(top);
+                const art = this.cardArt(card.name);
+                if (art) {
+                    const img = this.el('img', 'fs-event-hand-art');
+                    img.src = art; img.alt = ''; img.loading = 'lazy'; img.draggable = false;
+                    box.append(img);
+                }
                 if (card.text || (detail && detail.text)) {
                     box.append(this.el('div', 'fs-event-hand-text', card.text || detail.text));
                 }
@@ -962,7 +970,7 @@ const FSUI = {
             nameLine.append(this.el('span', '', def.name || ''));
             nameLine.append(this.el('span', 'fs-unit-meta', 'КЛ ' + (def.kl != null ? def.kl : 0) + ' · ' + (def.cost != null ? def.cost : 0) + ' мат.' + (def.forge ? ' · Кузница' : '')));
             const stats = this.el('div', 'fs-unit-stats');
-            for (const [ic, val, title] of [['ui.die', def.combat, 'Кубики в бою'], ['mark.health', def.health, 'Здоровье'], ['cube.morale', def.morale, 'Мораль']]) {
+            for (const [ic, val, title] of [['ui.die', def.combat, 'Кубики в бою'], ['mark.health', def.health, 'Здоровье'], ['icon.morale', def.morale, 'Мораль']]) {
                 const cell = this.el('span'); cell.title = title;
                 cell.append(this.iconEl(ic), this.el('b', '', String(val != null ? val : 0)));
                 stats.append(cell);
@@ -1167,7 +1175,7 @@ const FSUI = {
                     if (i) sum.append(this.el('span', 'fs-battle-plus', '+'));
                     sum.append(cell);
                 });
-                line.append(this.iconEl('cube.' + kind, 'fs-battle-line-icon'), sum,
+                line.append(this.iconEl('icon.' + kind, 'fs-battle-line-icon'), sum,
                     this.el('b', 'fs-battle-line-total', String(p.total)));
                 lines.append(line);
             }
@@ -1177,7 +1185,7 @@ const FSUI = {
             const values = side.values || { att: 0, def: 0, morale: 0 };
             for (const [kind, value] of [['att', values.att], ['def', values.def], ['morale', values.morale]]) {
                 const total = this.el('span', 'fs-battle-total is-' + kind);
-                total.append(this.iconEl('cube.' + kind), this.el('b', '', String(value)));
+                total.append(this.iconEl('icon.' + kind), this.el('b', '', String(value)));
                 totals.append(total);
             }
             row.append(totals);
@@ -1248,6 +1256,12 @@ const FSUI = {
             const top = this.el('div', 'fs-battle-card-top');
             top.append(this.el('span', 'fs-battle-card-name', item.name));
             card.append(top);
+            const art = this.cardArt(item.name);
+            if (art) {
+                const img = this.el('img', 'fs-battle-card-art');
+                img.src = art; img.alt = ''; img.loading = 'lazy'; img.draggable = false;
+                card.append(img);
+            }
             const icons = this.el('div', 'fs-card-icons');
             if (this.appendCubeIcons(icons, item.icons)) card.append(icons);
             if (item.general || item.unit) {
@@ -1342,6 +1356,10 @@ const FSUI = {
             if (!d.general && !d.unit && !d.text && choice.hint) {
                 card.append(this.el('div', 'fs-card-choice-text', choice.hint));
             }
+            // A note says what will happen to the card (resolved on the spot,
+            // discarded without effect, replaced pair); it is not printed rules.
+            if (choice.note) card.append(this.el('div', 'fs-card-choice-note'
+                + (choice.noteWarn ? ' is-warn' : ''), choice.note));
             if (choice.onClick) card.append(this.el('div', 'fs-card-choice-pick', 'Выбрать'));
             list.append(card);
         }
@@ -1416,6 +1434,11 @@ const FSUI = {
         return stack;
     },
 
+    // The artwork cut out of the tabletop card, if the scan has one.
+    cardArt(name) {
+        return (typeof FS_CARD_ART !== 'undefined' && FS_CARD_ART[name]) || null;
+    },
+
     // The big card slightly to the left of the main panel: the icons and the
     // full print of the card, never a squeeze of letters.
     renderCardPreview(item) {
@@ -1423,6 +1446,12 @@ const FSUI = {
         const wrap = this.el('div', 'fs-card-preview');
         wrap.append(this.el('div', 'fs-card-preview-kind', item.kind || ''));
         wrap.append(this.el('div', 'fs-card-preview-name', item.name || ''));
+        const art = this.cardArt(item.name);
+        if (art) {
+            const img = this.el('img', 'fs-card-preview-art');
+            img.src = art; img.alt = ''; img.loading = 'lazy'; img.draggable = false;
+            wrap.append(img);
+        }
         if (item.kl != null || item.cost != null) {
             const meta = this.el('div', 'fs-card-preview-meta');
             if (item.kl != null) {
@@ -1506,7 +1535,7 @@ const FSUI = {
             const count = Number(token.count) || 0;
             const item = this.el('span', 'fs-token' + (count ? '' : ' is-zero'));
             item.title = token.label || '';
-            item.append(this.iconEl(token.icon || 'cube.any', 'fs-token-ico'));
+            item.append(this.iconEl(token.icon || 'icon.any', 'fs-token-ico'));
             item.append(this.el('b', 'fs-token-num', String(count)));
             strip.append(item);
         }

@@ -395,15 +395,18 @@ function answerViaClient(st) {
  * Возвращает null, если стороны выбирать негде.
  */
 function stormSidesPanels(st, seat) {
-    const sys = st.systems.find(s => FS_RULES.setupStormSides(st, s.id).length);
-    if (!sys) return null;
+    // The border is picked on the board; once picked, the panel must offer
+    // «Подтвердить». The panel no longer lists tile sides.
+    const edge = FS_RULES.setupStormEdges(st)[0];
+    if (!edge || !edge.system || !edge.side) return null;
+    const sys = st.systems.find(s => s.id === edge.system);
     const view = FS_RULES.view(st, seat);
     const game = clientFor(view);
     const sent = [];
     game.net = { cmd: (c) => { sent.push(c); }, undo: nothing, on: nothing };
     game.refresh = nothing;
     game.mode = 'setupStorm';
-    game.pending = { system: sys.id };
+    game.pending = { system: edge.system, side: edge.side, key: edge.key };
     const ctxPanel = {
         title: '', text: '', status: '', warn: '', actions: [], mode: game.mode,
         setupCellSelected: false, compass: 0, battle: null, tokens: null, hand: null,
@@ -599,7 +602,7 @@ function walkGame(st, tag, maxSteps = 700) {
                     empty.push(label + ' (место ' + seat + ')');
                 }
             }
-            // Стадия штормов: стороны после выбора системы на доске.
+            // Стадия штормов: граница выбрана на доске, панель ждёт подтверждения.
             if (st.phase === 'setup' && BOARD_SETUP.of(st).active
                 && BOARD_SETUP.of(st).stage === BOARD_SETUP.STORMS) {
                 const seat = BOARD_SETUP.of(st).turn;

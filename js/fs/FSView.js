@@ -69,6 +69,8 @@ const FSView = {
             scene: app.location.view.scene,
             tiles: new Map(),
             setupSlots: new Map(),      // free cells during board assembly
+            setupStormSlots: [],        // free borders while the storms are placed
+            setupStormPending: null,    // the border picked for the next storm
             setupPreview: null,         // local, uncommitted tile
             markers: [],
             // The retained board: key → piece (see `piece`); `claimed` — the keys
@@ -587,7 +589,9 @@ const FSView = {
         const hasIcons = typeof FSIcons !== 'undefined';
         const icon = 46;
         // Slightly off the silhouette: the caps narrow at the rim and clip at the poles' apex.
-        const northY = R * .15, southY = size - R * .15;
+        // Every value of the world is printed on its south cap, next to the
+        // materiel count: the dossier no longer straddles both poles.
+        const southY = size - R * .15;
         const outline = '#101010';
         const print = (iconName, cx, cy, s) => {
             if (hasIcons) FSIcons.canvas(ctx, iconName, cx, cy, s, { outline });
@@ -609,21 +613,22 @@ const FSView = {
         ctx.save();
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'center';
-        // North — the unit capacity, printed on the skull it belongs to.
+        // South — the whole dossier. The capacity keeps the pale bone colour of
+        // its skull, the materiel stays leaf-green, so the two digits are never
+        // mistaken for one another even when they stand side by side.
         const cap = String(world.capacity != null ? world.capacity : 0);
-        print('mark.skull', R, northY, icon);
-        number(cap, R, northY + 2, '#e9dec3');
-        // South — the materiel value and the asset tokens. A world that yields no
-        // materiel prints nothing of it: neither the icon nor the digit.
         const materiel = world.materiel != null ? world.materiel : 0;
         const hasMateriel = materiel > 0;
         const num = String(materiel);
         const assetGlyph = { forge: 'asset.forge', cache: 'asset.cache', reinforcement: 'order.event', prosperity: 'asset.prosperity' };
         const assets = world.assets || [];
         const chip = 42, gap = 12;
-        const materielBlock = hasMateriel ? icon : 0;
-        const block = materielBlock + (assets.length ? (hasMateriel ? 16 : 0) + assets.length * chip + (assets.length - 1) * gap : 0);
+        const block = icon + 16 + (hasMateriel ? icon + 16 : 0)
+            + (assets.length ? assets.length * chip + (assets.length - 1) * gap : 0);
         let sx = R - block / 2;
+        print('mark.skull', sx + icon / 2, southY, icon);
+        number(cap, sx + icon / 2, southY + 2, '#e9dec3');
+        sx += icon + 16;
         if (hasMateriel) {
             print('asset.materiel', sx + icon / 2, southY, icon);
             number(num, sx + icon / 2, southY + 2, '#a8d08a');
@@ -827,7 +832,12 @@ const FSView = {
     // structure at the far edge and the troops in front of it, inside the circle.
     discSpread(count, index, hasStructure) {
         const r = this.PLANET_D * 0.31;
-        const step = Math.PI * 2 / Math.max(1, count);
+        // A lone defender holds the very centre of his world; a pair faces
+        // each other along the east–west axis. Three or more keep the ring
+        // that has always been used, so a full garrison does not move.
+        if (count === 1) return { x: 0, y: 0 };
+        if (count === 2) return { x: index === 0 ? r : -r, y: 0 };
+        const step = Math.PI * 2 / count;
         // Keep the half-step stagger on worlds with a structure — a legacy of
         // structures standing on the face; harmless, and avoids moving every
         // miniature for no reason.
@@ -860,9 +870,13 @@ const FSView = {
                     view.setupSlots.set(key, mesh);
                 }
                 mesh.setEnabled(true);
-                mesh.isPickable = !!active && legal.has(key);
-                mesh.material = view.material(legal.has(key) ? 'setupLegal' : 'setupIdle', legal.has(key) ? '#286b86' : '#111d2a',
-                    { alpha: legal.has(key) ? 0.72 : 0.42, emissive: legal.has(key) });
+                // The slots glow only while it is THIS seat's turn to place a
+                // tile; on another player's turn they fade to an inert, dark
+                // plate and stop answering the mouse as well.
+                const lit = !!active && legal.has(key);
+                mesh.isPickable = lit;
+                mesh.material = view.material(lit ? 'setupLegal' : 'setupIdle', lit ? '#286b86' : '#111d2a',
+                    { alpha: lit ? 0.72 : 0.42, emissive: lit });
             }
         }
         for (const [key, mesh] of view.setupSlots) {
@@ -1963,6 +1977,31 @@ const FSView = {
         this.addMarker(view, root, 'prop');
     },
 
+    // One free border of the map-composition phase: the exact place the storm
+    // would occupy. A click selects it; «Подтвердить» commits it — the same
+    // click-then-confirm model the movement phase uses.
+    drawSetupStormSlot(view, slot, pos, h) {
+        const horizontal = pos.horizontal;
+        const selected = view.setupStormPending === slot.key;
+        const root = new BABYLON.TransformNode('fs-setup-storm-' + slot.key, view.scene);
+        root.position.set(pos.x, h(pos.x, pos.y) + 6.5, pos.y);
+        const meta = { fs: 'setup-storm-slot', key: slot.key, edge: pos.edge, tiles: pos.tiles,
+            system: slot.system, side: slot.side };
+        root.metadata = meta;
+        const barrier = BABYLON.MeshBuilder.CreateBox('fs-setup-storm-barrier-' + slot.key, {
+            width: horizontal ? this.TILE - 54 : 7,
+            depth: horizontal ? 7 : this.TILE - 54,
+            height: 4,
+        }, view.scene);
+        barrier.parent = root; barrier.position.y = 2;
+        barrier.material = selected
+            ? view.material('setup-storm-slot-sel', '#35d07f', { emissive: true, alpha: 0.92 })
+            : view.material('setup-storm-slot', '#7fc7b0', { emissive: true, alpha: 0.3 });
+        barrier.isPickable = true;
+        barrier.metadata = meta;
+        this.addMarker(view, root, 'prop');
+    },
+
     // The whole board from the state.
     update(app, view, state) {
         // A team game is drawn matte: the pieces painted with the colours of a team (the flags,
@@ -2102,6 +2141,15 @@ const FSView = {
             this.piece(view, 'storm:' + storm.id,
                 JSON.stringify([storm.id, pos, storm.moved === true, view.stormPending === storm.id, storm.system, storm.side]),
                 () => this.drawStorm(view, storm, pos, h));
+        }
+        // The free borders of the map-composition phase: every place a storm
+        // may still be put, picked directly on the board.
+        for (const slot of view.setupStormSlots || []) {
+            const pos = FS_WARP_STORMS.position(state, slot, view.metrics, this.TILE);
+            if (!pos) continue;
+            this.piece(view, 'setup-storm:' + slot.key,
+                JSON.stringify([slot, pos, view.setupStormPending === slot.key]),
+                () => this.drawSetupStormSlot(view, slot, pos, h));
         }
         // The green ghosts: where the chosen storm may go right now.
         for (const ghost of view.stormGhosts || []) {
@@ -2546,7 +2594,7 @@ const FSView = {
                             return box;
                         };
                         chip.appendChild(mk('mark.health', it.hp));
-                        chip.appendChild(mk('cube.morale', it.morale));
+                        chip.appendChild(mk('icon.morale', it.morale));
                     } else {
                         chip.textContent = it.hp + ' / ' + it.morale;
                     }

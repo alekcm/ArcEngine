@@ -1645,6 +1645,192 @@ screen('blitz-draft-ui-1', 'карты стартового драфта вид�
     return true;
 });
 
+/**
+ * A Blitz party right after the first tile: the seat either reveals one card of
+ * its hand (the default) or looks at its closed Requisitions. The client is real
+ * (FSGame.panelSetup), the commands only recorded — the engine is asked to
+ * accept the sent command separately.
+ */
+function blitzRequisitionFixture(cardId, opts) {
+    const o = opts || {};
+    const live = FS_RULES.newGame({ seed: o.seed || 321, rounds: 5, players: SEAT_PLAYERS, interactiveSetup: true });
+    let guard = 0;
+    while (live.setup && [BOARD_SETUP.DRAFT_SUIT, BOARD_SETUP.DRAFT_CARD].includes(live.setup.stage)) {
+        if (++guard > 200) throw new Error('драфт реквизиций не завершился');
+        const chooser = live.setup.turn;
+        const cmd = live.setup.stage === BOARD_SETUP.DRAFT_SUIT
+            ? { type: 'chooseRequisitionSuit', suit: live.setup.blitzDraft.availableSuits[0] }
+            : { type: 'chooseRequisitionCard', index: 0 };
+        const res = FS_RULES.apply(live, chooser, cmd);
+        if (!res.ok) throw new Error('драфт отклонён: ' + res.error);
+    }
+    const seat = live.setup.turn;
+    const tileId = live.setup.hands[seat][0];
+    const tile = FS_CATALOG_SCREENS.tileFaces(tileId)[0];
+    const cell = FS_RULES.setupLegalCells(live)[0];
+    const placed = FS_RULES.apply(live, seat, {
+        type: 'placeSystemTile', tile: tile.id, rotation: 0, row: cell.row, col: cell.col,
+    });
+    if (!placed.ok) throw new Error('тайл не выложен: ' + placed.error);
+    if (o.cards) live.players[seat].requisitions = o.cards.slice();
+    if (cardId) {
+        live.players[seat].requisitions = [cardId];
+        const selected = FS_RULES.apply(live, seat, { type: 'selectRequisition', card: cardId });
+        if (!selected.ok) throw new Error('реквизиция не открыта: ' + selected.error);
+    }
+    const view = FS_RULES.view(live, seat);
+    const sent = [];
+    const game = Object.create(FS_GAME.prototype);
+    Object.assign(game, {
+        state: view, mode: 'idle', status: '', pending: null,
+        requisitionKey: '', requisitionUpgrade: '',
+        net: { cmd: cmd => { sent.push(JSON.parse(JSON.stringify(cmd))); return true; } },
+        refresh: () => {},
+    });
+    const panel = () => {
+        const out = { title: '', text: '', status: '', warn: '', note: '', actions: [], mode: 'idle' };
+        game.panelSetup(game.state, out);
+        return out;
+    };
+    return { live, seat, view, game, sent, panel };
+}
+
+screen('blitz-requisition-ui-1', 'каждая реквизиция — полные карты в списке; покупка улучшения идёт двумя шагами, а не стеной кнопок', () => {
+    const f = blitzRequisitionFixture('veterancy');
+    if (f.view.setup.stage !== BOARD_SETUP.REQUISITION_EFFECT) return 'Veterancy не открыла выбор улучшения';
+    let panel = f.panel();
+    if (!panel.cardChoices || !Array.isArray(panel.cardChoices.choices)) return 'панель не показала улучшения';
+    const options = f.view.setup.requisitionOptions || [];
+    const names = [...new Set(options.map(o => o.card))];
+    if (panel.cardChoices.choices.length !== names.length) return 'в списке ' + panel.cardChoices.choices.length
+        + ' карт вместо ' + names.length + ' разных улучшений (плоский список из ' + options.length + ' вариантов)';
+    FSUI.update(f.view, panel);
+    const cards = nodesWithClass(FSUI.modernRoot, 'fs-card-choice');
+    if (cards.length !== names.length) return 'на экране ' + cards.length + ' карт вместо ' + names.length;
+    for (let i = 0; i < cards.length; i++) {
+        const shown = panel.cardChoices.choices[i].name;
+        if (cards[i].tagName !== 'BUTTON') return 'карта ' + shown + ' не нажимается';
+        const text = textsOf(cards[i]);
+        if (!text.includes(shown)) return 'не показано имя улучшения ' + shown;
+        const full = options.filter(x => x.card === shown).length;
+        if (full > 1 && text.some(t => /заменить пару/.test(t))) return 'на карте всё ещё напечатан плоский вариант «заменить пару»';
+    }
+    cards[0].click();
+    if (f.sent.length) return 'клик по улучшению сразу разрешил карту, не спросив пару';
+    if (!f.game.requisitionUpgrade) return 'выбранное улучшение не запомнилось';
+    panel = f.panel();
+    if (!panel.cardChoices || !panel.cardChoices.choices.length) return 'панель не спросила заменяемую пару';
+    const picked = f.game.requisitionUpgrade;
+    const expected = options.filter(o => o.card === picked).map(o => o.remove);
+    if (panel.cardChoices.choices.length !== expected.length) return 'пар ' + panel.cardChoices.choices.length + ' вместо ' + expected.length;
+    FSUI.update(f.view, panel);
+    const pairs = nodesWithClass(FSUI.modernRoot, 'fs-card-choice');
+    if (pairs.length !== expected.length) return 'на экране ' + pairs.length + ' пар вместо ' + expected.length;
+    if (!textsOf(pairs[0]).some(t => expected.includes(t))) return 'пара названа не так, как в колоде: ' + textsOf(pairs[0]).join(' | ');
+    const removed = expected[0];
+    pairs[0].click();
+    if (f.sent.length !== 1 || f.sent[0].type !== 'resolveRequisition' || typeof f.sent[0].choice !== 'number')
+        return 'второй шаг отправил не resolveRequisition: ' + JSON.stringify(f.sent);
+    const result = FS_RULES.apply(f.live, f.seat, f.sent[0]);
+    if (!result.ok) return 'сервер не принял выбранную пару: ' + result.error;
+    // A combat upgrade is not a «used once» order card: it enters the combat
+    // deck as two copies, and the pair it replaced leaves the deck.
+    const deck = f.live.players[f.seat].decks.combat;
+    const copies = name => deck.filter(n => n === name).length;
+    if (deck.length !== 10) return 'в боевой колоде ' + deck.length + ' карт вместо десяти';
+    if (copies(picked) !== 2) return 'улучшение «' + picked + '» вошло в колоду ' + copies(picked) + ' раз(а)';
+    if (copies(removed) !== 0) return 'заменённая пара «' + removed + '» осталась в колоде';
+    return true;
+});
+
+screen('blitz-requisition-ui-2', 'бесплатное улучшение приказа показано целой картой и разыгрывается одним кликом', () => {
+    const f = blitzRequisitionFixture('efficient');
+    if (f.view.setup.stage !== BOARD_SETUP.REQUISITION_EFFECT) return 'Efficient не открыла выбор улучшения';
+    const panel = f.panel();
+    if (!panel.cardChoices || !panel.cardChoices.choices.length) return 'панель не показала улучшения приказа';
+    FSUI.update(f.view, panel);
+    const cards = nodesWithClass(FSUI.modernRoot, 'fs-card-choice');
+    if (cards.length !== panel.cardChoices.choices.length) return 'карт на экране меньше, чем в панели';
+    for (const [i, choice] of panel.cardChoices.choices.entries()) {
+        const text = textsOf(cards[i]);
+        if (!text.includes(choice.name)) return 'нет имени улучшения ' + choice.name;
+        if (text.join(' ').length < 30) return 'у улучшения ' + choice.name + ' нет текста карты';
+    }
+    cards[0].click();
+    if (f.sent.length !== 1 || f.sent[0].type !== 'resolveRequisition') return 'клик не отправил разрешение';
+    const result = FS_RULES.apply(f.live, f.seat, f.sent[0]);
+    if (!result.ok) return 'сервер не принял улучшение приказа: ' + result.error;
+    const p = f.live.players[f.seat];
+    if (!p.upgrades.length) return 'улучшение приказа не куплено';
+    if (!p.eventTokens) return 'жетон приказа не лёг на колоду событий';
+    return true;
+});
+
+screen('blitz-requisition-ui-3', 'Prepare показывает всю колоду событий целиком, а не пустую руку', () => {
+    const f = blitzRequisitionFixture('prepare');
+    if (f.view.setup.stage !== BOARD_SETUP.REQUISITION_EFFECT) return 'Prepare не открыла выбор события';
+    const panel = f.panel();
+    if (!panel.cardChoices || !panel.cardChoices.choices.length) return 'панель не показала ни одной карты события';
+    const deck = f.live.players[f.seat].decks.event.slice();
+    const picked = deck[2];
+    if (panel.cardChoices.choices.length !== deck.length) return 'в списке ' + panel.cardChoices.choices.length
+        + ' карт вместо ' + deck.length + ' в колоде';
+    FSUI.update(f.view, panel);
+    const cards = nodesWithClass(FSUI.modernRoot, 'fs-card-choice');
+    for (let i = 0; i < cards.length; i++) {
+        const text = textsOf(cards[i]);
+        if (!text.includes(deck[i])) return 'не показана карта события ' + deck[i];
+        if (text.join(' ').length < 20) return 'у события ' + deck[i] + ' нет текста';
+    }
+    const pick = 2;
+    cards[pick].click();
+    if (f.sent.length !== 1 || f.sent[0].type !== 'resolveRequisition' || f.sent[0].choice !== pick)
+        return 'клик отправил не ту карту: ' + JSON.stringify(f.sent);
+    const result = FS_RULES.apply(f.live, f.seat, f.sent[0]);
+    if (!result.ok) return 'сервер не принял Prepare: ' + result.error;
+    if (f.live.players[f.seat].decks.event[0] !== picked) return 'выбранное событие не легло наверх колоды';
+    if (f.live.players[f.seat].noEventShuffleRound !== 1) return 'перемешивание первого раунда не отключено';
+    return true;
+});
+
+screen('blitz-requisition-ui-4', 'цели отрядов и построек — список на всю ширину, клик отправляет выбранную цель', () => {
+    const f = blitzRequisitionFixture('detachment');
+    if (f.view.setup.stage !== BOARD_SETUP.REQUISITION_EFFECT) return 'Detachment не открыла выбор мира';
+    const panel = f.panel();
+    const options = f.view.setup.requisitionOptions || [];
+    if (!panel.cardChoices || panel.cardChoices.choices.length !== options.length)
+        return 'панель показала не все цели';
+    FSUI.update(f.view, panel);
+    const cards = nodesWithClass(FSUI.modernRoot, 'fs-card-choice');
+    if (cards.length !== options.length) return 'на экране ' + cards.length + ' целей вместо ' + options.length;
+    if (nodesWithClass(FSUI.modernRoot, 'fs-pick').length) return 'цели всё ещё squeezed в сетке кнопок';
+    for (let i = 0; i < cards.length; i++) {
+        if (!textsOf(cards[i]).includes(options[i].label)) return 'цель ' + options[i].label + ' не подписана';
+    }
+    cards[0].click();
+    if (f.sent.length !== 1 || f.sent[0].choice !== 0) return 'клик отправил неверную цель';
+    const result = FS_RULES.apply(f.live, f.seat, f.sent[0]);
+    if (!result.ok) return 'сервер не принял цель: ' + result.error;
+    return true;
+});
+
+screen('blitz-requisition-ui-5', 'закрытая реквизиция предупреждает, что разыграть её нечем; разыгранная — напоминает эффект', () => {
+    const f = blitzRequisitionFixture('', { cards: ['astronomic-flux', 'supplies'] });
+    if (f.view.setup.stage !== BOARD_SETUP.REQUISITION) return 'игрок не получил выбор закрытой реквизиции';
+    const panel = f.panel();
+    const choices = panel.cardChoices && panel.cardChoices.choices || [];
+    const flux = choices.find(c => c.name === 'Astronomic Flux');
+    const supplies = choices.find(c => c.name === 'Supplies');
+    if (!flux || !supplies) return 'в панели нет обеих закрытых карт';
+    if (!flux.noteWarn || !/сброшена без эффекта/.test(flux.note || '')) return 'у неразыгрываемой карты нет предупреждения';
+    if (supplies.noteWarn || !/Разыграется/.test(supplies.note || '')) return 'у разыгрываемой карты неверная подсказка';
+    const auto = blitzRequisitionFixture('supplies');
+    const forces = auto.panel();
+    if (!/Supplies/.test(forces.note || '')) return 'после автоматической реквизиции нет напоминания о ней';
+    if (!/матери/.test(forces.note || '')) return 'напоминание не называет эффект: ' + forces.note;
+    return true;
+});
+
 screen('setup-ui-1', 'обе стороны каждого физического тайла показаны рядом и каждая нажимается', () => {
     const f = setupFixture(), p = f.panel();
     FSUI.update(f.view, p);
@@ -2120,7 +2306,7 @@ screen('combat-played-1', 'счёт боя показывает открытые
         if (!textsOf(mineCards[0]).includes('Натиск') || !textsOf(mineCards[1]).includes('Тактическое отступление')
             || !textsOf(foeCards[0]).includes('Оборона позиции')) return 'названия сыгранных карт не совпадают';
         const icons = nodesWithClass(mineCards[0], 'fs-ico-svg').map(icon => icon.getAttribute('data-icon'));
-        if (!icons.includes('cube.att') || !icons.includes('cube.morale')) return 'у карты не показаны значки атаки и морали';
+        if (!icons.includes('icon.att') || !icons.includes('icon.morale')) return 'у карты не показаны значки атаки и морали';
         const closed = nodesWithClass(mine, 'fs-battle-chip').find(chip => chip.classList.contains('is-closed'));
         if (!closed || !textsOf(closed).includes('карта закрыта')) return 'не показана закрытая карта';
         if (textsOf(closed).some(text => /Натиск|Тактическое отступление/.test(text))) return 'название закрытой карты раскрыто';
