@@ -21,6 +21,30 @@
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
+/**
+ * Distance (in cells) from every cell of a mask to the nearest masked cell — a two-pass chamfer
+ * distance, so the coast, the woods and the roads get a band whose width is in real units, not a
+ * blur that forgets how far it is from anything.
+ */
+export function distanceTo(mask, w, h, scale = 1) {
+    const D = 1e9, out = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) out[i] = mask[i] > 0.5 ? 0 : D;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x; let v = out[i];
+        if (x > 0) v = Math.min(v, out[i - 1] + 1);
+        if (y > 0) { v = Math.min(v, out[i - w] + 1); if (x > 0) v = Math.min(v, out[i - w - 1] + 1.41); if (x < w - 1) v = Math.min(v, out[i - w + 1] + 1.41); }
+        out[i] = v;
+    }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+        const i = y * w + x; let v = out[i];
+        if (x < w - 1) v = Math.min(v, out[i + 1] + 1);
+        if (y < h - 1) { v = Math.min(v, out[i + w] + 1); if (x < w - 1) v = Math.min(v, out[i + w + 1] + 1.41); if (x > 0) v = Math.min(v, out[i + w - 1] + 1.41); }
+        out[i] = v;
+    }
+    for (let i = 0; i < w * h; i++) out[i] *= scale;
+    return out;
+}
+
 /** Separable box blur (two passes ≈ a soft gaussian). */
 export function blur(src, w, h, r) {
     if (r < 1) return src.slice();
@@ -488,10 +512,12 @@ export function fillPolys(gw, gh, step, polys) {
  * opt: { step (design px per cell, default 8), base, maxH, hills, riverDepth, slope (max rise
  *   per cell), waterLevel, peaks: [[x, y, r, h]...], rivers: [{pts, w}...], sea: [[[x, y]...]],
  *   land: [[[x, y]...]] (islands cut out of the sea), plateau: [{x, y, r, ry?, h, mound}...],
- *   flat: [{x, y, rx, ry}...], edge (board-edge falloff in cells, default 9) }
+ *   flat: [{x, y, rx, ry}...], edge (board-edge falloff in cells, default 9),
+ *   liftPlateaus (a plateau's h is a lift over the ground under it, not an absolute height) }
  */
 export function proceduralField(gw, gh, opt = {}) {
-    const step = opt.step ?? 8, base = opt.base ?? 0.045, maxH = opt.maxH ?? 0.3;
+    // the plain of the authored board sits at BASE_Y (terrain-data.mjs)
+    const step = opt.step ?? 8, base = opt.base ?? 0.062, maxH = opt.maxH ?? 0.3;
     const hillsH = opt.hills ?? 0.028, depth = opt.riverDepth ?? 0.04;
     const slopeMax = opt.slope ?? 0.05, waterLevel = opt.waterLevel ?? 0.033;
     const n = gw * gh, out = new Float32Array(n);
@@ -505,13 +531,16 @@ export function proceduralField(gw, gh, opt = {}) {
         const x = gx * step, y = gy * step, i = gy * gw + gx;
         // gentle hills of the plains (two noise scales, as in the legacy field)
         const swell = valueNoise(x / 110, y / 110, 3) * 0.35 + valueNoise(x / 45, y / 45, 7) * 0.15;
-        // massifs: summed cones with ridged noise, capped at maxH
+        // massifs: cones that keep their crest (a range, not a hill of sand) — the falloff is
+        // steeper, and a ridged noise digs saddles between the peaks so a row of cones reads as
+        // one mountain chain with passes in it
         let m = 0;
         for (const [px, py, r, h] of peaks) {
             const d = Math.hypot(x - px, y - py);
             if (d >= r) continue;
-            const cone = Math.pow(1 - d / r, 1.3);
-            const ridge = 0.75 + 0.25 * valueNoise(x / 60, y / 60, 11);
+            const cone = Math.pow(1 - d / r, 1.05) * Math.pow(1 - d / r, 0.5) ** 0.35;
+            const crest = 1 - Math.abs(valueNoise(x / 42, y / 42, 11));
+            const ridge = 0.66 + 0.44 * Math.pow(crest, 1.6) + 0.08 * valueNoise(x / 120, y / 120, 12);
             m += h * cone * ridge;
         }
         m = Math.min(maxH, m);
@@ -541,12 +570,26 @@ export function proceduralField(gw, gh, opt = {}) {
     // terraces of 3D cities (level at h over the footprint, a spur falling by `mound` per px)
     const pd = (pl, x, y) => Math.hypot(x - pl.x, (y - pl.y) * (pl.ry ? pl.r / pl.ry : 1));
     for (const pl of [].concat(opt.plateau || [])) {
-        const ms = pl.mound ?? 0.0035, R = pl.r + Math.max(0, pl.h) / ms + 1;
+        // The terrace sits on the ground it stands on: a castle on a crag stays on the crag, a
+        // town by the river stays by the river. `liftPlateaus` reads h as a lift over the mean
+        // height under the footprint; without it h is the absolute height (the older meaning).
+        let hh = pl.h;
+        if (opt.liftPlateaus) {
+            let sum = 0, cnt = 0;
+            const step2 = Math.max(step, 2);
+            for (let y = pl.y - pl.r; y <= pl.y + pl.r; y += step2) for (let x = pl.x - pl.r; x <= pl.x + pl.r; x += step2) {
+                if (pd(pl, x, y) > pl.r) continue;
+                const gx = Math.min(gw - 1, Math.max(0, Math.round(x / step))), gy = Math.min(gh - 1, Math.max(0, Math.round(y / step)));
+                sum += out[gy * gw + gx]; cnt++;
+            }
+            hh = Math.max(waterLevel + 0.03, cnt ? sum / cnt : base) + pl.h;
+        }
+        const ms = pl.mound ?? 0.0035, R = pl.r + Math.max(0, hh) / ms + 1;
         const gx0 = Math.max(0, Math.floor((pl.x - R) / step)), gx1 = Math.min(gw - 1, Math.ceil((pl.x + R) / step));
         const gy0 = Math.max(0, Math.floor((pl.y - R) / step)), gy1 = Math.min(gh - 1, Math.ceil((pl.y + R) / step));
         for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
             const d = pd(pl, gx * step, gy * step), i = gy * gw + gx;
-            out[i] = d <= pl.r + 2 ? pl.h : Math.max(out[i], pl.h - ms * (d - pl.r - 2));
+            out[i] = d <= pl.r + 2 ? hh : Math.max(out[i], hh - ms * (d - pl.r - 2));
         }
     }
     // level zones (location plates, badges, the spots where miniatures stand) — after the

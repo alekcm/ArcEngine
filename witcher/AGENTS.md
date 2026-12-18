@@ -22,8 +22,9 @@ shared/engine/          правила (чистые функции над JSON-
   explore.mjs           исследование, задания, карты событий (срез: данные в data/events-data.mjs)
 shared/view.mjs         вид для места: скрытая информация вырезается на сервере
 shared/bots.mjs         боты видят только свой вид и действуют через тот же apply()
-client/                 браузер: app.js (связь, события, клавиши), board.js (Babylon: поле,
-                        миниатюры, камера), hud.js, prompt.js, fight.js, poker.js, lobby.js,
+client/                 браузер: app.js (связь, события, клавиши), board.js (Babylon: поднос,
+                        печатное поле на рельефе, миниатюры, подсветка, камера), hud.js, prompt.js,
+                        fight.js, poker.js, lobby.js,
                         cards.js (лица карт; арт — client/art/<ID>.*, иначе заглушка), icons.js (SVG),
                         sound.js (процедурный звук), store.js (Store — не localStorage напрямую),
                         toon.js (плоский цвет + тушь по выпуклым рёбрам), fonts/ (OFL, LICENSE.md)
@@ -43,6 +44,9 @@ tools/frames.mjs        разовая нарезка лиц карт из ск�
 tools/sim.mjs           партии ботов: node witcher/tools/sim.mjs [игр] [игроков] (MODE=mmr — все правила стола)
 tools/scenarios.mjs     песочницы (битва, покер, исследование, снаряжение, середина партии) — в лобби как сохранения
 tools/import.mjs obj.mjs  импорт md → данные; OBJ → меш
+tools/headless/         безоконный просмотр 3D-сцены, когда браузера нет (NullEngine + свой
+                        растеризатор): prep.mjs → build.mjs, картинки в tools/headless/.gen/out
+                        (не в git). Игра эти файлы не загружает; подробности — README рядом.
 ```
 
 Правила кода: комментарии по-английски, строки интерфейса по-русски; без эмодзи (в UI —

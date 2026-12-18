@@ -64,11 +64,15 @@ export class Board {
         this.h = handlers;
         this.engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, antialias: true });
         const scene = this.scene = new BABYLON.Scene(this.engine);
-        scene.clearColor = new BABYLON.Color4(0.05, 0.04, 0.035, 1);
-        scene.ambientColor = new BABYLON.Color3(0.3, 0.3, 0.3);
-        const cam = this.cam = new BABYLON.ArcRotateCamera('cam', -Math.PI / 2, 0.72, 15.5, new BABYLON.Vector3(0.3, 0, -0.4), scene);
-        cam.lowerRadiusLimit = 3.5; cam.upperRadiusLimit = 22;
-        cam.lowerBetaLimit = 0.12; cam.upperBetaLimit = 1.25;
+        scene.clearColor = new BABYLON.Color4(0.035, 0.032, 0.028, 1);
+        scene.ambientColor = new BABYLON.Color3(0.22, 0.22, 0.24);
+        // The table runs off into the dark: linear fog on the felt keeps the horizon from being a void.
+        scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR;
+        scene.fogColor = new BABYLON.Color3(0.045, 0.042, 0.038);
+        scene.fogStart = 26; scene.fogEnd = 78;
+        const cam = this.cam = new BABYLON.ArcRotateCamera('cam', -1.585, 0.81, 18.6, new BABYLON.Vector3(0, 0.2, -0.1), scene);
+        cam.lowerRadiusLimit = 3.5; cam.upperRadiusLimit = 26;
+        cam.lowerBetaLimit = 0.14; cam.upperBetaLimit = 1.30;
         cam.wheelDeltaPercentage = 0.012; cam.panningSensibility = 140; cam.inertia = 0.82; cam.panningInertia = 0.82;
         cam.minZ = 0.1;
         cam.attachControl(canvas, true);
@@ -76,22 +80,28 @@ export class Board {
         cam._panningMouseButton = 2;
         this.camHome = { alpha: cam.alpha, beta: cam.beta, radius: cam.radius, target: cam.target.clone() };
 
-        const hemi = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.2, 1, -0.3), scene);
-        hemi.intensity = 0.72; hemi.groundColor = new BABYLON.Color3(0.25, 0.2, 0.16);
+        // Overcast Northern sky: a cool, weak fill from above and a warm key from the south-west.
+        const hemi = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.25, 1, -0.35), scene);
+        hemi.intensity = 0.95; hemi.groundColor = new BABYLON.Color3(0.34, 0.27, 0.20);
+        hemi.diffuse = new BABYLON.Color3(0.68, 0.76, 0.92);
         hemi.specular = new BABYLON.Color3(0, 0, 0);   // as in the kit (View3D): the glint comes from the sun only
-        const sun = this.sun = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(-0.45, -1, 0.55), scene);
-        sun.position = new BABYLON.Vector3(8, 16, -8); sun.intensity = 0.95;
-        sun.diffuse = new BABYLON.Color3(1, 0.94, 0.84); sun.specular = new BABYLON.Color3(0.25, 0.25, 0.25);
+        const sun = this.sun = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(-0.55, -0.92, 0.5), scene);
+        sun.position = new BABYLON.Vector3(9, 16, -9); sun.intensity = 1.32;
+        sun.diffuse = new BABYLON.Color3(1, 0.9, 0.74); sun.specular = new BABYLON.Color3(0.18, 0.17, 0.15);
         this.shadows = new BABYLON.ShadowGenerator(2048, sun);
-        this.shadows.useBlurExponentialShadowMap = true; this.shadows.blurKernel = 16; this.shadows.darkness = 0.35;
+        this.shadows.useBlurExponentialShadowMap = true; this.shadows.blurKernel = 28; this.shadows.darkness = 0.42;
+        // Bloom on the highlights only (the move rings and the brass), never on the terrain.
+        this.glow = new BABYLON.GlowLayer('glow', scene, { blurKernelSize: 24 });
+        this.glow.intensity = 0.55;
 
         this.buildTable();
         this.pins = {};
         this.rings = {};
         for (const n of Object.keys(PINS)) this.buildPin(Number(n));
         // The authored 3D atlas supplies the surface and the height of every game piece.
-        this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, pins: Object.entries(PINS).map(([n, p]) => [+n, ...pxImage(p), BANNER_RIGHT.has(+n)]) });
-        this.buildLocationSigns();
+        this.useScan = true;
+        this.relief = new Relief(scene, this.shadows, { scan: this.useScan, mapW: MAP_W, mapH: MAP_H, pins: Object.entries(PINS).map(([n, p]) => [+n, ...pxImage(p), BANNER_RIGHT.has(+n)]) });
+        if (!this.useScan) this.buildLocationSigns();
         this.relief.ready.then(() => this.resnap());
         this.witchers = {};   // seat -> { root, school }
         this.monsters = {};   // slot -> { root, mon, loc }
@@ -113,74 +123,200 @@ export class Board {
         canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     }
 
+    /** Walnut tray with a raised rim, brass inlay and corner clasps, standing on dark felt. */
     buildTable() {
         const scene = this.scene;
-        // Wooden table: procedural planks.
-        const tex = new BABYLON.DynamicTexture('wood', { width: 1024, height: 1024 }, scene, true);
-        const g = tex.getContext();
-        for (let i = 0; i < 8; i++) {
-            const y = i * 128;
-            const hue = 22 + (i % 3) * 3;
-            g.fillStyle = `hsl(${hue},35%,${13 + (i % 2) * 3}%)`; g.fillRect(0, y, 1024, 128);
-            for (let k = 0; k < 60; k++) {
-                g.strokeStyle = `hsla(${hue},40%,${8 + Math.random() * 10}%,.35)`; g.lineWidth = 1 + Math.random() * 2;
-                g.beginPath(); const yy = y + Math.random() * 128; g.moveTo(0, yy);
-                for (let x = 0; x <= 1024; x += 64) g.lineTo(x, yy + Math.sin(x / 90 + k) * 4);
-                g.stroke();
-            }
-            g.fillStyle = '#0008'; g.fillRect(0, y, 1024, 3);
+        // The table falls away into the dark: warm wood under the lamp, black at the edges.
+        // Painted per pixel (a radial gradient + grain), so it needs no gradient support.
+        const FW = 256, felt = new BABYLON.DynamicTexture('felt', { width: FW, height: FW }, scene, true);
+        const fg = felt.getContext();
+        const fimg = fg.createImageData(FW, FW), fd = fimg.data;
+        for (let y = 0; y < FW; y++) for (let x = 0; x < FW; x++) {
+            const r = Math.hypot(x + 0.5 - FW / 2, y + 0.5 - FW / 2) / (FW / 2);
+            const lamp = Math.max(0, 1 - r * 1.02);
+            const k = 0.10 + 0.90 * lamp * lamp * (0.7 + 0.3 * lamp);
+            const grain = (Math.random() - 0.5) * 16 * lamp;
+            const i = (y * FW + x) * 4;
+            fd[i] = 74 * k + grain; fd[i + 1] = 57 * k + grain * 0.8; fd[i + 2] = 40 * k + grain * 0.6; fd[i + 3] = 255;
         }
-        tex.update();
-        tex.uScale = 4; tex.vScale = 4;
-        const table = BABYLON.MeshBuilder.CreateGround('table', { width: 70, height: 70 }, scene);
-        table.position.y = -0.12;
-        const tm = new BABYLON.StandardMaterial('tm', scene);
-        tm.diffuseTexture = tex; tm.specularColor = new BABYLON.Color3(0.05, 0.04, 0.03);
-        table.material = tm; table.receiveShadows = true; table.isPickable = false;
+        fg.putImageData(fimg, 0, 0);
+        felt.update(); felt.uScale = 1; felt.vScale = 1; felt.anisotropicFilteringLevel = 4;
+        const cloth = BABYLON.MeshBuilder.CreateGround('cloth', { width: 44, height: 44 }, scene);
+        cloth.position.y = -0.62;
+        const cm = new BABYLON.StandardMaterial('clothm', scene);
+        cm.diffuseTexture = felt; cm.specularColor = new BABYLON.Color3(0.06, 0.05, 0.04); cm.specularPower = 24;
+        cloth.material = cm; cloth.receiveShadows = true; cloth.isPickable = false;
 
-        // A dark wooden frame supports the independently constructed landscape.
-        const slab = BABYLON.MeshBuilder.CreateBox('slab', { width: MAP_W + 0.5, depth: MAP_H + 0.5, height: 0.12 }, scene);
-        slab.position.y = -0.065;
-        const sm = new BABYLON.StandardMaterial('sm', scene);
-        sm.diffuseColor = new BABYLON.Color3(0.13, 0.11, 0.09); sm.specularColor = new BABYLON.Color3(0, 0, 0);
-        slab.material = sm; slab.receiveShadows = true; slab.isPickable = false;
+        const woodMat = new BABYLON.StandardMaterial('woodm', scene);
+        woodMat.diffuseTexture = this.woodTexture(); woodMat.specularColor = new BABYLON.Color3(0.10, 0.08, 0.05);
+        woodMat.specularPower = 42; woodMat.ambientColor = new BABYLON.Color3(1, 1, 1);
+        const brassMat = new BABYLON.StandardMaterial('brassm2', scene);
+        brassMat.diffuseColor = new BABYLON.Color3(0.60, 0.47, 0.24);
+        brassMat.emissiveColor = new BABYLON.Color3(0.09, 0.065, 0.03);
+        brassMat.specularColor = new BABYLON.Color3(0.55, 0.46, 0.28); brassMat.specularPower = 110;
+        this.woodMat = woodMat; this.brassMat = brassMat;
+
+        const RIM = 0.60, HX = MAP_W / 2, HZ = MAP_H / 2, TOP = 0.19;
+        const base = BABYLON.MeshBuilder.CreateBox('tray', { width: MAP_W + 2 * RIM, depth: MAP_H + 2 * RIM, height: 0.60 }, scene);
+        base.position.y = -0.30; base.material = woodMat; base.receiveShadows = true; base.isPickable = false;
+        const box = (name, w, h, d, x, y, z, mat) => {
+            const m = BABYLON.MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
+            m.position.set(x, y, z); m.material = mat; m.isPickable = false; m.receiveShadows = true;
+            this.shadows.addShadowCaster(m);
+            return m;
+        };
+        // Rim: four bars whose inner faces touch the map edge — they hide the cut of the terrain.
+        box('rimN', MAP_W + 2 * RIM, TOP, RIM, 0, TOP / 2, -HZ - RIM / 2, woodMat);
+        box('rimS', MAP_W + 2 * RIM, TOP, RIM, 0, TOP / 2, HZ + RIM / 2, woodMat);
+        box('rimW', RIM, TOP, MAP_H, -HX - RIM / 2, TOP / 2, 0, woodMat);
+        box('rimE', RIM, TOP, MAP_H, HX + RIM / 2, TOP / 2, 0, woodMat);
+        // Brass inlay along the inner lip, and a clasp in every corner.
+        box('inN', MAP_W + 2 * RIM - 0.10, 0.014, 0.035, 0, TOP + 0.004, -HZ + 0.018, brassMat);
+        box('inS', MAP_W + 2 * RIM - 0.10, 0.014, 0.035, 0, TOP + 0.004, HZ - 0.018, brassMat);
+        box('inW', 0.035, 0.014, MAP_H - 0.07, -HX + 0.018, TOP + 0.004, 0, brassMat);
+        box('inE', 0.035, 0.014, MAP_H - 0.07, HX - 0.018, TOP + 0.004, 0, brassMat);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+            box('clasp', 0.20, 0.035, 0.20, sx * (HX + RIM / 2), TOP + 0.012, sz * (HZ + RIM / 2), brassMat);
+        }
         this.shadows.getShadowMap().refreshRate = 1;
     }
 
-    /** Physical location markers replace the names and badges formerly printed on the scan. */
+    /** Walnut planks: a fine grain with knots, mapped once over each face of the tray. */
+    woodTexture() {
+        const tex = new BABYLON.DynamicTexture('walnut', { width: 1024, height: 1024 }, this.scene, true);
+        const g = tex.getContext(), N = 6, PH = 1024 / N;
+        for (let i = 0; i < N; i++) {
+            const y = i * PH, l = 13 + (i % 2) * 2.2 + Math.random() * 1.6;
+            g.fillStyle = `hsl(${24 + (i % 3) * 2}, 32%, ${l}%)`; g.fillRect(0, y, 1024, PH);
+            for (let k = 0; k < 90; k++) {
+                const yy = y + Math.random() * PH;
+                g.strokeStyle = `hsla(${20 + Math.random() * 8}, 38%, ${l + Math.random() * 9 - 3}%, ${0.10 + Math.random() * 0.18})`;
+                g.lineWidth = 0.6 + Math.random() * 1.6;
+                g.beginPath(); g.moveTo(0, yy);
+                for (let x = 0; x <= 1024; x += 32) g.lineTo(x, yy + Math.sin(x / 70 + k) * 3 + Math.sin(x / 23 + k * 2) * 1.2);
+                g.stroke();
+            }
+            // a knot or two per plank, with the grain bending around it
+            for (let k = 0; k < 2; k++) {
+                const kx = Math.random() * 1024, ky = y + PH * (0.25 + Math.random() * 0.5), r = 6 + Math.random() * 9;
+                for (let q = 3; q > 0; q--) {
+                    g.strokeStyle = `hsla(22, 40%, ${l - 6}%, 0.5)`; g.lineWidth = 1.4;
+                    g.beginPath(); g.ellipse(kx, ky, r * q * 0.9, r * q * 0.45, 0.2, 0, Math.PI * 2); g.stroke();
+                }
+            }
+            g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, y, 1024, 2.5);
+        }
+        tex.update(); tex.anisotropicFilteringLevel = 8;
+        return tex;
+    }
+
+    /** Physical location standees: a stone plate with a terrain enamel ring and a name tablet.
+     *  They replace the names and badges formerly printed on the scan. */
     buildLocationSigns() {
+        const scene = this.scene;
+        const stone = new BABYLON.StandardMaterial('loc_stone', scene);
+        stone.diffuseColor = new BABYLON.Color3(0.34, 0.30, 0.235); stone.specularColor = new BABYLON.Color3(0.06, 0.05, 0.04);
+        stone.specularPower = 24;
+        const brass = new BABYLON.StandardMaterial('loc_brass', scene);
+        brass.diffuseColor = new BABYLON.Color3(0.58, 0.45, 0.23);
+        brass.emissiveColor = new BABYLON.Color3(0.10, 0.07, 0.03);
+        brass.specularColor = new BABYLON.Color3(0.55, 0.46, 0.28); brass.specularPower = 100;
+        this.locStone = stone; this.locBrass = brass;
+        const enamel = this.locEnamel = {};
+        const enamelMat = (terrain) => {
+            if (!enamel[terrain]) {
+                const m = new BABYLON.StandardMaterial('loc_en_' + terrain, scene);
+                m.diffuseColor = BABYLON.Color3.FromHexString(TERRAIN_HEX[terrain] || '#8a795e').scale(0.52);
+                m.emissiveColor = BABYLON.Color3.FromHexString(TERRAIN_HEX[terrain] || '#8a795e').scale(0.06);
+                m.specularColor = new BABYLON.Color3(0.14, 0.13, 0.11); m.specularPower = 60;
+                enamel[terrain] = m;
+            }
+            return enamel[terrain];
+        };
+        this.locRoots = {};
         for (const key of Object.keys(PINS)) {
             const n = Number(key), loc = LOC[n];
             if (!loc) continue;
             const p = pinWorld(n);
-            const base = BABYLON.MeshBuilder.CreateCylinder('location_base_' + n, { diameter: 0.48, height: 0.035, tessellation: 32 }, this.scene);
-            base.position = this.ground(p.add(new BABYLON.Vector3(0, 0.02, 0)));
-            const mat = new BABYLON.StandardMaterial('location_mat_' + n, this.scene);
-            mat.diffuseColor = BABYLON.Color3.FromHexString(TERRAIN_HEX[loc.terrain] || '#8a795e');
-            mat.specularColor = new BABYLON.Color3(0.08, 0.07, 0.05);
-            base.material = mat; base.isPickable = false;
-            const texture = new BABYLON.DynamicTexture('location_label_' + n, { width: 512, height: 128 }, this.scene, true);
-            const ctx = texture.getContext();
-            ctx.fillStyle = '#d9c9a3'; ctx.fillRect(0, 0, 512, 128);
-            ctx.strokeStyle = '#554632'; ctx.lineWidth = 7; ctx.strokeRect(5, 5, 502, 118);
-            ctx.fillStyle = '#28221b'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.font = 'bold 38px Georgia, serif'; ctx.fillText(loc.name, 256, 66, 480);
-            texture.update();
-            const sign = BABYLON.MeshBuilder.CreateGround('location_sign_' + n, { width: 1.12, height: 0.28 }, this.scene);
-            const dx = BANNER_RIGHT.has(n) ? 0.80 : -0.80;
-            sign.position = this.ground(p.add(new BABYLON.Vector3(dx, 0.035, 0.16)));
-            const sm = new BABYLON.StandardMaterial('location_sign_mat_' + n, this.scene);
-            sm.diffuseTexture = texture; sm.specularColor = BABYLON.Color3.Black(); sm.backFaceCulling = false;
-            sign.material = sm; sign.isPickable = false;
+            const root = new BABYLON.TransformNode('loc' + n, scene);
+            root.position.set(p.x, 0, p.z);
+            this.locRoots[n] = root;
+            const part = (mesh, y, mat) => { mesh.parent = root; mesh.position.y = y; mesh.material = mat; mesh.receiveShadows = true; return mesh; };
+            // A slightly conical skirt settles the plate into the slope under it.
+            part(BABYLON.MeshBuilder.CreateCylinder('loc_skirt_' + n, { diameterTop: 0.50, diameterBottom: 0.68, height: 0.055, tessellation: 28 }, scene), 0.012, stone);
+            const plate = part(BABYLON.MeshBuilder.CreateCylinder('loc_plate_' + n, { diameter: 0.52, height: 0.03, tessellation: 32 }, scene), 0.05, stone);
+            plate.metadata = { loc: n }; plate.isPickable = true;
+            part(BABYLON.MeshBuilder.CreateTorus('loc_ring_' + n, { diameter: 0.44, thickness: 0.042, tessellation: 40 }, scene), 0.066, enamelMat(loc.terrain));
+            part(BABYLON.MeshBuilder.CreateTorus('loc_lip_' + n, { diameter: 0.515, thickness: 0.016, tessellation: 44 }, scene), 0.066, brass);
+
+            // Standing name tablet, angled towards the camera, held by two brass posts.
+            const tex = new BABYLON.DynamicTexture('loc_tab_' + n, { width: 512, height: 176 }, scene, true);
+            this.drawTablet(tex.getContext(), n, loc);
+            tex.update(); tex.anisotropicFilteringLevel = 8;
+            const side = BANNER_RIGHT.has(n) ? 1 : -1;
+            // A single quad seen from both sides: DOUBLESIDE would put two coincident copies there and
+            // the two of them fight for the depth buffer.
+            const tab = BABYLON.MeshBuilder.CreatePlane('loc_tab_' + n, { width: 0.56, height: 0.194 }, scene);
+            tab.parent = root; tab.position.set(side * 0.58, 0.145, -0.03);
+            tab.rotation.set(0.20, -side * 0.40, 0);
+            // A dark backing board a hair behind the parchment: the sign has a frame, not a floating sheet.
+            const back = BABYLON.MeshBuilder.CreatePlane('loc_back_' + n, { width: 0.60, height: 0.226 }, scene);
+            back.parent = root; back.position.set(side * 0.58, 0.142, -0.03);
+            back.rotation.copyFrom(tab.rotation); back.position.z -= 0.004;
+            back.material = stone; back.isPickable = false;
+            const tm = new BABYLON.StandardMaterial('loc_tabm_' + n, scene);
+            tm.diffuseTexture = tex; tm.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
+            tm.emissiveColor = new BABYLON.Color3(0.10, 0.09, 0.075);   // the parchment reads in the shade too
+            tm.backFaceCulling = false;
+            tab.material = tm; tab.isPickable = false;
+            for (const sx of [-0.20, 0.20]) {
+                const post = BABYLON.MeshBuilder.CreateCylinder('loc_post', { diameter: 0.016, height: 0.14, tessellation: 10 }, scene);
+                post.parent = root; post.position.set(side * 0.58 + sx, 0.07, -0.035);
+                post.material = brass; post.isPickable = false;
+            }
         }
-        const trackMat = new BABYLON.StandardMaterial('dagon_track_mat', this.scene);
-        trackMat.diffuseColor = BABYLON.Color3.FromHexString('#8d7d60');
-        trackMat.specularColor = BABYLON.Color3.Black();
+        // «Скеллиге»: the divisions of the Dagon track — stone pips ringed in brass.
         for (const coords of DAGON_TRACK) {
-            const disc = BABYLON.MeshBuilder.CreateCylinder('dagon_track', { diameter: 0.46, height: 0.012, tessellation: 32 }, this.scene);
-            disc.position = pxWorld(coords).add(new BABYLON.Vector3(0, 0.035, 0));
-            disc.material = trackMat; disc.isPickable = false;
+            const w = pxWorld(coords);
+            const root = new BABYLON.TransformNode('dagon', this.scene);
+            root.position.set(w.x, 0, w.z);
+            this.dagonRoots = this.dagonRoots || []; this.dagonRoots.push(root);
+            const disc = BABYLON.MeshBuilder.CreateCylinder('dagon_track', { diameter: 0.40, height: 0.024, tessellation: 28 }, scene);
+            disc.parent = root; disc.position.y = 0.02; disc.material = stone; disc.receiveShadows = true; disc.isPickable = false;
+            const ring = BABYLON.MeshBuilder.CreateTorus('dagon_ring', { diameter: 0.36, thickness: 0.014, tessellation: 36 }, scene);
+            ring.parent = root; ring.position.y = 0.033; ring.material = brass; ring.isPickable = false;
         }
+    }
+
+    /** One parchment tablet: school medallion and number on the left, the name and its terrain. */
+    drawTablet(g, n, loc) {
+        const W = 512, H = 176;
+        g.fillStyle = '#2b2317'; g.fillRect(0, 0, W, H);
+        g.fillStyle = '#e2d2ab'; g.fillRect(6, 6, W - 12, H - 12);
+        g.strokeStyle = '#4a3a26'; g.lineWidth = 5; g.strokeRect(4, 4, W - 8, H - 8);
+        g.strokeStyle = 'rgba(74,58,38,0.45)'; g.lineWidth = 2; g.strokeRect(13, 13, W - 26, H - 26);
+        const sc = loc.school && SCHOOLS[loc.school] ? SCHOOLS[loc.school].color : '#8d7a5a';
+        g.beginPath(); g.arc(66, H / 2, 36, 0, Math.PI * 2); g.fillStyle = sc; g.fill();
+        g.lineWidth = 3; g.strokeStyle = '#3a2e20'; g.stroke();
+        g.fillStyle = '#f2e8d0'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = 'bold 40px Georgia, serif'; g.fillText(String(n), 66, H / 2 + 2);
+        if (loc.port) this.drawAnchor(g, W - 40, 42, 22);
+        g.textAlign = 'left'; g.fillStyle = '#2a2218';
+        let size = 46;
+        g.font = `bold ${size}px Georgia, serif`;
+        while (size > 24 && g.measureText(loc.name).width > 348) { size -= 2; g.font = `bold ${size}px Georgia, serif`; }
+        g.fillText(loc.name, 116, H / 2 - 12, 348);
+        const terrain = { forest: 'лес', mountain: 'горы', water: 'вода', joker: 'джокер' }[loc.terrain] || '';
+        g.fillStyle = '#6a5a42'; g.font = '30px Georgia, serif';
+        g.fillText(terrain + (loc.island ? ' · остров' : ''), 116, H / 2 + 34, 348);
+    }
+
+    drawAnchor(g, x, y, s) {
+        g.strokeStyle = '#4a3a26'; g.lineWidth = 3.4; g.lineCap = 'round';
+        g.beginPath(); g.arc(x, y - s * 0.62, s * 0.2, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.moveTo(x, y - s * 0.42); g.lineTo(x, y + s * 0.62); g.stroke();
+        g.beginPath(); g.moveTo(x - s * 0.34, y + s * 0.16); g.lineTo(x + s * 0.34, y + s * 0.16); g.stroke();
+        g.beginPath(); g.arc(x, y + s * 0.18, s * 0.46, 0.16 * Math.PI, 0.84 * Math.PI); g.stroke();
     }
 
     /** A point of the board lifted onto the relief (y is added to its own height above the table). */
@@ -193,6 +329,14 @@ export class Board {
     resnap() {
         const lift = (node, dy = 0) => { if (node) node.position.y = this.relief.heightAt(node.position.x, node.position.z) + dy; };
         for (const n of Object.keys(this.rings)) { lift(this.rings[n], 0.03); lift(this.pins[n], 0.01); }
+        const settle = (node) => {
+            if (!node) return;
+            let y = -9;
+            for (const [ox, oz] of [[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]]) y = Math.max(y, this.relief.heightAt(node.position.x + ox, node.position.z + oz));
+            node.position.y = y - 0.004;
+        };
+        for (const n of Object.keys(this.locRoots || {})) settle(this.locRoots[n]);
+        for (const r of this.dagonRoots || []) settle(r);
         for (const w of Object.values(this.witchers)) if (w.root) lift(w.root);
         for (const m of Object.values(this.monsters)) if (m.root) lift(m.root);
         if (this.legend && this.legend.root) lift(this.legend.root);
@@ -207,12 +351,38 @@ export class Board {
         disc.position = p.add(new BABYLON.Vector3(0, 0.01, 0.25));
         disc.visibility = 0.0001; disc.isPickable = true; disc.metadata = { loc: n };
         this.pins[n] = disc;
-        const ring = BABYLON.MeshBuilder.CreateTorus('ring' + n, { diameter: 0.62, thickness: 0.05, tessellation: 40 }, scene);
-        ring.position = p.add(new BABYLON.Vector3(0, 0.03, 0));
-        const rm = new BABYLON.StandardMaterial('rm' + n, scene);
-        rm.emissiveColor = new BABYLON.Color3(0.55, 0.95, 0.4); rm.diffuseColor = new BABYLON.Color3(0, 0, 0); rm.disableLighting = true; rm.alpha = 0.9;
-        ring.material = rm; ring.isPickable = false; ring.setEnabled(false);
+        const ring = this.ringDecal('ring' + n, '#7ce05a');
+        ring.position = this.ground(p.add(new BABYLON.Vector3(0, 0.035, 0)));
         this.rings[n] = ring;
+    }
+
+    /** A highlight ring lying flat on the board where a location can be reached: real geometry,
+     *  not a hoop in the air, so it reads as light painted on the printed badge. */
+    ringDecal(name, color, size = 0.94) {
+        const S = this.scene;
+        const rgb = BABYLON.Color3.FromHexString(color);
+        const rIn = 0.355 * size, rOut = 0.445 * size, seg = 48;
+        const pos = [], idx = [];
+        for (let k = 0; k <= seg; k++) {
+            const a = k / seg * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a);
+            pos.push(cx * rIn, 0, cz * rIn, cx * rOut, 0, cz * rOut);
+        }
+        for (let k = 0; k < seg; k++) {
+            const a = k * 2;
+            idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
+        const vd = new BABYLON.VertexData();
+        vd.positions = pos; vd.indices = idx;
+        const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm);
+        for (let k = 1; k < nrm.length; k += 3) nrm[k] = Math.abs(nrm[k]) || 1;   // flat, facing up
+        vd.normals = nrm;
+        const m = new BABYLON.StandardMaterial('ringm' + name, S);
+        m.emissiveColor = rgb; m.diffuseColor = new BABYLON.Color3(0, 0, 0);
+        m.disableLighting = true; m.backFaceCulling = false; m.alpha = 0.62;
+        const ring = new BABYLON.Mesh(name, S);
+        vd.applyToMesh(ring);
+        ring.material = m; ring.isPickable = false; ring.setEnabled(false);
+        return ring;
     }
 
     onPointer(pi) {
@@ -237,13 +407,9 @@ export class Board {
         for (const n of this.moveTargets) this.rings[n].setEnabled(false);
         this.moveTargets = new Set(list);
         for (const n of list) if (!this.searchTargets.has(n)) this.rings[n].setEnabled(true);
-        if (!this.activeRing) {
-            const r = this.activeRing = BABYLON.MeshBuilder.CreateTorus('active', { diameter: 0.86, thickness: 0.035, tessellation: 6 }, this.scene);
-            const m = new BABYLON.StandardMaterial('am', this.scene);
-            m.emissiveColor = new BABYLON.Color3(1, 0.78, 0.3); m.disableLighting = true; r.material = m; r.isPickable = false;
-        }
+        if (!this.activeRing) this.activeRing = this.ringDecal('active', '#ffcf6a', 1.12);
         if (activeLoc == null) this.activeRing.setEnabled(false);
-        else { this.activeRing.setEnabled(true); this.activeRing.position = this.ground(pinWorld(activeLoc).add(new BABYLON.Vector3(0, 0.03, 0.45))); }
+        else { this.activeRing.setEnabled(true); this.activeRing.position = this.ground(pinWorld(activeLoc).add(new BABYLON.Vector3(0, 0.032, 0.2))); }
     }
 
     /** Non-moving navigation hints for the currently selected location action. */
@@ -254,10 +420,8 @@ export class Board {
         this.searchRings ||= {};
         for (const n of this.searchTargets) {
             if (!this.searchRings[n]) {
-                const r = BABYLON.MeshBuilder.CreateTorus('search' + n, { diameter: 0.78, thickness: 0.055, tessellation: 40 }, this.scene);
-                const m = new BABYLON.StandardMaterial('searchm' + n, this.scene);
-                m.emissiveColor = BABYLON.Color3.FromHexString('#54d9ee'); m.diffuseColor = new BABYLON.Color3(0, 0, 0); m.disableLighting = true; m.alpha = 0.95;
-                r.material = m; r.isPickable = false; r.position = this.ground(pinWorld(n).add(new BABYLON.Vector3(0, 0.045, 0)));
+                const r = this.ringDecal('search' + n, '#54d9ee');
+                r.position = this.ground(pinWorld(n).add(new BABYLON.Vector3(0, 0.036, 0)));
                 this.searchRings[n] = r;
             }
             this.searchRings[n].setEnabled(true);
@@ -278,14 +442,20 @@ export class Board {
         // Wide monsters (dogs, griffins) are fitted by their largest dimension, not height.
         const scale = data ? height / Math.max(1, data.w || 1, data.d || 1) : height;
         const foot = data ? Math.max(data.w || 0.6, data.d || 0.6) * scale : height * 0.6;
-        // Coloured rim under the miniature's own base; the model sits slightly above it to avoid
-        // z-fighting between the two discs.
+        // A miniature's base: dark slate with a thin ring in the player's colour, the way painted
+        // figures are based. The model sits a hair above it to avoid z-fighting between the discs.
         const base = BABYLON.MeshBuilder.CreateCylinder(name + 'base', { diameter: foot * 1.05 + 0.08, height: 0.03, tessellation: 40 }, this.scene);
         base.position.y = 0.015; base.parent = root; base.isPickable = false;
         const bm = new BABYLON.StandardMaterial(name + 'bm', this.scene);
-        bm.diffuseColor = BABYLON.Color3.FromHexString(color).scale(0.8); bm.specularColor = new BABYLON.Color3(0.2, 0.2, 0.2);
+        bm.diffuseColor = new BABYLON.Color3(0.15, 0.14, 0.125); bm.specularColor = new BABYLON.Color3(0.12, 0.12, 0.12);
         base.material = bm;
         this.shadows.addShadowCaster(base);
+        const rim = BABYLON.MeshBuilder.CreateTorus(name + 'rim', { diameter: foot * 1.05 + 0.02, thickness: 0.014, tessellation: 40 }, this.scene);
+        rim.position.y = 0.031; rim.parent = root; rim.isPickable = false;
+        const rm = new BABYLON.StandardMaterial(name + 'rmm', this.scene);
+        const rc = BABYLON.Color3.FromHexString(color);
+        rm.diffuseColor = rc.scale(0.6); rm.emissiveColor = rc.scale(0.16); rm.specularColor = new BABYLON.Color3(0.1, 0.1, 0.1);
+        rim.material = rm;
         let model = null;
         if (data) {
             model = buildMesh(this.scene, data, name + 'm');
@@ -297,7 +467,7 @@ export class Board {
             this.shadows.addShadowCaster(model);
             model.receiveShadows = true;
         }
-        return { root, model, base };
+        return { root, model, base, rim };
     }
 
     async syncWitchers(all) {
@@ -310,7 +480,7 @@ export class Board {
             if (!w) {
                 w = this.witchers[p.seat] = { loading: true, loc: p.loc };
                 const school = SCHOOLS[p.school];
-                const made = await this.makeModel('w-' + p.school, school.color, 0.95, 'w' + p.seat);
+                const made = await this.makeModel('w-' + p.school, school.color, 0.66, 'w' + p.seat);
                 Object.assign(w, made, { loading: false });
                 w.base.isPickable = true; w.base.metadata = { seat: p.seat };
                 if (w.model) { w.model.isPickable = true; w.model.metadata = { seat: p.seat }; }
@@ -358,10 +528,10 @@ export class Board {
             }
             if (s.mon && loc != null && !this.monsters[i]) {
                 const m = this.monsters[i] = { mon: s.mon, loc, loading: true };
-                const made = await this.makeModel(s.mon, '#8a7a6a', 0.85 + 0.12 * MONSTER[s.mon].level, 'm' + i);
+                const made = await this.makeModel(s.mon, '#8a7a6a', 0.60 + 0.07 * MONSTER[s.mon].level, 'm' + i);
                 if (this.monsters[i] !== m) { made.root.dispose(); continue; }
                 Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
-                made.base.material.diffuseColor = BABYLON.Color3.FromHexString(TERRAIN_HEX[s.terrain]);
+                if (made.rim) made.rim.material.diffuseColor = BABYLON.Color3.FromHexString(TERRAIN_HEX[s.terrain]).scale(0.7);
                 if (made.model) made.model.material.diffuseColor = new BABYLON.Color3(0.36, 0.3, 0.27);
                 made.root.position = this.ground(pinWorld(loc).add(new BABYLON.Vector3(0.75, 0, 0.3)));
                 this.appear(made.root);
@@ -380,10 +550,10 @@ export class Board {
         }
         if (cur && cur.loading) return;
         const m = this.legend = { mon: L.mon, loc: L.loc, loading: true };
-        const made = await this.makeModel(L.mon, '#8a6a3a', 0.8, 'legend');
+        const made = await this.makeModel(L.mon, '#8a6a3a', 0.74, 'legend');
         if (this.legend !== m) { made.root.dispose(); return; }
         Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
-        made.base.material.diffuseColor = BABYLON.Color3.FromHexString('#8c6a2a');
+        if (made.rim) made.rim.material.diffuseColor = BABYLON.Color3.FromHexString('#8c6a2a');
         if (made.model) made.model.material.diffuseColor = new BABYLON.Color3(0.62, 0.5, 0.38);
         made.root.position = at();
         this.appear(made.root);

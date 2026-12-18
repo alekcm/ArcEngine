@@ -7,3 +7,6 @@
 /dist/
 /witcher/saves/
 /.cache/
+
+# Headless viewer output and its generated modules
+/witcher/tools/headless/.gen/

@@ -14,7 +14,7 @@
 //
 // Pure presentation: no rule reads anything from here (movement still comes from BOARD.adj).
 /* global BABYLON */
-import { proceduralField, sample, rockDetail, inPoly, distToPolyline, fillPolys, valueNoise, smooth, blur } from './relief-height.mjs';
+import { proceduralField, sample, rockDetail, inPoly, distToPolyline, fillPolys, valueNoise, smooth, blur, distanceTo } from './relief-height.mjs';
 import { toonMaterial } from './toon.js';
 import { ATLAS_REGIONS, WEST_SEA, PEAKS, FORESTS, RIVERS, SNOW, LAKES, WATER_Y, BASE_Y, MAX_H, STEP } from './terrain-data.mjs';
 import { BOARD } from '/shared/data/gen-data.mjs';
@@ -94,8 +94,16 @@ float reliefRockAt(vec3 p, vec3 bw) {
     }
 }
 
+/** The land: rolling hills of the plains (world units), the steepest rise the field allows between
+ *  two cells (a mountain face, not a cone), and how far the board edge sinks into the frame. */
+export const HILLS = 0.05;
+export const SLOPE = 0.15;
+export const EDGE = 18;
+
 /** Image-pixel size → world size (the map plane is 16 wide over 4096 pixels). */
 const PX = 16 / 4096;
+/** The printed board, cropped to the design frame: the artwork the 3D relief is built on. */
+const SCAN_URL = '/assets/continent.jpg';
 /** The terrace radius of a building, image pixels. */
 export const footPx = (b) => b.foot * b.scale / PX;
 
@@ -108,6 +116,8 @@ export class Relief {
      */
     constructor(scene, shadows, o) {
         this.scene = scene; this.shadows = shadows; this.o = o;
+        // Scanned mode paints the board with its own artwork instead of the procedural palette.
+        this.scan = o.scan !== false;
         this.meshes = []; this.buildings = {};
         try { this.build(); this.ready = Promise.resolve(); }
         catch (e) { console.error('relief', e); this.error = String(e && e.stack || e); this.ready = Promise.resolve(); }
@@ -126,20 +136,29 @@ export class Relief {
         const plateau = CITIES.map(b => ({ x: b.x, y: b.y, r: footPx(b), ry: b.footY ? b.footY * b.scale / PX : undefined, h: b.h, mound: b.mound }));
         this.field = proceduralField(gw, gh, {
             step, base: BASE_Y, maxH: MAX_H, waterLevel: WATER_Y,
+            hills: HILLS, slope: SLOPE, edge: EDGE,
             peaks: PEAKS, rivers: RIVERS, sea: SEA, land: LAND,
-            plateau, flat: this.flatZones(),
+            plateau, flat: this.flatZones(), liftPlateaus: true,
         });
         this.buildTerrain();
-        this.buildWater();
-        this.buildRoads();
-        this.plantFirs();
-        for (const b of CITIES) {
-            const p = this.world(b.x, b.y, b.h);
-            const build = this['build' + b.kind[0].toUpperCase() + b.kind.slice(1)];
-            const root = build.call(this, p, b.scale, b.rot, b);
-            this.buildings[b.kind] = root;
+        // The scan already carries the sea, the rivers and the roads, so in scanned mode nothing
+        // is laid over them: the relief is the only thing added to the printed board.
+        if (!this.scan) {
+            this.buildWater();
+            this.buildRoads();
         }
-        for (const p of PROPS) this.buildProp(p);
+        // The artwork already has its woods, its castles and its villages: in scanned mode the
+        // board stays flat there and the 3D furniture is the miniatures and the tokens alone.
+        if (!this.scan) {
+            this.plantFirs();
+            for (const b of CITIES) {
+                const p = this.world(b.x, b.y, b.h);
+                const build = this['build' + b.kind[0].toUpperCase() + b.kind.slice(1)];
+                const root = build.call(this, p, b.scale, b.rot, b);
+                this.buildings[b.kind] = root;
+            }
+            for (const p of PROPS) this.buildProp(p);
+        }
     }
 
     /** Design pixel -> world (the map plane spans the whole design frame). */
@@ -160,9 +179,10 @@ export class Relief {
         return sample(this.field, this.gw, this.gh, ix / this.step, iy / this.step);
     }
 
-    /** Gentle drift of the water (called from the board's render loop). */
+    /** Gentle breathing of the water (called from the board's render loop). */
     update(dt) {
-        if (this.waterTex) { this.waterTex.uOffset += dt * 0.008; this.waterTex.vOffset += dt * 0.003; }
+        this.t = (this.t || 0) + dt;
+        if (this.water) this.water.position.y = WATER_Y + Math.sin(this.t * 0.9) * 0.0012;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -293,13 +313,32 @@ export class Relief {
         vd.positions = pos; vd.indices = idx; vd.normals = nrm; vd.uvs = uv;
         const mesh = new BABYLON.Mesh('relief_terrain', S);
         vd.applyToMesh(mesh);
-        const tex = new BABYLON.DynamicTexture('reliefSurface', this.paintSurface(), S, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
-        tex.update();
-        tex.anisotropicFilteringLevel = 8;
-        tex.wrapU = tex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
-        const m = toonMaterial(S, 'reliefM_terrain', '#ffffff', BOARD_TOON);
-        m.diffuseTexture = tex; m.specularColor = new BABYLON.Color3(0, 0, 0);
-        if (BABYLON.MaterialPluginBase) m.reliefRock = new RockPlugin(m, this.rockTex);
+        let m;
+        if (this.scan) {
+            // The board itself: the hand-painted artwork of the printed map, lifted onto the relief.
+            // Its own painted shading is the base; the sun and the shadows of the model go on top.
+            const tex = new BABYLON.Texture(SCAN_URL, S, false, false, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
+            tex.anisotropicFilteringLevel = 8;
+            tex.wrapU = tex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
+            this.surfaceTex = tex;
+            m = new BABYLON.StandardMaterial('reliefM_terrain', S);
+            m.diffuseTexture = tex;
+            m.specularColor = new BABYLON.Color3(0.03, 0.03, 0.03); m.specularPower = 120;
+            m.ambientColor = new BABYLON.Color3(0.55, 0.55, 0.55);
+            // A touch of the artwork's own colour, so the paint never sinks into the shadows of the
+            // relief: the printed board stays readable at every angle.
+            m.emissiveTexture = tex; m.emissiveColor = new BABYLON.Color3(0.13, 0.13, 0.13);
+        } else {
+            const cv = this.paintSurface();
+            this.surfaceCanvas = cv;
+            const tex = new BABYLON.DynamicTexture('reliefSurface', cv, S, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
+            tex.update();
+            tex.anisotropicFilteringLevel = 8;
+            tex.wrapU = tex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
+            m = toonMaterial(S, 'reliefM_terrain', '#ffffff', BOARD_TOON);
+            m.diffuseTexture = tex; m.specularColor = new BABYLON.Color3(0, 0, 0);
+            if (BABYLON.MaterialPluginBase) m.reliefRock = new RockPlugin(m, this.rockTex);
+        }
         mesh.material = m; mesh.receiveShadows = true; mesh.isPickable = false;
         this.shadows.addShadowCaster(mesh);
         this.meshes.push(mesh);
@@ -307,91 +346,151 @@ export class Relief {
     }
 
     /**
-     * The surface, painted from scratch in the board's palette (no scan): grass with meadow
-     * patches, dark forest floors, blue-grey rock on the steep and the high, snow on the peaks
-     * and in the snowfields, sand on the beaches. The sharp detail comes from the triplanar
-     * rock (RockPlugin) and the toon bands; this canvas only carries the big shapes.
+     * The painted surface of the board, from scratch (no scan): a muted, warm map of the
+     * Continent — olive steppe, dark woods, slate mountains with snow only on the high crests,
+     * sand and shallows on the coast, and the relief shaded the way the sun lights the model, so
+     * the paint and the 3D relief agree instead of fighting. Masks come from the authored
+     * geography (terrain-data.mjs); the colour is built per pixel from height, slope, the woods
+     * and a little brush noise. The sharp rock detail sits on top of it (RockPlugin).
      */
     paintSurface() {
-        const TW = 1024, TH = Math.round(TW * this.imgH / this.imgW);
+        const TW = 2048, TH = Math.round(TW * this.imgH / this.imgW);
+        const stepT = this.imgW / (TW - 1);
+        // authored masks, drawn on canvases (the fastest polygon fill the browser has)
+        const mask = (draw, blurPx = 0) => {
+            const c = document.createElement('canvas');
+            c.width = TW; c.height = TH;
+            const g = c.getContext('2d');
+            g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH);
+            g.fillStyle = g.strokeStyle = '#fff';
+            g.lineCap = g.lineJoin = 'round';
+            draw(g);
+            const px = g.getImageData(0, 0, TW, TH).data, out = new Float32Array(TW * TH);
+            for (let i = 0; i < TW * TH; i++) out[i] = px[i * 4] / 255;
+            return blurPx ? blur(out, TW, TH, blurPx) : out;
+        };
+        const poly = (g, pts) => {
+            g.beginPath();
+            pts.forEach(([x, y], i) => (i ? g.lineTo(x / stepT, y / stepT) : g.moveTo(x / stepT, y / stepT)));
+            g.closePath();
+            g.fill();
+        };
+        const seaMask = mask(g => { for (const p of SEA) poly(g, p); for (const p of LAND) { g.fillStyle = '#000'; poly(g, p); g.fillStyle = '#fff'; } });
+        const forest = mask(g => { for (const p of FORESTS) poly(g, p); }, 5);
+        const snowAir = mask(g => { for (const s2 of SNOW) { g.beginPath(); g.ellipse(s2.x / stepT, s2.y / stepT, s2.rx / stepT, s2.ry / stepT, 0, 0, 6.2832); g.fill(); } }, 8);
+        const riverMask = mask(g => { for (const r of RIVERS) { g.lineWidth = Math.max(2, r.w * 0.8 / stepT); g.beginPath(); r.pts.forEach(([x, y], i) => (i ? g.lineTo(x / stepT, y / stepT) : g.moveTo(x / stepT, y / stepT))); g.stroke(); } });
+        // how far every texel is from the water, in design pixels: the beach has a width in units
+        const coastDist = distanceTo(seaMask, TW, TH, stepT);
+
         const cv = document.createElement('canvas');
         cv.width = TW; cv.height = TH;
         const g = cv.getContext('2d');
         const img = g.createImageData(TW, TH), d = img.data;
-        const stepT = this.imgW / (TW - 1);
-        const forest = blur(Float32Array.from(fillPolys(TW, TH, stepT, FORESTS)), TW, TH, 2);
-        const sea = fillPolys(TW, TH, stepT, SEA);
-        const land = fillPolys(TW, TH, stepT, LAND);
-        for (let i = 0; i < TW * TH; i++) if (land[i]) sea[i] = 0;
         const hAt = (x, y) => sample(this.field, this.gw, this.gh, x / this.step, y / this.step);
-        const inSnow = (x, y) => SNOW.some(s => ((x - s.x) / s.rx) ** 2 + ((y - s.y) / s.ry) ** 2 < 1);
-        // board palette (sampled from the approved city colours): grass, meadow, forest floor,
-        // rock, snow, sand
-        const GRASS_L = [111, 138, 74], GRASS_D = [79, 110, 60], MEADOW = [148, 162, 101];
-        const FOREST = [58, 74, 46], ROCK = [164, 173, 191], ROCK_D = [122, 130, 145];
-        const SNOW_C = [232, 236, 240], SAND = [194, 178, 138], UNDER = [90, 122, 106];
+        // The palette of the board: warm and muted, dark enough to sit in the HUD's palette.
+        const GRASS_A = [96, 106, 60], GRASS_B = [120, 126, 70], GRASS_DRY = [150, 138, 88];
+        const FOREST_A = [56, 70, 40], FOREST_B = [76, 90, 48];
+        const ROCK_A = [78, 82, 88], ROCK_B = [150, 152, 158], SCREE = [122, 116, 102];
+        const SNOW_C = [230, 233, 238], SAND = [182, 164, 122], BED = [34, 58, 62], RIVER = [46, 84, 92];
         const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+        const sunL = [-0.45, 0.72, 0.55], sl = Math.hypot(...sunL);
+        const SNOW_H = MAX_H * 0.74, ROCK_H = MAX_H * 0.44;
         for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {
             const x = tx / (TW - 1) * (this.imgW - 1), y = ty / (TH - 1) * (this.imgH - 1), i = ty * TW + tx;
             const h = hAt(x, y);
-            const slope = Math.hypot(hAt(x + this.step, y) - hAt(x - this.step, y), hAt(x, y + this.step) - hAt(x, y - this.step)) / (2 * this.step * PX);
-            const noise = valueNoise(x / 90, y / 90, 21) * 0.5 + valueNoise(x / 30, y / 30, 22) * 0.3 + valueNoise(x / 12, y / 12, 23) * 0.2;
-            let c = mix(GRASS_D, GRASS_L, 0.5 + 0.5 * noise);
-            c = mix(c, MEADOW, smooth(0.08, 0.20, h) * 0.6);                    // dry high grass
-            c = mix(c, FOREST, forest[i]);                                      // the forest floor
-            const rockK = Math.max(smooth(0.35, 0.7, slope), smooth(0.14, 0.24, h));
-            c = mix(c, noise > 0 ? ROCK : ROCK_D, rockK);                       // rock on the steep and the high
-            const snowK = Math.max(smooth(0.20, 0.26, h), inSnow(x, y) ? 0.85 : 0);
-            c = mix(c, SNOW_C, snowK);                                          // snow
-            if (sea[i]) c = h < WATER_Y - 0.005 ? UNDER : SAND;                 // the sea bed and the beach
-            else if (h < WATER_Y + 0.015) c = mix(c, SAND, smooth(WATER_Y + 0.015, WATER_Y - 0.005, h));   // the shore
-            const shade = 1 - 0.12 * smooth(0.06, 0.02, h);                     // valleys a little darker
-            const grain = (valueNoise(x / 6, y / 6, 31) * 0.5 + 0.5) * 14 - 7;  // painterly grain
-            d[i * 4] = Math.max(0, Math.min(255, c[0] * shade + grain));
-            d[i * 4 + 1] = Math.max(0, Math.min(255, c[1] * shade + grain));
-            d[i * 4 + 2] = Math.max(0, Math.min(255, c[2] * shade + grain));
+            const dx = (hAt(x + this.step, y) - hAt(x - this.step, y)) / (2 * this.step * PX);
+            const dz = (hAt(x, y + this.step) - hAt(x, y - this.step)) / (2 * this.step * PX);
+            const slope = Math.hypot(dx, dz);
+            const n1 = valueNoise(x / 300, y / 300, 41) * 0.5 + 0.5;      // patches, slow
+            const n2 = valueNoise(x / 80, y / 80, 42) * 0.5 + 0.5;        // the brush, medium
+            const n3 = valueNoise(x / 22, y / 22, 43) * 0.5 + 0.5;        // the tooth of the paper
+            const grain = (n3 - 0.5) * 9;
+            let c = mix(GRASS_A, GRASS_B, n1 * 0.7 + n2 * 0.3);
+            // dry, straw-coloured steppe on the open high ground: a faint wash, not camouflage
+            c = mix(c, GRASS_DRY, smooth(0.58, 0.98, n1 * 0.75 + n2 * 0.25) * smooth(0.16, 0.34, h) * 0.34);
+            // the woods: a dark floor; the firs stand on it and the canopy is their own colour
+            const f = forest[i];
+            if (f > 0.02) c = mix(c, mix(FOREST_A, FOREST_B, n2), Math.min(1, f * 1.2));
+            // rock on the steep faces and the high slopes: slate, with a scree apron below
+            const rockK = Math.max(smooth(0.55, 1.15, slope), smooth(ROCK_H, ROCK_H + 0.12, h) * 0.85);
+            if (rockK > 0.01) {
+                c = mix(c, mix(ROCK_A, ROCK_B, smooth(0.55, 1.7, slope) * 0.8 + n2 * 0.25), rockK);
+                c = mix(c, SCREE, smooth(0.34, 0.20, slope) * smooth(0.16, 0.30, h) * 0.3);
+            }
+            // snow: the high crests only, the line broken by noise (the authored snowfields help)
+            const snowK = Math.max(smooth(SNOW_H, SNOW_H + 0.09, h + (n2 - 0.5) * 0.10) * smooth(0.3, 0.7, n1 + 0.2),
+                snowAir[i] * smooth(0.18, 0.34, h) * 0.6);
+            if (snowK > 0.01) c = mix(c, SNOW_C, Math.min(1, snowK));
+            // water: the bed under the sea plane (mostly hidden), a beach and the river beds
+            if (seaMask[i] > 0.5) c = BED;
+            else if (coastDist[i] < 70) c = mix(SAND, c, smooth(26, 70, coastDist[i]) * smooth(0.16, 0.06, h));
+            const rv = riverMask[i];
+            if (rv > 0.15) c = mix(c, RIVER, Math.min(1, rv * 1.1));
+            // baked relief: the same sun as the scene, so the paint agrees with the model
+            const nx = -dx, ny = 1, nz = -dz, nl = Math.hypot(nx, ny, nz);
+            const lam = (nx * sunL[0] + ny * sunL[1] + nz * sunL[2]) / (nl * sl);
+            const shade = this.debugFlat ? 1 : 0.72 + 0.42 * Math.max(0, lam);
+            // the map sinks into a dark, warm edge: the board frame takes over from there
+            const ex = Math.min(x, this.imgW - 1 - x) / (this.imgW * 0.05), ey = Math.min(y, this.imgH - 1 - y) / (this.imgH * 0.05);
+            const edgeK = 1 - 0.55 * (1 - smooth(0, 1, Math.min(1, Math.min(ex, ey))));
+            d[i * 4] = Math.max(0, Math.min(255, c[0] * shade * edgeK + grain));
+            d[i * 4 + 1] = Math.max(0, Math.min(255, c[1] * shade * edgeK + grain));
+            d[i * 4 + 2] = Math.max(0, Math.min(255, c[2] * shade * edgeK + grain));
             d[i * 4 + 3] = 255;
         }
         g.putImageData(img, 0, 0);
+        if (this.debugProbe) for (const [px, py] of this.debugProbe) {
+            const i = Math.round(py / (TH - 1) * (this.imgH - 1)) * 0 + Math.round(py * TW + px);
+            console.log('probe', px, py, 'd', d[i * 4], d[i * 4 + 1], d[i * 4 + 2], 'forest', forest[i].toFixed(2), 'snowAir', snowAir[i].toFixed(2), 'sea', seaMask[i].toFixed(2), 'coast', coastDist[i].toFixed(0), 'h', hAt(px / (TW - 1) * (this.imgW - 1), py / (TH - 1) * (this.imgH - 1)).toFixed(3));
+        }
         return cv;
     }
 
-    /** The sea and the rivers: one plane at the water level, painted with tileable waves. */
+    /**
+     * The sea and the rivers: one plane at the water level, painted from the depth of the bed —
+     * deep teal in the open water, a lighter shelf along the coast, and a fine wave texture that
+     * drifts a little every frame. The shallows are where the terrain under the plane is close to
+     * the surface, so the colour follows the coast that the height field actually made.
+     */
     buildWater() {
-        const S = this.scene, W = 512;
+        const S = this.scene, W = 1024, H = Math.round(W * this.imgH / this.imgW);
         const cv = document.createElement('canvas');
-        cv.width = W; cv.height = W;
+        cv.width = W; cv.height = H;
         const g = cv.getContext('2d');
-        const img = g.createImageData(W, W), d = img.data;
-        // tileable waves: a sum of sinusoids with integer wave vectors (periodic by construction)
-        const waves = [[3, 1, 0.5], [5, -2, 0.3], [8, 3, 0.2], [13, -5, 0.12]];
-        let seed = 7;
-        const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-        const grain = new Float32Array(W * W);
-        for (let i = 0; i < W * W; i++) grain[i] = (rnd() - 0.5) * 10;
-        for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
-            const u = x / W, v = y / W;
-            let w = 0;
-            for (const [kx, ky, a] of waves) w += Math.sin((kx * u + ky * v) * Math.PI * 2) * a;
-            const k = 0.5 + w * 0.5, i = y * W + x;
-            d[i * 4] = 47 + k * 30 + grain[i];        // #2f6a8a deepened and lightened
-            d[i * 4 + 1] = 106 + k * 32 + grain[i];
-            d[i * 4 + 2] = 138 + k * 30 + grain[i];
+        const img = g.createImageData(W, H), d = img.data;
+        const hAt = (x, y) => sample(this.field, this.gw, this.gh, x / this.step, y / this.step);
+        const DEEP = [22, 46, 58], MID = [30, 62, 72], SHELF = [58, 104, 108], FOAM = [186, 202, 196];
+        const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+        for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
+            const x = tx / (W - 1) * (this.imgW - 1), y = ty / (H - 1) * (this.imgH - 1), i = ty * W + tx;
+            const depth = WATER_Y - hAt(x, y);           // how deep the bed is under the water line
+            const shelf = smooth(0.030, 0.004, depth);   // 1 at the shore, 0 in the open sea
+            let c = mix(DEEP, MID, smooth(0.05, 0.01, Math.hypot(x - this.imgW * 0.18, y - this.imgH * 0.7) / 2400) * 0.5);
+            c = mix(c, SHELF, Math.min(1, shelf * 0.95));
+            if (shelf > 0.9) c = mix(c, FOAM, smooth(0.9, 1, shelf) * 0.5);
+            // long swell: two crossing wave trains, integer periods so the texture tiles
+            const u = tx / W, v = ty / H;
+            const wave = Math.sin((u * 12 + v * 3) * 6.2832) * 0.5 + Math.sin((u * -5 + v * 9) * 6.2832) * 0.5;
+            const k = 1 + wave * 0.06 * (1 - shelf);
+            d[i * 4] = Math.max(0, Math.min(255, c[0] * k));
+            d[i * 4 + 1] = Math.max(0, Math.min(255, c[1] * k));
+            d[i * 4 + 2] = Math.max(0, Math.min(255, c[2] * k));
             d[i * 4 + 3] = 255;
         }
         g.putImageData(img, 0, 0);
+        this.waterCanvas = cv;
         const tex = new BABYLON.DynamicTexture('reliefWater', cv, S, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
         tex.update();
-        tex.wrapU = tex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
-        tex.uScale = 4; tex.vScale = 4;
+        tex.wrapU = tex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
         tex.anisotropicFilteringLevel = 8;
-        this.waterTex = tex;
+        this.waterTex = { uOffset: 0, vOffset: 0 };   // the swell no longer tiles: nothing to drift
         const water = BABYLON.MeshBuilder.CreateGround('relief_water', { width: this.o.mapW, height: this.o.mapH }, S);
         water.position.y = WATER_Y;
         const m = toonMaterial(S, 'reliefM_water', '#ffffff', BOARD_TOON);
         m.diffuseTexture = tex; m.specularColor = new BABYLON.Color3(0, 0, 0);
         water.material = m; water.receiveShadows = true; water.isPickable = false;
         this.meshes.push(water);
+        this.water = water;
     }
 
     /** Dirt roads and sea routes between the locations (the 43 edges of BOARD.adj): a ribbon
