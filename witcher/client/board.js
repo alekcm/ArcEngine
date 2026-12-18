@@ -224,7 +224,16 @@ export class Board {
         this.shadows.getShadowMap().refreshRate = BABYLON.RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     }
 
-    invalidateShadows() { this.shadows.getShadowMap().resetRefreshCounter(); }
+    invalidateShadows() {
+        // Board state arrives in bursts: each newly loaded miniature/marker is a caster. Resetting
+        // the one-shot shadow map for every caster made the renderer rebuild the full relief shadow
+        // repeatedly while the burst streamed in. Coalesce those changes and render one settled map.
+        clearTimeout(this.shadowRefreshTimer);
+        this.shadowRefreshTimer = setTimeout(() => {
+            this.shadowRefreshTimer = null;
+            if (!this.scene.isDisposed()) this.shadows.getShadowMap().resetRefreshCounter();
+        }, 250);
+    }
     addShadowCaster(mesh) {
         this.shadows.addShadowCaster(mesh);
         this.invalidateShadows();
