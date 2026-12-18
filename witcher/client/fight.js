@@ -3,7 +3,7 @@
 // trophy abilities, fight log and the result screen.
 import { S, $, cmd, me, btn, toast } from './ctx.js';
 import { icon } from './icons.js';
-import { actionCard, monsterCard, attackCard, mutagenCard, bigMonsterCard, bigMonsterBack, specialCard, esc, trophyLabel } from './cards.js';
+import { actionCard, monsterCard, attackCard, mutagenCard, bigMonsterCard, bigMonsterBack, fightMonsterPortrait, specialCard, esc, trophyLabel } from './cards.js';
 import { BIG, nextText, ROMAN, vulnText } from '/shared/data/vuln-data.mjs';
 import { restrictError } from '/shared/engine/vuln.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
@@ -122,6 +122,8 @@ export function renderFight() {
         ...(f.whole && f.whole.shieldCap != null ? [`<span>до конца битвы: щит растёт не больше чем на ${f.whole.shieldCap} за ход</span>`] : []),
         ...(f.whole && f.whole.defLess ? [`<span>до конца битвы: навык защиты −${f.whole.defLess}</span>`] : []),
         ...(f.vt && f.vt.ns.length ? [`<span class="vt" title="${esc(f.vt.ns.map(n => ROMAN[n - 1] + ': ' + vulnText(f.mon, n)).join('\n'))}">${icon('skull', 'c-vuln')} уязвимости: ${f.vt.ns.map(n => ROMAN[n - 1]).join(', ')}</span>`] : []),
+        ...(f.cur && f.cur.forcedFirst && f.stage === 'witcher' ? [`<span class="forced-first">Особенность монстра: первой обязательно сыграйте «${esc(CARDS[f.cur.forcedFirst]?.name || 'указанную карту')}»</span>`] : []),
+        ...(f.cur && f.cur.onlyOne && f.stage === 'witcher' ? ['<span class="forced-first">Особенность монстра: в этом ходу разрешена только 1 карта</span>'] : []),
         ...(f.cur && f.cur.ign && f.stage === 'witcher' && (f.cur.ign.all || f.cur.ign.half) ? [`<span>монстр игнорирует ${f.cur.ign.all ? 'весь урон' : 'половину урона'}</span>`] : []),
     ] : [];
     // The other witcher's fight turn (or a spectator watching it): its live combo takes the
@@ -151,7 +153,7 @@ export function renderFight() {
         for (const b of o.bombs || []) { const bd = bombOf(b.id); fbtns.push(btn({ label: `Бомба: ${esc(bd.name)}`, icon: icon('bomb', 'c-bomb'), why: b.err, data: `data-bomb="${esc(b.id)}"`, small: true }).replace('<button', `<button title="${esc(bd.text)}"`)); }
         const sc = SCHOOLS[p.school];
         for (const a of o.vulnActs || []) fbtns.push(btn({ label: esc(a.label), icon: icon('skull', 'c-vuln'), why: a.err, data: `data-vact="${a.i}"`, small: true }).replace('<button', `<button title="${esc(a.text)}"`));
-        if (p.school === 'cat' || p.school === 'griffin' || p.school === 'manticore' || isMage(p)) fbtns.push(btn({ label: `Специализация: ${esc(sc.spec)}`, icon: icon('spec'), why: o.spec, data: 'data-spec="1"', small: true }));
+        if (p.school === 'cat' || p.school === 'griffin' || p.school === 'manticore' || isMage(p)) fbtns.push(btn({ label: `Специализация: ${esc(sc.spec)}`, icon: icon('spec'), why: o.spec, data: 'data-spec="1"', small: true }).replace('<button', `<button title="Нажмите, чтобы использовать особенность ${esc(sc.spec)}. Подробное описание — по кнопке ? рядом с именем персонажа."`));
         if (bOpt !== undefined) {
             const bf = bloodFx(p);
             const fxTxt = `${bf.dmg ? `урон ${bf.dmg}, ` : ''}${bf.draw >= 0 ? '+' : ''}${bf.draw} карт(а) в конце хода`;
@@ -191,6 +193,7 @@ export function renderFight() {
     }).join('') : `<span style="color:var(--dim)">Рука ${esc(fighter.name)}: ${fighter.handCount} карт</span>`;
 
     const flog = v.log.filter(l => l.i >= logFrom).slice(-14).map(l => `<div>${esc(l.t)}</div>`).join('');
+    const logOpen = !!S.ui.fightLogOpen;
     const ps = fighter;
     // Attacker on the left, the defender/monster on the right (in a duel by the att/def roles,
     // in a monster fight the witcher is the one attacking).
@@ -204,14 +207,14 @@ export function renderFight() {
         ${f.track ? `<span class="turnbadge">${icon('track')} жетон следа: ведьмак ходит первым</span>` : ''}
         ${f.legend ? `<span class="turnbadge" title="Урон за каждый ход битвы игрока снижается на уровень брони (памятка «Легендарной охоты», по шкале трофеев)">${icon('shield')} броня ${f.armorBase}${f.cur && f.turn === 'witcher' && f.cur.armor !== f.armorBase ? ` (в этом ходу ${f.cur.armor})` : ''}</span>` : ''}
         <span class="turnbadge" title="Лимит по навыку алхимии">${(trailOn(v, 'bombs') ? elixirCategory(v, p) + ' и бомбы' : elixirCategory(v, p))}: ${f.elixirsUsed}</span>
-        ${f.noAbility ? '<span class="turnbadge">Чёртов гриб: способность монстра не действует</span>' : ''}${f.moonDust ? '<span class="turnbadge">Лунная пыль: тип следующей атаки можно сменить</span>' : ''}</div>
+        ${f.noAbility ? '<span class="turnbadge">Чёртов гриб: способность монстра не действует</span>' : ''}${f.moonDust ? '<span class="turnbadge">Лунная пыль: тип следующей атаки можно сменить</span>' : ''}<button class="turnbadge log-toggle" type="button" data-fight-log="1">${logOpen ? 'Скрыть журнал' : 'Журнал боя'}</button></div>
     ${duel ? oppPanel(v, f, opp, monCol) : `<div class="mon" style="grid-column:${monCol};grid-row:2">
-        <div id="fMonCard" role="button" tabindex="0" aria-label="Открыть подробную карту монстра">${f.vuln || f.legend ? bigMonsterCard(f.mon, { life: f.lifeCount, dice: f.dice, cls: 'infight', armor: f.legend ? (f.cur && f.turn === 'witcher' ? Math.max(0, f.cur.armor - (f.cur.armorUsed || 0)) : f.armorBase) : null, hi: f.stage !== 'witcher' ? spN(f.lastAttack) : null }) : monsterCard(f.mon, { big: true, life: f.lifeCount })}</div>
-        <div class="pool"><div class="stack" id="fPool">${f.lifeCount}</div><div>Запас жизни монстра<div class="lifebar"><i style="width:${lifePct}%"></i></div><small style="color:var(--dim)">сброс атак: ${f.monDiscard.length}</small></div></div>
+        <div id="fMonCard" role="button" tabindex="0" aria-label="Открыть подробную карту монстра">${fightMonsterPortrait(f.mon)}</div>
+        <div class="pool"><div class="stack" id="fPool">${f.lifeCount}</div><div>Запас жизни монстра<div class="lifebar"><i style="width:${lifePct}%"></i></div><small style="color:var(--dim)">здоровье противника</small></div></div>
     </div>`}
     <div class="center">
         <div class="crow">${last}<div class="combo" id="fCombo">${comboHtml}</div></div>
-        <div class="totals">${tot ? `<span class="fx dmg">${icon('sword')}<b>${tot.dmg}</b></span>${mage ? `<span class="fx shield" title="Энергия до и после комбинации">${icon('wisdom')}<b>${tot.energyStart}→${tot.energyEnd}</b></span><span class="fx barrier" title="Барьер: снижает урон следующего хода противника">${icon('shield')}<b>${tot.barrier || 0}</b></span>${tot.drawE ? `<span class="fx draw" title="Добор + энергия (на этапе 4)">${icon('draw')}<b>+${tot.drawE}×эн.</b></span>` : ''}` : `<span class="fx shield">${icon('shield')}<b>+${tot.shield}</b></span>`}<span class="fx draw">${icon('draw')}<b>${tot.draw}</b></span>${tot.top ? `<span class="fx top">${icon('top')}<b>${tot.top}</b></span>` : ''}${tot.ret.length ? `<span class="fx ret">${icon('ret')}<b>${tot.ret.length}</b></span>` : ''}${tot.dice.length ? `<span class="fx dice" title="Бросок кубика при розыгрыше">${icon('dice')}<b>${tot.dice.length}</b></span>` : ''}${tot.fixedDraw != null ? '<span class="bloodnote">Решающий удар: в конце хода — 0 карт</span>' : ''}${freeAt != null ? `<span style="color:#9ccff0">Пурга: ${f.cur.blizzardAny ? `карта №${freeAt + 1} без связки` : 'последняя карта без связки'}</span>` : ''}${tot.blood ? `<span class="bloodnote">Старшая Кровь: ${esc(COLOR_SHORT[tot.blood.color])} связь${tot.blood.off ? ' (подавлена)' : ''}</span>` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта — любого цвета</span>' : ''}` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта после первой — любого цвета</span>' : ''}</div>
+        <div class="totals">${tot ? `<span class="fx dmg">${icon('sword')}<b>${tot.dmg}</b></span>${mage ? `<span class="fx shield" title="Энергия до и после комбинации">${icon('wisdom')}<b>${tot.energyStart}→${tot.energyEnd}</b></span><span class="fx barrier" title="Барьер: снижает урон следующего хода противника">${icon('shield')}<b>${tot.barrier || 0}</b></span>${tot.drawE ? `<span class="fx draw" title="Добор + энергия (на этапе 4)">${icon('draw')}<b>+${tot.drawE}×эн.</b></span>` : ''}` : `<span class="fx shield">${icon('shield')}<b>+${tot.shield}</b></span>`}<span class="fx draw" title="Столько карт будет взято после этого хода битвы — в следующую руку">${icon('draw')}<b>след. ход +${tot.draw}</b></span>${tot.top ? `<span class="fx top">${icon('top')}<b>${tot.top}</b></span>` : ''}${tot.ret.length ? `<span class="fx ret">${icon('ret')}<b>${tot.ret.length}</b></span>` : ''}${tot.dice.length ? `<span class="fx dice" title="Бросок кубика при розыгрыше">${icon('dice')}<b>${tot.dice.length}</b></span>` : ''}${tot.fixedDraw != null ? '<span class="bloodnote">Решающий удар: в конце хода — 0 карт</span>' : ''}${freeAt != null ? `<span style="color:#9ccff0">Пурга: ${f.cur.blizzardAny ? `карта №${freeAt + 1} без связки` : 'последняя карта без связки'}</span>` : ''}${tot.blood ? `<span class="bloodnote">Старшая Кровь: ${esc(COLOR_SHORT[tot.blood.color])} связь${tot.blood.off ? ' (подавлена)' : ''}</span>` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта — любого цвета</span>' : ''}` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта после первой — любого цвета</span>' : ''}</div>
         ${rulesNow.length ? `<div class="rules-now">${rulesNow.join('')}</div>` : ''}
         ${myStage ? `<div style="display:flex;gap:8px">${btn({ id: 'fPlay', label: combo.length ? `Разыграть (${combo.length})` : (!p.hand.length ? 'Пропустить (рука пуста)' : !cErr ? 'Пропустить (нет разрешённых карт)' : 'Разыграть'), primary: true, why: cErr, key: 'Enter' })}${combo.length ? btn({ id: 'fClear', label: 'Сбросить выбор', key: 'Backspace' }) : ''}</div>` : ''}
         ${lastCombo}
@@ -229,11 +232,12 @@ export function renderFight() {
         </div>
         <div class="fbtns">${fbtns.join('')}</div>
         ${mutagensHtml(ps, duel ? { ...f, once: onceOf(f, ps.seat) } : f, tot, mine)}
-        <div class="flog panel">${flog}</div>
+        <div class="flog panel ${logOpen ? 'open' : ''}">${flog}</div>
     </div>
     <div class="fhand">${hand}</div>`;
 
-    const fl = el.querySelector('.flog'); if (fl) fl.scrollTop = fl.scrollHeight;
+    const fl = el.querySelector('.flog'); if (fl && logOpen) fl.scrollTop = fl.scrollHeight;
+    const logToggle = el.querySelector('[data-fight-log]'); if (logToggle) logToggle.onclick = () => { S.ui.fightLogOpen = !S.ui.fightLogOpen; renderFight(); };
     for (const b of el.querySelectorAll('[data-fschool]')) b.onclick = (e) => {
         e.stopPropagation();
         openViewer(`${ps.name} — ${SCHOOLS[ps.school].school}`, schoolInfoHtml(ps.school, { skills: ps.skills, balance: v.balance || 'classic' }));
@@ -241,7 +245,7 @@ export function renderFight() {
     const monCard = el.querySelector('#fMonCard');
     if (monCard && !duel) {
         const showMonster = () => {
-            const face = bigMonsterCard(f.mon, { life: f.lifeCount, dice: f.dice, hi: f.stage !== 'witcher' ? spN(f.lastAttack) : null });
+            const face = bigMonsterCard(f.mon, { life: f.lifeCount, dice: f.dice, disabled: f.vt?.ign || [], hi: f.stage !== 'witcher' ? spN(f.lastAttack) : null });
             const back = BIG[f.mon]?.vulns?.length ? bigMonsterBack(f.mon, { have: f.vt?.ns || [] }) : '';
             openViewer(`${m.name} — подробная карта`, `<div class="bigpair">${face}${back}</div>`);
         };
@@ -417,7 +421,7 @@ export function fightEvents(events, prev) {
         // Store the monotonic log id rather than an object: every WebSocket view is deserialized
         // into new objects, so object identity cannot locate this entry in the next snapshot.
         if (e.k === 'fightStart' || (e.k === 'fightTurn' && e.who === 'witcher')) S.ui.turnMark = prev && prev.log && prev.log.length ? prev.log[prev.log.length - 1].i : null;
-        if (e.k === 'monsterHit') { floatNum('fMonCard', '−' + e.n); const c = $('fMonCard'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } sfx('hit'); }
+        if (e.k === 'monsterHit') { floatNum('fMonCard', '−' + e.n); const c = $('fMonCard'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } const wit = $('fWit'); if (wit) { wit.classList.remove('combo-resolve'); void wit.offsetWidth; wit.classList.add('combo-resolve'); } sfx('hit'); }
         if (e.k === 'witcherHit') { const id = S.view && S.view.fight && S.view.fight.kind === 'duel' && e.seat !== focusSeat ? 'fMonCard' : 'fWit'; floatNum(id, '−' + e.n); const c = $(id); if (c) { c.classList.remove('flash-red'); void c.offsetWidth; c.classList.add('flash-red'); } sfx('hit', 0.1); }
         if (e.k === 'monsterAttack') sfx('roar');
     }

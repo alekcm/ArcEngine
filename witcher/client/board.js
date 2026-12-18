@@ -60,7 +60,9 @@ function figureSpot(loc, legendary) {
             { x0: 28, y0: 28, x1: 4068, y1: 3342 }));
     }
     const p = FIGURE_SPOTS.get(key);
-    return imageWorld([p.x, p.y]);
+    // Place the monster on the open side opposite the printed location banner, consistently
+    // across all cities, rather than letting the miniature drift over the name/terrain label.
+    return imageWorld([p.x + (BANNER_RIGHT.has(+loc) ? -105 : 105), p.y]);
 }
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
 export const TERRAIN_HEX = { forest: '#3f9a3a', mountain: '#9aa0a8', water: '#2f86cf', joker: '#c49a3a' };

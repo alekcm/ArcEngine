@@ -765,7 +765,15 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .school-token { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; margin-right: 5px; vertical-align: middle; }
 
 /* Expanded monster reference: artwork never covered by rules; the whole viewer scrolls. */
-.monster-details { display: grid; grid-template-columns: minmax(230px, .9fr) minmax(290px, 1fr) minmax(290px, 1fr); gap: 16px; color: #eee4d3; align-items: start; max-width: 1280px; }
+.monster-details { display: grid; grid-template-columns: minmax(250px, 1fr) minmax(280px, .9fr) minmax(320px, 1fr); grid-template-areas: "rules portrait vulns"; gap: 16px; color: #eee4d3; align-items: start; max-width: 1280px; margin: 0 auto; }
+.monster-details .md-portrait { grid-area: portrait; }
+.monster-details .md-rules { grid-area: rules; }
+.monster-details .md-vulns { grid-area: vulns; }
+.monster-details .md-vulns article { opacity: .48; }
+.monster-details .md-vulns article.have { opacity: 1; box-shadow: 0 0 0 1px #c9a34a; background: #fff4c822; }
+.monster-details .md-vulns article span { display: flex; align-items: flex-start; gap: 6px; }
+.monster-details .md-vulns .ic { width: 16px; height: 16px; flex: 0 0 16px; color: var(--gold2); }
+.monster-details .md-vulns strong { color: #a9d58b; margin-left: auto; }
 .monster-details section { min-width: 0; background: #211b17; border: 1px solid #6d5040; border-radius: 9px; overflow: hidden; }
 .monster-details h3 { margin: 0; font: 700 19px var(--serif); color: var(--gold2); }
 .monster-details p { margin: 5px 0 0; line-height: 1.4; }
@@ -781,3 +789,50 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .md-vulns article.have { outline: 2px solid #c9a34a; }
 @media (max-width: 900px) { .monster-details { grid-template-columns: 1fr; } }
 #mine.hidden, #side.hidden { display: none; }
+
+/* Fight remains an overlay on the living map: compact anchored panels leave the board visible. */
+#fight { background: linear-gradient(180deg, #100b08aa 0%, transparent 23%, transparent 72%, #100b08b8 100%); grid-template-columns: minmax(220px, 300px) 1fr minmax(220px, 300px); grid-template-rows: auto minmax(0,1fr) auto; padding: 10px 16px; pointer-events: none; }
+#fight > * { pointer-events: auto; }
+#fight .ftop { align-self: start; padding: 6px 12px; border-radius: 12px; background: #120d0be8; flex-wrap: wrap; }
+#fight .center { grid-row: 2; align-self: start; padding: 12px; border-radius: 14px; background: #100b08dd; max-width: min(900px, 90vw); justify-self: center; }
+#fight .me { align-self: end; justify-self: start; width: 100%; max-height: 42vh; overflow: auto; padding: 8px; border-radius: 12px; background: #100b08e8; }
+#fight .mon, #fight .oturn { align-self: end; justify-self: end; width: 100%; padding: 10px; border-radius: 12px; background: #100b08e8; }
+#fight .fhand { grid-column: 2; grid-row: 3; justify-content: center; align-items: flex-end; padding: 4px 0; overflow: visible; }
+#fight .fhand .card.action.huge { --cw: 125px; --ch: 172px; }
+#fight .fhand .hslot { transform: scale(.78); transform-origin: bottom center; margin-left: -22px; }
+#fight .fhand .hslot:first-child { margin-left: 0; }
+#fight .flog { display: none; position: fixed; left: 16px; top: 72px; width: min(390px, 35vw); max-height: 38vh; z-index: 8; background: #100b08f2; }
+#fight .flog.open { display: block; }
+#fight .log-toggle { cursor: pointer; }
+#fight .rules-now .forced-first { background: #514116; border-color: #e5bd54; color: #fff0b5; font-weight: 700; animation: pulseRule 1.8s infinite; }
+@keyframes pulseRule { 50% { box-shadow: 0 0 12px #e5bd5470; } }
+#fight .combo .card { animation: comboEnter .28s ease-out both; }
+@keyframes comboEnter { from { transform: translateY(-18px) scale(.88); opacity: .3; } to { transform: none; opacity: 1; } }
+#fight .lastatk .card { animation: attackEnter .35s ease-out; }
+@keyframes attackEnter { from { transform: translateX(44px) rotate(5deg); opacity: .2; } to { transform: none; opacity: 1; } }
+@media (max-width: 900px) {
+  #fight { grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0,1fr) auto auto; }
+  #fight .ftop { grid-column: 1 / 3; }
+  #fight .center { grid-column: 1 / 3; grid-row: 2; }
+  #fight .me { grid-column: 1 !important; grid-row: 3 !important; }
+  #fight .mon, #fight .oturn { grid-column: 2 !important; grid-row: 3 !important; }
+  #fight .fhand { grid-column: 1 / 3; grid-row: 4; }
+}
+#fight.vuln { grid-template-columns: minmax(220px,300px) 1fr minmax(220px,300px); }
+#fight .totals .fx.draw b { font: 700 14px var(--font); }
+#fight .totals .fx { animation: statArrive .45s ease-out both; }
+.card.bigmon .bm-atk.disabled { opacity: .38; filter: grayscale(1); text-decoration: line-through; }
+.card.bigmon .bm-atk.disabled::after { content: 'НЕ АКТИВНА'; font: 700 10px var(--font); color: #413b32; margin-top: auto; }
+#fight .totals .fx:nth-child(2) { animation-delay: .06s; }
+#fight .totals .fx:nth-child(3) { animation-delay: .12s; }
+@keyframes statArrive { from { transform: translateY(8px) scale(.82); opacity: .25; } to { transform: none; opacity: 1; } }
+#fight .fight-monster-card { width: min(250px, 18vw); height: 220px; border-radius: 12px; border: 1px solid #967756; background-size: cover; background-position: center 28%; display: flex; align-items: flex-end; box-shadow: 0 8px 24px #0009; overflow: hidden; cursor: pointer; }
+#fight .fight-monster-card .fm-copy { width: 100%; padding: 9px 11px; background: linear-gradient(transparent, #090705f5 25%); }
+#fight .fight-monster-card b { color: var(--gold2); font: 700 15px var(--serif); }
+#fight .fight-monster-card p { color: #eee4d3; font-size: 11.5px; line-height: 1.25; margin: 4px 0 0; max-height: 58px; overflow: auto; }
+@media (max-width: 900px) { #fight .fight-monster-card { width: min(180px, 40vw); height: 145px; } }
+#fight .wit.combo-resolve .bigstat span { animation: resourceGain .65s ease-out both; }
+#fight .wit.combo-resolve .bigstat span:nth-child(2) { animation-delay: .12s; }
+@keyframes resourceGain { 0% { transform: translateY(0) scale(1); color: inherit; } 36% { transform: translateY(-12px) scale(1.18); color: #a9e59a; text-shadow: 0 0 18px #8fdf7d; } 100% { transform: none; color: inherit; text-shadow: none; } }
+#fight .fhand .card.pick.can { box-shadow: 0 0 0 1px #82c78366; }
+#fight .fhand .card.no { opacity: .62; filter: grayscale(.7) brightness(.58); }

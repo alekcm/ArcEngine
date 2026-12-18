@@ -12,6 +12,7 @@ import { EVENTS, SORCERER_EVENTS } from '/shared/data/events-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { BIG, SPECIAL, ROMAN as VROMAN } from '/shared/data/vuln-data.mjs';
 import { LEGEND, LEG_ATTACK, LEG_MOVE, RUIN } from '/shared/data/legend-data.mjs';
+import { DAGON } from '/shared/data/skellige-data.mjs';
 import { icon, CARD_COLOR, TERRAIN_COLOR } from './icons.js';
 
 let ART = {};
@@ -193,6 +194,13 @@ export function cardBack(kind = 'action', label = '') {
     return `<div class="card back ${kind}"><div class="emb">${icon(kind === 'monster' ? 'skull' : kind === 'elixir' ? 'elixir' : 'spec')}</div>${label ? `<b>${esc(label)}</b>` : ''}</div>`;
 }
 
+export function fightMonsterPortrait(id) {
+    const m = MONSTER[id] || (id === 'DAGON' ? DAGON : null);
+    const l = LEGEND[id];
+    if (!m && !l) return '';
+    return `<div class="fight-monster-card" style="background-image:${artCss(id, '#5a2a2a', 'skull')}"><div class="fm-copy"><b>${esc((m || l).name)}</b><p>${esc((m || l).ability)}</p></div></div>`;
+}
+
 export function monsterCard(id, opts = {}) {
     const m = MONSTER[id];
     if (!m) return '';
@@ -227,21 +235,24 @@ export function bigMonsterCard(id, opts = {}) {
             <div class="bm-name">${esc(m.name)}</div>
             <div class="bm-ab">${esc(m.ability)}</div>
         </div>
-        <div class="bm-right">${b.attacks.map((a, i) => `<div class="bm-atk ${opts.hi === i + 1 ? 'hi' : ''}">${claws(i + 1)}<b>${esc(a.name)}</b><span>${esc(a.text)}</span></div>`).join('')}</div>
+        <div class="bm-right">${b.attacks.map((a, i) => `<div class="bm-atk ${(opts.disabled || []).includes(i + 1) ? 'disabled' : ''} ${opts.hi === i + 1 ? 'hi' : ''}">${claws(i + 1)}<b>${esc(a.name)}</b><span>${esc(a.text)}</span></div>`).join('')}</div>
     </div>`;
 }
 // Readable detail view, kept separate from the compact combat card.
 export function monsterDetails(id, opts = {}) {
     const m = MONSTER[id], b = BIG[id];
-    if (!m || !b) return monsterCard(id, { big: true });
-    const lv = ['', 'I', 'II', 'III'][m.level];
+    if (!b) return monsterCard(id, { big: true });
+    // Dagon lives in the Skellige data set rather than the regular monster roster.
+    const data = m || (id === 'DAGON' ? DAGON : null);
+    if (!data) return '';
+    const lv = ['', 'I', 'II', 'III'][data.level];
     return `<div class="monster-details">
         <section class="md-portrait"><div class="md-art" style="background-image:${artCss(id, '#5a2a2a', 'skull')}"></div>
-            <div class="md-heading"><h3>${esc(m.name)}</h3><span>Уровень ${lv} · Жизнь ${m.life}</span></div>
-            <div class="md-passive"><b>Особая способность</b><p>${esc(m.ability)}</p></div></section>
-        <section class="md-rules"><h3>Способность сброса</h3><article><b>${esc(b.discard.name)}</b><p>${esc(b.discard.text)}</p></article>
-            <h3>Особые атаки</h3>${b.attacks.map((a, i) => `<article><b>${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`).join('')}</section>
-        <section class="md-vulns"><h3>Уязвимости</h3>${(b.vulns || []).map((t, i) => `<article class="${(opts.have || []).includes(i + 1) ? 'have' : ''}"><b>${VROMAN[i]}</b><span>${esc(t)}</span></article>`).join('')}</section>
+            <div class="md-heading"><h3>${esc(data.name)}</h3><span>Уровень ${lv} · Жизнь ${data.life}</span></div>
+            <div class="md-passive"><b>Особая способность</b><p>${esc(data.ability)}</p></div></section>
+        <section class="md-rules"><h3>Особые атаки</h3>${b.attacks.map((a, i) => `<article><b>${claws(i + 1)} ${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`).join('')}
+            <h3>Способность сброса</h3><article><b>${esc(b.discard.name || 'Сброс особой карты')}</b><p>${esc(b.discard.text || (id === 'DAGON' ? 'При сбросе особой боевой карты применяется эффект, указанный правилами Дагона.' : ''))}</p></article></section>
+        <section class="md-vulns"><h3>Уязвимости</h3>${(opts.have || []).map(n => n).sort((a, b) => Number((opts.have || []).includes(b)) - Number((opts.have || []).includes(a))).map(n => `<article class="have"><b>${VROMAN[n - 1]}</b><span>${icon('track')} ${esc((b.vulns || [])[n - 1] || '')} <strong aria-label="Активная уязвимость">✓</strong></span></article>`).join('')}${(b.vulns || []).map((t, i) => i + 1).filter(n => !(opts.have || []).includes(n)).map(n => `<article class="inactive"><b>${VROMAN[n - 1]}</b><span>${icon('track')} ${esc((b.vulns || [])[n - 1])}</span></article>`).join('')}</section>
     </div>`;
 }
 export function bigMonsterBack(id, opts = {}) {

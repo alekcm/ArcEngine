@@ -2052,7 +2052,7 @@ STEPS.removeAsk = (state) => {
         log(state, `${p.name}: верхняя карта колоды «${CARDS[id].name}» убрана из игры`);
         return;
     }
-    ask(state, { seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: 1, max: 1, title: 'Атака монстра', text: 'Выберите и уберите из игры 1 карту из руки.', op: 'removeDo', args: { fight: 1 } });
+    ask(state, { seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: 1, max: 1, title: 'Атака монстра', text: p.deck.length ? 'Выберите и уберите из игры 1 карту из руки.' : 'В вашей колоде больше нет карт. Урон исчерпал колоду, поэтому теперь нужно убрать из игры 1 карту из руки — она тоже уменьшает вашу оставшуюся жизнь.', op: 'removeDo', args: { fight: 1 } });
 };
 STEPS.removeDo = (state, step) => {
     const p = fp(state);
