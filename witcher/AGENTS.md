@@ -26,7 +26,7 @@ client/                 браузер: app.js (связь, события, кл
                         миниатюры, камера), hud.js, prompt.js, fight.js, poker.js, lobby.js,
                         cards.js (лица карт; арт — client/art/<ID>.*, иначе заглушка), icons.js (SVG),
                         sound.js (процедурный звук), store.js (Store — не localStorage напрямую),
-                        toon.js (toon-материал и тушь по переходам нормалей миниатюр), fonts/ (OFL, LICENSE.md)
+                        toon.js (toon-материал без обводки), fonts/ (OFL, LICENSE.md)
 client/assets/cards/    рамки, медальоны, глифы, пергамент — вырезаны tools/frames.mjs из сканов
 client/assets/continent.jpg  поле (вырезано из Witcher/Прочее/Игровой стол.jpg)
 tools/check.mjs         ЕДИНЫЕ ВОРОТА — гонять перед коммитом
@@ -42,7 +42,8 @@ tools/art.mjs           арт карт из фото в Witcher/ → client/art
 tools/frames.mjs        разовая нарезка лиц карт из сканов (нужен sharp, не зависимость игры)
 tools/sim.mjs           партии ботов: node witcher/tools/sim.mjs [игр] [игроков] (MODE=mmr — все правила стола)
 tools/scenarios.mjs     песочницы (битва, покер, исследование, снаряжение, середина партии) — в лобби как сохранения
-tools/import.mjs obj.mjs  импорт md → данные; OBJ → меш
+tools/import.mjs obj.mjs  импорт md → данные; OBJ → меш с UV для текстур
+tools/assets.py       подготовка добавленных текстур, жетонов и иллюстраций (Python + Pillow)
 ```
 
 Правила кода: комментарии по-английски, строки интерфейса по-русски; без эмодзи (в UI —

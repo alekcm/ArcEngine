@@ -22,7 +22,7 @@ import { viewFor } from './shared/view.mjs';
 import { botCommand } from './shared/bots.mjs';
 import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeLobbyExp, normalizeTurnVariant, normalizeBalance } from './shared/data/rules-data.mjs';
 import { MONSTERS, LEGENDS } from './shared/data/gen-data.mjs';
-import { objToMesh } from './tools/obj.mjs';
+import { objToMesh, objToTexturedMesh } from './tools/obj.mjs';
 import { writeScenarios, SCENARIO_NAMES } from './tools/scenarios.mjs';
 
 const HERE = path.dirname(url.fileURLToPath(import.meta.url));
@@ -66,6 +66,7 @@ const MODEL_FILES = {};
 for (const [k, s] of Object.entries(SCHOOLS)) MODEL_FILES['w-' + k] = path.join(REPO, s.model);
 for (const m of MONSTERS) MODEL_FILES[m.id] = path.join(REPO, 'Witcher', 'Миниатюры монстров', m.model);
 for (const m of LEGENDS) MODEL_FILES[m.id] = path.join(REPO, 'Witcher', 'Легендарные монстры', m.model);
+MODEL_FILES.SHIP = path.join(REPO, 'Witcher', 'Прочее', 'Корабль.obj');
 MODEL_FILES.DAGON = path.join(REPO, 'Witcher', 'Миниатюры монстров', 'Дагон.obj');   // «Скеллиге»
 const modelCache = new Map();
 const MODEL_TRIS = 40000;
@@ -74,7 +75,11 @@ function modelJson(key, tris = MODEL_TRIS) {
     if (modelCache.has(ck)) return modelCache.get(ck);
     const file = MODEL_FILES[key];
     if (!file || !fs.existsSync(file)) return null;
-    const json = JSON.stringify(objToMesh(fs.readFileSync(file, 'utf8'), { targetTris: tris }));
+    const source = fs.readFileSync(file, 'utf8');
+    const texture = path.join(HERE, 'client', 'assets', 'models', key + '.jpg');
+    const mesh = fs.existsSync(texture) ? objToTexturedMesh(source) : null;
+    if (mesh) mesh.texture = '/client/assets/models/' + key + '.jpg';
+    const json = JSON.stringify(mesh || objToMesh(source, { targetTris: tris }));
     modelCache.set(ck, json);
     return json;
 }

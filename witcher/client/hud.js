@@ -47,7 +47,7 @@ function renderPlayers(v) {
     box.innerHTML = v.players.map(p => {
         const sc = SCHOOLS[p.school];
         const tr = Array.from({ length: WIN }, (_, i) => `<i class="${i < p.track ? 'on' : ''}"></i>`).join('');
-        const tracks = ['forest', 'mountain', 'water'].map(t => `<span class="c-${t}" title="Жетон следа: ${TERRAIN_NAME[t]}">${icon('track', p.trackTokens[t] ? 'on' : '')}</span>`).join('');
+        const tracks = ['forest', 'mountain', 'water'].map(t => `<span class="c-${t}" title="Жетон следа: ${TERRAIN_NAME[t]}"><img class="terrain-token ${p.trackTokens[t] ? 'on' : ''}" src="assets/tokens/${t}.png" alt=""></span>`).join('');
         return `<div class="pl panel ${p.seat === act ? 'active' : ''} ${p.seat === S.you ? 'me' : ''}" style="--sc:${sc.color}" data-seat="${p.seat}" title="Нажмите, чтобы посмотреть информацию о персонаже">
             <div class="hd">${p.bot ? icon('bot', '', 'Бот') : ''}<span class="nm">${esc(p.name)}</span><small style="color:var(--dim)">${esc(sc.name)} · ур. ${p.level}</small>${v.turnVariant === 'rounds' && (v.roundPassed || []).includes(p.seat) ? '<small style="color:var(--gold2)" title="Игрок уже завершил раунд и ходит только в следующем"> · раунд окончен</small>' : ''}<button type="button" class="pl-info" data-player-info="${p.seat}" aria-label="Информация о персонаже ${esc(p.name)}" title="Способность и уровни специализации">?</button></div>
             <div class="stats">
@@ -61,7 +61,7 @@ function renderPlayers(v) {
                 ${(p.vulns || []).length ? `<span class="c-vuln" title="Жетоны уязвимостей (лицом вверх): ${esc(p.vulns.map(x => TERRAIN_NAME[x.terrain] + ' ' + VROMAN[x.n - 1]).join(', '))}">${icon('skull')}${p.vulns.length}</span>` : ''}
                 ${v.legend ? `<span title="Жетоны руин: каждый сбрасывает карту из запаса жизни легендарного монстра" style="color:#c8b898">${icon('skull')}${p.ruinCount != null ? p.ruinCount : (p.ruins || []).length}</span>` : ''}
                 ${(p.gifts || []).length ? `<span title="Дары Дагона:\n${esc(p.gifts.map(g => '• ' + GIFT[g].text).join('\n') + '\n' + GIFT_SECOND)}" style="color:#6fc7cf">${icon('elixir')}${p.gifts.length}</span>` : ''}
-                ${p.skToken ? `<span title="Жетон следа Дагона: в битве с Дагоном вы ходите первым" style="color:#6fc7cf">${icon('track')}Д</span>` : ''}
+                ${p.skToken ? `<span title="Жетон следа Дагона: в битве с Дагоном вы ходите первым" style="color:#6fc7cf"><img class="hud-token" src="assets/tokens/dagon.png" alt="">Д</span>` : ''}
                 ${p.secretCount ? `<span title="Тайные события (зачитает другому игроку)">${icon('card')}${p.secretCount}</span>` : ''}
                 <span class="tracks">${tracks}</span>
             </div>
@@ -151,7 +151,7 @@ function renderMonsters(v) {
         const m = MONSTER[s.mon];
         const vb = (v.vulnBoard || []).find(x => x.terrain === s.terrain);
         const vulnTxt = vb ? ` · <span class="c-vuln" title="Жетон уязвимости этого монстра лежит лицом вниз в локации ${esc(LOC[vb.loc].name)}">${icon('skull')}${esc(LOC[vb.loc].name)}</span>` : '';
-        const hunters = v.players.filter(p => p.trackTokens[s.terrain]).map(p => `<i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${SCHOOLS[p.school].color}" title="${esc(p.name)}: жетон следа"></i>`).join('');
+        const hunters = v.players.filter(p => p.trackTokens[s.terrain]).map(p => `<img class="hud-token" src="assets/tokens/${esc(p.school)}.png" title="${esc(p.name)}: жетон следа" alt="">`).join('');
         return `<div class="mslot panel" style="--tc:${TERRAIN_COLOR[s.terrain]}" data-slot="${i}" role="button" tabindex="0" aria-label="Открыть карточку монстра: ${esc(m.name)}" title="Нажмите, чтобы открыть подробную карточку: ${esc(m.name)}">
             <div class="mini" style="background-image:${artCss(s.mon, '#5a2a2a', 'skull')}"></div>
             <div class="inf"><b>${esc(m.name)} <span class="lvb">${['', 'I', 'II', 'III'][m.level]}</span></b>

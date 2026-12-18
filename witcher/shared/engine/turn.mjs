@@ -153,10 +153,10 @@ STEPS.levelCheck = (state, step) => {
         drawCards(state, p, n);
     }
 };
-/** Item nouns: mages under the alternative balance see «алхимические составы» and «глифы». */
+/** Item nouns: mages under the alternative balance see «алхимические составы» and «руны». */
 const elixirNoun = (state, p) => (altOn(state) && isMage(p) ? 'алхимический состав' : 'эликсир');
-const mutNoun = (state, p) => (altOn(state) && isMage(p) ? 'глиф' : 'мутаген');
-const mutNounPl = (state, p) => (altOn(state) && isMage(p) ? 'глифа' : 'мутагена');
+const mutNoun = (state, p) => (altOn(state) && isMage(p) ? 'руну' : 'мутаген');
+const mutNounPl = (state, p) => (altOn(state) && isMage(p) ? 'руны' : 'мутагена');
 
 /** Mutagen: reveal 3, keep 1, shuffle the other 2 back (По следу монстра.md p. 3). */
 STEPS.mutagenGain = (state, step) => {
@@ -166,7 +166,7 @@ STEPS.mutagenGain = (state, step) => {
     if (!top.length) { log(state, 'Колода мутагенов пуста'); return; }
     if (top.length === 1 || p.bot) { push(state, { op: 'mutagenTake', seat: p.seat, ids: [top[0]], rest: top.slice(1) }); return; }
     const w = mutNoun(state, p);
-    ask(state, { seat: p.seat, kind: 'cards', from: 'mutagens', ids: top, min: 1, max: 1, big: true, title: w === 'глиф' ? 'Глиф' : 'Мутаген', text: `Выберите 1 ${w}. Его эффект можно применять раз в каждой битве; остальные вернутся в колоду.`, op: 'mutagenTake', args: { seat: p.seat, rest: top } });
+    ask(state, { seat: p.seat, kind: 'cards', from: 'mutagens', ids: top, min: 1, max: 1, big: true, title: w === 'руну' ? 'Руна' : 'Мутаген', text: `Выберите 1 ${w}. Эффект можно применять раз в каждой битве; остальные вернутся в колоду.`, op: 'mutagenTake', args: { seat: p.seat, rest: top } });
 };
 STEPS.mutagenTake = (state, step) => {
     const p = state.players[step.seat];
@@ -244,11 +244,11 @@ STEPS.recipeAsk = (state, step) => {
         if (!ids.includes(id)) ids.push(id);
     }
     const canMut = trailOn(state, 'mutagens') && (state.mutagenDeck || []).length > 0;
-    const muts = altOn(state) && isMage(p) ? 'глифа' : 'мутагена';
+    const muts = altOn(state) && isMage(p) ? 'руны' : 'мутагена';
     // The pick opens the top cards of the deck — a nearly empty deck opens fewer than 5.
     const mlen = Math.min(5, (state.mutagenDeck || []).length);
     const mneed = Math.min(2, mlen);
-    const mword = mneed === 1 ? (isMage(p) ? 'глиф' : 'мутаген') : muts;
+    const mword = mneed === 1 ? (isMage(p) ? 'руну' : 'мутаген') : muts;
     ask(state, {
         seat: p.seat, kind: 'cards', from: 'elixirs', ui: 'potion', recipe: true, ids,
         min: canMut ? 0 : 1, max: 1, title: 'Алхимия',
@@ -257,7 +257,7 @@ STEPS.recipeAsk = (state, step) => {
             : 'Выберите зелье: его рецепт будет улучшен до конца партии — все копии этого зелья усилятся, и вы сразу возьмёте одну копию себе.')
             + ' Наведите курсор на зелье — увидите улучшенную версию.',
         op: 'recipeTake', args: { seat: p.seat },
-        ...(canMut ? { skipLabel: `Взять ${altOn(state) && isMage(p) ? 'глифы' : 'мутагены'} вместо рецепта` } : {}),
+        ...(canMut ? { skipLabel: `Взять ${altOn(state) && isMage(p) ? 'руны' : 'мутагены'} вместо рецепта` } : {}),
     });
 };
 STEPS.recipeTake = (state, step) => {
@@ -266,7 +266,7 @@ STEPS.recipeTake = (state, step) => {
     const id = String((step.ids || [])[0] || '').split('#')[0];
     if (!id) {
         // Declined: the mutagen pick instead of the recipe — the choice cannot come back.
-        const muts = isMage(p) ? 'глифы' : 'мутагены';
+        const muts = isMage(p) ? 'руны' : 'мутагены';
         log(state, `${p.name}: отказывается от рецепта Алхимии — вместо него ${muts}`);
         if (trailOn(state, 'mutagens')) push(state, { op: 'mutagenPick2', seat: p.seat });
         return;
@@ -294,8 +294,8 @@ STEPS.mutagenPick2 = (state, step) => {
     if (!top.length) return;
     const need = Math.min(2, top.length);
     if (p.bot || p.away) { push(state, { op: 'mutagenPick2Do', seat: p.seat, ids: top.slice(0, need), rest: top }); return; }
-    const word = need === 1 ? (isMage(p) ? 'глиф' : 'мутаген') : mutNounPl(state, p);
-    ask(state, { seat: p.seat, kind: 'cards', from: 'mutagens', big: true, ids: top, min: need, max: need, title: mutNounPl(state, p) === 'глифа' ? 'Глифы' : 'Мутагены', text: `Рост Алхимии: выберите ${need} ${word} из ${top.length} открытых — они останутся у вас, остальные вернутся в колоду.`, op: 'mutagenPick2Do', args: { seat: p.seat, rest: top } });
+    const word = need === 1 ? (isMage(p) ? 'руну' : 'мутаген') : mutNounPl(state, p);
+    ask(state, { seat: p.seat, kind: 'cards', from: 'mutagens', big: true, ids: top, min: need, max: need, title: mutNounPl(state, p) === 'руны' ? 'Руны' : 'Мутагены', text: `Рост Алхимии: выберите ${need} ${word} из ${top.length} открытых — они останутся у вас, остальные вернутся в колоду.`, op: 'mutagenPick2Do', args: { seat: p.seat, rest: top } });
 };
 STEPS.mutagenPick2Do = (state, step) => {
     const p = state.players[step.seat];

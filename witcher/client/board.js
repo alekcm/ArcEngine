@@ -52,11 +52,20 @@ function buildMesh(scene, data, name) {
     if (vol > 0) for (let t = 0; t < idx.length; t += 3) { const x = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = x; }
     vd.positions = p;
     vd.indices = idx;
-    const normals = [];
-    BABYLON.VertexData.ComputeNormals(p, idx, normals);
-    vd.normals = normals;
+    if (data.uv) vd.uvs = data.uv;
+    if (data.n) { vd.normals = data.n.slice(); for (let k = 2; k < vd.normals.length; k += 3) vd.normals[k] = -vd.normals[k]; }
+    else { const normals = []; BABYLON.VertexData.ComputeNormals(p, idx, normals); vd.normals = normals; }
     vd.applyToMesh(m);
     return m;
+}
+
+function modelMaterial(scene, name, color, data) {
+    const material = toonMaterial(scene, name, data.texture ? '#ffffff' : color);
+    if (data.texture && data.uv) {
+        material.diffuseTexture = new BABYLON.Texture(data.texture, scene);
+        material.diffuseTexture.hasAlpha = false;
+    }
+    return material;
 }
 
 export class Board {
@@ -265,7 +274,7 @@ export class Board {
             model.parent = root; model.position.y = 0.034;
             model.scaling.setAll(scale);
             model.isPickable = false;
-            model.material = toonMaterial(this.scene, name + 'mm', color, null, true);
+            model.material = modelMaterial(this.scene, name + 'mm', color, data);
             this.shadows.addShadowCaster(model);
             model.receiveShadows = true;
         }
@@ -401,7 +410,7 @@ export class Board {
             const c = st.marker = BABYLON.MeshBuilder.CreateCylinder('dagonTok', { diameter: 0.34, height: 0.07, tessellation: 24 }, this.scene);
             const m = new BABYLON.StandardMaterial('dagonTokM', this.scene);
             m.diffuseColor = BABYLON.Color3.FromHexString('#2a7f86'); m.emissiveColor = BABYLON.Color3.FromHexString('#2a7f86').scale(0.3);
-            c.material = m; c.isPickable = false; this.shadows.addShadowCaster(c);
+            c.material = m; c.isPickable = false; this.tokenFace(c, 'dagon', 0.34, 0.07); this.shadows.addShadowCaster(c);
         }
         st.marker.setEnabled(!up);
         if (!up) { const p = pxWorld(DAGON_TRACK[sk.track]).add(new BABYLON.Vector3(0, 0.04, 0)); if (st.track == null) st.marker.position = p; else if (st.track !== sk.track) this.slide(st.marker, p); }
@@ -421,23 +430,16 @@ export class Board {
     }
     makeShip(name) {
         const root = new BABYLON.TransformNode(name, this.scene);
-        const wood = new BABYLON.StandardMaterial(name + 'w', this.scene);
-        wood.diffuseColor = new BABYLON.Color3(0.42, 0.27, 0.14); wood.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
-        const sail = new BABYLON.StandardMaterial(name + 's', this.scene);
-        sail.diffuseColor = new BABYLON.Color3(0.78, 0.2, 0.16); sail.specularColor = new BABYLON.Color3(0, 0, 0); sail.backFaceCulling = false;
-        const hull = BABYLON.MeshBuilder.CreateCylinder(name + 'h', { diameterTop: 0.2, diameterBottom: 0.1, height: 0.62, tessellation: 12 }, this.scene);
-        hull.rotation.z = Math.PI / 2; hull.scaling.z = 0.75; hull.position.y = 0.07; hull.parent = root; hull.material = wood;
-        for (const s of [-1, 1]) {
-            const prow = BABYLON.MeshBuilder.CreateCylinder(name + 'p' + s, { diameterTop: 0, diameterBottom: 0.07, height: 0.16, tessellation: 8 }, this.scene);
-            prow.position = new BABYLON.Vector3(s * 0.33, 0.14, 0); prow.rotation.z = -s * 0.5; prow.parent = root; prow.material = wood;
-        }
-        const mast = BABYLON.MeshBuilder.CreateCylinder(name + 'm', { diameter: 0.025, height: 0.5, tessellation: 6 }, this.scene);
-        mast.position.y = 0.36; mast.parent = root; mast.material = wood;
-        const cloth = BABYLON.MeshBuilder.CreatePlane(name + 'c', { width: 0.34, height: 0.26 }, this.scene);
-        cloth.position = new BABYLON.Vector3(0, 0.42, 0.02); cloth.rotation.y = Math.PI / 2; cloth.parent = root; cloth.material = sail;
-        for (const m of [hull, mast, cloth]) { m.isPickable = false; this.shadows.addShadowCaster(m); }
         root.rotation.y = -0.3;
-        root.scaling.setAll(1.7);
+        fetchMesh('SHIP').then(data => {
+            if (!data || root.isDisposed()) return;
+            const model = buildMesh(this.scene, data, name + 'model');
+            model.parent = root;
+            model.scaling.setAll(1.05 / Math.max(1, data.w || 1, data.d || 1));
+            model.material = modelMaterial(this.scene, name + 'material', '#805b38', data);
+            model.isPickable = false;
+            this.shadows.addShadowCaster(model);
+        });
         return root;
     }
     makeIslandTile(n) {
@@ -458,6 +460,17 @@ export class Board {
         return tile;
     }
 
+    // A picture on the top face; the coloured cardboard edge remains visible.
+    tokenFace(parent, key, diameter, height) {
+        const face = BABYLON.MeshBuilder.CreateGround(parent.name + '-face', { width: diameter * 0.94, height: diameter * 0.94 }, this.scene);
+        face.parent = parent; face.position.y = height / 2 + 0.002; face.isPickable = false;
+        const mat = new BABYLON.StandardMaterial(parent.name + '-face-mat', this.scene);
+        mat.diffuseTexture = new BABYLON.Texture('assets/tokens/' + key + '.png', this.scene);
+        mat.diffuseTexture.hasAlpha = true; mat.useAlphaFromDiffuseTexture = true;
+        mat.specularColor = BABYLON.Color3.Black();
+        face.material = mat;
+    }
+
     /** Hunt markers: a small coin-like token on each location with gold from a hunt. */
     syncMarkers(list) {
         const keep = new Set();
@@ -470,6 +483,8 @@ export class Board {
             const m = new BABYLON.StandardMaterial('mkm' + key, this.scene);
             m.diffuseColor = BABYLON.Color3.FromHexString(mk.color); m.emissiveColor = BABYLON.Color3.FromHexString(mk.color).scale(0.25);
             c.material = m; c.isPickable = false;
+            const token = mk.vuln ? 'vuln-' + mk.terrain : mk.quest ? 'quest' : mk.school;
+            if (token) this.tokenFace(c, token, mk.vuln ? 0.34 : mk.quest ? 0.3 : 0.26, mk.vuln ? 0.08 : 0.05);
             c.metadata = { dy: mk.ruin ? 0.045 : mk.vuln ? 0.04 : 0.03 + (mk.i || 0) * 0.05 };
             c.position = this.ground(pinWorld(mk.loc).add(mk.ruin ? new BABYLON.Vector3(0.05, 0.045, 0.45) : mk.vuln ? new BABYLON.Vector3(0.42, 0.04, -0.05) : new BABYLON.Vector3(-0.42 + (mk.i || 0) * 0.14, 0.03 + (mk.i || 0) * 0.05, -0.05)));
             this.shadows.addShadowCaster(c);
@@ -563,7 +578,7 @@ export class Preview {
         if (data) {
             const m = buildMesh(this.scene, data, 'pvm');
             m.parent = root;
-            m.material = toonMaterial(this.scene, 'pvmat', SCHOOLS[school].color, null, true);
+            m.material = modelMaterial(this.scene, 'pvmat', SCHOOLS[school].color, data);
             this.pm = m;
         }
         this.node = root;

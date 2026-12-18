@@ -77,3 +77,41 @@ function cluster(vs, tris, min, size, G) {
     }
     return { pos: p2, idx };
 }
+
+/** Preserve OBJ UV seams and vertex normals for supplied miniature textures. */
+export function objToTexturedMesh(text) {
+    const positions = [], uvs = [], normals = [], faces = [];
+    for (const raw of text.split('\n')) {
+        const parts = raw.trim().split(/\s+/), type = parts.shift();
+        if (type === 'v') positions.push(parts.slice(0, 3).map(Number));
+        else if (type === 'vt') uvs.push(parts.slice(0, 2).map(Number));
+        else if (type === 'vn') normals.push(parts.slice(0, 3).map(Number));
+        else if (type === 'f' && parts.length >= 3) {
+            const face = parts.map(part => part.split('/').map((x, j) => {
+                const index = Number(x), size = [positions.length, uvs.length, normals.length][j];
+                return index < 0 ? size + index + 1 : index;
+            }));
+            for (let j = 1; j + 1 < face.length; j++) faces.push(face[0], face[j], face[j + 1]);
+        }
+    }
+    if (!positions.length || !uvs.length || !faces.length) return null;
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (const p of positions) for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], p[i]); max[i] = Math.max(max[i], p[i]); }
+    const height = max[1] - min[1] || 1, centerX = (min[0] + max[0]) / 2, centerZ = (min[2] + max[2]) / 2;
+    const p = [], uv = [], n = [], i = [], unique = new Map();
+    const resolve = (idx, arr) => idx > 0 ? arr[idx - 1] : idx < 0 ? arr[arr.length + idx] : null;
+    let hasNormals = true;
+    for (const f of faces) {
+        const key = f.join('/');
+        if (!unique.has(key)) {
+            const pos = resolve(f[0], positions), tex = resolve(f[1], uvs), norm = resolve(f[2], normals);
+            if (!pos || !tex) return null;
+            unique.set(key, p.length / 3);
+            p.push((pos[0] - centerX) / height, (pos[1] - min[1]) / height, (pos[2] - centerZ) / height);
+            uv.push(tex[0], tex[1]);
+            if (norm) n.push(...norm); else { hasNormals = false; n.push(0, 0, 0); }
+        }
+        i.push(unique.get(key));
+    }
+    return { p, i, uv, n: hasNormals ? n : null, w: (max[0] - min[0]) / height, d: (max[2] - min[2]) / height };
+}

@@ -561,10 +561,10 @@ test('альт: чародеи видят «алхимические соста�
     assert.equal(potionName(st, mage, 'POTION-05'), 'Состав на основе Каэлума');
     assert.equal(potionName(st, mage, 'POTION-06'), 'Состав на основе Эфира');
     assert.equal(potionName(st, mage, 'POTION-07'), 'Состав на основе Ребиса');
-    assert.equal(mutagenName(st, mage, 'MUT-01'), 'Глиф Аксия');
-    assert.equal(mutagenName(st, mage, 'MUT-13'), 'Глиф Аксия');
-    assert.equal(mutagenName(st, mage, 'MUT-08'), 'Глиф Ирден');
-    assert.equal(mutagenName(st, mage, 'MUT-12'), 'Глиф Ирден');
+    assert.equal(mutagenName(st, mage, 'MUT-01'), 'Руна Даждьбог');
+    assert.equal(mutagenName(st, mage, 'MUT-13'), 'Руна Даждьбог');
+    assert.equal(mutagenName(st, mage, 'MUT-08'), 'Руна Стрибог');
+    assert.equal(mutagenName(st, mage, 'MUT-12'), 'Руна Стрибог');
     // Witchers and the classic balance keep the printed names.
     assert.equal(potionName(st, witcher, 'POTION-01#3'), 'Ласточка');
     assert.equal(mutagenName(st, witcher, 'MUT-01'), 'Красный мутаген');
@@ -577,7 +577,7 @@ test('альт: чародей видит глифы вместо мутаген
     const st = newGame({ seed: 22, exp: TRAIL_ALL, balance: 'alt', players: [{ name: 'M', school: 'alzur' }] });
     push(st, { op: 'raiseSkill', seat: 0, skill: 'alchemy', why: 'тест' });
     run(st);
-    assert.equal(st.prompt?.skipLabel, 'Взять глифы вместо рецепта');
+    assert.equal(st.prompt?.skipLabel, 'Взять руны вместо рецепта');
 });
 
 test('альт: трофей Дагона двигает жетон трофеев и в обычном режиме, и в Легендарной охоте', () => {

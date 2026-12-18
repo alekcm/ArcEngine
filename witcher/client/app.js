@@ -122,12 +122,12 @@ function onState(m) {
     b.syncWitchers(v.players);
     b.syncMonsters(v.slots);
     const markers = [];
-    for (const p of v.players) p.hunts.forEach((h, i) => markers.push({ key: `h${p.seat}-${h.loc}`, loc: h.loc, color: SCHOOLS[p.school].color, i }));
-    for (const p of v.players) (p.quests || []).forEach((q, i) => { for (const loc of q.locs || [q.loc]) markers.push({ key: `q${p.seat}-${q.id}-${loc}`, loc, color: SCHOOLS[p.school].color, i: i + p.hunts.length, quest: true }); });
+    for (const p of v.players) p.hunts.forEach((h, i) => markers.push({ key: `h${p.seat}-${h.loc}`, loc: h.loc, color: SCHOOLS[p.school].color, school: p.school, i }));
+    for (const p of v.players) (p.quests || []).forEach((q, i) => { for (const loc of q.locs || [q.loc]) markers.push({ key: `q${p.seat}-${q.id}-${loc}`, loc, color: SCHOOLS[p.school].color, school: p.school, i: i + p.hunts.length, quest: true }); });
     // Quest tokens that spring on the other players («Цири и доп. события»).
     for (const tr of v.traps || []) markers.push({ key: `t${tr.id}`, loc: tr.loc, color: SCHOOLS[v.players[tr.owner].school].color, i: 3 + markers.filter(m => m.loc === tr.loc).length, quest: true });
     // «Уязвимости и особые атаки»: face-down vulnerability tokens (a dark-red hexagon).
-    for (const vt of v.vulnBoard || []) markers.push({ key: `v${vt.terrain}-${vt.loc}`, loc: vt.loc, color: '#8a2a22', vuln: true });
+    for (const vt of v.vulnBoard || []) markers.push({ key: `v${vt.terrain}-${vt.loc}`, loc: vt.loc, color: '#8a2a22', terrain: vt.terrain, vuln: true });
     // «Легендарная охота»: face-down ruin tokens (a grey stone) and the legendary monster.
     for (const loc of (v.legend && v.legend.ruins) || []) markers.push({ key: `r${loc}`, loc, color: '#8c8272', ruin: true });
     b.syncMarkers(markers);
@@ -181,7 +181,7 @@ function feedback(events, prev) {
             case 'quest': sfx('card'); if (board && prev && !(v.players[e.seat] && v.players[e.seat].bot)) setTimeout(() => board.focus(e.loc, 9), 300); break;
             case 'questDone': sfx('trophy'); break;
             case 'd6': sfx('dice'); break;
-            case 'mutagenGain': sfx('elixir'); if (e.seat === S.you && MUTAGEN[e.id]) banner((altOn(v) && isMage(v.players[e.seat]) ? 'Глиф — ' : 'Мутаген — ') + mutagenName(v, v.players[e.seat], e.id), 'Срабатывает раз за битву', 1800); break;
+            case 'mutagenGain': sfx('elixir'); if (e.seat === S.you && MUTAGEN[e.id]) banner((altOn(v) && isMage(v.players[e.seat]) ? 'Руна — ' : 'Мутаген — ') + mutagenName(v, v.players[e.seat], e.id), 'Срабатывает раз за битву', 1800); break;
             // «Легендарная охота»
             case 'legendCard': sfx('roar', 0.05); toast(`Легендарный монстр: ${e.pts} очк. перемещения`, 'info'); break;
             case 'legendMove': if (board && prev) board.focus(e.to, 9); break;

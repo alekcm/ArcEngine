@@ -749,3 +749,15 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Mage runes reuse mutagen effects but display their own illustrations and names. */
+.card.mutagen.mage-rune { background: #24201c; color: #f5e8c7; border: 2px solid #aa9165; display: flex; flex-direction: column; }
+.mage-rune .rune-art { flex: 1; min-height: 0; background-size: cover; background-position: center; }
+.mage-rune .rune-name { text-align: center; font-weight: bold; font-size: 12px; padding: 3px 2px; }
+.mage-rune .rune-text { font-size: 9px; line-height: 1.15; padding: 3px 5px 6px; }
+.mage-rune.big .rune-name { font-size: 17px; } .mage-rune.big .rune-text { font-size: 13px; }
+
+.pl .tracks .terrain-token, .hud-token { display: inline-block; width: 16px; height: 16px; border-radius: 50%; object-fit: cover; vertical-align: middle; }
+.pl .tracks .terrain-token { opacity: .25; } .pl .tracks .terrain-token.on { opacity: 1; }
+
+.school-token { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; margin-right: 5px; vertical-align: middle; }

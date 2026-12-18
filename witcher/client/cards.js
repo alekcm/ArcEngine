@@ -5,7 +5,7 @@
 import { S } from './ctx.js';
 import { CARDS, MONSTER, ATTACK, POTION, LOC } from '/shared/engine/util.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
-import { COLOR_NAME, TERRAIN_NAME, SKILL_NAME, SCHOOLS, potionName, mutagenName } from '/shared/data/rules-data.mjs';
+import { COLOR_NAME, TERRAIN_NAME, SKILL_NAME, SCHOOLS, potionName, mutagenName, isMage, altOn } from '/shared/data/rules-data.mjs';
 import { SKILLTROPHIES, WITCHERTROPHIES } from '/shared/data/gen-data.mjs';
 import { MAGE_TROPHY_TEXT } from '/shared/data/mages-data.mjs';
 import { EVENTS, SORCERER_EVENTS } from '/shared/data/events-data.mjs';
@@ -61,7 +61,8 @@ function iconBody(name) { return icon(name).replace(/^<svg[^>]*>/, '').replace(/
 
 /** CSS background for a card's art window: real art if present, else the placeholder. */
 export function artCss(id, base, emblem) {
-    const file = ART[id];
+    const extra = /^(M-(?:PORTAL|ULMA-AVALANCHE|ALZUR-LIGHTNING|CHAOS-CONTROL|COUNTER-ATTACK))-\d+$/.exec(id);
+    const file = ART[id] || (extra && ART[extra[1]]);
     return file ? `url('art/${encodeURI(file)}')` : `url('${placeholder(id, base, emblem)}')`;
 }
 
@@ -175,6 +176,10 @@ export function mutagenCard(id, opts = {}) {
     if (!m) return '';
     const nm = mutagenName(S.view, ownerOf(opts), id);
     const fx = fxText(m.fx) + (m.alt ? ' или ' + fxText(m.alt) : '');
+    if (altOn(S.view) && isMage(ownerOf(opts))) {
+        const art = { 'Руна Даждьбог': '01', 'Руна Девана': '02', 'Руна Зоря': '03', 'Руна Марена': '04', 'Руна Стрибог': '05' }[nm];
+        return `<div class="card mutagen mage-rune ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc(`${nm}. ${m.cond} ${fx}. Раз за битву.`)}"><div class="rune-art" style="background-image:${artCss('MAGE-RUNE-' + art)}"></div><div class="rune-name">${esc(nm)}</div><div class="rune-text">${esc(m.cond)} ${esc(fx)}. Раз за битву.</div></div>`;
+    }
     return `<div class="card mutagen ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc(`${nm}. ${m.cond} ${fx}. Раз за битву.`)}">
         <div class="art" style="background-image:${artCss(id, CARD_COLOR[m.color] || '#555', 'alchemy')}"></div>
     </div>`;
@@ -316,7 +321,7 @@ export function elixirCard(inst, opts = {}) {
             ? `${up ? 'Без потери энергии' : 'Понизьте энергию на 1'}, затем возьмите 2 карты из своей колоды.`
             : e.text;
     return `<div class="card elixir ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(nm + ': ' + effect + (up ? ' (улучшенный рецепт)' : ''))}">
-        <div class="art" style="background-image:${artCss(id, '#2c5a4a', 'potion')}"></div>
+        <div class="art" style="background-image:${artCss(mageAlt ? id.replace('POTION-', 'MAGE-POTION-') : id, '#2c5a4a', 'potion')}"></div>
         <div class="name">${esc(nm)}</div><div class="txt">${effect}</div></div>`;
 }
 

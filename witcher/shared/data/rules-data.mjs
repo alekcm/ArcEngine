@@ -203,13 +203,13 @@ export const MAGE_POTION_NAME = {
     'POTION-06': 'Состав на основе Эфира',
     'POTION-07': 'Состав на основе Ребиса',
 };
-/** Mage renames of the mutagen cards (glyphs); keyed by the printed MUT-NN id. */
+/** Mage renames of the mutagen cards (runes); keyed by the printed MUT-NN id. */
 export const MAGE_GLYPH_NAME = {
-    'MUT-01': 'Глиф Аксия', 'MUT-06': 'Глиф Аксия', 'MUT-13': 'Глиф Аксия',
-    'MUT-02': 'Глиф Квена', 'MUT-05': 'Глиф Квена', 'MUT-11': 'Глиф Квена',
-    'MUT-03': 'Глиф Игни', 'MUT-09': 'Глиф Игни', 'MUT-15': 'Глиф Игни',
-    'MUT-04': 'Глиф Аарда', 'MUT-07': 'Глиф Аарда', 'MUT-14': 'Глиф Аарда',
-    'MUT-08': 'Глиф Ирден', 'MUT-10': 'Глиф Ирден', 'MUT-12': 'Глиф Ирден',
+    'MUT-01': 'Руна Даждьбог', 'MUT-06': 'Руна Даждьбог', 'MUT-13': 'Руна Даждьбог',
+    'MUT-02': 'Руна Девана', 'MUT-05': 'Руна Девана', 'MUT-11': 'Руна Девана',
+    'MUT-03': 'Руна Зоря', 'MUT-09': 'Руна Зоря', 'MUT-15': 'Руна Зоря',
+    'MUT-04': 'Руна Марена', 'MUT-07': 'Руна Марена', 'MUT-14': 'Руна Марена',
+    'MUT-08': 'Руна Стрибог', 'MUT-10': 'Руна Стрибог', 'MUT-12': 'Руна Стрибог',
 };
 const POTION_BY_ID = Object.fromEntries(POTIONS.map(p => [p.id, p]));
 const MUTAGEN_BY_ID = Object.fromEntries(MUTAGENS.map(m => [m.id, m]));
@@ -227,12 +227,12 @@ export function mutagenName(state, owner, id) {
     return (MUTAGEN_BY_ID[key] && MUTAGEN_BY_ID[key].name) || key;
 }
 /** Category nouns for the HUD/prompts: «Эликсиры»/«Мутагены» become «Алхимические
- *  составы»/«Глифы» for mages under the alternative balance. */
+ *  составы»/«Руны» for mages under the alternative balance. */
 export function elixirCategory(state, owner) {
     return altOn(state) && isMage(owner) ? 'Алхимические составы' : 'Эликсиры';
 }
 export function mutagenCategory(state, owner) {
-    return altOn(state) && isMage(owner) ? 'Глифы' : 'Мутагены';
+    return altOn(state) && isMage(owner) ? 'Руны' : 'Мутагены';
 }
 /** The alternative balance recipe upgrades: the improved potion text for the recipe-choice
  *  hover preview (client only). `<span class="upg">` marks what changes against print; green
