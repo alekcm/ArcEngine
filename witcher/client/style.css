@@ -781,3 +781,28 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .md-vulns article.have { outline: 2px solid #c9a34a; }
 @media (max-width: 900px) { .monster-details { grid-template-columns: 1fr; } }
 #mine.hidden, #side.hidden { display: none; }
+
+/* Expanded monster reference: attacks left, portrait centered, vulnerability reference right. */
+.monster-details { grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.05fr) minmax(260px, 1fr); width: min(1280px, 100%); margin: 0 auto; }
+.md-portrait { grid-column: 2; grid-row: 1; }
+.md-rules { grid-column: 1; grid-row: 1; }
+.md-vulns { grid-column: 3; grid-row: 1; }
+.md-rules .md-threat, .md-rules .md-discard { display:flex; align-items:center; gap:8px; }
+.md-threat .ic { width:24px; height:24px; }
+.md-rules article.inactive { opacity:.42; }
+.md-vulns article { align-items:center; opacity:.52; }
+.md-vulns article.have { opacity:1; outline:0; background:#4a3927; }
+.md-vulns article b { flex:none; }
+.md-vicon { display:flex; flex-direction:column; align-items:center; gap:2px; color:#9cdb91; font-size:14px; font-weight:800; }
+.md-vicon img { width:25px; height:25px; object-fit:contain; }
+.card .g.draw b { font-size:0; }
+.card .g.draw b::after { content:attr(data-value); }
+.card.action:not(.printed) .nm { font-family:'WEv', var(--font); font-weight:700; font-size:calc(1em + 1px) !important; letter-spacing:0; }
+.card.action .nm { font-family:'WEv', var(--font); font-weight:700; }
+/* Mage scans have pale paper edges; the generic black card backing showed through transparent pixels. */
+.card.action.mage-card { background:#f4ead5; }
+@media (max-width: 900px) {
+ .monster-details { grid-template-columns: 1fr; }
+ .md-portrait,.md-rules,.md-vulns { grid-column:1; grid-row:auto; }
+ .md-portrait { order:0; }
+}
