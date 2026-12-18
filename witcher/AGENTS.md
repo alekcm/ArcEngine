@@ -46,6 +46,9 @@ tools/frames.mjs        разовая нарезка лиц карт из ск�
 tools/sim.mjs           партии ботов: node witcher/tools/sim.mjs [игр] [игроков] (MODE=mmr — все правила стола)
 tools/scenarios.mjs     песочницы (битва, покер, исследование, снаряжение, середина партии) — в лобби как сохранения
 tools/import.mjs obj.mjs  импорт md → данные; OBJ → меш
+tools/assets.test.mjs   каждый путь, который просит браузер, реально отдаётся сервером
+                        (/client/, /shared/, /libs/ и ничего больше) — иначе Babylon рисует
+                        поле красно-чёрной шахматкой «файл не найден»
 tools/headless/         безоконный просмотр 3D-сцены, когда браузера нет (NullEngine + свой
                         растеризатор): prep.mjs → build.mjs, картинки в tools/headless/.gen/out
                         (не в git). Игра эти файлы не загружает; подробности — README рядом.

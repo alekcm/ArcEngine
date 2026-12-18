@@ -102,8 +102,10 @@ export const EDGE = 18;
 
 /** Image-pixel size → world size (the map plane is 16 wide over 4096 pixels). */
 const PX = 16 / 4096;
-/** The printed board, cropped to the design frame: the artwork the 3D relief is built on. */
-const SCAN_URL = '/assets/continent.jpg';
+/** The printed board, cropped to the design frame: the artwork the 3D relief is built on.
+ *  Relative to the page (/client/), which is the only place the server mounts it — an absolute
+ *  '/assets/…' is a 403 and Babylon paints the map with its red-and-black error checker. */
+const SCAN_URL = 'assets/continent.jpg';
 /** The terrace radius of a building, image pixels. */
 export const footPx = (b) => b.foot * b.scale / PX;
 
