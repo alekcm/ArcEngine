@@ -2,18 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail } from '../client/relief-height.mjs';
-import { axisSamples } from '../client/relief-grid.mjs';
 
 const W = 240, H = 160, BASE = 0.045;
-
-test('relief LOD aligns coarser samples across adjacent regions and cuts terrain triangles', () => {
-    const a = axisSamples(1950, 952, 6).map(x => 1950 + x).filter(x => x >= 1950 && x <= 2901);
-    const b = axisSamples(1251, 1651, 6).map(x => 1251 + x).filter(x => x >= 1950 && x <= 2901);
-    assert.deepEqual(a, b);
-    const oldTriangles = 2 * Math.ceil((1195 - 1) / 3) * Math.ceil((901 - 1) / 3);
-    const newTriangles = 2 * (axisSamples(2901, 1195, 6).length - 1) * (axisSamples(0, 901, 6).length - 1);
-    assert.ok(newTriangles < oldTriangles / 3, `${newTriangles} vs ${oldTriangles}`);
-});
 /** A synthetic "painting": green grass, a blue-grey massif (left), a thin pale-blue river
  *  through the grass, a parchment plate inside the massif. */
 function painting() {

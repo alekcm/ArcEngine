@@ -22,7 +22,7 @@ import { viewFor } from './shared/view.mjs';
 import { botCommand } from './shared/bots.mjs';
 import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeLobbyExp, normalizeTurnVariant, normalizeBalance } from './shared/data/rules-data.mjs';
 import { MONSTERS, LEGENDS } from './shared/data/gen-data.mjs';
-import { objToMesh } from './tools/obj.mjs';
+import { objToMesh, objToTexturedMesh } from './tools/obj.mjs';
 import { writeScenarios, SCENARIO_NAMES } from './tools/scenarios.mjs';
 
 const HERE = path.dirname(url.fileURLToPath(import.meta.url));
@@ -76,9 +76,14 @@ function modelJson(key, tris = MODEL_TRIS) {
     const file = MODEL_FILES[key];
     if (!file || !fs.existsSync(file)) return null;
     const source = fs.readFileSync(file, 'utf8');
-    // Always serve the bounded, vertex-clustered mesh. The textured OBJ parser preserves every
-    // source face and skips targetTris reduction, causing large synchronous parse and GPU uploads.
-    const json = JSON.stringify(objToMesh(source, { targetTris: tris }));
+    // Keep supplied paint textures for models that fit the existing triangle budget. Fall back
+    // to the clustered, game-tinted mesh for unusually dense OBJ files instead of uploading an
+    // unbounded textured mesh.
+    const texture = path.join(HERE, 'client', 'assets', 'models', key + '.jpg');
+    const textured = fs.existsSync(texture) ? objToTexturedMesh(source) : null;
+    const mesh = textured && textured.i.length / 3 <= tris ? textured : objToMesh(source, { targetTris: tris });
+    if (mesh === textured) mesh.texture = '/client/assets/models/' + key + '.jpg';
+    const json = JSON.stringify(mesh);
     modelCache.set(ck, json);
     return json;
 }
