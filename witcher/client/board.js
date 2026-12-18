@@ -9,6 +9,7 @@ import { markerOffset, shipOffset } from './marker-positions.mjs';
 import { Relief, BOARD_TOON, REGIONS, footPx } from './relief.js';
 import { chooseFigureSpot } from './figure-layout.mjs';
 import { boardScaling } from './render-performance.mjs';
+import { disposeOwned } from './scene-resources.mjs';
 
 // Board pins: pixel coordinates of the location number badges on Игровой стол.jpg.
 const PINS = {
@@ -396,7 +397,7 @@ export class Board {
             if (s.mon && loc != null && !this.monsters[i]) {
                 const m = this.monsters[i] = { mon: s.mon, loc, loading: true };
                 const made = await this.makeModel(s.mon, '#8a7a6a', [0, 0.48, 0.65, 0.82][MONSTER[s.mon].level] || 0.65, 'm' + i);
-                if (this.monsters[i] !== m) { made.root.dispose(); continue; }
+                if (this.monsters[i] !== m) { disposeOwned(made.root); continue; }
                 Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
                 made.root.position = this.ground(figureSpot(loc, false));
                 this.appear(made.root);
@@ -416,7 +417,7 @@ export class Board {
         if (cur && cur.loading) return;
         const m = this.legend = { mon: L.mon, loc: L.loc, loading: true };
         const made = await this.makeModel(L.mon, '#8a6a3a', 1.25, 'legend');
-        if (this.legend !== m) { made.root.dispose(); return; }
+        if (this.legend !== m) { disposeOwned(made.root); return; }
         Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
         made.root.position = at();
         this.appear(made.root);
@@ -437,7 +438,7 @@ export class Board {
             t += this.engine.getDeltaTime() / 400;
             node.scaling.setAll(Math.max(0.01, 1 - t)); node.position.y = t * 0.6;
             this.invalidateShadows();
-            if (t >= 1) { this.scene.onBeforeRenderObservable.remove(obs); node.dispose(); }
+            if (t >= 1) { this.scene.onBeforeRenderObservable.remove(obs); disposeOwned(node); }
         });
     }
 
@@ -457,8 +458,8 @@ export class Board {
         for (const tile of Object.values(st.tiles)) tile.setEnabled(true);
         st.desiredTrack = sk.track;
         // Ships: a little longship next to the badge; slides from port to island.
-        while (st.ships.length > sk.ships.length) { st.ships.pop().node.dispose(); this.invalidateShadows(); }
-        for (const [n, tile] of Object.entries(st.tiles)) if (!sk.islands.includes(Number(n))) { tile.dispose(); delete st.tiles[n]; }
+        while (st.ships.length > sk.ships.length) { disposeOwned(st.ships.pop().node); this.invalidateShadows(); }
+        for (const [n, tile] of Object.entries(st.tiles)) if (!sk.islands.includes(Number(n))) { disposeOwned(tile); delete st.tiles[n]; }
         while (st.ships.length < sk.ships.length) st.ships.push({ node: this.makeShip('ship' + st.ships.length), loc: null });
         const at = (loc) => {
             const [dx, dy] = shipOffset(loc), scale = MAP_W / 4096;
@@ -484,7 +485,7 @@ export class Board {
         if (!st.mini) {
             const m = st.mini = { mon: 'DAGON', loading: true, track: sk.track };
             const made = await this.makeModel('DAGON', '#3a6a6a', 0.8, 'skmini');
-            if (st.mini !== m) { made.root.dispose(); return; }
+            if (st.mini !== m) { disposeOwned(made.root); return; }
             Object.assign(m, made, { loading: false });
             made.root.position = target(st.desiredTrack);
             made.root.setEnabled(st.active);
@@ -582,7 +583,7 @@ export class Board {
             if (!c.position.equalsWithEpsilon(target)) this.invalidateShadows();
             c.position = target;
         }
-        for (const k of Object.keys(this.markers)) if (!keep.has(k)) { this.markers[k].dispose(); delete this.markers[k]; this.invalidateShadows(); }
+        for (const k of Object.keys(this.markers)) if (!keep.has(k)) { disposeOwned(this.markers[k]); delete this.markers[k]; this.invalidateShadows(); }
     }
 
     /** WASD (any keyboard layout: physical keys) pans the camera over the table, RTS style. */
@@ -665,7 +666,7 @@ export class Preview {
         this.key = school;
         const data = await fetchMesh('w-' + school);
         if (this.key !== school) return;
-        if (this.node) this.node.dispose();
+        if (this.node) disposeOwned(this.node);
         const root = new BABYLON.TransformNode('pv', this.scene);
         if (data) {
             const m = buildMesh(this.scene, data, 'pvm');
