@@ -156,7 +156,14 @@ export function renderFight() {
             const t = nextText(r).join('; ');
             if (t) bannerLines.push(`<b>Ограничение хода:</b> ${esc(mageWord(t))}.`);
         }
-        if (combo.length && cErr) bannerLines.push(`<b>Комбинацию разыграть нельзя:</b> ${esc(mageWord(cErr))}`);
+        if (combo.length && cErr) {
+            let hint = '';
+            if (/Дополнительный эффект/.test(cErr))
+                hint = ' Подсказка: дополнительный эффект оплачивается энергией кнопкой под картой. Если он сейчас не действует (например, способность монстра отключает эффекты таких карт), снимите отметку кнопкой под картой — или уберите карту из комбинации.';
+            else if (/связк/i.test(cErr))
+                hint = ' Подсказка: каждая следующая карта должна соединяться связкой (цвет — в верхней части предыдущей карты). «Старшая Кровь» один раз за битву соединит любые две карты.';
+            bannerLines.push(`<b>Комбинацию разыграть нельзя:</b> ${esc(mageWord(cErr))}${hint}`);
+        }
     }
     const restrictBanner = bannerLines.length ? `<div class="restrict-banner">${bannerLines.join('<br>')}</div>` : '';
 
@@ -180,7 +187,7 @@ export function renderFight() {
     const comboHtml = oppCombo ? '<span class="empty">Соперник собирает комбинацию — смотрите сверху</span>'
         : combo.length ? combo.map((id, i) => {
         const arrow = !i ? '' : i === wlink ? `<span class="arrow blood" title="Трофей Цири: связь считается ${esc(COLOR_SHORT[CARDS[id].color])}">${icon('trophy')}</span>` : i === blood ? `<span class="arrow blood" title="Старшая Кровь: ${esc(COLOR_SHORT[CARDS[id].color])} связь">${icon('spec')}</span>` : '<span class="arrow">›</span>';
-        const card = actionCard(id, { order: i + 1, cls: 'pick' + (i >= prevAnim ? ' in' : ''), linkHi: i < combo.length - 1 && i + 1 !== blood ? (i + 1 === wlink ? wlinkIndex(CARDS[id]) : linkIndex(CARDS[id], CARDS[combo[i + 1]])) : null });
+        const card = actionCard(id, { order: i + 1, cls: 'pick huge' + (i >= prevAnim ? ' in' : ''), linkHi: i < combo.length - 1 && i + 1 !== blood ? (i + 1 === wlink ? wlinkIndex(CARDS[id]) : linkIndex(CARDS[id], CARDS[combo[i + 1]])) : null });
         const ex = mage && CARDS[id].extra;
         const payBtn = ex ? `<button class="paytog ${pay.includes(i) ? 'on' : ''}" data-pay="${i}" title="${esc(`Доп. эффект за ${ex.all ? `всю энергию (не меньше ${ex.cost})` : `${ex.cost} энергии`}: ${mageFxText(ex.fx)}. Клик — включить/выключить.`)}">${pay.includes(i) ? '✓' : '+'} ${esc(mageFxText(ex.fx))} · ${ex.all ? `вся энергия (≥${ex.cost})` : `−${ex.cost} эн.`}</button>` : '';
         return arrow + (ex ? `<div class="paycard">${card}${payBtn}</div>` : card);
@@ -278,10 +285,10 @@ export function renderFight() {
         <div class="wit panel" id="fWit" style="border-color:${SCHOOLS[ps.school].color}">
             <div class="fchar-head"><span>${esc(ps.name)} · ${esc(SCHOOLS[ps.school].name)}</span><button type="button" class="pl-info" data-fschool="1" aria-label="Подробности о персонаже ${esc(ps.name)}" title="Способность и развитие персонажа">?</button></div>
             <div class="bigstat">
-                ${isMage(ps) ? `<span class="c-shield" title="Энергия: тратится на доп. эффекты карт. Урон монстра энергию НЕ снижает — он идёт в колоду, затем в руку">${icon('wisdom')}${ps.shield}<small>энергия (макс. 4)</small></span><span title="Барьер: снижает урон следующего хода противника">${icon('shield')}${ps.barrier || 0}<small>барьер</small></span>`
-                    : `<span class="c-shield" title="Щит поглощает урон первым">${icon('shield')}${ps.shield}<small>щит (макс. ${ps.skills.defense >= 4 ? 4 : ps.skills.defense})</small></span>${ps.barrier ? `<span title="Барьер: снижает урон следующего хода противника">${icon('shield')}${ps.barrier}<small>барьер</small></span>` : ''}`}
-                <span title="Карты колоды — это и есть здоровье: урон сбрасывает их сверху">${icon('deck')}${ps.deckCount}<small>колода</small></span>
-                ${nd ? `<span class="nextdraw" title="Добор в конце хода: навык ${nd.combat} + эффекты комбинации, моды и ограничения"${nd.n === 0 ? ' style="color:#ff8f7a"' : ''}>${icon('draw')}<b>${nd.n}</b><small>добор в конце хода</small></span>` : `<span title="Карты в руке">${icon('hand')}${ps.handCount}<small>рука</small></span>`}
+                ${isMage(ps) ? `<span class="c-shield" id="fShieldChip" title="Энергия: тратится на доп. эффекты карт. Урон монстра энергию НЕ снижает — он идёт в колоду, затем в руку">${icon('wisdom')}${ps.shield}<small>энергия (макс. 4)</small></span><span id="fBarrierChip" title="Барьер: снижает урон следующего хода противника">${icon('shield')}${ps.barrier || 0}<small>барьер</small></span>`
+                    : `<span class="c-shield" id="fShieldChip" title="Щит поглощает урон первым">${icon('shield')}${ps.shield}<small>щит (макс. ${ps.skills.defense >= 4 ? 4 : ps.skills.defense})</small></span>${ps.barrier ? `<span id="fBarrierChip" title="Барьер: снижает урон следующего хода противника">${icon('shield')}${ps.barrier}<small>барьер</small></span>` : ''}`}
+                <span id="fDeckChip" title="Карты колоды — это и есть здоровье: урон сбрасывает их сверху">${icon('deck')}${ps.deckCount}<small>колода</small></span>
+                ${nd ? `<span class="nextdraw" id="fDrawChip" title="Добор в конце хода: навык ${nd.combat} + эффекты комбинации, моды и ограничения"${nd.n === 0 ? ' style="color:#ff8f7a"' : ''}>${icon('draw')}<b>${nd.n}</b><small>добор в конце хода</small></span>` : `<span title="Карты в руке">${icon('hand')}${ps.handCount}<small>рука</small></span>`}
             </div>
             <div style="font-size:12px;color:var(--dim);text-align:center">Жизнь ${isMage(ps) ? 'чародея' : 'ведьмака'} = колода + рука: ${ps.deckCount + ps.handCount}</div>
             ${ps.deckCount === 0 && !duel ? `<div style="font-size:12px;color:#f0a08a;text-align:center">Колода пуста: остаток урона сбрасывается картами из руки по вашему выбору; карты кончатся — потеря сознания.</div>` : ''}
@@ -482,13 +489,31 @@ export function fightEvents(events, prev) {
         // into new objects, so object identity cannot locate this entry in the next snapshot.
         if (e.k === 'fightStart' || (e.k === 'fightTurn' && e.who === 'witcher')) S.ui.turnMark = prev && prev.log && prev.log.length ? prev.log[prev.log.length - 1].i : null;
         if (e.k === 'monsterHit') { floatNum('fMonCard', '−' + e.n); const c = $('fMonCard'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } sfx('hit'); }
-        if (e.k === 'witcherHit') { const id = v && v.fight && v.fight.kind === 'duel' && e.seat !== focusSeat ? 'fMonCard' : 'fWit'; floatNum(id, '−' + e.n); const c = $(id); if (c) { c.classList.remove('flash-red'); void c.offsetWidth; c.classList.add('flash-red'); } sfx('hit', 0.1); }
+        if (e.k === 'witcherHit') {
+            // Damage lands on the deck chip (life = deck + hand): float there, flash the panel edge only.
+            const duelOpp = v && v.fight && v.fight.kind === 'duel' && e.seat !== focusSeat;
+            floatNum(duelOpp ? 'fMonCard' : e.seat === S.you ? 'fDeckChip' : 'fWit', '−' + e.n);
+            const c = $(duelOpp ? 'fMonCard' : 'fWit'); if (c) { c.classList.remove('flash-red'); void c.offsetWidth; c.classList.add('flash-red'); }
+            bumpChipNow(e.seat === S.you ? 'fDeckChip' : null);
+            sfx('hit', 0.1);
+        }
         if (e.k === 'monsterAttack') sfx('roar');
-        // My combo just resolved: the stats panel bumps (shield/energy, barrier and next-draw
-        // values refresh with the next render), and the monster's pool shrinks via monsterHit.
+        // My combo just resolved: animate the stat CHIPS that actually changed — shield/energy,
+        // then barrier, then the next-turn draw — one after another with floating deltas, so it
+        // is visible WHAT was added where (the monster's pool shrinks via monsterHit above).
         if (e.k === 'combo' && e.seat === S.you) {
-            const w = $('fWit'); if (w) { w.classList.remove('bump'); void w.offsetWidth; w.classList.add('bump'); }
             sfx('card');
+            const pp = prev && prev.players && prev.players[S.you];
+            const cp = v && v.players[S.you];
+            let t = 60;
+            if (pp && cp) {
+                const dShield = cp.shield - pp.shield;
+                if (dShield) { bumpChip('fShieldChip', `${dShield > 0 ? '+' : '−'}${Math.abs(dShield)} ${isMage(cp) ? 'энергии' : 'щита'}`, dShield > 0 ? 'green' : 'purple', t); t += 260; }
+                const dB = (cp.barrier || 0) - (pp.barrier || 0);
+                if (dB > 0) { bumpChip('fBarrierChip', `+${dB} барьер`, 'green', t); t += 260; }
+            }
+            const ndp = cp && v.fight ? endDrawPreview(v, cp, v.fight, null) : null;
+            if (ndp) bumpChip('fDrawChip', `добор ${ndp.n}`, 'green', t);
         }
         // The opponent's combo resolving: slam its cards across the top of the screen once.
         if (e.k === 'combo' && e.seat !== S.you && v && v.fight && v.fight.kind === 'duel') {
@@ -511,6 +536,16 @@ function replayAttack(ids) {
     host.innerHTML = `<div class="stage-label">Комбинация соперника ударила вас</div><div class="stage-row" style="display:flex;gap:6px">${ids.map(id => actionCard(id, { small: true })).join('')}</div>`;
     document.body.appendChild(host);
     setTimeout(() => host.remove(), 3000);
+}
+/** Pulse one stat chip (scale bounce) — targeted, so the eye lands on the number that changed. */
+function bumpChipNow(id) {
+    if (!id) return;
+    const el = $(id); if (!el) return;
+    el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+}
+/** Delayed chip pulse with a floating delta label (staged combo resolution). */
+function bumpChip(id, text, cls, delay) {
+    setTimeout(() => { bumpChipNow(id); if (text) floatNum(id, text, cls); }, delay);
 }
 function floatNum(id, text, cls = '') {
     const host = $(id);

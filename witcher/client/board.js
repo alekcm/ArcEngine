@@ -57,13 +57,14 @@ function figureSpot(loc, legendary) {
         const [x, y] = pxImage(PINS[loc]), [dx, dy] = markerOffset(loc);
         const radius = (legendary ? 0.625 : 0.41) * 256 + 8;
         // Mainland cities: the terrain medallion sits at the badge end of the name banner, so
-        // the figure stands at the banner's free tail (opposite the medallion), never over the
-        // banner — e.g. Цинтра (mountains left of the name): the monster goes right of the tail.
+        // the figure stands right at the banner's free tail (opposite the medallion), its base
+        // edge nearly touching the tail — e.g. Цинтра (mountains left of the name): the monster
+        // goes immediately right of the banner end, not somewhere vague on that side.
         const mainland = +loc <= 18;
         const dir = BANNER_RIGHT.has(+loc) ? 1 : -1;
-        const anchor = mainland ? [x + dir * 352, y + 4] : [x + dx, y + dy];
+        const anchor = mainland ? [x + dir * (350 + radius * 0.72), y + 4] : [x + dx, y + dy];
         FIGURE_SPOTS.set(key, chooseFigureSpot(anchor, radius, FIGURE_OBSTACLES,
-            { x0: 28, y0: 28, x1: 4068, y1: 3342 }, mainland ? dir : 0));
+            { x0: 28, y0: 28, x1: 4068, y1: 3342 }, mainland ? dir : 0, mainland ? Math.round(radius * 0.35) : 120));
     }
     const p = FIGURE_SPOTS.get(key);
     return imageWorld([p.x, p.y]);

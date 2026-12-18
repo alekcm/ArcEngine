@@ -9,12 +9,13 @@ export function intersectsCircleRect(x, y, r, rect) {
 
 /** `preferDir`: +1 prefers spots right of the anchor, -1 left of it (0 = no preference).
  *  Wrong-side spots pay a per-pixel penalty — strong enough to keep the figure on the free
- *  side of a city banner, weak enough that collisions (10000 each) still dominate. */
-export function chooseFigureSpot(anchor, radius, obstacles, bounds, preferDir = 0) {
+ *  side of a city banner, weak enough that collisions (10000 each) still dominate.
+ *  `minDist` lets a caller hug a banner tail closely instead of standing well clear of it. */
+export function chooseFigureSpot(anchor, radius, obstacles, bounds, preferDir = 0, minDist = 120) {
     let best = null;
     // Search nearby in all directions, preferring a clear spot on the landward side.  A weighted
     // fallback still returns a point in exceptionally crowded areas rather than hiding a model.
-    for (let distance = 120; distance <= 740 && (!best || distance <= best.score); distance += 20) for (let i = 0; i < 48; i++) {
+    for (let distance = minDist; distance <= 740 && (!best || distance <= best.score); distance += 20) for (let i = 0; i < 48; i++) {
         const a = i * Math.PI * 2 / 48;
         const x = anchor[0] + Math.cos(a) * distance, y = anchor[1] + Math.sin(a) * distance;
         if (x - radius < bounds.x0 || x + radius > bounds.x1 || y - radius < bounds.y0 || y + radius > bounds.y1) continue;
