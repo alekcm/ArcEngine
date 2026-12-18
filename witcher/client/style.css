@@ -446,7 +446,20 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card .g.stack { width: 54px; margin-top: 2px; }
 .card .g.top, .card .g.ret { width: 58px; }
 .card .g.energy, .card .g.dice { width: 52px; height: 52px; flex: none; color: #f4efe3; }
-.card.action .extra-text { left: 135px; top: 626px; width: 366px; height: 168px; box-sizing: border-box; border: 18px solid transparent; border-image: url('assets/cards/panel.webp') 24 fill / 18px stretch; display: flex; align-items: center; justify-content: center; text-align: center; color: #261c14; font: 25px/1.08 'WText', var(--font); }
+.card.action .extra-text { left: 135px; top: 626px; width: 366px; height: 168px; box-sizing: border-box; border: 18px solid transparent; border-image: url('assets/cards/panel.webp') 24 fill / 18px stretch; display: flex; align-items: center; justify-content: center; text-align: center; color: #261c14; font: 700 24px/1.14 'WEv', var(--font); }
+/* Crisp, readable card copy instead of the deliberately rough display face. */
+.card.action .extra-text, .card.attack .apanel { font-family: 'WEv', var(--font); }
+.card.action[style*="--cc: #fff"], .card.action[style*="--cc:#fff"], .card.action[style*="--cc: white"] { color: #211b14; filter: none; }
+.monster-details { display: grid; grid-template-columns: minmax(250px,1fr) minmax(300px,1.15fr) minmax(220px,.85fr); gap: 18px; align-items: stretch; }
+.monster-details .md-portrait { grid-column: 2; grid-row: 1; text-align: center; display:flex; flex-direction:column; align-items:center; }
+.monster-details .md-rules { grid-column: 1; grid-row: 1; }
+.monster-details .md-vulns { grid-column: 3; grid-row: 1; }
+.monster-details .md-vulns article { opacity:.48; display:flex; flex-direction:column; gap:5px; margin:8px 0; padding:8px; border-left:2px solid #87775d; }
+.monster-details .md-vulns article.have { opacity:1; border-color:#a9cf79; background:#809b3c18; }
+.monster-details .md-vulns article b { color:var(--gold2); }
+.monster-details .md-vulns article .ic { width:18px; height:18px; vertical-align:middle; }
+.monster-details article.inactive { opacity:.42; filter:grayscale(1); }
+@media(max-width:850px) { .monster-details { grid-template-columns:1fr; } .monster-details .md-portrait,.monster-details .md-rules,.monster-details .md-vulns { grid-column:1; grid-row:auto; } }
 .card.action .tab { width: 80px; height: 146px; filter: drop-shadow(0 0 1.6px #000) drop-shadow(0 0 1px #000) drop-shadow(3px 4px 3px #0009); }
 .card.action .tab i { position: absolute; inset: 0; background-size: 100% 100%; clip-path: polygon(0 1%, 84% 0, 97% 5%, 100% 30%, 96% 58%, 100% 88%, 93% 100%, 0 99%); }
 /* Link icons are centred in the tab as a group: a second or third icon pushes the first one up,
@@ -454,7 +467,10 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.action .tab .ic { position: absolute; left: 31px; right: -2px; top: 0; bottom: 0; width: auto; height: auto; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; transform: scale(.86); transform-origin: 50% 50%; }
 .card.action .tab .ic.up { top: 14px; }
 .card.action .tab.hi { filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 10px #ffd27a) drop-shadow(0 0 14px #ffd27a); }
-.card.action .nm { left: 246px; top: 822px; width: 250px; height: 36px; display: flex; align-items: center; justify-content: center; font-family: 'WName', var(--font); font-weight: 800; color: #1c1c1c; text-transform: uppercase; white-space: nowrap; letter-spacing: .2px; }
+.card.action .nm { left: 246px; top: 822px; width: 250px; height: 36px; display: flex; align-items: center; justify-content: center; font-family: 'WEv', var(--font); font-weight: 700; color: #1c1c1c; text-transform: uppercase; white-space: nowrap; letter-spacing: .2px; }
+/* Grey/white sorcerer cards have a light printed face; avoid the dark fallback card overlay. */
+.card.action[style*="--cc:#8a8b8d"] .art, .card.action[style*="--cc: #8a8b8d"] .art { filter: brightness(1.22) saturate(.72); }
+.card.action[style*="--cc:#8a8b8d"] .nm, .card.action[style*="--cc: #8a8b8d"] .nm { color:#181512; text-shadow:0 1px 0 #fff8; }
 .card.action .cs { left: 511px; top: 805px; width: 44px; height: 72px; display: flex; align-items: center; justify-content: center; font: 600 64px/1 'WNum', var(--font); color: #e6e2da; -webkit-text-stroke: 3px #1d1b19; paint-order: stroke fill; }
 .card.action .cs.down { color: #9fe08a; } .card.action .cs.up { color: #ff8f7a; }
 .card.action.printed .face .art { background-position: 50% 50%; background-size: 100% 100%; }
@@ -781,3 +797,28 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .md-vulns article.have { outline: 2px solid #c9a34a; }
 @media (max-width: 900px) { .monster-details { grid-template-columns: 1fr; } }
 #mine.hidden, #side.hidden { display: none; }
+
+/* Fight is presented as a tactical layer over the board rather than a replacement scene. */
+#fight { background:linear-gradient(180deg,rgba(5,4,3,.46),rgba(6,4,3,.22)); grid-template-columns:minmax(230px,300px) 1fr minmax(230px,300px); grid-template-rows:auto minmax(0,1fr) auto; }
+#fight .ftop { z-index:2; }
+#fight .center { grid-row:2; }
+#fight .me { align-self:end; max-height:100%; overflow:auto; }
+#fight .mon { align-self:end; max-height:100%; }
+#fight .fhand { grid-row:3; padding:8px 0 6px; gap:0; }
+#fight .fhand .card.huge { width:125px; height:194px; --cw:125px; --ch:194px; --k:.2158; }
+#fight .fhand .hslot:hover { transform:translateY(-5px); }
+#fight .flog { position:fixed; z-index:55; top:62px; left:18px; width:min(340px,35vw); max-height:30vh; overflow:auto; margin:0; background:#100d0bea; }
+#fight .fight-log-toggle { position:fixed; z-index:56; top:18px; left:18px; }
+#fight .totals { flex-wrap:wrap; justify-content:center; }
+#fight .combo { max-width:100%; min-height:0; flex-wrap:wrap; justify-content:center; }
+@keyframes fight-card-enter { from { opacity:.25; transform:translateY(-12px) scale(.96); } to { opacity:1; transform:translateY(0) scale(1); } }
+#fight .lastatk .card, #fight .combo .card { animation: fight-card-enter .28s ease-out both; }
+#fight .lifebar i { transition:width .65s cubic-bezier(.2,.8,.2,1); }
+@media(max-width:900px) { #fight { grid-template-columns:1fr 1.5fr 1fr; gap:5px; padding:8px 6px 0; } #fight .fhand .card.huge { width:94px;height:146px;--cw:94px;--ch:146px;--k:.1623; } }
+#fight .ability-reminder { color:#f2d99d; border-color:#ad7a35; background:#825b271f; }
+#fight .lastatk { position:fixed; z-index:2; top:66px; left:50%; transform:translateX(-50%); flex-direction:row; gap:10px; background:#100d0bd9; border:1px solid var(--line2); border-radius:8px; padding:7px 12px; }
+#fight .lastatk .card.attack, #fight .lastatk .card.special { transform:scale(.58); transform-origin:top left; margin-right:-60px; margin-bottom:-95px; }
+#fight .center { padding-top:96px; }
+.mslot .monster-ability { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:normal; line-height:1.25; color:#e7d6b9; }
+.card.action[style*="--cc:#8a8b8d"] .frame, .card.action[style*="--cc: #8a8b8d"] .frame { filter:brightness(1.65) contrast(.9); }
+.card.action[style*="--cc:#8a8b8d"] .face, .card.action[style*="--cc: #8a8b8d"] .face { background:#e9e4d8; }

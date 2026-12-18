@@ -18,7 +18,7 @@ import { openViewer } from './hud.js';
 import { schoolInfoHtml } from './character-info.js';
 
 let logFrom = 0;
-export function fightStarted(v) { logFrom = v.log.length ? v.log[v.log.length - 1].i - 8 : 0; S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null; S.ui.mutOff = []; S.ui.mut8 = 'dmg'; S.ui.turnMark = null; }
+export function fightStarted(v) { logFrom = v.log.length ? v.log[v.log.length - 1].i - 8 : 0; S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null; S.ui.mutOff = []; S.ui.mut8 = 'dmg'; S.ui.turnMark = null; S.ui.showFightLog = false; }
 /** «Чародеи»: indices of the combo cards whose additional effect is paid with energy. */
 const payOf = () => (S.ui.mpay || []).filter(i => i < (S.ui.combo || []).length && CARDS[S.ui.combo[i]] && CARDS[S.ui.combo[i]].extra);
 /** The index of the free «Пурга» card in the chosen combo (null — none): the printed effect
@@ -114,7 +114,8 @@ export function renderFight() {
 
     const last = f.lastAttack ? `<div class="lastatk"><span>${f.lastAttack.type === 'special' ? 'Особая атака' : 'Последняя атака'}</span>${f.lastAttack.type === 'special' ? specialCard(f.lastAttack.id, f.mon) : attackCard(f.lastAttack.id, f.lastAttack.type)}</div>` : '';
     // «Уязвимости и особые атаки»: restrictions in force now / next turn, monster's next turn, whole fight.
-    const rulesNow = (f.vuln || f.legend) ? [
+    const rulesNow = (f.vuln || f.legend || m) ? [
+        ...(m && m.ability ? [`<span class="ability-reminder">Способность монстра: ${esc(m.ability)}</span>`] : []),
         ...nextText(f.cur && f.stage === 'witcher' ? f.cur.r : null).map(t => `<span title="Действует в этом ходу битвы">${esc(t)}</span>`),
         ...nextText(f.nextW).map(t => `<span class="next" title="Следующий ход ведьмака">след. ход: ${esc(t)}</span>`),
         ...(f.nextM && f.nextM.chooseType ? ['<span class="next">след. ход монстра: тип атаки выбирается после открытия карты</span>'] : []),
@@ -151,7 +152,7 @@ export function renderFight() {
         for (const b of o.bombs || []) { const bd = bombOf(b.id); fbtns.push(btn({ label: `Бомба: ${esc(bd.name)}`, icon: icon('bomb', 'c-bomb'), why: b.err, data: `data-bomb="${esc(b.id)}"`, small: true }).replace('<button', `<button title="${esc(bd.text)}"`)); }
         const sc = SCHOOLS[p.school];
         for (const a of o.vulnActs || []) fbtns.push(btn({ label: esc(a.label), icon: icon('skull', 'c-vuln'), why: a.err, data: `data-vact="${a.i}"`, small: true }).replace('<button', `<button title="${esc(a.text)}"`));
-        if (p.school === 'cat' || p.school === 'griffin' || p.school === 'manticore' || isMage(p)) fbtns.push(btn({ label: `Специализация: ${esc(sc.spec)}`, icon: icon('spec'), why: o.spec, data: 'data-spec="1"', small: true }));
+        if (p.school === 'cat' || p.school === 'griffin' || p.school === 'manticore' || isMage(p)) fbtns.push(btn({ label: `Специализация: ${esc(sc.spec)}`, icon: icon('spec'), why: o.spec, data: 'data-spec="1"', small: true }).replace('<button', `<button title="${esc(sc.specText || sc.spec)}"`));
         if (bOpt !== undefined) {
             const bf = bloodFx(p);
             const fxTxt = `${bf.dmg ? `урон ${bf.dmg}, ` : ''}${bf.draw >= 0 ? '+' : ''}${bf.draw} карт(а) в конце хода`;
@@ -170,7 +171,7 @@ export function renderFight() {
     // Hand cards are big (readable without zoom); when they do not fit they overlap like a fan.
     // The card size mirrors .card.action.huge in style.css: @media (max-height: 900px), (max-width: 1300px).
     const handN = p ? p.hand.filter(id => !combo.includes(id)).length : 0;
-    const handW = window.innerHeight <= 900 || window.innerWidth <= 1300 ? 214 : 250;
+    const handW = window.innerHeight <= 900 || window.innerWidth <= 1300 ? 107 : 125;
     const overlap = handN > 1 ? Math.max(0, (handN * (handW + 8) - Math.min(window.innerWidth - 40, 1500)) / (handN - 1)) : 0;
     const hand = p ? p.hand.map((id, i) => {
         if (combo.includes(id)) return '';
@@ -188,7 +189,7 @@ export function renderFight() {
         if (ok) { const re = restrictError(f, p, [...combo, id]); if (re) { ok = false; why = re; } }
         if (ok && !combo.length && f.cur && f.cur.forcedFirst && p.hand.includes(f.cur.forcedFirst) && id !== f.cur.forcedFirst) { ok = false; why = 'Первой должна быть «' + CARDS[f.cur.forcedFirst].name + '»'; }
         return `<div class="hslot" style="margin-right:${-overlap}px" ${why ? `title="${esc(why)}"` : ''}>${actionCard(id, { cls: (ok ? 'pick can' : 'no') + ' huge' })}<kbd>${i + 1}</kbd></div>`;
-    }).join('') : `<span style="color:var(--dim)">Рука ${esc(fighter.name)}: ${fighter.handCount} карт</span>`;
+    }).join('') : `<span style="color:var(--dim)">В следующем ходу возьмёте ${Math.max(0, fighter.skills.combat || 0)} карт(ы)</span>`;
 
     const flog = v.log.filter(l => l.i >= logFrom).slice(-14).map(l => `<div>${esc(l.t)}</div>`).join('');
     const ps = fighter;
@@ -229,11 +230,13 @@ export function renderFight() {
         </div>
         <div class="fbtns">${fbtns.join('')}</div>
         ${mutagensHtml(ps, duel ? { ...f, once: onceOf(f, ps.seat) } : f, tot, mine)}
-        <div class="flog panel">${flog}</div>
+        <button class="btn small fight-log-toggle" type="button" data-log-toggle="1">${S.ui.showFightLog ? 'Скрыть журнал' : 'Журнал боя'}</button>
+        <div class="flog panel ${S.ui.showFightLog ? '' : 'hidden'}">${flog}</div>
     </div>
     <div class="fhand">${hand}</div>`;
 
     const fl = el.querySelector('.flog'); if (fl) fl.scrollTop = fl.scrollHeight;
+    const logToggle = el.querySelector('[data-log-toggle]'); if (logToggle) logToggle.onclick = () => { S.ui.showFightLog = !S.ui.showFightLog; renderFight(); };
     for (const b of el.querySelectorAll('[data-fschool]')) b.onclick = (e) => {
         e.stopPropagation();
         openViewer(`${ps.name} — ${SCHOOLS[ps.school].school}`, schoolInfoHtml(ps.school, { skills: ps.skills, balance: v.balance || 'classic' }));

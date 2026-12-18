@@ -128,8 +128,8 @@ function legendSlot(v) {
     return `<div class="mslot panel legend" data-legend="1" style="--tc:#b07a2a" title="${esc(m.name + ': ' + m.ability)}">
         <div class="mini" style="background-image:${artCss(L.mon, '#5a3a2a', 'skull')}"></div>
         <div class="inf"><b>${esc(m.name)} <span class="lvb" title="Памятка «Легендарной охоты», сторона ${L.side}: броня по шкале трофеев ${arm.join('/')}">${L.side}</span></b>
-        <small>${icon('move')}${esc(LOC[L.loc].name)} · ${icon('shield')}броня ${arm.join('/')}${myArmor != null ? ` (для вас ${myArmor})` : ''}</small>
-        <small>${icon('deck')}перемещение: ${L.moveDeck}${L.solo ? ' (одиночная — без замешивания)' : ''} · руины на поле ${L.ruins.length}, в запасе ${L.ruinPool}</small>
+        <small>${icon('shield')}броня для вас: ${myArmor != null ? myArmor : arm[0]} · далее ${L.moveDeck}</small>
+        <small>${icon('move')}активная способность: ${esc(m.ability)}</small>
         <div class="legend-open">${btn({ label: 'Открыть карту', icon: icon('eye'), small: true, data: 'data-show-legend="1"' })}</div>
         ${mine.length ? `<div class="ruins-row" title="Ваши жетоны руин: каждый сбрасывает 1 карту из запаса жизни монстра${v.solo ? ' (одиночная игра — 1 за каждые 2)' : ''}">${mine.map(id => ruinToken(id)).join('')}</div>` : ''}</div></div>`;
 }
@@ -143,9 +143,7 @@ function skelligeSlot(v) {
     return `<div class="mslot panel" ${up ? 'data-sk="1" role="button" tabindex="0" aria-label="Открыть подробную карту Дагона"' : ''} style="--tc:#2a7f86" title="${esc(mon ? mon.name + ': ' + (mon.ability || '') : 'Локация Дагона пуста')}">
         <div class="mini" style="background-image:${artCss(mon ? mon.id : 'DAGON', '#1d3a44', 'skull')}"></div>
         <div class="inf"><b>${up ? 'Дагон появился!' : `Дагон: деление ${sk.track + 1} из 4`}</b>
-        <small>${icon('explore')}${esc(sea)}</small>
-        <small>${icon('move')}корабли: ${sk.ships.map(n => esc(LOC[n].name)).join(', ')}</small>
-        <small>${icon('deck')}карт Скеллиге ${sk.deck} · даров ${sk.gifts}${sk.islands.length ? ` · острова: ${sk.islands.map(n => esc(LOC[n].name)).join(', ')}` : ''}</small></div></div>`;
+        <small>${icon('explore')}${up ? 'Активен' : 'Неактивен'}</small></div></div>`;
 }
 function renderMonsters(v) {
     $('monsters').innerHTML = legendSlot(v) + skelligeSlot(v) + v.slots.map((s, i) => {
@@ -154,10 +152,12 @@ function renderMonsters(v) {
         const vb = (v.vulnBoard || []).find(x => x.terrain === s.terrain);
         const vulnTxt = vb ? ` · <span class="c-vuln" title="Жетон уязвимости этого монстра лежит лицом вниз в локации ${esc(LOC[vb.loc].name)}">${icon('skull')}${esc(LOC[vb.loc].name)}</span>` : '';
         const hunters = v.players.filter(p => p.trackTokens[s.terrain]).map(p => `<img class="hud-token" src="assets/tokens/${esc(p.school)}.png" title="${esc(p.name)}: жетон следа" alt="">`).join('');
+        const tracks = v.players.reduce((n, p) => n + ((p.trackTokens && p.trackTokens[s.terrain]) ? 1 : 0), 0);
         return `<div class="mslot panel" style="--tc:${TERRAIN_COLOR[s.terrain]}" data-slot="${i}" role="button" tabindex="0" aria-label="Открыть карточку монстра: ${esc(m.name)}" title="Нажмите, чтобы открыть подробную карточку: ${esc(m.name)}">
             <div class="mini" style="background-image:${artCss(s.mon, '#5a2a2a', 'skull')}"></div>
             <div class="inf"><b>${esc(m.name)} <span class="lvb">${['', 'I', 'II', 'III'][m.level]}</span></b>
-            <small>${icon(s.terrain, 'c-' + s.terrain)}${esc(LOC[s.token] ? LOC[s.token].name : '?')} · жизнь ${m.life} ${hunters}${vulnTxt}</small></div></div>`;
+            <small>${icon(s.terrain, 'c-' + s.terrain)}${esc(TERRAIN_NAME[s.terrain])} · следов: ${tracks}</small>
+            <small class="monster-ability">${esc(m.ability)}</small></div></div>`;
     }).join('');
     for (const el of $('monsters').querySelectorAll('.mslot[data-legend]')) {
         const show = () => {
@@ -474,7 +474,7 @@ export function mapTip(loc, x, y) {
     el.innerHTML = `<b>${loc}. ${esc(L.name)}</b> <span class="c-${L.terrain}">${icon(L.terrain)}</span> ${esc(TERRAIN_NAME[L.terrain])}${L.island ? ' · остров' : L.port ? ` · ${icon('port')} порт` : ''}
         ${L.school ? `<div>${icon('school')} ${esc(SCHOOLS[L.school] ? SCHOOLS[L.school].school : 'Школа')}</div>` : ''}
         ${act ? `<div style="color:#d8ccb7">${esc(LOC_ACTION_TEXT[act.kind])}</div>` : ''}
-        ${slot ? `<div class="c-red">${icon('skull')} ${esc(MONSTER[slot.mon].name)} (ур. ${MONSTER[slot.mon].level})</div>` : ''}
+        ${slot ? `<div class="c-red">${icon('skull')} ${esc(MONSTER[slot.mon].ability)} · ур. ${MONSTER[slot.mon].level} · следов: ${v.players.reduce((n, q) => n + (q.trackTokens?.[slot.terrain] ? 1 : 0), 0)}</div>` : ''}
         ${here ? `<div>${icon('meditate')} ${here}</div>` : ''}
         ${can ? '<div class="ok">Клик — переместиться сюда</div>' : why ? `<div class="why">${why}</div>` : ''}`;
     el.classList.remove('hidden');
