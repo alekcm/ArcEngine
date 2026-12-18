@@ -14988,6 +14988,9 @@ EURules.eventRow = function eventRow(state) {
                 title: slot.faceUp ? card.title || '' : '',
                 mark: slot.faceUp ? card.mark || '' : '',
                 kind: slot.faceUp ? card.kind || '' : '',
+                // A faction card carries the realm's coat on the panel.
+                realm: slot.faceUp ? card.realm || null : null,
+                realmName: slot.faceUp ? card.realmName || '' : '',
                 collective: slot.faceUp && card.program ? card.program.recipients : null,
                 options: slot.faceUp
                     ? (card.options || []).map(o => ({ choice: o.choice, key: o.key || o.choice,
