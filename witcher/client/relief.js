@@ -16,11 +16,12 @@
 import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses } from './relief-height.mjs';
 import { toonMaterial } from './toon.js';
 import { axisSamples } from './relief-grid.mjs';
+import { SHIELD_OFFSETS } from './marker-positions.mjs';
 
 /** Lighting of everything painted on the board (soft bands, no hard glint, a faint rim). */
 export const BOARD_TOON = { bands: 4, soft: 0.07, low: 0.5, spec: 0, specSize: 0.075, rim: 0.1, rimWidth: 0.2 };
 
-/** Regions of continent.jpg (image pixels: 4096 × 3307) that are built in 3D. Angles are image
+/** Regions of continent.jpg (image pixels: 4096 × 3370) that are built in 3D. Angles are image
  *  angles in radians (0 = east, π/2 = south); a bridge's angle is the direction of its road. */
 export const REGIONS = [{
     // ---- the north-east: Kaer Morhen (3), Ban Ard (4) and the valley between them -----------
@@ -138,12 +139,12 @@ export const REGIONS = [{
 }, {
     // ---- the south-west: Doldet (13), Lok Ihor (14), Duvod (16) --------------------------------
     id: 'south-west',
-    px: [1251, 2199, 1651, 1108],
+    px: [1251, 2199, 1651, 1171],
     step: 3, maxH: 0.3,
     open: { bottom: true },
     holes: [{ x: 1756, y: 2216, rx: 110, ry: 30 }],   // the foot of Glenmore (built with the west)
     sea: [[[1251, 2195], [1596, 2195], [1586, 2260], [1590, 2380], [1610, 2480], [1600, 2560], [1590, 2640], [1615, 2720], [1630, 2800], [1640, 2880],
-        [1660, 2960], [1700, 3040], [1760, 3120], [1830, 3200], [1880, 3307], [1251, 3307]]],
+        [1660, 2960], [1700, 3040], [1760, 3120], [1830, 3200], [1880, 3370], [1251, 3370]]],
     buildings: [
         { kind: 'doldet', x: 1810, y: 2705, foot: 0.48, footY: 0.3, h: 0.07, mound: 0.003, scale: 0.8, rot: 0, hole: { x: 1810, y: 2690, rx: 110, ry: 90 } },
         { kind: 'lokIhor', x: 2665, y: 2545, foot: 0.5, footY: 0.28, h: 0.05, scale: 0.8, rot: 0, hole: { x: 2662, y: 2535, rx: 118, ry: 82 } },
@@ -162,7 +163,7 @@ export const REGIONS = [{
 }, {
     // ---- the south-east: Gorthur Gvaed (15), Stygga (17), Ard Modron (18) -----------------------
     id: 'south-east',
-    px: [2901, 2199, 1195, 1108],
+    px: [2901, 2199, 1195, 1171],
     step: 3, maxH: 0.3,
     open: { right: true, bottom: true },
     noCopy: [{ x: 3944, y: 2312, rx: 44, ry: 44 }, { x: 3162, y: 2930, rx: 50, ry: 50 }],   // the Viper and Cat school medallions
@@ -480,8 +481,13 @@ export class Relief {
      *  banner (to the left of the badge; to the right where the board has it there). */
     flatZones() {
         const out = [];
-        for (const [bx, by, right] of this.o.pins) {
+        for (const [bx, by, right, loc] of this.o.pins) {
             out.push({ x: bx, y: by - 60, rx: 110, ry: 110 }, { x: right ? bx + 185 : bx - 185, y: by - 52, rx: 140, ry: 40 });
+            // The closed-tavern marker must not sink into a hillside at the printed duel shield.
+            if (SHIELD_OFFSETS[loc]) {
+                const [dx, dy] = SHIELD_OFFSETS[loc];
+                out.push({ x: bx + dx, y: by + dy, rx: 55, ry: 55 });
+            }
         }
         // and the tokens printed on the map (school medallions): level, like the badges
         for (const reg of REGIONS) out.push(...(reg.flat || []), ...(reg.noCopy || []));
@@ -556,9 +562,8 @@ export class Relief {
         this.holes = holes;
 
         // --- the terrain mesh ---------------------------------------------------------------
-        // Six-pixel spacing still resolves the relief at this tabletop camera distance while
-        // quartering the 3px grid's >2.3M triangles across the seven regions. Align samples in
-        // image coordinates so neighboring regions keep identical vertices along shared seams.
+        // The original 3px grid produced over 2.3M terrain triangles. Six-pixel sampling
+        // quarters that work; image-space alignment keeps shared region boundaries watertight.
         const st = Math.max(reg.step, 6), xs = axisSamples(x0, w, st), ys = axisSamples(y0, h, st);
         const gw = xs.length, gh = ys.length;
         const pos = new Float32Array(gw * gh * 3), uv = new Float32Array(gw * gh * 2);
@@ -673,8 +678,7 @@ export class Relief {
         const busy = [...reg.buildings.map(b => ({ x: b.x, y: b.y, r: footPx(b) + 6 })), ...this.holes.map(o => ({ x: o.x, y: o.y, r: Math.max(o.rx, o.ry) + 4 })),
             ...reg.props.filter(p => p.kind === 'field').map(p => ({ x: p.x, y: p.y, r: Math.max(p.w, p.d) / 2 + 4 }))];
         const seas = REGIONS.flatMap(r => r.sea || []), lands = REGIONS.flatMap(r => r.land || []);
-        // The forest already uses thin instances; 18px spacing keeps the painted woods dense
-        // while cutting per-frame instance work by roughly 4x versus the original 9px scatter.
+        // Thin instances keep draw calls low; halve the density in each axis to reduce GPU load.
         const STEP = 18;
         for (let y = 4; y < h - 4; y += STEP) for (let x = 4; x < w - 4; x += STEP) {
             const jx = Math.round(x + (rnd() - 0.5) * STEP), jy = Math.round(y + (rnd() - 0.5) * STEP);
