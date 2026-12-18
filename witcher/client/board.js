@@ -371,8 +371,7 @@ export class Board {
             const k = Math.min(1, t), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
             node.position = BABYLON.Vector3.Lerp(from, to, e);
             node.position.y += Math.sin(k * Math.PI) * 0.8;
-            this.invalidateShadows();
-            if (k >= 1) { node.position = to.clone(); this.scene.onBeforeRenderObservable.remove(obs); }
+            if (k >= 1) { node.position = to.clone(); this.invalidateShadows(); this.scene.onBeforeRenderObservable.remove(obs); }
         });
     }
     slide(node, to) {
@@ -380,8 +379,7 @@ export class Board {
         const obs = this.scene.onBeforeRenderObservable.add(() => {
             t += this.engine.getDeltaTime() / 300;
             node.position = BABYLON.Vector3.Lerp(from, to, Math.min(1, t));
-            this.invalidateShadows();
-            if (t >= 1) this.scene.onBeforeRenderObservable.remove(obs);
+            if (t >= 1) { this.invalidateShadows(); this.scene.onBeforeRenderObservable.remove(obs); }
         });
     }
 
@@ -428,8 +426,7 @@ export class Board {
             t += this.engine.getDeltaTime() / 500;
             const k = Math.min(1, t); const e = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
             node.scaling.setAll(Math.max(0.01, e));
-            this.invalidateShadows();
-            if (k >= 1) { node.scaling.setAll(1); this.scene.onBeforeRenderObservable.remove(obs); }
+            if (k >= 1) { node.scaling.setAll(1); this.invalidateShadows(); this.scene.onBeforeRenderObservable.remove(obs); }
         });
     }
     vanish(node) {
@@ -437,8 +434,7 @@ export class Board {
         const obs = this.scene.onBeforeRenderObservable.add(() => {
             t += this.engine.getDeltaTime() / 400;
             node.scaling.setAll(Math.max(0.01, 1 - t)); node.position.y = t * 0.6;
-            this.invalidateShadows();
-            if (t >= 1) { this.scene.onBeforeRenderObservable.remove(obs); disposeOwned(node); }
+            if (t >= 1) { this.invalidateShadows(); this.scene.onBeforeRenderObservable.remove(obs); disposeOwned(node); }
         });
     }
 
