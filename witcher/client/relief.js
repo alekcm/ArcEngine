@@ -15,6 +15,7 @@
 /* global BABYLON */
 import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses } from './relief-height.mjs';
 import { toonMaterial } from './toon.js';
+import { axisSamples } from './relief-grid.mjs';
 import { SHIELD_OFFSETS } from './marker-positions.mjs';
 
 /** Lighting of everything painted on the board (soft bands, no hard glint, a faint rim). */
@@ -561,10 +562,11 @@ export class Relief {
         this.holes = holes;
 
         // --- the terrain mesh ---------------------------------------------------------------
-        const st = reg.step, gw = Math.floor((w - 1) / st) + 1 + ((w - 1) % st ? 1 : 0), gh = Math.floor((h - 1) / st) + 1 + ((h - 1) % st ? 1 : 0);
+        const st = Math.max(reg.step, this.o.terrainStep || reg.step);
+        const xs = axisSamples(x0, w, st), ys = axisSamples(y0, h, st), gw = xs.length, gh = ys.length;
         const pos = new Float32Array(gw * gh * 3), uv = new Float32Array(gw * gh * 2);
         for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-            const lx = Math.min(w - 1, i * st), ly = Math.min(h - 1, j * st), k = j * gw + i;
+            const lx = xs[i], ly = ys[j], k = j * gw + i;
             const p = this.world(x0 + lx, y0 + ly, field[ly * w + lx]);
             pos[k * 3] = p.x; pos[k * 3 + 1] = p.y; pos[k * 3 + 2] = p.z;
             uv[k * 2] = lx / (w - 1); uv[k * 2 + 1] = 1 - ly / (h - 1);

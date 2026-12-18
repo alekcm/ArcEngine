@@ -8,7 +8,7 @@ import { markerArtwork } from './markers.mjs';
 import { markerOffset, shipOffset } from './marker-positions.mjs';
 import { Relief, BOARD_TOON, REGIONS, footPx } from './relief.js';
 import { chooseFigureSpot } from './figure-layout.mjs';
-import { boardScaling } from './render-performance.mjs';
+import { boardScaling, reliefStepForAdapter } from './render-performance.mjs';
 import { disposeOwned } from './scene-resources.mjs';
 
 // Board pins: pixel coordinates of the location number badges on Игровой стол.jpg.
@@ -104,7 +104,9 @@ function logGraphicsAdapter(engine, context) {
         const debug = gl.getExtension('WEBGL_debug_renderer_info');
         const renderer = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
         console.info(`[ArcEngine GPU] ${context}: ${renderer} (requested high-performance)`);
+        return renderer;
     } catch { /* Browsers may mask the renderer string. */ }
+    return '';
 }
 
 function modelMaterial(scene, name, color, data) {
@@ -120,7 +122,9 @@ export class Board {
     constructor(canvas, handlers) {
         this.h = handlers;
         this.engine = new BABYLON.Engine(canvas, true, { stencil: true, antialias: true, powerPreference: 'high-performance' });
-        logGraphicsAdapter(this.engine, 'board');
+        this.gpuRenderer = logGraphicsAdapter(this.engine, 'board');
+        this.reliefStep = reliefStepForAdapter(this.gpuRenderer);
+        console.info(`[ArcEngine GPU] terrain step: ${this.reliefStep}px`);
         const scene = this.scene = new BABYLON.Scene(this.engine);
         scene.clearColor = new BABYLON.Color4(0.05, 0.04, 0.035, 1);
         scene.ambientColor = new BABYLON.Color3(0.3, 0.3, 0.3);
@@ -152,7 +156,7 @@ export class Board {
         // Relief (relief.js): mountains, forests and Kaer Morhen in 3D over the painted board.
         // Everything placed on the board takes its height from it (ground()); until the painting is
         // read the board is flat, then resnap() lifts what already stands on it.
-        this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, url: 'assets/continent.jpg', pins: Object.entries(PINS).map(([n, p]) => [...pxImage(p), BANNER_RIGHT.has(+n), +n]) });
+        this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, url: 'assets/continent.jpg', terrainStep: this.reliefStep, pins: Object.entries(PINS).map(([n, p]) => [...pxImage(p), BANNER_RIGHT.has(+n), +n]) });
         this.relief.ready.then(() => { this.resnap(); this.invalidateShadows(); });
         this.witchers = {};   // seat -> { root, school }
         this.monsters = {};   // slot -> { root, mon, loc }

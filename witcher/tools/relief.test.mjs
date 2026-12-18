@@ -2,8 +2,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail } from '../client/relief-height.mjs';
+import { axisSamples } from '../client/relief-grid.mjs';
 
 const W = 240, H = 160, BASE = 0.045;
+
+test('integrated-GPU relief LOD retains exact shared-edge sample positions', () => {
+    const a = axisSamples(1950, 952, 6).map(x => 1950 + x).filter(x => x >= 1950 && x <= 2901);
+    const b = axisSamples(1251, 1651, 6).map(x => 1251 + x).filter(x => x >= 1950 && x <= 2901);
+    assert.deepEqual(a, b);
+});
 
 /** A synthetic "painting": green grass, a blue-grey massif (left), a thin pale-blue river
  *  through the grass, a parchment plate inside the massif. */
