@@ -15,6 +15,7 @@
 /* global BABYLON */
 import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses } from './relief-height.mjs';
 import { toonMaterial } from './toon.js';
+import { axisSamples } from './relief-grid.mjs';
 
 /** Lighting of everything painted on the board (soft bands, no hard glint, a faint rim). */
 export const BOARD_TOON = { bands: 4, soft: 0.07, low: 0.5, spec: 0, specSize: 0.075, rim: 0.1, rimWidth: 0.2 };
@@ -555,10 +556,14 @@ export class Relief {
         this.holes = holes;
 
         // --- the terrain mesh ---------------------------------------------------------------
-        const st = reg.step, gw = Math.floor((w - 1) / st) + 1 + ((w - 1) % st ? 1 : 0), gh = Math.floor((h - 1) / st) + 1 + ((h - 1) % st ? 1 : 0);
+        // Six-pixel spacing still resolves the relief at this tabletop camera distance while
+        // quartering the 3px grid's >2.3M triangles across the seven regions. Align samples in
+        // image coordinates so neighboring regions keep identical vertices along shared seams.
+        const st = Math.max(reg.step, 6), xs = axisSamples(x0, w, st), ys = axisSamples(y0, h, st);
+        const gw = xs.length, gh = ys.length;
         const pos = new Float32Array(gw * gh * 3), uv = new Float32Array(gw * gh * 2);
         for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-            const lx = Math.min(w - 1, i * st), ly = Math.min(h - 1, j * st), k = j * gw + i;
+            const lx = xs[i], ly = ys[j], k = j * gw + i;
             const p = this.world(x0 + lx, y0 + ly, field[ly * w + lx]);
             pos[k * 3] = p.x; pos[k * 3 + 1] = p.y; pos[k * 3 + 2] = p.z;
             uv[k * 2] = lx / (w - 1); uv[k * 2 + 1] = 1 - ly / (h - 1);
@@ -668,7 +673,9 @@ export class Relief {
         const busy = [...reg.buildings.map(b => ({ x: b.x, y: b.y, r: footPx(b) + 6 })), ...this.holes.map(o => ({ x: o.x, y: o.y, r: Math.max(o.rx, o.ry) + 4 })),
             ...reg.props.filter(p => p.kind === 'field').map(p => ({ x: p.x, y: p.y, r: Math.max(p.w, p.d) / 2 + 4 }))];
         const seas = REGIONS.flatMap(r => r.sea || []), lands = REGIONS.flatMap(r => r.land || []);
-        const STEP = 9;
+        // The forest already uses thin instances; 18px spacing keeps the painted woods dense
+        // while cutting per-frame instance work by roughly 4x versus the original 9px scatter.
+        const STEP = 18;
         for (let y = 4; y < h - 4; y += STEP) for (let x = 4; x < w - 4; x += STEP) {
             const jx = Math.round(x + (rnd() - 0.5) * STEP), jy = Math.round(y + (rnd() - 0.5) * STEP);
             const i = (jy * w + jx) * 4;

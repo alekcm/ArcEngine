@@ -95,8 +95,10 @@ export class Board {
         const sun = this.sun = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(-0.45, -1, 0.55), scene);
         sun.position = new BABYLON.Vector3(8, 16, -8); sun.intensity = 0.95;
         sun.diffuse = new BABYLON.Color3(1, 0.94, 0.84); sun.specular = new BABYLON.Color3(0.25, 0.25, 0.25);
-        this.shadows = new BABYLON.ShadowGenerator(2048, sun);
-        this.shadows.useBlurExponentialShadowMap = true; this.shadows.blurKernel = 16; this.shadows.darkness = 0.35;
+        // The seven world regions and their forest instances are expensive shadow casters.
+        // Cache their map instead of rasterizing a 2048² blurred map on every frame.
+        this.shadows = new BABYLON.ShadowGenerator(1024, sun);
+        this.shadows.useBlurExponentialShadowMap = true; this.shadows.blurKernel = 8; this.shadows.darkness = 0.35;
 
         this.buildTable();
         this.pins = {};
@@ -106,7 +108,7 @@ export class Board {
         // Everything placed on the board takes its height from it (ground()); until the painting is
         // read the board is flat, then resnap() lifts what already stands on it.
         this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, url: 'assets/continent.jpg', pins: Object.entries(PINS).map(([n, p]) => [...pxImage(p), BANNER_RIGHT.has(+n)]) });
-        this.relief.ready.then(() => this.resnap());
+        this.relief.ready.then(() => { this.resnap(); this.invalidateShadows(); });
         this.witchers = {};   // seat -> { root, school }
         this.monsters = {};   // slot -> { root, mon, loc }
         this.markers = {};    // track/hunt markers
@@ -166,7 +168,19 @@ export class Board {
         mt.anisotropicFilteringLevel = 8;
         mm.diffuseTexture = mt; mm.specularColor = new BABYLON.Color3(0, 0, 0);
         map.material = mm; map.receiveShadows = true; map.isPickable = true;
-        this.shadows.getShadowMap().refreshRate = 1;
+        this.shadows.getShadowMap().refreshRate = BABYLON.RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    }
+
+    invalidateShadows() {
+        clearTimeout(this.shadowRefreshTimer);
+        this.shadowRefreshTimer = setTimeout(() => {
+            this.shadowRefreshTimer = null;
+            if (!this.scene.isDisposed()) this.shadows.getShadowMap().resetRefreshCounter();
+        }, 250);
+    }
+    addShadowCaster(mesh) {
+        this.shadows.addShadowCaster(mesh);
+        this.invalidateShadows();
     }
 
     /** A point of the board lifted onto the relief (y is added to its own height above the table). */
@@ -272,7 +286,7 @@ export class Board {
             model.scaling.setAll(scale);
             model.isPickable = false;
             model.material = modelMaterial(this.scene, name + 'mm', color, data);
-            this.shadows.addShadowCaster(model);
+            this.addShadowCaster(model);
             model.receiveShadows = true;
         }
         return { root, model };
@@ -312,7 +326,7 @@ export class Board {
             const k = Math.min(1, t), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
             node.position = BABYLON.Vector3.Lerp(from, to, e);
             node.position.y += Math.sin(k * Math.PI) * 0.8;
-            if (k >= 1) { node.position = to.clone(); this.scene.onBeforeRenderObservable.remove(obs); }
+            if (k >= 1) { node.position = to.clone(); this.invalidateShadows(); this.scene.onBeforeRenderObservable.remove(obs); }
         });
     }
     slide(node, to) {
@@ -320,7 +334,7 @@ export class Board {
         const obs = this.scene.onBeforeRenderObservable.add(() => {
             t += this.engine.getDeltaTime() / 300;
             node.position = BABYLON.Vector3.Lerp(from, to, Math.min(1, t));
-            if (t >= 1) this.scene.onBeforeRenderObservable.remove(obs);
+            if (t >= 1) { this.invalidateShadows(); this.scene.onBeforeRenderObservable.remove(obs); }
         });
     }
 
@@ -367,7 +381,7 @@ export class Board {
             t += this.engine.getDeltaTime() / 500;
             const k = Math.min(1, t); const e = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
             node.scaling.setAll(Math.max(0.01, e));
-            if (k >= 1) { node.scaling.setAll(1); this.scene.onBeforeRenderObservable.remove(obs); }
+            if (k >= 1) { node.scaling.setAll(1); this.invalidateShadows(); this.scene.onBeforeRenderObservable.remove(obs); }
         });
     }
     vanish(node) {
@@ -375,7 +389,7 @@ export class Board {
         const obs = this.scene.onBeforeRenderObservable.add(() => {
             t += this.engine.getDeltaTime() / 400;
             node.scaling.setAll(Math.max(0.01, 1 - t)); node.position.y = t * 0.6;
-            if (t >= 1) { this.scene.onBeforeRenderObservable.remove(obs); node.dispose(); }
+            if (t >= 1) { this.invalidateShadows(); this.scene.onBeforeRenderObservable.remove(obs); node.dispose(); }
         });
     }
 
@@ -435,7 +449,7 @@ export class Board {
             model.scaling.setAll(1.05 / Math.max(1, data.w || 1, data.d || 1));
             model.material = modelMaterial(this.scene, name + 'material', '#805b38', data);
             model.isPickable = false;
-            this.shadows.addShadowCaster(model);
+            this.addShadowCaster(model);
         });
         return root;
     }
@@ -490,8 +504,8 @@ export class Board {
             if (token) this.tokenFace(c, token, mk.mageHome ? 0.48 : mk.ruin ? 0.36 : mk.tavern ? 0.30 : mk.vuln ? 0.48 : mk.quest ? 0.3 : 0.48, mk.ruin ? 0.09 : mk.vuln ? 0.08 : 0.05);
             c.metadata = { dy: mk.ruin ? 0.045 : mk.vuln ? 0.04 : 0.03 + (mk.i || 0) * 0.05 };
             c.position = this.ground(mk.mageHome && SCHOOL_CREST[mk.loc] ? imageWorld(SCHOOL_CREST[mk.loc]).add(new BABYLON.Vector3(0, 0.03, 0)) : pinWorld(mk.loc).add(mk.ruin ? new BABYLON.Vector3(0.05, 0.045, 0.45) : mk.tavern ? new BABYLON.Vector3(0, 0.03, -0.32) : mk.vuln ? new BABYLON.Vector3(0, 0.04, 0.29) : mk.quest ? new BABYLON.Vector3(-0.42 + (mk.i || 0) * 0.14, 0.03 + (mk.i || 0) * 0.05, -0.05) : new BABYLON.Vector3((mk.i || 0) * 0.07, 0.03 + (mk.i || 0) * 0.05, 0.29)));
-            this.shadows.addShadowCaster(c);
-            this.markers[key] = c;
+                this.addShadowCaster(c);
+                this.markers[key] = c;
         }
         for (const k of Object.keys(this.markers)) if (!keep.has(k)) { this.markers[k].dispose(); delete this.markers[k]; }
     }
