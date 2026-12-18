@@ -16201,7 +16201,42 @@ function scriptRealm(state, name, task) {
     if (String(name).startsWith('$')) { const value = scriptMemory(state, task)[name.slice(1)]; return Array.isArray(value) ? value[0] : value; }
     const mapped = scenarioOf(state)?.rules?.eventRealms?.[name] || name;
     const alternatives = { castile: ['castile', 'spain'], muscovy: ['muscovy', 'russia'], brandenburg: ['brandenburg', 'brandenburg-prussia'] };
-    return (alternatives[mapped] || [mapped]).find(id => matOf(state, id)) || mapped;
+    const found = (alternatives[mapped] || [mapped]).find(id => matOf(state, id)) || mapped;
+    // Team Play (Scenarios II p. 1, S2-01): "If an Event names ›Castile/›Spain as the
+    // beneficiary or victim of an effect, the Team members may agree amongst
+    // themselves if ›Spain I or ›Spain II should receive it" — the Team's answer,
+    // asked at the start of the Event, stands in; "the historical Rulers of
+    // ›Castile/›Spain Events always go to ›Spain I".
+    const chosen = p?.memory?.root?.['teamBeneficiary:' + found];
+    if (chosen && !TEAM_RULER_OPS.has(task?.step?.op)) return chosen;
+    return found;
+}
+const TEAM_RULER_OPS = new Set(['historicalRuler', 'ruler', 'randomRuler', 'leaderRuler', 'noRuler', 'rulerHealth', 'rulerIll', 'woundRuler', 'rulerReaction', 'peaceRuler']);
+/**
+ * Team Play: the Team members an Event names (by any Realm name of the Team that the
+ * script carries, or `realm` when the card is theirs). One choice step per named
+ * Team, put to the Team member first in Turn order ("if there is a disagreement,
+ * the first Team member due to make a choice will make the choice for both").
+ */
+function teamBeneficiarySteps(state, card) {
+    const teams = scenarioOf(state)?.rules?.teams || [];
+    if (!teams.length || !card?.program?.script) return [];
+    const names = new Set();
+    const walk = v => { if (typeof v === 'string') names.add(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+    walk(card.program.script);
+    if (names.has('realm') && card.realm) names.add(card.realm);
+    const out = [];
+    for (const team of teams) {
+        const seated = team.filter(id => matOf(state, id));
+        if (seated.length < 2) continue;
+        const named = [...names].some(n => !['realm', 'self', 'actor', 'emperor', 'pope'].includes(n) && seated.includes(scriptRealm(state, n, { who: null, step: {} })));
+        if (!named) continue;
+        const order = playOrder(state).map(seat => state.mats[seat]?.id);
+        const decider = order.find(id => seated.includes(id)) || seated[0];
+        out.push({ who: decider, scope: 'root', step: { op: 'choice', label: 'Командная игра: кто из команды получает эффект события «' + card.title + '»?',
+            choices: seated.map(id => ({ id, label: matOf(state, id)?.name || realmTitle(id), steps: [{ op: 'flag', key: 'teamBeneficiary:' + seated[0], value: id }] })) } });
+    }
+    return out;
 }
 function scriptMemory(state, task) {
     const p = state.contentEvent, key = task.scope || 'root';
@@ -17054,6 +17089,7 @@ function scriptBegin(state, card, slot, seat, cmd) {
     const mat = state.mats[seat], collected = cmd.collected || 0;
     state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, id: card.id, title: card.title, source: cmd.source || 'event', ...(cmd.actionCard ? { actionCard: cmd.actionCard } : {}), actor: seat, collected, initialOption: cmd.option || null, botExploreQuest: cmd.botExploreQuest || null,
         qseq: 0, question: null, unpicked: !!cmd.autoSymbols, rejected: {}, affected: [], memory: { root: {} }, tasks: card.program.script.map(step => ({ step, who: mat.id, scope: 'root' })), steps: [] };
+    if (!cmd.source) state.contentEvent.tasks.unshift(...teamBeneficiarySteps(state, card));
     if (mat.bot && !cmd.source) state.contentEvent.beforeEffects = scriptEffectFingerprint(state);
     return scriptRun(state);
 }

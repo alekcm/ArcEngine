@@ -320,9 +320,18 @@ Flag cannot be Sieged, HRE/Italy p. 11).
   other Realms barred from the Flag Area, Full Annexation refused; the ›Danish
   Ship move (`rules.shipMoves`) and the Szepes token (`rules.manpowerTokens`,
   read as DD's +1 Manpower token since the printed icon is not in the
-  transcription) are applied. Remaining approximation: Team-member event
-  beneficiary choice; the automatic (Bot) DNPR pick still prefers NPR
-  Provinces.
+  transcription) are applied. Team Play: an Event that names a Team's Realm
+  (by name in its script, or its own card) opens with a choice for the Team
+  member first in Turn order (Scenarios II p. 1: "the first Team member due to
+  make a choice will make the choice for both") naming who receives the
+  effect; `scriptRealm` then resolves that name to the pick, except Ruler ops
+  (S2-01: "the historical Rulers of ›Castile/›Spain Events always go to
+  ›Spain I"). The S2-01 clause "if only one of them can pay a cost or be hit
+  by a bad effect … it must be applied to that Team member" is a constraint on
+  the players' agreement that the engine does not evaluate (the choice is
+  shown; both members are offered). Bots resolving a DNPR Expansion take an
+  NPR Province: that is the printed Auto-resolution (§16b "Annex an adjacent
+  NPR Province"); OR9's PR target is "may select" for a resolving player.
   Approximations: an added Realm is dealt its printed Setup Card (S3-02
   AustriaBot's "Towns on all Core Provinces, 4 Units" is not special-cased);
   Eastern Europe / America boards named by a variant stay as the base page has

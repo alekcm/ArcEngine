@@ -123,7 +123,7 @@ export const SCENARIO_VARIANTS = {
             rules: { eventDisplay: 6, noMissionsFor: ['aragon'], powerStruggleDraw: 4, shufflePowerStruggles: true,
                 teams: [['castile', 'aragon']], permanentAlliances: [['castile', 'aragon']], interregnumSharesDow: { castile: 'aragon' },
                 realmNames: { castile: 'Spain I', aragon: 'Spain II' }, eventRealms: { spain: 'castile', castile: 'castile', aragon: 'aragon' } },
-            notes: ['›Spain I and ›Spain II play as a Team (Team Play Rules, Scenarios II p. 1): the historical Rulers of ›Castile/›Spain Events always go to ›Spain I; an Event naming ›Castile/›Spain goes to the Team member the Team agrees on (›Spain I when they cannot agree, the one who can pay or be hit when only one can) — by hand.'] },
+            notes: ['›Spain I and ›Spain II play as a Team (Team Play Rules, Scenarios II p. 1): the historical Rulers of ›Castile/›Spain Events always go to ›Spain I; an Event naming ›Castile/›Spain asks ›Spain I (first in Turn order) which Team member receives it; when only one of them can pay or be hit, choose that one.'] },
     ],
     'S1-06': [
         { id: '3-bots', title: 'Variant with 3 Bots', group: 'players', source: S1 + 's1-06.md', requires: 'extraBotDecks',

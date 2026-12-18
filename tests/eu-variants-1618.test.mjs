@@ -131,3 +131,18 @@ test('S3-06 1618-Start: ›Ottomans\' printed NPR Strength 36, OR9 Aggressive DN
     assert.equal(P.s.contentEvent.tasks[0].step.op, 'phaseBattle');
     assert.equal(P.s.contentEvent.tasks[0].step.area, target.area);
 });
+
+test('S1-05 Team Variant: an Event naming ›Castile asks Spain I which Team member receives it; historical Rulers stay with Spain I', () => {
+    const P = variantTable('S1-05', ['team-6p']);
+    for (const m of Object.values(P.s.mats)) if (m.ruler) m.ruler.dice = 0;
+    const card = P.env.get('eventById')('318-2');
+    const seatOf = id => Object.entries(P.s.mats).find(([, m]) => m.id === id)[0] | 0;
+    P.env.get('scriptBegin')(P.s, card, 0, seatOf('france'), {});
+    const q = P.s.contentEvent.question;
+    assert.equal(q.seat, seatOf('castile'), 'Spain I, first in Turn order, answers for the Team');
+    assert.deepEqual([...q.choices.map(c => c.id)], ['castile', 'aragon']);
+    assert.deepEqual([...q.choices.map(c => c.label)], ['Spain I', 'Spain II']);
+    P.env.get('scriptAnswer')(P.s, { reward: 'aragon', decision: q.token });
+    assert.equal(P.env.get('scriptRealm')(P.s, 'castile', { who: 'france', step: { op: 'gain' } }), 'aragon');
+    assert.equal(P.env.get('scriptRealm')(P.s, 'spain', { who: 'france', step: { op: 'historicalRuler' } }), 'castile');
+});
