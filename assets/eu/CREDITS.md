@@ -12,6 +12,10 @@ The two OBJ files in `models/` are copies of the supplied low-poly pieces:
 
 - Infantry: `EU4/Токены, жетоны и модели/BF07EC300893CBFAA1192DFAD7834F2C3E5D971F_soldier_low-poly.obj`
 - Fleet: `EU4/Токены, жетоны и модели/FB63C915DB2529E0210C26EEDFD717929BB7E7A6_ship_low-poly.obj`
+- Middle Eastern army (Islamic realms): `EU4/Токены, жетоны и модели/66EDECD54F255D255031CEE18CE7C697AB8B4C46_Simpler Middle Eastern Army 2 triangulated.obj`
+  (normals stripped, coordinates rounded to 3 decimals to halve the file; geometry unchanged)
+- Middle Eastern fleet (Islamic realms): `EU4/Токены, жетоны и модели/8A8E3B231BA488120113427DC4B765AFD1399EC4_Simpler Middle Eastern Fleet triangulated.obj`
+  (same reduction)
 
 All rights in the original game artwork and models remain with their respective
 rights holders. These crops and copies do not grant a new license to that material.
