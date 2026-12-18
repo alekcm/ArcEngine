@@ -40,37 +40,3 @@ test('mage home crest remains at the chosen school after the player moves', () =
     view.players[0].home = null;
     assert.equal(specialLocationMarkers(view).length, 0);
 });
-
-test('map markers use measured terrain and port symbols, including the bottom row', async () => {
-    const { BADGE_OFFSETS, SHIELD_OFFSETS, markerOffset, SHIP_OFFSETS } = await import('../client/marker-positions.mjs');
-    assert.equal(BADGE_OFFSETS.length, 22);
-    for (let loc = 0; loc < 22; loc++) {
-        const [x, y] = markerOffset(loc);
-        assert.ok(Math.abs(x) <= 16 && y <= -56 && y >= -92, `terrain badge ${loc}`);
-    }
-    for (const loc of [2, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 16, 18]) {
-        assert.ok(SHIELD_OFFSETS[loc], `printed shield ${loc}`);
-        assert.ok(markerOffset(loc, true)[1] >= 60, `shield is below number at ${loc}`);
-    }
-    for (const loc of [5, 6, 9, 12, 13]) assert.ok(markerOffset(loc, true)[0] > 300, `duel shield, not anchor, at port ${loc}`);
-    for (const loc of [1, 5, 6, 9, 12, 13, 19, 20, 21, 31, 32, 33, 34, 35]) {
-        assert.ok(Math.abs(SHIP_OFFSETS[loc][0]) >= 160, `ship clears badge at ${loc}`);
-    }
-});
-
-test('board scan keeps its full lower edge without stretching the bottom-row locations', async () => {
-    const { readFile } = await import('node:fs/promises');
-    const jpeg = await readFile(new URL('../client/assets/continent.jpg', import.meta.url));
-    let size;
-    for (let i = 2; i < jpeg.length - 9;) {
-        if (jpeg[i] !== 0xff) { i++; continue; }
-        const marker = jpeg[i + 1];
-        if (marker === 0xd9 || marker === 0xda) break;
-        if (marker === 0xff || marker === 0xd8) { i++; continue; }
-        const length = jpeg.readUInt16BE(i + 2);
-        if ([0xc0, 0xc1, 0xc2].includes(marker)) { size = [jpeg.readUInt16BE(i + 7), jpeg.readUInt16BE(i + 5)]; break; }
-        if (length < 2) break;
-        i += 2 + length;
-    }
-    assert.deepEqual(size, [4096, 3370]);
-});
