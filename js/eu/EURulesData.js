@@ -886,6 +886,8 @@ const EURulesData = {
         // This does not double Strength, Allied recruitment or +1 Manpower tokens.
         DISTANT_DEFENSE_MULTIPLIER: 2,
         OFF_MAP_STRENGTH_MULTIPLIER: 2,
+        /** Scenarios III OR9 "Aggressive DNPRs": the Invasion force after the DoW. */
+        AGGRESSIVE_DNPR_UNITS: 3,
         OFF_MAP_ALLIANCE_COST: 3,
         // §13.5 step 2: "add Unrest to 2 Towns/Vassals belonging to players at War
         // with the NPR".

@@ -38,7 +38,36 @@ const EUGeography = {
 
     snapshot(stateOrYear) {
         const base = this.book().years[this.year(stateOrYear)];
-        const extra = this.scenarioRules(stateOrYear).asianBoardExtra;
+        const rules = this.scenarioRules(stateOrYear);
+        const extra = rules.asianBoardExtra;
+        const flags = rules.offMapFlags;
+        if (flags && Object.keys(flags).length) return this.flagSnapshot(this.asianSnapshot(base, extra, stateOrYear), flags);
+        return this.asianSnapshot(base, extra, stateOrYear);
+    },
+
+    /**
+     * HRE & Italy Map Board (DD p. 11, 17): the Main Flag of each Off-map Realm
+     * stands in an unnamed Area of its own — "not counted as a Province", but
+     * "considered as their Capital Area", adjacent by land and sea as the board
+     * draws it. The unnamed Areas are added to the side's atlas with no
+     * Provinces, so Armies can stand there and nothing else is invented.
+     */
+    flagSnapshot(base, flags) {
+        this._flagSnapshots ||= new WeakMap();
+        if (this._flagSnapshots.has(flags)) return this._flagSnapshots.get(flags);
+        const snapshot = { ...base, areas: base.areas.slice(), faiths: { ...base.faiths } };
+        for (const [realm, flag] of Object.entries(flags)) {
+            if (!flag?.area || snapshot.areas.some(a => a.name === flag.area)) continue;
+            snapshot.areas.push({ name: flag.area, region: 'Off-map', distant: false, provinces: [], religion: null,
+                elector: false, ports: [], hre: 'outside', flagOf: realm, seas: (flag.seas || []).slice(),
+                source: 'EU4/Допчик/27131f88-ab46-41f8-8a74-62c77cce7859.webp' });
+            snapshot.faiths[flag.area] = null;
+        }
+        this._flagSnapshots.set(flags, snapshot);
+        return snapshot;
+    },
+
+    asianSnapshot(base, extra, stateOrYear) {
         if (!extra?.provinces || this.year(stateOrYear) !== this.book().defaultYear) return base;
         this._replacementSnapshots ||= new WeakMap();
         if (this._replacementSnapshots.has(extra)) return this._replacementSnapshots.get(extra);
@@ -173,7 +202,18 @@ const EUGeography = {
 
     /** Overlay only the replacement-board edges on a room's existing graph. */
     applyScenarioAdjacency(graph, state = null) {
-        const extra = this.scenarioRules(state).asianBoardExtra;
+        const rules = this.scenarioRules(state);
+        // The unnamed Main-Flag Areas border the named Areas the board draws them against.
+        for (const flag of Object.values(rules.offMapFlags || {})) {
+            if (!flag?.area) continue;
+            graph[flag.area] ||= [];
+            for (const b of flag.land || []) {
+                graph[b] ||= [];
+                if (!graph[flag.area].includes(b)) graph[flag.area].push(b);
+                if (!graph[b].includes(flag.area)) graph[b].push(flag.area);
+            }
+        }
+        const extra = rules.asianBoardExtra;
         if (!extra || this.year(state) !== this.book().defaultYear) return graph;
         for (const [a, b] of extra.removeEdges || []) {
             if (graph[a]) graph[a] = graph[a].filter(n => n !== b);

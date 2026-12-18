@@ -22,6 +22,21 @@ export const HRE_ITALY_OFFMAP = {
     ottomans: { manpower: 10, fleets: { 'ADRIATIC SEA': 3 } },
     aragon: { manpower: 6, fleets: { 'GULF OF LION': 4 } },
 };
+/**
+ * The unnamed Main-Flag Areas of the HRE & Italy board, read off the board image
+ * (`EU4/Допчик/27131f88-….webp`): the named Areas each flag's Area is drawn against
+ * by land and the Sea Zones it faces. ›England, ›Sweden and ›Denmark stand on
+ * islands or beyond the sea and touch the board by sea only.
+ */
+export const HRE_ITALY_FLAGS = {
+    england: { area: 'ENGLAND MAIN FLAG', land: [], seas: ['ENGLISH CHANNEL', 'DOGGERBANK'] },
+    france: { area: 'FRANCE MAIN FLAG', land: ['SEINE', 'BURGUNDY', 'LANGUEDOC'], seas: ['ENGLISH CHANNEL'] },
+    denmark: { area: 'DENMARK MAIN FLAG', land: [], seas: ['SKAGERRAK'] },
+    sweden: { area: 'SWEDEN MAIN FLAG', land: [], seas: ['SKAGERRAK', 'BALTIC SEA'] },
+    poland: { area: 'POLAND MAIN FLAG', land: ['BRANDENBURG', 'PRUSSIA', 'BOHEMIA', 'ROYAL HUNGARY'], seas: [] },
+    ottomans: { area: 'OTTOMANS MAIN FLAG', land: ['DALMATIA', 'CROATIA & BOSNIA'], seas: ['ADRIATIC SEA'] },
+    aragon: { area: 'ARAGON MAIN FLAG', land: ['LANGUEDOC'], seas: ['GULF OF LION'] },
+};
 export const HRE_ITALY_1444 = {
     board: 'hre-italy',
     closedRegions: ['Британия и Ирландия', 'Иберия и Атлантические острова', 'Северная Африка',
@@ -30,7 +45,7 @@ export const HRE_ITALY_1444 = {
         'AQUITAINE', 'BRITTANY & NORMANDY', 'LOIRE',
         'FINLAND', 'OSTROBOTHNIA', 'SVEALAND', 'NORRLAND', 'GÖTALAND & SKÅNE', 'SJÆLLAND & FYN',
         'ØSTLANDET', 'VESTLANDET', 'TRØNDELAG',
-        'ESTONIA & LIVONIA', 'LITHUANIA', 'MAZOVIA & MALOPOLSKA',
+        'ESTONIA & LIVONIA', 'LITHUANIA', 'MAZOVIA & MALOPOLSKA', 'WIELKOPOLSKA',
         'TRANSYLVANIA', 'MOLDAVIA', 'WALLACHIA & BULGARIA', 'SERBIA & ALBANIA',
         'MACEDONIA & THRACE', 'GREECE', 'AEGEAN ARCHIPELAGO',
         // Distant areas outside the 11 printed HRE & Italy strip boxes:
@@ -49,6 +64,7 @@ export const HRE_ITALY_1444 = {
         'EASTERN ATLANTIC', 'CENTRAL ATLANTIC', 'EASTERN MEDITERRANEAN', 'AEGEAN SEA', 'BLACK SEA',
         'EASTERN PACIFIC', 'SOUTHEASTERN PACIFIC', 'SEA OF JAPAN', 'GREAT AUSTRALIAN BIGHT', 'SEA OF OKHOTSK'],
     hreItalyOffMap: HRE_ITALY_OFFMAP,
+    offMapFlags: HRE_ITALY_FLAGS,
 };
 // Defying Destiny: Eastern Europe + Asian Continent 1444 board (dd-s4-03.md).
 export const ASIAN_EASTERN_1444 = {

@@ -308,13 +308,21 @@ Flag cannot be Sieged, HRE/Italy p. 11).
   Milestone removals, `noResearchPrestige`, `noFinalScoring`) and the HRE &
   Italy / Asian Continent map variants (`board` / `closeRegions` replace or
   narrow the page's off-limits lists in `applyVariants`; `EUGeography.scenarioRules`
-  reads the variant-applied page). Approximations: Team-member event
-  beneficiary choice, OR9 "Aggressive DNPRs", 363B option B and ›Ottomans'
-  printed NPR Strength 36 are lobby notes; Off-map PRs on the HRE & Italy
-  board (`rules.offMapPlayers`) only keep their Armies in their Main-Flag
-  Areas — the DD p. 17 off-map recruitment / Fleet-as-Ports rules are not
-  modelled for PRs (NPRs: `hreItalyOffMap`); the ›Danish ship move and the
-  Szepes token of S3-08 are notes.
+  reads the variant-applied page). S3-06 1618-Start now runs OR9 "Aggressive
+  DNPRs" (`dnprCandidates` offers PR Provinces, `secondaryDNPR` removes the
+  Area's Core token, declares the War — unless a Truce/Alliance/War already
+  restricts it — places `NPR.AGGRESSIVE_DNPR_UNITS` and queues `phaseBattle`),
+  363B option B (`rules.eventOptions`) and ›Ottomans' printed NPR Strength 36
+  (`state.nprStrengthOffset`, fixed at the start and carried along as the
+  land changes). Off-map PRs on the HRE & Italy board stand in unnamed
+  `<REALM> MAIN FLAG` Areas (`rules.offMapFlags`, DD p. 17): Recruiting in the
+  Flag Area and in Areas adjacent to it, the Flag Area's Fleet as the Port,
+  other Realms barred from the Flag Area, Full Annexation refused; the ›Danish
+  Ship move (`rules.shipMoves`) and the Szepes token (`rules.manpowerTokens`,
+  read as DD's +1 Manpower token since the printed icon is not in the
+  transcription) are applied. Remaining approximation: Team-member event
+  beneficiary choice; the automatic (Bot) DNPR pick still prefers NPR
+  Provinces.
   Approximations: an added Realm is dealt its printed Setup Card (S3-02
   AustriaBot's "Towns on all Core Provinces, 4 Units" is not special-cased);
   Eastern Europe / America boards named by a variant stay as the base page has

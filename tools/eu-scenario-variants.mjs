@@ -36,13 +36,13 @@
 //                            automatically beyond `notes`. Used only where the
 //                            corpus lacks the source the page points at (a 1618
 //                            Setup Card text, the HRE & Italy / Asian boards).
-import { HRE_ITALY_1444, HRE_ITALY_OFFMAP, ASIAN_EASTERN_1444 } from './eu-scenario-content.mjs';
+import { HRE_ITALY_1444, HRE_ITALY_OFFMAP, HRE_ITALY_FLAGS, ASIAN_EASTERN_1444 } from './eu-scenario-content.mjs';
 
 /** DD p. 11 "The HRE & Italy Map Board" as the only board of the table: the
  * Areas, Sea Zones and regions of the base atlas it does not print are closed
  * (the same model S4-04/S4-05 use), its seven Main Flags are Off-map Realms. */
 const HRE_ITALY_BOARD = { regions: HRE_ITALY_1444.closedRegions, areas: HRE_ITALY_1444.closedAreas, seas: HRE_ITALY_1444.closedSeas };
-const HRE_ITALY_RULES = { board: 'hre-italy', hreItalyOffMap: HRE_ITALY_OFFMAP, noManpowerTokens: true, allowDdEvents: true };
+const HRE_ITALY_RULES = { board: 'hre-italy', hreItalyOffMap: HRE_ITALY_OFFMAP, offMapFlags: HRE_ITALY_FLAGS, noManpowerTokens: true, allowDdEvents: true };
 /** The 1444 side of the Asian Continent board instead of the Distant Continents board:
  * the two Areas it adds (YARKAND, TIBET) and its own edges (`asianBoardExtra`,
  * read off EU4/Допчик/ddaeff23-….webp); Africa west of ETHIOPIA/KILWA, Australia,
@@ -230,7 +230,9 @@ export const SCENARIO_VARIANTS = {
             events: { 2: { swap: '202-1 → 254B / 204-1 → 257B' } },
             notes: ['Replace all of ›FranceBot\'s Towns with blue DNPR tokens, and all of ›SpainBot\'s Towns with orange DNPR tokens. Use the 2-player rules (§20.2), Optional Rules 9 and 10, and DNPRs always Invade with 8 Units.'] },
         { id: 'hre-italy-map', title: 'S3-02 on HRE & Italy Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny',
-            board: HRE_ITALY_BOARD, rules: { ...HRE_ITALY_RULES, offMapPlayers: ['france', 'spain'] },
+            board: HRE_ITALY_BOARD, rules: { ...HRE_ITALY_RULES, offMapPlayers: ['france', 'spain'],
+                // 1494 ›Spain stands under the board's Aragonese Main Flag.
+                hreItalyOffMap: { ...HRE_ITALY_OFFMAP, spain: HRE_ITALY_OFFMAP.aragon }, offMapFlags: { ...HRE_ITALY_FLAGS, spain: { ...HRE_ITALY_FLAGS.aragon, area: 'SPAIN MAIN FLAG' } } },
             notes: ['Uses the 1444-side of the HRE & Italy Map Board; the Bots are treated as Off-map PRs.', OFF_MAP_NOTE] },
     ],
     'S3-03': [
@@ -273,9 +275,9 @@ export const SCENARIO_VARIANTS = {
                 startingWars: [['russia', 'polish-lithuania']], emperorAuthority: 1,
                 noMissions: true, features: { curia: false },
                 noExpansionMilestones: true, milestonesRemove: ['Gold Fever', 'Religious Diversity', 'Seize Colonies', 'Formidable Armed Forces'],
-                optionalRules: ['OR9'], nprStrength: { ottomans: 36 }, forcedEventOptions: { '363B': 'B' },
+                optionalRules: ['OR9'], nprStrength: { ottomans: 36 }, eventOptions: { '363B': ['B'] },
                 noResearchPrestige: true, noFinalScoring: true },
-            notes: ['1618 side of the boards and Setup Cards 009-2, 005-2, 007-2. ›Ottomans (green) are the only DNPR: DNPR token on Constantinople and on every Province they expand to; Optional Rule 9 "Aggressive DNPRs" is in use — resolve its DoW and 3-Unit Invasion by hand. For Tatar Raids III (363B) option B must be selected. The Additional Prestige scoring at the end of each Age is also performed at the end of Age III; no Final Scoring.'] },
+            notes: ['1618 side of the boards and Setup Cards 009-2, 005-2, 007-2. ›Ottomans (green) are the only DNPR (initial NPR Strength 36, Optional Rule 9 "Aggressive DNPRs"). For Tatar Raids III (363B) only option B is offered. The Additional Prestige scoring at the end of each Age is also performed at the end of Age III; no Final Scoring.'] },
     ],
     'S3-07': [
         { id: 'dd-events', title: 'S3-07 with Defying Destiny Events', group: 'events', source: DD + 'dd-variants.md', requires: 'defyingDestiny',
@@ -288,9 +290,9 @@ export const SCENARIO_VARIANTS = {
     'S3-08': [
         { id: 'hre-italy-map', title: 'S3-08 on HRE & Italy Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny',
             board: HRE_ITALY_BOARD, rules: { ...HRE_ITALY_RULES, offMapPlayers: ['denmark', 'sweden', 'france', 'aragon'],
-                shipMoves: { denmark: { 'NORWEGIAN SEA': 'NORTH SEA' } }, noTradeProtectionAtStart: ['denmark', 'sweden'] },
+                shipMoves: { denmark: { 'NORWEGIAN SEA': 'NORTH SEA' } }, noTradeProtectionAtStart: ['denmark', 'sweden'], manpowerTokens: ['Szepes'] },
             events: { 3: { swap: '360B, 361B → 369B, 318-1 / 31A-2, 351B, 358B → 31A-3, 366B, 372B' } },
-            notes: ['Uses the 1618-side of the HRE & Italy Map Board: ›Netherlands and ›Austria as normal, the other PRs as Off-map PRs with their Armies in their Main-Flag Areas. The ›Danish Ship of the Norwegian Sea stands in the North Sea; neither it nor the ›Swedish Ship in the Skagerrak occupies a Trade Protection slot. A token (icon as printed) on Szepes. 318-1 counts as a Realm-specific Event for ›Spain II; with Flavor Pack 2 any B-Event of the 2nd half of Age III may be 381B.', OFF_MAP_NOTE] },
+            notes: ['Uses the 1618-side of the HRE & Italy Map Board: ›Netherlands and ›Austria as normal, the other PRs as Off-map PRs with their Armies in their Main-Flag Areas. The ›Danish Ship of the Norwegian Sea stands in the North Sea; neither it nor the ›Swedish Ship in the Skagerrak occupies a Trade Protection slot. The token printed for Szepes is applied as the +1 Manpower token Defying Destiny puts on Szepes elsewhere (S4-03). 318-1 counts as a Realm-specific Event for ›Spain II; with Flavor Pack 2 any B-Event of the 2nd half of Age III may be 381B.', OFF_MAP_NOTE] },
     ],
     'S4-01': [
         { id: 'seven-tunis', title: '7-Player Variant: ›Tunis', group: 'players', source: DD + 'dd-variants.md', requires: 'extraPlayerSet', seventh: 'tunis',

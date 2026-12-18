@@ -44,6 +44,7 @@ const EURules = {
     tableScenario: null,
     imperialFavorsOn: null,
     mostElectorInfluence: null,
+    offMapFlagOf: null,
 
     /** Commands that change the state (all of them do, except queries). */
     MUTATING: [],
@@ -871,13 +872,16 @@ function applyScenarioOpening(state, sc) {
     }
     if (rules.extraElectorAreas?.length) state.extraElectorAreas = rules.extraElectorAreas.slice();
     if (rules.startingBattlegroundProvinces?.length) state.battlegroundProvinces = rules.startingBattlegroundProvinces.slice();
-    if (opening.extraNpr?.length || rules.extraNprCapitalAreas?.length || rules.extraNprCapitals?.length) {
+    if (opening.extraNpr?.length || rules.extraNprCapitalAreas?.length || rules.extraNprCapitals?.length || rules.manpowerTokens?.length) {
         state.nprManpower ||= {};
         const bump = raw => {
             const name = EUGeography.provinceName(raw, state);
             if (name) state.nprManpower[name] = (state.nprManpower[name] || 0) + 1;
         };
         for (const p of opening.extraNpr || []) bump(p);
+        // A variant's own +1 Manpower tokens (S4-06 4-Player: Lisboa, Porto; S3-08 on
+        // the HRE & Italy board: the token on Szepes).
+        for (const p of rules.manpowerTokens || []) bump(p);
         for (const rid of rules.extraNprCapitalAreas || []) {
             const realm = EUPlayers.realm(rid);
             const capArea = realm && (EUGeography.areaName(realm.capitalArea1444 || realm.capitalArea, state));
@@ -900,6 +904,24 @@ function applyScenarioOpening(state, sc) {
         mat.prestige = rules.startingPrestige?.[mat.id] || 0;
         mat.ducats = (rules.startingDucats?.[mat.id] ?? mat.ducats) + (rules.extraDucats?.[mat.id] || 0);
         mat.manpowerBonus = rules.manpowerBonus?.[mat.id] || 0;
+        // DD p. 17 "Off-map Realms as PRs": the unnamed Main-Flag Area is the Capital
+        // Area; the printed Armies stand there (dd-variants.md S3-08). Off-board
+        // Towns stay on the mat as uncapturable Tax and Manpower.
+        const flag = offMapFlagOf(state, mat);
+        if (flag) {
+            mat.offMapFlag = flag.area;
+            for (const army of mat.armies || []) {
+                if (army.units.some(u => EURulesData.ARMY.LAND.includes(u.type))) { army.where = flag.area; delete army.onMap; }
+            }
+        }
+        // "The ›Danish Ship of the Norwegian Sea stands in the North Sea" (S3-08 on HRE & Italy).
+        for (const [from, to] of Object.entries(rules.shipMoves?.[mat.id] || {})) {
+            const army = (mat.armies || []).find(a => a.where === from);
+            if (!army) continue;
+            const dest = (mat.armies || []).find(a => a.where === to);
+            if (dest) { for (const u of army.units) { const slot = dest.units.find(x => x.type === u.type && !!x.mercenary === !!u.mercenary); if (slot) slot.count += u.count; else dest.units.push(u); } mat.armies = mat.armies.filter(a => a !== army); }
+            else army.where = to;
+        }
         // DD p. 24 "New Bot Realms": the Manpower column ("+1") is a Bot's setup bonus.
         if (mat.bot && EUBot.ddBot(mat.id)?.manpower) mat.manpowerBonus += EUBot.ddBot(mat.id).manpower;
         if (rules.capitals?.[mat.id]) {
@@ -936,6 +958,12 @@ function applyScenarioOpening(state, sc) {
     if (opening.emperor && !matOf(state, opening.emperor.realm)) {
         state.nprEmpire = { id: opening.emperor.realm, name: realmTitle(opening.emperor.realm), npr: true,
             emperor: true, imperialAuthority: opening.emperor.authority, influence: [] };
+    }
+    // "The initial NPR Strength of ›Ottomans in this scenario is 36" (S3-06 1618-Start).
+    for (const [id, printed] of Object.entries(rules.nprStrength || {})) {
+        state.nprStrengthOffset ||= {};
+        state.nprStrengthOffset[id] = 0;
+        state.nprStrengthOffset[id] = Number(printed) - EUNpr.strength(state, id);
     }
     // A variant's own Emperor Authority ("›Austria, as the NPR Emperor, starts at +1").
     if (Number.isFinite(rules.emperorAuthority)) {
@@ -3897,6 +3925,16 @@ EURules.add('recruit', {
             if (typeof line.where !== 'string' || !line.where) return { ok: false, reason: 'не указана область' };
             let where = line.where;
             const count = Math.max(1, line.count | 0);
+            if (sea && offMapFlagOf(state, mat) && !isPortKey(where)) {
+                // DD p. 17: a Sea Zone with the Off-map PR's Fleet Strength icon counts as
+                // that many Ports facing it for NC — its Ships are built straight into the Zone.
+                const zone = EUGeography.seaName(line.where), strength = offMapFlagOf(state, mat).fleets?.[zone] || 0;
+                if (!strength || EURules.isOffLimits(state, zone)) return { ok: false, reason: 'корабль строят в своём порту (Ульм — также в порту вассала)' };
+                const already = planned.filter(p => p.where === zone && EURulesData.ARMY.SEA.includes(p.type)).reduce((n, p) => n + p.count, 0);
+                if (count + already + (state.turn.recruitNC?.[zone] || 0) > strength) return { ok: false, reason: `Fleet Strength этой зоны: не больше ${strength} кораблей за ход` };
+                planned.push({ where: zone, type, count, mercenary: false, flagZone: true });
+                continue;
+            }
             if (sea) {
                 // A Ship comes from your Supply into a Port you own (rules/09b).
                 const port = isPortKey(where) ? portOfKey(state, where) : EUGeography.port(where, state);
@@ -3961,9 +3999,14 @@ EURules.add('recruit', {
             byArea.get(line.where).push(line);
         }
         const capacityRequests = [];
+        const flag = offMapFlagOf(state, mat);
         for (const [area, rows] of byArea) {
             const override = state.mcOverride && Number.isFinite(state.mcOverride[area]);
-            const home = own.has(areaKey(area)) || override;
+            // DD p. 17: an Off-map PR "may always Recruit Land Units in the unnamed Area
+            // with their Main Flag"; in the Areas adjacent to it its Base Manpower joins the MC.
+            const atFlag = !!flag && areaKey(area) === areaKey(flag.area);
+            const nearFlag = !!flag && !atFlag && (flag.land || []).some(a => areaKey(a) === areaKey(area));
+            const home = own.has(areaKey(area)) || override || atFlag;
             const active = (mat.activeAllies || []).map(a => a.realm || a)
                 .filter(id => EUNpr.areaNames(state, id).some(a => areaKey(a) === areaKey(area)));
             // DD "Grand Army": Regular and Mercenary Units may be Recruited in Allies' Areas.
@@ -3979,6 +4022,7 @@ EURules.add('recruit', {
             const explicit = [...new Set(selections)];
             // DD "Grand Army": MC counts as 4 higher — one extra pooled source per Recruit.
             if (grandArmy) sources.push({ name: 'idea:Grand Army', capacity: EURulesData.ARMY.GRAND_ARMY_MC });
+            if (atFlag || nearFlag) sources.push({ name: 'off-map:flag:' + mat.id, capacity: flag.manpower || 0 });
             capacityRequests.push({ area, count, sources, explicit });
         }
         const capacity = allocateRecruitMC(state, capacityRequests);
@@ -3989,7 +4033,7 @@ EURules.add('recruit', {
 
         state.turn.recruitMC = { ...(state.turn.recruitMC || {}), ...capacity };
         for (const line of planned) if (EURulesData.ARMY.SEA.includes(line.type)) {
-            const name=portOfKey(state,line.where).province;
+            const name=line.flagZone?line.where:portOfKey(state,line.where).province;
             (state.turn.recruitNC||={})[name]=(state.turn.recruitNC[name]||0)+line.count;
         }
         mat.monarch.mil -= EURulesData.ARMY.RECRUIT_MP;
@@ -6775,9 +6819,25 @@ function truceBetween(state, round, a, b) {
 
 /** The capital Area of a Realm — the printed place of its tokens. */
 function capitalOf(mat) {
+    if (mat?.offMapFlag) return mat.offMapFlag;
     const town = mat?.towns?.find(t => t.capital);
     return town?.area || mat?.capital || mat?.towns?.[0]?.area || null;
 }
+/**
+ * DD p. 17 "Off-map Realms as PRs": the printed Main Flag of a seated Realm the
+ * HRE & Italy board does not draw — its Base Manpower, Fleet Strengths, unnamed
+ * Area and that Area's neighbours. Null for every Realm on the board.
+ * @returns {{area:string, land:string[], seas:string[], manpower:number, fleets:Record<string,number>}|null}
+ */
+function offMapFlagOf(state, mat) {
+    const rules = scenarioOf(state)?.rules;
+    if (!mat || !rules?.offMapFlags || !(rules.offMapPlayers || []).includes(mat.id)) return null;
+    const flag = rules.offMapFlags[mat.id];
+    if (!flag) return null;
+    const printed = rules.hreItalyOffMap?.[mat.id] || {};
+    return { ...flag, manpower: printed.manpower || 0, fleets: printed.fleets || {} };
+}
+EURules.offMapFlagOf = offMapFlagOf;
 
 /**
  * What a bot's Diplomacy chart has done this Turn (p. 11 nodes 10-11 speak of
@@ -10458,11 +10518,11 @@ function navalBridge(state, seat, mat, fromArea, toArea, context=null) {
         &&(!hostile||enemies.some(id=>warBetween(state,m.id,id)))).reduce((n,m)=>n+shipCount(m,zone,null),0);
     const usable = zone => capacity(zone)>0 && !(context?.blockedSeas ? context.blockedSeas.has(zone) : hostileZone(state,seat,zone));
     const ports = area => (context?.ports||portList(state)).filter(p => p.area === area);
-    const ends = new Set(ports(toArea).flatMap(p => p.seas || []));
+    // An unnamed Main-Flag Area (HRE & Italy board) faces its printed Sea Zones with no Port.
+    const coast = area => ports(area).flatMap(p => p.seas || []).concat(EUGeography.area(area, state)?.seas || []);
+    const ends = new Set(coast(toArea));
     const starts = [];
-    for (const p of ports(fromArea)) {
-        for (const z of p.seas || []) if (usable(z) && !starts.some(s => s[0] === z)) starts.push([z]);
-    }
+    for (const z of coast(fromArea)) if (usable(z) && !starts.some(s => s[0] === z)) starts.push([z]);
     const best = new Map();
     let frontier=starts.map(path=>({path,ships:capacity(path[0])}));
     while(frontier.length){
@@ -19033,6 +19093,24 @@ function scriptSecondary(state, task) {
         for (const m of Object.values(state.mats).filter(m => m.alliances.includes(row.owner))) q(fx('each', { who: m.id, steps: [fx('choice', { choices: [
             { id: 'yes', label: 'Получить повод к войне', steps: [fx('cb', { target: row.dnpr })] }, { id: 'no', label: 'Отказаться', steps: [] },
         ] })] }));
+        // OR9 "Aggressive DNPRs" (Scenarios III p. 1): on a PR's Town/Vassal the Core token
+        // of that Area goes, and — no DoW Restriction (§9.1: a Truce, an Alliance, a War
+        // already on) — the DNPR Declares War: War token, then 3 NPR Units invade the Area
+        // and Invasion Steps 2–5 are played at once as a Battle.
+        const victim = optionalRule(state, 'OR9') ? matOf(state, row.owner) : null;
+        if (victim) {
+            victim.cores = (victim.cores || []).filter(c => EUGeography.areaName(c, state) !== row.area);
+            const restricted = warBetween(state, row.dnpr, victim.id) || truceBetween(state, state.turn.round, row.dnpr, victim.id)
+                || (victim.alliances || []).includes(row.dnpr);
+            if (!restricted) {
+                state.wars = (state.wars || []).concat([{ id: 'war-' + ((state.warSeq || 0) + 1), attacker: row.dnpr, defender: victim.id, npr: true,
+                    since: { age: state.turn.age, round: state.turn.round }, casus: true, aggressiveDnpr: true }]);
+                state.warSeq = (state.warSeq || 0) + 1;
+                setRebelCount(state, row.area, rebelCount(state, row.area) + EURulesData.NPR.AGGRESSIVE_DNPR_UNITS);
+                q([{ op: 'phaseBattle', area: row.area, invasion: row.dnpr }]);
+                return result({ realm: row.dnpr, province: row.name, war: victim.id, units: EURulesData.NPR.AGGRESSIVE_DNPR_UNITS });
+            }
+        }
         return result({ realm: row.dnpr, province: row.name });
     }
     if (s.op === 'secondarySpread') {
@@ -19077,9 +19155,11 @@ function dnprCandidates(state, id, asBot = false) {
     if (state.turn.age >= 2 && seas.length && !['S2-06'].includes(scenarioOf(state)?.id)) {
         for (const a of EUGeography.snapshot(state).areas) if (a.territory && !board.some(t => t.area === a.name) && EUColonies.seasOfArea(a.name, state).size) board.push({ name: a.name, area: a.name, owner: null, seat: -1, size: 'small', capital: false, occupiedBy: null, territory: true });
     }
+    // OR9 "Aggressive DNPRs": a PR's Province "even a Core Province of the Owner" qualifies.
+    const aggressive = optionalRule(state, 'OR9') && !asBot;
     return board.filter(t => t.owner !== id && !allies.includes(t.owner) && !t.occupiedBy && !EURules.isOffLimits(state, t.area)
         && (t.territory && !t.owner || near.has(t.area))
-        && !matOf(state, missionCoreOwner(state, t.name))
+        && (aggressive && matOf(state, t.owner) || !matOf(state, missionCoreOwner(state, t.name)))
         && (!t.capital || t.owner && EUNpr.provinces(state, t.owner).length === 1))
         .map(t => ({ ...t, priority: mine.includes(t.area) ? 0 : 1, tax: t.owner ? EUNpr.strength(state, t.owner) : 0 }));
 }
@@ -23597,6 +23677,8 @@ function landMovePlan(state,seat,cmd,permittedBy=null,payment=null,context=null)
     for(let i=1;i<path.length;i++){
         const from=path[i-1],to=path[i];
         if(EURules.isOffLimits(state,to)||battleAt(state,to))return bad('целевая область вне сценария или уже содержит бой');
+        // HRE & Italy p. 11: "Unnamed Areas cannot be entered by a PR's Military Units" — only their own Realm's.
+        const flagOf=EUGeography.area(to,state)?.flagOf;if(flagOf&&flagOf!==mat.id)return bad('безымянную область с Main Flag другой державы занимать нельзя');
         const land=areAdjacent(state,from,to),bridge=land?null:navalBridge(state,seat,mat,from,to,context);
         if(!land&&!bridge)return bad('нет сухопутной границы или допустимого морского моста');
         if(bridge&&bridge.capacity<load)return bad('недостаточно вместимости морского моста: '+bridge.capacity);

@@ -140,6 +140,8 @@ const EUColonies = {
             const port = EUGeography.port(portName, state);
             if (port) for (const z of port.seas || []) out.add(this.upper(z));
         }
+        // An unnamed Main-Flag Area (HRE & Italy board) faces the Sea Zones it is drawn against.
+        for (const z of (row && row.seas) || []) out.add(this.upper(z));
         return out;
     },
 

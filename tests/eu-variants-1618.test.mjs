@@ -77,3 +77,57 @@ test('HRE & Italy / Asian Continent map variants replace the page\'s off-limits 
     const s308 = variantTable('S3-08', ['hre-italy-map']);
     assert.ok(s308.sc.eventDecks.find(d => d.age === 3).first.includes('369B'));
 });
+
+test('S3-08 on HRE & Italy: Off-map PRs stand in their Main-Flag Areas, recruit there and next door, Ships into the facing Sea Zone', () => {
+    const P = variantTable('S3-08', ['hre-italy-map']);
+    const G = P.env.get('EUGeography');
+    for (const id of ['denmark', 'sweden', 'aragon', 'france']) {
+        const m = P.mat(id);
+        assert.equal(m.offMapFlag, id.toUpperCase() + ' MAIN FLAG');
+        assert.ok(m.armies.filter(a => a.units.some(u => ['infantry', 'cavalry', 'artillery'].includes(u.type))).every(a => a.where === m.offMapFlag), id + ' Armies at the Main Flag');
+    }
+    assert.equal(G.area('DENMARK MAIN FLAG', P.s).flagOf, 'denmark');
+    assert.ok(P.s.adjacency['POLAND MAIN FLAG'].includes('BOHEMIA') && P.s.adjacency['BOHEMIA'].includes('POLAND MAIN FLAG'));
+    assert.deepEqual([...P.mat('denmark').armies.filter(a => a.units.some(u => u.type === 'lightShip' || u.type === 'heavyShip')).map(a => a.where)].sort(), ['NORTH SEA', 'SKAGERRAK'], 'the Norwegian Sea Ship stands in the North Sea');
+    assert.deepEqual({ ...P.s.protection }, {}, 'no Trade Protection slot taken at the start');
+    assert.equal(P.s.nprManpower.Szepes, 1, 'the token on Szepes');
+    P.s.turn.phase = 'action';
+    const seatOf = id => Object.entries(P.s.mats).find(([, m]) => m.id === id)[0] | 0;
+    const recruit = (id, where, type) => {
+        const k = seatOf(id); P.s.turn.seat = k; P.s.mats[k].hasTakenTurn = false; P.s.mats[k].monarch.mil = 5; P.s.mats[k].ducats = 50;
+        return P.R.apply(P.s, { t: 'recruit', lines: [{ where, type, count: 1 }] }, { seat: k });
+    };
+    assert.equal(recruit('denmark', 'DENMARK MAIN FLAG', 'infantry').ok, true);
+    assert.equal(recruit('denmark', 'SKAGERRAK', 'lightShip').ok, true, 'the Fleet in the facing Sea Zone is the Port');
+    assert.equal(recruit('france', 'BURGUNDY', 'infantry').ok, true, 'an Area adjacent to the Main Flag');
+    assert.equal(recruit('france', 'FRANCE MAIN FLAG', 'infantry').ok, true);
+    assert.equal(recruit('netherlands', 'FRANCE MAIN FLAG', 'infantry').ok, false);
+    let k = seatOf('france'); P.s.turn.seat = k; P.s.mats[k].hasTakenTurn = false; P.s.mats[k].monarch.mil = 5;
+    assert.equal(P.R.apply(P.s, { t: 'move', from: 'FRANCE MAIN FLAG', to: 'BURGUNDY' }, { seat: k }).ok, true);
+    k = seatOf('netherlands'); P.s.turn.seat = k; P.s.mats[k].hasTakenTurn = false; P.s.mats[k].monarch.mil = 5;
+    P.s.mats[k].armies.push({ id: 'x', where: 'SEINE', units: [{ type: 'infantry', count: 1, mercenary: false }] });
+    assert.equal(P.R.apply(P.s, { t: 'move', from: 'SEINE', to: 'FRANCE MAIN FLAG' }, { seat: k }).ok, false, 'another Realm\'s Main-Flag Area is out of bounds');
+});
+
+test('S3-06 1618-Start: ›Ottomans\' printed NPR Strength 36, OR9 Aggressive DNPR takes a PR Province, removes the Core and declares War', () => {
+    const P = variantTable('S3-06', ['1618-start']);
+    const Npr = P.env.get('EUNpr');
+    assert.equal(Npr.strength(P.s, 'ottomans'), 36);
+    assert.deepEqual([...P.sc.rules.eventOptions['363B']], ['B']);
+    const rows = P.env.get('dnprCandidates')(P.s, 'ottomans');
+    const target = rows.find(r => !r.npr && r.owner === 'polish-lithuania');
+    assert.ok(target, 'a PR Province is offered under OR9');
+    const victim = P.mat('polish-lithuania');
+    victim.cores = [target.area, 'LITHUANIA'];
+    const wars = P.s.wars.length;
+    P.s.contentEvent = { version: 1, source: 'event', id: 'X', actor: 0, memory: { root: {} }, secondary: { done: [] }, tasks: [], queueAt: 0, log: [] };
+    P.env.get('scriptSecondary')(P.s, { who: 'ottomans', scope: 'root', step: { op: 'secondaryDNPR', symbol: 'dnpr', colour: 'green', ids: ['ottomans'], chosen: 'ottomans:' + target.name } });
+    assert.equal(P.s.dnprLand[target.name], 'ottomans');
+    assert.deepEqual([...victim.cores], ['LITHUANIA'], 'the Core token of the Area is removed');
+    const war = P.s.wars.at(-1);
+    assert.equal(P.s.wars.length, wars + 1);
+    assert.equal(war.attacker, 'ottomans'); assert.equal(war.defender, 'polish-lithuania'); assert.equal(war.aggressiveDnpr, true);
+    assert.equal(P.env.get('rebelCount')(P.s, target.area), P.env.get('EURulesData').NPR.AGGRESSIVE_DNPR_UNITS);
+    assert.equal(P.s.contentEvent.tasks[0].step.op, 'phaseBattle');
+    assert.equal(P.s.contentEvent.tasks[0].step.area, target.area);
+});

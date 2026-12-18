@@ -128137,6 +128137,7 @@ const EU_DATA = {
                   "ESTONIA & LIVONIA",
                   "LITHUANIA",
                   "MAZOVIA & MALOPOLSKA",
+                  "WIELKOPOLSKA",
                   "TRANSYLVANIA",
                   "MOLDAVIA",
                   "WALLACHIA & BULGARIA",
@@ -128277,6 +128278,71 @@ const EU_DATA = {
                     "fleets": {
                       "GULF OF LION": 4
                     }
+                  }
+                },
+                "offMapFlags": {
+                  "england": {
+                    "area": "ENGLAND MAIN FLAG",
+                    "land": [],
+                    "seas": [
+                      "ENGLISH CHANNEL",
+                      "DOGGERBANK"
+                    ]
+                  },
+                  "france": {
+                    "area": "FRANCE MAIN FLAG",
+                    "land": [
+                      "SEINE",
+                      "BURGUNDY",
+                      "LANGUEDOC"
+                    ],
+                    "seas": [
+                      "ENGLISH CHANNEL"
+                    ]
+                  },
+                  "denmark": {
+                    "area": "DENMARK MAIN FLAG",
+                    "land": [],
+                    "seas": [
+                      "SKAGERRAK"
+                    ]
+                  },
+                  "sweden": {
+                    "area": "SWEDEN MAIN FLAG",
+                    "land": [],
+                    "seas": [
+                      "SKAGERRAK",
+                      "BALTIC SEA"
+                    ]
+                  },
+                  "poland": {
+                    "area": "POLAND MAIN FLAG",
+                    "land": [
+                      "BRANDENBURG",
+                      "PRUSSIA",
+                      "BOHEMIA",
+                      "ROYAL HUNGARY"
+                    ],
+                    "seas": []
+                  },
+                  "ottomans": {
+                    "area": "OTTOMANS MAIN FLAG",
+                    "land": [
+                      "DALMATIA",
+                      "CROATIA & BOSNIA"
+                    ],
+                    "seas": [
+                      "ADRIATIC SEA"
+                    ]
+                  },
+                  "aragon": {
+                    "area": "ARAGON MAIN FLAG",
+                    "land": [
+                      "LANGUEDOC"
+                    ],
+                    "seas": [
+                      "GULF OF LION"
+                    ]
                   }
                 },
                 "noManpowerTokens": true,
@@ -132269,6 +132335,7 @@ const EU_DATA = {
                   "ESTONIA & LIVONIA",
                   "LITHUANIA",
                   "MAZOVIA & MALOPOLSKA",
+                  "WIELKOPOLSKA",
                   "TRANSYLVANIA",
                   "MOLDAVIA",
                   "WALLACHIA & BULGARIA",
@@ -132409,6 +132476,71 @@ const EU_DATA = {
                     "fleets": {
                       "GULF OF LION": 4
                     }
+                  }
+                },
+                "offMapFlags": {
+                  "england": {
+                    "area": "ENGLAND MAIN FLAG",
+                    "land": [],
+                    "seas": [
+                      "ENGLISH CHANNEL",
+                      "DOGGERBANK"
+                    ]
+                  },
+                  "france": {
+                    "area": "FRANCE MAIN FLAG",
+                    "land": [
+                      "SEINE",
+                      "BURGUNDY",
+                      "LANGUEDOC"
+                    ],
+                    "seas": [
+                      "ENGLISH CHANNEL"
+                    ]
+                  },
+                  "denmark": {
+                    "area": "DENMARK MAIN FLAG",
+                    "land": [],
+                    "seas": [
+                      "SKAGERRAK"
+                    ]
+                  },
+                  "sweden": {
+                    "area": "SWEDEN MAIN FLAG",
+                    "land": [],
+                    "seas": [
+                      "SKAGERRAK",
+                      "BALTIC SEA"
+                    ]
+                  },
+                  "poland": {
+                    "area": "POLAND MAIN FLAG",
+                    "land": [
+                      "BRANDENBURG",
+                      "PRUSSIA",
+                      "BOHEMIA",
+                      "ROYAL HUNGARY"
+                    ],
+                    "seas": []
+                  },
+                  "ottomans": {
+                    "area": "OTTOMANS MAIN FLAG",
+                    "land": [
+                      "DALMATIA",
+                      "CROATIA & BOSNIA"
+                    ],
+                    "seas": [
+                      "ADRIATIC SEA"
+                    ]
+                  },
+                  "aragon": {
+                    "area": "ARAGON MAIN FLAG",
+                    "land": [
+                      "LANGUEDOC"
+                    ],
+                    "seas": [
+                      "GULF OF LION"
+                    ]
                   }
                 },
                 "noManpowerTokens": true,
@@ -141012,6 +141144,7 @@ const EU_DATA = {
                   "ESTONIA & LIVONIA",
                   "LITHUANIA",
                   "MAZOVIA & MALOPOLSKA",
+                  "WIELKOPOLSKA",
                   "TRANSYLVANIA",
                   "MOLDAVIA",
                   "WALLACHIA & BULGARIA",
@@ -141152,6 +141285,86 @@ const EU_DATA = {
                     "fleets": {
                       "GULF OF LION": 4
                     }
+                  },
+                  "spain": {
+                    "manpower": 6,
+                    "fleets": {
+                      "GULF OF LION": 4
+                    }
+                  }
+                },
+                "offMapFlags": {
+                  "england": {
+                    "area": "ENGLAND MAIN FLAG",
+                    "land": [],
+                    "seas": [
+                      "ENGLISH CHANNEL",
+                      "DOGGERBANK"
+                    ]
+                  },
+                  "france": {
+                    "area": "FRANCE MAIN FLAG",
+                    "land": [
+                      "SEINE",
+                      "BURGUNDY",
+                      "LANGUEDOC"
+                    ],
+                    "seas": [
+                      "ENGLISH CHANNEL"
+                    ]
+                  },
+                  "denmark": {
+                    "area": "DENMARK MAIN FLAG",
+                    "land": [],
+                    "seas": [
+                      "SKAGERRAK"
+                    ]
+                  },
+                  "sweden": {
+                    "area": "SWEDEN MAIN FLAG",
+                    "land": [],
+                    "seas": [
+                      "SKAGERRAK",
+                      "BALTIC SEA"
+                    ]
+                  },
+                  "poland": {
+                    "area": "POLAND MAIN FLAG",
+                    "land": [
+                      "BRANDENBURG",
+                      "PRUSSIA",
+                      "BOHEMIA",
+                      "ROYAL HUNGARY"
+                    ],
+                    "seas": []
+                  },
+                  "ottomans": {
+                    "area": "OTTOMANS MAIN FLAG",
+                    "land": [
+                      "DALMATIA",
+                      "CROATIA & BOSNIA"
+                    ],
+                    "seas": [
+                      "ADRIATIC SEA"
+                    ]
+                  },
+                  "aragon": {
+                    "area": "ARAGON MAIN FLAG",
+                    "land": [
+                      "LANGUEDOC"
+                    ],
+                    "seas": [
+                      "GULF OF LION"
+                    ]
+                  },
+                  "spain": {
+                    "area": "SPAIN MAIN FLAG",
+                    "land": [
+                      "LANGUEDOC"
+                    ],
+                    "seas": [
+                      "GULF OF LION"
+                    ]
                   }
                 },
                 "noManpowerTokens": true,
@@ -144677,14 +144890,16 @@ const EU_DATA = {
                 "nprStrength": {
                   "ottomans": 36
                 },
-                "forcedEventOptions": {
-                  "363B": "B"
+                "eventOptions": {
+                  "363B": [
+                    "B"
+                  ]
                 },
                 "noResearchPrestige": true,
                 "noFinalScoring": true
               },
               "notes": [
-                "1618 side of the boards and Setup Cards 009-2, 005-2, 007-2. ›Ottomans (green) are the only DNPR: DNPR token on Constantinople and on every Province they expand to; Optional Rule 9 \"Aggressive DNPRs\" is in use — resolve its DoW and 3-Unit Invasion by hand. For Tatar Raids III (363B) option B must be selected. The Additional Prestige scoring at the end of each Age is also performed at the end of Age III; no Final Scoring."
+                "1618 side of the boards and Setup Cards 009-2, 005-2, 007-2. ›Ottomans (green) are the only DNPR (initial NPR Strength 36, Optional Rule 9 \"Aggressive DNPRs\"). For Tatar Raids III (363B) only option B is offered. The Additional Prestige scoring at the end of each Age is also performed at the end of Age III; no Final Scoring."
               ],
               "events": {}
             }
@@ -146930,6 +147145,7 @@ const EU_DATA = {
                   "ESTONIA & LIVONIA",
                   "LITHUANIA",
                   "MAZOVIA & MALOPOLSKA",
+                  "WIELKOPOLSKA",
                   "TRANSYLVANIA",
                   "MOLDAVIA",
                   "WALLACHIA & BULGARIA",
@@ -147072,6 +147288,71 @@ const EU_DATA = {
                     }
                   }
                 },
+                "offMapFlags": {
+                  "england": {
+                    "area": "ENGLAND MAIN FLAG",
+                    "land": [],
+                    "seas": [
+                      "ENGLISH CHANNEL",
+                      "DOGGERBANK"
+                    ]
+                  },
+                  "france": {
+                    "area": "FRANCE MAIN FLAG",
+                    "land": [
+                      "SEINE",
+                      "BURGUNDY",
+                      "LANGUEDOC"
+                    ],
+                    "seas": [
+                      "ENGLISH CHANNEL"
+                    ]
+                  },
+                  "denmark": {
+                    "area": "DENMARK MAIN FLAG",
+                    "land": [],
+                    "seas": [
+                      "SKAGERRAK"
+                    ]
+                  },
+                  "sweden": {
+                    "area": "SWEDEN MAIN FLAG",
+                    "land": [],
+                    "seas": [
+                      "SKAGERRAK",
+                      "BALTIC SEA"
+                    ]
+                  },
+                  "poland": {
+                    "area": "POLAND MAIN FLAG",
+                    "land": [
+                      "BRANDENBURG",
+                      "PRUSSIA",
+                      "BOHEMIA",
+                      "ROYAL HUNGARY"
+                    ],
+                    "seas": []
+                  },
+                  "ottomans": {
+                    "area": "OTTOMANS MAIN FLAG",
+                    "land": [
+                      "DALMATIA",
+                      "CROATIA & BOSNIA"
+                    ],
+                    "seas": [
+                      "ADRIATIC SEA"
+                    ]
+                  },
+                  "aragon": {
+                    "area": "ARAGON MAIN FLAG",
+                    "land": [
+                      "LANGUEDOC"
+                    ],
+                    "seas": [
+                      "GULF OF LION"
+                    ]
+                  }
+                },
                 "noManpowerTokens": true,
                 "allowDdEvents": true,
                 "offMapPlayers": [
@@ -147088,6 +147369,9 @@ const EU_DATA = {
                 "noTradeProtectionAtStart": [
                   "denmark",
                   "sweden"
+                ],
+                "manpowerTokens": [
+                  "Szepes"
                 ]
               },
               "events": {
@@ -147124,7 +147408,7 @@ const EU_DATA = {
                 }
               },
               "notes": [
-                "Uses the 1618-side of the HRE & Italy Map Board: ›Netherlands and ›Austria as normal, the other PRs as Off-map PRs with their Armies in their Main-Flag Areas. The ›Danish Ship of the Norwegian Sea stands in the North Sea; neither it nor the ›Swedish Ship in the Skagerrak occupies a Trade Protection slot. A token (icon as printed) on Szepes. 318-1 counts as a Realm-specific Event for ›Spain II; with Flavor Pack 2 any B-Event of the 2nd half of Age III may be 381B.",
+                "Uses the 1618-side of the HRE & Italy Map Board: ›Netherlands and ›Austria as normal, the other PRs as Off-map PRs with their Armies in their Main-Flag Areas. The ›Danish Ship of the Norwegian Sea stands in the North Sea; neither it nor the ›Swedish Ship in the Skagerrak occupies a Trade Protection slot. The token printed for Szepes is applied as the +1 Manpower token Defying Destiny puts on Szepes elsewhere (S4-03). 318-1 counts as a Realm-specific Event for ›Spain II; with Flavor Pack 2 any B-Event of the 2nd half of Age III may be 381B.",
                 "Off-map Player Realms (DD p. 17): a seated Realm whose Capital the board does not print keeps its off-board Towns/Vassals as uncapturable tokens (Tax and Manpower as on the track), recruits in its Capital Area as on the base board (the unnamed Main-Flag Area is that Area) and cannot have its Capital occupied; its Fleet Strength counts as Ports for NC."
               ]
             }
@@ -150599,6 +150883,7 @@ const EU_DATA = {
             "ESTONIA & LIVONIA",
             "LITHUANIA",
             "MAZOVIA & MALOPOLSKA",
+            "WIELKOPOLSKA",
             "TRANSYLVANIA",
             "MOLDAVIA",
             "WALLACHIA & BULGARIA",
@@ -150689,7 +150974,6 @@ const EU_DATA = {
             "BRANDENBURG",
             "POMERANIA",
             "BOHEMIA",
-            "WIELKOPOLSKA",
             "PRUSSIA",
             "JUTLAND",
             "EAST ANGLIA",
@@ -150806,6 +151090,7 @@ const EU_DATA = {
               "ESTONIA & LIVONIA",
               "LITHUANIA",
               "MAZOVIA & MALOPOLSKA",
+              "WIELKOPOLSKA",
               "TRANSYLVANIA",
               "MOLDAVIA",
               "WALLACHIA & BULGARIA",
@@ -150960,6 +151245,71 @@ const EU_DATA = {
                 "fleets": {
                   "GULF OF LION": 4
                 }
+              }
+            },
+            "offMapFlags": {
+              "england": {
+                "area": "ENGLAND MAIN FLAG",
+                "land": [],
+                "seas": [
+                  "ENGLISH CHANNEL",
+                  "DOGGERBANK"
+                ]
+              },
+              "france": {
+                "area": "FRANCE MAIN FLAG",
+                "land": [
+                  "SEINE",
+                  "BURGUNDY",
+                  "LANGUEDOC"
+                ],
+                "seas": [
+                  "ENGLISH CHANNEL"
+                ]
+              },
+              "denmark": {
+                "area": "DENMARK MAIN FLAG",
+                "land": [],
+                "seas": [
+                  "SKAGERRAK"
+                ]
+              },
+              "sweden": {
+                "area": "SWEDEN MAIN FLAG",
+                "land": [],
+                "seas": [
+                  "SKAGERRAK",
+                  "BALTIC SEA"
+                ]
+              },
+              "poland": {
+                "area": "POLAND MAIN FLAG",
+                "land": [
+                  "BRANDENBURG",
+                  "PRUSSIA",
+                  "BOHEMIA",
+                  "ROYAL HUNGARY"
+                ],
+                "seas": []
+              },
+              "ottomans": {
+                "area": "OTTOMANS MAIN FLAG",
+                "land": [
+                  "DALMATIA",
+                  "CROATIA & BOSNIA"
+                ],
+                "seas": [
+                  "ADRIATIC SEA"
+                ]
+              },
+              "aragon": {
+                "area": "ARAGON MAIN FLAG",
+                "land": [
+                  "LANGUEDOC"
+                ],
+                "seas": [
+                  "GULF OF LION"
+                ]
               }
             },
             "speedScenario": true,
@@ -151845,6 +152195,7 @@ const EU_DATA = {
             "ESTONIA & LIVONIA",
             "LITHUANIA",
             "MAZOVIA & MALOPOLSKA",
+            "WIELKOPOLSKA",
             "TRANSYLVANIA",
             "MOLDAVIA",
             "WALLACHIA & BULGARIA",
@@ -152035,6 +152386,7 @@ const EU_DATA = {
               "ESTONIA & LIVONIA",
               "LITHUANIA",
               "MAZOVIA & MALOPOLSKA",
+              "WIELKOPOLSKA",
               "TRANSYLVANIA",
               "MOLDAVIA",
               "WALLACHIA & BULGARIA",
@@ -152172,6 +152524,71 @@ const EU_DATA = {
                 "fleets": {
                   "GULF OF LION": 4
                 }
+              }
+            },
+            "offMapFlags": {
+              "england": {
+                "area": "ENGLAND MAIN FLAG",
+                "land": [],
+                "seas": [
+                  "ENGLISH CHANNEL",
+                  "DOGGERBANK"
+                ]
+              },
+              "france": {
+                "area": "FRANCE MAIN FLAG",
+                "land": [
+                  "SEINE",
+                  "BURGUNDY",
+                  "LANGUEDOC"
+                ],
+                "seas": [
+                  "ENGLISH CHANNEL"
+                ]
+              },
+              "denmark": {
+                "area": "DENMARK MAIN FLAG",
+                "land": [],
+                "seas": [
+                  "SKAGERRAK"
+                ]
+              },
+              "sweden": {
+                "area": "SWEDEN MAIN FLAG",
+                "land": [],
+                "seas": [
+                  "SKAGERRAK",
+                  "BALTIC SEA"
+                ]
+              },
+              "poland": {
+                "area": "POLAND MAIN FLAG",
+                "land": [
+                  "BRANDENBURG",
+                  "PRUSSIA",
+                  "BOHEMIA",
+                  "ROYAL HUNGARY"
+                ],
+                "seas": []
+              },
+              "ottomans": {
+                "area": "OTTOMANS MAIN FLAG",
+                "land": [
+                  "DALMATIA",
+                  "CROATIA & BOSNIA"
+                ],
+                "seas": [
+                  "ADRIATIC SEA"
+                ]
+              },
+              "aragon": {
+                "area": "ARAGON MAIN FLAG",
+                "land": [
+                  "LANGUEDOC"
+                ],
+                "seas": [
+                  "GULF OF LION"
+                ]
               }
             },
             "tradeSetAside": [

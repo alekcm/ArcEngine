@@ -807,12 +807,17 @@ const EUNpr = {
             : EUGeography.provinceName(raw, state) === name) ? 1 : 0);
     },
     strength(state, id) {
+        // A Scenario's printed "initial NPR Strength" (S3-06 1618-Start: ›Ottomans 36)
+        // stands in for the sum of Provinces until the Realm's land changes.
+        // The difference to the printed number is fixed at the start of the game
+        // (`EURules` opening) and rides along as the Realm's land changes.
+        const offset = state.nprStrengthOffset?.[id] || 0;
         const offMap = this._scenario(state)?.rules?.hreItalyOffMap?.[id];
         if (offMap && this.isNpr(state, id)) {
-            return offMap.manpower * EURulesData.NPR.OFF_MAP_STRENGTH_MULTIPLIER
+            return offset + offMap.manpower * EURulesData.NPR.OFF_MAP_STRENGTH_MULTIPLIER
                 + this.provinces(state, id).reduce((n, p) => n + p.tax, 0);
         }
-        return this.allProvinces(state, id).reduce((n, p) => n + p.tax + this.extraManpower(state, p.name), 0);
+        return offset + this.allProvinces(state, id).reduce((n, p) => n + p.tax + this.extraManpower(state, p.name), 0);
     },
 
     /**
