@@ -15,7 +15,6 @@
 /* global BABYLON */
 import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses } from './relief-height.mjs';
 import { toonMaterial } from './toon.js';
-import { crossedFirGeometry } from './fir-geometry.mjs';
 import { SHIELD_OFFSETS } from './marker-positions.mjs';
 
 /** Lighting of everything painted on the board (soft bands, no hard glint, a faint rim). */
@@ -600,7 +599,6 @@ export class Relief {
         this.meshes.push(mesh);
         this.mesh = this.meshes[0];
 
-        this.plantFirs(reg, rgba, field, w, h);
         for (const b of reg.buildings) {
             const p = this.world(b.x, b.y, b.h);
             const build = this['build' + b.kind[0].toUpperCase() + b.kind.slice(1)];
@@ -650,60 +648,6 @@ export class Relief {
         if (p.kind === 'longhouse') return { x: p.x, y: p.y, rx: 18 * (p.size || 1), ry: 14 * (p.size || 1) };
         if (p.kind === 'menhirs') return { x: p.x, y: p.y, rx: 16, ry: 14 };
         return { x: p.x, y: p.y, rx: 15 * (p.size || 1), ry: 14 * (p.size || 1) };
-    }
-
-    /** Low-poly firs where the forest is painted (thin instances: one draw call per colour). */
-    plantFirs(reg, rgba, field, w, h) {
-        const S = this.scene;
-        const [x0, y0] = reg.px;
-        let seed = 11;
-        const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-        const kinds = ['#1f3b2a', '#2b4a2c', '#36502f'].map((hex, k) => {
-            const fir = new BABYLON.Mesh('fir' + k, S);
-            const data = crossedFirGeometry();
-            const vd = new BABYLON.VertexData();
-            vd.positions = data.positions; vd.indices = data.indices;
-            const normals = [];
-            BABYLON.VertexData.ComputeNormals(vd.positions, vd.indices, normals);
-            vd.normals = normals;
-            vd.applyToMesh(fir);
-            fir.material = toonMaterial(S, 'firM' + k, hex, BOARD_TOON);
-            fir.material.specularColor = new BABYLON.Color3(0, 0, 0);
-            fir.material.backFaceCulling = false;
-            fir.isPickable = false; fir.receiveShadows = false;
-            return { fir, mats: [] };
-        });
-        const busy = [...reg.buildings.map(b => ({ x: b.x, y: b.y, r: footPx(b) + 6 })), ...this.holes.map(o => ({ x: o.x, y: o.y, r: Math.max(o.rx, o.ry) + 4 })),
-            ...reg.props.filter(p => p.kind === 'field').map(p => ({ x: p.x, y: p.y, r: Math.max(p.w, p.d) / 2 + 4 }))];
-        const seas = REGIONS.flatMap(r => r.sea || []), lands = REGIONS.flatMap(r => r.land || []);
-        const STEP = 9;
-        for (let y = 4; y < h - 4; y += STEP) for (let x = 4; x < w - 4; x += STEP) {
-            const jx = Math.round(x + (rnd() - 0.5) * STEP), jy = Math.round(y + (rnd() - 0.5) * STEP);
-            const i = (jy * w + jx) * 4;
-            if (!isForest(rgba[i], rgba[i + 1], rgba[i + 2])) continue;
-            // a forest pixel alone (a shadow, a dark stroke) is not a forest: most of its neighbours must be
-            let n = 0;
-            for (const [dx, dy] of [[-4, 0], [4, 0], [0, -4], [0, 4]]) { const k = ((jy + dy) * w + jx + dx) * 4; if (isForest(rgba[k], rgba[k + 1], rgba[k + 2])) n++; }
-            if (n < 3 || rnd() < 0.35) continue;
-            if (busy.some(b => Math.hypot(x0 + jx - b.x, y0 + jy - b.y) < b.r)) continue;
-            // nothing grows on the sea (dark-green water reads as forest), except where an island is cut out of it
-            const gx = x0 + jx, gy = y0 + jy;
-            if (seas.some(q => inPoly(q, gx, gy)) && !lands.some(q => inPoly(q, gx, gy))) continue;
-            const ht = field[jy * w + jx];
-            if (ht > 0.24) continue;   // the tree line
-            const p = this.world(x0 + jx, y0 + jy, ht - 0.004);
-            const s = 0.45 + rnd() * 0.35;   // a hut is 0.075: a fir a little taller than its roof
-            const mat = BABYLON.Matrix.Compose(new BABYLON.Vector3(s, s * (0.9 + rnd() * 0.3), s), BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Y, rnd() * 6.28), p);
-            kinds[Math.floor(rnd() * kinds.length)].mats.push(mat);
-        }
-        for (const k of kinds) {
-            if (!k.mats.length) { k.fir.dispose(); continue; }
-            const buf = new Float32Array(k.mats.length * 16);
-            k.mats.forEach((mm, q) => mm.copyToArray(buf, q * 16));
-            k.fir.thinInstanceSetBuffer('matrix', buf, 16, true);
-            k.fir.thinInstanceRefreshBoundingInfo();
-        }
-        this.firCount = (this.firCount || 0) + kinds.reduce((s, k) => s + k.mats.length, 0);
     }
 
     // ---------------------------------------------------------------------------------------
