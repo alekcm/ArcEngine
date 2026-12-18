@@ -30,3 +30,13 @@ test('siren is not in the generated playable monster roster or new games', () =>
         assert.ok(!JSON.stringify({ slots: st.slots, stacks: st.monsterStacks, extra: st.extraStack }).includes('MON-31'));
     }
 });
+
+
+test('mage home crest remains at the chosen school after the player moves', () => {
+    const view = { players: [{ seat: 0, mage: true, home: 3, loc: 7, school: 'alzur' }], closedTavern: null };
+    const marker = specialLocationMarkers(view).find(m => m.mageHome);
+    assert.equal(marker.loc, 3);
+    assert.equal(markerArtwork(marker), 'alzur');
+    view.players[0].home = null;
+    assert.equal(specialLocationMarkers(view).length, 0);
+});

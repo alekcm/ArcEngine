@@ -763,3 +763,21 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .pl .tracks .terrain-token { opacity: .25; } .pl .tracks .terrain-token.on { opacity: 1; }
 
 .school-token { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; margin-right: 5px; vertical-align: middle; }
+
+/* Expanded monster reference: artwork never covered by rules; the whole viewer scrolls. */
+.monster-details { display: grid; grid-template-columns: minmax(230px, .9fr) minmax(290px, 1fr) minmax(290px, 1fr); gap: 16px; color: #eee4d3; align-items: start; max-width: 1280px; }
+.monster-details section { min-width: 0; background: #211b17; border: 1px solid #6d5040; border-radius: 9px; overflow: hidden; }
+.monster-details h3 { margin: 0; font: 700 19px var(--serif); color: var(--gold2); }
+.monster-details p { margin: 5px 0 0; line-height: 1.4; }
+.md-art { height: 300px; background-size: cover; background-position: center 25%; }
+.md-heading, .md-passive { padding: 12px 15px; }
+.md-heading span { color: #c9b99e; }
+.md-passive { border-top: 1px solid #6d5040; }
+.md-rules, .md-vulns { padding: 15px; }
+.md-rules h3:not(:first-child) { margin-top: 18px; }
+.md-rules article, .md-vulns article { margin-top: 10px; padding: 10px; background: #352920; border-radius: 6px; line-height: 1.4; }
+.md-rules article b, .md-vulns article b { color: #efc780; }
+.md-vulns article { display: flex; gap: 10px; }
+.md-vulns article.have { outline: 2px solid #c9a34a; }
+@media (max-width: 900px) { .monster-details { grid-template-columns: 1fr; } }
+#mine.hidden, #side.hidden { display: none; }

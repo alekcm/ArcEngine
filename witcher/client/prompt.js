@@ -31,9 +31,8 @@ export function renderPrompt() {
     // still refuses any command until the choice is answered).
     if (S.ui.folded) {
         el.className = 'folded';
-        el.innerHTML = `<div class="foldpill panel">${btn({ id: 'pUnfold', label: `Выбор: ${esc(pr.title || 'карт')}`, primary: true })}${btn({ id: 'pDeckFold', label: 'Колода', small: true, icon: icon('deck') })}</div>`;
+        el.innerHTML = `<div class="foldpill panel">${btn({ id: 'pUnfold', label: `Выбор: ${esc(pr.title || 'карт')}`, primary: true })}</div>`;
         $('pUnfold').onclick = () => { S.ui.folded = false; renderPrompt(); };
-        $('pDeckFold').onclick = () => openMyDeck();
         return;
     }
     el.className = 'passive';
@@ -59,7 +58,7 @@ export function renderPrompt() {
             : pr.ui === 'bomb' && pr.card ? `<div style="display:flex;justify-content:center;gap:14px;margin-bottom:10px">${bombCard(pr.card, { cls: 'big' })}${v.fight ? monsterCard(v.fight.mon, {}) : ''}</div>` : '';
         el.innerHTML = `<div class="box"><h2>${esc(pr.title || 'Выбор')}</h2>${pr.text ? `<p>${esc(pr.text)}</p>` : ''}${fightMon}
             <div class="${pr.ui === 'row' || pr.ui === 'bombType' ? 'cards' : 'opts'}">${opts}</div>
-            <div class="foot">${btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') })}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div>`;
+            <div class="foot">${S.view?.fight ? btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') }) : ''}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div>`;
         const deckB = $('pDeck'); if (deckB) deckB.onclick = () => openMyDeck();
         const foldB = $('pFold'); if (foldB) foldB.onclick = () => { S.ui.folded = true; renderPrompt(); };
         for (const b of el.querySelectorAll('[data-c]')) b.onclick = () => cmd({ t: 'answer', choice: b.dataset.c }, pr.title);
@@ -96,7 +95,7 @@ export function renderPrompt() {
         <div class="${combo ? 'comborow' : ''}">${pr.card && combo ? `<div class="combocard">${eventCard(pr.card, { stage: 'full', mage: isMage(v.players[pr.seat]) })}</div>` : ''}
         <div class="${combo ? 'combopick' : ''}"><div class="cards${pr.big ? ' bigrow' : ''}">${cardsHtml || '<span style="color:var(--dim)">Нет подходящих карт</span>'}</div>${comboInfo}</div></div>
         <div class="foot"><span class="cnt">${need}. Выбрано: ${n}</span>
-        ${btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') })}
+        ${S.view?.fight ? btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') }) : ''}
         ${btn({ id: 'pFold', label: 'Свернуть', small: true })}
         ${pr.min === 0 && n === 0 ? btn({ id: 'pSkip', label: pr.skipLabel || 'Пропустить', key: 'Esc' }) : ''}
         ${btn({ id: 'pOk', label: combo ? 'Разыграть' : 'Готово', primary: true, why: okCount ? null : need, key: 'Enter' })}</div></div>`;
@@ -155,7 +154,7 @@ function renderRow(el, pr) {
     el.innerHTML = `<div class="box rowbox"><h2>${esc(pr.title || 'Выбор')}</h2>${pr.text ? `<p>${esc(pr.text)}</p>` : ''}
         <div class="buyrow">${cards}</div>
         <p class="zoomhint">Щёлкните карту, чтобы взять её. Alt + наведение — увеличить карту.</p>
-        <div class="foot">${btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') })}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div>`;
+        <div class="foot">${S.view?.fight ? btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') }) : ''}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div>`;
     for (const b of el.querySelectorAll('.buyslot:not(.dis)')) b.onclick = () => cmd({ t: 'answer', choice: b.dataset.c }, pr.title);
     const deckB = $('pDeck'); if (deckB) deckB.onclick = () => openMyDeck();
     const foldB = $('pFold'); if (foldB) foldB.onclick = () => { S.ui.folded = true; renderPrompt(); };
@@ -167,7 +166,7 @@ function renderRow(el, pr) {
  * content (scrolling boxes) let it out while it is enlarged.
  */
 export function initZoom() {
-    let over = null, cur = null, hosts = [];
+    let over = null, cur = null, hosts = [], pointer = null;
     const TARGET_H = 560;
     const reset = () => {
         if (cur) { cur.classList.remove('altzoom'); cur.style.removeProperty('--zt'); }
@@ -194,8 +193,9 @@ export function initZoom() {
         c.classList.add('altzoom');
         cur = c;
     };
+    document.addEventListener('pointermove', (e) => { pointer = [e.clientX, e.clientY]; over = e.target; if (e.altKey) show(true); });
     document.addEventListener('mouseover', (e) => { if (cur && cur.contains(e.target)) return; over = e.target; show(e.altKey); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Alt') { e.preventDefault(); show(true); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Alt') { e.preventDefault(); if (pointer && !cur) over = document.elementFromPoint(...pointer) || over; show(true); } });
     document.addEventListener('keyup', (e) => { if (e.key === 'Alt') { e.preventDefault(); show(false); } });
     window.addEventListener('blur', () => show(false));
     // A re-render replaces the card element: drop the stale state.
@@ -214,8 +214,8 @@ function renderEvent(el, pr) {
     const sub = pr.stage === 'outcome' ? `<p class="eff" style="color:var(--gold2)">${esc(pr.effect || '')}</p>`
         : pr.stage === 'roll' ? `<div style="display:flex;align-items:center;gap:12px"><span class="evdice">${pr.dice}</span><span style="color:var(--dim)">${pr.rollKind === 'sea' ? 'Скеллиге: результат сравнивается с делением Дагона на шкале' : pr.rollKind === 'combo' ? 'Исход по урону комбинации' : pr.sum != null ? `Выпало ${pr.dice}, сумма ${pr.sum}` : `Выпало ${pr.dice}`} — исход подсвечен на карте</span></div>`
         : choose ? `<p style="color:var(--dim)">Выберите вариант: щёлкните строку на карте или кнопку.${open ? ' Эффекты последствий открыты (правило стола), описание — после выбора.' : ''}</p>` : '';
-    el.innerHTML = `<div class="box evbox-wrap">${card}<div class="evside"><h2>${esc(pr.title || 'Событие')}</h2>${sub}<div class="opts">${opts}</div><div class="foot">${btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') })}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div></div>`;
-    $('pDeck').onclick = () => openMyDeck();
+    el.innerHTML = `<div class="box evbox-wrap">${card}<div class="evside"><h2>${esc(pr.title || 'Событие')}</h2>${sub}<div class="opts">${opts}</div><div class="foot">${S.view?.fight ? btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') }) : ''}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div></div>`;
+    const deckB = $('pDeck'); if (deckB) deckB.onclick = () => openMyDeck();
     $('pFold').onclick = () => { S.ui.folded = true; renderPrompt(); };
     for (const o of pr.options) if (o.disabled) { const line = el.querySelector(`.evopt[data-c="${o.id}"]`); if (line) { line.classList.add('dis'); line.title = o.hint || ''; } }
     for (const b of el.querySelectorAll('[data-c]')) b.onclick = () => {

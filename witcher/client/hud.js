@@ -3,7 +3,7 @@
 import { S, $, cmd, send, me, btn, toast, askText, askConfirm } from './ctx.js';
 import { bombOf } from '/shared/data/bombs-data.mjs';
 import { icon, TERRAIN_COLOR, SKILL_ICON } from './icons.js';
-import { actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, bigMonsterCard, bigMonsterBack, legendCard, ruinToken } from './cards.js';
+import { actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, bigMonsterCard, bigMonsterBack, monsterDetails, legendCard, ruinToken } from './cards.js';
 import { BIG, ROMAN as VROMAN, vulnText } from '/shared/data/vuln-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { ARMOR } from '/shared/data/legend-data.mjs';
@@ -34,7 +34,6 @@ export function renderHud() {
     renderRow(v);
     renderActions(v);
     renderHand(v);
-    renderMine(v);
     renderLog(v);
     renderPay(v);
 }
@@ -98,6 +97,7 @@ function renderTools() {
     const u = S.undo || {};
     const canUndo = u.depth > 0 && (u.self || S.host);
     $('tools').innerHTML = [
+        btn({ id: 'tSide', label: '', icon: icon('chat'), small: true, title: 'Открыть или закрыть журнал и чат' }),
         btn({ id: 'tRow', label: '', icon: icon('card'), small: true, key: 'R', title: 'Ряд карт' }),
         btn({ id: 'tUndo', label: '', icon: icon('undo'), small: true, key: 'Z', title: `Отменить: ${u.label || ''}`, why: canUndo ? null : (u.depth ? 'Отменить чужое или открывшее скрытое действие может только хозяин стола' : 'Нечего отменять') }),
         S.host ? btn({ id: 'tSave', label: '', icon: icon('save'), small: true, title: 'Сохранить партию' }) : '',
@@ -106,6 +106,8 @@ function renderTools() {
         btn({ id: 'tHelp', label: '', icon: icon('help'), small: true, key: 'F1', title: 'Справка и горячие клавиши' }),
     ].join('');
     const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+    on('tSide', () => { const side = $('side'); side.classList.toggle('hidden'); $('tSide').setAttribute('aria-expanded', String(!side.classList.contains('hidden'))); });
+    $('tSide').setAttribute('aria-expanded', String(!$('side').classList.contains('hidden')));
     on('tRow', () => { S.ui.rowOpen = !S.ui.rowOpen; renderRow(S.view); });
     on('tUndo', () => send({ t: 'undo' }));
     on('tSave', () => { askText('Название сохранения', '', 'Сохранить').then(n => { if (n !== null) send({ t: 'save', name: n }); }); });
@@ -176,7 +178,7 @@ function renderMonsters(v) {
         const s = v.slots[Number(el.dataset.slot)];
         const show = () => {
             S.board && S.board.focus(s.token);
-            const face = BIG[s.mon] ? `<div class="bigpair">${bigMonsterCard(s.mon)}${BIG[s.mon].vulns?.length ? bigMonsterBack(s.mon, { have: myVulns(v, s.terrain) }) : ''}</div>` : monsterCard(s.mon, { big: true, trophy: true });
+            const face = BIG[s.mon] ? monsterDetails(s.mon, { have: myVulns(v, s.terrain) }) : monsterCard(s.mon, { big: true, trophy: true });
             openViewer(`${MONSTER[s.mon].name} — подробная карта`, face);
         };
         el.onclick = show;
@@ -184,7 +186,7 @@ function renderMonsters(v) {
     }
     for (const el of $('monsters').querySelectorAll('.mslot[data-sk]')) {
         const show = () => {
-            const face = `<div class="bigpair">${bigMonsterCard('DAGON')}${BIG.DAGON.vulns?.length ? bigMonsterBack('DAGON') : ''}</div>`;
+            const face = monsterDetails('DAGON');
             openViewer('Дагон — подробная карта', face);
         };
         el.onclick = show;
@@ -384,7 +386,7 @@ function renderMine(v) {
     $('zDiscard').onclick = () => openViewer('Ваш сброс — сверху первая', p.discard.slice().reverse().map(id => actionCard(id, { small: true })).join('') || 'Пусто');
     $('zRemoved').onclick = () => openViewer('Убраны из игры', p.removed.map(id => actionCard(id, { small: true })).join('') || 'Пусто');
     $('zTroph').onclick = () => openPlayer(p.seat);
-    for (const g of el.querySelectorAll('[data-vterrain]')) g.onclick = () => { const sl = v.slots.find(s2 => s2.terrain === g.dataset.vterrain && s2.mon); if (sl && BIG[sl.mon]) openViewer(`${MONSTER[sl.mon].name} — уязвимости`, `<div class="bigpair">${bigMonsterCard(sl.mon)}${bigMonsterBack(sl.mon, { have: myVulns(v, sl.terrain) })}</div>`); };
+    for (const g of el.querySelectorAll('[data-vterrain]')) g.onclick = () => { const sl = v.slots.find(s2 => s2.terrain === g.dataset.vterrain && s2.mon); if (sl && BIG[sl.mon]) openViewer(`${MONSTER[sl.mon].name} — уязвимости`, monsterDetails(sl.mon, { have: myVulns(v, sl.terrain) })); };
     for (const g of el.querySelectorAll('[data-secret]')) g.onclick = () => openViewer(`Событие ${EVENTS[g.dataset.secret].num} — зачитаете другому игроку`, `<div style="display:flex;gap:14px;justify-content:center">${eventCard(g.dataset.secret, { stage: 'full' })}</div>`);
     for (const g of el.querySelectorAll('[data-mutcard]')) g.onclick = () => openViewer(mutagenCategory(S.view, p), `<div style="display:flex;gap:14px;justify-content:center">${mutagenCard(g.dataset.mutcard, { cls: 'big', owner: p })}</div>`);
     for (const g of el.querySelectorAll('[data-bombcard]')) g.onclick = () => openViewer('Бомба', `<div style="display:flex;gap:14px;justify-content:center">${bombCard(g.dataset.bombcard, { cls: 'big' })}</div>`);

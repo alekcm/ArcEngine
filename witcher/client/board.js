@@ -22,6 +22,9 @@ const BANNER_RIGHT = new Set([0, 1, 5, 6, 9, 12, 13]);
 const DAGON_TRACK = [[2178, 1300], [2178, 1100], [2178, 905], [2178, 715]];
 const pxWorld = ([x, y]) => new BABYLON.Vector3(((x - 2050) / 3375 - 0.5) * MAP_W, 0, (0.5 - (y - 270) / 2725) * MAP_H);
 const MAP_W = 16, MAP_H = 16 * 2725 / 3375;
+// School crests, measured on continent.jpg in image pixels.
+const SCHOOL_CREST = { 0: [3712, 1578], 1: [1447, 345], 3: [3762, 141], 10: [2533, 1747], 15: [3944, 2312], 17: [3162, 2930] };
+const imageWorld = ([x, y]) => new BABYLON.Vector3((x / 4096 - 0.5) * MAP_W, 0, (0.5 - y / 3307) * MAP_H);
 /** Board pins are in the pixels of the original scan; continent.jpg is its crop (4096 × 3307). */
 const pxImage = ([x, y]) => [(x - 2050) * 4096 / 3375, (y - 270) * 3307 / 2725];
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
@@ -179,6 +182,8 @@ export class Board {
         for (const w of Object.values(this.witchers)) if (w.root) lift(w.root);
         for (const m of Object.values(this.monsters)) if (m.root) lift(m.root);
         if (this.legend && this.legend.root) lift(this.legend.root);
+        if (this.sk?.mini?.root) lift(this.sk.mini.root);
+        for (const ship of this.sk?.ships || []) lift(ship.node);
         for (const c of Object.values(this.markers)) lift(c, c.metadata ? c.metadata.dy : 0.03);
         if (this.activeRing) lift(this.activeRing, 0.03);
     }
@@ -249,7 +254,7 @@ export class Board {
 
     /** Spots around a location: witchers on a small arc north of the badge, the monster to the east. */
     spot(loc, idx, count) {
-        const base = pinWorld(loc).add(new BABYLON.Vector3(0, 0, 0.45));
+        const base = pinWorld(loc).add(new BABYLON.Vector3(-0.72, 0, 0.65));
         if (count <= 1) return this.ground(base);
         const a = (idx - (count - 1) / 2) * 0.55;
         return this.ground(base.add(new BABYLON.Vector3(a, 0, Math.abs(a) * -0.25)));
@@ -260,26 +265,17 @@ export class Board {
         const root = new BABYLON.TransformNode(name, this.scene);
         // Wide monsters (dogs, griffins) are fitted by their largest dimension, not height.
         const scale = data ? height / Math.max(1, data.w || 1, data.d || 1) : height;
-        const foot = data ? Math.max(data.w || 0.6, data.d || 0.6) * scale : height * 0.6;
-        // Coloured rim under the miniature's own base; the model sits slightly above it to avoid
-        // z-fighting between the two discs.
-        const base = BABYLON.MeshBuilder.CreateCylinder(name + 'base', { diameter: foot * 1.05 + 0.08, height: 0.03, tessellation: 40 }, this.scene);
-        base.position.y = 0.015; base.parent = root; base.isPickable = false;
-        const bm = new BABYLON.StandardMaterial(name + 'bm', this.scene);
-        bm.diffuseColor = BABYLON.Color3.FromHexString(color).scale(0.8); bm.specularColor = new BABYLON.Color3(0.2, 0.2, 0.2);
-        base.material = bm;
-        this.shadows.addShadowCaster(base);
         let model = null;
         if (data) {
             model = buildMesh(this.scene, data, name + 'm');
-            model.parent = root; model.position.y = 0.034;
+            model.parent = root; model.position.y = 0.006;
             model.scaling.setAll(scale);
             model.isPickable = false;
             model.material = modelMaterial(this.scene, name + 'mm', color, data);
             this.shadows.addShadowCaster(model);
             model.receiveShadows = true;
         }
-        return { root, model, base };
+        return { root, model };
     }
 
     async syncWitchers(all) {
@@ -292,9 +288,8 @@ export class Board {
             if (!w) {
                 w = this.witchers[p.seat] = { loading: true, loc: p.loc };
                 const school = SCHOOLS[p.school];
-                const made = await this.makeModel('w-' + p.school, school.color, 0.95, 'w' + p.seat);
+                const made = await this.makeModel('w-' + p.school, school.color, 0.72, 'w' + p.seat);
                 Object.assign(w, made, { loading: false });
-                w.base.isPickable = true; w.base.metadata = { seat: p.seat };
                 if (w.model) { w.model.isPickable = true; w.model.metadata = { seat: p.seat }; }
                 w.root.position = this.spot(p.loc, byLoc[p.loc].indexOf(p.seat), byLoc[p.loc].length);
             }
@@ -340,12 +335,10 @@ export class Board {
             }
             if (s.mon && loc != null && !this.monsters[i]) {
                 const m = this.monsters[i] = { mon: s.mon, loc, loading: true };
-                const made = await this.makeModel(s.mon, '#8a7a6a', 0.85 + 0.12 * MONSTER[s.mon].level, 'm' + i);
+                const made = await this.makeModel(s.mon, '#8a7a6a', [0, 0.48, 0.65, 0.82][MONSTER[s.mon].level] || 0.65, 'm' + i);
                 if (this.monsters[i] !== m) { made.root.dispose(); continue; }
                 Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
-                made.base.material.diffuseColor = BABYLON.Color3.FromHexString(TERRAIN_HEX[s.terrain]);
-                if (made.model) made.model.material.diffuseColor = new BABYLON.Color3(0.36, 0.3, 0.27);
-                made.root.position = this.ground(pinWorld(loc).add(new BABYLON.Vector3(0.75, 0, 0.3)));
+                made.root.position = this.ground(pinWorld(loc).add(new BABYLON.Vector3(0.72, 0, 0.65)));
                 this.appear(made.root);
             }
         }
@@ -354,7 +347,7 @@ export class Board {
     async syncLegend(L) {
         const cur = this.legend;
         if (!L) { if (cur && cur.root) this.vanish(cur.root); this.legend = null; return; }
-        const at = () => this.ground(pinWorld(L.loc).add(new BABYLON.Vector3(-0.55, 0, 0.3)));
+        const at = () => this.ground(pinWorld(L.loc).add(new BABYLON.Vector3(-0.82, 0, 0.65)));
         if (cur && cur.mon === L.mon) {
             if (cur.loc !== L.loc && cur.root) { cur.loc = L.loc; this.slide(cur.root, at()); }
             cur.loc = L.loc;
@@ -362,11 +355,9 @@ export class Board {
         }
         if (cur && cur.loading) return;
         const m = this.legend = { mon: L.mon, loc: L.loc, loading: true };
-        const made = await this.makeModel(L.mon, '#8a6a3a', 0.8, 'legend');
+        const made = await this.makeModel(L.mon, '#8a6a3a', 1.25, 'legend');
         if (this.legend !== m) { made.root.dispose(); return; }
         Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
-        made.base.material.diffuseColor = BABYLON.Color3.FromHexString('#8c6a2a');
-        if (made.model) made.model.material.diffuseColor = new BABYLON.Color3(0.62, 0.5, 0.38);
         made.root.position = at();
         this.appear(made.root);
     }
@@ -392,8 +383,20 @@ export class Board {
     async syncSkellige(sk) {
         const st = this.sk || (this.sk = { ships: [], tiles: {}, mini: null, marker: null });
         for (const n of [30, 31, 32, 33, 34, 35]) if (this.pins[n]) this.pins[n].isPickable = !!sk && (n === 30 || sk.islands.includes(n));
-        if (!sk) return;
+        st.active = !!sk;
+        if (!sk) {
+            if (st.mini?.root) st.mini.root.setEnabled(false);
+            for (const ship of st.ships) ship.node.setEnabled(false);
+            for (const tile of Object.values(st.tiles)) tile.setEnabled(false);
+            return;
+        }
+        if (st.mini?.root) st.mini.root.setEnabled(true);
+        for (const ship of st.ships) ship.node.setEnabled(true);
+        for (const tile of Object.values(st.tiles)) tile.setEnabled(true);
+        st.desiredTrack = sk.track;
         // Ships: a little longship next to the badge; slides from port to island.
+        while (st.ships.length > sk.ships.length) st.ships.pop().node.dispose();
+        for (const [n, tile] of Object.entries(st.tiles)) if (!sk.islands.includes(Number(n))) { tile.dispose(); delete st.tiles[n]; }
         while (st.ships.length < sk.ships.length) st.ships.push({ node: this.makeShip('ship' + st.ships.length), loc: null });
         const at = (loc) => pinWorld(loc).add(new BABYLON.Vector3(-0.62, 0, -0.32));
         const left = sk.ships.slice(), free = [];
@@ -405,29 +408,22 @@ export class Board {
         }
         // The event islands: a parchment tile with the island's name.
         for (const n of sk.islands) if (!st.tiles[n]) { st.tiles[n] = this.makeIslandTile(n); this.appear(st.tiles[n]); }
-        // Dagon: a token on the track and his miniature when he is up.
-        const up = sk.track >= DAGON_TRACK.length;
-        if (!st.marker) {
-            const c = st.marker = BABYLON.MeshBuilder.CreateCylinder('dagonTok', { diameter: 0.34, height: 0.07, tessellation: 24 }, this.scene);
-            const m = new BABYLON.StandardMaterial('dagonTokM', this.scene);
-            m.diffuseColor = BABYLON.Color3.FromHexString('#2a7f86'); m.emissiveColor = BABYLON.Color3.FromHexString('#2a7f86').scale(0.3);
-            c.material = m; c.isPickable = false; this.tokenFace(c, 'dagon', 0.34, 0.07); this.shadows.addShadowCaster(c);
-        }
-        st.marker.setEnabled(!up);
-        if (!up) { const p = pxWorld(DAGON_TRACK[sk.track]).add(new BABYLON.Vector3(0, 0.04, 0)); if (st.track == null) st.marker.position = p; else if (st.track !== sk.track) this.slide(st.marker, p); }
-        st.track = sk.track;
-        const want = up ? 'DAGON' : null;
-        if (st.mini && st.mini.mon !== want) { if (st.mini.root) this.vanish(st.mini.root); st.mini = null; }
-        if (want && !st.mini) {
-            const m = st.mini = { mon: want, loading: true };
-            const made = await this.makeModel(want, '#3a6a6a', 1.2, 'skmini');
+        // Dagon's miniature advances on the track, then stands in his printed location.
+        const target = track => track >= DAGON_TRACK.length ? this.ground(pinWorld(30)) : this.ground(pxWorld(DAGON_TRACK[track]));
+        if (!st.mini) {
+            const m = st.mini = { mon: 'DAGON', loading: true, track: sk.track };
+            const made = await this.makeModel('DAGON', '#3a6a6a', 0.8, 'skmini');
             if (st.mini !== m) { made.root.dispose(); return; }
             Object.assign(m, made, { loading: false });
-            made.base.material.diffuseColor = BABYLON.Color3.FromHexString('#2a6f86');
-            if (made.model) made.model.material.diffuseColor = new BABYLON.Color3(0.3, 0.42, 0.44);
-            made.root.position = pinWorld(30).add(new BABYLON.Vector3(0.55, 0, 0.1));
+            made.root.position = target(st.desiredTrack);
+            made.root.setEnabled(st.active);
+            m.track = st.desiredTrack;
             this.appear(made.root);
+        } else if (st.mini.root && st.mini.track !== sk.track) {
+            st.mini.track = sk.track;
+            this.slide(st.mini.root, target(sk.track));
         }
+
     }
     makeShip(name) {
         const root = new BABYLON.TransformNode(name, this.scene);
@@ -435,7 +431,7 @@ export class Board {
         fetchMesh('SHIP').then(data => {
             if (!data || root.isDisposed()) return;
             const model = buildMesh(this.scene, data, name + 'model');
-            model.parent = root;
+            model.parent = root; model.position.y = 0.16;
             model.scaling.setAll(1.05 / Math.max(1, data.w || 1, data.d || 1));
             model.material = modelMaterial(this.scene, name + 'material', '#805b38', data);
             model.isPickable = false;
@@ -444,20 +440,26 @@ export class Board {
         return root;
     }
     makeIslandTile(n) {
-        const tex = new BABYLON.DynamicTexture('isl' + n, { width: 512, height: 256 }, this.scene, true);
+        // Use the actual island illustration from its Skellige event card. The first card's
+        // printed name is mistranslated, so the label comes from the corrected location data.
+        const tex = new BABYLON.DynamicTexture('isl' + n, { width: 512, height: 512 }, this.scene, true);
         const g = tex.getContext();
-        g.fillStyle = '#1d3440'; g.fillRect(0, 0, 512, 256);
-        g.strokeStyle = '#c8b27a'; g.lineWidth = 10; g.strokeRect(6, 6, 500, 244);
-        g.fillStyle = '#4f6a3a'; g.beginPath(); g.ellipse(150, 140, 110, 60, -0.2, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#e8dcc0'; g.font = 'bold 44px serif'; g.textAlign = 'center';
-        g.fillText(LOC_NAMES[n] || '', 330, 120);
-        g.font = '34px serif'; g.fillText(String(n), 330, 180);
+        g.fillStyle = '#1d3440'; g.fillRect(0, 0, 512, 512);
+        const image = new Image();
+        image.onload = () => {
+            g.drawImage(image, 0, 0, 512, 442);
+            g.fillStyle = '#e1d2aa'; g.fillRect(0, 442, 512, 70);
+            g.fillStyle = '#2c201a'; g.font = 'bold 32px serif'; g.textAlign = 'center';
+            g.fillText(`${LOC_NAMES[n] || ''} · ${n}`, 256, 487, 490);
+            tex.update();
+        };
+        image.src = `assets/islands/${n}.jpg`;
         tex.update();
-        const tile = BABYLON.MeshBuilder.CreateGround('tile' + n, { width: 1.9, height: 0.95 }, this.scene);
+        const tile = BABYLON.MeshBuilder.CreateGround('tile' + n, { width: 1.25, height: 1.25 }, this.scene);
         const m = new BABYLON.StandardMaterial('tilem' + n, this.scene);
         m.diffuseTexture = tex; m.specularColor = new BABYLON.Color3(0, 0, 0);
         tile.material = m; tile.isPickable = false; tile.receiveShadows = true;
-        tile.position = pinWorld(n).add(new BABYLON.Vector3(-0.35, 0.005, 0.1));
+        tile.position = pinWorld(n).add(new BABYLON.Vector3(0, 0.005, 0.2));
         return tile;
     }
 
@@ -480,14 +482,14 @@ export class Board {
             if (this.markers[key]) continue;
             // Hunting quests: a round token; event quests: a square token (like the cardboard ones).
             // Vulnerability tokens: a thicker hexagon on the other side of the location pin.
-            const c = BABYLON.MeshBuilder.CreateCylinder('mk' + key, { diameter: mk.ruin ? 0.36 : mk.tavern ? 0.32 : mk.vuln ? 0.34 : mk.quest ? 0.3 : 0.26, height: mk.ruin ? 0.09 : mk.vuln ? 0.08 : 0.05, tessellation: mk.ruin || mk.tavern ? 32 : mk.vuln ? 6 : mk.quest ? 4 : 24 }, this.scene);
+            const c = BABYLON.MeshBuilder.CreateCylinder('mk' + key, { diameter: mk.mageHome ? 0.48 : mk.ruin ? 0.36 : mk.tavern ? 0.30 : mk.vuln ? 0.48 : mk.quest ? 0.3 : 0.48, height: mk.ruin ? 0.09 : mk.vuln ? 0.08 : 0.05, tessellation: mk.quest ? 4 : 32 }, this.scene);
             const m = new BABYLON.StandardMaterial('mkm' + key, this.scene);
             m.diffuseColor = BABYLON.Color3.FromHexString(mk.color); m.emissiveColor = BABYLON.Color3.FromHexString(mk.color).scale(0.25);
             c.material = m; c.isPickable = false;
             const token = markerArtwork(mk);
-            if (token) this.tokenFace(c, token, mk.ruin ? 0.36 : mk.tavern ? 0.32 : mk.vuln ? 0.34 : mk.quest ? 0.3 : 0.26, mk.ruin ? 0.09 : mk.vuln ? 0.08 : 0.05);
+            if (token) this.tokenFace(c, token, mk.mageHome ? 0.48 : mk.ruin ? 0.36 : mk.tavern ? 0.30 : mk.vuln ? 0.48 : mk.quest ? 0.3 : 0.48, mk.ruin ? 0.09 : mk.vuln ? 0.08 : 0.05);
             c.metadata = { dy: mk.ruin ? 0.045 : mk.vuln ? 0.04 : 0.03 + (mk.i || 0) * 0.05 };
-            c.position = this.ground(pinWorld(mk.loc).add(mk.ruin ? new BABYLON.Vector3(0.05, 0.045, 0.45) : mk.tavern ? new BABYLON.Vector3(-0.3, 0.03, 0.4) : mk.vuln ? new BABYLON.Vector3(0.42, 0.04, -0.05) : new BABYLON.Vector3(-0.42 + (mk.i || 0) * 0.14, 0.03 + (mk.i || 0) * 0.05, -0.05)));
+            c.position = this.ground(mk.mageHome && SCHOOL_CREST[mk.loc] ? imageWorld(SCHOOL_CREST[mk.loc]).add(new BABYLON.Vector3(0, 0.03, 0)) : pinWorld(mk.loc).add(mk.ruin ? new BABYLON.Vector3(0.05, 0.045, 0.45) : mk.tavern ? new BABYLON.Vector3(0, 0.03, -0.32) : mk.vuln ? new BABYLON.Vector3(0, 0.04, 0.29) : mk.quest ? new BABYLON.Vector3(-0.42 + (mk.i || 0) * 0.14, 0.03 + (mk.i || 0) * 0.05, -0.05) : new BABYLON.Vector3((mk.i || 0) * 0.07, 0.03 + (mk.i || 0) * 0.05, 0.29)));
             this.shadows.addShadowCaster(c);
             this.markers[key] = c;
         }

@@ -33,3 +33,9 @@ for f in tokens.glob('*.jpg'):
   im.putalpha(mask.resize((w, h), Image.Resampling.LANCZOS))
  im.save(f.with_suffix('.png'), optimize=True)
  f.unlink()
+
+# The first five event cards depict the discoverable Skellige islands.
+islands=Path('witcher/client/assets/islands'); islands.mkdir(exist_ok=True)
+atlas=Image.open(root/'Скелиге/Скелиге events.jpg').convert('RGB')
+for i in range(5):
+ atlas.crop((579*i,0,579*(i+1),500)).resize((512,442),Image.Resampling.LANCZOS).save(islands/f'{31+i}.jpg',quality=90,optimize=True)

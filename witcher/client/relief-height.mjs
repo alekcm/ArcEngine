@@ -215,6 +215,7 @@ export function heightField(rgba, w, h, opt = {}) {
         out[i] = v;
     }
     // the sea: level, a little under the land, the coast softened over a few pixels
+    let seaSoft = null;
     if (opt.sea && opt.sea.length) {
         const sea = new Uint8Array(n);
         // scanline fill of an outline: the crossings of each row with it, filled pairwise
@@ -232,8 +233,9 @@ export function heightField(rgba, w, h, opt = {}) {
         };
         for (const poly of opt.sea) fill(poly, 1);
         for (const poly of opt.land || []) fill(poly, 0);   // islands in the sea
-        const soft = blur2(Float32Array.from(sea), w, h, 6), level = base - 0.012;
-        for (let i = 0; i < n; i++) if (soft[i] > 0) out[i] = out[i] + (level - out[i]) * smooth(0, 0.6, soft[i]);
+        seaSoft = blur2(Float32Array.from(sea), w, h, 6);
+        const level = base - 0.012;
+        for (let i = 0; i < n; i++) if (seaSoft[i] > 0) out[i] = out[i] + (level - out[i]) * smooth(0, 0.6, seaSoft[i]);
     }
     // river beds: the painted rivers, and the stretch hidden under a painted bridge
     const bed = river.slice();
@@ -277,6 +279,12 @@ export function heightField(rgba, w, h, opt = {}) {
         for (const pl of plats) for (let y = Math.max(0, Math.floor(pl.y - pl.r - 2)); y <= Math.min(h - 1, pl.y + pl.r + 2); y++) for (let x = Math.max(0, Math.floor(pl.x - pl.r - 2)); x <= Math.min(w - 1, pl.x + pl.r + 2); x++) if (pd(pl, x, y) <= pl.r + 2) keep[y * w + x] = 1;
     }
     limitSlope(out, w, h, slopeMax, keep);
+    // Terraces and flat zones are constructed after the first sea pass. Reapply the water mask
+    // so their slopes cannot raise the ocean, while retaining the soft shoreline and islands.
+    if (seaSoft) for (let i = 0; i < n; i++) {
+        const k = smooth(0, 0.6, seaSoft[i]);
+        if (k) out[i] += (base - 0.012 - out[i]) * k;
+    }
     // region border: the relief sinks into the flat board (and sooner at the printed frame)
     const open = opt.open || {}, none = opt.none || {};
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {

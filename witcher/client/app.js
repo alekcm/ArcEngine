@@ -93,6 +93,7 @@ function onMessage(m) {
             S.lobby = m;
             if (m.phase === 'lobby') { S.view = null; $('hud').classList.add('hidden'); hideGameLayers(); updateTitle(); }
             renderLobby();
+            if (m.phase === 'lobby') ensureBoard();
             break;
         case 'state': onState(m); break;
         case 'error': toast(m.err); break;
@@ -239,7 +240,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Home') { board && board.focus(null); return; }
     if (e.key === ' ') { e.preventDefault(); const p = S.view.turn ? S.view.players[S.view.turn.seat] : me(); if (p && board) board.focus(p.loc, 7.5); return; }
     // Nothing is waiting for a confirmation: Enter opens the chat.
-    if (e.key === 'Enter') { const ci = $('chatInput'); if (ci) { ci.focus(); e.preventDefault(); } return; }
+    if (e.key === 'Enter') { const ci = $('chatInput'); if (ci) { $('side').classList.remove('hidden'); document.querySelector('#side [data-tab=chat]').click(); ci.focus(); e.preventDefault(); } return; }
     if (!S.options || !S.options.acting || S.view.fight || S.view.prompt) return;
     // Physical keys (any layout). W/A/S/D are reserved for panning the camera (board.js).
     const c = e.code;

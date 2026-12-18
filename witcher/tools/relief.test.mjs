@@ -122,3 +122,12 @@ test('рельеф: две соседние области с полем на з
     // and no falloff toward the shared side: the massif edge of the left half stays up near x = 110
     assert.ok(sample(L, lw, H, S, 30) > 0.03, `no drop at the shared side: ${sample(L, lw, H, S, 30)}`);
 });
+
+
+test('water stays level even where a nearby building terrace extends into the sea', () => {
+    const sea = [[[20, 20], [130, 20], [130, 140], [20, 140]]];
+    const island = [[[85, 45], [115, 45], [115, 115], [85, 115]]];
+    const f = heightField(painting(), W, H, { edge: 5, sea, land: island, plateau: [{ x: 100, y: 80, r: 12, h: 0.2, mound: 0.002 }] });
+    assert.ok(Math.abs(sample(f, W, H, 60, 80) - (BASE - 0.012)) < 0.002);
+    assert.ok(sample(f, W, H, 100, 80) > 0.18, 'the island and its building remain raised');
+});
