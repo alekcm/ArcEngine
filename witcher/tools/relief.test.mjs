@@ -152,3 +152,11 @@ test('printed bays in Kaer Seren and Ard Skellig remain water', async () => {
     assert.ok(!islands.land.some(p => inside(p, 460, 1705)), 'Ard Skellig inlet is not land');
     assert.ok(islands.land.some(p => inside(p, 550, 1660)), 'Ard Skellig mountain stays land');
 });
+
+test('printed duel shields have a level area for the closed-tavern marker', async () => {
+    globalThis.BABYLON ||= { MaterialPluginBase: class {} };
+    const { Relief } = await import('../client/relief.js');
+    const zones = Relief.prototype.flatZones.call({ o: { pins: [[1000, 1000, true, 9], [1500, 1500, false, 7]] } });
+    assert.ok(zones.some(z => z.x === 1315 && z.y === 1076 && z.rx >= 40), 'Cintra duel symbol, not the anchor');
+    assert.ok(zones.some(z => z.x === 1502 && z.y === 1584 && z.rx >= 40), 'Vizima duel symbol');
+});

@@ -5,6 +5,7 @@ import { SCHOOLS } from '/shared/data/rules-data.mjs';
 import { MONSTER, LOC } from '/shared/engine/util.mjs';
 import { toonMaterial } from './toon.js';
 import { markerArtwork } from './markers.mjs';
+import { markerOffset, shipOffset } from './marker-positions.mjs';
 import { Relief, BOARD_TOON } from './relief.js';
 
 // Board pins: pixel coordinates of the location number badges on Игровой стол.jpg.
@@ -20,13 +21,13 @@ const PINS = {
 const BANNER_RIGHT = new Set([0, 1, 5, 6, 9, 12, 13]);
 /** «Скеллиге»: the divisions of the Dagon track under his location (index 0 = the bottom one). */
 const DAGON_TRACK = [[2178, 1300], [2178, 1100], [2178, 905], [2178, 715]];
-const pxWorld = ([x, y]) => new BABYLON.Vector3(((x - 2050) / 3375 - 0.5) * MAP_W, 0, (0.5 - (y - 270) / 2725) * MAP_H);
-const MAP_W = 16, MAP_H = 16 * 2725 / 3375;
+const pxWorld = ([x, y]) => new BABYLON.Vector3(((x - 2050) / 3375 - 0.5) * MAP_W, 0, (0.5 - (y - 270) / 2777) * MAP_H);
+const MAP_W = 16, MAP_H = 16 * 2777 / 3375;
 // School crests, measured on continent.jpg in image pixels.
 const SCHOOL_CREST = { 0: [3712, 1578], 1: [1447, 345], 3: [3762, 141], 10: [2533, 1747], 15: [3944, 2312], 17: [3162, 2930] };
-const imageWorld = ([x, y]) => new BABYLON.Vector3((x / 4096 - 0.5) * MAP_W, 0, (0.5 - y / 3307) * MAP_H);
-/** Board pins are in the pixels of the original scan; continent.jpg is its crop (4096 × 3307). */
-const pxImage = ([x, y]) => [(x - 2050) * 4096 / 3375, (y - 270) * 3307 / 2725];
+const imageWorld = ([x, y]) => new BABYLON.Vector3((x / 4096 - 0.5) * MAP_W, 0, (0.5 - y / 3370) * MAP_H);
+/** Board pins are in the pixels of the original scan; continent.jpg is its crop (4096 × 3370). */
+const pxImage = ([x, y]) => [(x - 2050) * 4096 / 3375, (y - 270) * 3370 / 2777];
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
 export const TERRAIN_HEX = { forest: '#3f9a3a', mountain: '#9aa0a8', water: '#2f86cf', joker: '#c49a3a' };
 
@@ -105,7 +106,7 @@ export class Board {
         // Relief (relief.js): mountains, forests and Kaer Morhen in 3D over the painted board.
         // Everything placed on the board takes its height from it (ground()); until the painting is
         // read the board is flat, then resnap() lifts what already stands on it.
-        this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, url: 'assets/continent.jpg', pins: Object.entries(PINS).map(([n, p]) => [...pxImage(p), BANNER_RIGHT.has(+n)]) });
+        this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, url: 'assets/continent.jpg', pins: Object.entries(PINS).map(([n, p]) => [...pxImage(p), BANNER_RIGHT.has(+n), +n]) });
         this.relief.ready.then(() => this.resnap());
         this.witchers = {};   // seat -> { root, school }
         this.monsters = {};   // slot -> { root, mon, loc }
@@ -398,13 +399,22 @@ export class Board {
         while (st.ships.length > sk.ships.length) st.ships.pop().node.dispose();
         for (const [n, tile] of Object.entries(st.tiles)) if (!sk.islands.includes(Number(n))) { tile.dispose(); delete st.tiles[n]; }
         while (st.ships.length < sk.ships.length) st.ships.push({ node: this.makeShip('ship' + st.ships.length), loc: null });
-        const at = (loc) => pinWorld(loc).add(new BABYLON.Vector3(-0.62, 0, -0.32));
+        const at = (loc) => {
+            const [dx, dy] = shipOffset(loc), scale = MAP_W / 4096;
+            return this.ground(pinWorld(loc).add(new BABYLON.Vector3(dx * scale, 0, -dy * scale)));
+        };
         const left = sk.ships.slice(), free = [];
         for (const s of st.ships) { const i = left.indexOf(s.loc); if (i >= 0) left.splice(i, 1); else free.push(s); }
-        for (const s of free) {
-            const to = left.shift();
-            if (s.loc == null) s.node.position = at(to); else this.slide(s.node, at(to));
-            s.loc = to;
+        for (const s of free) s.loc = left.shift();
+        // Several ships can visit Dagon at once. Give each one its own water-side berth.
+        const berths = new Map();
+        for (const s of st.ships) {
+            const index = berths.get(s.loc) || 0;
+            berths.set(s.loc, index + 1);
+            const to = at(s.loc).add(new BABYLON.Vector3(0, 0, -index * 0.75));
+            to.y = this.relief ? this.relief.heightAt(to.x, to.z) : 0;
+            if (!s.placed) { s.node.position = to; s.placed = true; }
+            else if (BABYLON.Vector3.Distance(s.node.position, to) > 0.01) this.slide(s.node, to);
         }
         // The event islands: a parchment tile with the island's name.
         for (const n of sk.islands) if (!st.tiles[n]) { st.tiles[n] = this.makeIslandTile(n); this.appear(st.tiles[n]); }
@@ -431,8 +441,8 @@ export class Board {
         fetchMesh('SHIP').then(data => {
             if (!data || root.isDisposed()) return;
             const model = buildMesh(this.scene, data, name + 'model');
-            model.parent = root; model.position.y = 0.16;
-            model.scaling.setAll(1.05 / Math.max(1, data.w || 1, data.d || 1));
+            model.parent = root; model.position.y = 0.006;
+            model.scaling.setAll(0.65 / Math.max(1, data.w || 1, data.d || 1));
             model.material = modelMaterial(this.scene, name + 'material', '#805b38', data);
             model.isPickable = false;
             this.shadows.addShadowCaster(model);
@@ -476,22 +486,38 @@ export class Board {
 
     /** Hunt markers: a small coin-like token on each location with gold from a hunt. */
     syncMarkers(list) {
-        const keep = new Set();
+        const keep = new Set(), stacks = new Map();
         for (const mk of list) {
             const key = mk.key; keep.add(key);
-            if (this.markers[key]) continue;
-            // Hunting quests: a round token; event quests: a square token (like the cardboard ones).
-            // Vulnerability tokens: a thicker hexagon on the other side of the location pin.
-            const c = BABYLON.MeshBuilder.CreateCylinder('mk' + key, { diameter: mk.mageHome ? 0.48 : mk.ruin ? 0.36 : mk.tavern ? 0.30 : mk.vuln ? 0.48 : mk.quest ? 0.3 : 0.48, height: mk.ruin ? 0.09 : mk.vuln ? 0.08 : 0.05, tessellation: mk.quest ? 4 : 32 }, this.scene);
-            const m = new BABYLON.StandardMaterial('mkm' + key, this.scene);
-            m.diffuseColor = BABYLON.Color3.FromHexString(mk.color); m.emissiveColor = BABYLON.Color3.FromHexString(mk.color).scale(0.25);
-            c.material = m; c.isPickable = false;
-            const token = markerArtwork(mk);
-            if (token) this.tokenFace(c, token, mk.mageHome ? 0.48 : mk.ruin ? 0.36 : mk.tavern ? 0.30 : mk.vuln ? 0.48 : mk.quest ? 0.3 : 0.48, mk.ruin ? 0.09 : mk.vuln ? 0.08 : 0.05);
-            c.metadata = { dy: mk.ruin ? 0.045 : mk.vuln ? 0.04 : 0.03 + (mk.i || 0) * 0.05 };
-            c.position = this.ground(mk.mageHome && SCHOOL_CREST[mk.loc] ? imageWorld(SCHOOL_CREST[mk.loc]).add(new BABYLON.Vector3(0, 0.03, 0)) : pinWorld(mk.loc).add(mk.ruin ? new BABYLON.Vector3(0.05, 0.045, 0.45) : mk.tavern ? new BABYLON.Vector3(0, 0.03, -0.32) : mk.vuln ? new BABYLON.Vector3(0, 0.04, 0.29) : mk.quest ? new BABYLON.Vector3(-0.42 + (mk.i || 0) * 0.14, 0.03 + (mk.i || 0) * 0.05, -0.05) : new BABYLON.Vector3((mk.i || 0) * 0.07, 0.03 + (mk.i || 0) * 0.05, 0.29)));
-            this.shadows.addShadowCaster(c);
-            this.markers[key] = c;
+            // Hunting quests: a round token; event quests: a square token.
+            let c = this.markers[key];
+            if (!c) {
+                const diameter = mk.ruin ? 0.36 : mk.tavern || mk.quest ? 0.30 : 0.48;
+                const height = mk.ruin ? 0.09 : mk.vuln ? 0.08 : 0.05;
+                c = BABYLON.MeshBuilder.CreateCylinder('mk' + key, { diameter, height, tessellation: mk.quest ? 4 : 32 }, this.scene);
+                const m = new BABYLON.StandardMaterial('mkm' + key, this.scene);
+                m.diffuseColor = BABYLON.Color3.FromHexString(mk.color); m.emissiveColor = BABYLON.Color3.FromHexString(mk.color).scale(0.25);
+                c.material = m; c.isPickable = false;
+                const token = markerArtwork(mk);
+                if (token) this.tokenFace(c, token, diameter, height);
+                this.shadows.addShadowCaster(c);
+                this.markers[key] = c;
+            }
+            // Hunt and vulnerability markers share the printed terrain disc. Stack them vertically
+            // rather than shifting later tokens away from the symbol or covering the action plate.
+            const onBadge = !mk.ruin && !mk.quest && !mk.tavern && !mk.mageHome;
+            const stackKey = `${mk.loc}:badge`;
+            const stack = onBadge ? (stacks.get(stackKey) || 0) : 0;
+            if (onBadge) stacks.set(stackKey, stack + (mk.vuln ? 0.08 : 0.05));
+            const dy = mk.ruin ? 0.045 : mk.vuln ? 0.04 + stack : onBadge ? 0.03 + stack : 0.03 + (mk.quest ? (mk.i || 0) * 0.05 : 0);
+            c.metadata = { dy };
+            let pos;
+            if (mk.mageHome && SCHOOL_CREST[mk.loc]) pos = imageWorld(SCHOOL_CREST[mk.loc]);
+            else if ((onBadge || mk.tavern) && PINS[mk.loc]) {
+                const [x, y] = pxImage(PINS[mk.loc]), [dx, dyPx] = markerOffset(mk.loc, !!mk.tavern);
+                pos = imageWorld([x + dx, y + dyPx]);
+            } else pos = pinWorld(mk.loc).add(mk.ruin ? new BABYLON.Vector3(0.05, 0, 0.45) : mk.quest ? new BABYLON.Vector3(-0.42 + (mk.i || 0) * 0.14, 0, -0.05) : BABYLON.Vector3.Zero());
+            c.position = this.ground(pos.add(new BABYLON.Vector3(0, dy, 0)));
         }
         for (const k of Object.keys(this.markers)) if (!keep.has(k)) { this.markers[k].dispose(); delete this.markers[k]; }
     }
