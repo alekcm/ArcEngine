@@ -585,8 +585,10 @@ const EUGame3D = {
                 steps.push({ text: T('guide.allPassed'), active: true, act: 'phase' });
             } else if (active) {
                 const evDone = eventsTaken >= eventsNeeded;
+                // The Event of the Round is owed some time this Round, not before
+                // the first Action: both steps are open at once.
+                steps.push({ text: T('guide.stepAct'), active: true, act: 'catalog' });
                 steps.push({ text: T(evDone ? 'guide.stepEventDone' : 'guide.stepEvent'), done: evDone, active: !evDone, openTab: 'events' });
-                steps.push({ text: T('guide.stepAct'), active: evDone, act: 'catalog' });
                 steps.push({ text: T('guide.stepEnd'), done: false });
             } else if (v.bots?.canStep) {
                 steps.push({ text: T('guide.stepBot', { name: EUPresentation.realm(currentSeat?.realm) }), active: true, act: 'bot' });
@@ -677,7 +679,7 @@ const EUGame3D = {
             const names = this._moveTargetsFor(token);
             if (this.moveMode) {
                 this._showMoveTargets(names, { preview: false });
-                if (this.hud.setTargetState) this.hud.setTargetState('march', (this.view?.movement || []).filter(r => r.from === token.area).map(r => r.to));
+                if (this.hud.setTargetState) this.hud.setTargetState('march', (this.view?.movement || []).filter(r => r.from === token.area).map(r => r.to), [], token.area);
                 this.hud.toast('Выбрано войско · подсвечены доступные области');
             } else if (this._isActive() && names.length) {
                 this._showMoveTargets(names, { preview: true });
@@ -752,7 +754,7 @@ const EUGame3D = {
                 else {
                     const names = this._moveTargetsFor(this.selectedArmy);
                     this._showMoveTargets(names, { preview: false });
-                    if (this.hud.setTargetState) this.hud.setTargetState('march', (this.view?.movement || []).filter(r => r.from === area).map(r => r.to));
+                    if (this.hud.setTargetState) this.hud.setTargetState('march', (this.view?.movement || []).filter(r => r.from === area).map(r => r.to), [], area);
                 }
                 this._refreshGuide();
             }
@@ -909,8 +911,6 @@ const EUGame3D = {
         const ownsAll = provRows.length > 0 && provRows.every(p => p.owner === this.player);
         const hasForeign = provRows.some(p => p.owner !== this.player);
         const ownArmy = (v.sieges?.armies || []).find(a => a.mine && String(a.where).toLowerCase() === String(area).toLowerCase());
-        const moveRoute = (v.movement || []).find(r => r.to === area && (!this.selectedArmy || r.from === this.selectedArmy.area))
-            || (v.movement || []).find(r => r.to === area);
         const infRow = (v.diplo?.influenceAction?.areas || []).find(r => String(r.area).toLowerCase() === String(area).toLowerCase());
         const dissent = (v.religion?.areas || []).some(a => String(a.area).toLowerCase() === String(area).toLowerCase());
         const printedArea = this.map.areaByName?.[area];
@@ -923,15 +923,18 @@ const EUGame3D = {
             || (v.npr?.enemies || []).some(e => e.id === owner)));
 
         if (ownArmy) {
-            actions.push({ act: 'marchFrom', area: ownArmy.where, icon: 'flag', label: T('info.marchFrom', null, 'Марш отсюда'), cost: `${v.army?.recruitMP ?? 1} MIL`, primary: active, disabled: !active, title: active ? '' : T('action.notYourTurn') });
+            // The march is always ordered FROM the Area where the army stands; the
+            // targets light up on the map. The chip shows the cheapest route and
+            // "+" when a mountain border or Military Access can ask for more.
+            const routes = (v.movement || []).filter(r => r.from === ownArmy.where);
+            const costs = routes.map(r => Number(r.mil) || 1);
+            const base = costs.length ? Math.min(...costs) : (v.army?.recruitMP ?? 1);
+            const more = costs.some(c => c > base);
+            actions.push({ act: 'marchFrom', area: ownArmy.where, icon: 'flag', label: T('info.marchFrom', null, 'Переместить войска'), cost: `${base}${more ? '+' : ''} MIL`, primary: active, disabled: !active, title: active ? '' : T('action.notYourTurn') });
             if (hasForeign) actions.push({ act: 'siege', area, icon: 'castle', label: T('info.siegeHere', null, 'Начать осаду'), disabled: !active, title: active ? '' : T('action.notYourTurn') });
-        } else if (moveRoute && active) {
-            actions.push({ act: 'marchTo', area, icon: 'flag', label: T('info.marchTo', null, 'Идти сюда'), cost: `${moveRoute.mil ?? v.army?.recruitMP ?? 1} MIL`, primary: true });
         }
         if (ownsAny) {
             actions.push({ act: 'recruit', area, province: province?.name || '', icon: 'reserve', label: T('info.recruitHere', null, 'Нанять войска / флот'), cost: `${v.army?.recruitMP ?? 1} MIL`, primary: active && !ownArmy, disabled: !active, title: active ? '' : T('action.notYourTurn') });
-            const infPrice = v.army?.prices?.infantry?.regular;
-            if (infPrice != null && active) actions.push({ act: 'quickInf', area, icon: 'plus', label: T('info.quickInf', null, '+1 пехота'), cost: `${infPrice} д.` });
         }
         if (infRow && active) {
             const cubes = v.diplo?.cubes;
@@ -986,9 +989,7 @@ const EUGame3D = {
             ['Владелец', owner ? EUPresentation.realm(owner) + (ownerCities > 1 ? ` (${ownerCities} гор.)` : '') : 'нейтральная'],
             ['Область', province.area ? EUPresentation.area(province.area) : '—'],
             ['Размер', province.size ? 'большая' : 'малая'],
-            ['Налог', province.tax || 0],
             ['Религия области', EUPresentation.religion(EUPresentation.areaFaith(province.area, this.view, province.religion)).label],
-            ['Граница СРИ', province.hre ? 'внутри' : 'снаружи'],
             ['Порт', province.port ? 'есть' : 'нет'],
             ['Столица', province.capital ? 'да' : 'нет'],
         ];
@@ -1103,7 +1104,7 @@ const EUGame3D = {
                 const names = this._moveTargetsFor(this.selectedArmy);
                 if (this.world.selectToken) this.world.selectToken(this.selectedArmy.area, 'army');
                 this._showMoveTargets(names, { preview: false });
-                if (this.hud.setTargetState) this.hud.setTargetState('march', (this.view?.movement || []).filter(r => r.from === this.selectedArmy.area).map(r => r.to));
+                if (this.hud.setTargetState) this.hud.setTargetState('march', (this.view?.movement || []).filter(r => r.from === this.selectedArmy.area).map(r => r.to), [], this.selectedArmy.area);
                 this.hud.toast('Выберите подсвеченную соседнюю область');
             } else {
                 this._showMoveTargets([]);

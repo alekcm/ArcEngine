@@ -1748,6 +1748,9 @@ EURules.add('warOnNpr', {
         if (mat.monarch.mil < EURulesData.DIPLO.WAR_POWER) return { ok: false, reason: 'нужна 1 военная власть' };
         mat.monarch.mil -= EURulesData.DIPLO.WAR_POWER;
         if (!cmd.casus && deusVultCasus(state, mat, cmd.realm)) cmd = { ...cmd, casus: true, deusVult: true };
+        // §11.2: a Claim or Core in the enemy's Areas, a Casus Belli token or a
+        // Disputed Succession IS the lawful cause — the table never has to tell us.
+        if (!cmd.casus && lawfulCasus(state, mat, cmd.realm)) cmd = { ...cmd, casus: true };
         let stability = 0;
         if (!cmd.casus) stability += EURulesData.DIPLO.WAR_STABILITY;
         mat.stability = Math.max(EURulesData.STABILITY.MIN, (mat.stability || 0) - stability);
@@ -8222,6 +8225,9 @@ EURules.add('declareWar', {
 
         mat.monarch.mil -= EURulesData.DIPLO.WAR_POWER;
         if (!cmd.casus && deusVultCasus(state, mat, cmd.realm)) cmd = { ...cmd, casus: true, deusVult: true };
+        // §11.2: a Claim or Core in the enemy's Areas, a Casus Belli token or a
+        // Disputed Succession IS the lawful cause — the table never has to tell us.
+        if (!cmd.casus && lawfulCasus(state, mat, cmd.realm)) cmd = { ...cmd, casus: true };
         let stability = 0;
         if (!cmd.casus) stability += EURulesData.DIPLO.WAR_STABILITY;
         // §11.2: -1 Stability for attacking a Realm you are Married to, "unless the
@@ -9615,6 +9621,16 @@ function rollSide(state, units, extraKinds, sea, baseDice = EURulesData.WAR.BASE
  * rule: only what the banner prints.
  * @returns {number}
  */
+/** The banner of the General (or Admiral at sea) standing with the Army at
+ *  `where`: `{name, dice, kind}` or null — for the standard on the board. */
+EURules.leaderBanner = function leaderBanner(mat, where, sea) {
+    const g = mat && (sea ? mat.admiral || mat.general : mat.general);
+    if (!g) return null;
+    if (!sea && g.where && where && String(g.where).toUpperCase() !== String(where).toUpperCase()) return null;
+    const dice = leaderDice(mat, sea);
+    if (!dice) return null;
+    return { name: g.name || '', dice, kind: leaderDieKind(mat, sea) };
+};
 function leaderDice(mat, sea) {
     const g = mat && (sea ? mat.admiral || mat.general : mat.general);
     if (!g || !g.dice) return 0;
@@ -19373,6 +19389,24 @@ function spreadAuto(state, rows, progress) {
         || (a.faith === 'diverse' ? 0 : towns(b.area) - towns(a.area) || tax(b.area) - tax(a.area)) || a.area.localeCompare(b.area))[0];
 }
 
+/** Does `mat` hold a lawful Casus Belli against `target` (§11.2): a Casus Belli
+ *  token, a Disputed Succession marriage, a Claim or a Core in any Area where the
+ *  target owns a Province? */
+function lawfulCasus(state, mat, target) {
+    if (!mat || !target) return false;
+    if ((mat.casusBelli || []).includes(target) || marriageIsDisputed(state, mat.id, target)) return true;
+    const areas = new Set(scriptAreas(state, target));
+    return (mat.claims || []).some(a => areas.has(a)) || (mat.cores || []).some(a => areas.has(a));
+}
+/** The Realms (players and NPRs) against whom this seat may declare War without
+ *  the Stability loss — for the table's war dialog. */
+EURules.lawfulWars = function lawfulWars(state, seat) {
+    const mat = state && state.mats ? state.mats[seat] : null;
+    if (!mat) return [];
+    const ids = new Set(Object.values(state.mats).filter(m => m && m.id !== mat.id).map(m => m.id));
+    for (const r of EUNpr.realms(state) || []) if (r && r.id && r.id !== mat.id) ids.add(r.id);
+    return [...ids].filter(id => lawfulCasus(state, mat, id) || deusVultCasus(state, mat, id));
+};
 function eventCasusBelli(state, mat, target) {
     if (!mat) return true;
     if ((mat.casusBelli || []).includes(target) || marriageIsDisputed(state, mat.id, target) || deusVultCasus(state, mat, target)) return true;
@@ -23946,7 +23980,7 @@ EURules.battleProjection=(state,b,seat)=>({
     forces:(b.sides||[]).map(side=>({commander:side.commander,units:side.factions.reduce((n,f)=>n+factionUnits(state,b,f),0),
         factions:side.factions.map(f=>({realm:f.realm,seat:f.seat,kind:f.kind||'pr',units:factionUnits(state,b,f)}))}))
 });
-EURules.moveOptions=(state,seat)=>{
+EURules.moveOptions=(state,seat,blocked=null)=>{
     const mat=state.mats[seat];
     if(!mat||mat.bot||!isActive(state,seat)||mat.hasPassed||state.contentEvent||battleAt(state))return [];
     const rows=EUSiege.provinces(state),status=peaceAreaStatus(state,mat,rows),out=[],ports=portList(state);
@@ -23959,7 +23993,10 @@ EURules.moveOptions=(state,seat)=>{
         const from=army.where,near=state.adjacency[from]||[];
         /** @type {Map<string,any>} */ const paths=new Map([...near,...coasts].filter(to=>to!==from).map(to=>[to,{t:'move',from,to}]));
         for(const via of near)if(status.friendly.has(via)&&!EUGeography.area(via,state)?.distant)for(const to of state.adjacency[via]||[])if(to!==from&&!paths.has(to))paths.set(to,{t:'move',from,via,to});
-        for(const request of paths.values()){const plan=landMovePlan(state,seat,request,null,null,context);if(plan.ok)out.push({...request,mil:plan.cost,access:!!plan.access,permission:plan.permission});}
+        for(const request of paths.values()){const plan=landMovePlan(state,seat,request,null,null,context);if(plan.ok)out.push({...request,mil:plan.cost,access:!!plan.access,permission:plan.permission});else if(blocked&&!request.via)blocked.push({from,to:request.to,reason:plan.reason});}
     }
     return out;
 };
+/** Why each neighbouring Area is NOT a march target for the seat's armies — the
+ *  table shows the reason instead of a bare "out of reach". */
+EURules.moveBlocked=(state,seat)=>{const blocked=[];EURules.moveOptions(state,seat,blocked);return blocked;};

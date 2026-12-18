@@ -228,6 +228,11 @@ const EUView = {
                         .filter(a => a.onMap !== false && (a.units || []).some(u => EURulesData.ARMY.LAND.includes(u.type)))
                         .map(a => ({ where: a.where, seat: Number(key), mine: Number(key) === seat,
                             realm: m.id,
+                            // The composition the board shows on the standard:
+                            // the Units by kind and the General's banner dice.
+                            units: Object.fromEntries(EURulesData.ARMY.LAND.map(type => [type,
+                                (a.units || []).filter(u => u.type === type).reduce((n, u) => n + (u.count || 0), 0)])),
+                            leader: EURules.leaderBanner(m, a.where, false),
                             strength: EUSiege.strength(a),
                             power: EUSiege.powerFor((a.units || [])
                                 .filter(u => EURulesData.ARMY.LAND.includes(u.type))
@@ -592,6 +597,7 @@ const EUView = {
                 prices: Object.fromEntries(EURulesData.ARMY.LAND.concat(EURulesData.ARMY.SEA)
                     .map(t => [t, { regular: EUBudget.unitPrice(t, 'regular'), mercenary: EUBudget.unitPrice(t, 'mercenary'), allied: EUBudget.unitPrice(t, 'allied') }])),
                 recruitMP: EURulesData.ARMY.RECRUIT_MP,
+                mercenaryPerTurn: EURulesData.ARMY.MERCENARY_PER_TURN,
                 refreshPerPower: EURulesData.ARMY.REFRESH_PER_POWER,
                 recruitSources: EURules.recruitSources(state, seat),
                 ports: ((state.mats[seat] && state.mats[seat].towns) || [])
@@ -623,6 +629,7 @@ const EUView = {
             // being fought. Dice and casualties are public, as on a real table.
             battles: (state.battles || []).filter(b => b.open || b.winner !== undefined).slice(-8).map(b => EURules.battleProjection(state,b,seat)),
             movement: EURules.moveOptions(state,seat),
+            movementBlocked: EURules.moveBlocked(state,seat),
             adjacency: state.adjacency || {},
             // The sea: Light Ships on Trade Protection slots, and the Final Scoring once
             // the game has ended (§4.7). Ships themselves are in `mats` armies.
@@ -676,6 +683,7 @@ const EUView = {
                     left: !!(state.hreLeft && state.hreLeft[String(a).toUpperCase()]) })),
                 warPower: EURulesData.DIPLO.WAR_POWER,
                 warStability: EURulesData.DIPLO.WAR_STABILITY,
+                lawfulWars: EURules.lawfulWars(state, seat),
                 surrenderPrestige: EURulesData.DIPLO.SURRENDER_PRESTIGE,
             },
             // Ideas and Missions (§08, §17): the display with the Tag chits on
