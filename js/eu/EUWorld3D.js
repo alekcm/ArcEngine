@@ -331,10 +331,18 @@ const EUWorld3D = {
             linkRingPts.push(Array.from({ length: 24 }, (_, k) => [
                 lk.x + Math.cos(k / 24 * Math.PI * 2) * 78,
                 lk.z + Math.sin(k / 24 * Math.PI * 2) * 78]));
-            const text = lk.extra ? `${lk.letter} +${lk.extra}` : lk.letter;
-            const rec = this._label(text, lk.x, lk.z, 'sea-link-label' + (lk.extra ? ' extra' : ''),
-                { seaLinkLabel: true, letter: lk.letter, extra: lk.extra, y: 18 });
-            if (rec.el && lk.extra) rec.el.title = this._t('map.seaLink.extra', 'Переход через край карты (+1 очко монарха)');
+            // The badge names where the passage leads instead of printing its
+            // letter: the Sea Zone at the far end of every printed edge with this
+            // letter (the near end is the zone the badge sits in).
+            const dest = this._seaLinkDestinations(lk);
+            const text = dest.length ? `${this._t('map.seaLink.to', 'Путь в')}: ${dest.join(', ')}` : '';
+            if (!text) continue;
+            const rec = this._label(lk.extra ? `${text} · +${lk.extra}` : text, lk.x, lk.z, 'sea-link-label' + (lk.extra ? ' extra' : ''),
+                { seaLinkLabel: true, letter: lk.letter, extra: lk.extra, y: 18, text: lk.extra ? `${text} · +${lk.extra}` : text });
+            if (rec.el && lk.extra) {
+                rec.el.title = this._t('map.seaLink.extra', 'Переход через край карты (+1 очко монарха)');
+                rec.el.innerHTML = `${EUPresentation.esc(text)} <b class="sea-link-cost">+${lk.extra} ${EUPresentation.icon('crown')}</b>`;
+            }
         }
         const linkRings = linkRingPts.length ? this._lines('seaLinkRings', linkRingPts, 4.6, '#d8bc7b', .9) : null;
         this._seaBoundaries = [line, mergedRibbon, ...islandMeshes, ...linkDiscs, linkRings].filter(Boolean);
@@ -571,42 +579,114 @@ const EUWorld3D = {
     /** Populate the trade layer with all seated realms' Merchant pawns (upright = ready,
      *  laid on side = used this round), Light Ships in Trade Protection slots, Pirates,
      *  and Expanded-node halos. Skips rebuilding when the trade state fingerprint matches. */
-    /** Influence tokens as small stacked wooden discs on the Area itself (one
-     *  stack per Realm, one disc per token), beside the printed Area name. */
-    _refreshInfluenceTokens(infByArea) {
+    /** A crest material for a Realm's token: the Realm's enamel, a black rim and
+     *  the coat of arms drawn on the top face (the SVG shield is rasterised once
+     *  the browser has decoded it; a headless engine keeps the flat enamel). */
+    _crestMat(realm) {
+        const key = 'crest:' + (realm || 'neutral');
+        if (this._materials[key]) return this._materials[key];
+        const color = this.colorForRealm(realm);
+        const mat = this._mat(key, color);
+        if (typeof BABYLON === 'undefined' || !BABYLON.DynamicTexture) return mat;
+        try {
+            const size = 128;
+            const tex = new BABYLON.DynamicTexture(key + 'Tex', { width: size, height: size }, this.scene, true);
+            const ctx = tex.getContext && tex.getContext();
+            if (!ctx) return mat;
+            const paint = img => {
+                ctx.clearRect(0, 0, size, size);
+                ctx.fillStyle = color; ctx.fillRect(0, 0, size, size);
+                ctx.strokeStyle = '#141210'; ctx.lineWidth = 9;
+                ctx.beginPath(); ctx.arc(size / 2, size / 2, size / 2 - 5, 0, Math.PI * 2); ctx.stroke();
+                ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(size / 2, size / 2, size / 2 - 11, 0, Math.PI * 2); ctx.stroke();
+                if (img) ctx.drawImage(img, size * .27, size * .22, size * .46, size * .53);
+                tex.update();
+            };
+            paint(null);
+            const P = EUPresentation;
+            if (realm && typeof P.shield === 'function' && typeof Image !== 'undefined') {
+                const svg = P.shield(realm).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+                const img = new Image();
+                img.onload = () => { try { paint(img); } catch (e) { /* keep the enamel */ } };
+                img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+            }
+            mat.diffuseTexture = tex;
+            mat.emissiveColor = new BABYLON.Color3(.12, .1, .08);
+        } catch (e) { /* headless NullEngine without canvas keeps flat enamel */ }
+        return mat;
+    },
+    /** The influence discs and the claim shields on the Area itself, laid side by
+     *  side next to the printed Area name: one disc per token (grouped by Realm,
+     *  never stacked), each with the owner's coat of arms and a dark rim. Shown on
+     *  the Realms layer only. */
+    _refreshInfluenceTokens(infByArea, claimsByArea = new Map()) {
         if (!this._atlas || !this._atlas.areaLabels || typeof BABYLON === 'undefined' || !BABYLON.MeshBuilder) return;
-        const key = JSON.stringify([...infByArea].map(([a, arr]) => [a, arr.map(i => i.realm + ':' + i.value + (i.mine ? '*' : ''))]));
+        const key = JSON.stringify([[...infByArea].map(([a, arr]) => [a, arr.map(i => i.realm + ':' + i.value + (i.mine ? '*' : ''))]),
+            [...claimsByArea].map(([a, arr]) => [a, arr.map(c => c.realm + (c.mine ? '*' : ''))])]);
         if (key === this._influenceKey) return;
         this._influenceKey = key;
         if (this._influenceRoot) this._influenceRoot.dispose();
         this._influenceRoot = new BABYLON.TransformNode('influenceTokens', this.scene);
-        if (!infByArea.size) return;
+        this._influenceRoot.setEnabled(this._layer === 'political');
+        if (!infByArea.size && !claimsByArea.size) return;
         const labels = {};
         for (const [area, p] of Object.entries(this._atlas.areaLabels)) labels[String(area).toUpperCase()] = p;
-        const rim = this._mat('influenceRim', '#2a2420');
-        for (const [up, arr] of infByArea) {
+        const rim = this._mat('influenceRim', '#141210');
+        const gold = this._mat('influenceMine', '#e2c15a');
+        // Cylinder faces: bottom, side, top — the crest texture goes on the top
+        // cap only; the side reads a plain-enamel corner of the same canvas.
+        const faceUV = [new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, 1, 1)];
+        const areas = new Set([...infByArea.keys(), ...claimsByArea.keys()]);
+        for (const up of areas) {
             const p = labels[up]; if (!p) continue;
             const distant = !!(p.board && p.board !== 'europe');
-            const d = distant ? 30 : 15, h = distant ? 6 : 3.2, baseY = (distant ? 33 : 34.5);
-            const total = arr.length, spread = d * 1.3;
-            arr.forEach((inf, idx) => {
-                const x = p.x + (idx - (total - 1) / 2) * spread, z = p.z + d * 1.5;
-                const enamel = this._mat('enamel:' + (inf.realm || 'neutral'), this.colorForRealm(inf.realm));
-                for (let n = 0; n < Math.min(5, inf.value); n++) {
-                    const disc = BABYLON.MeshBuilder.CreateCylinder('influence:' + up + ':' + inf.realm + ':' + n,
-                        { diameter: d, height: h, tessellation: 18 }, this.scene);
-                    disc.position.set(x, baseY + h * (n + .5), z);
-                    disc.material = enamel; disc.parent = this._influenceRoot;
-                    disc.isPickable = true;
-                    disc.metadata = { kind: 'area', name: this._atlasAreaName ? this._atlasAreaName(up) : up, influence: { realm: inf.realm, value: inf.value } };
-                    if (n === 0 && inf.mine) {
-                        const ring = BABYLON.MeshBuilder.CreateTorus('influenceRing:' + up + ':' + inf.realm,
-                            { diameter: d * 1.25, thickness: h * .5, tessellation: 20 }, this.scene);
-                        ring.position.set(x, baseY + h * .3, z); ring.material = rim; ring.parent = this._influenceRoot; ring.isPickable = false;
-                    }
-                }
+            const d = distant ? 30 : 15, h = distant ? 5 : 2.8, baseY = (distant ? 33 : 34.5);
+            const name = this._atlasAreaName ? this._atlasAreaName(up) : up;
+            // Row 1: influence discs, grouped by Realm, side by side.
+            const discs = [];
+            for (const inf of infByArea.get(up) || []) for (let n = 0; n < Math.min(5, inf.value); n++) discs.push(inf);
+            const gap = d * 1.12;
+            discs.forEach((inf, idx) => {
+                const x = p.x + (idx - (discs.length - 1) / 2) * gap, z = p.z + d * 1.5;
+                const disc = BABYLON.MeshBuilder.CreateCylinder('influence:' + up + ':' + inf.realm + ':' + idx,
+                    { diameter: d, height: h, tessellation: 24, faceUV }, this.scene);
+                disc.position.set(x, baseY + h * .5, z);
+                disc.material = this._crestMat(inf.realm); disc.parent = this._influenceRoot;
+                disc.isPickable = true;
+                disc.metadata = { kind: 'area', name, influence: { realm: inf.realm, value: inf.value } };
+                const edge = BABYLON.MeshBuilder.CreateCylinder('influenceRim:' + up + ':' + idx,
+                    { diameter: d * 1.14, height: h * .8, tessellation: 24 }, this.scene);
+                edge.position.set(x, baseY + h * .4, z); edge.material = inf.mine ? gold : rim; edge.parent = this._influenceRoot; edge.isPickable = false;
+            });
+            // Row 2: claim shields — a square chit with the claimant's arms.
+            const claims = claimsByArea.get(up) || [];
+            claims.forEach((c, idx) => {
+                const x = p.x + (idx - (claims.length - 1) / 2) * gap, z = p.z - d * 1.5;
+                const chit = BABYLON.MeshBuilder.CreateBox('claim:' + up + ':' + c.realm,
+                    { width: d * .9, depth: d * .9, height: h, faceUV: [faceUV[0], faceUV[0], faceUV[0], faceUV[0], faceUV[2], faceUV[0]] }, this.scene);
+                chit.position.set(x, baseY + h * .5, z);
+                chit.material = this._crestMat(c.realm); chit.parent = this._influenceRoot; chit.isPickable = true;
+                chit.metadata = { kind: 'area', name, claim: { realm: c.realm } };
+                const edge = BABYLON.MeshBuilder.CreateBox('claimRim:' + up + ':' + c.realm,
+                    { width: d * 1.02, depth: d * 1.02, height: h * .8 }, this.scene);
+                edge.position.set(x, baseY + h * .4, z); edge.material = c.mine ? gold : rim; edge.parent = this._influenceRoot; edge.isPickable = false;
             });
         }
+    },
+    /** The Sea Zones a lettered passage badge leads to, by the printed edges. */
+    _seaLinkDestinations(lk) {
+        const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
+        if (!G || !G.book || !this._map || typeof this._map.seaPositionOf !== 'function') return [];
+        const edges = (G.book().seas.edges || []).filter(e => (e.letters || []).includes(lk.letter));
+        const dist = name => { const p = this._map.seaPositionOf(name); return p ? Math.hypot(p.x - lk.x, p.z - lk.z) : Infinity; };
+        const out = [];
+        for (const e of edges) {
+            const far = dist(e.from) >= dist(e.to) ? e.from : e.to;
+            const label = this.seaLabel ? this.seaLabel(far) : far;
+            if (!out.includes(label)) out.push(label);
+        }
+        return out;
     },
     _atlasAreaName(up) {
         for (const area of Object.keys(this._atlas.areaLabels)) if (String(area).toUpperCase() === up) return area;
@@ -680,6 +760,14 @@ const EUWorld3D = {
                     { diameter: s * .66, height: s * .18, tessellation: 16 }, this.scene);
                 hat.position.y = s * 1.54; hat.material = enamel;
                 hat.metadata = info.meta; hat.parent = pawn;
+                // The Realm's flag: a crested plate on a short staff beside the pawn.
+                const staff = BABYLON.MeshBuilder.CreateCylinder('merchantStaff:' + m.id,
+                    { diameter: s * .06, height: s * 2.1, tessellation: 6 }, this.scene);
+                staff.position.set(s * .5, s * 1.05, 0); staff.material = dark; staff.metadata = info.meta; staff.parent = pawn;
+                const flag = BABYLON.MeshBuilder.CreateBox('merchantFlag:' + m.id,
+                    { width: s * .7, height: s * .7, depth: s * .05, faceUV: [new BABYLON.Vector4(0, 0, 1, 1), new BABYLON.Vector4(0, 0, 1, 1), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02)] }, this.scene);
+                flag.position.set(s * .88, s * 1.75, 0); flag.material = this._crestMat(m.realm); flag.metadata = info.meta; flag.parent = pawn;
+                flag.billboardMode = BABYLON.Mesh.BILLBOARDMODE_Y;
             });
 
             // Pirate tokens flanking the right edge of the node.
@@ -710,8 +798,9 @@ const EUWorld3D = {
                     const col = this.colorForRealm(m.realm);
                     const title = `${EUPresentation.realm(m.realm)} (${m.used
                         ? this._t('trade.used', 'использован') : this._t('trade.ready', 'готов')})`;
+                    const coat = typeof EUPresentation.shield === 'function' ? EUPresentation.shield(m.realm, 'merchant-coat') : '';
                     return `<span class="merchant-chip${m.used ? ' used' : ''}${m.mine ? ' mine' : ''}" `
-                        + `style="--faction:${col}" title="${title}"></span>`;
+                        + `style="--faction:${col}" title="${title}">${coat}</span>`;
                 }).join('');
                 const pirateHtml = pCount > 0 ? `<span class="pirate-chip">×${pCount}</span>` : '';
                 const expHtml = isExpanded ? '<span class="expanded-chip">★</span>' : '';
@@ -1213,8 +1302,10 @@ const EUWorld3D = {
         if (!el || typeof el.querySelector !== 'function') return;
         const P = EUPresentation;
         const name = typeof P.area === 'function' ? P.area(label.area) : label.area;
-        const list = Array.isArray(items) ? items : [];
-        const key = `${name}#${list.map(i => `${i.realm}:${i.value}:${i.mine ? 1 : 0}`).join(',')}`;
+        // The influence itself is on the board as discs with coats of arms; the
+        // plaque names the Area only.
+        const list = [];
+        const key = `${name}#`;
         if (label._areaKey === key) return;
         label._areaKey = key;
         if (!list.length) {
@@ -1721,10 +1812,23 @@ const EUWorld3D = {
         return (this._map.seaPositionOf && this._map.seaPositionOf(s)) || this._map.areaPositionByName?.[s] || null;
     },
 
+    /** Miniature style of a Realm: the Islamic Realms of the south and east
+     *  (Ottomans, Mamluks, Maghreb, the Hordes, Persia…) field the Middle Eastern
+     *  army and fleet pieces; everyone else the European soldier and ship. */
+    _modelStyle(realmId) {
+        const id = String(realmId || '').toLowerCase();
+        if (!id) return 'west';
+        if (this._realmFaith && this._realmFaith[id] !== undefined) return this._realmFaith[id] === 'muslim' ? 'east' : 'west';
+        const rows = typeof EU_DATA !== 'undefined' && EU_DATA.realms && Array.isArray(EU_DATA.realms.realms) ? EU_DATA.realms.realms : [];
+        const row = rows.find(r => r && String(r.id).toLowerCase() === id);
+        const faiths = row ? [row.religion1444, row.religion1618].map(v => String(v || '').toLowerCase()) : [];
+        return faiths.includes('muslim') ? 'east' : 'west';
+    },
+    _modelKey(t) { return (t.type === 'navy' ? 'navy' : 'army') + (this._modelStyle(t.realm) === 'east' ? ':east' : ''); },
     _loadModelTemplate(type) {
         if (this._modelTemplates[type]) return Promise.resolve(this._modelTemplates[type]);
         if (this._modelLoads[type]) return this._modelLoads[type];
-        const url = type === 'navy' ? 'assets/eu/models/fleet.obj' : 'assets/eu/models/infantry.obj';
+        const url = { navy: 'assets/eu/models/fleet.obj', 'navy:east': 'assets/eu/models/fleet-east.obj', 'army:east': 'assets/eu/models/infantry-east.obj' }[type] || 'assets/eu/models/infantry.obj';
         this._modelLoads[type] = BABYLON.SceneLoader.ImportMeshAsync('', '', url, this.scene).then(result => {
             const meshes = result.meshes.filter(m => m.getTotalVertices() > 0);
             let min = new BABYLON.Vector3(Infinity, Infinity, Infinity), max = new BABYLON.Vector3(-Infinity, -Infinity, -Infinity);
@@ -1739,7 +1843,7 @@ const EUWorld3D = {
     },
 
     _attachModel(rec) {
-        this._loadModelTemplate(rec.meta.type).then(template => {
+        this._loadModelTemplate(this._modelKey(rec.meta)).then(template => {
             if (!template || rec.root.isDisposed()) return;
             const { min, max } = template;
             const scale = (rec.meta.type === 'navy' ? 150 : 125) / Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
@@ -1784,9 +1888,28 @@ const EUWorld3D = {
     },
 
     _tokenOffset(t) { return { x: t.type === 'navy' ? -35 : 38, z: t.type === 'navy' ? -30 : -40 }; },
+    /** The standard reads the composition: every Unit kind with its count and
+     *  the leader's banner dice — for every Realm's Army and Fleet alike. */
+    _standardHtml(t) {
+        const P = EUPresentation, parts = [];
+        const names = { infantry: 'Пехота', cavalry: 'Кавалерия', artillery: 'Артиллерия', lightShip: 'Лёгкие корабли', heavyShip: 'Тяжёлые корабли', galley: 'Галеры' };
+        const icons = { infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', lightShip: 'ship', heavyShip: 'heavyShip', galley: 'galley' };
+        const kinds = t.type === 'navy' ? ['lightShip', 'heavyShip', 'galley'] : ['infantry', 'cavalry', 'artillery'];
+        const units = t.units || {};
+        for (const k of kinds) {
+            const n = Number(units[k]) || 0;
+            if (n > 0) parts.push(`<span class="st-unit" title="${P.esc(names[k])}: ${n}">${P.icon(icons[k])}<b>${n}</b></span>`);
+        }
+        if (!parts.length) parts.push(`${P.icon(t.type === 'navy' ? 'ship' : 'swords')}<b>${t.type === 'navy' ? (t.count ?? 0) : (t.strength ?? 0)}</b>`);
+        if (t.leader && t.leader.dice) {
+            const kind = t.leader.kind === 'any' ? 'dice' : (icons[t.leader.kind] || 'dice');
+            parts.push(`<span class="st-leader" title="${P.esc((t.leader.name ? t.leader.name + ': ' : '') + '+' + t.leader.dice + ' кубика боя')}">${P.icon('dice')}<b>+${t.leader.dice}</b>${t.leader.kind && t.leader.kind !== 'infantry' ? P.icon(kind) : ''}</span>`);
+        }
+        return parts.join('');
+    },
     _refreshStandard(rec) {
         const t = rec.meta;
-        rec.label.innerHTML = EUPresentation.icon(t.type === 'navy' ? 'ship' : 'swords') + '<b>' + (t.type === 'navy' ? t.count : t.strength) + '</b>';
+        rec.label.innerHTML = this._standardHtml(t);
         rec.label.title = `${EUPresentation.realm(t.realm)} · ${t.type === 'navy' ? 'Флот' : 'Войско'} · ${t.type === 'navy' ? this.seaLabel(t.area) : t.area}`;
         rec.label.setAttribute('aria-label', rec.label.title + ' · сила ' + (t.strength || t.count || 0));
         rec.label.classList.toggle('mine', !!t.mine);
@@ -1799,6 +1922,7 @@ const EUWorld3D = {
         if (!view) return;
         this._view = view;
         this._lobby = view.phase === 'lobby';
+        this._realmFaith = Object.fromEntries(Object.values(view.mats || {}).filter(m => m && m.id && m.religion).map(m => [String(m.id).toLowerCase(), String(m.religion).toLowerCase()]));
         this._labelRoot.classList.toggle('in-lobby', this._lobby);
         this._ownerRows = new Map((view.sieges && view.sieges.provinces || []).map(p => [p.name, p]));
         this._offLimits = new Set(view.scenarioLobby && view.scenarioLobby.offLimitsAreas || []);
@@ -1884,7 +2008,16 @@ const EUWorld3D = {
         }
         const cityStatus = new Map();
         this._areaInfluence = infByArea;
-        this._refreshInfluenceTokens(infByArea);
+        const claimsByArea = new Map();
+        for (const mat of Object.values(view.mats || {})) {
+            if (!mat || !mat.id) continue;
+            for (const area of mat.claims || []) {
+                const up = String(area).toUpperCase();
+                if (!claimsByArea.has(up)) claimsByArea.set(up, []);
+                claimsByArea.get(up).push({ realm: mat.id, mine: mat.id === myId });
+            }
+        }
+        this._refreshInfluenceTokens(infByArea, claimsByArea);
         this._cityStatus = cityStatus;
         for (const label of this._labels) {
             if (!label.el) continue;
@@ -1926,7 +2059,7 @@ const EUWorld3D = {
                 || candidates.find(p => this._ownerRows.get(p.name)?.owner === army.realm) || candidates[0];
             if (!p) continue;
             tokens.push({ type: 'army', realm: army.realm, province: p.name, area: army.where,
-                x: p.x, z: p.z, strength: army.strength, mine: army.mine });
+                x: p.x, z: p.z, strength: army.strength, mine: army.mine, units: army.units || null, leader: army.leader || null });
         }
         for (const mat of Object.values(view.mats || {})) for (const fleet of mat.armies || []) {
             const ships = (fleet.units || []).filter(u => ['lightShip', 'heavyShip', 'galley'].includes(u.type));
@@ -1935,9 +2068,13 @@ const EUWorld3D = {
             const port = /^port:/i.test(where) && this._map.provinceByName[where.slice(5)];
             const point = port || this._map.seaPositionOf(where) || this._map.areaPositionByName[where];
             if (!point) continue;
+            const units = {}; for (const u of ships) units[u.type] = (units[u.type] || 0) + Number(u.count || 0);
+            const adm = mat.admiral || mat.general, dm = adm && adm.dice ? /^(\d+)\s+(.*)$/.exec(String(adm.dice)) : null;
+            const navalDice = dm && (mat.admiral || /naval|any|choice/.test(dm[2].toLowerCase())) ? Number(dm[1]) : 0;
             tokens.push({ type: 'navy', realm: mat.id, province: port && port.name || null, area: where,
                 x: point.x, z: point.z, mine: (view.seats || []).some(s => s.you && s.realm === mat.id),
-                count: ships.reduce((n, u) => n + Number(u.count || 0), 0) });
+                count: ships.reduce((n, u) => n + Number(u.count || 0), 0), units,
+                leader: navalDice ? { name: adm.name || '', dice: navalDice, kind: 'any' } : null });
         }
         const previous = this._tokens.slice(), used = new Set(), next = [];
         for (const t of tokens) {
@@ -2039,6 +2176,7 @@ const EUWorld3D = {
         for (const area of Object.keys(this._areaTiles)) this._refreshArea(area);
         this._refreshHre();
         if (this._hreRoot) this._hreRoot.setEnabled(layer === 'hre');
+        if (this._influenceRoot) this._influenceRoot.setEnabled(layer === 'political');
         this._lastPose = '';
         return true;
     },
@@ -2131,11 +2269,11 @@ const EUWorld3D = {
                 && !(this._schematic && label.province) && p.visible && (lod || important) && p.x > 35 && p.x < width - 35 && p.y > 75 && p.y < height - 75;
             if (show) {
                 const textLen = (label.el.textContent || '').length;
-                const chipPad = label.tradeLabel ? 18 + (label.merchantCount || 0) * 14 + (label.hasPirates ? 20 : 0) : 0;
+                const chipPad = label.tradeLabel ? 18 + (label.merchantCount || 0) * 17 + (label.hasPirates ? 20 : 0) : 0;
                 const charW = label.far ? 6.2 : label.areaLabel ? 6.4 : label.capital ? 6.6 : label.major ? 5.8 : 5.2;
                 const padX = label.province ? (label.capital ? 14 : 6) : 10;
                 const w = label.territoryLabel ? textLen * 6 + 26
-                    : label.seaLinkLabel ? (label.extra ? 42 : 24)
+                    : label.seaLinkLabel ? textLen * 5.4 + 16
                     : Math.min(label.areaLabel ? 190 : 270, textLen * charW) + padX + chipPad;
                 const h = label.territoryLabel || label.seaLinkLabel ? 22
                     : label.areaLabel ? 30

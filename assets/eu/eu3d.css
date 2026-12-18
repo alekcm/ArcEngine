@@ -173,7 +173,9 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .inset-label { color: #b9bfa8; font: 600 9px var(--sans); letter-spacing: .13em; }
 .compass-label { color: #bdb28c; font: 600 14px var(--serif); }
 .sea-link-label { display: inline-flex; align-items: center; justify-content: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: #142f38eb; border: 1px solid #d8bc7b; color: #f2e4bd; font: 700 9px var(--sans); letter-spacing: .04em; box-shadow: 0 1px 4px #06141980; }
-.sea-link-label.extra { border-color: #f0ca62; color: #ffe7a3; }
+.sea-link-label.extra { border-color: #f0ca62; color: #ffe7a3; background: #3a2a10eb; }
+.sea-link-label .sea-link-cost { display: inline-flex; align-items: center; gap: 2px; margin-left: 5px; padding: 0 5px; border-radius: 999px; background: #f0ca62; color: #2a1c08; }
+.sea-link-label .sea-link-cost svg { width: 10px; height: 10px; }
 .territory-label { display: inline-flex; align-items: center; gap: 4px; padding: 1px 3px 1px 6px; border-radius: 9px; background: #e6dec6eb; border: 1px solid #3f4d45; color: #1e2924; font: 700 9px var(--sans); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 1px 3px #0005; pointer-events: none; }
 .territory-label .territory-no { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border-radius: 50%; background: #3f4d45; color: #f1ebd8; font-size: 8px; }
 .territory-label.gold .territory-no { background: #9e741c; }
@@ -215,7 +217,8 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .trade-label:hover { filter: brightness(1.12); }
 .trade-label .node-kind-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; background: #cbb276; border: 1px solid #f7ecd0; }
 .trade-label.maritime .node-kind-dot { background: #5a9cb5; border-color: #daf2f8; }
-.trade-label .merchant-chip { display: inline-block; width: 8px; height: 10px; border-radius: 50% 50% 25% 25%; background: var(--faction); border: 1px solid #f3e8cb; flex: 0 0 auto; }
+.trade-label .merchant-chip { display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 13px; border-radius: 2px 2px 45% 45%; background: var(--faction); border: 1px solid #f3e8cb; flex: 0 0 auto; }
+.trade-label .merchant-chip .merchant-coat { width: 9px; height: 10px; }
 .trade-label .merchant-chip.mine { border-color: #ffe285; box-shadow: 0 0 3px #f0ca6299; }
 .trade-label .merchant-chip.used { opacity: .62; transform: rotate(78deg); }
 .trade-label .pirate-chip { padding: 0 4px; border-radius: 999px; background: #7f221c; border: 1px solid #e0766c; color: #ffe6e3; font-size: 8px; font-weight: 700; }
@@ -230,6 +233,10 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .army-standard::after { content: ''; position: absolute; width: 1px; height: 9px; background: #d6c18d; left: 50%; bottom: -10px; }
 .army-standard b { font: 600 13px var(--sans); font-variant-numeric: tabular-nums; }
 .army-standard svg { width: 15px; height: 15px; }
+.army-standard .st-unit, .army-standard .st-leader { display: inline-flex; align-items: center; gap: 2px; }
+.army-standard .st-unit + .st-unit, .army-standard .st-leader { margin-left: 2px; padding-left: 5px; border-left: 1px solid #d6c18d55; }
+.army-standard .st-leader svg { width: 13px; height: 13px; color: #f1d490; }
+.army-standard .st-leader b { color: #f1d490; }
 .army-standard.mine { background: #304139f5; border-color: #f1d490; }
 .army-standard:hover { transform-origin: bottom; background: #52604a; box-shadow: 0 0 0 2px #f0d48d55; }
 #eu-hover { position: absolute; left: 0; top: 0; max-width: 255px; padding: 11px 14px; color: #e8e7cc; background: #0f2229f5; border: 1px solid #bfa76b80; box-shadow: 0 6px 14px #0004; pointer-events: none; z-index: 50; }
@@ -983,7 +990,11 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 .recruit-summary-strip > div { display: flex; flex-direction: column; gap: 2px; }
 .recruit-summary-strip small { font-size: 8px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
 .recruit-summary-strip b { font-size: 15px; color: #f0d797; font-variant-numeric: tabular-nums; }
-.recruit-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.recruit-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.recruit-col-merc { background: #1a1f16; border-color: #c9a22744; }
+.recruit-col-note { margin: -4px 0 8px; font-size: 9.5px; line-height: 1.35; color: #cbd4c2; }
+.recruit-stepper output { display: inline-block; width: 34px; height: 26px; line-height: 26px; border-left: 1px solid #8f9e8333; border-right: 1px solid #8f9e8333; text-align: center; font-size: 11px; background: #0c1a1f; color: #f0e4c4; font-variant-numeric: tabular-nums; }
+.recruit-stepper button:disabled { opacity: .35; }
 .recruit-col { padding: 12px; background: #102228; border: 1px solid #8f9e8333; border-radius: 2px; }
 .recruit-col h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 10px; font: 600 20px var(--serif); color: #efe2be; }
 .recruit-col h3 .eu-icon { width: 17px; height: 17px; color: var(--gold); }
@@ -1032,6 +1043,7 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 
 @media (max-width: 760px) {
     .recruit-cols, .catalog-grid { grid-template-columns: 1fr; }
+    .recruit-cols { grid-template-columns: 1fr; }
     .recruit-dialog, .catalog-dialog { padding: 18px; }
     .lang-switch button { min-width: 24px; height: 24px; font-size: 8px; }
 }
@@ -1405,3 +1417,24 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .eu-variant-one { display: block; margin: 4px 0; }
 .eu-variant-one.manual { opacity: .75; font-style: italic; }
 .eu-variant-notes { margin: 2px 0 0 22px; font-size: 12px; opacity: .85; }
+
+/* War dialog: is the cause lawful? */
+.war-casus { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.35; display: flex; gap: 8px; align-items: flex-start; }
+.war-casus .eu-icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.war-casus.ok { background: rgba(74, 122, 90, .16); color: #cfe8d3; border: 1px solid rgba(74, 122, 90, .45); }
+.war-casus.bad { background: rgba(181, 69, 47, .16); color: #f1d2c8; border: 1px solid rgba(181, 69, 47, .45); }
+
+/* Battle dice as icons */
+.eu-dice-icons { display: inline-flex; gap: 2px; vertical-align: middle; }
+.eu-die-face { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; vertical-align: middle; }
+.eu-die-face > svg:first-child { position: absolute; inset: 0; width: 18px; height: 18px; color: #e9d9b3; }
+.eu-die-face > svg + svg { position: relative; width: 10px; height: 10px; color: #2a1c08; }
+.eu-die-face.roll > svg:first-child { color: #f3e6c4; }
+.eu-die-face.roll.blank > svg:first-child { color: #6d6a5c; }
+.eu-die-face.roll.cavalry > svg + svg { color: #7a5a8a; }
+.eu-die-face.roll.artillery > svg + svg { color: #b5452f; }
+.eu-die-face.roll b { position: absolute; right: -4px; bottom: -4px; font: 700 8px var(--sans); color: #ffe7a3; background: #1b2a2f; border-radius: 3px; padding: 0 2px; }
+.battle-dice { display: grid; gap: 4px; margin: 6px 0; }
+.battle-dice-row { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+.battle-dice-row > span:first-child { min-width: 56px; color: var(--muted); }
+.battle-dice-faces { display: inline-flex; gap: 3px; flex-wrap: wrap; }
