@@ -1806,7 +1806,7 @@ const EUWorld3D = {
         if (this._previewDirty || this._lobby !== this._previewWasLobby) {
             // A new preview (or leaving the lobby) re-tints every printed town.
             this._previewDirty = false; this._previewWasLobby = this._lobby;
-            for (const p of this._map.provinces) if (!this._ownerRows.has(p.name)) this.setProvinceOwner(p.name, p.owner);
+            for (const p of this._map && this._map.provinces || []) if (!this._ownerRows.has(p.name)) this.setProvinceOwner(p.name, p.owner);
         }
         for (const [name, row] of this._ownerRows) {
             this.setProvinceOwner(name, EUPresentation.owner(row));

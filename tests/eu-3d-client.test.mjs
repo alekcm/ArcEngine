@@ -73,6 +73,20 @@ test('a generic lobby must acknowledge S2-01 before any realms, bots or start ca
     assert.equal(c.calls.setupStage, 1, 'missions and setup are chosen over the open map, after the lobby');
 });
 
+test('changing the scenario or realm in the lobby sets the table but never opens the setup stage', () => {
+    const c = setup();
+    EUGame3D.view = { phase: 'lobby', opts: { maxSeats: 4, scenario: '' },
+        seats: [{ seat: 0, you: true, host: true, realm: null }], scenarioLobby: null };
+    EUGame3D.lobbyAction('scenario', { scenario: 'S2-01', realm: 'england', variants: [] });
+    assert.deepEqual(c.sent, [{ t: 'setScenario', id: 'S2-01' }]);
+    EUGame3D.applyView(lobbyView([{ seat: 0, you: true, host: true, realm: null }], []));
+    assert.deepEqual(c.sent.at(-1), { t: 'pickRealm', realm: 'england' });
+    EUGame3D.applyView(lobbyView(undefined, []));
+    assert.equal(EUGame3D._pendingStart, null);
+    assert.equal(c.calls.setupStage, 0, 'the lobby stays open: only Start leads to the setup stage');
+    assert.equal(c.sent.length, 2);
+});
+
 test('3D renderer consumes server views and sends recruit/move/end-turn intents only', () => {
     const c = setup();
     EUNet.seat = 0;

@@ -226,7 +226,8 @@ const EUGame3D = {
         if (!this.world || typeof this.world.setScenarioPreview !== 'function') return;
         const pv = this.hud && typeof this.hud.lobbyPreview === 'function' ? this.hud.lobbyPreview() : null;
         const inLobby = !view || view.phase === 'lobby';
-        if (!pv || !inLobby) { this.world.setScenarioPreview(null); if (repaint && view) this.world.applyView(view); return; }
+        const board = view || { phase: 'lobby', seats: [], mats: {} };
+        if (!pv || !inLobby) { this.world.setScenarioPreview(null); if (repaint) this.world.applyView(board); return; }
         const sc = view && view.scenarioLobby && view.scenarioLobby.id === pv.scenario ? view.scenarioLobby : null;
         const realms = sc && Array.isArray(sc.roster) && sc.roster.length ? sc.roster.map(r => r.realm) : pv.realms;
         const offLimits = sc ? sc.offLimitsAreas || [] : pv.offLimits;
@@ -243,7 +244,7 @@ const EUGame3D = {
         if (!(view && view.seats || []).some(s => s.you && s.realm) && this.hud._realmChoice && realms.includes(this.hud._realmChoice) && !seats[this.hud._realmChoice]) seats[this.hud._realmChoice] = { name: you, bot: false };
         for (const id of realms) if (!seats[id]) seats[id] = { name: botTag, bot: true };
         this.world.setScenarioPreview({ realms, offLimits, seats });
-        if (repaint && view) this.world.applyView(view);
+        if (repaint) this.world.applyView(board);
     },
     _cancelStart(message) {
         this._pendingStart = null;
@@ -290,7 +291,9 @@ const EUGame3D = {
         if (!sc.roster.some(row => row.realm === pending.realm)) return this._cancelStart('Этой державы нет в выбранном сценарии');
         if (own.realm !== pending.realm) return send({ t: 'pickRealm', realm: pending.realm });
         const choice = v.missionChoice;
-        if (!pending.start || choice && choice.chosen.length !== choice.picks || v.provinceChoice?.picked === null || v.setupPower && !v.setupPower.chosen) {
+        // A scenario/realm change (start = false) ends here: the table is set.
+        if (!pending.start) return this._cancelStart();
+        if (choice && choice.chosen.length !== choice.picks || v.provinceChoice?.picked === null || v.setupPower && !v.setupPower.chosen) {
             // The lobby is done: missions and the Realm's setup are chosen over
             // the open map, then the host starts from there.
             this._cancelStart();
