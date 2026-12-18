@@ -445,6 +445,8 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card .g.tray { width: 54px; margin-top: -7px; }
 .card .g.stack { width: 54px; margin-top: 2px; }
 .card .g.top, .card .g.ret { width: 58px; }
+.card .g.energy, .card .g.dice { width: 52px; height: 52px; flex: none; color: #f4efe3; }
+.card.action .extra-text { left: 135px; top: 626px; width: 366px; height: 168px; box-sizing: border-box; border: 18px solid transparent; border-image: url('assets/cards/panel.webp') 24 fill / 18px stretch; display: flex; align-items: center; justify-content: center; text-align: center; color: #261c14; font: 25px/1.08 'WText', var(--font); }
 .card.action .tab { width: 80px; height: 146px; filter: drop-shadow(0 0 1.6px #000) drop-shadow(0 0 1px #000) drop-shadow(3px 4px 3px #0009); }
 .card.action .tab i { position: absolute; inset: 0; background-size: 100% 100%; clip-path: polygon(0 1%, 84% 0, 97% 5%, 100% 30%, 96% 58%, 100% 88%, 93% 100%, 0 99%); }
 /* Link icons are centred in the tab as a group: a second or third icon pushes the first one up,

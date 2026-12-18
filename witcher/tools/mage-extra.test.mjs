@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAGE_EXTRA } from '../shared/data/mage-extra-data.mjs';
 import { CARDS } from '../shared/engine/util.mjs';
+import { linkIndex } from '../shared/engine/fight.mjs';
+import { existsSync, readFileSync } from 'node:fs';
 
 test('карты с фото: копии, цены, значки и связи транскрибированы', () => {
     assert.equal(MAGE_EXTRA.length, 24);
@@ -20,4 +22,21 @@ test('карты с фото: копии, цены, значки и связи �
     assert.equal(counter.length, 5);
     assert.ok(counter.every(c => c.fx.draw === 2 && c.fx.energy === 2 && c.onDiscard.dmg === 2));
     for (const c of MAGE_EXTRA) assert.equal(CARDS[c.id], c);
+});
+
+
+test('пять серых карт: цвет, особые тексты и связи соответствуют оригиналу', () => {
+    for (const c of MAGE_EXTRA) {
+        assert.equal(c.color, 'grey', c.id);
+        assert.equal(c.terrain, 'joker', c.id);
+        assert.ok(c.illustratedExtra && c.text, c.id);
+    }
+    const ordinaryLink = { links: [{ color: 'blue', fx: {} }] };
+    assert.equal(linkIndex(ordinaryLink, CARDS['M-COUNTER-ATTACK-01']), -1);
+    assert.equal(linkIndex(ordinaryLink, CARDS['M-ULMA-AVALANCHE-01']), 0);
+    assert.ok(existsSync(new URL('../client/assets/cards/frame-grey.webp', import.meta.url)));
+    const cards = readFileSync(new URL('../client/cards.js', import.meta.url), 'utf8');
+    assert.match(cards, /c\.illustratedExtra \? `<div class="extra-text">\$\{esc\(c\.text\)\}/);
+    assert.match(cards, /dice: c\.special === 'chaosControl'/);
+    assert.match(cards, /GLYPH_SVG\.energy\(\)/);
 });

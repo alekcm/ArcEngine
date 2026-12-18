@@ -519,7 +519,11 @@ const only = process.argv[2];
 if (!only || only === 'events') await eventCards();
 if (!only || only === 'glyphs') await glyphs();
 if (!only || only === 'panel') await panel();
-if (!only || only === 'frames') await frames();
+if (!only || only === 'frames') {
+    await frames();
+    // Neutral frame for the illustrated grey mage cards, preserving the original alpha.
+    await sharp(path.join(OUT, 'frame-blue.webp')).greyscale().webp({ lossless: true }).toFile(path.join(OUT, 'frame-grey.webp'));
+}
 if (!only || only === 'medals') await medallions();
 if (!only || only === 'emblems') await emblems();
 if (!only || only === 'attack') await attackCards();
