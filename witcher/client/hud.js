@@ -6,7 +6,7 @@ import { icon, TERRAIN_COLOR, SKILL_ICON } from './icons.js';
 import { actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, bigMonsterCard, bigMonsterBack, monsterDetails, legendCard, ruinToken } from './cards.js';
 import { BIG, ROMAN as VROMAN, vulnText } from '/shared/data/vuln-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
-import { ARMOR, LEG_MOVE } from '/shared/data/legend-data.mjs';
+import { ARMOR, LEG_MOVE, LEGEND } from '/shared/data/legend-data.mjs';
 import { GIFT, GIFT_SECOND, TRACK_TOP, calmRange, dangerRange } from '/shared/data/skellige-data.mjs';
 import { EVENTS, questLabel } from '/shared/data/events-data.mjs';
 import { SCHOOLS, SKILLS, SKILL_NAME, skillName, isMage, TERRAIN_NAME, COLOR_NAME, ROW_MODS, LOC_ACTION_TEXT, LOC_ACTIONS, TROPHIES_TO_WIN, GAME_MODES, HOUSE_RULES, trailOn, potionName, mutagenName, elixirCategory, mutagenCategory, altOn, normalizeBalance } from '/shared/data/rules-data.mjs';
@@ -128,7 +128,7 @@ function legendSlot(v) {
     return `<div class="mslot panel legend" data-legend="1" style="--tc:#b07a2a" title="${esc(m.name + ': ' + m.ability)}">
         <div class="mini" style="background-image:${artCss(L.mon, '#5a3a2a', 'skull')}"></div>
         <div class="inf"><b>${esc(m.name)} <span class="lvb" title="Памятка «Легендарной охоты», сторона ${L.side}: броня по шкале трофеев ${arm.join('/')}">${L.side}</span></b>
-        <small>${icon('shield')}Ваша броня: ${myArmor ?? '—'} · ${icon('move')}следующий ход: ${esc(LEG_MOVE[L.moveDeck?.[0]]?.main || 'неизвестно')}</small>
+        <small>${icon('shield')}Ваша броня: ${myArmor ?? '—'} · ${icon('move')}следующий ход: ${(LEG_MOVE[L.moveDeck?.[0]]?.main ?? null) != null ? esc(LOC[LEG_MOVE[L.moveDeck[0]].main]?.name || 'неизвестно') : 'неизвестно'}</small>
         <small>${esc(m.ability)}</small>
         <div class="legend-open">${btn({ label: 'Открыть карту', icon: icon('eye'), small: true, data: 'data-show-legend="1"' })}</div>
         ${mine.length ? `<div class="ruins-row" title="Ваши жетоны руин: каждый сбрасывает 1 карту из запаса жизни монстра${v.solo ? ' (одиночная игра — 1 за каждые 2)' : ''}">${mine.map(id => ruinToken(id)).join('')}</div>` : ''}</div></div>`;
@@ -140,7 +140,7 @@ function skelligeSlot(v) {
     const up = sk.track >= TRACK_TOP;
     const mon = up ? MONSTER.DAGON : null;
     const sea = up ? 'в океане всегда опасно' : `спокойно ${calmRange(sk.track)}, опасно ${dangerRange(sk.track)}`;
-    return `<div class="mslot panel" ${up ? 'data-sk="1" role="button" tabindex="0" aria-label="Открыть подробную карту Дагона"' : ''} style="--tc:#2a7f86" title="${esc(mon ? mon.name + ': ' + (mon.ability || '') : 'Локация Дагона пуста')}">
+    return `<div class="mslot panel" data-sk="1" role="button" tabindex="0" aria-label="Открыть подробную карту Дагона" style="--tc:#2a7f86" title="${esc(mon ? mon.name + ': ' + (mon.ability || '') : 'Локация Дагона пуста')}">
         <div class="mini" style="background-image:${artCss(mon ? mon.id : 'DAGON', '#1d3a44', 'skull')}"></div>
         <div class="inf"><b>${up ? 'Дагон появился!' : `Дагон: деление ${sk.track + 1} из 4`}</b>
         <small>${up ? 'Активен' : 'Неактивен'}</small></div></div>`;
@@ -160,9 +160,12 @@ function renderMonsters(v) {
     for (const el of $('monsters').querySelectorAll('.mslot[data-legend]')) {
         const show = () => {
             const L = S.view.legend; if (!L) return;
+            const p = me();
+            const armor = ARMOR[L.side];
+            const myArmor = p ? armor[Math.max(0, Math.min(4, p.track))] : '—';
+            const move = LEG_MOVE[L.moveDeck?.[0]];
             S.board && S.board.focus(L.loc);
-            openViewer(MONSTER[L.mon].name + ' — легендарный монстр', `<div class="legview">${legendCard(L.mon, { big: true })}
-                <p>Броня (сторона ${L.side}) по числу трофеев 0–4: ${ARMOR[L.side].join(' / ')} — столько урона поглощается в каждом вашем ходу битвы. Запас жизни: 20 боевых карт минус ваши жетоны руин. Победа над монстром — победа в игре.</p></div>`, 'legend-viewer');
+            openViewer(MONSTER[L.mon].name + ' — легендарный монстр', `<div class="legend-details"><section><h3>${icon('bite')} Особые атаки</h3>${LEGEND[L.mon].attacks.map((a,i)=>`<article><b>${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`).join('')}</section><div class="legend-center">${legendCard(L.mon, { big: true })}<p><b>${esc(LEGEND[L.mon].ability)}</b></p></div><section><h3>Охота</h3><article><b>Ваша броня: ${myArmor}</b><p>Броня снижает урон, полученный монстром, в каждом вашем ходу битвы.</p></article><article><b>Следующее перемещение</b><p>${esc(move ? LOC[move.main]?.name : 'Карта перемещения ещё не открыта')}</p></article></section></div>`, 'legend-viewer');
         };
         el.onclick = show;
         el.setAttribute('role', 'button');
@@ -176,16 +179,16 @@ function renderMonsters(v) {
         const s = v.slots[Number(el.dataset.slot)];
         const show = () => {
             S.board && S.board.focus(s.token);
-            const face = BIG[s.mon] ? monsterDetails(s.mon, { have: myVulns(v, s.terrain) }) : monsterCard(s.mon, { big: true, trophy: true });
-            openViewer(`${MONSTER[s.mon].name} — подробная карта`, face);
+            const face = BIG[s.mon] ? monsterDetails(s.mon, { have: myVulns(v, s.terrain), terrain: s.terrain }) : monsterCard(s.mon, { big: true, trophy: true });
+            openViewer(`${MONSTER[s.mon].name} — подробная карта`, face, 'monster-viewer');
         };
         el.onclick = show;
         el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } };
     }
     for (const el of $('monsters').querySelectorAll('.mslot[data-sk]')) {
         const show = () => {
-            const face = monsterCard('DAGON', { big: true });
-            openViewer('Дагон — подробная карта', face);
+            const face = monsterDetails('DAGON', { have: myVulns(v, 'water'), terrain: 'water' });
+            openViewer('Дагон — подробная карта', face, 'monster-viewer');
         };
         el.onclick = show;
         el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } };

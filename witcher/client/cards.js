@@ -115,7 +115,7 @@ function fxGlyphs(f, opts = {}) {
     if (opts.dice) out.push(GLYPH_SVG.dice());
     if (f.shield) for (let i = 0; i < f.shield; i++) out.push(img('glyph-shield', 'g shield'));
     if (f.barrier) for (let i = 0; i < f.barrier; i++) out.push(img('glyph-shield', 'g shield'));
-    if (f.draw) out.push(`<div class="g draw"><b>${Math.abs(f.draw)}</b>${Math.abs(f.draw) > 1 ? GLYPH_SVG.stack() : GLYPH_SVG.tray()}</div>`);
+    if (f.draw) out.push(`<div class="g draw"><b class="${f.draw < 0 ? 'down' : 'up'}">${Math.abs(f.draw)}</b>${Math.abs(f.draw) > 1 ? GLYPH_SVG.stack() : GLYPH_SVG.tray()}</div>`);
     if (f.energy) for (let i = 0; i < f.energy; i++) out.push(GLYPH_SVG.energy());
     if (f.top) out.push(GLYPH_SVG.top());
     if (f.ret) out.push(GLYPH_SVG.ret());
@@ -168,7 +168,7 @@ function printedAction(c, opts) {
         + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? ' / при 2 картах этого цвета дальше — ещё урон 3' : ''}.`).join('') + (c.text ? ' ' + c.text : '');
     const cc = !c.burn && cost !== c.cost ? (cost < c.cost ? 'down' : 'up') : '';
     return `<div class="card action printed ${c.mageCard ? 'mage-card' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(c.id)}" style="--cc:${col}" title="${esc(tip)}">
-        <div class="face"><div class="art" style="background-image:${artCss(c.id, col)}"></div>${cc ? `<div class="cs over ${cc}">${cost}</div>` : ''}</div>
+        <div class="face"><div class="art" style="background-image:${artCss(c.id, col)}"></div>${c.mageCard ? `<div class="mage-card-title">${esc(c.name)}</div><div class="mage-card-cost ${cc}">${cost}</div>` : cc ? `<div class="cs over ${cc}">${cost}</div>` : ''}</div>
         ${opts.mod && !c.burn ? `<div class="cmod ${opts.mod < 0 ? 'down' : 'up'}">${opts.mod > 0 ? '+' : '−'}${Math.abs(opts.mod)}</div>` : ''}
         ${opts.order ? `<div class="order">${opts.order}</div>` : ''}
     </div>`;
@@ -236,17 +236,21 @@ export function monsterDetails(id, opts = {}) {
     if (!m || !b) return monsterCard(id, { big: true });
     const lv = ['', 'I', 'II', 'III'][m.level];
     const have = opts.have || [];
-    const vulns = (b.vulns || []).map((t, i) => ({ t, n: i + 1, active: have.includes(i + 1) }))
+    const vulns = (b.vulns || []).map((text, i) => ({ text, n: i + 1, active: have.includes(i + 1) }))
         .sort((a, z) => Number(z.active) - Number(a.active));
+    const disabledAttackNames = new Set(vulns.filter(v => v.active).flatMap(v => {
+        const found = [...v.text.matchAll(/игнорируйте особую атаку монстра «([^»]+)»/gi)];
+        return found.map(x => x[1].toLocaleLowerCase('ru'));
+    }));
     return `<div class="monster-details">
-        <section class="md-rules"><h3 class="md-threat">${icon('bite')} Особые атаки</h3>${b.attacks.map((a, i) => {
-            const disabled = vulns.some(v => v.active && new RegExp(`(?:^|\\D)${i + 1}(?:\\D|$)`).test(v.t));
-            return `<article class="${disabled ? 'inactive' : ''}"><b>${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`;
-        }).join('')}<h3 class="md-discard">Способность сброса</h3><article><b>${esc(b.discard.name)}</b><p>${esc(b.discard.text)}</p></article></section>
+        <section class="md-rules"><h3 class="md-threat">${claws(1)}<span>Особые атаки</span></h3>
+            ${b.attacks.map((a, i) => `<article class="${disabledAttackNames.has(a.name.toLocaleLowerCase('ru')) ? 'inactive' : ''}"><b>${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`).join('')}
+            <h3 class="md-discard">Способность сброса</h3><article><b>${esc(b.discard.name)}</b><p>${esc(b.discard.text)}</p></article>
+        </section>
         <section class="md-portrait"><div class="md-art" style="background-image:${artCss(id, '#5a2a2a', 'skull')}"></div>
             <div class="md-heading"><h3>${esc(m.name)}</h3><span>Уровень ${lv} · Жизнь ${m.life}</span></div>
             <div class="md-passive"><b>Особая способность</b><p>${esc(m.ability)}</p></div></section>
-        <section class="md-vulns"><h3>Уязвимости</h3>${vulns.map(v => `<article class="${v.active ? 'have' : 'inactive'}"><span class="md-vicon"><img src="assets/tokens/vuln-${m.terrain}.png" alt="Жетон следа">${v.active ? '✓' : ''}</span><b>${VROMAN[v.n - 1]}</b><span>${esc(v.t)}</span></article>`).join('')}</section>
+        <section class="md-vulns"><h3>Уязвимости</h3>${vulns.map(v => `<article class="${v.active ? 'have' : 'inactive'}"><span class="md-vicon"><img src="assets/tokens/${esc(opts.terrain || m.terrain || 'water')}.png" alt="Жетон следа">${v.active ? '<b aria-label="Есть жетон">✓</b>' : ''}</span><span class="md-vtext"><b>${VROMAN[v.n - 1]}</b><span>${esc(v.text)}</span></span></article>`).join('')}</section>
     </div>`;
 }
 export function bigMonsterBack(id, opts = {}) {
