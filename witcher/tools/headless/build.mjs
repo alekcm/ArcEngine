@@ -4,7 +4,7 @@
 //
 //   node witcher/tools/headless/prep.mjs && node witcher/tools/headless/build.mjs [view]
 //
-// Views: home, top, low, mid, zoom. Images land in witcher/tools/headless/.gen/out/.
+// Views: home, top, low, mid, sea, zoom. Images land in witcher/tools/headless/.gen/out/.
 // Env: EMPTY=1 (no miniatures or tokens), SHADOW=0.4, HIDE=name,… / SOLO=name,… (mesh prefixes),
 //      PROBE=1, DUMP=1 (also paints the procedural surface, see relief.js).
 import fs from 'node:fs';
@@ -97,6 +97,7 @@ const views = [
     { name: 'top', cam: { alpha: -Math.PI / 2, beta: 0.10, radius: 15.5, target: new BABYLON.Vector3(0, 0, 0) } },
     { name: 'low', cam: { alpha: -1.62, beta: 1.16, radius: 13.0, target: new BABYLON.Vector3(0.2, 0.5, -0.2) } },
     { name: 'mid', cam: { alpha: -1.70, beta: 0.78, radius: 7.0, target: new BABYLON.Vector3(1.2, 0.15, -1.0) } },
+    { name: 'sea', cam: { alpha: -1.9, beta: 0.92, radius: 5.0, target: new BABYLON.Vector3(-5.2, 0.05, 0.4) } },
     { name: 'zoom', cam: { alpha: -1.55, beta: 0.82, radius: 2.6, target: new BABYLON.Vector3(-1.35, 0.25, 2.5) } },
 ];
 

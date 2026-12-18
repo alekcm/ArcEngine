@@ -64,12 +64,12 @@ export class Board {
         this.h = handlers;
         this.engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, antialias: true });
         const scene = this.scene = new BABYLON.Scene(this.engine);
-        scene.clearColor = new BABYLON.Color4(0.035, 0.032, 0.028, 1);
+        scene.clearColor = new BABYLON.Color4(0.075, 0.062, 0.050, 1);
         scene.ambientColor = new BABYLON.Color3(0.22, 0.22, 0.24);
         // The table runs off into the dark: linear fog on the felt keeps the horizon from being a void.
         scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR;
-        scene.fogColor = new BABYLON.Color3(0.045, 0.042, 0.038);
-        scene.fogStart = 26; scene.fogEnd = 78;
+        scene.fogColor = new BABYLON.Color3(0.085, 0.070, 0.058);
+        scene.fogStart = 30; scene.fogEnd = 74;
         const cam = this.cam = new BABYLON.ArcRotateCamera('cam', -1.585, 0.81, 18.6, new BABYLON.Vector3(0, 0.2, -0.1), scene);
         cam.lowerRadiusLimit = 3.5; cam.upperRadiusLimit = 26;
         cam.lowerBetaLimit = 0.14; cam.upperBetaLimit = 1.30;
@@ -90,6 +90,8 @@ export class Board {
         sun.diffuse = new BABYLON.Color3(1, 0.9, 0.74); sun.specular = new BABYLON.Color3(0.18, 0.17, 0.15);
         this.shadows = new BABYLON.ShadowGenerator(2048, sun);
         this.shadows.useBlurExponentialShadowMap = true; this.shadows.blurKernel = 28; this.shadows.darkness = 0.42;
+        // Flat boards over a large map: without a nudge the map shadows itself in thin stripes.
+        this.shadows.bias = 0.0012; this.shadows.normalBias = 0.012;
         // Bloom on the highlights only (the move rings and the brass), never on the terrain.
         this.glow = new BABYLON.GlowLayer('glow', scene, { blurKernelSize: 24 });
         this.glow.intensity = 0.55;
@@ -123,29 +125,74 @@ export class Board {
         canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     }
 
-    /** Walnut tray with a raised rim, brass inlay and corner clasps, standing on dark felt. */
+    /** Walnut tray with a raised rim, brass inlay and corner clasps, standing on a wooden table. */
     buildTable() {
         const scene = this.scene;
-        // The table falls away into the dark: warm wood under the lamp, black at the edges.
-        // Painted per pixel (a radial gradient + grain), so it needs no gradient support.
-        const FW = 256, felt = new BABYLON.DynamicTexture('felt', { width: FW, height: FW }, scene, true);
-        const fg = felt.getContext();
-        const fimg = fg.createImageData(FW, FW), fd = fimg.data;
+        // The table is real boards, not a painted sheet: fourteen long planks laid side by side,
+        // each a touch different in tone, with dark joints between them catching the shadow. They
+        // run off into a warm dark that the fog takes over, so the room never turns into a void.
+        const under = BABYLON.MeshBuilder.CreateGround('under', { width: 160, height: 160, subdivisions: 10 }, scene);
+        under.position.y = -1.5;
+        const um = new BABYLON.StandardMaterial('underm', scene);
+        um.diffuseColor = new BABYLON.Color3(0.062, 0.046, 0.034);
+        um.specularColor = new BABYLON.Color3(0.02, 0.016, 0.012);
+        under.material = um; um.receiveShadows = false; under.isPickable = false;
+
+        const grain = this.plankTexture();
+        const boards = 14, LEN = 74, WIDE = 5.0, STEP = 5.16;
+        const z0 = -(boards - 1) * STEP / 2;
+        for (let i = 0; i < boards; i++) {
+            const m = new BABYLON.StandardMaterial('plankm' + i, scene);
+            m.diffuseTexture = grain; m.specularColor = new BABYLON.Color3(0.10, 0.08, 0.055);
+            m.specularPower = 46; m.ambientColor = new BABYLON.Color3(0.75, 0.75, 0.75);
+            const t = 0.78 + Math.random() * 0.30;
+            m.diffuseColor = new BABYLON.Color3(t, t * 0.96, t * 0.9);
+            const b = BABYLON.MeshBuilder.CreateBox('plank' + i, { width: LEN, height: 0.16, depth: WIDE }, scene);
+            b.position.set((Math.random() - 0.5) * 0.25, -0.70 + Math.random() * 0.02, z0 + i * STEP);
+            b.rotation.y = (Math.random() - 0.5) * 0.004;
+            b.material = m; b.receiveShadows = true; b.isPickable = false;
+        }
+
+        // The room itself: a deep drum of shadow around the table, so no camera angle ever looks
+        // into a void. Its colour is the fog's colour — the table dissolves into it.
+        const room = BABYLON.MeshBuilder.CreateCylinder('room', { diameter: 190, height: 90, tessellation: 32, sideOrientation: BABYLON.Mesh.BACKSIDE }, scene);
+        room.position.y = 20;
+        const rm = new BABYLON.StandardMaterial('roomm', scene);
+        rm.diffuseColor = new BABYLON.Color3(0, 0, 0); rm.specularColor = new BABYLON.Color3(0, 0, 0);
+        rm.emissiveColor = new BABYLON.Color3(0.135, 0.110, 0.090); rm.disableLighting = true;
+        rm.backFaceCulling = false; rm.fogEnabled = false;
+        room.material = rm; room.isPickable = false; room.receiveShadows = false;
+
+        // The table has a thickness: an apron of dark wood around it, and shadow beneath.
+        const apronMat = new BABYLON.StandardMaterial('apronm', scene);
+        apronMat.diffuseColor = new BABYLON.Color3(0.075, 0.052, 0.036);
+        apronMat.specularColor = new BABYLON.Color3(0.03, 0.024, 0.018); apronMat.specularPower = 30;
+        const TW = 74.2, TD = 71.9;
+        for (const [w, d, x, z] of [[TW, 0.5, 0, -(TD / 2)], [TW, 0.5, 0, TD / 2], [0.5, TD, -(TW / 2), 0], [0.5, TD, TW / 2, 0]]) {
+            const ap = BABYLON.MeshBuilder.CreateBox('apron', { width: w, height: 0.86, depth: d }, scene);
+            ap.position.set(x, -1.08, z); ap.material = apronMat; ap.isPickable = false;
+        }
+
+        // The lamp sits over the board: a black sheet whose alpha grows towards the rim of the
+        // room turns the far boards into a warm dark, so the eye stays on the map.
+        const FW = 256, lamp = new BABYLON.DynamicTexture('lamp', { width: FW, height: FW }, scene, true);
+        const lg = lamp.getContext(), limg = lg.createImageData(FW, FW), ld = limg.data;
         for (let y = 0; y < FW; y++) for (let x = 0; x < FW; x++) {
             const r = Math.hypot(x + 0.5 - FW / 2, y + 0.5 - FW / 2) / (FW / 2);
-            const lamp = Math.max(0, 1 - r * 1.02);
-            const k = 0.10 + 0.90 * lamp * lamp * (0.7 + 0.3 * lamp);
-            const grain = (Math.random() - 0.5) * 16 * lamp;
+            const k = Math.min(1, Math.max(0, (r - 0.20) / 0.62));
             const i = (y * FW + x) * 4;
-            fd[i] = 74 * k + grain; fd[i + 1] = 57 * k + grain * 0.8; fd[i + 2] = 40 * k + grain * 0.6; fd[i + 3] = 255;
+            ld[i] = 10; ld[i + 1] = 8; ld[i + 2] = 7; ld[i + 3] = Math.round(255 * Math.pow(k, 1.5) * 0.96);
         }
-        fg.putImageData(fimg, 0, 0);
-        felt.update(); felt.uScale = 1; felt.vScale = 1; felt.anisotropicFilteringLevel = 4;
-        const cloth = BABYLON.MeshBuilder.CreateGround('cloth', { width: 44, height: 44 }, scene);
-        cloth.position.y = -0.62;
-        const cm = new BABYLON.StandardMaterial('clothm', scene);
-        cm.diffuseTexture = felt; cm.specularColor = new BABYLON.Color3(0.06, 0.05, 0.04); cm.specularPower = 24;
-        cloth.material = cm; cloth.receiveShadows = true; cloth.isPickable = false;
+        lg.putImageData(limg, 0, 0);
+        lamp.update(); lamp.uScale = 1; lamp.vScale = 1;
+        const shade = BABYLON.MeshBuilder.CreateGround('shade', { width: 46, height: 46 }, scene);
+        shade.position.y = -0.58;
+        const sm = new BABYLON.StandardMaterial('shadem', scene);
+        sm.diffuseTexture = lamp; sm.opacityTexture = lamp; sm.useAlphaFromDiffuseTexture = true;
+        sm.diffuseColor = new BABYLON.Color3(0, 0, 0); sm.emissiveColor = new BABYLON.Color3(0, 0, 0);
+        sm.specularColor = new BABYLON.Color3(0, 0, 0); sm.disableLighting = true;
+        sm.backFaceCulling = false;
+        shade.material = sm; shade.isPickable = false; shade.receiveShadows = false;
 
         const woodMat = new BABYLON.StandardMaterial('woodm', scene);
         woodMat.diffuseTexture = this.woodTexture(); woodMat.specularColor = new BABYLON.Color3(0.10, 0.08, 0.05);
@@ -178,7 +225,85 @@ export class Board {
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
             box('clasp', 0.20, 0.035, 0.20, sx * (HX + RIM / 2), TOP + 0.012, sz * (HZ + RIM / 2), brassMat);
         }
+        // Banding: a brass strip let into the outer face, the way a good case is finished.
+        const BW = MAP_W + 2 * RIM + 0.012, BD = MAP_H + 2 * RIM + 0.012;
+        box('bandN', BW, 0.05, 0.012, 0, -0.09, -HZ - RIM - 0.006, brassMat);
+        box('bandS', BW, 0.05, 0.012, 0, -0.09, HZ + RIM + 0.006, brassMat);
+        box('bandW', 0.012, 0.05, BD, -HX - RIM - 0.006, -0.09, 0, brassMat);
+        box('bandE', 0.012, 0.05, BD, HX + RIM + 0.006, -0.09, 0, brassMat);
         this.shadows.getShadowMap().refreshRate = 1;
+    }
+
+    /** One board of the table: long open grain running the length of the plank. */
+    plankTexture() {
+        const tex = new BABYLON.DynamicTexture('oakgrain', { width: 1024, height: 128 }, this.scene, true);
+        const g = tex.getContext();
+        g.fillStyle = '#4b3624'; g.fillRect(0, 0, 1024, 128);
+        // narrow bands of light and shade, then the fine lines inside them
+        for (let k = 0; k < 34; k++) {
+            const yy = Math.random() * 128, wide = 1.2 + Math.random() * 4;
+            const dark = Math.random() < 0.55;
+            g.strokeStyle = dark
+                ? `hsla(${20 + Math.random() * 8}, 40%, ${18 + Math.random() * 8}%, ${0.10 + Math.random() * 0.14})`
+                : `hsla(${30 + Math.random() * 10}, 36%, ${44 + Math.random() * 10}%, ${0.08 + Math.random() * 0.12})`;
+            g.lineWidth = wide;
+            g.beginPath(); g.moveTo(0, yy);
+            for (let x = 0; x <= 1024; x += 32) g.lineTo(x, yy + Math.sin(x / 120 + k) * 2.6 + Math.sin(x / 37 + k * 1.7) * 0.9);
+            g.stroke();
+        }
+        for (let k = 0; k < 60; k++) {
+            const yy = Math.random() * 128;
+            g.strokeStyle = `hsla(24, 38%, ${20 + Math.random() * 20}%, ${0.10 + Math.random() * 0.14})`;
+            g.lineWidth = 0.7 + Math.random();
+            g.beginPath(); g.moveTo(0, yy);
+            for (let x = 0; x <= 1024; x += 48) g.lineTo(x, yy + Math.sin(x / 90 + k) * 1.2);
+            g.stroke();
+        }
+        // a knot in the middle of the board
+        const kx = 260 + Math.random() * 500, ky = 40 + Math.random() * 48, r = 5 + Math.random() * 5;
+        for (let q = 4; q > 0; q--) {
+            g.strokeStyle = 'hsla(22, 46%, 16%, 0.55)'; g.lineWidth = 1.8;
+            g.beginPath(); g.ellipse(kx, ky, r * q * 2.4, r * q * 0.7, 0, 0, Math.PI * 2); g.stroke();
+        }
+        tex.update(); tex.anisotropicFilteringLevel = 8; tex.uScale = 15;
+        return tex;
+    }
+
+    /** Oaken boards of the table: wide planks, open grain, a little wear where hands rest.
+     *  Painted bold on purpose — the table is seen at a distance, where fine grain is lost. */
+    tableTexture() {
+        const tex = new BABYLON.DynamicTexture('oak', { width: 1024, height: 1024 }, this.scene, true);
+        const g = tex.getContext(), N = 14, PH = 1024 / N;
+        g.fillStyle = '#33251a'; g.fillRect(0, 0, 1024, 1024);
+        for (let i = 0; i < N; i++) {
+            const y = i * PH, l = 22 + (i % 5) * 1.5 + Math.random() * 4;
+            g.fillStyle = `hsl(${26 + (i % 4) * 2}, 33%, ${l}%)`; g.fillRect(0, y, 1024, PH);
+            // broad grain: bands of light and shade, the way oak reads from across a table
+            for (let k = 0; k < 26; k++) {
+                const yy = y + Math.random() * PH, wide = 1.6 + Math.random() * 4.5;
+                const dark = Math.random() < 0.55;
+                g.strokeStyle = dark
+                    ? `hsla(${20 + Math.random() * 8}, 40%, ${l - 5 - Math.random() * 4}%, ${0.16 + Math.random() * 0.18})`
+                    : `hsla(${30 + Math.random() * 10}, 36%, ${l + 6 + Math.random() * 8}%, ${0.14 + Math.random() * 0.16})`;
+                g.lineWidth = wide;
+                g.beginPath(); g.moveTo(0, yy);
+                for (let x = 0; x <= 1024; x += 32) g.lineTo(x, yy + Math.sin(x / 120 + k) * 3.2 + Math.sin(x / 37 + k * 1.7) * 1.1);
+                g.stroke();
+            }
+            // a knot, with the grain bending around it
+            if (i % 3 === 0) {
+                const kx = 160 + Math.random() * 700, ky = y + PH * (0.3 + Math.random() * 0.4), r = 5 + Math.random() * 6;
+                for (let q = 4; q > 0; q--) {
+                    g.strokeStyle = `hsla(22, 44%, ${l - 8}%, 0.5)`; g.lineWidth = 1.8;
+                    g.beginPath(); g.ellipse(kx, ky, r * q * 2.1, r * q * 0.55, 0, 0, Math.PI * 2); g.stroke();
+                }
+            }
+            // the joint between two boards: a shadowed seam with a lit lip
+            g.fillStyle = 'rgba(10,6,4,0.85)'; g.fillRect(0, y, 1024, 3);
+            g.fillStyle = 'rgba(255,226,186,0.10)'; g.fillRect(0, y + 3, 1024, 2);
+        }
+        tex.update(); tex.anisotropicFilteringLevel = 8; tex.uScale = 4; tex.vScale = 4;
+        return tex;
     }
 
     /** Walnut planks: a fine grain with knots, mapped once over each face of the tray. */
@@ -186,11 +311,11 @@ export class Board {
         const tex = new BABYLON.DynamicTexture('walnut', { width: 1024, height: 1024 }, this.scene, true);
         const g = tex.getContext(), N = 6, PH = 1024 / N;
         for (let i = 0; i < N; i++) {
-            const y = i * PH, l = 13 + (i % 2) * 2.2 + Math.random() * 1.6;
+            const y = i * PH, l = 19 + (i % 2) * 2.6 + Math.random() * 2.2;
             g.fillStyle = `hsl(${24 + (i % 3) * 2}, 32%, ${l}%)`; g.fillRect(0, y, 1024, PH);
             for (let k = 0; k < 90; k++) {
                 const yy = y + Math.random() * PH;
-                g.strokeStyle = `hsla(${20 + Math.random() * 8}, 38%, ${l + Math.random() * 9 - 3}%, ${0.10 + Math.random() * 0.18})`;
+                g.strokeStyle = `hsla(${20 + Math.random() * 8}, 38%, ${l + Math.random() * 11 - 4}%, ${0.12 + Math.random() * 0.20})`;
                 g.lineWidth = 0.6 + Math.random() * 1.6;
                 g.beginPath(); g.moveTo(0, yy);
                 for (let x = 0; x <= 1024; x += 32) g.lineTo(x, yy + Math.sin(x / 70 + k) * 3 + Math.sin(x / 23 + k * 2) * 1.2);
@@ -204,7 +329,8 @@ export class Board {
                     g.beginPath(); g.ellipse(kx, ky, r * q * 0.9, r * q * 0.45, 0.2, 0, Math.PI * 2); g.stroke();
                 }
             }
-            g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, y, 1024, 2.5);
+            g.fillStyle = 'rgba(0,0,0,0.62)'; g.fillRect(0, y, 1024, 3);
+            g.fillStyle = 'rgba(255,222,180,0.07)'; g.fillRect(0, y + 3, 1024, 2);
         }
         tex.update(); tex.anisotropicFilteringLevel = 8;
         return tex;
@@ -361,7 +487,7 @@ export class Board {
     ringDecal(name, color, size = 0.94) {
         const S = this.scene;
         const rgb = BABYLON.Color3.FromHexString(color);
-        const rIn = 0.355 * size, rOut = 0.445 * size, seg = 48;
+        const rIn = 0.372 * size, rOut = 0.432 * size, seg = 48;
         const pos = [], idx = [];
         for (let k = 0; k <= seg; k++) {
             const a = k / seg * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a);
@@ -378,7 +504,7 @@ export class Board {
         vd.normals = nrm;
         const m = new BABYLON.StandardMaterial('ringm' + name, S);
         m.emissiveColor = rgb; m.diffuseColor = new BABYLON.Color3(0, 0, 0);
-        m.disableLighting = true; m.backFaceCulling = false; m.alpha = 0.62;
+        m.disableLighting = true; m.backFaceCulling = false; m.alpha = 0.5;
         const ring = new BABYLON.Mesh(name, S);
         vd.applyToMesh(ring);
         ring.material = m; ring.isPickable = false; ring.setEnabled(false);
@@ -681,7 +807,12 @@ export class Board {
         const held = new Set();
         const PAN = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
         const typing = (e) => e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
-        window.addEventListener('keydown', (e) => { if (PAN[e.code] && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) held.add(e.code); });
+        const VIEW = { Digit1: 'overview', Digit2: 'table', Digit3: 'tactical', Numpad1: 'overview', Numpad2: 'table', Numpad3: 'tactical', Home: 'overview' };
+        window.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+            if (PAN[e.code]) held.add(e.code);
+            if (VIEW[e.code]) this.setView(VIEW[e.code]);
+        });
         window.addEventListener('keyup', (e) => held.delete(e.code));
         window.addEventListener('blur', () => held.clear());
         this.panHeld = held;
@@ -706,12 +837,35 @@ export class Board {
     focus(loc, radius = 7.5) {
         // Own tween: assigning cam.target would recompute alpha/beta/radius from the position.
         const cam = this.cam;
-        const to = {
+        this.tweenCamera({
             target: loc == null ? this.camHome.target.clone() : this.ground(pinWorld(loc).add(new BABYLON.Vector3(0, 0, 0.3))),
             radius: loc == null ? this.camHome.radius : radius,
             alpha: loc == null ? this.camHome.alpha : cam.alpha,
             beta: loc == null ? this.camHome.beta : Math.min(cam.beta, 0.95),
-        };
+        });
+    }
+
+    /** Named camera stations, so the board can be read at every scale without hunting for the angle:
+     *  `overview` — the whole tray on the table; `table` — the board filling the frame;
+     *  `tactical` — low and close, miniatures in profile; `location` — over one pin (pass its number). */
+    setView(name, loc) {
+        const cam = this.cam;
+        if (name === 'location' && loc != null) {
+            const to = { target: this.ground(pinWorld(loc).add(new BABYLON.Vector3(0, 0, 0.3))), radius: 3.4, alpha: cam.alpha, beta: 0.86 };
+            this.tweenCamera(to);
+            return;
+        }
+        const V = {
+            overview: { alpha: this.camHome.alpha, beta: this.camHome.beta, radius: this.camHome.radius, target: this.camHome.target.clone() },
+            table: { alpha: -1.57, beta: 0.52, radius: 12.4, target: new BABYLON.Vector3(0, 0.1, -0.2) },
+            tactical: { alpha: -1.62, beta: 1.02, radius: 8.6, target: new BABYLON.Vector3(0, 0.15, 0.6) },
+        }[name];
+        if (V) this.tweenCamera(V);
+    }
+
+    /** One eased camera move; a new one cancels the one in flight. */
+    tweenCamera(to) {
+        const cam = this.cam;
         const from = { target: cam.target.clone(), radius: cam.radius, alpha: cam.alpha, beta: cam.beta };
         if (this.focusObs) this.scene.onBeforeRenderObservable.remove(this.focusObs);
         let t = 0;

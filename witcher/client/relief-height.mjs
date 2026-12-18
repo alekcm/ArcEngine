@@ -594,15 +594,30 @@ export function proceduralField(gw, gh, opt = {}) {
     }
     // level zones (location plates, badges, the spots where miniatures stand) — after the
     // terraces, so a spur never lifts a plate; only a building's footprint itself is spared
+    // The clearing takes the height of the ground it is cut into, not the height of the plain:
+    // a badge in the sea stays at the water line, a badge on a mountainside becomes a terrace
+    // instead of a crater. `f.at` pins it to an explicit height when a caller knows better.
     const plats = [].concat(opt.plateau || []);
     for (const f of opt.flat || []) {
-        const gx0 = Math.max(0, Math.floor((f.x - f.rx * 1.8) / step)), gx1 = Math.min(gw - 1, Math.ceil((f.x + f.rx * 1.8) / step));
-        const gy0 = Math.max(0, Math.floor((f.y - f.ry * 1.8) / step)), gy1 = Math.min(gh - 1, Math.ceil((f.y + f.ry * 1.8) / step));
+        let target = f.at;
+        if (target == null) {
+            let sum = 0, cnt = 0;
+            const r0 = Math.min(f.rx, f.ry) * 0.6;
+            for (let y = f.y - r0; y <= f.y + r0; y += step) for (let x = f.x - r0; x <= f.x + r0; x += step) {
+                if (Math.hypot((x - f.x) / f.rx, (y - f.y) / f.ry) > 0.6) continue;
+                const gx = Math.min(gw - 1, Math.max(0, Math.round(x / step))), gy = Math.min(gh - 1, Math.max(0, Math.round(y / step)));
+                sum += out[gy * gw + gx]; cnt++;
+            }
+            target = cnt ? sum / cnt : base;
+        }
+        const OUT = 2.6;   // the clearing blends into the slope over this many radii
+        const gx0 = Math.max(0, Math.floor((f.x - f.rx * OUT) / step)), gx1 = Math.min(gw - 1, Math.ceil((f.x + f.rx * OUT) / step));
+        const gy0 = Math.max(0, Math.floor((f.y - f.ry * OUT) / step)), gy1 = Math.min(gh - 1, Math.ceil((f.y + f.ry * OUT) / step));
         for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
             const x = gx * step, y = gy * step;
             if (plats.some(pl => pd(pl, x, y) <= pl.r + 2)) continue;
-            const k = smooth(1, 1.8, Math.hypot((x - f.x) / f.rx, (y - f.y) / f.ry));
-            out[gy * gw + gx] = base + (out[gy * gw + gx] - base) * k;
+            const k = smooth(1, OUT, Math.hypot((x - f.x) / f.rx, (y - f.y) / f.ry));
+            out[gy * gw + gx] = target + (out[gy * gw + gx] - target) * k;
         }
     }
     let keep = null;

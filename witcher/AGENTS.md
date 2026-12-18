@@ -22,8 +22,10 @@ shared/engine/          правила (чистые функции над JSON-
   explore.mjs           исследование, задания, карты событий (срез: данные в data/events-data.mjs)
 shared/view.mjs         вид для места: скрытая информация вырезается на сервере
 shared/bots.mjs         боты видят только свой вид и действуют через тот же apply()
-client/                 браузер: app.js (связь, события, клавиши), board.js (Babylon: поднос,
-                        печатное поле на рельефе, миниатюры, подсветка, камера), hud.js, prompt.js,
+client/                 браузер: app.js (связь, события, клавиши), board.js (Babylon: дубовый стол
+                        и поднос, печатное поле на рельефе, миниатюры, подсветка, камера —
+                        setView('overview'|'table'|'tactical'|'location') и клавиши 1/2/3),
+                        relief.js (сканированное поле на рельефе, рябь на море), hud.js, prompt.js,
                         fight.js, poker.js, lobby.js,
                         cards.js (лица карт; арт — client/art/<ID>.*, иначе заглушка), icons.js (SVG),
                         sound.js (процедурный звук), store.js (Store — не localStorage напрямую),

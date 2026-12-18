@@ -146,6 +146,8 @@ export class Relief {
         if (!this.scan) {
             this.buildWater();
             this.buildRoads();
+        } else {
+            this.buildSheen();
         }
         // The artwork already has its woods, its castles and its villages: in scanned mode the
         // board stays flat there and the 3D furniture is the miniatures and the tokens alone.
@@ -179,10 +181,62 @@ export class Relief {
         return sample(this.field, this.gw, this.gh, ix / this.step, iy / this.step);
     }
 
-    /** Gentle breathing of the water (called from the board's render loop). */
+    /** The water moves: the sheen drifts one way, its second layer the other, slowly. */
     update(dt) {
         this.t = (this.t || 0) + dt;
         if (this.water) this.water.position.y = WATER_Y + Math.sin(this.t * 0.9) * 0.0012;
+        if (this.sheen) {
+            this.sheen.uOffset = (this.t * 0.0035) % 1;
+            this.sheen.vOffset = (this.t * 0.0016) % 1;
+        }
+        if (this.sheen2) {
+            this.sheen2.uOffset = (0.5 - this.t * 0.0021) % 1;
+            this.sheen2.vOffset = (0.3 + this.t * 0.0028) % 1;
+        }
+    }
+
+    /**
+     * The sheen of the printed sea: two additive layers of drifting wave crests laid just over
+     * the water line. The artwork keeps its own painted sea — this only lets the light move over
+     * it, the way a varnished board catches the lamp. Land stands above the layer, so the plane
+     * costs nothing on the coast: the terrain simply hides it.
+     */
+    buildSheen() {
+        const S = this.scene, T = 256;
+        const layer = (seed, coast) => {
+            const tex = new BABYLON.DynamicTexture('sheen' + seed, { width: T, height: T }, S, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
+            const g = tex.getContext(), img = g.createImageData(T, T), d = img.data;
+            for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+                const u = x / T, v = y / T;
+                // Long swell lines that wander, whole periods across the tile so it repeats without a seam.
+                const bend = Math.sin(u * 6.2832) * 0.55 + Math.sin((u * 2 + 0.3) * 6.2832) * 0.3;
+                const w = Math.sin((v * 4 + bend) * 6.2832 + seed);
+                const crest = Math.max(0, w);
+                const a = Math.pow(crest, 6) * coast;
+                const i = (y * T + x) * 4;
+                d[i] = 214; d[i + 1] = 232; d[i + 2] = 234; d[i + 3] = Math.round(a * 255);
+            }
+            g.putImageData(img, 0, 0);
+            tex.update();
+            tex.wrapU = tex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+            tex.uScale = 2.2; tex.vScale = 6;
+            tex.anisotropicFilteringLevel = 4;
+            return tex;
+        };
+        // Two very quiet layers: at rest the water reads as printed, in motion it catches the light.
+        this.sheen = layer(1.3, 0.10);
+        this.sheen2 = layer(4.1, 0.055);
+        this.sheen2.uScale = 3.4; this.sheen2.vScale = -4.6;
+        for (const [tex, y] of [[this.sheen, 0.0012], [this.sheen2, 0.0018]]) {
+            const plane = BABYLON.MeshBuilder.CreateGround('relief_sheen', { width: this.o.mapW, height: this.o.mapH }, S);
+            plane.position.y = WATER_Y + y;
+            const m = new BABYLON.StandardMaterial('reliefM_sheen', S);
+            m.diffuseTexture = tex; m.opacityTexture = tex; m.useAlphaFromDiffuseTexture = true;
+            m.emissiveColor = new BABYLON.Color3(1, 1, 1); m.diffuseColor = new BABYLON.Color3(0, 0, 0);
+            m.disableLighting = true; m.alphaMode = BABYLON.Engine.ALPHA_ADD; m.backFaceCulling = false;
+            plane.material = m; plane.isPickable = false; plane.receiveShadows = false;
+            this.meshes.push(plane);
+        }
     }
 
     // ---------------------------------------------------------------------------------------
