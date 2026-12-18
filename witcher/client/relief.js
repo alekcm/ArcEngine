@@ -937,6 +937,11 @@ export class Relief {
     /** A house: walls, a gabled roof (`pitch` of the depth), windows; `timber` adds the dark
      *  beams of a half-timbered upper storey (Vizima). */
     townHouse(k, x, z, w, d, hh, wall, roof, ry = 0, timber = null, pitch = 0.62, y0 = 0) {
+        // Keep the main castle/landmark geometry, but only build every other small town house.
+        // The kit is unique per city, so the alternating pattern is stable and evenly distributed.
+        const cityHouseIndex = k.cityHouseIndex || 0;
+        k.cityHouseIndex = cityHouseIndex + 1;
+        if (cityHouseIndex % 2) return null;
         if (y0) { k.box(w, hh + 0.04, d, x, y0 + (hh - 0.04) / 2, z, wall, ry); return this.houseTop(k, x, z, w, d, hh, roof, ry, pitch, y0); }
         k.box(w, hh, d, x, hh / 2, z, wall, ry);
         k.roof(w * 1.06, d * 1.12, d * pitch, x, hh, z, roof, ry);
