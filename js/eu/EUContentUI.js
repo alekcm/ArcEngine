@@ -143,7 +143,17 @@ const EUContentUI = {
         const esc=v=>this.escape(v),name=seat=>view.mats?.[seat]?this._realm(view.mats[seat].id,view.mats[seat].name):'Малая держава / мятежники';
         return (view.battles||[]).filter(b=>b.open).map(b=>`<section class="content-battle" data-battle-summary="${esc(b.id)}"><h3>Бой · ${esc(this._area(b.where))} · раунд ${esc(b.round)}</h3>
             ${(b.forces||[]).map((side,i)=>`<p><strong>${i?'Оборона':'Атака'}: ${esc(side.units)} · ${esc(name(side.commander))}</strong><small>${side.factions.map(f=>`<span data-realm="${esc(f.realm||f.kind)}">${esc(f.realm?this._realm(f.realm):this._entity(f.kind))} × ${esc(f.units)}</span>`).join(' / ')}</small></p>`).join('')}
+            ${this._battleDice(b)}
             <small>${b.mine?'Вы участвуете в этой стороне боя.':'Вы наблюдаете бой.'} Отступления и потери выбирает владелец в сохранённом окне.</small></section>`).join('');
+    },
+    /** The last roll of a Battle as die faces, one row per side. */
+    _battleDice(b) {
+        const P = this._P(), d = b && b.dice;
+        if (!d || !P || typeof P.dieFace !== 'function') return '';
+        const row = (label, side, hits) => side && Array.isArray(side.rolls) && side.rolls.length
+            ? `<div class="battle-dice-row"><span>${label}</span><span class="battle-dice-faces">${side.rolls.map(r => P.dieFace(r)).join('')}</span><b>${this.escape(hits)} ${P._isRu && P._isRu() ? 'поп.' : 'hits'}</b></div>` : '';
+        const html = row('Атака', d.attacker, d.atkHits) + row('Оборона', d.defender, d.defHits);
+        return html ? `<div class="battle-dice">${html}</div>` : '';
     },
     event(view) {
         const pending = view && view.eventResolution;

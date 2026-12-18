@@ -195,9 +195,12 @@ const EUPresentation = {
         infantry: '<path d="M12 3v18M9 6l3-3 3 3M8 10h8v4a4 4 0 0 1-8 0v-4Z"/>',
         cavalry: '<path d="M6 20v-7l3-5 4-3 3 1-1 3 3 2-1 2-3-1-1 3 3 5H6Z"/><circle cx="14" cy="7.5" r=".7"/>',
         artillery: '<path d="m4 14 14-5 1.5 3.5L5.5 17.5 4 14Z"/><circle cx="10" cy="17" r="3.5"/><path d="M10 13.5v7M6.5 17h7"/>',
+        dieFrame: '<rect x="3" y="3" width="18" height="18" rx="4" fill="currentColor" stroke="#2a1c08" stroke-width="1.2"/>',
         dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="9" cy="15" r="1"/><circle cx="15" cy="15" r="1"/>',
         mitre: '<path d="M12 3C7.5 7 6 11 6 15l6 2 6-2c0-4-1.5-8-6-12Z"/><path d="M6 15v3h12v-3M12 7v6M9.5 10h5"/>',
         anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M7 10h10M5 14a7 7 0 0 0 14 0"/>',
+        galley: '<path d="M3 15h18l-3 4H6l-3-4ZM5 15l1-3h12l1 3M8 12V9m4 3V8m4 4V9M3 11l2 1M21 11l-2 1"/>',
+        heavyShip: '<path d="M3 16h18l-2 4H5l-2-4ZM12 3v13M8 6 5 14h7V6Zm5 0v8h7l-7-8ZM6 12h12"/>',
         colonist: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/><path d="m12 7 3 5-3 5-3-5 3-5Z"/>',
         loan: '<circle cx="12" cy="12" r="9"/><path d="m9 15 6-6"/><circle cx="9.5" cy="9.5" r="1"/><circle cx="14.5" cy="14.5" r="1"/>',
         tradePower: '<path d="M3 17h18M5 17V9l7-5 7 5v8M9 17v-5h6v5"/>',
@@ -1286,6 +1289,27 @@ const EUPresentation = {
         const hit = map[low];
         return hit ? hit[ru ? 0 : 1] : String(m);
     },
+    /** Battle dice as icons: "2 Cavalry Dice" → ⚄⚄ with the cavalry symbol;
+     *  a roll result ('infantry' | 'infantry-double' | 'cavalry' | 'artillery' | 'blank')
+     *  → one die face. Text stays in the title for screen readers. */
+    diceHtml(d) {
+        if (!d) return '';
+        const s = String(d).trim();
+        const m = /^(\d+)\s*(.*)$/.exec(s);
+        const n = m ? Math.max(1, Math.min(6, Number(m[1]))) : 1;
+        const kind = m ? m[2].toLowerCase() : s.toLowerCase();
+        const unit = /cavalry/.test(kind) ? 'cavalry' : /artillery/.test(kind) ? 'artillery' : /infantry/.test(kind) ? 'infantry' : /naval|ship/.test(kind) ? 'ship' : /choice|any/.test(kind) ? 'help' : /white/.test(kind) ? 'help' : 'infantry';
+        const face = `<i class="eu-die-face ${unit}">${this.icon('dieFrame')}${this.icon(unit)}</i>`;
+        return `<span class="eu-dice-icons" title="${this.esc(this.diceLabel(s))}" aria-label="${this.esc(this.diceLabel(s))}">${face.repeat(n)}</span>`;
+    },
+    /** One rolled die as an icon face. */
+    dieFace(result) {
+        const r = String(result || 'blank');
+        const unit = r === 'infantry-double' ? 'infantry' : r;
+        const ru = this._isRu();
+        const names = { infantry: ru ? 'пехота' : 'infantry', 'infantry-double': ru ? 'пехота ×2' : 'infantry ×2', cavalry: ru ? 'кавалерия' : 'cavalry', artillery: ru ? 'артиллерия' : 'artillery', blank: ru ? 'пусто' : 'blank' };
+        return `<i class="eu-die-face roll ${this.esc(r)}" title="${this.esc(names[r] || r)}">${this.icon('dieFrame')}${r === 'blank' ? '' : this.icon(unit)}${r === 'infantry-double' ? '<b>×2</b>' : ''}</i>`;
+    },
     diceLabel(d) {
         if (!d) return '';
         const s = String(d).trim();
@@ -1340,7 +1364,7 @@ const EUPresentation = {
         const meta = [];
         if (ch.kind === 'advisor' && ch.advisor && ch.advisor !== ch.name) meta.push(this.esc(ch.advisor));
         const dice = ch.dice || ch.battleDice;
-        if (dice) meta.push(`<span class="char-meta-pill">${this.icon('swords')} ${this.esc(this.diceLabel(dice))}</span>`);
+        if (dice) meta.push(`<span class="char-meta-pill">${this.diceHtml(dice)}</span>`);
         if (ch.kind === 'leader' && ch.appoint != null) meta.push(`<span class="char-meta-pill">${ru ? 'Назначение:' : 'Appoint:'} ${this.mpChip('mil', ch.appoint)}</span>`);
         if (ch.mortality) meta.push(`<span class="char-meta-pill" data-term="mortality">${ru ? 'Смертность:' : 'Mortality:'} ${this.esc(this.mortalityLabel(ch.mortality))}</span>`);
         const ill = Number(ch.illHealth || ch.health || 0);
