@@ -1988,17 +1988,7 @@
                 ]
               }
             }
-          },
-          "manual": true,
-          "missingCards": [
-            "103-3",
-            "103-4",
-            "303-3",
-            "403-4"
-          ],
-          "notes": [
-            "This build has no transcription of 103-3, 103-4, 303-3, 403-4: the variant is a reminder only, nothing is dealt."
-          ]
+          }
         },
         {
           "id": "fp2",
@@ -2068,18 +2058,7 @@
                 "second": []
               }
             }
-          },
-          "manual": true,
-          "missingCards": [
-            "101-3",
-            "101-4",
-            "201-3",
-            "301-3",
-            "401-3"
-          ],
-          "notes": [
-            "This build has no transcription of 101-3, 101-4, 201-3, 301-3, 401-3: the variant is a reminder only, nothing is dealt."
-          ]
+          }
         }
       ],
       "roundEvents": []
@@ -6043,7 +6022,7 @@
           "source": "scenarios/scenarios-ii-s2-01.md",
           "manual": true,
           "notes": [
-            "Two players play ›Spain I (Castile) and ›Spain II (Aragon) as a Team; 8 Rounds through Ages III–IV with the printed decks and no \"+1 Event\". Team play and the printed deck lists are not automated in this build."
+            "Two players play ›Spain I (Castile) and ›Spain II (Aragon) as a Team; 8 Rounds through Ages III–IV with the printed decks and no \"+1 Event\". The ›English 1618 Setup Card 003-2 is not in the transcription corpus, so the sixth mat cannot be laid out; transcribe the card to enable the variant."
           ],
           "events": {}
         }
@@ -7543,17 +7522,7 @@
                 ]
               }
             }
-          },
-          "manual": true,
-          "missingCards": [
-            "103-3",
-            "103-4",
-            "303-3",
-            "403-4"
-          ],
-          "notes": [
-            "This build has no transcription of 103-3, 103-4, 303-3, 403-4: the variant is a reminder only, nothing is dealt."
-          ]
+          }
         },
         {
           "id": "fp2",
@@ -7623,18 +7592,7 @@
                 "second": []
               }
             }
-          },
-          "manual": true,
-          "missingCards": [
-            "101-3",
-            "101-4",
-            "201-3",
-            "301-3",
-            "401-3"
-          ],
-          "notes": [
-            "This build has no transcription of 101-3, 101-4, 201-3, 301-3, 401-3: the variant is a reminder only, nothing is dealt."
-          ]
+          }
         }
       ],
       "roundEvents": []
@@ -8502,7 +8460,7 @@
           "requires": "defyingDestiny",
           "manual": true,
           "notes": [
-            "Played using the 1444-side of the Asian Continent Map Board instead of the normal Distant Continents Map Board. Not automated in this build."
+            "Played using the 1444-side of the Asian Continent Map Board instead of the normal Distant Continents Map Board. The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant."
           ],
           "events": {}
         }
@@ -9247,7 +9205,7 @@
           "source": "scenarios/scenarios-ii-s2-03.md",
           "manual": true,
           "notes": [
-            "Three Teams starting at the beginning of Age III on the 1618 side, 8 Rounds, printed decks and instant-win Provinces. Team play is not automated in this build."
+            "Three Teams starting at the beginning of Age III on the 1618 side, 8 Rounds, printed decks and instant-win Provinces. The 1618 Setup Cards 014-2 (›Venice), 006-2 (›Ottomans) and 015-2 (›Mamluks) are not in the transcription corpus, so those mats cannot be laid out; transcribe the cards to enable the variant."
           ],
           "events": {}
         }
@@ -12212,9 +12170,8 @@
           "title": "More Bots",
           "group": "bots",
           "source": "scenarios/scenarios-ii-s2-06.md",
-          "manual": true,
           "notes": [
-            "If at the end of any Age any Bot has a Tax Income of 6 or lower, replace that Bot: VeniceBot → FranceBot, OttomanBot → CastileBot/SpainBot. ›Byzantium gains Prestige = (5 – current Age #) x 2 per eliminated Bot. Applied by hand."
+            "If at the end of any Age any Bot has a Tax Income of 6 or lower, that Bot is replaced: VeniceBot → FranceBot, OttomanBot → CastileBot/SpainBot; ›Byzantium gains Prestige = (5 – current Age #) × 2 per eliminated Bot. The table runs this replacement at every Age end (scenarioReplace)."
           ],
           "events": {}
         }
@@ -13130,9 +13087,8 @@
           "title": "More Bots",
           "group": "bots",
           "source": "scenarios/scenarios-ii-s2-07.md",
-          "manual": true,
           "notes": [
-            "If at the end of an Age any Bot has a Tax Income of 6 or lower, replace that Bot with the nearest of KalmarBot, PolandBot, OttomanBot. Applied by hand."
+            "If at the end of an Age any Bot has a Tax Income of 6 or lower, that Bot is replaced with the nearest of KalmarBot, PolandBot, OttomanBot (the human picks on a tie). The table runs this replacement at every Age end (scenarioReplace)."
           ],
           "events": {}
         }
@@ -15121,7 +15077,7 @@
           "requires": "defyingDestiny",
           "manual": true,
           "notes": [
-            "Uses the 1444-side of the HRE & Italy Map Board; the Bots are treated as Off-map PRs. Not automated in this build."
+            "Uses the 1444-side of the HRE & Italy Map Board; the Bots are treated as Off-map PRs. The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant."
           ],
           "events": {}
         }
@@ -17321,16 +17277,7 @@
                 ]
               }
             }
-          },
-          "manual": true,
-          "missingCards": [
-            "103-4",
-            "303-3",
-            "403-4"
-          ],
-          "notes": [
-            "This build has no transcription of 103-4, 303-3, 403-4: the variant is a reminder only, nothing is dealt."
-          ]
+          }
         }
       ],
       "roundEvents": []
@@ -18504,9 +18451,8 @@
           "title": "Solo Variant with Two Bots",
           "group": "players",
           "source": "scenarios/scenarios-iii-s3-06.md",
-          "manual": true,
           "notes": [
-            "›Sweden as the human player, ›Poland and ›Muscovy as Bots (seat them as Bots in the roster). Activating AustriaBot when a Bot is Eclipsed, and its Event replacements, are applied by hand."
+            "›Sweden as the human player, ›Poland and ›Muscovy as Bots (seat them as Bots in the roster). When a Bot is Eclipsed the table activates AustriaBot in its place (soloBotReplacement) and remaps the Bot's Realm Events to the ›Austrian ones (botEventReplacements)."
           ],
           "events": {}
         },
@@ -18587,7 +18533,7 @@
           "source": "scenarios/scenarios-iii-s3-06.md",
           "manual": true,
           "notes": [
-            "1618 side of the boards and Setup Cards 009-2, 005-2, 007-2; no Missions, no Papal Curia, Northern & Central Asia off-limits; ›Ottomans the only DNPR (green, OR9, NPR Strength 36); Milestone and scoring changes as printed. Not automated in this build."
+            "1618 side of the boards and Setup Cards 009-2, 005-2, 007-2; no Missions, no Papal Curia, Northern & Central Asia off-limits; ›Ottomans the only DNPR (green, OR9, NPR Strength 36); Milestone and scoring changes as printed. The text of the ›Swedish 1618 Setup Card 009-2 is not in the transcription corpus, so this table cannot lay the 1618 ›Swedish mat out; transcribe the card to enable the variant."
           ],
           "events": {}
         }
@@ -19746,16 +19692,7 @@
                 ]
               }
             }
-          },
-          "manual": true,
-          "missingCards": [
-            "103-3",
-            "103-4",
-            "280B"
-          ],
-          "notes": [
-            "This build has no transcription of 103-3, 103-4, 280B: the variant is a reminder only, nothing is dealt."
-          ]
+          }
         }
       ],
       "roundEvents": []
@@ -20818,7 +20755,7 @@
           "requires": "defyingDestiny",
           "manual": true,
           "notes": [
-            "Uses the 1618-side of the HRE & Italy Map Board with Off-map PRs and the printed Event replacements (360B, 361B → 369B, 318-1; 31A-2, 351B, 358B → 31A-3, 366B, 372B). Not automated in this build."
+            "Uses the 1618-side of the HRE & Italy Map Board with Off-map PRs and the printed Event replacements (360B, 361B → 369B, 318-1; 31A-2, 351B, 358B → 31A-3, 366B, 372B). The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant."
           ],
           "events": {}
         }
@@ -25387,11 +25324,55 @@
           "title": "Even Faster Variant",
           "group": "speed",
           "source": "dd/dd-s4-04.md",
-          "manual": true,
+          "rules": {
+            "eventActions": 1
+          },
+          "events": {
+            "1": {
+              "add": null,
+              "remove": null,
+              "setAB": {
+                "first": [
+                  "169B"
+                ],
+                "second": [
+                  "170B"
+                ]
+              },
+              "swap": null
+            },
+            "2": {
+              "add": null,
+              "remove": null,
+              "setAB": {
+                "first": [
+                  "273B"
+                ],
+                "second": [
+                  "266B"
+                ]
+              },
+              "swap": null
+            },
+            "3": {
+              "add": null,
+              "remove": null,
+              "setAB": {
+                "first": [
+                  "32A-3",
+                  "371B"
+                ],
+                "second": [
+                  "31A-3",
+                  "372B"
+                ]
+              },
+              "swap": null
+            }
+          },
           "notes": [
-            "PRs pick only 1 Event per Round; use only the Realm-specific Events and the Events marked with a * in the table. Not automated in this build."
-          ],
-          "events": {}
+            "PRs pick only 1 Event per Round; the decks hold the Realm-specific Events and the Events marked with a * in the table. Works with the 3-Player Variant as well."
+          ]
         },
         {
           "id": "3p",
@@ -26916,9 +26897,11 @@
           "group": "favors",
           "source": "dd/dd-s4-05.md",
           "requires": "scenariosIII",
-          "manual": true,
+          "rules": {
+            "imperialFavors": true
+          },
           "notes": [
-            "Use the \"Imperial Favors\" scenario-specific rules from S3-04 (see p. 8 of Scenarios III). Not automated in this build."
+            "The \"Imperial Favors\" scenario-specific rules of S3-04 (Scenarios III p. 8): buy a token with Change National Focus (most Elector Influence, 1 Diplomatic Power) or by accepting a CtA from ›Austria/an HRE member; spend one in Step 1 of a Land Battle (IA ×2 Allied Units), to keep the ›Austrian Alliance in Phase 5, or to shift the Imperial Authority die by 1."
           ],
           "events": {}
         },
@@ -30419,17 +30402,7 @@
                 "second": []
               }
             }
-          },
-          "manual": true,
-          "missingCards": [
-            "101-3",
-            "201-3",
-            "281B",
-            "301-3"
-          ],
-          "notes": [
-            "This build has no transcription of 101-3, 201-3, 281B, 301-3: the variant is a reminder only, nothing is dealt."
-          ]
+          }
         }
       ],
       "roundEvents": []
@@ -31415,17 +31388,7 @@
             }
           },
           "notes": [
-            "EnglandBot instead of AustriaBot with the Britannia cards.",
-            "This build has no transcription of 103-3, 103-4, 180B, 280B, 303-3, 380B: the variant is a reminder only, nothing is dealt."
-          ],
-          "manual": true,
-          "missingCards": [
-            "103-3",
-            "103-4",
-            "180B",
-            "280B",
-            "303-3",
-            "380B"
+            "EnglandBot instead of AustriaBot with the Britannia cards."
           ]
         },
         {
@@ -31591,17 +31554,7 @@
             }
           },
           "notes": [
-            "As Bold Ambition, with the Britannia cards.",
-            "This build has no transcription of 103-3, 103-4, 180B, 280B, 303-3, 380B: the variant is a reminder only, nothing is dealt."
-          ],
-          "manual": true,
-          "missingCards": [
-            "103-3",
-            "103-4",
-            "180B",
-            "280B",
-            "303-3",
-            "380B"
+            "As Bold Ambition, with the Britannia cards."
           ]
         },
         {
@@ -31668,19 +31621,7 @@
                 ]
               }
             }
-          },
-          "manual": true,
-          "missingCards": [
-            "101-3",
-            "181B",
-            "201-3",
-            "281B",
-            "301-3",
-            "381B"
-          ],
-          "notes": [
-            "This build has no transcription of 101-3, 181B, 201-3, 281B, 301-3, 381B: the variant is a reminder only, nothing is dealt."
-          ]
+          }
         }
       ],
       "roundEvents": []

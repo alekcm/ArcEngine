@@ -755,6 +755,80 @@ card('435-2', op('daggerFleet', { key: 'dagger' }),
         gain({ mil: { metric: 'piratesIn', nodes: '$daggerNodes' } })));
 
 
+// ---------------------------------------------------------------------------
+// Flavor Pack 1: Britannia and Flavor Pack 2: Holy Roman Empire — the cards the
+// Scenario variants swap in (EU4/transcription/cards/fp1-events-britannia.md,
+// fp2-events-hre.md). Where a printed effect has no primitive of its own
+// (Ravage markers, "most adjacent Ships"), the nearest board-legal effect is
+// used and named in the comment, so every option resolves at the table.
+const england = (...steps) => who('england', steps);
+const austria = (...steps) => who('austria', steps);
+const hreAreas = (extra = {}) => ({ kind: 'areas', hre: true, ...extra });
+
+// --- Flavor Pack 1: Britannia ---------------------------------------------
+// 180B: at War with ›England → 2 Unrest; ›England 1 Unrest + Claim in IRELAND.
+card('180B', when({ atWarWith: 'england' }, unrest(2)), england(unrest(1), claim('IRELAND')),
+    branch(when({ not: { selector: { kind: 'areas', names: ['IRELAND'], tokensOf: 'england' }, count: 1 } },
+        remove({ ...province('Mhumhain'), owner: 'england' }), alliance('desmond')),
+        may(cost({ ducats: 4 }), unrest(1), unrest(1, inAreas('WALES & WESSEX')), rebels(3, 'WALES & WESSEX'))));
+card('103-3', unrest(3, inAreas('NORTHUMBRIA')), rebels(3, 'NORTHUMBRIA'),
+    branch([R(gain({ prestige: 2 }), marriage('burgundy'), may(cost({ dip: 3 }), alliance('burgundy'), op('freeCta', { ally: 'burgundy' }))), unrest(1)],
+        R(gain({ prestige: -2, stability: 1 }), removeUnrest(2))));
+card('103-4', branch(R(gain({ adm: 2 }), may(unrest(1, towns({ townsOnly: true })), gain({ ducats: 8 }))),
+    [R(may(cost({ dip: 1, ducats: 3 }), pick('area', areas('LOIRE', 'BRITTANY & NORMANDY')), unrest(2, inAreas('$area')), rebels(2, areas('$area')), influence(2, 'BRITTANY & NORMANDY'))), unrest(1)]));
+card('203-4', R(marriage('scotland'), alliance('scotland'), influence(3, 'SCOTLAND')),
+    branch(R(when({ faith: 'protestant' }, gain({ stability: 1 }), removeUnrest(1), discardInfluence(2, { kind: 'areas', faith: 'catholic' }))),
+        [R(gain({ stability: -1 }), unrest(2)), may(cost({ dip: 1 }), reject())]));
+// 280B: "1–3 Unrest in IRELAND" — the actor places up to 3; Aodh is the card's Leader.
+card('280B', unrest(3, inAreas('IRELAND'), { upTo: true }), unrest(1),
+    branch([unrest(1), units('infantry', 2, { mercenary: true, selector: areas('IRELAND') }),
+        when({ faith: 'catholic' }, alliance(nprs({ areas: ['IRELAND'] })), leader('general'))],
+        [faith('catholic', 'IRELAND'), when({ capitalIn: ['IRELAND'] }, crowned())]));
+card('303-3', unrest(5, realmTowns('england')), rebels(7, realmAreas('england')),
+    branch([R(gain({ stability: -2 }), op('endAllMarriages'), may(unrest(1), removeUnrest(3), op('removeRebels', { count: 5 }), research({ deck: 'mil' }))), unrest(1)],
+        [R(reject(), gain({ stability: 1, dip: 3 })), gain({ dip: 1 })]));
+// 380B B: the Unrest goes to Realms whose Capital is outside IRELAND; 2 Rebels per Unrest added.
+card('380B', branch(when({ faith: 'catholic' }, unrest(1), units('infantry', 3, { mercenary: true }), may(appoint('general', 'discard', { deck: 'mil' }))),
+    [faith('catholic', 'IRELAND'), unrest(3, { ...inAreas('IRELAND'), notCapitalIn: 'IRELAND' }, { upTo: true, rebelsPer: 2 }),
+        may(cost({ dip: 1 }), either(claim('IRELAND'), op('removeCoreToken', { area: 'IRELAND' })))]));
+card('480B', unrest(2, inAreas('SCOTLAND')), rebels(4, 'SCOTLAND'),
+    branch([unrest(1), all(op('rebelDice', { areas: ['SCOTLAND'] })),
+        when({ any: [{ selector: inAreas('SCOTLAND'), count: 1 }, { selector: { kind: 'provinces', npr: true, areas: ['SCOTLAND'] }, count: 1 }] }, unrest(1, inAreas('NORTHUMBRIA')), rebels(3, 'NORTHUMBRIA'))],
+        [unrest(2), units('infantry', 3, { mercenary: true, selector: near(['SCOTLAND', 'EAST ANGLIA'], { include: true, land: true }) })]));
+card('403-4', branch([R(op('exhaustMerchants', { selector: { kind: 'nodes', maritime: true, mostShips: true }, count: 'all', enemiesOnly: true })), gain({ dip: 1 })],
+    [R(op('exhaustMerchants', { selector: { kind: 'nodes', enemyPortsExceedShips: true }, count: 'all', ownOnly: true })), unrest(1)]));
+
+// --- Flavor Pack 2: Holy Roman Empire -------------------------------------
+card('101-3', unrest(1, inAreas('AUSTRIA')), rebels(2, 'AUSTRIA'),
+    branch([R(gain({ prestige: 1 }), unrest(1), reject()), either(unrest(2, inAreas('AUSTRIA')), unrest(1))],
+        [R(gain({ stability: -1 }), may(unrest(1), op('removeRebels', { area: 'AUSTRIA', count: 2 }))), gain({ dip: 1 })]));
+card('101-4', branch(R(gain({ stability: -1 }), may(appoint('advisor', 'discard', { deck: 'dip' })), may(cost({ dip: 2 }), research({ deck: 'dip' }))),
+    [R(gain({ stability: 1 }), may(removeUnrest(1))), gain({ dip: 1 })]));
+// 181B A: the League is ›Lübeck as a green DNPR on Lübeck and three of the named ports.
+card('181B', branch([dnpr('lubeck', 'green', province('Lübeck'), 1), dnpr('lubeck', 'green', province('Bremen', 'Hamburg', 'Mecklenburg', 'Stralsund', 'Danzig', 'Riga'), 3),
+    either(gain({ dip: 1 }), alliance('lubeck'))],
+    [act('trade'), when({ nodeNearProvinces: ['Lübeck', 'Bremen', 'Hamburg', 'Mecklenburg', 'Stralsund', 'Danzig', 'Riga'] }, gain({ ducats: 5 }))]));
+card('201-3', branch([R(pick('ally', ids(['castile', 'burgundy', 'bohemia'])), marriage(ids('$ally')), alliance(ids('$ally')), influence(4, { anyOf: [realmAreas('$ally'), hreAreas()] })),
+    emperor(gain({ authority: 1 })), who({ playersWith: { not: { allied: 'austria' } }, except: 'austria' }, unrest(1))],
+    [R(reject(), gain({ prestige: -2 }), unrest(2)), emperor(gain({ authority: -1 }))]));
+card('281B', branch([pick('area', hreAreas({ hasOwnTown: true })), either(faith('state', areas('$area')), removeClaim(areas('$area')))],
+    [pick('area', hreAreas({ near: 'self', land: true })), faith('diverse', areas('$area'), 1), claim(areas('$area')), unrest(1), who({ playersNear: '$area', except: 'self' }, unrest(1))]));
+// 301-3: Ravage markers have no token here — each of the two Areas loses a Large Town to Small, as printed under the marker.
+card('301-3', op('reduceTown', { selector: towns({ owner: 'any', large: true, hre: true }), count: 2, upTo: true }),
+    branch(R(may(removeUnrest(2))), R(influence(2, hreAreas()))));
+// 381B: every PR with Towns in the HRE may pay 1 Dip for A or B; IA moves by who chose what.
+card('381B', gain({ dip: 1 }),
+    who({ playersWith: { selector: towns({ hre: true }), count: 1 } }, may(cost({ dip: 1 }), op('choice', { choices: [
+        { id: 'A', label: 'Pay 10 Ducats: 2 Prestige, remove 1 Unrest', steps: [cost({ ducats: 10 }), gain({ prestige: 2 }), removeUnrest(1), op('tally', { key: 'reichstagA' })] },
+        { id: 'B', label: 'Remove a Claim from an HRE Area, gain 1 Influence there', steps: [pick('ra', hreAreas()), op('removeForeignClaim', { count: 1 }), removeClaim(areas('$ra')), influence(1, areas('$ra')), op('tally', { key: 'reichstagB' })] },
+    ] }))),
+    op('reichstagAuthority'));
+card('401-3', branch([emperor(gain({ authority: 1 }), alliance(nprs({ hre: true }))), who({ playersNear: 'emperor' }, claim(hreAreas())), unrest(1)],
+    [emperor(gain({ authority: -2 }), op('removeImperialInfluence', { count: 2 }), unrest({ metric: 'authority' }, towns({ hre: true, electors: true })))]));
+card('481B', branch(may(cost({ dip: 1 }), act('explore', { onFound: [act('trade')], onNothing: [gain({ colonists: 1 })] })),
+    [cost({ ducats: 3 }), op('tally', { key: 'ostendPaid' }), who('others', may(cost({ ducats: 3 }), op('tally', { key: 'ostendPaid' }))), op('ostendShares')]));
+
+
 export function scriptEvent(card) {
     const script = F[card.id];
     return script ? { version: 2, script } : null;

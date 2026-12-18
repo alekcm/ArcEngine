@@ -27,7 +27,9 @@
 //   notes: [string]        — printed rules this build applies by hand (shown in
 //                            the lobby, never silently dropped)
 //   manual: true           — the record is a reminder only: nothing is applied
-//                            automatically beyond `notes`
+//                            automatically beyond `notes`. Used only where the
+//                            corpus lacks the source the page points at (a 1618
+//                            Setup Card text, the HRE & Italy / Asian boards).
 const S1 = 'scenarios/scenarios-i-', S2 = 'scenarios/scenarios-ii-', S3 = 'scenarios/scenarios-iii-', DD = 'dd/';
 
 /** Shared: "One and Three Age Variants" (S1-01, S4-03 — both printed as two-Age games). */
@@ -87,7 +89,7 @@ export const SCENARIO_VARIANTS = {
     ],
     'S1-05': [
         { id: 'team-6p', title: 'S1-05: Team Variant (6 Players)', group: 'players', source: S2 + 's2-01.md', manual: true,
-            notes: ['Two players play ›Spain I (Castile) and ›Spain II (Aragon) as a Team; 8 Rounds through Ages III–IV with the printed decks and no "+1 Event". Team play and the printed deck lists are not automated in this build.'] },
+            notes: ['Two players play ›Spain I (Castile) and ›Spain II (Aragon) as a Team; 8 Rounds through Ages III–IV with the printed decks and no "+1 Event". The ›English 1618 Setup Card 003-2 is not in the transcription corpus, so the sixth mat cannot be laid out; transcribe the card to enable the variant.'] },
     ],
     'S1-06': [
         { id: '3-bots', title: 'Variant with 3 Bots', group: 'players', source: S1 + 's1-06.md', requires: 'extraBotDecks',
@@ -142,19 +144,19 @@ export const SCENARIO_VARIANTS = {
                 3: { add: '308-1, 315-1, 355B, 358B / 308-2, 315-2, 357B, 362B' }, 4: { add: '408-1, 415-1, 451B, 455B / 408-2, 415-2, 456B, 457B' } },
             notes: ['We recommend that all Sea Zones, as well as the America map and all the Trade Nodes in the 5-player variants, also be in play. The America map stays off in this build.'] },
         { id: 'asian-map', title: 'S2-02 with Asian Continent Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny', manual: true,
-            notes: ['Played using the 1444-side of the Asian Continent Map Board instead of the normal Distant Continents Map Board. Not automated in this build.'] },
+            notes: ['Played using the 1444-side of the Asian Continent Map Board instead of the normal Distant Continents Map Board. The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant.'] },
     ],
     'S2-03': [
         { id: 'team-6p', title: 'S2-03: Team Variant (6 Players)', group: 'players', source: S2 + 's2-03.md', manual: true,
-            notes: ['Three Teams starting at the beginning of Age III on the 1618 side, 8 Rounds, printed decks and instant-win Provinces. Team play is not automated in this build.'] },
+            notes: ['Three Teams starting at the beginning of Age III on the 1618 side, 8 Rounds, printed decks and instant-win Provinces. The 1618 Setup Cards 014-2 (›Venice), 006-2 (›Ottomans) and 015-2 (›Mamluks) are not in the transcription corpus, so those mats cannot be laid out; transcribe the cards to enable the variant.'] },
     ],
     'S2-06': [
-        { id: 'more-bots', title: 'More Bots', group: 'bots', source: S2 + 's2-06.md', manual: true,
-            notes: ['If at the end of any Age any Bot has a Tax Income of 6 or lower, replace that Bot: VeniceBot → FranceBot, OttomanBot → CastileBot/SpainBot. ›Byzantium gains Prestige = (5 – current Age #) x 2 per eliminated Bot. Applied by hand.'] },
+        { id: 'more-bots', title: 'More Bots', group: 'bots', source: S2 + 's2-06.md',
+            notes: ['If at the end of any Age any Bot has a Tax Income of 6 or lower, that Bot is replaced: VeniceBot → FranceBot, OttomanBot → CastileBot/SpainBot; ›Byzantium gains Prestige = (5 – current Age #) × 2 per eliminated Bot. The table runs this replacement at every Age end (scenarioReplace).'] },
     ],
     'S2-07': [
-        { id: 'more-bots', title: 'More Bots', group: 'bots', source: S2 + 's2-07.md', manual: true,
-            notes: ['If at the end of an Age any Bot has a Tax Income of 6 or lower, replace that Bot with the nearest of KalmarBot, PolandBot, OttomanBot. Applied by hand.'] },
+        { id: 'more-bots', title: 'More Bots', group: 'bots', source: S2 + 's2-07.md',
+            notes: ['If at the end of an Age any Bot has a Tax Income of 6 or lower, that Bot is replaced with the nearest of KalmarBot, PolandBot, OttomanBot (the human picks on a tie). The table runs this replacement at every Age end (scenarioReplace).'] },
     ],
     'S3-01': [
         { id: '5p-brandenburg', title: '5-player variant: ›Brandenburg', group: 'players', source: S3 + 's3-01.md',
@@ -176,7 +178,7 @@ export const SCENARIO_VARIANTS = {
             events: { 2: { swap: '202-1 → 254B / 204-1 → 257B' } },
             notes: ['Replace all of ›FranceBot\'s Towns with blue DNPR tokens, and all of ›SpainBot\'s Towns with orange DNPR tokens. Use the 2-player rules (§20.2), Optional Rules 9 and 10, and DNPRs always Invade with 8 Units.'] },
         { id: 'hre-italy-map', title: 'S3-02 on HRE & Italy Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny', manual: true,
-            notes: ['Uses the 1444-side of the HRE & Italy Map Board; the Bots are treated as Off-map PRs. Not automated in this build.'] },
+            notes: ['Uses the 1444-side of the HRE & Italy Map Board; the Bots are treated as Off-map PRs. The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant.'] },
     ],
     'S3-03': [
         { id: '4p-sweden', title: 'Variant: 4 players (›Sweden)', group: 'players', source: S3 + 's3-03.md',
@@ -204,14 +206,14 @@ export const SCENARIO_VARIANTS = {
             events: { 1: { swap: '/ 103-2 → 103-4' }, 3: { swap: '303-1 → 303-3' }, 4: { swap: '/ 403-2 → 403-4' } } },
     ],
     'S3-06': [
-        { id: 'solo-2-bots', title: 'Solo Variant with Two Bots', group: 'players', source: S3 + 's3-06.md', manual: true,
-            notes: ['›Sweden as the human player, ›Poland and ›Muscovy as Bots (seat them as Bots in the roster). Activating AustriaBot when a Bot is Eclipsed, and its Event replacements, are applied by hand.'] },
+        { id: 'solo-2-bots', title: 'Solo Variant with Two Bots', group: 'players', source: S3 + 's3-06.md',
+            notes: ['›Sweden as the human player, ›Poland and ›Muscovy as Bots (seat them as Bots in the roster). When a Bot is Eclipsed the table activates AustriaBot in its place (soloBotReplacement) and remaps the Bot\'s Realm Events to the ›Austrian ones (botEventReplacements).'] },
         { id: 'solo-3-bots', title: 'Solo Variant with Three Bots', group: 'players', source: S3 + 's3-06.md', requires: 'extraBotDecks',
             add: [{ realm: 'austria', order: 4, colour: 'white', cardinal: 1, card: '001-1', bot: true }], removeDnprs: ['austria'],
             events: { 1: { add: '101-1, 154B / 101-2, 159B' }, 2: { add: '201-1, 256B / 201-2, 255B' }, 3: { add: '301-1, 353B / 301-2, 358B' } },
             notes: ['All additional rules of the Solo Variant with Two Bots apply, apart from Activating AustriaBot.'] },
         { id: '1618-start', title: '1618-Start Variant', group: 'players', source: S3 + 's3-06.md', manual: true,
-            notes: ['1618 side of the boards and Setup Cards 009-2, 005-2, 007-2; no Missions, no Papal Curia, Northern & Central Asia off-limits; ›Ottomans the only DNPR (green, OR9, NPR Strength 36); Milestone and scoring changes as printed. Not automated in this build.'] },
+            notes: ['1618 side of the boards and Setup Cards 009-2, 005-2, 007-2; no Missions, no Papal Curia, Northern & Central Asia off-limits; ›Ottomans the only DNPR (green, OR9, NPR Strength 36); Milestone and scoring changes as printed. The text of the ›Swedish 1618 Setup Card 009-2 is not in the transcription corpus, so this table cannot lay the 1618 ›Swedish mat out; transcribe the card to enable the variant.'] },
     ],
     'S3-07': [
         { id: 'dd-events', title: 'S3-07 with Defying Destiny Events', group: 'events', source: DD + 'dd-variants.md', requires: 'defyingDestiny',
@@ -223,7 +225,7 @@ export const SCENARIO_VARIANTS = {
     ],
     'S3-08': [
         { id: 'hre-italy-map', title: 'S3-08 on HRE & Italy Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny', manual: true,
-            notes: ['Uses the 1618-side of the HRE & Italy Map Board with Off-map PRs and the printed Event replacements (360B, 361B → 369B, 318-1; 31A-2, 351B, 358B → 31A-3, 366B, 372B). Not automated in this build.'] },
+            notes: ['Uses the 1618-side of the HRE & Italy Map Board with Off-map PRs and the printed Event replacements (360B, 361B → 369B, 318-1; 31A-2, 351B, 358B → 31A-3, 366B, 372B). The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant.'] },
     ],
     'S4-01': [
         { id: 'seven-tunis', title: '7-Player Variant: ›Tunis', group: 'players', source: DD + 'dd-variants.md', requires: 'extraPlayerSet', seventh: 'tunis',
@@ -260,8 +262,10 @@ export const SCENARIO_VARIANTS = {
             notes: ['Age II prints 229-1 without a paired 229-2 (transcribed as printed).'] },
     ],
     'S4-04': [
-        { id: 'even-faster', title: 'Even Faster Variant', group: 'speed', source: DD + 'dd-s4-04.md', manual: true,
-            notes: ['PRs pick only 1 Event per Round; use only the Realm-specific Events and the Events marked with a * in the table. Not automated in this build.'] },
+        { id: 'even-faster', title: 'Even Faster Variant', group: 'speed', source: DD + 'dd-s4-04.md',
+            rules: { eventActions: 1 },
+            events: { 1: { setAB: '169B / 170B' }, 2: { setAB: '273B / 266B' }, 3: { setAB: '32A-3, 371B / 31A-3, 372B' } },
+            notes: ['PRs pick only 1 Event per Round; the decks hold the Realm-specific Events and the Events marked with a * in the table. Works with the 3-Player Variant as well.'] },
         { id: '3p', title: '3-Player Variant', group: 'players', source: DD + 'dd-s4-04.md',
             remove: ['papal-states'],
             events: { 1: { remove: '112-1, 165B / 112-2, 163B' }, 2: { remove: '212-1, 257B / 212-2, 255B' }, 3: { remove: '312-1, 359B / 312-2, 366B' } } },
@@ -270,8 +274,9 @@ export const SCENARIO_VARIANTS = {
         { id: '5p', title: '5-Player Variant', group: 'players', source: DD + 'dd-s4-05.md',
             remove: ['brandenburg'],
             events: { 1: { remove: '113-1, 156B / 113-2, 155B' }, 2: { remove: '213-1, 255B / 213-2, 254B' }, 3: { remove: '313-1, 355B / 313-2, 354B' } } },
-        { id: 'imperial-favors', title: 'Imperial Favors Variant', group: 'favors', source: DD + 'dd-s4-05.md', requires: 'scenariosIII', manual: true,
-            notes: ['Use the "Imperial Favors" scenario-specific rules from S3-04 (see p. 8 of Scenarios III). Not automated in this build.'] },
+        { id: 'imperial-favors', title: 'Imperial Favors Variant', group: 'favors', source: DD + 'dd-s4-05.md', requires: 'scenariosIII',
+            rules: { imperialFavors: true },
+            notes: ['The "Imperial Favors" scenario-specific rules of S3-04 (Scenarios III p. 8): buy a token with Change National Focus (most Elector Influence, 1 Diplomatic Power) or by accepting a CtA from ›Austria/an HRE member; spend one in Step 1 of a Land Battle (IA ×2 Allied Units), to keep the ›Austrian Alliance in Phase 5, or to shift the Imperial Authority die by 1.'] },
         { id: 'seven-florence', title: '7-Player Variant: ›Florence', group: 'players', source: DD + 'dd-variants.md', requires: 'extraPlayerSet', seventh: 'florence',
             add: [{ realm: 'florence', colour: 'light blue', order: 5, cardinal: 1, card: '022-1' }], rules: { noMissions: true },
             events: { 1: { add: '122-1, 158B / 122-2, 154B' }, 2: { add: '222-1, 274B / 222-2, 261B' }, 3: { add: '322-1, 362B / 322-2, 356B' } } },

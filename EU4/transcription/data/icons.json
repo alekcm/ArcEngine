@@ -444,7 +444,7 @@
     },
     {
       "raw": "Unrest",
-      "count": 342,
+      "count": 383,
       "kind": "icon",
       "icon": "unrest",
       "files": [
@@ -455,7 +455,7 @@
     },
     {
       "raw": "Claim",
-      "count": 313,
+      "count": 320,
       "kind": "icon",
       "icon": "claim",
       "files": [
@@ -465,19 +465,8 @@
       ]
     },
     {
-      "raw": "Town",
-      "count": 310,
-      "kind": "icon",
-      "icon": "town",
-      "files": [
-        "boards/bot-targeting-austria-england-france.md",
-        "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
-        "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md"
-      ]
-    },
-    {
       "raw": "Diplomatic Power",
-      "count": 303,
+      "count": 319,
       "kind": "icon",
       "icon": "dip-power",
       "files": [
@@ -487,8 +476,19 @@
       ]
     },
     {
+      "raw": "Town",
+      "count": 314,
+      "kind": "icon",
+      "icon": "town",
+      "files": [
+        "boards/bot-targeting-austria-england-france.md",
+        "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+        "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md"
+      ]
+    },
+    {
       "raw": "Trade Node",
-      "count": 293,
+      "count": 296,
       "kind": "icon",
       "icon": "trade-node",
       "files": [
@@ -499,7 +499,7 @@
     },
     {
       "raw": "Influence",
-      "count": 286,
+      "count": 293,
       "kind": "icon",
       "icon": "influence",
       "files": [
@@ -510,7 +510,7 @@
     },
     {
       "raw": "Alliance",
-      "count": 280,
+      "count": 287,
       "kind": "icon",
       "icon": "alliance",
       "files": [
@@ -521,7 +521,7 @@
     },
     {
       "raw": "Prestige",
-      "count": 280,
+      "count": 287,
       "kind": "icon",
       "icon": "prestige",
       "files": [
@@ -532,7 +532,7 @@
     },
     {
       "raw": "Administrative Power",
-      "count": 230,
+      "count": 231,
       "kind": "icon",
       "icon": "admin-power",
       "files": [
@@ -543,7 +543,7 @@
     },
     {
       "raw": "Stability",
-      "count": 219,
+      "count": 227,
       "kind": "icon",
       "icon": "stability",
       "files": [
@@ -554,7 +554,7 @@
     },
     {
       "raw": "Towns",
-      "count": 218,
+      "count": 222,
       "kind": "icon",
       "icon": "town",
       "files": [
@@ -565,13 +565,24 @@
     },
     {
       "raw": "Ducats",
-      "count": 205,
+      "count": 212,
       "kind": "icon",
       "icon": "ducats",
       "files": [
         "boards/status-and-player-mats.md",
         "cards/actions-administrative-row01.md",
         "cards/actions-administrative-rows02-03.md"
+      ]
+    },
+    {
+      "raw": "Royal Marriage",
+      "count": 167,
+      "kind": "icon",
+      "icon": "royal-marriage",
+      "files": [
+        "boards/bot-targeting-hungary-burgundy-brandenburg.md",
+        "boards/bot-targeting-novgorod-lithuania-bohemia.md",
+        "cards/actions-diplomatic-rows03-04.md"
       ]
     },
     {
@@ -586,17 +597,6 @@
       ]
     },
     {
-      "raw": "Royal Marriage",
-      "count": 164,
-      "kind": "icon",
-      "icon": "royal-marriage",
-      "files": [
-        "boards/bot-targeting-hungary-burgundy-brandenburg.md",
-        "boards/bot-targeting-novgorod-lithuania-bohemia.md",
-        "cards/actions-diplomatic-rows03-04.md"
-      ]
-    },
-    {
       "raw": "Bot Power",
       "count": 162,
       "kind": "icon",
@@ -605,6 +605,17 @@
         "boards/status-and-player-mats.md",
         "cards/bot-deck.md",
         "rules/solo-bot-01-03-setup-sequence-choices.md"
+      ]
+    },
+    {
+      "raw": "Rebel Units",
+      "count": 113,
+      "kind": "icon",
+      "icon": "rebel-unit",
+      "files": [
+        "cards/dd-events-age-1-aragon-hungary.md",
+        "cards/dd-events-age-1-general.md",
+        "cards/dd-events-age-1-lithuania-tunis.md"
       ]
     },
     {
@@ -619,19 +630,8 @@
       ]
     },
     {
-      "raw": "Rebel Units",
-      "count": 103,
-      "kind": "icon",
-      "icon": "rebel-unit",
-      "files": [
-        "cards/dd-events-age-1-aragon-hungary.md",
-        "cards/dd-events-age-1-general.md",
-        "cards/dd-events-age-1-lithuania-tunis.md"
-      ]
-    },
-    {
       "raw": "Imperial Authority",
-      "count": 92,
+      "count": 98,
       "kind": "icon",
       "icon": "imperial-authority",
       "files": [
@@ -642,7 +642,7 @@
     },
     {
       "raw": "Vassal tokens",
-      "count": 75,
+      "count": 76,
       "kind": "icon",
       "icon": "vassal-token",
       "files": [
@@ -664,7 +664,7 @@
     },
     {
       "raw": "Vassal token",
-      "count": 59,
+      "count": 60,
       "kind": "icon",
       "icon": "vassal-token",
       "files": [
@@ -718,7 +718,7 @@
     },
     {
       "raw": "Colonists",
-      "count": 43,
+      "count": 44,
       "kind": "icon",
       "icon": "colonist",
       "files": [
@@ -858,6 +858,17 @@
       ]
     },
     {
+      "raw": "Royal Marriages",
+      "count": 17,
+      "kind": "icon",
+      "icon": "royal-marriage",
+      "files": [
+        "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
+        "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md",
+        "cards/events-age-1-row02.md"
+      ]
+    },
+    {
       "raw": "Cardinals",
       "count": 16,
       "kind": "icon",
@@ -866,17 +877,6 @@
         "boards/status-and-player-mats.md",
         "cards/dd-events-age-1-general.md",
         "cards/events-age-3-row05.md"
-      ]
-    },
-    {
-      "raw": "Royal Marriages",
-      "count": 16,
-      "kind": "icon",
-      "icon": "royal-marriage",
-      "files": [
-        "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
-        "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md",
-        "cards/events-age-1-row02.md"
       ]
     },
     {

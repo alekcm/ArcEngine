@@ -42,6 +42,8 @@ const EURules = {
     provinceOwners: null,
     sweepHreAreas: null,
     tableScenario: null,
+    imperialFavorsOn: null,
+    mostElectorInfluence: null,
 
     /** Commands that change the state (all of them do, except queries). */
     MUTATING: [],
@@ -4337,6 +4339,8 @@ function passReward(state, orderIndex) {
  * Pass" — one Action Card plus one Event, where the standard game takes one.
  */
 function eventsNeeded(state) {
+    // S4-04 "Even Faster Variant": the page prints its own count — one Event per Round.
+    if (scenarioOf(state)?.rules?.eventActions) return Number(scenarioOf(state).rules.eventActions);
     if (scenarioOf(state)?.rules?.speedScenario) return EURulesData.SCENARIO.SPEED_EVENT_ACTIONS;
     return twoPlayerVariant(state) ? EURulesData.TWO_PLAYERS.EVENT_ACTIONS
         : EURulesData.TURN.EVENT_PER_ROUND;
@@ -5718,6 +5722,40 @@ function realmHreMember(state, id) {
     const realm = EUNpr.realmById(id), area = EUGeography.capitalAreaFor(realm, state);
     return !!area && (EUGeography.area(area, state) || {}).hre !== 'outside' && !areaLeftHre(state, area);
 }
+/**
+ * S3-04 / S4-05 "Imperial Favors" (Scenarios III p. 8): grey tokens, six in the
+ * Supply. `imperialFavorsOn` says the table plays them; `gainImperialFavor`
+ * hands one over (from the PR with the most when the Supply is empty) and
+ * places a green DNPR token by the normal Expansion rules; `imperialFavorAlly`
+ * is "›Austria or an HRE member who is not at War with ›Austria".
+ */
+function imperialFavorsOn(state) { return !!(tableScenario(state)?.rules?.imperialFavors); }
+function imperialFavorAlly(state, id) {
+    if (!id) return false;
+    if (id === 'austria') return true;
+    return realmHreMember(state, id) && !warBetween(state, id, 'austria');
+}
+function imperialFavorsInPlay(state) { return Object.values(state.mats || {}).filter(Boolean).reduce((n, m) => n + (m.imperialFavors || 0), 0); }
+function gainImperialFavor(state, mat) {
+    if (!mat || mat.bot) return null;
+    let from = null;
+    if (imperialFavorsInPlay(state) >= EURulesData.SCENARIO.IMPERIAL_FAVORS_POOL) {
+        const rich = Object.values(state.mats).filter(m => m && m !== mat && (m.imperialFavors || 0) > 0).sort((a, b) => (b.imperialFavors || 0) - (a.imperialFavors || 0));
+        if (!rich.length) return null;
+        rich[0].imperialFavors -= 1; from = rich[0].id;
+    }
+    mat.imperialFavors = (mat.imperialFavors || 0) + 1;
+    const expansion = dnprByColour(state).green ? dnprExpand(state, 'green') : null;
+    return { realm: mat.id, favors: mat.imperialFavors, from, expansion };
+}
+/** The PR holds the most Influence in total over the HRE Elector Areas (tied counts, 0 does not). */
+function mostElectorInfluence(state, mat) {
+    const total = m => EURulesData.HRE.ELECTOR_AREAS.filter(a => !areaLeftHre(state, a)).reduce((n, a) => n + regularInfluence(m, a), 0);
+    const mine = total(mat);
+    return mine > 0 && Object.values(state.mats).filter(Boolean).every(m => m === mat || total(m) <= mine);
+}
+EURules.imperialFavorsOn = imperialFavorsOn;
+EURules.mostElectorInfluence = mostElectorInfluence;
 
 function adjacentMissionAreas(state, mat, land) {
     const mine = realmAreas(state, mat).concat((mat.colonies || []).map(c => EUGeography.areaName(c.area, state)));
@@ -6525,12 +6563,20 @@ EURules.add('electEmperor', {
  */
 EURules.add('nprEmperor', {
     hint: 'бросок NPR-императора в конце раунда (§18.8)',
-    fields: { roll: 'int' },
+    fields: { roll: 'int', favorSeat: 'int?', favorDelta: 'int?' },
     roles: ['host'],
     apply(state, cmd) {
         if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
-        const roll = Number(cmd.roll);
+        let roll = Number(cmd.roll);
         if (!(roll >= 1 && roll <= 6)) return { ok: false, reason: 'нужен напечатанный результат d6: 1-6' };
+        // Imperial Favors: a PR may spend one token to add or subtract 1 after seeing the die.
+        if (cmd.favorSeat != null) {
+            const m = state.mats[Number(cmd.favorSeat)];
+            if (!imperialFavorsOn(state)) return { ok: false, reason: 'в этом сценарии нет Imperial Favors' };
+            if (!m || !(m.imperialFavors > 0)) return { ok: false, reason: 'у этой державы нет Imperial Favor' };
+            const delta = Number(cmd.favorDelta) === -1 ? -1 : 1;
+            m.imperialFavors -= 1; roll = Math.max(1, Math.min(6, roll + delta));
+        }
         const moved = nprEmperorRoll(state, roll);
         if (!moved) return { ok: false, reason: 'императора за столом нет' };
         return { ok: true, log: { kind: 'nprEmperor', data: moved } };
@@ -6740,7 +6786,7 @@ function snapshotTurnRules(state) {
  */
 EURules.add('changeFocus', {
     hint: 'сменить национальный фокус (раз в раунд): до 2 власти и до 3 карт (стоит хода)',
-    fields: { to: 'string?', discard: 'array?', deck: 'string?', pick: 'bool?' },
+    fields: { to: 'string?', discard: 'array?', deck: 'string?', pick: 'bool?', favor: 'bool?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
@@ -6748,6 +6794,13 @@ EURules.add('changeFocus', {
         if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
         const mat = gate.mat;
         const cfg = EURulesData.FOCUS_ACTION;
+        // Imperial Favors (S3-04 / S4-05): with the most Influence over the Elector
+        // Areas, the Action may also buy one grey token for 1 Diplomatic Power.
+        if (cmd.favor) {
+            if (!imperialFavorsOn(state)) return { ok: false, reason: 'в этом сценарии нет Imperial Favors' };
+            if (!mostElectorInfluence(state, mat)) return { ok: false, reason: 'нужно наибольшее влияние в областях курфюрстов' };
+            if ((mat.monarch.dip || 0) < 1) return { ok: false, reason: 'нужна 1 дипломатическая власть' };
+        }
         const mark = state.turn.age + '.' + state.turn.round;
         if (mat.focusTakenRound === mark) {
             return { ok: false, reason: 'фокус в этом раунде уже меняли: действие — раз в раунд' };
@@ -6788,7 +6841,7 @@ EURules.add('changeFocus', {
             for (const row of from) mat.monarch[row.kind] -= row.take;
             const gained = from.reduce((n, x) => n + x.take, 0);
             mat.monarch[to] = (mat.monarch[to] || 0) + gained;
-        } else if (!discard.length && !cmd.pick) {
+        } else if (!discard.length && !cmd.pick && !cmd.favor) {
             return { ok: false, reason: 'фокус не меняется: не указан ни перенос власти, ни сброс карт' };
         }
         // Whatever the card is, it leaves the hand and joins that deck's discard pile.
@@ -6838,14 +6891,16 @@ EURules.add('changeFocus', {
             hand.push({ instance: id + '#' + state.cardSeq, id, paid: false });
             picked = id;
         }
-        if (!to && !gone.length && !picked) {
+        if (!to && !gone.length && !picked && !cmd.favor) {
             return { ok: false, reason: 'фокус не меняется: ничего не сделано' };
         }
+        let favor = null;
+        if (cmd.favor) { mat.monarch.dip -= 1; favor = gainImperialFavor(state, mat); }
         mat.focusTakenRound = mark;
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'focus', data: {
-            seat: ctx.seat, to: to || null, moved: from, discarded: gone, drawn, picked,
+            seat: ctx.seat, to: to || null, moved: from, discarded: gone, drawn, picked, favor,
             next: turned.data.seat } } };
     },
 });
@@ -7915,6 +7970,8 @@ function scriptCtaResolution(state,task) {
         steps.push({...s,stage:'activate'});
         if (c.defensive) steps.push({op:'gain',values:{mil:1}},{op:'eventCtAs',war:c.war.id,defensive:true,nprOnly:true});
     }
+    // Imperial Favors: accepting a CtA from ›Austria or an HRE member not at War with ›Austria earns a token.
+    if (imperialFavorsOn(state) && imperialFavorAlly(state,s.from)) { const f=gainImperialFavor(state,mat); if (f) p.steps.push({op:'imperialFavor',who:mat.id,gained:true,favors:f.favors}); }
     scriptQueue(state,steps,task);p.steps.push({op:'ctaAccepted',who:mat.id,from:s.from,defensive:c.defensive});return true;
 }
 
@@ -12273,6 +12330,11 @@ function runCleanup(state) {
     for (let i = 0; i < mats.length; i++) for (const other of mats.slice(i + 1)) {
         const mat = mats[i];
         if (!(mat.bot || other.bot) || !(mat.alliances || []).includes(other.id) && !(other.alliances || []).includes(mat.id)) continue;
+        // Imperial Favors, Phase 5 B1: a token keeps the Alliance with ›Austria for one more Round.
+        if (imperialFavorsOn(state) && [mat, other].some(m => m.id === 'austria')) {
+            const keeper = [mat, other].find(m => m.id !== 'austria' && !m.bot && (m.imperialFavors || 0) > 0);
+            if (keeper) { keeper.imperialFavors -= 1; (state.turn.favorsKeptAlliance ||= []).push(keeper.id); continue; }
+        }
         mat.alliances = (mat.alliances || []).filter(id => id !== other.id);
         other.alliances = (other.alliances || []).filter(id => id !== mat.id);
         botAlliancesEnded.push({ realm: mat.id, ally: other.id });
@@ -12283,9 +12345,14 @@ function runCleanup(state) {
         const keep = [];
         for (const ally of (mat.alliances || [])) {
             const realm = EUPlayers.realmById(ally);
-            const dnpr = !seatedRealms.has(ally) && Object.values(state.dnpr || {}).includes(ally);
+            const dnpr = !seatedRealms.has(ally) && Object.values(dnprByColour(state)).includes(ally);
             const tax = realm ? EUNpr.baseTax(state, ally) : null;
             if (dnpr && Number.isFinite(tax) && tax >= EURulesData.CLEANUP.DNPR_TAX_DROP) {
+                // Imperial Favors, Phase 5 B1: a token keeps the Alliance with the
+                // ›Austrian DNPR for one more Round.
+                if (ally === 'austria' && imperialFavorsOn(state) && !mat.bot && (mat.imperialFavors || 0) > 0) {
+                    mat.imperialFavors -= 1; (state.turn.favorsKeptAlliance ||= []).push(mat.id); keep.push(ally); continue;
+                }
                 droppedAlliances.push({ realm: mat.id, ally, tax });
                 scriptEndAlliance(state, mat, ally);
                 // The other side loses the token too: it is one Alliance, not two.
@@ -14509,6 +14576,11 @@ EURules.add('pass', {
 // ---------------------------------------------------------------------------
 
 /** Every Event card of the data, by id. */
+/** A card of an expansion (Defying Destiny `cards/dd-…`, Flavor Packs `cards/fp…`): dealt only where a Scenario page lists it. */
+function expansionEvent(card) {
+    const src = String(card?.source || '');
+    return src.includes('/dd-') || /\/fp\d-/.test(src);
+}
 function eventCards() {
     const book = typeof EU_DATA !== 'undefined' && EU_DATA.events ? EU_DATA.events : { cards: [] };
     return book.cards || [];
@@ -14575,6 +14647,7 @@ EURules.eventDeck = function eventDeck(state, age, half) {
             if (!card) throw new Error(sc.id + ': не найдена карта ' + id);
             if (defeatedOttomanEvent(state, id)) return false;
             if (String(card.source).includes('/dd-') && !sc.rules?.allowDdEvents) throw new Error(sc.id + ': карта дополнения вне базовой колоды');
+            // A Flavor Pack card is dealt only where a page lists it (the FP variants add them by id).
             // A Realm-Event of a Realm not at this table is never dealt (§16.1).
             return true;
         }));
@@ -14584,7 +14657,8 @@ EURules.eventDeck = function eventDeck(state, age, half) {
     // and no Realm-Event of an absent Realm is ever dealt. The `seated` set above
     // is what does the last part, in both variants.
     return EUState.shuffle(state, eventCards()
-        .filter(c => c.age === age && !String(c.source).includes('/dd-') && !defeatedOttomanEvent(state, c.id))
+        // Expansion cards (DD `/dd-`, Flavor Packs `/fp`) are never in the base-game deck.
+        .filter(c => c.age === age && !expansionEvent(c) && !defeatedOttomanEvent(state, c.id))
         .filter(c => {
             // §16.1: "an A in the ID indicates an A-Event" — the letter of the ID
             // is the fact, not the field the parser wrote next to it.
@@ -16096,6 +16170,8 @@ function scriptSelect(state, task, raw) {
             .filter(t => !s.calm || !t.token.unrest).filter(t => !s.unrest || t.token.unrest)
             .filter(t => !s.capital || t.token.capital).filter(t => !s.notCapital || !t.token.capital)
             .filter(t => !s.excludeCapitalsIn || !s.excludeCapitalsIn.includes(EUGeography.capitalAreaFor(EUPlayers.realm(t.owner), state)))
+            // 380B B: holdings of Realms whose current Capital lies outside the named Area.
+            .filter(t => !s.notCapitalIn || !matOf(state, t.owner) || EUGeography.areaName(capitalOf(matOf(state, t.owner)), state) !== EUGeography.areaName(s.notCapitalIn, state))
             .filter(t => s.includeOccupied || !t.token.occupiedBy && !t.token.rebel)
             .filter(t => !s.port || !!EUGeography.port(t.name, state))
             .filter(t => !s.onCoreOf || missionIsCore(state, t.name, scriptRealm(state, s.onCoreOf, task), true))
@@ -16186,6 +16262,12 @@ function scriptSelect(state, task, raw) {
     else if (s.kind === 'nodes') result = [...new Map(EUTrade.nodes().map(n => [n.id, n])).values()]
         .filter(n => !s.maritime || n.maritime).filter(n => !names?.length || names.includes(n.name) || names.includes(n.id))
         .filter(n => !s.distant || EURulesData.TRADE.DISTANT_NODES.includes(n.id))
+        // 403-4: "where ›England alone has the most adjacent Ships" / "adjacent
+        // to more Hostile Ports than ›English Ships" — Ships are the protection
+        // slots of the node's Sea Zones; Enemy Ports are the Towns of Realms at
+        // War with the recipient on those zones.
+        .filter(n => !s.mostShips || scriptAloneMostShips(state, seatOfRealm(state, task.who), n.id))
+        .filter(n => !s.enemyPortsExceedShips || scriptEnemyPortsExceedShips(state, task.who, n.id))
         .map(n => ({ id: n.id, label: n.name }));
     else if (s.kind === 'seas') result = EUGeography.book().seas.zones.filter(z => !names?.length || names.map(n => EUGeography.seaName(n)).includes(z.name))
         .filter(z => !s.friendly || portsFacing(state, z.name).some(port => friendlyPort(state, mat, port)))
@@ -16223,6 +16305,7 @@ function scriptMetric(state, task, value) {
     if (!value || typeof value !== 'object') return 0;
     let n;
     if (value.metric === 'tax') n = mat ? EUBudget.taxIncome(mat).ducats : EUNpr.baseTax(state, task.who);
+    else if (value.metric === 'authority') n = Number(emperorMat(state)?.imperialAuthority) || 0;
     else if (value.metric === 'income') n = mat ? EUBudget.taxIncome(mat).ducats + EUBudget.imperialBonus(mat) : EUNpr.baseTax(state, task.who);
     else if (value.metric === 'unrest') n = scriptSelect(state, task, { ...townsForScript(value), unrest: true }).length;
     else if (value.metric === 'lightShips') n = fleetCount(mat || {}, 'lightShip');
@@ -16284,6 +16367,13 @@ function scriptCondition(state, task, c) {
     if (c.exhaustedAtLeast != null && (mat?.manpowerExhausted || 0) < c.exhaustedAtLeast) return false;
     if (c.atPeace && missionRealmAtWar(state, task.who)) return false;
     if (c.flag && !scriptMemory(state, task)[c.flag]) return false;
+    // 181B B: the Trade Node the free Trade Action used lies on one of the named Provinces.
+    if (c.nodeNearProvinces) {
+        const nodeId = tradeNodeId(state, scriptMemory(state, task).tradeNode), node = nodeId && EUTrade.nodes().find(n => n.id === nodeId);
+        const names = c.nodeNearProvinces.map(n => EUGeography.provinceName(n, state) || n);
+        const zones = node ? EUTrade.SHIP_ZONES[node.id] || [] : [];
+        if (!node || !(node.provinces || []).some(x => names.includes(x.name)) && !names.some(n => ((EUGeography.port(n, state) || {}).seas || []).some(z => zones.includes(z)))) return false;
+    }
     if (c.married && (!mat || !marriageWith(mat, scriptRealm(state, c.married, task)))) return false;
     if (c.allied && !(mat?.alliances || []).includes(scriptRealm(state, c.allied, task))) return false;
     if (c.mostInfluence) {
@@ -17241,6 +17331,11 @@ function scriptDdEffect(state, task) {
         for (const a of scriptValues(state, task, s.areas)) { const name = EUGeography.areaName(a, state); if (name) EURules.setFaith(state, name, s.faith); }
         return true;
     }
+    if (s.op === 'endAllMarriages') {
+        // 303-3 A: ›England loses all Royal Marriages.
+        if (mat) for (const m of (mat.marriages || []).slice()) applyTokenStep(state, mat, { field: 'marriage', realm: marriageRealmOf(m), amount: -1 });
+        return true;
+    }
     if (s.op === 'endAllAlliances') {
         if (mat) { const keep = scriptValues(state, task, s.except || []).map(x => scriptRealm(state, x, task)); for (const id of (mat.alliances || []).slice()) if (!keep.includes(id) && (!s.faith || scriptFaithMatches(missionRealmFaith(state, id), s.faith))) scriptEndAlliance(state, mat, id); }
         return true;
@@ -17473,6 +17568,13 @@ function scriptSimpleEffect(state, task) {
     }
     if (s.op === 'reject') {
         if (mat) { p.rejected[mat.id] = true; if (s.council) p.rulerCouncil = { ...(p.rulerCouncil || {}), [mat.id]: true }; if (s.keep) p.rulerKeep = { ...(p.rulerKeep || {}), [mat.id]: true }; }
+        return true;
+    }
+    if (s.op === 'removeImperialInfluence') {
+        // 401-3 B: the grey Imperial Influence of the Emperor, N tokens' worth.
+        const emperor = emperorMat(state); let left = scriptMetric(state, task, s.count);
+        for (const i of (emperor?.influence || []).filter(i => i.imperial)) { const take = Math.min(left, i.value || 0); i.value -= take; left -= take; if (!left) break; }
+        if (emperor) emperor.influence = (emperor.influence || []).filter(i => !i.imperial || i.value > 0);
         return true;
     }
     if (s.op === 'noRuler') { if (mat) p.rulerSkip = { ...(p.rulerSkip || {}), [mat.id]: true }; return true; }
@@ -17793,11 +17895,12 @@ function scriptDdExtra(state, task, h) {
     const rebelsIn = area => Object.values(state.mats).reduce((n, m) => n + ((m.rebelUnits || []).find(u => String(u.where).toUpperCase() === area.toUpperCase())?.count || 0), 0);
     if (s.op === 'noteSpent') { const root = p.memory.root; root.spent = (root.spent || 0) + (s.ducats || 0); mem.spent = (mem.spent || 0) + (s.ducats || 0); return true; }
     if (s.op === 'removeRebels') {
-        const area = EUGeography.areaName(s.area, state); if (!area) return true;
+        // A named Area, or (303-3, 101-3 "remove N Rebel Units") the Areas of the recipient's own Realm.
+        const areas = s.area ? [EUGeography.areaName(s.area, state)].filter(Boolean) : mat ? scriptAreas(state, mat.id) : [];
+        if (!areas.length) return true;
         let left = s.count === 'all' ? Infinity : scriptMetric(state, task, s.count);
-        for (const m of Object.values(state.mats)) {
-            const slot = (m.rebelUnits || []).find(u => String(u.where).toUpperCase() === area.toUpperCase());
-            if (!slot) continue;
+        for (const m of Object.values(state.mats)) for (const slot of (m.rebelUnits || []).slice()) {
+            if (!areas.some(a => String(slot.where).toUpperCase() === a.toUpperCase())) continue;
             const take = Math.min(left, slot.count); slot.count -= take; left -= take;
             m.rebelUnits = m.rebelUnits.filter(u => u.count > 0);
             if (!left) break;
@@ -18054,6 +18157,25 @@ function scriptDdExtra(state, task, h) {
         const enemies = missionEnemies(state, mat).filter(id => matOf(state, id) || EUNpr.isNpr(state, id));
         if (!enemies.length) return true;
         q(enemies.map(id => may(fx('endWarWhitePeace', { realm: id, reward: s.reward, prestigePerTax: s.prestigePerTax }))));
+        return true;
+    }
+    if (s.op === 'tally') {
+        // 381B / 481B: remember which Realm took a step — the root list `key`.
+        const root = p.memory.root; root[s.key] = [...new Set([...(root[s.key] || []), task.who])]; return true;
+    }
+    if (s.op === 'reichstagAuthority') {
+        // 381B: Imperial Authority +1 if nobody chose A, −1 if nobody chose B.
+        const root = p.memory.root;
+        if (!(root.reichstagA || []).length) moveAuthority(state, 1);
+        if (!(root.reichstagB || []).length) moveAuthority(state, -1);
+        return true;
+    }
+    if (s.op === 'ostendShares') {
+        // 481B B: more than half of the PRs paid → payers +2 Dip, actor +2 Prestige; else payers −1 Dip, actor −2 Prestige.
+        const paid = (p.memory.root.ostendPaid || []).filter(id => matOf(state, id)), players = matsAtTable(state).filter(x => x.mat?.id).length;
+        const win = paid.length * 2 > players, me = state.mats[p.actor]?.id;
+        for (const id of paid) scriptApplyGain(state, { who: id, scope: task.scope }, { dip: win ? 2 : -1 });
+        if (me) scriptApplyGain(state, { who: me, scope: task.scope }, { prestige: win ? 2 : -2 });
         return true;
     }
     if (s.op === 'iceAgeAid') {
@@ -18428,7 +18550,16 @@ function scriptExtendedSelection(state, task, selected) {
         if (s.op === 'revolution') { state.revolution ||= {}; state.revolution[id] = true; }
         if (s.op === 'removeRevolution' && state.revolution) delete state.revolution[id];
         if (s.op === 'pirate') { const t = tradeTable(state); t.pirates[id] = (t.pirates[id] || 0) + 1; }
-        if (s.op === 'exhaustMerchants') for (const [seat, list] of Object.entries(merchantTable(state))) for (const m of list) if (tradeNodeId(state, m.node) === id && !(s.opponentsOnly && +seat === seatOfRealm(state, task.who))) m.usedRound = state.turn.age + '.' + state.turn.round;
+        if (s.op === 'exhaustMerchants') {
+            const me = seatOfRealm(state, task.who), enemies = s.enemiesOnly ? missionEnemies(state, matOf(state, task.who) || {}).map(r => seatOfRealm(state, r)) : null;
+            for (const [seat, list] of Object.entries(merchantTable(state))) for (const m of list) {
+                if (tradeNodeId(state, m.node) !== id) continue;
+                if (s.opponentsOnly && +seat === me) continue;
+                if (s.ownOnly && +seat !== me) continue;
+                if (enemies && !enemies.includes(+seat)) continue;
+                m.usedRound = state.turn.age + '.' + state.turn.round;
+            }
+        }
         if (s.op === 'convertWithUnrest') {
             const was = EURules.faithOf(id, state); EURules.setFaith(state, id, s.religion);
             if (was === s.from) for (const t of scriptTownRows(state).filter(t => t.area === id && t.kind !== 'vassal')) t.token.unrest = true;
@@ -19265,6 +19396,11 @@ function scriptCommand(state, task, cmd) {
         if (s.save) scriptMemory(state, task)[s.save] = cmd.realm;
         scriptQueue(state, [{ op: 'eventWar', war: state.wars.at(-1).id }, ...(s.onDeclared || [])], task);
     }
+    if (cmd.t === 'explore') {
+        // 481B: any discovered Area pays one way, an empty voyage the other.
+        if (result.log?.data?.area && s.onFound) scriptQueue(state, s.onFound, task);
+        if (!result.log?.data?.area && s.onNothing) scriptQueue(state, s.onNothing, task);
+    }
     if (cmd.t === 'explore' && result.log?.data?.area) {
         // 267B: a discovered Territory pays Colonists; one with a Distant NPR pays Power instead.
         const area = result.log.data.area;
@@ -19580,6 +19716,22 @@ function scriptTroubled(state, id) {
     if (m.interregnum || (m.ruler?.illHealth || 0) > 0 || m.stability <= -2) return true;
     if (Object.values(state.mats).some(o => (o.marriages || []).some(x => marriageRealmOf(x) === id && marriageDisputed(x)))) return true;
     return [...(m.towns || []), ...(m.vassals || [])].filter(t => t.unrest).length >= 3;
+}
+/** 403-4 A: the seat alone holds the most Ships on the Sea Zones of a Maritime Node. */
+function scriptAloneMostShips(state, seat, nodeId) {
+    const zones = EUTrade.SHIP_ZONES[nodeId] || [];
+    if (!zones.length) return false;
+    const ships = x => zones.reduce((n, zone) => n + slotsOf(state, zone, x), 0), mine = ships(seat);
+    return mine > 0 && Object.keys(state.mats).every(x => +x === seat || ships(+x) < mine);
+}
+/** 403-4 B: Ports of Realms at War with the recipient on the Node's zones outnumber the recipient's Ships there. */
+function scriptEnemyPortsExceedShips(state, who, nodeId) {
+    const zones = EUTrade.SHIP_ZONES[nodeId] || [], mat = matOf(state, who);
+    if (!zones.length || !mat) return false;
+    const seat = seatOfRealm(state, who), mine = zones.reduce((n, zone) => n + slotsOf(state, zone, seat), 0);
+    const ports = missionEnemies(state, mat).flatMap(id => scriptTownRows(state).filter(t => t.owner === id && t.kind !== 'vassal'))
+        .filter(t => ((EUGeography.port(t.name, state) || {}).seas || []).some(z => zones.includes(z))).length;
+    return ports > mine;
 }
 function scriptTradePower(state, seat, nodeId) {
     const node = EUTrade.nodes().find(n => n.id === nodeId || n.name === nodeId);
@@ -23010,6 +23162,21 @@ function scriptBattleWindow(state,task) {
         if(pick.id==='ruler')mat.general={...mat.ruler,ruler:true,where:b.where};
         else if(pick.id!=='no'){const r=EURules.INTENTS.appoint.apply(state,{instance:pick.id,as:role,where:b.where},{seat});if(!r.ok)throw new Error(r.reason);}
         return true;
+    }
+    if(s.stage==='imperial'&&imperialFavorsOn(state)&&!b.sea&&!s.favorAsked) {
+        // Imperial Favors, Step 1 of a Land Battle: the commander may spend one
+        // token for Allied Units equal to IA ×2 when the Enemy is at War with
+        // ›Austria or an HRE member who is not at War with ›Austria.
+        const enemy=b.sides[1-s.side],cm=state.mats[side.commander],ia=Number(emperorMat(state)?.imperialAuthority)||0;
+        const foes=enemy.factions.map(f=>f.realm).filter(Boolean);
+        const eligible=cm&&!cm.bot&&(cm.imperialFavors||0)>0&&ia>0&&foes.some(e=>Object.values(state.mats).filter(Boolean).map(m=>m.id).concat(EUNpr.realms(state).map(r=>r.id))
+            .some(x=>x!==e&&imperialFavorAlly(state,x)&&warBetween(state,e,x)));
+        if(eligible){
+            const pick=ruleChoice(state,{...task,who:cm.id},[{id:'no',label:'Не тратить Imperial Favor'},{id:'yes',label:'Потратить Imperial Favor: +'+(ia*EURulesData.SCENARIO.IMPERIAL_FAVOR_UNITS_PER_IA)+' союзных пехотинцев'}],'Imperial Favor');
+            if(!pick)return true;
+            if(pick.id==='yes'){cm.imperialFavors-=1;b.imperial[side.commander]=(b.imperial[side.commander]||0)+ia*EURulesData.SCENARIO.IMPERIAL_FAVOR_UNITS_PER_IA;}
+        }
+        q([{...s,favorAsked:true}]);return true;
     }
     if(s.stage==='imperial') {
         const emperor=emperorMat(state),f=side.factions.find(f=>f.realm===emperor?.id),enemy=b.sides[1-s.side];

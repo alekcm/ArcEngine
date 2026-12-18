@@ -10318,7 +10318,7 @@ const EU_DATA = {
         },
         {
           "raw": "Unrest",
-          "count": 342,
+          "count": 383,
           "kind": "icon",
           "icon": "unrest",
           "files": [
@@ -10329,7 +10329,7 @@ const EU_DATA = {
         },
         {
           "raw": "Claim",
-          "count": 313,
+          "count": 320,
           "kind": "icon",
           "icon": "claim",
           "files": [
@@ -10339,19 +10339,8 @@ const EU_DATA = {
           ]
         },
         {
-          "raw": "Town",
-          "count": 310,
-          "kind": "icon",
-          "icon": "town",
-          "files": [
-            "boards/bot-targeting-austria-england-france.md",
-            "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
-            "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md"
-          ]
-        },
-        {
           "raw": "Diplomatic Power",
-          "count": 303,
+          "count": 319,
           "kind": "icon",
           "icon": "dip-power",
           "files": [
@@ -10361,8 +10350,19 @@ const EU_DATA = {
           ]
         },
         {
+          "raw": "Town",
+          "count": 314,
+          "kind": "icon",
+          "icon": "town",
+          "files": [
+            "boards/bot-targeting-austria-england-france.md",
+            "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+            "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md"
+          ]
+        },
+        {
           "raw": "Trade Node",
-          "count": 293,
+          "count": 296,
           "kind": "icon",
           "icon": "trade-node",
           "files": [
@@ -10373,7 +10373,7 @@ const EU_DATA = {
         },
         {
           "raw": "Influence",
-          "count": 286,
+          "count": 293,
           "kind": "icon",
           "icon": "influence",
           "files": [
@@ -10384,7 +10384,7 @@ const EU_DATA = {
         },
         {
           "raw": "Alliance",
-          "count": 280,
+          "count": 287,
           "kind": "icon",
           "icon": "alliance",
           "files": [
@@ -10395,7 +10395,7 @@ const EU_DATA = {
         },
         {
           "raw": "Prestige",
-          "count": 280,
+          "count": 287,
           "kind": "icon",
           "icon": "prestige",
           "files": [
@@ -10406,7 +10406,7 @@ const EU_DATA = {
         },
         {
           "raw": "Administrative Power",
-          "count": 230,
+          "count": 231,
           "kind": "icon",
           "icon": "admin-power",
           "files": [
@@ -10417,7 +10417,7 @@ const EU_DATA = {
         },
         {
           "raw": "Stability",
-          "count": 219,
+          "count": 227,
           "kind": "icon",
           "icon": "stability",
           "files": [
@@ -10428,7 +10428,7 @@ const EU_DATA = {
         },
         {
           "raw": "Towns",
-          "count": 218,
+          "count": 222,
           "kind": "icon",
           "icon": "town",
           "files": [
@@ -10439,13 +10439,24 @@ const EU_DATA = {
         },
         {
           "raw": "Ducats",
-          "count": 205,
+          "count": 212,
           "kind": "icon",
           "icon": "ducats",
           "files": [
             "boards/status-and-player-mats.md",
             "cards/actions-administrative-row01.md",
             "cards/actions-administrative-rows02-03.md"
+          ]
+        },
+        {
+          "raw": "Royal Marriage",
+          "count": 167,
+          "kind": "icon",
+          "icon": "royal-marriage",
+          "files": [
+            "boards/bot-targeting-hungary-burgundy-brandenburg.md",
+            "boards/bot-targeting-novgorod-lithuania-bohemia.md",
+            "cards/actions-diplomatic-rows03-04.md"
           ]
         },
         {
@@ -10460,17 +10471,6 @@ const EU_DATA = {
           ]
         },
         {
-          "raw": "Royal Marriage",
-          "count": 164,
-          "kind": "icon",
-          "icon": "royal-marriage",
-          "files": [
-            "boards/bot-targeting-hungary-burgundy-brandenburg.md",
-            "boards/bot-targeting-novgorod-lithuania-bohemia.md",
-            "cards/actions-diplomatic-rows03-04.md"
-          ]
-        },
-        {
           "raw": "Bot Power",
           "count": 162,
           "kind": "icon",
@@ -10479,6 +10479,17 @@ const EU_DATA = {
             "boards/status-and-player-mats.md",
             "cards/bot-deck.md",
             "rules/solo-bot-01-03-setup-sequence-choices.md"
+          ]
+        },
+        {
+          "raw": "Rebel Units",
+          "count": 113,
+          "kind": "icon",
+          "icon": "rebel-unit",
+          "files": [
+            "cards/dd-events-age-1-aragon-hungary.md",
+            "cards/dd-events-age-1-general.md",
+            "cards/dd-events-age-1-lithuania-tunis.md"
           ]
         },
         {
@@ -10493,19 +10504,8 @@ const EU_DATA = {
           ]
         },
         {
-          "raw": "Rebel Units",
-          "count": 103,
-          "kind": "icon",
-          "icon": "rebel-unit",
-          "files": [
-            "cards/dd-events-age-1-aragon-hungary.md",
-            "cards/dd-events-age-1-general.md",
-            "cards/dd-events-age-1-lithuania-tunis.md"
-          ]
-        },
-        {
           "raw": "Imperial Authority",
-          "count": 92,
+          "count": 98,
           "kind": "icon",
           "icon": "imperial-authority",
           "files": [
@@ -10516,7 +10516,7 @@ const EU_DATA = {
         },
         {
           "raw": "Vassal tokens",
-          "count": 75,
+          "count": 76,
           "kind": "icon",
           "icon": "vassal-token",
           "files": [
@@ -10538,7 +10538,7 @@ const EU_DATA = {
         },
         {
           "raw": "Vassal token",
-          "count": 59,
+          "count": 60,
           "kind": "icon",
           "icon": "vassal-token",
           "files": [
@@ -10592,7 +10592,7 @@ const EU_DATA = {
         },
         {
           "raw": "Colonists",
-          "count": 43,
+          "count": 44,
           "kind": "icon",
           "icon": "colonist",
           "files": [
@@ -10732,6 +10732,17 @@ const EU_DATA = {
           ]
         },
         {
+          "raw": "Royal Marriages",
+          "count": 17,
+          "kind": "icon",
+          "icon": "royal-marriage",
+          "files": [
+            "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
+            "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md",
+            "cards/events-age-1-row02.md"
+          ]
+        },
+        {
           "raw": "Cardinals",
           "count": 16,
           "kind": "icon",
@@ -10740,17 +10751,6 @@ const EU_DATA = {
             "boards/status-and-player-mats.md",
             "cards/dd-events-age-1-general.md",
             "cards/events-age-3-row05.md"
-          ]
-        },
-        {
-          "raw": "Royal Marriages",
-          "count": 16,
-          "kind": "icon",
-          "icon": "royal-marriage",
-          "files": [
-            "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
-            "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md",
-            "cards/events-age-1-row02.md"
           ]
         },
         {
@@ -120155,6 +120155,2990 @@ const EU_DATA = {
               }
             ]
           }
+        },
+        {
+          "id": "180B",
+          "age": 1,
+          "kind": "B",
+          "realm": "",
+          "realmName": "",
+          "title": "The White Rose",
+          "mark": "2",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Back the Earl of Desmond’s plot",
+              "text": "If ›England has no [Claim] in IRELAND, remove their [Town]/[Vassal token] from Mhumhain and gain an [Alliance] with ›Desmond.",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Equip de la Pole",
+              "text": "Pay 1 [Unrest] and 4 [Ducats] to add 1 [Unrest] and 3 [Rebel Units] in WALES & WESSEX.",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "If at War against ›England, gain 2 [Unrest]. ›England gains 1 [Unrest] and a [Claim] in IRELAND.",
+          "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "",
+          "ruler": null,
+          "source": "cards/fp1-events-britannia.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "if",
+                "condition": {
+                  "atWarWith": "england"
+                },
+                "steps": [
+                  {
+                    "op": "unrest",
+                    "count": 2,
+                    "selector": {
+                      "kind": "towns",
+                      "owner": "self"
+                    }
+                  }
+                ]
+              },
+              {
+                "op": "each",
+                "who": "england",
+                "steps": [
+                  {
+                    "op": "unrest",
+                    "count": 1,
+                    "selector": {
+                      "kind": "towns",
+                      "owner": "self"
+                    }
+                  },
+                  {
+                    "op": "claim",
+                    "selector": {
+                      "kind": "areas",
+                      "names": [
+                        "IRELAND"
+                      ]
+                    },
+                    "count": 1
+                  }
+                ]
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "if",
+                        "condition": {
+                          "not": {
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "IRELAND"
+                              ],
+                              "tokensOf": "england"
+                            },
+                            "count": 1
+                          }
+                        },
+                        "steps": [
+                          {
+                            "op": "removeHoldings",
+                            "selector": {
+                              "kind": "provinces",
+                              "names": [
+                                "Mhumhain"
+                              ],
+                              "owner": "england"
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "desmond"
+                              ]
+                            },
+                            "count": 1
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "ducats": 4
+                                }
+                              },
+                              {
+                                "op": "unrest",
+                                "count": 1,
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "self"
+                                }
+                              },
+                              {
+                                "op": "unrest",
+                                "count": 1,
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "any",
+                                  "vassals": true,
+                                  "areas": [
+                                    "WALES & WESSEX"
+                                  ]
+                                }
+                              },
+                              {
+                                "op": "rebels",
+                                "amount": 3,
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "WALES & WESSEX"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "103-3",
+          "age": 1,
+          "kind": "realm",
+          "realm": "england",
+          "realmName": "England",
+          "title": "York Versus Lancaster",
+          "mark": "1",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Seek continental allies",
+              "text": "›England gains 2 [Prestige] and a [Royal Marriage] with ›Burgundy, and may pay 3 [Diplomatic Power] to gain an [Alliance] with them and send a Call to Arms even if at War. You gain 1 [Unrest].",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Reconcile the houses",
+              "text": "›England loses 2 [Prestige] and 2 [Unrest], and gains 1 [Stability].",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "Add 3 [Unrest] and 3 [Rebel Units] in NORTHUMBRIA.",
+          "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "Edward IV; York, 1461–1470, 1471–1483; правитель England; навыки 2 / 1 / 3.",
+          "ruler": {
+            "name": "Edward IV",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 3
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
+          "source": "cards/fp1-events-britannia.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "unrest",
+                "count": 3,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "vassals": true,
+                  "areas": [
+                    "NORTHUMBRIA"
+                  ]
+                }
+              },
+              {
+                "op": "rebels",
+                "amount": 3,
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "NORTHUMBRIA"
+                  ]
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": 2
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "burgundy"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "relation",
+                                    "type": "alliance",
+                                    "selector": {
+                                      "kind": "realms",
+                                      "ids": [
+                                        "burgundy"
+                                      ]
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "freeCta",
+                                    "ally": "burgundy"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2,
+                              "stability": 1
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "vassals": true
+                            },
+                            "remove": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "103-4",
+          "age": 1,
+          "kind": "realm",
+          "realm": "england",
+          "realmName": "England",
+          "title": "Morton’s Fork",
+          "mark": "2",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Fill the treasury",
+              "text": "›England gains 2 [Administrative Power] and may add 1 [Unrest] to one of their [Towns] to gain 8 [Ducats].",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Perkin Warbeck",
+              "text": "›England may pay 1 [Diplomatic Power] and 3 [Ducats] to add 2 [Unrest] and 2 [Rebel Units] in LOIRE or BRITTANY & NORMANDY, and 2 [Influence] in BRITTANY & NORMANDY. You gain 1 [Unrest].",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "",
+          "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "Henry VII; Tudor, 1485–1509; правитель England; навыки 2 / 3 / 1.",
+          "ruler": {
+            "name": "Henry VII",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 1
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
+          "source": "cards/fp1-events-britannia.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "adm": 2
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "unrest",
+                                    "count": 1,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "townsOnly": true
+                                    }
+                                  },
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "ducats": 8
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 1,
+                                      "ducats": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "select",
+                                    "key": "area",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "LOIRE",
+                                        "BRITTANY & NORMANDY"
+                                      ]
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "unrest",
+                                    "count": 2,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "any",
+                                      "vassals": true,
+                                      "areas": [
+                                        "$area"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "op": "rebels",
+                                    "amount": 2,
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "$area"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "op": "influence",
+                                    "amount": 2,
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "BRITTANY & NORMANDY"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "203-4",
+          "age": 2,
+          "kind": "realm",
+          "realm": "england",
+          "realmName": "England",
+          "title": "Union of the Crowns",
+          "mark": "2",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Oath of Allegiance",
+              "text": "If Protestant, ›England gains 1 [Stability], loses 1 [Unrest], and loses 2 [Influence] in Catholic Areas.",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Gunpowder Plot",
+              "text": "›England loses 1 [Stability] and gains 2 [Unrest]. You may spend 1 [Diplomatic Power] to discard James I.",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "›England gains a [Royal Marriage] and an [Alliance] with ›Scotland, and 3 [Influence] in SCOTLAND.",
+          "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "James I; Stuart, 1603–1625; правитель England; навыки 2 / 2 / 1.",
+          "ruler": {
+            "name": "James I",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 1
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
+          "source": "cards/fp1-events-britannia.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "each",
+                "who": "realm",
+                "steps": [
+                  {
+                    "op": "relation",
+                    "type": "marriage",
+                    "selector": {
+                      "kind": "realms",
+                      "ids": [
+                        "scotland"
+                      ]
+                    },
+                    "count": 1
+                  },
+                  {
+                    "op": "relation",
+                    "type": "alliance",
+                    "selector": {
+                      "kind": "realms",
+                      "ids": [
+                        "scotland"
+                      ]
+                    },
+                    "count": 1
+                  },
+                  {
+                    "op": "influence",
+                    "amount": 3,
+                    "selector": {
+                      "kind": "areas",
+                      "names": [
+                        "SCOTLAND"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "if",
+                            "condition": {
+                              "faith": "protestant"
+                            },
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "stability": 1
+                                }
+                              },
+                              {
+                                "op": "unrest",
+                                "count": 1,
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "self",
+                                  "vassals": true
+                                },
+                                "remove": true
+                              },
+                              {
+                                "op": "influence",
+                                "amount": -2,
+                                "selector": {
+                                  "kind": "areas",
+                                  "faith": "catholic"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 1
+                                }
+                              },
+                              {
+                                "op": "reject"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "280B",
+          "age": 2,
+          "kind": "B",
+          "realm": "",
+          "realmName": "",
+          "title": "Tyrone’s Rebellion",
+          "mark": "2",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Flight of the Earls",
+              "text": "Pay 1 [Unrest] for 2 Mercenary Infantry in IRELAND. If Catholic, gain an [Alliance] with an NPR in IRELAND and Appoint Aodh as your General.",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Rally the Catholics",
+              "text": "IRELAND becomes Catholic. If your Capital is in IRELAND, Appoint Aodh as your Ruler.",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "Add 1–3 [Unrest] in IRELAND. You gain 1 [Unrest].",
+          "secondary": "Unrest/Rebellion.",
+          "effects": {
+            "keys": [
+              "unrest"
+            ],
+            "order": [
+              "unrest"
+            ],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "Aodh (IRELAND), O’Neill, 1587–1607; навыки 2 / 2 / 3; два символа пехоты.",
+          "ruler": {
+            "name": "Aodh O’Neill",
+            "abilities": {
+              "adm": 2,
+              "dip": 2,
+              "mil": 3
+            },
+            "mortality": "",
+            "battleDice": "2 Infantry Dice",
+            "illHealth": 0,
+            "kind": "leader",
+            "homeAreas": [
+              "IRELAND"
+            ]
+          },
+          "source": "cards/fp1-events-britannia.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "unrest",
+                "count": 3,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "vassals": true,
+                  "areas": [
+                    "IRELAND"
+                  ]
+                },
+                "upTo": true
+              },
+              {
+                "op": "unrest",
+                "count": 1,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "self"
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self"
+                        }
+                      },
+                      {
+                        "op": "units",
+                        "type": "infantry",
+                        "amount": 2,
+                        "mercenary": true,
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "IRELAND"
+                          ]
+                        }
+                      },
+                      {
+                        "op": "if",
+                        "condition": {
+                          "faith": "catholic"
+                        },
+                        "steps": [
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "npr": true,
+                              "areas": [
+                                "IRELAND"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "eventLeader",
+                            "role": "general"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "faith",
+                        "religion": "catholic",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "IRELAND"
+                          ]
+                        },
+                        "count": "all"
+                      },
+                      {
+                        "op": "if",
+                        "condition": {
+                          "capitalIn": [
+                            "IRELAND"
+                          ]
+                        },
+                        "steps": [
+                          {
+                            "op": "leaderRuler"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "303-3",
+          "age": 3,
+          "kind": "realm",
+          "realm": "england",
+          "realmName": "England",
+          "title": "New Model Army Revolts",
+          "mark": "1",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Charles I is executed",
+              "text": "›England loses 2 [Stability] and all [Royal Marriages], and may pay 1 [Unrest] to remove 3 [Unrest] and 5 [Rebel Units] and Research a Military Idea on display. You gain 1 [Unrest].",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Royalists consolidate",
+              "text": "›England rejects Oliver, and gains 1 [Stability] and 3 [Diplomatic Power]. You gain 1 [Diplomatic Power].",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "Add 5 [Unrest] and 7 [Rebel Units] in English Areas.",
+          "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "Oliver Cromwell, 1646–1658; правитель England; навыки 3 / 3 / 4.",
+          "ruler": {
+            "name": "Oliver Cromwell",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 4
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
+          "source": "cards/fp1-events-britannia.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "unrest",
+                "count": 5,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "england"
+                }
+              },
+              {
+                "op": "rebels",
+                "amount": 7,
+                "selector": {
+                  "kind": "areas",
+                  "owner": "england"
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -2
+                            }
+                          },
+                          {
+                            "op": "endAllMarriages"
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "unrest",
+                                    "count": 1,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self"
+                                    }
+                                  },
+                                  {
+                                    "op": "unrest",
+                                    "count": 3,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "vassals": true
+                                    },
+                                    "remove": true
+                                  },
+                                  {
+                                    "op": "removeRebels",
+                                    "count": 5
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": {
+                                      "deck": "mil"
+                                    },
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": 1,
+                              "dip": 3
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "380B",
+          "age": 3,
+          "kind": "B",
+          "realm": "",
+          "realmName": "",
+          "title": "Flight of the Wild Geese",
+          "mark": "2",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Irish Brigade",
+              "text": "If Catholic, gain 1 [Unrest], 3 Mercenary Infantry and a free General from the Military discard pile.",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Penal Laws",
+              "text": "IRELAND becomes Catholic. Add 1–3 [Unrest] in IRELAND to [Towns]/[Vassal tokens] of PRs whose Capitals are not in IRELAND, and 2 [Rebel Units] per [Unrest] added. Pay 1 [Diplomatic Power] to gain a [Claim] or remove a Core-claim marker in IRELAND.",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "",
+          "secondary": "Unrest/Rebellion.",
+          "effects": {
+            "keys": [
+              "unrest"
+            ],
+            "order": [
+              "unrest"
+            ],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "",
+          "ruler": null,
+          "source": "cards/fp1-events-britannia.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "if",
+                        "condition": {
+                          "faith": "catholic"
+                        },
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "units",
+                            "type": "infantry",
+                            "amount": 3,
+                            "mercenary": true
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "appoint",
+                                    "role": "general",
+                                    "source": "discard",
+                                    "deck": "mil"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "faith",
+                        "religion": "catholic",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "IRELAND"
+                          ]
+                        },
+                        "count": "all"
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 3,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "any",
+                          "vassals": true,
+                          "areas": [
+                            "IRELAND"
+                          ],
+                          "notCapitalIn": "IRELAND"
+                        },
+                        "upTo": true,
+                        "rebelsPer": 2
+                      },
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 1
+                                }
+                              },
+                              {
+                                "op": "choice",
+                                "choices": [
+                                  {
+                                    "id": "0",
+                                    "steps": [
+                                      {
+                                        "op": "claim",
+                                        "selector": {
+                                          "kind": "areas",
+                                          "names": [
+                                            "IRELAND"
+                                          ]
+                                        },
+                                        "count": 1
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "id": "1",
+                                    "steps": [
+                                      {
+                                        "op": "removeCoreToken",
+                                        "area": "IRELAND"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "480B",
+          "age": 4,
+          "kind": "B",
+          "realm": "",
+          "realmName": "",
+          "title": "Jacobite Risings",
+          "mark": "1",
+          "options": [
+            {
+              "choice": "A",
+              "title": "The Fifteen",
+              "text": "Pay 1 [Unrest]: all PRs roll Rebel Dice for [Unrest] in SCOTLAND. Then, if 1+ [Towns] or NPR Provinces remain in SCOTLAND, add 1 [Unrest] and 3 [Rebel Units] in NORTHUMBRIA.",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "The Forty-five",
+              "text": "Gain 2 [Unrest] and 3 Mercenary Infantry in or adjacent to SCOTLAND or EAST ANGLIA.",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "Add 2 [Unrest] and 4 [Rebel Units] in SCOTLAND.",
+          "secondary": "Unrest/Rebellion.",
+          "effects": {
+            "keys": [
+              "unrest"
+            ],
+            "order": [
+              "unrest"
+            ],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "",
+          "ruler": null,
+          "source": "cards/fp1-events-britannia.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "unrest",
+                "count": 2,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "vassals": true,
+                  "areas": [
+                    "SCOTLAND"
+                  ]
+                }
+              },
+              {
+                "op": "rebels",
+                "amount": 4,
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "SCOTLAND"
+                  ]
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self"
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": "all",
+                        "steps": [
+                          {
+                            "op": "rebelDice",
+                            "areas": [
+                              "SCOTLAND"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "if",
+                        "condition": {
+                          "any": [
+                            {
+                              "selector": {
+                                "kind": "towns",
+                                "owner": "any",
+                                "vassals": true,
+                                "areas": [
+                                  "SCOTLAND"
+                                ]
+                              },
+                              "count": 1
+                            },
+                            {
+                              "selector": {
+                                "kind": "provinces",
+                                "npr": true,
+                                "areas": [
+                                  "SCOTLAND"
+                                ]
+                              },
+                              "count": 1
+                            }
+                          ]
+                        },
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "any",
+                              "vassals": true,
+                              "areas": [
+                                "NORTHUMBRIA"
+                              ]
+                            }
+                          },
+                          {
+                            "op": "rebels",
+                            "amount": 3,
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "NORTHUMBRIA"
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "unrest",
+                        "count": 2,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self"
+                        }
+                      },
+                      {
+                        "op": "units",
+                        "type": "infantry",
+                        "amount": 3,
+                        "mercenary": true,
+                        "selector": {
+                          "kind": "areas",
+                          "near": [
+                            "SCOTLAND",
+                            "EAST ANGLIA"
+                          ],
+                          "include": true,
+                          "land": true
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "403-4",
+          "age": 4,
+          "kind": "realm",
+          "realm": "england",
+          "realmName": "England",
+          "title": "Rule the Waves",
+          "mark": "2",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Rule the waves",
+              "text": "Exhaust all Merchants of ›England’s Enemies in every Maritime [Trade Node] where ›England alone has the most adjacent Ships. You gain 1 [Diplomatic Power].",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Continental System",
+              "text": "Exhaust ›English Merchants in [Trade Node]s adjacent to more Hostile Ports than ›English Ships. You gain 1 [Unrest].",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "",
+          "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "George III; Hanover, 1760–1820; правитель England; навыки 1 / 1 / 3.",
+          "ruler": {
+            "name": "George III",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 3
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
+          "source": "cards/fp1-events-britannia.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "exhaustMerchants",
+                            "selector": {
+                              "kind": "nodes",
+                              "maritime": true,
+                              "mostShips": true
+                            },
+                            "count": "all",
+                            "enemiesOnly": true
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "exhaustMerchants",
+                            "selector": {
+                              "kind": "nodes",
+                              "enemyPortsExceedShips": true
+                            },
+                            "count": "all",
+                            "ownOnly": true
+                          }
+                        ]
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "101-3",
+          "age": 1,
+          "kind": "realm",
+          "realm": "austria",
+          "realmName": "Austria",
+          "title": "Habsburg Family Feud",
+          "mark": "1",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Get in line",
+              "text": "›Austria gains 1 [Prestige] and 1 [Unrest], and rejects Albrecht VI. You add 2 [Unrest] in AUSTRIA or gain 1 [Unrest].",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Divide the inheritance",
+              "text": "›Austria loses 1 [Stability] and may pay 1 [Unrest] to remove 2 [Rebel Units]. You gain 1 [Diplomatic Power].",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "Add 1 [Unrest] and 2 [Rebel Units] in AUSTRIA.",
+          "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "Albrecht VI; Habsburg, 1457–1463; правитель Austria; навыки 1 / 1 / 3.",
+          "ruler": {
+            "name": "Albrecht VI",
+            "abilities": {
+              "adm": 1,
+              "dip": 1,
+              "mil": 3
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
+          "source": "cards/fp2-events-hre.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "unrest",
+                "count": 1,
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "vassals": true,
+                  "areas": [
+                    "AUSTRIA"
+                  ]
+                }
+              },
+              {
+                "op": "rebels",
+                "amount": 2,
+                "selector": {
+                  "kind": "areas",
+                  "names": [
+                    "AUSTRIA"
+                  ]
+                }
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": 1
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          },
+                          {
+                            "op": "reject"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "unrest",
+                                "count": 2,
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "any",
+                                  "vassals": true,
+                                  "areas": [
+                                    "AUSTRIA"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "unrest",
+                                "count": 1,
+                                "selector": {
+                                  "kind": "towns",
+                                  "owner": "self"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "unrest",
+                                    "count": 1,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self"
+                                    }
+                                  },
+                                  {
+                                    "op": "removeRebels",
+                                    "area": "AUSTRIA",
+                                    "count": 2
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "101-4",
+          "age": 1,
+          "kind": "realm",
+          "realm": "austria",
+          "realmName": "Austria",
+          "title": "Reichshofrat",
+          "mark": "2",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Imperial reform",
+              "text": "›Austria loses 1 [Stability], and may Appoint a Diplomatic Advisor from the discard pile for free and/or pay 2 [Diplomatic Power] to Research any Diplomatic Idea on display.",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Status quo",
+              "text": "›Austria gains 1 [Stability] and may remove 1 [Unrest]. You gain 1 [Diplomatic Power].",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "",
+          "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "Maximilian I; Habsburg, 1493–1519; правитель Austria; навыки 1 / 3 / 2.",
+          "ruler": {
+            "name": "Maximilian I",
+            "abilities": {
+              "adm": 1,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
+          "source": "cards/fp2-events-hre.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": -1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "appoint",
+                                    "role": "advisor",
+                                    "source": "discard",
+                                    "deck": "dip"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "dip": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "research",
+                                    "idea": {
+                                      "deck": "dip"
+                                    },
+                                    "values": {}
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "stability": 1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "unrest",
+                                    "count": 1,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "vassals": true
+                                    },
+                                    "remove": true
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "gain",
+                        "values": {
+                          "dip": 1
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "181B",
+          "age": 1,
+          "kind": "B",
+          "realm": "",
+          "realmName": "",
+          "title": "The Hanseatic League",
+          "mark": "X",
+          "options": [
+            {
+              "choice": "A",
+              "title": "The League assembles",
+              "text": "Add the ›Hanseatic League as a green NPR hex on Lübeck and 3 of Bremen, Hamburg, Mecklenburg, Stralsund, Danzig, Riga. Gain 1 [Diplomatic Power] or an [Alliance] with the ›Hanseatic League.",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Kontor privileges",
+              "text": "Take a free Trade Action. If the [Trade Node] is adjacent to one of these Provinces, gain 5 [Ducats].",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "",
+          "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "",
+          "ruler": null,
+          "source": "cards/fp2-events-hre.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "dnpr",
+                        "realm": "lubeck",
+                        "colour": "green",
+                        "selector": {
+                          "kind": "provinces",
+                          "names": [
+                            "Lübeck"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "dnpr",
+                        "realm": "lubeck",
+                        "colour": "green",
+                        "selector": {
+                          "kind": "provinces",
+                          "names": [
+                            "Bremen",
+                            "Hamburg",
+                            "Mecklenburg",
+                            "Stralsund",
+                            "Danzig",
+                            "Riga"
+                          ]
+                        },
+                        "count": 3
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "gain",
+                                "values": {
+                                  "dip": 1
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "relation",
+                                "type": "alliance",
+                                "selector": {
+                                  "kind": "realms",
+                                  "ids": [
+                                    "lubeck"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "action",
+                        "action": "trade"
+                      },
+                      {
+                        "op": "if",
+                        "condition": {
+                          "nodeNearProvinces": [
+                            "Lübeck",
+                            "Bremen",
+                            "Hamburg",
+                            "Mecklenburg",
+                            "Stralsund",
+                            "Danzig",
+                            "Riga"
+                          ]
+                        },
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "ducats": 5
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "201-3",
+          "age": 2,
+          "kind": "realm",
+          "realm": "austria",
+          "realmName": "Austria",
+          "title": "Habsburg Dynasty",
+          "mark": "1",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Marry well",
+              "text": "›Austria gains a [Royal Marriage] and an [Alliance] with one of ›Castile, ›Burgundy or ›Bohemia, and 4 [Influence] in the Ally’s Areas or HRE Areas. [Imperial Authority] +1. PRs not allied to ›Austria gain 1 [Unrest].",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Refuse the inheritance",
+              "text": "›Austria rejects Karl V, must flip one [Prestige] token, and gains 2 [Unrest]. [Imperial Authority] −1.",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "",
+          "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "Karl V; Habsburg, 1516–1556; правитель Austria; навыки 2 / 3 / 3.",
+          "ruler": {
+            "name": "Karl V",
+            "abilities": {
+              "adm": 2,
+              "dip": 3,
+              "mil": 3
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
+          "source": "cards/fp2-events-hre.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "select",
+                            "key": "ally",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "castile",
+                                "burgundy",
+                                "bohemia"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "marriage",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "$ally"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "ids": [
+                                "$ally"
+                              ]
+                            },
+                            "count": 1
+                          },
+                          {
+                            "op": "influence",
+                            "amount": 4,
+                            "selector": {
+                              "anyOf": [
+                                {
+                                  "kind": "areas",
+                                  "owner": "$ally"
+                                },
+                                {
+                                  "kind": "areas",
+                                  "hre": true
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "emperor",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "authority": 1
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersWith": {
+                            "not": {
+                              "allied": "austria"
+                            }
+                          },
+                          "except": "austria"
+                        },
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "reject"
+                          },
+                          {
+                            "op": "gain",
+                            "values": {
+                              "prestige": -2
+                            }
+                          },
+                          {
+                            "op": "unrest",
+                            "count": 2,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": "emperor",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "authority": -1
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "281B",
+          "age": 2,
+          "kind": "B",
+          "realm": "",
+          "realmName": "",
+          "title": "The Augsburg Settlement",
+          "mark": "X",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Cuius regio, eius religio",
+              "text": "Pick an HRE Area with your [Town]: change its Religion to your State Religion or remove a [Claim] from it.",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Diverse faiths",
+              "text": "Place a Diverse Faiths token and gain a [Claim] in an HRE Area adjacent to your Realm. You and every PR adjacent to that Area gain 1 [Unrest] each.",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "",
+          "secondary": "Unrest/Rebellion; Spread of Religious Ideas.",
+          "effects": {
+            "keys": [
+              "unrest",
+              "religious"
+            ],
+            "order": [
+              "unrest",
+              "religious"
+            ],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "",
+          "ruler": null,
+          "source": "cards/fp2-events-hre.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "area",
+                        "selector": {
+                          "kind": "areas",
+                          "hre": true,
+                          "hasOwnTown": true
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "choice",
+                        "choices": [
+                          {
+                            "id": "0",
+                            "steps": [
+                              {
+                                "op": "faith",
+                                "religion": "state",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "$area"
+                                  ]
+                                },
+                                "count": "all"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "1",
+                            "steps": [
+                              {
+                                "op": "removeClaim",
+                                "selector": {
+                                  "kind": "areas",
+                                  "names": [
+                                    "$area"
+                                  ]
+                                },
+                                "count": 1
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "select",
+                        "key": "area",
+                        "selector": {
+                          "kind": "areas",
+                          "hre": true,
+                          "near": "self",
+                          "land": true
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "faith",
+                        "religion": "diverse",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$area"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "claim",
+                        "selector": {
+                          "kind": "areas",
+                          "names": [
+                            "$area"
+                          ]
+                        },
+                        "count": 1
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self"
+                        }
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersNear": "$area",
+                          "except": "self"
+                        },
+                        "steps": [
+                          {
+                            "op": "unrest",
+                            "count": 1,
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "301-3",
+          "age": 3,
+          "kind": "realm",
+          "realm": "austria",
+          "realmName": "Austria",
+          "title": "The Ravages of War",
+          "mark": "1",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Peace of Westphalia",
+              "text": "›Austria may remove 2 [Unrest] and 1 Ravage marker from their Realm.",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Rebuild",
+              "text": "Remove 1 Ravage marker from an HRE Area to gain 2 [Influence] there.",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "Place Ravage markers in 2 HRE Areas with Occupied Provinces or hostile Units; in each, reduce a Large [Town] to a Small [Town].",
+          "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "Ferdinand III; Habsburg, 1637–1657; правитель Austria; навыки 2 / 1 / 3.",
+          "ruler": {
+            "name": "Ferdinand III",
+            "abilities": {
+              "adm": 2,
+              "dip": 1,
+              "mil": 3
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
+          "source": "cards/fp2-events-hre.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "reduceTown",
+                "selector": {
+                  "kind": "towns",
+                  "owner": "any",
+                  "large": true,
+                  "hre": true
+                },
+                "count": 2,
+                "upTo": true
+              },
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "unrest",
+                                    "count": 2,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "vassals": true
+                                    },
+                                    "remove": true
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "realm",
+                        "steps": [
+                          {
+                            "op": "influence",
+                            "amount": 2,
+                            "selector": {
+                              "kind": "areas",
+                              "hre": true
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "381B",
+          "age": 3,
+          "kind": "B",
+          "realm": "",
+          "realmName": "",
+          "title": "Perpetual Reichstag",
+          "mark": "X",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Fund the Reichstag",
+              "text": "Pay 10 [Ducats] to gain 2 [Prestige] and remove 1 [Unrest].",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Adjudicate",
+              "text": "Remove any PR’s [Claim] from an HRE Area and gain 1 [Influence] there. [Imperial Authority] +1 if nobody picked A; −1 if nobody picked B.",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "You gain 1 [Diplomatic Power]. All PRs with [Towns] in an HRE Area may pay 1 [Diplomatic Power] to choose:",
+          "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "",
+          "ruler": null,
+          "source": "cards/fp2-events-hre.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "gain",
+                "values": {
+                  "dip": 1
+                }
+              },
+              {
+                "op": "each",
+                "who": {
+                  "playersWith": {
+                    "selector": {
+                      "kind": "towns",
+                      "owner": "self",
+                      "hre": true
+                    },
+                    "count": 1
+                  }
+                },
+                "steps": [
+                  {
+                    "op": "choice",
+                    "optional": true,
+                    "choices": [
+                      {
+                        "id": "yes",
+                        "steps": [
+                          {
+                            "op": "pay",
+                            "values": {
+                              "dip": 1
+                            }
+                          },
+                          {
+                            "op": "choice",
+                            "choices": [
+                              {
+                                "id": "A",
+                                "label": "Pay 10 Ducats: 2 Prestige, remove 1 Unrest",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "ducats": 10
+                                    }
+                                  },
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "prestige": 2
+                                    }
+                                  },
+                                  {
+                                    "op": "unrest",
+                                    "count": 1,
+                                    "selector": {
+                                      "kind": "towns",
+                                      "owner": "self",
+                                      "vassals": true
+                                    },
+                                    "remove": true
+                                  },
+                                  {
+                                    "op": "tally",
+                                    "key": "reichstagA"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "B",
+                                "label": "Remove a Claim from an HRE Area, gain 1 Influence there",
+                                "steps": [
+                                  {
+                                    "op": "select",
+                                    "key": "ra",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "hre": true
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "removeForeignClaim",
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "removeClaim",
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "$ra"
+                                      ]
+                                    },
+                                    "count": 1
+                                  },
+                                  {
+                                    "op": "influence",
+                                    "amount": 1,
+                                    "selector": {
+                                      "kind": "areas",
+                                      "names": [
+                                        "$ra"
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "op": "tally",
+                                    "key": "reichstagB"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "id": "no",
+                        "steps": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "reichstagAuthority"
+              }
+            ]
+          }
+        },
+        {
+          "id": "401-3",
+          "age": 4,
+          "kind": "realm",
+          "realm": "austria",
+          "realmName": "Austria",
+          "title": "Emperorship Challenged",
+          "mark": "1",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Pragmatic Sanction upheld",
+              "text": "[Imperial Authority] +1. The Emperor gains an [Alliance] with an NPR HRE member. Every PR adjacent to the Emperor gains a [Claim] in an HRE Area. You gain 1 [Unrest].",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "War of the Austrian Succession",
+              "text": "[Imperial Authority] −2 and remove 2 Imperial [Influence]. The Emperor gains [Unrest] equal to the [Imperial Authority] in Elector Areas.",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "",
+          "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "Maria Theresia I; Habsburg, 1745–1765; правитель Austria; навыки 3 / 3 / 2.",
+          "ruler": {
+            "name": "Maria Theresia I",
+            "abilities": {
+              "adm": 3,
+              "dip": 3,
+              "mil": 2
+            },
+            "mortality": "",
+            "battleDice": "",
+            "illHealth": 0,
+            "kind": "ruler"
+          },
+          "source": "cards/fp2-events-hre.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "emperor",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "authority": 1
+                            }
+                          },
+                          {
+                            "op": "relation",
+                            "type": "alliance",
+                            "selector": {
+                              "kind": "realms",
+                              "npr": true,
+                              "hre": true
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "each",
+                        "who": {
+                          "playersNear": "emperor"
+                        },
+                        "steps": [
+                          {
+                            "op": "claim",
+                            "selector": {
+                              "kind": "areas",
+                              "hre": true
+                            },
+                            "count": 1
+                          }
+                        ]
+                      },
+                      {
+                        "op": "unrest",
+                        "count": 1,
+                        "selector": {
+                          "kind": "towns",
+                          "owner": "self"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "each",
+                        "who": "emperor",
+                        "steps": [
+                          {
+                            "op": "gain",
+                            "values": {
+                              "authority": -2
+                            }
+                          },
+                          {
+                            "op": "removeImperialInfluence",
+                            "count": 2
+                          },
+                          {
+                            "op": "unrest",
+                            "count": {
+                              "metric": "authority"
+                            },
+                            "selector": {
+                              "kind": "towns",
+                              "owner": "self",
+                              "hre": true,
+                              "electors": true
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "481B",
+          "age": 4,
+          "kind": "B",
+          "realm": "",
+          "realmName": "",
+          "title": "Ostend Company",
+          "mark": "1",
+          "options": [
+            {
+              "choice": "A",
+              "title": "Charter the Company",
+              "text": "You may pay 1 [Diplomatic Power] for an Explore Action. If a Distant Area is found, take a free Trade Action; otherwise gain 1 [Colonists].",
+              "key": "A"
+            },
+            {
+              "choice": "B",
+              "title": "Buy the shares",
+              "text": "You pay 3 [Ducats]; every other PR may pay 3 [Ducats]. If more than half of the PRs paid, each payer gains 2 [Diplomatic Power] and you gain 2 [Prestige]; otherwise each payer loses 1 [Diplomatic Power] and you lose 2 [Prestige].",
+              "key": "B"
+            }
+          ],
+          "misprint": false,
+          "text": "",
+          "secondary": "Lost at Sea.",
+          "effects": {
+            "keys": [
+              "lostAtSea"
+            ],
+            "order": [
+              "lostAtSea"
+            ],
+            "mortality": "",
+            "colours": []
+          },
+          "bottom": "",
+          "character": "",
+          "ruler": null,
+          "source": "cards/fp2-events-hre.md",
+          "program": {
+            "version": 2,
+            "script": [
+              {
+                "op": "choice",
+                "main": true,
+                "choices": [
+                  {
+                    "id": "A",
+                    "steps": [
+                      {
+                        "op": "choice",
+                        "optional": true,
+                        "choices": [
+                          {
+                            "id": "yes",
+                            "steps": [
+                              {
+                                "op": "pay",
+                                "values": {
+                                  "dip": 1
+                                }
+                              },
+                              {
+                                "op": "action",
+                                "action": "explore",
+                                "onFound": [
+                                  {
+                                    "op": "action",
+                                    "action": "trade"
+                                  }
+                                ],
+                                "onNothing": [
+                                  {
+                                    "op": "gain",
+                                    "values": {
+                                      "colonists": 1
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "id": "no",
+                            "steps": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "B",
+                    "steps": [
+                      {
+                        "op": "pay",
+                        "values": {
+                          "ducats": 3
+                        }
+                      },
+                      {
+                        "op": "tally",
+                        "key": "ostendPaid"
+                      },
+                      {
+                        "op": "each",
+                        "who": "others",
+                        "steps": [
+                          {
+                            "op": "choice",
+                            "optional": true,
+                            "choices": [
+                              {
+                                "id": "yes",
+                                "steps": [
+                                  {
+                                    "op": "pay",
+                                    "values": {
+                                      "ducats": 3
+                                    }
+                                  },
+                                  {
+                                    "op": "tally",
+                                    "key": "ostendPaid"
+                                  }
+                                ]
+                              },
+                              {
+                                "id": "no",
+                                "steps": []
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "op": "ostendShares"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         }
       ]
     },
@@ -122924,17 +125908,7 @@ const EU_DATA = {
                     ]
                   }
                 }
-              },
-              "manual": true,
-              "missingCards": [
-                "103-3",
-                "103-4",
-                "303-3",
-                "403-4"
-              ],
-              "notes": [
-                "This build has no transcription of 103-3, 103-4, 303-3, 403-4: the variant is a reminder only, nothing is dealt."
-              ]
+              }
             },
             {
               "id": "fp2",
@@ -123004,18 +125978,7 @@ const EU_DATA = {
                     "second": []
                   }
                 }
-              },
-              "manual": true,
-              "missingCards": [
-                "101-3",
-                "101-4",
-                "201-3",
-                "301-3",
-                "401-3"
-              ],
-              "notes": [
-                "This build has no transcription of 101-3, 101-4, 201-3, 301-3, 401-3: the variant is a reminder only, nothing is dealt."
-              ]
+              }
             }
           ],
           "roundEvents": []
@@ -126979,7 +129942,7 @@ const EU_DATA = {
               "source": "scenarios/scenarios-ii-s2-01.md",
               "manual": true,
               "notes": [
-                "Two players play ›Spain I (Castile) and ›Spain II (Aragon) as a Team; 8 Rounds through Ages III–IV with the printed decks and no \"+1 Event\". Team play and the printed deck lists are not automated in this build."
+                "Two players play ›Spain I (Castile) and ›Spain II (Aragon) as a Team; 8 Rounds through Ages III–IV with the printed decks and no \"+1 Event\". The ›English 1618 Setup Card 003-2 is not in the transcription corpus, so the sixth mat cannot be laid out; transcribe the card to enable the variant."
               ],
               "events": {}
             }
@@ -128479,17 +131442,7 @@ const EU_DATA = {
                     ]
                   }
                 }
-              },
-              "manual": true,
-              "missingCards": [
-                "103-3",
-                "103-4",
-                "303-3",
-                "403-4"
-              ],
-              "notes": [
-                "This build has no transcription of 103-3, 103-4, 303-3, 403-4: the variant is a reminder only, nothing is dealt."
-              ]
+              }
             },
             {
               "id": "fp2",
@@ -128559,18 +131512,7 @@ const EU_DATA = {
                     "second": []
                   }
                 }
-              },
-              "manual": true,
-              "missingCards": [
-                "101-3",
-                "101-4",
-                "201-3",
-                "301-3",
-                "401-3"
-              ],
-              "notes": [
-                "This build has no transcription of 101-3, 101-4, 201-3, 301-3, 401-3: the variant is a reminder only, nothing is dealt."
-              ]
+              }
             }
           ],
           "roundEvents": []
@@ -129438,7 +132380,7 @@ const EU_DATA = {
               "requires": "defyingDestiny",
               "manual": true,
               "notes": [
-                "Played using the 1444-side of the Asian Continent Map Board instead of the normal Distant Continents Map Board. Not automated in this build."
+                "Played using the 1444-side of the Asian Continent Map Board instead of the normal Distant Continents Map Board. The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant."
               ],
               "events": {}
             }
@@ -130183,7 +133125,7 @@ const EU_DATA = {
               "source": "scenarios/scenarios-ii-s2-03.md",
               "manual": true,
               "notes": [
-                "Three Teams starting at the beginning of Age III on the 1618 side, 8 Rounds, printed decks and instant-win Provinces. Team play is not automated in this build."
+                "Three Teams starting at the beginning of Age III on the 1618 side, 8 Rounds, printed decks and instant-win Provinces. The 1618 Setup Cards 014-2 (›Venice), 006-2 (›Ottomans) and 015-2 (›Mamluks) are not in the transcription corpus, so those mats cannot be laid out; transcribe the cards to enable the variant."
               ],
               "events": {}
             }
@@ -133148,9 +136090,8 @@ const EU_DATA = {
               "title": "More Bots",
               "group": "bots",
               "source": "scenarios/scenarios-ii-s2-06.md",
-              "manual": true,
               "notes": [
-                "If at the end of any Age any Bot has a Tax Income of 6 or lower, replace that Bot: VeniceBot → FranceBot, OttomanBot → CastileBot/SpainBot. ›Byzantium gains Prestige = (5 – current Age #) x 2 per eliminated Bot. Applied by hand."
+                "If at the end of any Age any Bot has a Tax Income of 6 or lower, that Bot is replaced: VeniceBot → FranceBot, OttomanBot → CastileBot/SpainBot; ›Byzantium gains Prestige = (5 – current Age #) × 2 per eliminated Bot. The table runs this replacement at every Age end (scenarioReplace)."
               ],
               "events": {}
             }
@@ -134066,9 +137007,8 @@ const EU_DATA = {
               "title": "More Bots",
               "group": "bots",
               "source": "scenarios/scenarios-ii-s2-07.md",
-              "manual": true,
               "notes": [
-                "If at the end of an Age any Bot has a Tax Income of 6 or lower, replace that Bot with the nearest of KalmarBot, PolandBot, OttomanBot. Applied by hand."
+                "If at the end of an Age any Bot has a Tax Income of 6 or lower, that Bot is replaced with the nearest of KalmarBot, PolandBot, OttomanBot (the human picks on a tie). The table runs this replacement at every Age end (scenarioReplace)."
               ],
               "events": {}
             }
@@ -136057,7 +138997,7 @@ const EU_DATA = {
               "requires": "defyingDestiny",
               "manual": true,
               "notes": [
-                "Uses the 1444-side of the HRE & Italy Map Board; the Bots are treated as Off-map PRs. Not automated in this build."
+                "Uses the 1444-side of the HRE & Italy Map Board; the Bots are treated as Off-map PRs. The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant."
               ],
               "events": {}
             }
@@ -138257,16 +141197,7 @@ const EU_DATA = {
                     ]
                   }
                 }
-              },
-              "manual": true,
-              "missingCards": [
-                "103-4",
-                "303-3",
-                "403-4"
-              ],
-              "notes": [
-                "This build has no transcription of 103-4, 303-3, 403-4: the variant is a reminder only, nothing is dealt."
-              ]
+              }
             }
           ],
           "roundEvents": []
@@ -139440,9 +142371,8 @@ const EU_DATA = {
               "title": "Solo Variant with Two Bots",
               "group": "players",
               "source": "scenarios/scenarios-iii-s3-06.md",
-              "manual": true,
               "notes": [
-                "›Sweden as the human player, ›Poland and ›Muscovy as Bots (seat them as Bots in the roster). Activating AustriaBot when a Bot is Eclipsed, and its Event replacements, are applied by hand."
+                "›Sweden as the human player, ›Poland and ›Muscovy as Bots (seat them as Bots in the roster). When a Bot is Eclipsed the table activates AustriaBot in its place (soloBotReplacement) and remaps the Bot's Realm Events to the ›Austrian ones (botEventReplacements)."
               ],
               "events": {}
             },
@@ -139523,7 +142453,7 @@ const EU_DATA = {
               "source": "scenarios/scenarios-iii-s3-06.md",
               "manual": true,
               "notes": [
-                "1618 side of the boards and Setup Cards 009-2, 005-2, 007-2; no Missions, no Papal Curia, Northern & Central Asia off-limits; ›Ottomans the only DNPR (green, OR9, NPR Strength 36); Milestone and scoring changes as printed. Not automated in this build."
+                "1618 side of the boards and Setup Cards 009-2, 005-2, 007-2; no Missions, no Papal Curia, Northern & Central Asia off-limits; ›Ottomans the only DNPR (green, OR9, NPR Strength 36); Milestone and scoring changes as printed. The text of the ›Swedish 1618 Setup Card 009-2 is not in the transcription corpus, so this table cannot lay the 1618 ›Swedish mat out; transcribe the card to enable the variant."
               ],
               "events": {}
             }
@@ -140682,16 +143612,7 @@ const EU_DATA = {
                     ]
                   }
                 }
-              },
-              "manual": true,
-              "missingCards": [
-                "103-3",
-                "103-4",
-                "280B"
-              ],
-              "notes": [
-                "This build has no transcription of 103-3, 103-4, 280B: the variant is a reminder only, nothing is dealt."
-              ]
+              }
             }
           ],
           "roundEvents": []
@@ -141754,7 +144675,7 @@ const EU_DATA = {
               "requires": "defyingDestiny",
               "manual": true,
               "notes": [
-                "Uses the 1618-side of the HRE & Italy Map Board with Off-map PRs and the printed Event replacements (360B, 361B → 369B, 318-1; 31A-2, 351B, 358B → 31A-3, 366B, 372B). Not automated in this build."
+                "Uses the 1618-side of the HRE & Italy Map Board with Off-map PRs and the printed Event replacements (360B, 361B → 369B, 318-1; 31A-2, 351B, 358B → 31A-3, 366B, 372B). The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant."
               ],
               "events": {}
             }
@@ -146323,11 +149244,55 @@ const EU_DATA = {
               "title": "Even Faster Variant",
               "group": "speed",
               "source": "dd/dd-s4-04.md",
-              "manual": true,
+              "rules": {
+                "eventActions": 1
+              },
+              "events": {
+                "1": {
+                  "add": null,
+                  "remove": null,
+                  "setAB": {
+                    "first": [
+                      "169B"
+                    ],
+                    "second": [
+                      "170B"
+                    ]
+                  },
+                  "swap": null
+                },
+                "2": {
+                  "add": null,
+                  "remove": null,
+                  "setAB": {
+                    "first": [
+                      "273B"
+                    ],
+                    "second": [
+                      "266B"
+                    ]
+                  },
+                  "swap": null
+                },
+                "3": {
+                  "add": null,
+                  "remove": null,
+                  "setAB": {
+                    "first": [
+                      "32A-3",
+                      "371B"
+                    ],
+                    "second": [
+                      "31A-3",
+                      "372B"
+                    ]
+                  },
+                  "swap": null
+                }
+              },
               "notes": [
-                "PRs pick only 1 Event per Round; use only the Realm-specific Events and the Events marked with a * in the table. Not automated in this build."
-              ],
-              "events": {}
+                "PRs pick only 1 Event per Round; the decks hold the Realm-specific Events and the Events marked with a * in the table. Works with the 3-Player Variant as well."
+              ]
             },
             {
               "id": "3p",
@@ -147852,9 +150817,11 @@ const EU_DATA = {
               "group": "favors",
               "source": "dd/dd-s4-05.md",
               "requires": "scenariosIII",
-              "manual": true,
+              "rules": {
+                "imperialFavors": true
+              },
               "notes": [
-                "Use the \"Imperial Favors\" scenario-specific rules from S3-04 (see p. 8 of Scenarios III). Not automated in this build."
+                "The \"Imperial Favors\" scenario-specific rules of S3-04 (Scenarios III p. 8): buy a token with Change National Focus (most Elector Influence, 1 Diplomatic Power) or by accepting a CtA from ›Austria/an HRE member; spend one in Step 1 of a Land Battle (IA ×2 Allied Units), to keep the ›Austrian Alliance in Phase 5, or to shift the Imperial Authority die by 1."
               ],
               "events": {}
             },
@@ -151355,17 +154322,7 @@ const EU_DATA = {
                     "second": []
                   }
                 }
-              },
-              "manual": true,
-              "missingCards": [
-                "101-3",
-                "201-3",
-                "281B",
-                "301-3"
-              ],
-              "notes": [
-                "This build has no transcription of 101-3, 201-3, 281B, 301-3: the variant is a reminder only, nothing is dealt."
-              ]
+              }
             }
           ],
           "roundEvents": []
@@ -152351,17 +155308,7 @@ const EU_DATA = {
                 }
               },
               "notes": [
-                "EnglandBot instead of AustriaBot with the Britannia cards.",
-                "This build has no transcription of 103-3, 103-4, 180B, 280B, 303-3, 380B: the variant is a reminder only, nothing is dealt."
-              ],
-              "manual": true,
-              "missingCards": [
-                "103-3",
-                "103-4",
-                "180B",
-                "280B",
-                "303-3",
-                "380B"
+                "EnglandBot instead of AustriaBot with the Britannia cards."
               ]
             },
             {
@@ -152527,17 +155474,7 @@ const EU_DATA = {
                 }
               },
               "notes": [
-                "As Bold Ambition, with the Britannia cards.",
-                "This build has no transcription of 103-3, 103-4, 180B, 280B, 303-3, 380B: the variant is a reminder only, nothing is dealt."
-              ],
-              "manual": true,
-              "missingCards": [
-                "103-3",
-                "103-4",
-                "180B",
-                "280B",
-                "303-3",
-                "380B"
+                "As Bold Ambition, with the Britannia cards."
               ]
             },
             {
@@ -152604,19 +155541,7 @@ const EU_DATA = {
                     ]
                   }
                 }
-              },
-              "manual": true,
-              "missingCards": [
-                "101-3",
-                "181B",
-                "201-3",
-                "281B",
-                "301-3",
-                "381B"
-              ],
-              "notes": [
-                "This build has no transcription of 101-3, 181B, 201-3, 281B, 301-3, 381B: the variant is a reminder only, nothing is dealt."
-              ]
+              }
             }
           ],
           "roundEvents": []

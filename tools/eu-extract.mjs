@@ -2442,8 +2442,10 @@ function parseEvents(realms) {
     //    France, Mamluks, Muscovy(/Russia), Netherlands, Ottomans, Papal States,
     //    Poland, Portugal, Sweden, Ulm, Venice) plus every A- and B-Event of the
     //    base game. Disjoint ID ranges from `dd-`, confirmed by `seen`.
+    //  - `fpN-events-*.md`: the Flavor Pack 1 (Britannia) and 2 (Holy Roman
+    //    Empire) cards the Scenario variants swap in (103-3, 281B …).
     const names = fs.readdirSync(files(dir))
-        .filter(n => /^dd-events-.*\.md$/.test(n) || /^events-age-\d-row\d+\.md$/.test(n))
+        .filter(n => /^dd-events-.*\.md$/.test(n) || /^events-age-\d-row\d+\.md$/.test(n) || /^fp\d-events-.*\.md$/.test(n))
         .sort();
     const cards = [];
     const seen = new Map();

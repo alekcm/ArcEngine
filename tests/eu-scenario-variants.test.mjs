@@ -198,13 +198,19 @@ test('S4-09 Hundred Years\' War: EnglandBot instead of AustriaBot; Bold Ambition
     assert.ok(marks.includes('3D(2)') && marks.includes('4O'), marks.join());
 });
 
-test('Flavor Pack swaps name cards this build lacks, so they stay reminders; a manual variant only carries its notes', () => {
+test('Flavor Pack swaps deal the Britannia / HRE cards; fp1 and fp2 combine; a map variant only carries its notes', () => {
     const T = lobby('S2-01', ['fp2', 'fp1']);
     const fp2 = T.base.variants.find(v => v.id === 'fp2');
-    assert.ok(fp2.manual && fp2.missingCards.includes('101-3'));
-    assert.ok(all(T.sc, 1).includes('101-1') && !all(T.sc, 1).includes('101-3'), 'nothing is dealt blind');
-    assert.equal(T.sc.notes.length, 2);
+    assert.ok(!fp2.manual && !fp2.missingCards, 'the Flavor Pack cards are transcribed');
+    assert.ok(all(T.sc, 1).includes('101-3') && !all(T.sc, 1).includes('101-1'), '101-1 → 101-3');
+    assert.ok(deck(T.sc, 1).second.includes('101-4') && !deck(T.sc, 1).second.includes('101-2'), '101-2 → 101-4');
+    assert.ok(all(T.sc, 1).includes('103-3') && all(T.sc, 1).includes('103-4') && !all(T.sc, 1).includes('103-1'), 'Britannia cards in');
     same(T.sc.realms, T.base.realms);
+    const H = lobby('S4-09', ['hundred-years-fp1']);
+    assert.ok(all(H.sc, 1).includes('180B') && all(H.sc, 2).includes('280B') && all(H.sc, 3).includes('380B'), 'the Britannia B-Events');
+    assert.ok(!all(H.sc, 1).includes('169B') && !all(H.sc, 3).includes('372B'));
+    const E = lobby('S4-09', ['fp2']);
+    assert.ok(all(E.sc, 1).includes('181B') && all(E.sc, 2).includes('281B') && all(E.sc, 3).includes('381B'), 'the HRE B-Events');
     const M = lobby('S2-02', ['asian-map']);
     same(M.sc.realms, M.base.realms); same(M.sc.eventDecks, M.base.eventDecks);
     assert.ok(M.sc.notes[0].text.includes('Asian Continent'));

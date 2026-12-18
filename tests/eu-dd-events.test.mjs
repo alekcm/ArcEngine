@@ -41,7 +41,8 @@ test('DD: every scripted Event resolves for both options with a plain table', ()
 test('DD: Events outside the S4 decks resolve with their printed Realm seated', () => {
     // The named Realm (›Norway, ›Tunis, …) plays its own steps here, so the
     // realm-scoped branches run instead of being skipped for an absent Realm.
-    const ids = [...CONTENT.slice(CONTENT.indexOf('// --- Defying Destiny cards outside the main S4 decks')).matchAll(/^card\('([^']+)'/gm)].map(m => m[1]);
+    const ddTail = CONTENT.slice(CONTENT.indexOf('// --- Defying Destiny cards outside the main S4 decks'));
+    const ids = [...ddTail.slice(0, ddTail.indexOf('// --- Flavor Pack 1')).matchAll(/^card\('([^']+)'/gm)].map(m => m[1]);
     assert.equal(ids.length, 46);
     const cards = contentTable(['austria']).get('EU_DATA').events.cards, stops = [];
     for (const id of ids) for (const option of ['A', 'B']) {

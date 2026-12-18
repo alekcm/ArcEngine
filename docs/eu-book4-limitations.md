@@ -281,12 +281,25 @@ Flag cannot be Sieged, HRE/Italy p. 11).
   "Three Age"), `noPlusOneEvent` (display = number of PRs), `twoPlayers`
   (§20.2 by rule) and rule overrides. `EUState.MAX_SEATS` is 7. Tests:
   `tests/eu-scenario-variants.test.mjs`, `tests/eu-seven-player.test.mjs`.
-  Reminders only (`manual: true`, their printed prose is shown in the lobby as
-  `notes`): Team variants (S1-05, S2-03), S3-06 Solo/1618-Start, S2-06/S2-07
-  "More Bots" chains, S4-04 "Even Faster", S4-05 "Imperial Favors", the HRE &
-  Italy / Asian map variants, and every Flavor Pack swap — the Flavor Pack
-  cards (103-3, 101-3, 180B, 281B …) are not transcribed, so a variant naming
-  them is flagged `missingCards` by the extractor and deals nothing blind.
+  Executable since this pass: the Flavor Pack 1 (Britannia) and 2 (HRE) cards
+  are transcribed (`cards/fp1-events-britannia.md`, `cards/fp2-events-hre.md`)
+  and scripted (`tools/eu-event-content.mjs`), so every "Flavor Pack" swap
+  deals its cards (`tests/eu-fp-events.test.mjs`); expansion cards (`/dd-`,
+  `/fpN-`) never enter the base-game deck. S4-04 "Even Faster" sets
+  `rules.eventActions: 1` and the starred decks; S4-05 "Imperial Favors" sets
+  `rules.imperialFavors` and runs the S3-04 token rules: `changeFocus {favor}`
+  (most Elector Influence, 1 DIP, Supply of 6, a green DNPR Expansion per
+  token), a token for accepting a CtA from ›Austria / an HRE member, a battle
+  `ruleChoice` to add IA×2 Allied Units, `nprEmperor {favorSeat, favorDelta}`
+  for the host's die, and Phase 5 B1 keeping the ›Austrian DNPR Alliance
+  (`tests/eu-variant-rules.test.mjs`). S2-06/S2-07 "More Bots" and S3-06
+  "Solo with Two Bots" were already run by `scenarioBotReplacementSteps` /
+  `soloBotReplacement`; their records are no longer `manual`.
+  Still reminders only (`manual: true`, prose shown in the lobby as `notes`),
+  each because the corpus lacks the source the page points at: Team variants
+  (S1-05 needs ›English 1618 card 003-2; S2-03 needs 014-2/006-2/015-2),
+  S3-06 1618-Start (needs ›Swedish 009-2), and the HRE & Italy / Asian map
+  variants (those boards are not in the geography corpus).
   Approximations: an added Realm is dealt its printed Setup Card (S3-02
   AustriaBot's "Towns on all Core Provinces, 4 Units" is not special-cased);
   Eastern Europe / America boards named by a variant stay as the base page has

@@ -85,7 +85,7 @@ test('события: колода эпохи — A-события, B-событ
     const P = page();
     const state = party(P, 3);
     const deck = P.Rules.eventDeck(state, 1);
-    const all = P.Data0.events.cards.filter(c => c.age === 1 && !c.source.includes('dd-'));
+    const all = P.Data0.events.cards.filter(c => c.age === 1 && !c.source.includes('dd-') && !/\/fp\d-/.test(c.source));
     // Every A- and B-Event of the Age is in the deck…
     for (const c of all.filter(c => c.kind !== 'realm')) {
         assert.equal(deck.includes(c.id), true, 'в колоде нет ' + c.id);
