@@ -130,8 +130,11 @@ export class Board {
         const sun = this.sun = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(-0.45, -1, 0.55), scene);
         sun.position = new BABYLON.Vector3(8, 16, -8); sun.intensity = 0.95;
         sun.diffuse = new BABYLON.Color3(1, 0.94, 0.84); sun.specular = new BABYLON.Color3(0.25, 0.25, 0.25);
-        this.shadows = new BABYLON.ShadowGenerator(2048, sun);
-        this.shadows.useBlurExponentialShadowMap = true; this.shadows.blurKernel = 16; this.shadows.darkness = 0.35;
+        // Relief and miniatures make shadow rendering the board's heaviest GPU pass. A 1024px
+        // map with a smaller blur kernel is sufficient at this camera scale; 2048² + a 16px blur
+        // was disproportionately expensive on integrated GPUs and slowed even the lobby preview.
+        this.shadows = new BABYLON.ShadowGenerator(1024, sun);
+        this.shadows.useBlurExponentialShadowMap = true; this.shadows.blurKernel = 8; this.shadows.darkness = 0.35;
 
         this.buildTable();
         this.pins = {};
