@@ -11,7 +11,7 @@ export function chooseFigureSpot(anchor, radius, obstacles, bounds) {
     let best = null;
     // Search nearby in all directions, preferring a clear spot on the landward side.  A weighted
     // fallback still returns a point in exceptionally crowded areas rather than hiding a model.
-    for (let distance = 120; distance <= 740; distance += 20) for (let i = 0; i < 48; i++) {
+    for (let distance = 120; distance <= 740 && (!best || distance <= best.score); distance += 20) for (let i = 0; i < 48; i++) {
         const a = i * Math.PI * 2 / 48;
         const x = anchor[0] + Math.cos(a) * distance, y = anchor[1] + Math.sin(a) * distance;
         if (x - radius < bounds.x0 || x + radius > bounds.x1 || y - radius < bounds.y0 || y + radius > bounds.y1) continue;
