@@ -10,8 +10,8 @@ import { SKILLTROPHIES, WITCHERTROPHIES } from '/shared/data/gen-data.mjs';
 import { MAGE_TROPHY_TEXT } from '/shared/data/mages-data.mjs';
 import { EVENTS, SORCERER_EVENTS } from '/shared/data/events-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
-import { BIG, SPECIAL, ROMAN as VROMAN } from '/shared/data/vuln-data.mjs';
-import { LEGEND, LEG_ATTACK, LEG_MOVE, RUIN } from '/shared/data/legend-data.mjs';
+import { BIG, SPECIAL, ROMAN as VROMAN, VULNS } from '/shared/data/vuln-data.mjs';
+import { LEGEND, LEG_ATTACK, LEG_MOVE, RUIN, ARMOR } from '/shared/data/legend-data.mjs';
 import { icon, CARD_COLOR, TERRAIN_COLOR } from './icons.js';
 
 let ART = {};
@@ -115,7 +115,8 @@ function fxGlyphs(f, opts = {}) {
     if (opts.dice) out.push(GLYPH_SVG.dice());
     if (f.shield) for (let i = 0; i < f.shield; i++) out.push(img('glyph-shield', 'g shield'));
     if (f.barrier) for (let i = 0; i < f.barrier; i++) out.push(img('glyph-shield', 'g shield'));
-    if (f.draw) out.push(`<div class="g draw"><b>${f.draw > 0 ? '+' : '−'}${Math.abs(f.draw)}</b>${Math.abs(f.draw) > 1 ? GLYPH_SVG.stack() : GLYPH_SVG.tray()}</div>`);
+    // Draw glyph: no ± label — the digit colour alone tells the sign (green draws, red loses).
+    if (f.draw) out.push(`<div class="g draw ${f.draw > 0 ? 'pos' : 'neg'}" title="${f.draw > 0 ? 'Взять карт' : 'Взять на столько меньше карт'}: ${Math.abs(f.draw)}"><b>${Math.abs(f.draw)}</b>${Math.abs(f.draw) > 1 ? GLYPH_SVG.stack() : GLYPH_SVG.tray()}</div>`);
     if (f.energy) for (let i = 0; i < f.energy; i++) out.push(GLYPH_SVG.energy());
     if (f.top) out.push(GLYPH_SVG.top());
     if (f.ret) out.push(GLYPH_SVG.ret());
@@ -141,7 +142,8 @@ export function actionCard(id, opts = {}) {
     }).join('');
     const tip = `${c.name} — ${COLOR_NAME[c.color]}. ${fxText(c.fx)}. Стоимость ${c.cost}. Местность: ${TERRAIN_NAME[terr]}.` + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? `; условие: ${fxText(l.cond.fx)}` : ''}.`).join('') + (c.text ? ` ${c.text}` : '');
     const cc = cost < c.cost ? 'down' : cost > c.cost ? 'up' : '';
-    return `<div class="card action ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${col}" title="${esc(tip)}">
+    const white = c.color === 'grey' ? ' mage-white' : '';
+    return `<div class="card action${white} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${col}" title="${esc(tip)}">
         <div class="face">
             <div class="art" style="background-image:${artCss(id, col)}"></div>
             ${tabs}
@@ -230,20 +232,65 @@ export function bigMonsterCard(id, opts = {}) {
         <div class="bm-right">${b.attacks.map((a, i) => `<div class="bm-atk ${opts.hi === i + 1 ? 'hi' : ''}">${claws(i + 1)}<b>${esc(a.name)}</b><span>${esc(a.text)}</span></div>`).join('')}</div>
     </div>`;
 }
-// Readable detail view, kept separate from the compact combat card.
+/** Special attacks I–IV closed by the player's active vulnerability tokens (`have` — token
+ *  numbers): an `ignSp` vulnerability names the attack it ignores for the whole fight. */
+export function ignoredAttacks(id, have = []) {
+    const b = BIG[id], ops = VULNS[id] || [];
+    const out = new Set();
+    let ignDisc = false;
+    (have || []).forEach(n => {
+        for (const o of ops[n - 1] || []) {
+            if (o.k === 'ignSp' && b) { const i = b.attacks.findIndex(a => a.name === o.name); if (i >= 0) out.add(i + 1); }
+            if (o.k === 'ignDisc') ignDisc = true;
+        }
+    });
+    return { atks: out, disc: ignDisc };
+}
+// Readable detail view: special attacks + discard ability on the left (bite icon — the token the
+// monster attacks with), the face and passive ability in the centre, vulnerabilities on the right
+// (active ones — tokens the player holds — first, with a check; inactive ones faded).
 export function monsterDetails(id, opts = {}) {
     const m = MONSTER[id], b = BIG[id];
     if (!m || !b) return monsterCard(id, { big: true });
     const lv = ['', 'I', 'II', 'III'][m.level];
+    const have = opts.have || [];
+    const ign = ignoredAttacks(id, have);
+    const tok = opts.terrain ? `<img class="md-token" src="assets/tokens/vuln-${esc(opts.terrain)}.png" alt="" title="Жетон уязвимости: ${esc(TERRAIN_NAME[opts.terrain] || '')}">` : icon('skull', 'md-token');
+    const vulns = (b.vulns || []).map((t, i) => ({ t, n: i + 1, on: have.includes(i + 1) }))
+        .sort((a, b2) => (b2.on ? 1 : 0) - (a.on ? 1 : 0) || a.n - b2.n);
     return `<div class="monster-details">
+        <section class="md-rules"><h3><span class="md-bite">${icon('bite')}</span> Особые атаки</h3>
+            ${b.attacks.map((a, i) => { const off = ign.atks.has(i + 1); return `<article class="${off ? 'off' : ''} ${opts.hi === i + 1 ? 'hi' : ''}"><b>${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p>${off ? '<p class="md-off">Игнорируется вашей уязвимостью — не сработает в этой битве</p>' : ''}</article>`; }).join('')}
+            <h3>Способность сброса</h3><article class="${ign.disc ? 'off' : ''}"><b>${icon('card')} ${esc(b.discard.name)}</b><p>${esc(b.discard.text)}</p>${ign.disc ? '<p class="md-off">Игнорируется вашей уязвимостью</p>' : ''}</article></section>
         <section class="md-portrait"><div class="md-art" style="background-image:${artCss(id, '#5a2a2a', 'skull')}"></div>
-            <div class="md-heading"><h3>${esc(m.name)}</h3><span>Уровень ${lv} · Жизнь ${m.life}</span></div>
+            <div class="md-heading"><h3>${esc(m.name)}</h3><span>Уровень ${lv} · Жизнь ${m.life}${opts.terrain ? ` · ${esc(TERRAIN_NAME[opts.terrain] || '')}` : ''}</span></div>
             <div class="md-passive"><b>Особая способность</b><p>${esc(m.ability)}</p></div></section>
-        <section class="md-rules"><h3>Способность сброса</h3><article><b>${esc(b.discard.name)}</b><p>${esc(b.discard.text)}</p></article>
-            <h3>Особые атаки</h3>${b.attacks.map((a, i) => `<article><b>${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`).join('')}</section>
-        <section class="md-vulns"><h3>Уязвимости</h3>${(b.vulns || []).map((t, i) => `<article class="${(opts.have || []).includes(i + 1) ? 'have' : ''}"><b>${VROMAN[i]}</b><span>${esc(t)}</span></article>`).join('')}</section>
+        <section class="md-vulns"><h3>Уязвимости</h3>
+            <p class="md-vhint">${tok} Жетон уязвимости этой местности у вас в руках открывает уязвимость на время битвы.</p>
+            ${vulns.map(v2 => `<article class="${v2.on ? 'have' : 'off'}">${tok}<div><b>${VROMAN[v2.n - 1]}</b><span>${esc(v2.t)}</span>${v2.on ? '<p class="md-on">✓ Активна — у вас есть этот жетон</p>' : ''}</div></article>`).join('') || '<p style="color:var(--dim)">У этого монстра нет уязвимостей.</p>'}</section>
     </div>`;
 }
+/** Legendary monster detail view: the printed card plus readable panels (ability, attacks,
+ *  armor by trophies, where it stands and where its last movement card sent it). */
+export function legendDetails(id, opts = {}) {
+    const L = LEGEND[id];
+    if (!L) return '';
+    const mv = opts.lastMoveId ? LEG_MOVE[opts.lastMoveId] : null;
+    const rows = (opts.armorRow || ARMOR_FALLBACK).map((a, i) => `<span class="${opts.armorForMe === a && i === (opts.track ?? -1) ? 'on' : ''}">${i + 1} троф.: ${a}</span>`).join('');
+    return `<div class="legend-details">
+        <div class="ld-card">${legendCard(id, { big: true })}</div>
+        <div class="ld-info">
+            <section><h3>Активная способность</h3><p>${esc(L.ability)}</p>
+            <p class="ld-row"><b>Сейчас:</b> ${esc(opts.locName || '—')}${mv ? ` · последнее перемещение: карта вела к <b>${esc(LOC[mv.main].name)}</b>, затем к <b>${esc(LOC[mv.second].name)}</b>` : ''}</p>
+            ${opts.moveDeck != null ? `<p class="ld-row"><b>Колода перемещения:</b> ${opts.moveDeck} карт — следующая цель закрыта до розыгрыша в конце раунда</p>` : ''}</section>
+            <section><h3>Броня по шкале трофеев (сторона ${esc(opts.side || '')})</h3><div class="ld-armor">${rows}</div>
+            ${opts.armorForMe != null ? `<p class="ld-row">Для вас броня сейчас: <b>${opts.armorForMe}</b> — столько урона поглощается в каждом вашем ходу битвы.</p>` : ''}</section>
+            <section><h3>Особые атаки</h3>${L.attacks.map((a, i) => `<article><b>${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`).join('')}</section>
+            ${opts.myRuins && opts.myRuins.length ? `<section><h3>Ваши жетоны руин</h3><div class="ruins-row">${opts.myRuins.map(r => ruinToken(r)).join('')}</div><p class="ld-row">Каждый сбрасывает ${opts.solo ? '1 карту из запаса жизни за каждые 2 жетона при входе в битву' : '1 карту из запаса жизни легендарного монстра'}.</p></section>` : ''}
+        </div>
+    </div>`;
+}
+const ARMOR_FALLBACK = [];
 export function bigMonsterBack(id, opts = {}) {
     const m = MONSTER[id], b = BIG[id];
     if (!m || !b) return '';

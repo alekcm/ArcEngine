@@ -91,7 +91,16 @@ export function renderPrompt() {
     const need = chainErr || (pr.min === pr.max ? `Выберите ${pr.min}` : `Выберите от ${pr.min} до ${pr.max}`);
     const tot = combo && n ? comboTotals(v, v.players[S.you], sel) : null;
     const comboInfo = combo ? `<div class="combosum">${n ? `${sel.map((id, i) => `<b>${i + 1}</b> ${esc(CARDS[id].name)}`).join(' → ')} · урон <b>${tot.dmg}</b> · щит <b>+${tot.shield}</b>` : 'Щёлкайте карты по порядку цепочки'}</div>` : '';
-    el.innerHTML = `<div class="box${pr.big ? ' rowbox' : ''}"><h2>${esc(pr.title || 'Выбор карт')}</h2>${pr.text ? `<p>${esc(pr.text)}</p>` : ''}
+    // Damage reaching the hand: say WHY (deck ran out / a mage's energy does not absorb combat damage).
+    let hintHtml = '';
+    if (pr.from === 'hand' && v.fight && /урон/i.test(pr.text || '')) {
+        const owner = v.players[pr.seat];
+        if (owner && owner.deckCount === 0)
+            hintHtml = `<p style="color:#f0a08a">${icon('deck')} <b>Колода закончилась:</b> урон уже сбросил все её карты сверху. Остаток урона сбрасывает карты из руки — выберите, какие именно (если выбрать нечего — потеря сознания).</p>`;
+        else if (owner && isMage(owner))
+            hintHtml = `<p style="color:#cbbffb">${icon('wisdom')} У чародея энергия в бою урон НЕ поглощает и не тратится: пропущенный урон сбрасывает верх колоды, а когда колода пуста — карты из руки по вашему выбору.</p>`;
+    }
+    el.innerHTML = `<div class="box${pr.big ? ' rowbox' : ''}"><h2>${esc(pr.title || 'Выбор карт')}</h2>${pr.text ? `<p>${esc(pr.text)}</p>` : ''}${hintHtml}
         <div class="${combo ? 'comborow' : ''}">${pr.card && combo ? `<div class="combocard">${eventCard(pr.card, { stage: 'full', mage: isMage(v.players[pr.seat]) })}</div>` : ''}
         <div class="${combo ? 'combopick' : ''}"><div class="cards${pr.big ? ' bigrow' : ''}">${cardsHtml || '<span style="color:var(--dim)">Нет подходящих карт</span>'}</div>${comboInfo}</div></div>
         <div class="foot"><span class="cnt">${need}. Выбрано: ${n}</span>
