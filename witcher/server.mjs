@@ -70,6 +70,7 @@ MODEL_FILES.SHIP = path.join(REPO, 'Witcher', 'Прочее', 'Корабль.ob
 MODEL_FILES.DAGON = path.join(REPO, 'Witcher', 'Миниатюры монстров', 'Дагон.obj');   // «Скеллиге»
 const modelCache = new Map();
 const MODEL_TRIS = 40000;
+const TEXTURED_MODEL_TRIS = 160000; // keep painted miniature materials for detailed but reasonable OBJ meshes.
 function modelJson(key, tris = MODEL_TRIS) {
     const ck = key + '@' + tris;
     if (modelCache.has(ck)) return modelCache.get(ck);
@@ -81,7 +82,7 @@ function modelJson(key, tris = MODEL_TRIS) {
     // unbounded textured mesh.
     const texture = path.join(HERE, 'client', 'assets', 'models', key + '.jpg');
     const textured = fs.existsSync(texture) ? objToTexturedMesh(source) : null;
-    const mesh = textured && textured.i.length / 3 <= tris ? textured : objToMesh(source, { targetTris: tris });
+    const mesh = textured && textured.i.length / 3 <= Math.max(tris, TEXTURED_MODEL_TRIS) ? textured : objToMesh(source, { targetTris: tris });
     if (mesh === textured) mesh.texture = '/client/assets/models/' + key + '.jpg';
     const json = JSON.stringify(mesh);
     modelCache.set(ck, json);
