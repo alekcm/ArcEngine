@@ -180,10 +180,10 @@ const EUGlossary = {
         tax: {
             icon: 'coin', tone: 'ducat', cat: ['Экономика', 'Economy'],
             title: ['Налог (базовый налог)', 'Tax Value'],
-            summary: ['Ценность провинций и областей для казны, резерва и условий миссий.', 'Economic value of provinces and areas for income, manpower, and mission goals.'],
+            summary: ['Ценность провинций и областей для казны и резерва.', 'Economic value of provinces and areas for income and manpower.'],
             rules: [
                 ['Малый город даёт 1 дукат налога, крупный — 2 дуката. Полный расчёт дохода показывает фаза IV.', 'Small town gives 1 ducat of tax; large town gives 2. Full income is calculated in Phase IV.'],
-                ['От суммы базового налога также зависят многие миссии, мирные требования и цена союза с малой державой.', 'Missions, peace demands, and forging alliances with minor realms also scale with base tax.'],
+                ['От суммы базового налога также зависят мирные требования и цена союза с малой державой.', 'Peace demands and forging alliances with minor realms also scale with base tax.'],
             ],
             related: ['town', 'ducats', 'vassal', 'act.collect'],
         },
@@ -251,7 +251,7 @@ const EUGlossary = {
             icon: 'cube', tone: 'dip', cat: ['Дипломатия', 'Diplomacy'],
             title: ['Влияние (жетоны)', 'Influence'],
             cost: '1 ДИП (далее 1 ДИП или 3 дук.)',
-            summary: ['Политическое присутствие вашей державы в областях на карте. Ключ к союзам, вассалам и миссиям.', 'Your political sway in map areas. Essential for alliances, vassals, claims, and missions.'],
+            summary: ['Политическое присутствие вашей державы в областях на карте. Ключ к союзам и вассалам.', 'Your political sway in map areas. Essential for alliances, vassals, and claims.'],
             rules: [
                 ['За одно действие первый жетон стоит 1 ДИП, каждый следующий — 1 ДИП или 3 дуката.', 'In one action the first cube costs 1 DIP; each extra costs 1 DIP or 3 ducats.'],
                 ['Ограничения: не более 2 жетонов в одну область за ход и не более 5 жетонов всего в области.', 'Limits: max 2 cubes per area per turn, and max 5 cubes total per area.'],
@@ -278,9 +278,10 @@ const EUGlossary = {
             cost: '2 ДИП · ход',
             summary: ['Законный повод для войны (Casus Belli) и условие для покупки чужих провинций в области.', 'A lawful casus belli for war and a prerequisite for buying enemy provinces in that area.'],
             rules: [
-                ['Позволяет объявить войну владельцу провинций в области без штрафа −2 к стабильности.', 'Lets you declare war on the owner without the −2 stability penalty.'],
+                ['Позволяет объявить войну владельцу провинций в области без штрафа к стабильности: война без законного повода стоит −2 стабильности (её поднятие обратно — дорогая АДМ-акция).', 'Lets you declare war on the owner without the stability penalty: a war with no lawful casus belli costs −2 stability (raising it back is a costly ADM action).'],
                 ['Общий запас жетонов претензий и щитов ограничен 8 штуками.', 'Your combined pool of Claim and Core tokens is limited to 8.'],
-                ['Также даёт преимущество при мирном договоре и часто требуется для миссий.', 'Also required to purchase provinces in deals and for many missions.'],
+                ['Преимущество при мире: за каждую претензию в области противника, которую вы снимаете при заключении мирного договора, вы получаете +2 престижа и убираете 2 беспорядка из этой области.', 'Peace advantage: for every claim you remove from the enemy\'s area when you sign the peace, you gain +2 prestige and remove 2 unrest from that area.'],
+                ['Покупка чужой провинции в сделке возможна только в области, где у вас есть претензия или щит.', 'Buying another realm\'s province in a deal is only possible in an area where you hold a claim or a core.'],
             ],
             related: ['core', 'act.declareWar', 'act.deals', 'influence'],
         },
@@ -290,7 +291,7 @@ const EUGlossary = {
             summary: ['Закреплённое историческое право на область, которой вы владеете полностью.', 'Permanent legal integration of an area you fully control.'],
             rules: [
                 ['Доступна, когда все провинции области принадлежат вам. Отображается жетоном печати.', 'Available once you own every province in the area.'],
-                ['Снимает часть рисков восстаний, считается как претензия при сделках и засчитывается в миссии.', 'Protects the area, counts as a claim in deals, and satisfies mission goals.'],
+                ['Снимает часть рисков восстаний и считается как претензия при сделках и объявлении войны.', 'Protects the area and counts as a claim in deals and declarations of war.'],
                 ['Продажа собственной щитовой провинции стоит престижа.', 'Selling a province in your own core area costs prestige.'],
             ],
             related: ['claim', 'unrest', 'act.deals'],
@@ -301,7 +302,7 @@ const EUGlossary = {
             summary: ['Зависимая провинция или малая держава под вашим сюзеренитетом.', 'A subordinate town or minor realm under your overlordship.'],
             rules: [
                 ['Каждые 2 вассала приносят +1 дукат налога в раунд; каждый вассал также даёт +1 к рекрутскому резерву.', 'Every 2 vassals add +1 ducat of tax per round; each vassal also adds +1 to manpower capacity.'],
-                ['В отличие от прямой аннексии, избавляет от штрафов чужой веры и беспорядков; засчитывается во многие миссии.', 'Unlike direct annexation, avoids unrest and faith penalties and counts toward many missions.'],
+                ['В отличие от прямой аннексии, избавляет от штрафов чужой веры и беспорядков.', 'Unlike direct annexation, avoids unrest and faith penalties and counts toward many missions.'],
             ],
             related: ['tax', 'npr', 'act.peace', 'town'],
         },
@@ -448,8 +449,8 @@ const EUGlossary = {
             cost: '1 ДИП + 1 ВОЕН · ход',
             summary: ['Открывает далёкие заморские области и моря для торговли и колонизации.', 'Reveals distant overseas areas and sea zones for trade and colonization.'],
             rules: [
-                ['Доступно на заморских территориях (переключите карту кнопкой глобуса «Весь мир»).', 'Available on distant territories (toggle the globe button for the world view).'],
-                ['Открытые земли можно заселить колонистами и получать с них доход.', 'Explored lands can then be settled by colonists for income and missions.'],
+                ['Доступно на заморских территориях (клавиша G переключает карту на весь мир и обратно).', 'Available on distant territories (press G to toggle the world board).'],
+                ['Открытые земли можно заселить колонистами и получать с них доход.', 'Explored lands can then be settled by colonists for income.'],
             ],
             related: ['act.colonize', 'colonist', 'tradeNode'],
         },
@@ -459,7 +460,7 @@ const EUGlossary = {
             cost: '4 УПР · ход',
             summary: ['Основывает ваш город в открытой заморской области.', 'Establishes your town in an explored overseas territory.'],
             rules: [
-                ['Увеличивает налоговую базу, торговое влияние в дальних узлах и закрывает миссии эпох открытий.', 'Grows tax income, overseas trade reach, and discovery-era missions.'],
+                ['Увеличивает налоговую базу и торговое влияние в дальних узлах.', 'Grows tax income and overseas trade reach.'],
                 ['Требует открытой территории, административной власти и/или колониста по правилам сценария.', 'Requires an explored territory, Administrative Power, and/or a colonist per scenario rules.'],
             ],
             related: ['colonist', 'act.explore', 'adm', 'town'],
@@ -644,7 +645,7 @@ const EUGlossary = {
             title: ['Оккупация', 'Occupation'],
             summary: ['Временный контроль над чужим городом во время войны.', 'Temporary control over an enemy town during wartime.'],
             rules: [
-                ['Оккупированный город нельзя продать, и он не засчитывается владельцу для контроля области и миссий.', 'Occupied towns cannot be sold and do not count toward the owner\'s area control or missions.'],
+                ['Оккупированный город нельзя продать, и он не засчитывается владельцу для контроля области.', 'Occupied towns cannot be sold and do not count toward the owner\'s area control or missions.'],
                 ['Чтобы город стал вашим навсегда, закрепите его условиями мира.', 'To keep a town permanently, claim it in the peace treaty.'],
             ],
             related: ['act.siege', 'act.peace', 'tax'],
@@ -838,7 +839,7 @@ const EUGlossary = {
             title: ['Вне СРИ', 'Not HRE'],
             summary: ['Отмечает, что область внутри исторических границ вышла из состава Священной Римской империи.', 'Marks an area within the historical border that has left the HRE.'],
             rules: [
-                ['Такая область перестаёт считаться имперской для целей СРИ, миссий и авторитета Императора.', 'The area no longer counts as imperial for HRE rules, missions, or Imperial Authority.'],
+                ['Такая область перестаёт считаться имперской для целей СРИ и авторитета Императора.', 'The area no longer counts as imperial for HRE rules or Imperial Authority.'],
             ],
             related: ['hre', 'imperialAuthority'],
         },

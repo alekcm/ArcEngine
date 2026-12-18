@@ -97,13 +97,6 @@ const EUHud = {
                 <div id="eu-log" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-log" hidden><div class="section-heading"><span data-i18n="hud.logHeading">${esc(L('hud.logHeading'))}</span></div><ol data-log></ol></div>
             </aside>
             <div id="eu-view-tools" aria-label="Управление картой">
-                <div class="camera-buttons">
-                    <button data-view-act="home" title="Европа · общий вид" aria-label="Общий вид Европы">${icon('compass')}</button>
-                    <button data-view-act="world" title="Колонизация · весь мир" aria-label="Колонизация и весь мир" aria-pressed="false">${icon('globe')}</button>
-                    <i></i><button data-view-act="zoom-in" title="Приблизить" aria-label="Приблизить">${icon('plus')}</button>
-                    <button data-view-act="zoom-out" title="Отдалить" aria-label="Отдалить">${icon('minus')}</button>
-                    <button data-view-act="tilt" title="Вид сверху / объём" aria-label="Переключить наклон карты">3D</button>
-                </div>
                 <div class="map-modes" role="group" aria-label="${esc(L('layer.legendAria'))}">${Object.entries(P.mapLayers).map(([id], idx) => {
                     const title = (id === 'hre' ? L('layer.hreTitle') : mapLayerLabel(id)) + ` (${idx + 1})`;
                     return `<button data-layer="${id}" aria-pressed="${id === 'political'}" title="${esc(title)}">${esc(mapLayerLabel(id))}</button>`;
@@ -258,6 +251,8 @@ const EUHud = {
             else if (event.code === 'KeyT') act('trade');
             else if (event.code === 'KeyA') act('catalog');
             else if (event.code === 'KeyH') this._toggleHand();
+            else if (event.code === 'KeyG') { if (this._onViewAction) this._onViewAction('world'); }
+            else if (event.code === 'Home') { if (this._onViewAction) this._onViewAction('home'); }
             else if (['Digit1','Digit2','Digit3','Digit4'].includes(event.code)) {
                 const layer = ['political','religion','hre','trade'][Number(event.code.slice(5)) - 1];
                 if (layer && this.setMapLayer(layer) && this._onViewAction) this._onViewAction('layer', layer);
@@ -536,8 +531,10 @@ const EUHud = {
         this._els.roster.innerHTML = ordered.map(s => {
             const mat = view.mats && view.mats[s.seat] || {};
             const active = turn.phase === 'action' && Number(s.seat) === Number(turn.seat);
-            const r = mat.ruler && mat.ruler.skill;
-            const rStr = r ? ` · ${r.adm ?? 0}/${r.dip ?? 0}/${r.mil ?? 0}` : '';
+            // The Monarch Power the Realm holds right now (the ruler's income is
+            // on the dossier card).
+            const mp = mat.monarch;
+            const rStr = mp ? ` · ${mp.adm ?? 0}/${mp.dip ?? 0}/${mp.mil ?? 0}` : '';
             const roleStr = s.you ? L('roster.you') : mat.bot ? L('roster.bot') : s.name;
             return `<button class="realm-row ${active ? 'current' : ''}" data-realm-go="${P.esc(s.realm)}" title="${P.esc(L('realm.dossier'))}: ${P.esc(P.realm(s.realm))}">${P.shield(s.realm)}<span><b>${P.esc(P.realm(s.realm))}</b><small>${P.esc(roleStr)}${P.esc(rStr)}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="${P.esc(L('stat.prestige'))}">${mat.prestige == null ? '—' : mat.prestige}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button>`;
         }).join('');
@@ -1443,12 +1440,12 @@ const EUHud = {
                 <div class="realm-card-head"><h4>${P.icon('crown')} ${P.esc(L('realm.court'))} ${P.helpBtn ? P.helpBtn('act.court', 'eu-help-inline') : ''}</h4><span class="cost-chip minor">${P.esc(L('realm.tagMinor'))}</span></div>
                 ${P.characterCardHtml ? P.characterCardHtml(mat.ruler, { label: L('realm.ruler'), emptyText: P._isRu() ? 'Междуцарствие' : 'Interregnum', compact: true }) : ''}
                 ${(chars.advisors || []).length ? `<ul class="char-list">${chars.advisors.map(a => `<li><span><b>${P.esc(a.name)}</b><small>${P.mpChip(String(a.type || '').toLowerCase(), a.skill != null ? '+' + a.skill : '')} · ${P.mpChip('ducats', '−' + (a.upkeep || 0))}${a.mortality ? ' · ' + P.esc(P.mortalityLabel(a.mortality)) : ''}</small></span><button type="button" data-fire-char="${P.esc(a.type || '')}">${P.esc(L('realm.fire'))}</button></li>`).join('')}</ul>` : `<p class="muted small-note">${P.esc(L('realm.noAdvisors'))}</p>`}
-                ${chars.general ? `<div class="char-row-single"><span><b>${P.esc(chars.general.name)}</b><small>${P.esc(L('hand.leader'))}${chars.general.dice ? ' · ' + P.esc(P.diceLabel(chars.general.dice)) : ''}${chars.general.mortality ? ' · ' + P.esc(P.mortalityLabel(chars.general.mortality)) : ''}</small></span><button type="button" data-fire-char="general">${P.esc(L('realm.fire'))}</button></div>` : `<p class="muted small-note">${P.esc(L('realm.noGeneral'))}</p>`}
+                ${chars.general ? `<div class="char-row-single"><span><b>${P.esc(chars.general.name)}</b><small>${P.esc(L('hand.leader'))}${chars.general.dice ? ' · ' + P.diceHtml(chars.general.dice) : ''}${chars.general.mortality ? ' · ' + P.esc(P.mortalityLabel(chars.general.mortality)) : ''}</small></span><button type="button" data-fire-char="general">${P.esc(L('realm.fire'))}</button></div>` : `<p class="muted small-note">${P.esc(L('realm.noGeneral'))}</p>`}
                 ${handChars.length ? `<details class="compact-details"><summary>${P.esc(L('realm.fromHand'))} (${handChars.length})</summary><ul class="char-list">${handChars.map(c => {
                     const isAdv = c.kind === 'advisor';
                     const costHtml = isAdv ? P.mpChip('ducats', '−' + (c.upkeep || 0)) : P.mpChip('mil', '−' + (c.appoint || 0));
                     const stat = P.characterSummary ? P.characterSummary(c) : '';
-                    return `<li><span><button type="button" data-card-open="${P.esc(c.instance)}" class="char-open-link">${P.esc(c.name)}</button><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))}${stat ? ' · ' + P.esc(stat) : ''}${c.dice ? ' · ' + P.esc(P.diceLabel(c.dice)) : ''} · ${costHtml}</small></span><button type="button" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${view.turn?.phase === 'action' && !mat.hasPassed ? '' : 'disabled'}>${P.esc(L('catalog.go'))}</button></li>`;
+                    return `<li><span><button type="button" data-card-open="${P.esc(c.instance)}" class="char-open-link">${P.esc(c.name)}</button><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))}${stat ? ' · ' + P.esc(stat) : ''}${c.dice ? ' · ' + P.diceHtml(c.dice) : ''} · ${costHtml}</small></span><button type="button" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${view.turn?.phase === 'action' && !mat.hasPassed ? '' : 'disabled'}>${P.esc(L('catalog.go'))}</button></li>`;
                 }).join('')}</ul></details>` : ''}
             </section>
             <section class="realm-card">
@@ -1636,11 +1633,13 @@ const EUHud = {
             ? `<div class="war-defenders"><small>${P.esc(L('realm.warAlliesWarn'))}</small><div>${defenders.map(d => `<span class="war-def-chip">${P.shield(d.id, 'mini-shield')} ${P.esc(P.realm(d.id))} <em>(${P.esc(d.role)})</em></span>`).join('')}</div></div>`
             : '';
         const sizeNote = provs.length ? `<small class="muted">${P.esc(L('realm.citiesOwned'))}: ${provs.length}</small>` : '';
+        const lawful = (this._view?.diplo?.lawfulWars || []).includes(realmId);
+        const casusNote = `<p class="war-casus ${lawful ? 'ok' : 'bad'}">${P.icon(lawful ? 'scroll' : 'bolt')} ${P.esc(L(lawful ? 'war.casusYes' : 'war.casusNo', { stab }))}</p>`;
         this._lastFocus = document.activeElement; this._dialogCard = null;
         this._els.dialogBody.innerHTML = `<div class="help-content war-confirm-dialog">
             <span class="eyebrow">${P.esc(L('realm.wars').toUpperCase())}</span>
             <h2 id="eu-dialog-title">${P.esc(L('war.confirmTitle'))}</h2>
-            <div class="war-confirm-target">${P.shield(realmId)}<div><p>${P.costHtml(L('war.confirmBody', { name: realmName, mp, stab }))}</p>${sizeNote}</div></div>
+            <div class="war-confirm-target">${P.shield(realmId)}<div><p>${P.costHtml(L('war.confirmBody', { name: realmName, mp, stab }))}</p>${casusNote}${sizeNote}</div></div>
             ${defHtml}
             <div class="detail-actions">
                 <button type="button" class="danger-btn primary-danger" data-realm-cmd="${isNpr ? 'warOnNpr' : 'declareWar'}" data-realm="${P.esc(realmId)}" data-close-dialog="1">${P.icon('swords')} ${P.esc(L('war.confirmBtn'))} ${P.mpChip('mil', mp)}</button>
@@ -1669,17 +1668,21 @@ const EUHud = {
             : (defaultArea && ports.find(n => map?.provinceByName?.[n]?.area === defaultArea)) || ports[0] || '';
         const landTypes = ['infantry', 'cavalry', 'artillery'].filter(k => prices[k]);
         const seaTypes = ['lightShip', 'galley', 'heavyShip'].filter(k => prices[k]);
-        const renderRow = (type, isSea) => {
+        // One row per Unit kind; the count moves by the −/+ buttons only (the
+        // field is read-only). Mercenaries have their own column: same action,
+        // same MIL, but no Manpower and a dearer coin.
+        const renderRow = (type, isSea, merc = false) => {
             const pr = prices[type] || {};
-            const hasMerc = !isSea && pr.mercenary != null;
+            const price = merc ? pr.mercenary : pr.regular;
+            if (merc && price == null) return '';
             const role = L('recruit.' + type + 'Role');
             const qBtn = P.helpBtn ? P.helpBtn(type, 'eu-help-inline') : '';
-            return `<div class="recruit-row" data-r-type="${type}" data-r-sea="${isSea ? '1' : '0'}">
-                <div class="recruit-row-name"><b data-term="${type}">${P.esc(L('recruit.' + type))}${qBtn}</b><small>${P.mpChip('ducats', pr.regular)}${hasMerc ? ` · ${P.esc(L('recruit.merc'))} ${P.mpChip('ducats', pr.mercenary)}` : ''}</small>${role ? `<span class="recruit-role">${P.esc(role)}</span>` : ''}</div>
-                ${hasMerc ? `<label class="recruit-merc"><input type="checkbox" data-r-merc><span data-term="mercenary">${P.esc(L('recruit.merc'))}</span></label>` : '<span></span>'}
-                <div class="recruit-stepper"><button type="button" data-r-step="-1" aria-label="−">−</button><input type="number" data-r-count min="0" max="20" value="0" aria-label="${P.esc(L('recruit.' + type))}"><button type="button" data-r-step="1" aria-label="+">+</button></div>
+            return `<div class="recruit-row" data-r-type="${type}" data-r-sea="${isSea ? '1' : '0'}" data-r-merc="${merc ? '1' : '0'}">
+                <div class="recruit-row-name"><b data-term="${type}">${P.esc(L('recruit.' + type))}${qBtn}</b><small>${P.mpChip('ducats', price)}${merc ? '' : (isSea ? '' : ` · 1 ${P.esc(L('realm.available')).toLowerCase()}`)}</small>${role && !merc ? `<span class="recruit-role">${P.esc(role)}</span>` : ''}</div>
+                <div class="recruit-stepper"><button type="button" data-r-step="-1" aria-label="−" disabled>−</button><output data-r-count aria-label="${P.esc(L('recruit.' + type))}">0</output><button type="button" data-r-step="1" aria-label="+">+</button></div>
             </div>`;
         };
+        const mercMax = army.mercenaryPerTurn ?? 3;
         this._lastFocus = document.activeElement; this._dialogCard = null;
         this._els.dialogBody.innerHTML = `<div class="help-content recruit-dialog">
             <span class="eyebrow">${P.esc(L('recruit.kicker'))}</span>
@@ -1698,6 +1701,11 @@ const EUHud = {
                     <label class="recruit-select">${P.esc(L('recruit.landWhere'))}<select data-r-land-where ${areas.length ? '' : 'disabled'}>${areas.map(a => `<option value="${P.esc(a)}" ${a === defaultArea ? 'selected' : ''}>${P.esc(P.area(a))}</option>`).join('')}</select></label>
                     ${landTypes.map(k => renderRow(k, false)).join('')}
                 </div>
+                <div class="recruit-col recruit-col-merc">
+                    <h3>${P.icon('coin')} ${P.esc(L('recruit.mercHeading'))} ${P.helpBtn ? P.helpBtn('mercenary', 'eu-help-inline') : ''}</h3>
+                    <p class="recruit-col-note">${P.esc(L('recruit.mercNote', { n: mercMax }))}</p>
+                    ${landTypes.map(k => renderRow(k, false, true)).join('')}
+                </div>
                 <div class="recruit-col">
                     <h3>${P.icon('ship')} ${P.esc(L('recruit.seaHeading'))} ${P.helpBtn ? P.helpBtn('ships', 'eu-help-inline') : ''}</h3>
                     <label class="recruit-select">${P.esc(L('recruit.seaWhere'))}<select data-r-sea-where ${ports.length ? '' : 'disabled'}>${ports.length ? ports.map(n => `<option value="${P.esc(n)}" ${n === defaultPort ? 'selected' : ''}>${P.esc(P.city(n))}</option>`).join('') : `<option value="">${P.esc(L('recruit.noPorts'))}</option>`}</select></label>
@@ -1707,7 +1715,6 @@ const EUHud = {
             <div class="recruit-footer">
                 <div class="recruit-total"><span>${P.esc(L('recruit.total'))}:</span><b data-r-total>${P.mpChip('ducats', 0)} ${P.mpChip('mil', mpCost)}</b><small data-r-warn></small></div>
                 <div class="recruit-footer-btns">
-                    ${defaultArea && active ? `<button type="button" data-r-quick>${P.esc(L('info.quickInf'))} ${P.mpChip('ducats', prices.infantry?.regular ?? 2)}</button>` : ''}
                     ${(res.exhausted || 0) > 0 ? `<button type="button" data-realm-cmd="refreshManpower" data-count="${Math.min(res.exhausted, army.refreshPerPower ?? 3)}" data-close-dialog="1" ${mil >= mpCost ? '' : 'disabled'}>${P.costHtml(L('realm.refreshMp', { n: army.refreshPerPower ?? 3 }))}</button>` : ''}
                     <button type="button" class="primary" data-r-submit disabled>${P.esc(L('recruit.submit'))}</button>
                 </div>
@@ -1717,12 +1724,13 @@ const EUHud = {
         const read = () => {
             const landWhere = /** @type {HTMLSelectElement} */ (body.querySelector('[data-r-land-where]'))?.value || '';
             const seaWhere = /** @type {HTMLSelectElement} */ (body.querySelector('[data-r-sea-where]'))?.value || '';
-            const lines = []; let cost = 0, regularMen = 0;
+            const lines = []; let cost = 0, regularMen = 0, mercs = 0;
             for (const row of body.querySelectorAll('.recruit-row')) {
-                const count = Math.max(0, Math.min(20, Number(/** @type {HTMLInputElement} */ (row.querySelector('[data-r-count]')).value) || 0));
+                const count = Math.max(0, Math.min(20, Number(row.querySelector('[data-r-count]').textContent) || 0));
                 if (!count) continue;
                 const type = row.dataset.rType, isSea = row.dataset.rSea === '1';
-                const merc = !!/** @type {HTMLInputElement} */ (row.querySelector('[data-r-merc]'))?.checked;
+                const merc = row.dataset.rMerc === '1';
+                if (merc) mercs += count;
                 const where = isSea ? (seaWhere ? 'port:' + seaWhere : '') : landWhere;
                 if (!where) continue;
                 const unitPrice = Number(merc ? prices[type]?.mercenary : prices[type]?.regular) || 0;
@@ -1730,10 +1738,15 @@ const EUHud = {
                 if (!isSea && !merc) regularMen += count;
                 lines.push({ type, where, count, mercenary: merc });
             }
-            return { lines, cost, regularMen };
+            return { lines, cost, regularMen, mercs };
         };
         const update = () => {
-            const { lines, cost, regularMen } = read();
+            const { lines, cost, regularMen, mercs } = read();
+            for (const row of body.querySelectorAll('.recruit-row')) {
+                const n = Number(row.querySelector('[data-r-count]').textContent) || 0;
+                const minus = row.querySelector('[data-r-step="-1"]'); if (minus) minus.disabled = n <= 0;
+                const plus = row.querySelector('[data-r-step="1"]'); if (plus) plus.disabled = n >= 20 || (row.dataset.rMerc === '1' && mercs >= mercMax);
+            }
             const tot = body.querySelector('[data-r-total]');
             const warn = body.querySelector('[data-r-warn]');
             const submit = /** @type {HTMLButtonElement} */ (body.querySelector('[data-r-submit]'));
@@ -1742,7 +1755,8 @@ const EUHud = {
                 : !lines.length ? L('recruit.noUnits')
                 : cost > ducats ? `Не хватает дукатов (${Math.round(ducats)}/${cost})`
                 : mil < mpCost ? `Нужно ${mpCost} ${L('stat.mil')}`
-                : regularMen > (res.available ?? 0) ? `Не хватает резерва (${res.available ?? 0}/${regularMen})` : '';
+                : regularMen > (res.available ?? 0) ? `Не хватает резерва (${res.available ?? 0}/${regularMen})`
+                : mercs > mercMax ? L('recruit.mercLimit', { n: mercMax }) : '';
             if (warn) warn.textContent = err;
             if (submit) submit.disabled = !active || !lines.length;
         };
@@ -1750,13 +1764,9 @@ const EUHud = {
         dlg.addEventListener('click', ev => {
             const stepBtn = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (ev.target).closest('[data-r-step]'));
             if (stepBtn) {
-                const inp = /** @type {HTMLInputElement} */ (stepBtn.parentElement.querySelector('[data-r-count]'));
-                inp.value = String(Math.max(0, Math.min(20, (Number(inp.value) || 0) + Number(stepBtn.dataset.rStep))));
+                const out = stepBtn.parentElement.querySelector('[data-r-count]');
+                out.textContent = String(Math.max(0, Math.min(20, (Number(out.textContent) || 0) + Number(stepBtn.dataset.rStep))));
                 update();
-            }
-            if (/** @type {HTMLElement} */ (ev.target).closest('[data-r-quick]') && defaultArea) {
-                if (this._onContent) this._onContent({ t: 'recruit', lines: [{ type: 'infantry', where: defaultArea, count: 1 }] });
-                this.closeDialog();
             }
             if (/** @type {HTMLElement} */ (ev.target).closest('[data-r-submit]')) {
                 const { lines } = read();
@@ -1856,9 +1866,7 @@ const EUHud = {
         const infList = this._view && P.areaInfluence ? P.areaInfluence(this._view, name) : [];
         const infTotal = infList.reduce((s, x) => s + x.value, 0);
         const infMax = (this._view && this._view.diplo && this._view.diplo.influenceMax) || 5;
-        const infHtml = `<div class="area-inf-box"><div class="section-heading"><span>${P.esc(L('info.influenceHeading'))}</span><small>${infTotal}/${infMax}</small></div>${infList.length
-            ? `<div class="area-inf-list">${infList.map(it => `<button type="button" class="area-inf-chip${it.mine ? ' mine' : ''}" data-realm-go="${P.esc(it.realm)}">${P.shield(it.realm, 'mini-shield')}<span>${P.esc(P.realm(it.realm))}</span><b>${it.value}</b></button>`).join('')}</div>`
-            : `<small class="muted">${P.esc(L('info.noInfluence'))}</small>`}</div>`;
+        const infHtml = infList.length ? `<div class="area-inf-box"><div class="section-heading"><span>${P.esc(L('info.influenceHeading'))}</span><small>${infTotal}/${infMax}</small></div><div class="area-inf-list">${infList.map(it => `<button type="button" class="area-inf-chip${it.mine ? ' mine' : ''}" data-realm-go="${P.esc(it.realm)}">${P.shield(it.realm, 'mini-shield')}<span>${P.esc(P.realm(it.realm))}</span><b>${it.value}</b></button>`).join('')}</div></div>` : '';
         const cityTags = p => {
             if (!this._view || !P.cityStatus) return '';
             const row = (this._view.sieges && this._view.sieges.provinces || []).find(r => r.name === p.name);
@@ -1975,10 +1983,21 @@ const EUHud = {
         return label.includes('{n}') ? label.split('{n}').join(String(count)) : String(count) + ' ' + label.trim();
     },
     hideInfo() { this.setTab('events'); },
-    setTargetState(mode, areas = [], naval = []) {
+    setTargetState(mode, areas = [], naval = [], from = null) {
         this._targetMode = mode || null;
         this._targetAreas = new Set(areas || []);
         this._navalTargets = new Set(naval || []);
+        this._targetFrom = from || null;
+    },
+    /** The plain reason a neighbouring Area cannot be marched into from `from`. */
+    _marchBlockedReason(area) {
+        const rows = (this._view?.movementBlocked || []).filter(r => r.to === area && (!this._targetFrom || r.from === this._targetFrom));
+        if (!rows.length) return '';
+        const reason = String(rows[0].reason || '');
+        if (/Military Access в этой нейтральной/.test(reason)) return t('hover.neutralArea');
+        if (/MIL, включая горную/.test(reason)) return t('hover.mountainMil', { cost: (reason.match(/\d+/) || [''])[0] });
+        if (/Hostile, Neutral или Distant/.test(reason)) return t('hover.stopsFirst');
+        return reason;
     },
     showHover(province, position, row) {
         const el = this._els.hover;
@@ -2022,8 +2041,9 @@ const EUHud = {
         const off = province.offLimits;
         let cta = '';
         if (this._targetMode === 'march' && areaName) {
-            if (this._targetAreas.has(areaName)) cta = `<span class="hover-cta">${P.costHtml(L('hover.marchHere', { cost: this._view?.army?.recruitMP ?? 1 }))}</span>`;
-            else cta = `<span class="hover-dim">${P.esc(L('hover.outOfReach'))}</span>`;
+            const route = (this._view?.movement || []).find(r => r.to === areaName && (!this._targetFrom || r.from === this._targetFrom));
+            if (this._targetAreas.has(areaName)) cta = `<span class="hover-cta">${P.costHtml(L('hover.marchHere', { cost: route?.mil ?? this._view?.army?.recruitMP ?? 1 }))}</span>`;
+            else { const why = this._marchBlockedReason(areaName); cta = `<span class="hover-dim">${P.esc(why || L('hover.outOfReach'))}</span>`; }
         } else if (!off) {
             cta = `<span class="hover-cta">${P.esc(L('hover.clickInspect'))}</span>`;
         }
