@@ -63,6 +63,15 @@ function buildMesh(scene, data, name) {
     return m;
 }
 
+function logGraphicsAdapter(engine, context) {
+    try {
+        const gl = engine._gl;
+        const debug = gl.getExtension('WEBGL_debug_renderer_info');
+        const renderer = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+        console.info(`[ArcEngine GPU] ${context}: ${renderer} (requested high-performance)`);
+    } catch { /* Some browsers mask the renderer string; powerPreference is still requested. */ }
+}
+
 function modelMaterial(scene, name, color, data) {
     const material = toonMaterial(scene, name, data.texture ? '#ffffff' : color);
     if (data.texture && data.uv) {
@@ -75,7 +84,11 @@ function modelMaterial(scene, name, color, data) {
 export class Board {
     constructor(canvas, handlers) {
         this.h = handlers;
-        this.engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, antialias: true });
+        this.engine = new BABYLON.Engine(canvas, true, {
+            preserveDrawingBuffer: true, stencil: true, antialias: true,
+            powerPreference: 'high-performance',
+        });
+        logGraphicsAdapter(this.engine, 'board');
         const scene = this.scene = new BABYLON.Scene(this.engine);
         scene.clearColor = new BABYLON.Color4(0.05, 0.04, 0.035, 1);
         scene.ambientColor = new BABYLON.Color3(0.3, 0.3, 0.3);
@@ -571,7 +584,8 @@ export class Board {
 /** Preview of one witcher miniature (lobby); turned by dragging, never by itself. */
 export class Preview {
     constructor(canvas) {
-        this.engine = new BABYLON.Engine(canvas, true, { antialias: true });
+        this.engine = new BABYLON.Engine(canvas, true, { antialias: true, powerPreference: 'high-performance' });
+        logGraphicsAdapter(this.engine, 'lobby preview');
         const s = this.scene = new BABYLON.Scene(this.engine);
         s.clearColor = new BABYLON.Color4(0, 0, 0, 0);
         const cam = new BABYLON.ArcRotateCamera('pc', -Math.PI / 2, 1.25, 2.2, new BABYLON.Vector3(0, 0.45, 0), s);
