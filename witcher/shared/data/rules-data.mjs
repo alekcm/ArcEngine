@@ -114,7 +114,7 @@ export const COLOR_SHORT = { blue: 'синяя', red: 'красная', green: '
 /** Seat colours for player bases/UI, in school order — the school colour is the base of the miniature. */
 export const BOT_NAMES = ['Весемир', 'Ламберт', 'Эскель', 'Койон', 'Лето'];
 
-/** Base game monster pool: MON-01..28 (28 cards, База.md p. 4). 29 Кащей, 30 Тролль, 31 Сирена are expansions. */
+/** Base game monster pool: MON-01..28 (28 cards, База.md p. 4). 29 Кащей and 30 Тролль are expansions; Сирена is excluded. */
 export const BASE_MONSTERS = Array.from({ length: 28 }, (_, i) => 'MON-' + String(i + 1).padStart(2, '0'));
 
 // ---------------------------------------------------------------------------------------------

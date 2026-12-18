@@ -131,7 +131,7 @@ async function skellige() {
     console.log('Скеллиге: 1');
 }
 /** «Чародеи»: mage action cards and trophies as printed (whole 579 × 899 cell); the small cards of
- *  Кащей (r5c1) and Сирена (r5c3) of the monster atlas (the extra-monster set). */
+ *  Кащей (r5c1) of the monster atlas (the extra-monster set). */
 /** «Чародеи»: only the personal cards (MAGE-UNIQUE-01..05). */
 async function mageUniques() {
     for (const c of MAGE_UNIQUES) await cut('MU', c.cell, { x: 0, y: 0, w: W, h: H }, `${c.id}.webp`, 480);
@@ -142,8 +142,8 @@ async function mages() {
     for (const c of MAGE_COMMON) await cut(c.id.startsWith('M-A-') ? 'MA' : 'MB', c.cell, { x: 0, y: 0, w: W, h: H }, `${c.id}.webp`, 480);
     for (const c of MAGE_START) await cut('MS', c.cell, { x: 0, y: 0, w: W, h: H }, `${c.id}.webp`, 480);
     for (const t of MAGE_TROPHIES) await cut('MT-' + t.mage, t.cell, { x: 0, y: 0, w: W, h: H }, `${t.id}.webp`, 420);
-    for (const m of MONSTERS.filter(m => m.id === 'MON-29' || m.id === 'MON-31')) await cut('MON', m.cell, { x: 0, y: 0, w: W, h: 600 }, `${m.id}.webp`, 420);
-    console.log('чародеи:', MAGE_COMMON.length + MAGE_START.length + MAGE_TROPHIES.length, '+ Кащей и Сирена');
+    for (const m of MONSTERS.filter(m => m.id === 'MON-29')) await cut('MON', m.cell, { x: 0, y: 0, w: W, h: 600 }, `${m.id}.webp`, 420);
+    console.log('чародеи:', MAGE_COMMON.length + MAGE_START.length + MAGE_TROPHIES.length, '+ Кащей');
 }
 const only = process.argv[2];
 if (only === 'mages') await mages();

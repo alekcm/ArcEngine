@@ -643,7 +643,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.attack.printed.pick-strike::after { bottom: 0; }
 .card.attack.printed.pick-bite::after { top: 0; }
 .ruin { width: 30px; height: 30px; border-radius: 50%; background: #5a5246 center / cover; border: 2px solid #a89a80; display: inline-block; vertical-align: middle; box-shadow: 0 2px 5px #000a; }
-.ruin:not([data-id]) { background: radial-gradient(#7a6e5c, #3c352c); }
+.ruin:not([data-id]) { background: #5a5246 url('assets/tokens/ruin-city.png') center / cover; }
 .ruins-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .mslot.legend { border-color: #b07a2a; }
 .mslot.legend { height: auto; align-items: flex-start; }

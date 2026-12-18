@@ -11,7 +11,7 @@ test('supplied model textures, school markers, and ship are available', () => {
         assert.ok(has(`assets/models/w-${id}.jpg`), id);
         assert.ok(has(`assets/tokens/${id}.png`), id);
     }
-    for (const m of MONSTERS.filter(m => m.id !== 'MON-31')) assert.ok(has(`assets/models/${m.id}.jpg`), m.id);
+    for (const m of MONSTERS) assert.ok(has(`assets/models/${m.id}.jpg`), m.id);
     for (const m of LEGENDS) assert.ok(has(`assets/models/${m.id}.jpg`), m.id);
     assert.ok(has('assets/models/DAGON.jpg'));
     assert.ok(has('assets/models/SHIP.jpg'));

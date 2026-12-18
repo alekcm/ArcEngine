@@ -4,6 +4,7 @@
 import { SCHOOLS } from '/shared/data/rules-data.mjs';
 import { MONSTER, LOC } from '/shared/engine/util.mjs';
 import { toonMaterial } from './toon.js';
+import { markerArtwork } from './markers.mjs';
 import { Relief, BOARD_TOON } from './relief.js';
 
 // Board pins: pixel coordinates of the location number badges on Игровой стол.jpg.
@@ -479,14 +480,14 @@ export class Board {
             if (this.markers[key]) continue;
             // Hunting quests: a round token; event quests: a square token (like the cardboard ones).
             // Vulnerability tokens: a thicker hexagon on the other side of the location pin.
-            const c = BABYLON.MeshBuilder.CreateCylinder('mk' + key, { diameter: mk.ruin ? 0.36 : mk.vuln ? 0.34 : mk.quest ? 0.3 : 0.26, height: mk.ruin ? 0.09 : mk.vuln ? 0.08 : 0.05, tessellation: mk.ruin ? 9 : mk.vuln ? 6 : mk.quest ? 4 : 24 }, this.scene);
+            const c = BABYLON.MeshBuilder.CreateCylinder('mk' + key, { diameter: mk.ruin ? 0.36 : mk.tavern ? 0.32 : mk.vuln ? 0.34 : mk.quest ? 0.3 : 0.26, height: mk.ruin ? 0.09 : mk.vuln ? 0.08 : 0.05, tessellation: mk.ruin || mk.tavern ? 32 : mk.vuln ? 6 : mk.quest ? 4 : 24 }, this.scene);
             const m = new BABYLON.StandardMaterial('mkm' + key, this.scene);
             m.diffuseColor = BABYLON.Color3.FromHexString(mk.color); m.emissiveColor = BABYLON.Color3.FromHexString(mk.color).scale(0.25);
             c.material = m; c.isPickable = false;
-            const token = mk.vuln ? 'vuln-' + mk.terrain : mk.quest ? 'quest' : mk.school;
-            if (token) this.tokenFace(c, token, mk.vuln ? 0.34 : mk.quest ? 0.3 : 0.26, mk.vuln ? 0.08 : 0.05);
+            const token = markerArtwork(mk);
+            if (token) this.tokenFace(c, token, mk.ruin ? 0.36 : mk.tavern ? 0.32 : mk.vuln ? 0.34 : mk.quest ? 0.3 : 0.26, mk.ruin ? 0.09 : mk.vuln ? 0.08 : 0.05);
             c.metadata = { dy: mk.ruin ? 0.045 : mk.vuln ? 0.04 : 0.03 + (mk.i || 0) * 0.05 };
-            c.position = this.ground(pinWorld(mk.loc).add(mk.ruin ? new BABYLON.Vector3(0.05, 0.045, 0.45) : mk.vuln ? new BABYLON.Vector3(0.42, 0.04, -0.05) : new BABYLON.Vector3(-0.42 + (mk.i || 0) * 0.14, 0.03 + (mk.i || 0) * 0.05, -0.05)));
+            c.position = this.ground(pinWorld(mk.loc).add(mk.ruin ? new BABYLON.Vector3(0.05, 0.045, 0.45) : mk.tavern ? new BABYLON.Vector3(-0.3, 0.03, 0.4) : mk.vuln ? new BABYLON.Vector3(0.42, 0.04, -0.05) : new BABYLON.Vector3(-0.42 + (mk.i || 0) * 0.14, 0.03 + (mk.i || 0) * 0.05, -0.05)));
             this.shadows.addShadowCaster(c);
             this.markers[key] = c;
         }

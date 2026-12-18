@@ -1,3 +1,4 @@
+import { specialLocationMarkers } from './markers.mjs';
 // Client entry: connection and reconnect, message routing, event feedback (sound, banners,
 // camera), hotkeys. Rendering lives in lobby.js, hud.js, prompt.js, fight.js, poker.js; the 3D
 // table in board.js.
@@ -128,8 +129,7 @@ function onState(m) {
     for (const tr of v.traps || []) markers.push({ key: `t${tr.id}`, loc: tr.loc, color: SCHOOLS[v.players[tr.owner].school].color, i: 3 + markers.filter(m => m.loc === tr.loc).length, quest: true });
     // «Уязвимости и особые атаки»: face-down vulnerability tokens (a dark-red hexagon).
     for (const vt of v.vulnBoard || []) markers.push({ key: `v${vt.terrain}-${vt.loc}`, loc: vt.loc, color: '#8a2a22', terrain: vt.terrain, vuln: true });
-    // «Легендарная охота»: face-down ruin tokens (a grey stone) and the legendary monster.
-    for (const loc of (v.legend && v.legend.ruins) || []) markers.push({ key: `r${loc}`, loc, color: '#8c8272', ruin: true });
+    markers.push(...specialLocationMarkers(v));
     b.syncMarkers(markers);
     b.syncLegend(v.legend);
     b.syncSkellige(v.sk);

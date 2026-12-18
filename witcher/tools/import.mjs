@@ -125,7 +125,8 @@ function importMonsters() {
     const out = [];
     for (const line of md.split('\n')) {
         const m = /^\| (MON-\d\d) \| \[([^\]]+)\]\(#mon-\d\d\) \| (r\dc\d) \| (I+) \| (\d+) \| \[([^\]]+)\]/.exec(line);
-        if (!m) continue;
+        // Siren is intentionally excluded from the playable monster roster.
+        if (!m || m[1] === 'MON-31') continue;
         out.push({ id: m[1], name: m[2], cell: m[3], level: ROMAN[m[4]], life: Number(m[5]), model: m[6] });
     }
     const sections = md.split(/<a id="mon-(\d\d)"><\/a>/);
@@ -270,7 +271,7 @@ export function buildData() {
     if (starter.length !== 70) fail('expected 70 starter cards, got ' + starter.length);
     if (common.length !== 90) fail('expected 90 common cards, got ' + common.length);
     if (data.attacks.length !== 20) fail('expected 20 monster attack cards');
-    if (data.monsters.length !== 31) fail('expected 31 monsters');
+    if (data.monsters.length !== 30) fail('expected 30 playable monsters');
     return data;
 }
 
