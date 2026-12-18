@@ -233,6 +233,16 @@ export class Board {
         this.shadows.getShadowMap().refreshRate = BABYLON.RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     }
 
+    dispose() {
+        if (this.disposed) return;
+        this.disposed = true;
+        clearTimeout(this.shadowRefreshTimer);
+        this.engine.stopRenderLoop();
+        this.cam.detachControl();
+        this.scene.dispose();
+        this.engine.dispose();
+    }
+
     invalidateShadows() {
         clearTimeout(this.shadowRefreshTimer);
         this.shadowRefreshTimer = setTimeout(() => {

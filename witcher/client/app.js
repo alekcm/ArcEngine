@@ -35,6 +35,11 @@ function updateTitle() {
     else if (v.turn && v.players[v.turn.seat]) t = `Ходит ${v.players[v.turn.seat].name}`;
     document.title = t ? `${t} — Ведьмак: Старый мир` : TITLE0;
 }
+function releaseBoard() {
+    if (!board) return;
+    board.dispose();
+    board = S.board = null;
+}
 function ensureBoard() {
     if (board) return board;
     board = S.board = new Board($('scene'), {
@@ -91,15 +96,14 @@ function onMessage(m) {
             break;
         case 'lobby':
             S.lobby = m;
-            if (m.phase === 'lobby') { S.view = null; $('hud').classList.add('hidden'); hideGameLayers(); updateTitle(); }
+            if (m.phase === 'lobby') { releaseBoard(); S.view = null; $('hud').classList.add('hidden'); hideGameLayers(); updateTitle(); }
             renderLobby();
-            if (m.phase === 'lobby') ensureBoard();
             break;
         case 'state': onState(m); break;
         case 'error': toast(m.err); break;
         case 'notice': toast(m.text, 'info'); break;
         case 'chat': S.chat.push(m.msg); renderChat(); if (S.ui.tab !== 'chat') toast(`${m.msg.from}: ${m.msg.text}`, 'info'); break;
-        case 'reset': S.view = null; hideGameLayers(); updateTitle(); break;
+        case 'reset': releaseBoard(); S.view = null; hideGameLayers(); updateTitle(); break;
     }
 }
 function hideGameLayers() {
