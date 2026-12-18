@@ -6,10 +6,7 @@ import { MONSTER, LOC } from '/shared/engine/util.mjs';
 import { toonMaterial } from './toon.js';
 import { markerArtwork } from './markers.mjs';
 import { markerOffset, shipOffset } from './marker-positions.mjs';
-import { Relief, BOARD_TOON, REGIONS, footPx } from './relief.js';
-import { chooseFigureSpot } from './figure-layout.mjs';
-import { boardScaling } from './render-performance.mjs';
-import { disposeOwned } from './scene-resources.mjs';
+import { Relief, BOARD_TOON } from './relief.js';
 
 // Board pins: pixel coordinates of the location number badges on Игровой стол.jpg.
 const PINS = {
@@ -23,45 +20,14 @@ const PINS = {
 /** Locations whose name banner is printed to the right of the badge (elsewhere it is to the left). */
 const BANNER_RIGHT = new Set([0, 1, 5, 6, 9, 12, 13]);
 /** «Скеллиге»: the divisions of the Dagon track under his location (index 0 = the bottom one). */
-const DAGON_TRACK = [[2035, 1300], [2035, 1100], [2035, 905], [2035, 715]];
+const DAGON_TRACK = [[2178, 1300], [2178, 1100], [2178, 905], [2178, 715]];
 const pxWorld = ([x, y]) => new BABYLON.Vector3(((x - 2050) / 3375 - 0.5) * MAP_W, 0, (0.5 - (y - 270) / 2777) * MAP_H);
 const MAP_W = 16, MAP_H = 16 * 2777 / 3375;
 // School crests, measured on continent.jpg in image pixels.
 const SCHOOL_CREST = { 0: [3712, 1578], 1: [1447, 345], 3: [3762, 141], 10: [2533, 1747], 15: [3944, 2312], 17: [3162, 2930] };
 const imageWorld = ([x, y]) => new BABYLON.Vector3((x / 4096 - 0.5) * MAP_W, 0, (0.5 - y / 3370) * MAP_H);
-const badgeWorld = n => {
-    if (!PINS[n] || n > 21) return pinWorld(n);
-    const [x, y] = pxImage(PINS[n]), [dx, dy] = markerOffset(n);
-    return imageWorld([x + dx, y + dy]);
-};
 /** Board pins are in the pixels of the original scan; continent.jpg is its crop (4096 × 3370). */
 const pxImage = ([x, y]) => [(x - 2050) * 4096 / 3375, (y - 270) * 3370 / 2777];
-// Protect every action plaque, badge, school crest and built-up area, not only the target's.
-const FIGURE_OBSTACLES = [
-    ...Object.entries(PINS).filter(([n]) => +n <= 21).flatMap(([n, pin]) => {
-        const [x, y] = pxImage(pin), [dx, dy] = markerOffset(+n);
-        const plate = BANNER_RIGHT.has(+n) ? { x0: x + 22, y0: y - 60, x1: x + 350, y1: y + 68 }
-            : { x0: x - 350, y0: y - 60, x1: x - 22, y1: y + 68 };
-        return [plate, { x: x + dx, y: y + dy, r: 70 }];
-    }),
-    ...Object.values(SCHOOL_CREST).map(([x, y]) => ({ x, y, r: 65 })),
-    ...REGIONS.flatMap(r => r.buildings.map(b => ({ x: b.x, y: b.y, r: footPx(b) }))),
-    ...REGIONS.flatMap(r => r.props.filter(p => ['house', 'hut', 'longhouse', 'watchtower', 'ruin'].includes(p.kind))
-        .map(p => ({ x: p.x, y: p.y, r: p.kind === 'house' ? 30 : 20 }))),
-];
-const FIGURE_SPOTS = new Map();
-function figureSpot(loc, legendary) {
-    if (!PINS[loc] || +loc > 21) return pinWorld(loc).add(new BABYLON.Vector3(0.72, 0, 0.65));
-    const key = `${loc}:${legendary}`;
-    if (!FIGURE_SPOTS.has(key)) {
-        const [x, y] = pxImage(PINS[loc]), [dx, dy] = markerOffset(loc);
-        const radius = (legendary ? 0.625 : 0.41) * 256 + 8;
-        FIGURE_SPOTS.set(key, chooseFigureSpot([x + dx, y + dy], radius, FIGURE_OBSTACLES,
-            { x0: 28, y0: 28, x1: 4068, y1: 3342 }));
-    }
-    const p = FIGURE_SPOTS.get(key);
-    return imageWorld([p.x, p.y]);
-}
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
 export const TERRAIN_HEX = { forest: '#3f9a3a', mountain: '#9aa0a8', water: '#2f86cf', joker: '#c49a3a' };
 
@@ -110,7 +76,7 @@ function modelMaterial(scene, name, color, data) {
 export class Board {
     constructor(canvas, handlers) {
         this.h = handlers;
-        this.engine = new BABYLON.Engine(canvas, true, { stencil: true, antialias: true });
+        this.engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, antialias: true });
         const scene = this.scene = new BABYLON.Scene(this.engine);
         scene.clearColor = new BABYLON.Color4(0.05, 0.04, 0.035, 1);
         scene.ambientColor = new BABYLON.Color3(0.3, 0.3, 0.3);
@@ -130,11 +96,8 @@ export class Board {
         const sun = this.sun = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(-0.45, -1, 0.55), scene);
         sun.position = new BABYLON.Vector3(8, 16, -8); sun.intensity = 0.95;
         sun.diffuse = new BABYLON.Color3(1, 0.94, 0.84); sun.specular = new BABYLON.Color3(0.25, 0.25, 0.25);
-        // Relief and miniatures make shadow rendering the board's heaviest GPU pass. A 1024px
-        // map with a smaller blur kernel is sufficient at this camera scale; 2048² + a 16px blur
-        // was disproportionately expensive on integrated GPUs and slowed even the lobby preview.
-        this.shadows = new BABYLON.ShadowGenerator(1024, sun);
-        this.shadows.useBlurExponentialShadowMap = true; this.shadows.blurKernel = 8; this.shadows.darkness = 0.35;
+        this.shadows = new BABYLON.ShadowGenerator(2048, sun);
+        this.shadows.useBlurExponentialShadowMap = true; this.shadows.blurKernel = 16; this.shadows.darkness = 0.35;
 
         this.buildTable();
         this.pins = {};
@@ -144,7 +107,7 @@ export class Board {
         // Everything placed on the board takes its height from it (ground()); until the painting is
         // read the board is flat, then resnap() lifts what already stands on it.
         this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, url: 'assets/continent.jpg', pins: Object.entries(PINS).map(([n, p]) => [...pxImage(p), BANNER_RIGHT.has(+n), +n]) });
-        this.relief.ready.then(() => { this.resnap(); this.invalidateShadows(); });
+        this.relief.ready.then(() => this.resnap());
         this.witchers = {};   // seat -> { root, school }
         this.monsters = {};   // slot -> { root, mon, loc }
         this.markers = {};    // track/hunt markers
@@ -161,12 +124,7 @@ export class Board {
         });
         this.initKeyPan();
         this.engine.runRenderLoop(() => scene.render());
-        const resize = () => {
-            this.engine.setHardwareScalingLevel(boardScaling(canvas.clientWidth, canvas.clientHeight));
-            this.engine.resize();
-        };
-        window.addEventListener('resize', resize);
-        resize();
+        window.addEventListener('resize', () => this.engine.resize());
         canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     }
 
@@ -201,17 +159,6 @@ export class Board {
         const sm = new BABYLON.StandardMaterial('sm', scene);
         sm.diffuseColor = new BABYLON.Color3(0.13, 0.11, 0.09); sm.specularColor = new BABYLON.Color3(0, 0, 0);
         slab.material = sm; slab.receiveShadows = true; slab.isPickable = false;
-        // The printed lower Dagon spaces are outside the map crop, on the wooden margin. Restore
-        // that strip from the scan instead of placing his miniature over the danger text.
-        const trackW = MAP_W * 130 / 3375;
-        const trackBase = BABYLON.MeshBuilder.CreateBox('trackBase', { width: trackW, depth: MAP_H, height: 0.12 }, scene);
-        trackBase.position.set(-MAP_W / 2 - trackW / 2, -0.065, 0);
-        trackBase.material = sm; trackBase.isPickable = false;
-        const track = BABYLON.MeshBuilder.CreateGround('dagonTrack', { width: trackW, height: MAP_H }, scene);
-        track.position.set(-MAP_W / 2 - trackW / 2, 0.001, 0);
-        const trackMat = toonMaterial(scene, 'dagonTrackMat', '#ffffff', BOARD_TOON);
-        trackMat.diffuseTexture = new BABYLON.Texture('assets/dagon-track.jpg', scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
-        trackMat.specularColor = new BABYLON.Color3(0, 0, 0); track.material = trackMat; track.receiveShadows = true; track.isPickable = false;
         const map = this.map = BABYLON.MeshBuilder.CreateGround('map', { width: MAP_W, height: MAP_H }, scene);
         map.position.y = 0.0;
         // the same toon lighting as the relief regions (relief.js), so they meet the flat board without a seam
@@ -220,23 +167,7 @@ export class Board {
         mt.anisotropicFilteringLevel = 8;
         mm.diffuseTexture = mt; mm.specularColor = new BABYLON.Color3(0, 0, 0);
         map.material = mm; map.receiveShadows = true; map.isPickable = true;
-        // The landscape is static. Reuse its expensive shadow map until a caster changes.
-        this.shadows.getShadowMap().refreshRate = BABYLON.RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-    }
-
-    invalidateShadows() {
-        // Board state arrives in bursts: each newly loaded miniature/marker is a caster. Resetting
-        // the one-shot shadow map for every caster made the renderer rebuild the full relief shadow
-        // repeatedly while the burst streamed in. Coalesce those changes and render one settled map.
-        clearTimeout(this.shadowRefreshTimer);
-        this.shadowRefreshTimer = setTimeout(() => {
-            this.shadowRefreshTimer = null;
-            if (!this.scene.isDisposed()) this.shadows.getShadowMap().resetRefreshCounter();
-        }, 250);
-    }
-    addShadowCaster(mesh) {
-        this.shadows.addShadowCaster(mesh);
-        this.invalidateShadows();
+        this.shadows.getShadowMap().refreshRate = 1;
     }
 
     /** A point of the board lifted onto the relief (y is added to its own height above the table). */
@@ -248,15 +179,14 @@ export class Board {
     /** The relief has been built: everything already on the board goes up onto it. */
     resnap() {
         const lift = (node, dy = 0) => { if (node) node.position.y = this.relief.heightAt(node.position.x, node.position.z) + dy; };
-        for (const n of Object.keys(this.rings)) { lift(this.rings[n], 0.13); lift(this.pins[n], 0.01); }
+        for (const n of Object.keys(this.rings)) { lift(this.rings[n], 0.03); lift(this.pins[n], 0.01); }
         for (const w of Object.values(this.witchers)) if (w.root) lift(w.root);
         for (const m of Object.values(this.monsters)) if (m.root) lift(m.root);
         if (this.legend && this.legend.root) lift(this.legend.root);
         if (this.sk?.mini?.root) lift(this.sk.mini.root);
         for (const ship of this.sk?.ships || []) lift(ship.node);
         for (const c of Object.values(this.markers)) lift(c, c.metadata ? c.metadata.dy : 0.03);
-        if (this.activeRing) lift(this.activeRing, 0.13);
-        for (const r of Object.values(this.searchRings || {})) lift(r, 0.13);
+        if (this.activeRing) lift(this.activeRing, 0.03);
     }
 
     buildPin(n) {
@@ -267,7 +197,7 @@ export class Board {
         disc.visibility = 0.0001; disc.isPickable = true; disc.metadata = { loc: n };
         this.pins[n] = disc;
         const ring = BABYLON.MeshBuilder.CreateTorus('ring' + n, { diameter: 0.62, thickness: 0.05, tessellation: 40 }, scene);
-        ring.position = badgeWorld(n).add(new BABYLON.Vector3(0, 0.13, 0));
+        ring.position = p.add(new BABYLON.Vector3(0, 0.03, 0));
         const rm = new BABYLON.StandardMaterial('rm' + n, scene);
         rm.emissiveColor = new BABYLON.Color3(0.55, 0.95, 0.4); rm.diffuseColor = new BABYLON.Color3(0, 0, 0); rm.disableLighting = true; rm.alpha = 0.9;
         ring.material = rm; ring.isPickable = false; ring.setEnabled(false);
@@ -297,12 +227,12 @@ export class Board {
         this.moveTargets = new Set(list);
         for (const n of list) if (!this.searchTargets.has(n)) this.rings[n].setEnabled(true);
         if (!this.activeRing) {
-            const r = this.activeRing = BABYLON.MeshBuilder.CreateTorus('active', { diameter: 0.72, thickness: 0.035, tessellation: 48 }, this.scene);
+            const r = this.activeRing = BABYLON.MeshBuilder.CreateTorus('active', { diameter: 0.86, thickness: 0.035, tessellation: 6 }, this.scene);
             const m = new BABYLON.StandardMaterial('am', this.scene);
             m.emissiveColor = new BABYLON.Color3(1, 0.78, 0.3); m.disableLighting = true; r.material = m; r.isPickable = false;
         }
         if (activeLoc == null) this.activeRing.setEnabled(false);
-        else { this.activeRing.setEnabled(true); this.activeRing.position = this.ground(badgeWorld(activeLoc).add(new BABYLON.Vector3(0, 0.13, 0))); }
+        else { this.activeRing.setEnabled(true); this.activeRing.position = this.ground(pinWorld(activeLoc).add(new BABYLON.Vector3(0, 0.03, 0.45))); }
     }
 
     /** Non-moving navigation hints for the currently selected location action. */
@@ -316,7 +246,7 @@ export class Board {
                 const r = BABYLON.MeshBuilder.CreateTorus('search' + n, { diameter: 0.78, thickness: 0.055, tessellation: 40 }, this.scene);
                 const m = new BABYLON.StandardMaterial('searchm' + n, this.scene);
                 m.emissiveColor = BABYLON.Color3.FromHexString('#54d9ee'); m.diffuseColor = new BABYLON.Color3(0, 0, 0); m.disableLighting = true; m.alpha = 0.95;
-                r.material = m; r.isPickable = false; r.position = this.ground(badgeWorld(n).add(new BABYLON.Vector3(0, 0.13, 0)));
+                r.material = m; r.isPickable = false; r.position = this.ground(pinWorld(n).add(new BABYLON.Vector3(0, 0.045, 0)));
                 this.searchRings[n] = r;
             }
             this.searchRings[n].setEnabled(true);
@@ -343,7 +273,7 @@ export class Board {
             model.scaling.setAll(scale);
             model.isPickable = false;
             model.material = modelMaterial(this.scene, name + 'mm', color, data);
-            this.addShadowCaster(model);
+            this.shadows.addShadowCaster(model);
             model.receiveShadows = true;
         }
         return { root, model };
@@ -383,7 +313,7 @@ export class Board {
             const k = Math.min(1, t), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
             node.position = BABYLON.Vector3.Lerp(from, to, e);
             node.position.y += Math.sin(k * Math.PI) * 0.8;
-            if (k >= 1) { node.position = to.clone(); this.invalidateShadows(); this.scene.onBeforeRenderObservable.remove(obs); }
+            if (k >= 1) { node.position = to.clone(); this.scene.onBeforeRenderObservable.remove(obs); }
         });
     }
     slide(node, to) {
@@ -391,7 +321,7 @@ export class Board {
         const obs = this.scene.onBeforeRenderObservable.add(() => {
             t += this.engine.getDeltaTime() / 300;
             node.position = BABYLON.Vector3.Lerp(from, to, Math.min(1, t));
-            if (t >= 1) { this.invalidateShadows(); this.scene.onBeforeRenderObservable.remove(obs); }
+            if (t >= 1) this.scene.onBeforeRenderObservable.remove(obs);
         });
     }
 
@@ -407,9 +337,9 @@ export class Board {
             if (s.mon && loc != null && !this.monsters[i]) {
                 const m = this.monsters[i] = { mon: s.mon, loc, loading: true };
                 const made = await this.makeModel(s.mon, '#8a7a6a', [0, 0.48, 0.65, 0.82][MONSTER[s.mon].level] || 0.65, 'm' + i);
-                if (this.monsters[i] !== m) { disposeOwned(made.root); continue; }
+                if (this.monsters[i] !== m) { made.root.dispose(); continue; }
                 Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
-                made.root.position = this.ground(figureSpot(loc, false));
+                made.root.position = this.ground(pinWorld(loc).add(new BABYLON.Vector3(0.72, 0, 0.65)));
                 this.appear(made.root);
             }
         }
@@ -418,7 +348,7 @@ export class Board {
     async syncLegend(L) {
         const cur = this.legend;
         if (!L) { if (cur && cur.root) this.vanish(cur.root); this.legend = null; return; }
-        const at = () => this.ground(figureSpot(L.loc, true));
+        const at = () => this.ground(pinWorld(L.loc).add(new BABYLON.Vector3(-0.82, 0, 0.65)));
         if (cur && cur.mon === L.mon) {
             if (cur.loc !== L.loc && cur.root) { cur.loc = L.loc; this.slide(cur.root, at()); }
             cur.loc = L.loc;
@@ -427,7 +357,7 @@ export class Board {
         if (cur && cur.loading) return;
         const m = this.legend = { mon: L.mon, loc: L.loc, loading: true };
         const made = await this.makeModel(L.mon, '#8a6a3a', 1.25, 'legend');
-        if (this.legend !== m) { disposeOwned(made.root); return; }
+        if (this.legend !== m) { made.root.dispose(); return; }
         Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
         made.root.position = at();
         this.appear(made.root);
@@ -438,7 +368,7 @@ export class Board {
             t += this.engine.getDeltaTime() / 500;
             const k = Math.min(1, t); const e = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
             node.scaling.setAll(Math.max(0.01, e));
-            if (k >= 1) { node.scaling.setAll(1); this.invalidateShadows(); this.scene.onBeforeRenderObservable.remove(obs); }
+            if (k >= 1) { node.scaling.setAll(1); this.scene.onBeforeRenderObservable.remove(obs); }
         });
     }
     vanish(node) {
@@ -446,7 +376,7 @@ export class Board {
         const obs = this.scene.onBeforeRenderObservable.add(() => {
             t += this.engine.getDeltaTime() / 400;
             node.scaling.setAll(Math.max(0.01, 1 - t)); node.position.y = t * 0.6;
-            if (t >= 1) { this.invalidateShadows(); this.scene.onBeforeRenderObservable.remove(obs); disposeOwned(node); }
+            if (t >= 1) { this.scene.onBeforeRenderObservable.remove(obs); node.dispose(); }
         });
     }
 
@@ -466,8 +396,8 @@ export class Board {
         for (const tile of Object.values(st.tiles)) tile.setEnabled(true);
         st.desiredTrack = sk.track;
         // Ships: a little longship next to the badge; slides from port to island.
-        while (st.ships.length > sk.ships.length) { disposeOwned(st.ships.pop().node); this.invalidateShadows(); }
-        for (const [n, tile] of Object.entries(st.tiles)) if (!sk.islands.includes(Number(n))) { disposeOwned(tile); delete st.tiles[n]; }
+        while (st.ships.length > sk.ships.length) st.ships.pop().node.dispose();
+        for (const [n, tile] of Object.entries(st.tiles)) if (!sk.islands.includes(Number(n))) { tile.dispose(); delete st.tiles[n]; }
         while (st.ships.length < sk.ships.length) st.ships.push({ node: this.makeShip('ship' + st.ships.length), loc: null });
         const at = (loc) => {
             const [dx, dy] = shipOffset(loc), scale = MAP_W / 4096;
@@ -493,7 +423,7 @@ export class Board {
         if (!st.mini) {
             const m = st.mini = { mon: 'DAGON', loading: true, track: sk.track };
             const made = await this.makeModel('DAGON', '#3a6a6a', 0.8, 'skmini');
-            if (st.mini !== m) { disposeOwned(made.root); return; }
+            if (st.mini !== m) { made.root.dispose(); return; }
             Object.assign(m, made, { loading: false });
             made.root.position = target(st.desiredTrack);
             made.root.setEnabled(st.active);
@@ -515,7 +445,7 @@ export class Board {
             model.scaling.setAll(0.65 / Math.max(1, data.w || 1, data.d || 1));
             model.material = modelMaterial(this.scene, name + 'material', '#805b38', data);
             model.isPickable = false;
-            this.addShadowCaster(model);
+            this.shadows.addShadowCaster(model);
         });
         return root;
     }
@@ -570,7 +500,7 @@ export class Board {
                 c.material = m; c.isPickable = false;
                 const token = markerArtwork(mk);
                 if (token) this.tokenFace(c, token, diameter, height);
-                this.addShadowCaster(c);
+                this.shadows.addShadowCaster(c);
                 this.markers[key] = c;
             }
             // Hunt and vulnerability markers share the printed terrain disc. Stack them vertically
@@ -587,11 +517,9 @@ export class Board {
                 const [x, y] = pxImage(PINS[mk.loc]), [dx, dyPx] = markerOffset(mk.loc, !!mk.tavern);
                 pos = imageWorld([x + dx, y + dyPx]);
             } else pos = pinWorld(mk.loc).add(mk.ruin ? new BABYLON.Vector3(0.05, 0, 0.45) : mk.quest ? new BABYLON.Vector3(-0.42 + (mk.i || 0) * 0.14, 0, -0.05) : BABYLON.Vector3.Zero());
-            const target = this.ground(pos.add(new BABYLON.Vector3(0, dy, 0)));
-            if (!c.position.equalsWithEpsilon(target)) this.invalidateShadows();
-            c.position = target;
+            c.position = this.ground(pos.add(new BABYLON.Vector3(0, dy, 0)));
         }
-        for (const k of Object.keys(this.markers)) if (!keep.has(k)) { disposeOwned(this.markers[k]); delete this.markers[k]; this.invalidateShadows(); }
+        for (const k of Object.keys(this.markers)) if (!keep.has(k)) { this.markers[k].dispose(); delete this.markers[k]; }
     }
 
     /** WASD (any keyboard layout: physical keys) pans the camera over the table, RTS style. */
@@ -674,7 +602,7 @@ export class Preview {
         this.key = school;
         const data = await fetchMesh('w-' + school);
         if (this.key !== school) return;
-        if (this.node) disposeOwned(this.node);
+        if (this.node) this.node.dispose();
         const root = new BABYLON.TransformNode('pv', this.scene);
         if (data) {
             const m = buildMesh(this.scene, data, 'pvm');
