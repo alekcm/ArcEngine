@@ -146,3 +146,21 @@ test('S1-05 Team Variant: an Event naming ›Castile asks Spain I which Team mem
     assert.equal(P.env.get('scriptRealm')(P.s, 'castile', { who: 'france', step: { op: 'gain' } }), 'aragon');
     assert.equal(P.env.get('scriptRealm')(P.s, 'spain', { who: 'france', step: { op: 'historicalRuler' } }), 'castile');
 });
+
+test('S1-05 Team Variant: when only one Team member can pay or be hit, the effect goes there without a question (S2-01)', () => {
+    const P = variantTable('S1-05', ['team-6p']);
+    for (const m of Object.values(P.s.mats)) if (m.ruler) m.ruler.dice = 0;
+    const seatOf = id => Object.entries(P.s.mats).find(([, m]) => m.id === id)[0] | 0;
+    const card = steps => ({ ...P.env.get('eventById')('155B'), program: { script: steps } });
+    P.mat('castile').ducats = 0; P.mat('aragon').ducats = 30;
+    P.env.get('scriptBegin')(P.s, card([{ op: 'each', who: ['castile'], steps: [{ op: 'pay', values: { ducats: 20 } }, { op: 'gain', values: { prestige: 1 } }] }]), 0, seatOf('france'), {});
+    assert.equal(P.s.contentEvent, null, 'no question: Spain II, the only one who can pay, paid');
+    assert.equal(P.mat('aragon').ducats, 10); assert.equal(P.mat('castile').ducats, 0);
+    P.mat('castile').monarch.mil = 0; P.mat('aragon').monarch.mil = 3;
+    P.env.get('scriptBegin')(P.s, card([{ op: 'each', who: ['spain'], steps: [{ op: 'gain', values: { mil: -2 } }] }]), 0, seatOf('france'), {});
+    assert.equal(P.mat('aragon').monarch.mil, 1, 'the bad effect hits the member who has something to lose');
+    assert.equal(P.mat('castile').monarch.mil, 0);
+    P.mat('castile').ducats = 30; P.mat('aragon').ducats = 30;
+    P.env.get('scriptBegin')(P.s, card([{ op: 'each', who: ['castile'], steps: [{ op: 'pay', values: { ducats: 20 } }] }]), 0, seatOf('france'), {});
+    assert.equal(P.s.contentEvent?.question?.seat, seatOf('castile'), 'both can pay: the Team decides');
+});

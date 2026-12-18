@@ -327,9 +327,12 @@ Flag cannot be Sieged, HRE/Italy p. 11).
   effect; `scriptRealm` then resolves that name to the pick, except Ruler ops
   (S2-01: "the historical Rulers of ›Castile/›Spain Events always go to
   ›Spain I"). The S2-01 clause "if only one of them can pay a cost or be hit
-  by a bad effect … it must be applied to that Team member" is a constraint on
-  the players' agreement that the engine does not evaluate (the choice is
-  shown; both members are offered). Bots resolving a DNPR Expansion take an
+  by a bad effect … it must be applied to that Team member" is enforced
+  first: `teamMemberAffected` reads the steps addressed to the Team's name
+  (`pay` costs via `scriptCanPay`; negative `gain` — Ducats always hit through
+  a forced Loan, a Power/Stability at its floor cannot; casualties/unrest/
+  claim/alliance losses against what the member has), and when exactly one
+  member qualifies the effect goes there with no question. Bots resolving a DNPR Expansion take an
   NPR Province: that is the printed Auto-resolution (§16b "Annex an adjacent
   NPR Province"); OR9's PR target is "may select" for a resolving player.
   Approximations: an added Realm is dealt its printed Setup Card (S3-02

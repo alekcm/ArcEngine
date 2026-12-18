@@ -16229,14 +16229,69 @@ function teamBeneficiarySteps(state, card) {
     for (const team of teams) {
         const seated = team.filter(id => matOf(state, id));
         if (seated.length < 2) continue;
-        const named = [...names].some(n => !['realm', 'self', 'actor', 'emperor', 'pope'].includes(n) && seated.includes(scriptRealm(state, n, { who: null, step: {} })));
-        if (!named) continue;
+        const aliases = [...names].filter(n => !['realm', 'self', 'actor', 'emperor', 'pope'].includes(n) && seated.includes(scriptRealm(state, n, { who: null, step: {} })));
+        if (!aliases.length) continue;
+        // S2-01: "if only one of them can pay a cost or be hit by a bad effect, and
+        // the other Team member would be unaffected, then this effect must be
+        // applied to the Team member that would be affected" — no choice then.
+        const addressed = teamAddressedSteps(card.program.script, aliases);
+        const able = seated.filter(id => teamMemberAffected(state, id, addressed));
+        const flag = id => ({ op: 'flag', key: 'teamBeneficiary:' + seated[0], value: id });
+        if (able.length === 1 && able.length < seated.length) { out.push({ who: able[0], scope: 'root', step: flag(able[0]) }); continue; }
         const order = playOrder(state).map(seat => state.mats[seat]?.id);
         const decider = order.find(id => seated.includes(id)) || seated[0];
         out.push({ who: decider, scope: 'root', step: { op: 'choice', label: 'Командная игра: кто из команды получает эффект события «' + card.title + '»?',
-            choices: seated.map(id => ({ id, label: matOf(state, id)?.name || realmTitle(id), steps: [{ op: 'flag', key: 'teamBeneficiary:' + seated[0], value: id }] })) } });
+            choices: seated.map(id => ({ id, label: matOf(state, id)?.name || realmTitle(id), steps: [flag(id)] })) } });
     }
     return out;
+}
+/** The script steps that run for the named Team Realm (`each` blocks over its names). */
+function teamAddressedSteps(script, aliases) {
+    const out = [];
+    const walk = steps => { for (const step of steps || []) {
+        if (!step || typeof step !== 'object') continue;
+        const who = [].concat(step.who || []);
+        if (step.op === 'each' && who.some(w => aliases.includes(w))) { out.push(...(step.steps || [])); continue; }
+        walk(step.steps); for (const c of step.choices || []) walk(c.steps);
+    } };
+    walk(script);
+    return out;
+}
+const TEAM_BAD_OPS = new Set(['casualties', 'unrest', 'rebels', 'removeClaim', 'removeHoldings', 'rulerIll', 'woundRuler', 'endAlliance', 'truce', 'interest']);
+/**
+ * Whether a Team member can pay the costs / be hit by the bad effects of the steps
+ * addressed to the Team. Costs: `pay`. Bad effects: negative `gain` of a track the
+ * Realm still has something on, and the named losing ops. Steps with no cost or
+ * loss affect either member alike (true).
+ */
+function teamMemberAffected(state, id, steps) {
+    const mat = matOf(state, id); if (!mat) return false;
+    const task = { who: id, scope: 'root', step: {} };
+    const ableList = list => {
+        const costs = {}; let bad = false, hit = false;
+        for (const step of list || []) {
+            if (!step || typeof step !== 'object') continue;
+            if (step.op === 'choice') { if (!(step.choices || []).some(c => ableList(c.steps))) return false; continue; }
+            if (step.op === 'pay') for (const [k, v] of Object.entries(step.values || {})) costs[k] = (costs[k] || 0) + scriptMetric(state, task, v);
+            else if (step.op === 'gain') for (const [k, v] of Object.entries(step.values || {})) {
+                const amount = scriptMetric(state, task, v); if (!(amount < 0)) continue;
+                bad = true;
+                // Ducats always hit (a forced Loan, §5.4); a Power or Stability already at its floor cannot.
+                const have = k === 'ducats' ? 1 : ['adm', 'dip', 'mil'].includes(k) ? mat.monarch?.[k] : k === 'stability' ? (mat.stability || 0) - EURulesData.STABILITY.MIN : mat[k];
+                if ((have || 0) > 0) hit = true;
+            } else if (TEAM_BAD_OPS.has(step.op)) {
+                bad = true;
+                if (step.op === 'casualties') { if ((mat.armies || []).some(a => a.units.some(u => u.count > 0))) hit = true; }
+                else if (step.op === 'removeClaim') { if ((mat.claims || []).length) hit = true; }
+                else if (step.op === 'endAlliance') { if ((mat.alliances || []).length) hit = true; }
+                else hit = true;
+            }
+            if (Array.isArray(step.steps) && step.op !== 'each' && !ableList(step.steps)) return false;
+        }
+        if (Object.keys(costs).length && !scriptCanPay(state, task, costs)) return false;
+        return !(bad && !hit);
+    };
+    return ableList(steps);
 }
 function scriptMemory(state, task) {
     const p = state.contentEvent, key = task.scope || 'root';

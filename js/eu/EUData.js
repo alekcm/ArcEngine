@@ -131539,7 +131539,7 @@ const EU_DATA = {
                 }
               },
               "notes": [
-                "›Spain I and ›Spain II play as a Team (Team Play Rules, Scenarios II p. 1): the historical Rulers of ›Castile/›Spain Events always go to ›Spain I; an Event naming ›Castile/›Spain asks ›Spain I (first in Turn order) which Team member receives it; when only one of them can pay or be hit, choose that one."
+                "›Spain I and ›Spain II play as a Team (Team Play Rules, Scenarios II p. 1): the historical Rulers of ›Castile/›Spain Events always go to ›Spain I; an Event naming ›Castile/›Spain goes to the Team member who alone can pay its cost or be hit by it, otherwise ›Spain I (first in Turn order) names the receiving member."
               ]
             }
           ],
