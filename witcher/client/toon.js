@@ -1,15 +1,12 @@
-// Toon look of the miniatures — the Forbidden Stars (waha) rendering, copied from the kit:
-// ArcToonPlugin of js/World3D.js (light bands + hard glint + rim light along the silhouette)
-// and its ink edges (World3D.inkMesh: EdgesRenderer on edges creased sharper than the ink
-// angle). Values are waha's js/Constants.js WORLD3D_TOON_*. As in waha (FSView.addMarker), the
-// miniatures get NO silhouette outline — only the ink edges.
-//
-// The only conversion is the scale: the ink width of EdgesRenderer is in world units, waha's
-// miniature is 27 world units tall with WORLD3D_TOON_INK_WIDTH = 20; ours are ~0.95.
+// Waha's toon lighting and EdgesRenderer ink, adapted to the Witcher miniatures.
+// Its hard-surface models have strong creases; the scanned Witcher models are much smoother.
+// Use a lower crease threshold and wider ink so their internal lines remain visible too.
+// Babylon's line shader offsets in clip space: width still depends on camera distance and FOV,
+// not just model size. Scaling the waha width by height / 27 alone made the ink nearly invisible.
 
 export const TOON = { bands: 4, soft: 0.02, low: 0.48, spec: 0.25, specSize: 0.075, rim: 0.28, rimWidth: 0.24 };
 const WAHA_MINI = 27, WAHA_INK_WIDTH = 20;
-export const INK = { angle: 40, color: 0x171717, widthPerUnit: WAHA_INK_WIDTH / WAHA_MINI };
+export const INK = { angle: 25, color: 0x171717, widthPerUnit: 2.5 * WAHA_INK_WIDTH / WAHA_MINI };
 
 class ToonPlugin extends BABYLON.MaterialPluginBase {
     constructor(material, cfg) {
@@ -89,7 +86,7 @@ export function toonMaterial(scene, name, hex, cfg) {
 
 /**
  * Ink edges as World3D.inkMesh does them: EdgesRenderer on creases sharper than INK.angle.
- * height — the miniature's height in world units (the width scales from waha's 27).
+ * height — the miniature's longest dimension in world units (waha uses 27).
  */
 export function inkMini(mesh, height = 1) {
     mesh.enableEdgesRendering(Math.cos(INK.angle * Math.PI / 180), true);
