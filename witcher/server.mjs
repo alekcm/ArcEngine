@@ -22,7 +22,7 @@ import { viewFor } from './shared/view.mjs';
 import { botCommand } from './shared/bots.mjs';
 import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeLobbyExp, normalizeTurnVariant, normalizeBalance } from './shared/data/rules-data.mjs';
 import { MONSTERS, LEGENDS } from './shared/data/gen-data.mjs';
-import { objToMesh, objToTexturedMesh } from './tools/obj.mjs';
+import { objToMesh } from './tools/obj.mjs';
 import { writeScenarios, SCENARIO_NAMES } from './tools/scenarios.mjs';
 
 const HERE = path.dirname(url.fileURLToPath(import.meta.url));
@@ -76,10 +76,12 @@ function modelJson(key, tris = MODEL_TRIS) {
     const file = MODEL_FILES[key];
     if (!file || !fs.existsSync(file)) return null;
     const source = fs.readFileSync(file, 'utf8');
-    const texture = path.join(HERE, 'client', 'assets', 'models', key + '.jpg');
-    const mesh = fs.existsSync(texture) ? objToTexturedMesh(source) : null;
-    if (mesh) mesh.texture = '/client/assets/models/' + key + '.jpg';
-    const json = JSON.stringify(mesh || objToMesh(source, { targetTris: tris }));
+    // Always send the bounded, vertex-clustered representation. The textured OBJ importer
+    // preserves every source face (often 30k–100k triangles and >100k split vertices) and skips
+    // the targetTris reduction; that made model arrival stall both the client renderer and this
+    // synchronous HTTP server while it parsed each miniature. Keep miniatures game-tinted until
+    // texture-aware decimation is implemented rather than shipping an unbounded mesh.
+    const json = JSON.stringify(objToMesh(source, { targetTris: tris }));
     modelCache.set(ck, json);
     return json;
 }
