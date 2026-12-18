@@ -131,3 +131,24 @@ test('water stays level even where a nearby building terrace extends into the se
     assert.ok(Math.abs(sample(f, W, H, 60, 80) - (BASE - 0.012)) < 0.002);
     assert.ok(sample(f, W, H, 100, 80) > 0.18, 'the island and its building remain raised');
 });
+
+test('printed bays in Kaer Seren and Ard Skellig remain water', async () => {
+    // These points are in the painted water, while the other two are on the islands/coast.
+    globalThis.BABYLON ||= { MaterialPluginBase: class {} };
+    const { REGIONS } = await import('../client/relief.js');
+    const inside = (poly, x, y) => {
+        let hit = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            const [xi, yi] = poly[i], [xj, yj] = poly[j];
+            if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) hit = !hit;
+        }
+        return hit;
+    };
+    const west = REGIONS.find(r => r.id === 'west');
+    const islands = REGIONS.find(r => r.id === 'skellige');
+    assert.ok(west.sea.some(p => inside(p, 1840, 490)), 'Kaer Seren inlet');
+    assert.ok(!west.sea.some(p => inside(p, 1840, 660)), 'shore south of inlet');
+    assert.ok(islands.sea.some(p => inside(p, 460, 1705)), 'Ard Skellig inlet is within sea');
+    assert.ok(!islands.land.some(p => inside(p, 460, 1705)), 'Ard Skellig inlet is not land');
+    assert.ok(islands.land.some(p => inside(p, 550, 1660)), 'Ard Skellig mountain stays land');
+});
