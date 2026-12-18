@@ -274,7 +274,12 @@ function parseSetupCard(body, headerLine, source) {
         ruler.illHealth = /\[Ill Health token\]/.test(person);
         ruler.noDiceMentioned = /боевые кубики на ленте отсутствуют/.test(person);
         const dice = /; ([^;]*(?:Dice|Die))[;.]/.exec(person);
-        ruler.battleDice = dice ? dice[1].trim() : null;
+        // One shape for every banner: "1 Infantry Die", "2 Cavalry Dice", and the
+        // "?" die of 009-2 Sweden as "3 Battle Dice of choice" (the wording the
+        // Event characters already use for a Battle Die of any type).
+        ruler.battleDice = dice ? dice[1].trim()
+            .replace(/^(один|одна|два|две|три|четыре)\s+/i, (_, w) => DD_DICE_WORDS[w.toLowerCase()] + ' ')
+            .replace(/^(\d+) Any-Type Battle Dice$/i, '$1 Battle Dice of choice') : null;
     }
 
     const military = [];
@@ -1147,134 +1152,11 @@ const SCENARIO_OVERRIDES = {
 // ---------------------------------------------------------------------------
 //  1618 starting positions
 // ---------------------------------------------------------------------------
-// The 1618 Setup Cards (001-2 … 018-2) are not in the corpus as card text; their
-// statistics ARE printed in the Scenario books' "Player Realm Setups" tables, and
-// the S3-03 table prints those cards without changes ("Items that differ … have
-// been underlined in red"), while S1-05 prints its four cards in full. A card is
-// therefore read from a printed Scenario table, and `SUPERSET_CARDS` says which
-// Scenario table is the card itself. A Realm with no readable card stays
-// unplayable in 1618: a mat is never assembled from a guess.
-//
-// The units of a card that a Scenario rewords (S3-03 Austria prints only an
-// Army, no Ship) keep the card's own Military line: S3-03 prints the cards
-// "as is" and underlines only Provinces, Influence and Claims.
-const SETUP_1618 = {
-    // S1-05 "Player Realm Setups": the four cards of that Scenario, in full.
-    'S1-05': {
-        card: '1444-2',
-        cards: {
-            austria: {
-                card: '001-2', religion: 'Counter-Reformed',
-                provinces: [], areas: ['AUSTRIA', 'TIROL', 'BOHEMIA', 'ROYAL HUNGARY'],
-                extra: ['Sundgau', 'Zagreb', 'Rijeka', 'Krain', 'Silesia'],
-                influence: [['LOMBARDY', 1], ['CENTRAL ITALY', 1], ['BAVARIA & SWABIA', 1],
-                    ['BAVARIA & SWABIA', 1], ['RHINELAND', 1]],
-                imperialInfluence: [['BAVARIA & SWABIA', 1], ['RHINELAND', 1]],
-                relations: '[Alliance]: ›Bavaria; [Royal Marriage]: ›Spain I, ›Tuscany',
-                merchants: ['Wien', 'Adriatic Sea'],
-                military: [['AUSTRIA', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
-                    ['ADRIATIC SEA', 'L. Ship']],
-            },
-            castile: {
-                card: '002-2', religion: 'Counter-Reformed',
-                provinces: [], areas: ['CASTILE', 'LEON', 'ANDALUCIA'],
-                extra: ['Canarias'],
-                distant: ['Mexico (L)', 'C. America (L)', 'Cuzco (L)', 'Florida', 'Antilles',
-                    'New Granada', 'Quito', 'Charcas', 'Chile', 'La Plata', 'Philippines'],
-                influence: [['PORTUGAL', 2], ['CENTRAL ITALY', 1]],
-                relations: '[Alliance] + [Royal Marriage]: ›Portugal; [Alliance]: ›Spain II; '
-                    + '[Royal Marriage]: ›Austria, ›France',
-                merchants: ['Sevilla', 'N. America'],
-                military: [['CASTILE', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
-                    ['CENTRAL ATLANTIC', 'L. Ship'], ['CARIBBEAN SEA', 'L. Ship'],
-                    ['S.W. ATLANTIC', 'L. Ship'], ['S.E. PACIFIC', 'L. Ship'],
-                    ['EAST INDIES', 'L. Ship']],
-            },
-            netherlands: {
-                card: '011-2', religion: 'Protestant',
-                provinces: [], areas: ['NETHERLANDS'],
-                distant: ['Guyana', 'Moluccas', 'Timor'],
-                influence: [['JUTLAND', 1], ['WESTPHALIA', 1], ['LOWER SAXONY', 1], ['RHINELAND', 1],
-                    ['EAST ANGLIA', 2]],
-                relations: '[Alliance]: ›England; [Claim]: FLANDERS & WALLONIA; '
-                    + '[Claim]: Cape of Good Hope',
-                merchants: ['Eng. Ch.', 'N. Amer.', 'E. Indies'],
-                // "1 L. Ship in each of: …" — one Ship per printed Zone.
-                military: [['NETHERLANDS', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
-                    ['ENGLISH CH.', 'L. Ship'], ['NORTH SEA', 'L. Ship'], ['EAST. ATL.', 'L. Ship'],
-                    ['CARIB. SEA', 'L. Ship'], ['S.E. ATL.', 'L. Ship'],
-                    ['EAST AFR. COAST', 'L. Ship'], ['INDIAN OCN.', 'L. Ship'],
-                    ['EAST INDIES', 'L. Ship']],
-            },
-            france: {
-                card: '004-2', religion: 'Counter-Reformed',
-                provinces: [], areas: ['BRITTANY & NORMANDY', 'AQUITAINE', 'LOIRE'],
-                extra: ['Paris (L)', 'Champagne (L)', 'Provence (L)', 'Lyon (L)', 'Bourgogne (L)',
-                    'Toulouse', 'Montpellier', 'Picardie'],
-                influence: [['SVEALAND', 1], ['SCOTLAND', 1], ['LOMBARDY', 1], ['RHINELAND', 1]],
-                relations: '[Royal Marriage]: ›Spain I; [Claim]: BURGUNDY; [Claim]: SEINE; '
-                    + '[Claim]: Canada; [Claim]: New England',
-                merchants: ['Champ.', 'Bordeaux'],
-                colonists: 2,
-                military: [['SEINE', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
-                    ['GULF OF LION', 'L. Ship'], ['BAY OF BISCAY', 'L. Ship, Fleet: H. Ship'],
-                    ['E. ATL.', 'L. Ship'], ['N.W. ATL.', 'L. Ship']],
-            },
-        },
-    },
-    // S3-03 "Player Realm Setups": the same 1618 Setup Cards 001-2 / 013-2 /
-    // 005-2 / 007-2, printed with that Scenario's differences only (no HRE
-    // mechanics, Influences of the Scenario). A card here is the card itself.
-    'S3-03': {
-        card: '1444-2',
-        cards: {
-            austria: {
-                card: '001-2', religion: 'Counter-Reformed', setupOnlyInScenario: true,
-                provinces: [], areas: ['AUSTRIA', 'TIROL', 'BOHEMIA', 'ROYAL HUNGARY'],
-                extra: ['Silesia', 'Krain', 'Rijeka', 'Zagreb'],
-                influence: [['SAXONY', 2]],
-                relations: '[Claim]: MAZOVIA & MALOPOLSKA',
-                merchants: ['Wien', 'Adriatic Sea'],
-                // The card's own Military: S3-03 prints the cards with that line unchanged.
-                military: [['AUSTRIA', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
-                    ['ADRIATIC SEA', 'L. Ship']],
-            },
-            'brandenburg-prussia': {
-                card: '013-2', religion: 'Protestant',
-                // Osterode is printed on the card but has no Province on the 1618
-                // side of this build's map (geography.json): it is not written here.
-                provinces: ['Berlin (L)', 'Potsdam (L)', 'Altmark (L)', 'Neumark', 'Kleve',
-                    'Königsberg'],
-                influence: [['LOWER SAXONY', 2], ['POMERANIA', 1], ['SAXONY', 1]],
-                relations: '[Claim]: POMERANIA; [Claim]: PRUSSIA',
-                merchants: ['Saxony', 'Lübeck'],
-                military: [['BRANDENBURG', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
-                    ['BALTIC SEA', 'L. Ship']],
-            },
-            russia: {
-                card: '005-2', religion: 'Orthodox',
-                provinces: [], areas: ['MOSCOW & RYAZAN', 'CENTRAL RUSSIA', 'NOVGOROD',
-                    'POMORYE', 'VOLOGDA', 'PERM', 'KAZAN', 'SARATOV'],
-                extra: ['Sarai', 'Astrakhan', 'Ladoga', 'Olonets'],
-                vassals: ['Majar'],
-                influence: [['CRIMEA', 1], ['CIRCASSIA', 1]],
-                relations: '[Claim]: WHITE RUTHENIA; [Claim]: EASTERN UKRAINE',
-                merchants: ['Kazan', 'Novgorod'],
-                military: [['MOSCOW & RYAZAN', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery']],
-            },
-            'polish-lithuania': {
-                card: '007-2', religion: 'Counter-Reformed',
-                provinces: [], areas: ['MAZOVIA & MALOPOLSKA', 'RED RUTHENIA', 'LITHUANIA',
-                    'WHITE RUTHENIA', 'WESTERN UKRAINE', 'EASTERN UKRAINE'],
-                extra: ['Danzig', 'Kulm', 'Poznań', 'Kalisz', 'Sieradz', 'Livland', 'Riga',
-                    'Goldingen', 'Edisanas', 'Zaporoze'],
-                influence: [['ESTONIA & LIVONIA', 1], ['MOLDAVIA', 1], ['CRIMEA', 1]],
-                merchants: ['Kiev'],
-                military: [['', 'Army 1: 4 Units'], ['BALTIC SEA', 'Ship']],
-            },
-        },
-    },
-};
+// The 1618 Setup Cards (001-2 … 018-2) are read from their printed sheet
+// (`cards/setup-1618-*.md`, see parseSetupCards1618). A Scenario's own
+// "Player Realm Setups" table still overrides a card for that Scenario, and a
+// Realm with neither stays unplayable in 1618: a mat is never assembled from a
+// guess.
 
 /** "Wien (L)" -> { name: 'Wien', large: true } */
 function setupTown(text) {
@@ -1707,18 +1589,102 @@ function card1444FromTable(realmId, card, source) {
 }
 
 /**
- * Attach `setup1618` to every Realm a printed 1618 table gives a card for. S3-03
- * prints the cards themselves; S1-05 prints its four in full. A Realm named by
- * both keeps the card of the later source (S3-03 prints the card as is).
+ * The printed 1618 Setup Cards (`cards/setup-1618-*.md`, read off
+ * `EU4/cards/setup-cards-1618-sheet.png`): `## NNN-2 Name 1618` sections in the
+ * same field shape as the 1444 sheet, plus the lines only the 1618 cards print —
+ * "All in AREA, …, plus Town", "[Vassal token]:", "Distant [Vassal token]:",
+ * "Ideas:", "Truce:", "(perm.)" Alliances, the Emperor's printed Authority and a
+ * Regent's restriction. Returns realmId -> card in `card1618`'s shape.
+ * @returns {Map<string, any>}
+ */
+function parseSetupCards1618() {
+    const out = new Map();
+    const list = fs.readdirSync(files('cards')).filter(n => /^setup-1618-.*\.md$/.test(n)).sort();
+    const nameAlias = {
+        'spain-i': 'castile', 'spain-ii': 'aragon', 'ottomans-i': 'ottomans', 'ottomans-ii': 'mamluks',
+        'polish-lithuanian-commonwealth': 'polish-lithuania',
+    };
+    for (const name0 of list) {
+        const file = 'cards/' + name0;
+        const text = read(file);
+        for (const part of text.split(/\n## /).slice(1)) {
+            const [head, ...rest] = part.split('\n');
+            const m = /^(\d{3}-\d)\s+(.+?)\s+1618$/.exec(head.trim());
+            if (!m) continue;
+            const printedName = m[2].trim();
+            // "Spain I (Castile)" is the Realm the book calls Castile elsewhere.
+            const rawId = slug(printedName.replace(/\s*\([^)]*\)\s*/g, ' ').trim());
+            const id = nameAlias[rawId] || REALM_ALIAS[rawId] || rawId;
+            const body = rest.join('\n');
+            const base = parseSetupCard(body, head, `EU4/transcription/${file} › ${m[1]} ${printedName} 1618`);
+            const line = re => {
+                const hit = new RegExp('\\*\\*' + re + ':\\*\\*\\s*([^\\n]+)').exec(body);
+                return hit ? hit[1].trim() : '';
+            };
+            // Provinces: ";"-separated groups, each "[Distant] [Town|Vassal token]: list".
+            const areas = [], provinces = [], vassals = [], distant = [], distantVassals = [];
+            for (const group of line('Provinces').split(';')) {
+                const g = /^\s*(Distant\s+)?\[(Town|Vassal token)\]:\s*(.*)$/.exec(group.trim());
+                if (!g) continue;
+                const isDistant = !!g[1], kind = g[2];
+                let list = g[3].replace(/<\/?u>/gi, '');
+                if (kind === 'Town' && !isDistant && /^All in\s/i.test(list)) {
+                    const [areaPart, plusPart = ''] = list.replace(/^All in\s+/i, '').split(/,\s*plus\s+/i);
+                    for (const a of areaPart.split(',')) if (a.trim()) areas.push(a.trim());
+                    list = plusPart;
+                }
+                const items = list.split(',').map(t => t.trim()).filter(Boolean).map(t => {
+                    const large = /\(L\)/.test(t), unrest = /\(u\)/.test(t);
+                    const name = t.replace(/\s*\((?:L|u)\)\s*/g, ' ').replace(/\*+$/, '').replace(/\s+/g, ' ').trim();
+                    return { name, large, ...(unrest ? { unrest: true } : {}) };
+                });
+                (kind === 'Vassal token' ? (isDistant ? distantVassals : vassals) : (isDistant ? distant : provinces)).push(...items);
+            }
+            // Relations: the three token labels stay for EUPlayers.relations; the
+            // lines only this sheet prints are read here.
+            const relRaw = line('Relations');
+            const truces = [...relRaw.matchAll(/Truce:\s*([^;\[]+)/g)]
+                .flatMap(x => x[1].split(',')).map(t => t.replace(/[›»]/g, '').trim()).filter(t => t && t !== '-');
+            const permanentAlliances = [...relRaw.matchAll(/›([^,;›]+?)\s*\(perm\.\)/g)].map(x => x[1].trim());
+            const emperor = /Emperor of (?:the )?HRE\s*\((\d+)\s*\[Imperial Authority\]\)/.exec(relRaw);
+            const relations = relRaw === '-' ? '' : relRaw.replace(/\s*\(perm\.\)/g, '').replace(/Truce:\s*[^;\[]+;?\s*/g, '');
+            const ideas = line('Ideas').split(',').map(t => t.trim()).filter(Boolean);
+            const capitalHit = /<u>([^<]+)<\/u>/.exec(line('Provinces'));
+            const ruler = { ...base.ruler };
+            const person = line('Персонаж');
+            if (/\(regent\)/i.test(person)) {
+                ruler.regent = true;
+                ruler.name = person.split(/[;,]/)[0].replace(/\s*\(regent\)/i, ' (regent)').trim();
+                ruler.noWar = /May not Declare War/i.test(person);
+                ruler.noMarriage = /enter \[Royal Marriage\]/i.test(person);
+            }
+            out.set(id, {
+                id, name: printedName, nameEn: printedName, card: m[1], set: '1618',
+                religion: line('State Religion'),
+                capital: capitalHit ? capitalHit[1].trim() : null, cores: [],
+                provinces, distantProvinces: distant, areas, vassals, distantVassals,
+                provinceChoice: false,
+                influence: base.influence, imperialInfluence: base.imperialInfluence,
+                relations, truces, permanentAlliances,
+                ...(emperor ? { emperor: true, imperialAuthority: Number(emperor[1]) } : {}),
+                merchants: base.merchants, military: base.military, colonists: base.colonists,
+                ideas, ruler, source: base.source,
+            });
+        }
+    }
+    return out;
+}
+
+/**
+ * Attach `setup1618` to every Realm the printed 1618 sheet gives a card for.
  */
 function attachSetup1618(realms) {
-    for (const [scenario, book] of Object.entries(SETUP_1618)) {
-        for (const [realmId, card] of Object.entries(book.cards)) {
-            const realm = realms.find(r => r.id === realmId);
-            if (!realm) continue;
-            realm.setup1618 = card1618(realmId, card, `scenarios/scenarios-...-${scenario}.md › ${card.card} 1618`);
-            realm.set1618Scenario = scenario;
-        }
+    // The printed sheet is the card itself: a Realm on it takes that card.
+    for (const [realmId, card] of parseSetupCards1618()) {
+        const realm = realms.find(r => r.id === realmId);
+        if (!realm) throw new Error('setup-1618: нет державы ' + realmId + ' для карты ' + card.card);
+        realm.setup1618 = card;
+        realm.set1618Scenario = 'sheet';
     }
 }
 

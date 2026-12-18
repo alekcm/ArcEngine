@@ -104,10 +104,10 @@ test('pickRealm: без сценария нет списка держав, но 
     // S2-04 opens on the 1618 side (its Time Period is 1783–1821, the 1618 map).
     // Its own roster is not enforced — no 1618 card is read for its Realms — but
     // the side still seats only Realms with a 1618 card: a 1444-only Realm
-    // (Venice) is refused by the card rule, not by the Scenario's list.
+    // (Byzantium) is refused by the card rule, not by the Scenario's list.
     const unresolved = lobby(P, 'S2-04', 4);
     assert.equal(unresolved.opts.startYear, 1618);
-    const told = P.R.apply(unresolved, { t: 'pickRealm', realm: 'venice' }, { seat: 0 });
+    const told = P.R.apply(unresolved, { t: 'pickRealm', realm: 'byzantium' }, { seat: 0 });
     assert.equal(told.ok, false, 'венгерская 1444-карта не годится столу 1783 года');
     assert.match(told.reason, /нет такой державы/);
 });

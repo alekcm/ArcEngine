@@ -256,7 +256,10 @@ test('панель: вкладка «Рука» рисует карты из в�
     P.made.length = 0;                       // count only what this render built
     P.App.view = P.View.build(phaseAction, 0);
     P.App.show('hand');
-    assert.equal(texts(P.made, 'Сыграть').length, 1, 'сыграть — ровно одну оплаченную карту');
+    // A card with printed options renders its decision form instead of the plain button.
+    const plain = texts(P.made, 'Сыграть').length;
+    const forms = P.made.filter(e => /Подтвердить выбор/.test(String(e.innerHTML || ''))).length;
+    assert.equal(plain + (forms ? 1 : 0), 1, 'сыграть — ровно одну оплаченную карту');
 });
 
 test('панель: вкладка «Войско» показывает резерв и печатные цены', () => {
@@ -454,10 +457,11 @@ test('панель: вкладка «Державы» показывает ст�
     const wrap = P.made.find(e => e.className === 'eu-realms');
     assert.ok(wrap, 'вкладка «Державы» построена');
     assert.match(wrap.innerHTML, /1618 года/, 'заголовок называет год стола');
-    // Only the seven Realms whose Scenario tables print a 1618 card are offered:
-    // Venice is a 1444 Realm and has no card on this side.
+    // Only the Realms with a 1618 Setup Card are offered: the sheet 001-2 … 018-2
+    // includes Venice (014-2), but no Realm without a card of this side.
     assert.match(wrap.innerHTML, /Austria/);
-    assert.doesNotMatch(wrap.innerHTML, /Venice/);
+    assert.match(wrap.innerHTML, /Venice/);
+    assert.doesNotMatch(wrap.innerHTML, /Byzantium/);
     // The card is the 1618 face: Russia's 1618 religion differs from the 1444 one.
     const russia = P.made.find(e => e.className === 'eu-card' && /Russia/.test(e.innerHTML));
     assert.ok(russia, 'карточка России на вкладке');

@@ -444,7 +444,7 @@
     },
     {
       "raw": "Unrest",
-      "count": 383,
+      "count": 384,
       "kind": "icon",
       "icon": "unrest",
       "files": [
@@ -454,8 +454,30 @@
       ]
     },
     {
+      "raw": "Town",
+      "count": 335,
+      "kind": "icon",
+      "icon": "town",
+      "files": [
+        "boards/bot-targeting-austria-england-france.md",
+        "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+        "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md"
+      ]
+    },
+    {
+      "raw": "Trade Node",
+      "count": 331,
+      "kind": "icon",
+      "icon": "trade-node",
+      "files": [
+        "boards/bot-targeting-aragon-portugal-castile.md",
+        "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
+        "boards/bot-targeting-denmark-sweden-kalmar.md"
+      ]
+    },
+    {
       "raw": "Claim",
-      "count": 320,
+      "count": 330,
       "kind": "icon",
       "icon": "claim",
       "files": [
@@ -476,25 +498,14 @@
       ]
     },
     {
-      "raw": "Town",
-      "count": 314,
+      "raw": "Alliance",
+      "count": 299,
       "kind": "icon",
-      "icon": "town",
+      "icon": "alliance",
       "files": [
-        "boards/bot-targeting-austria-england-france.md",
-        "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
-        "boards/bot-targeting-dd-norway-scotland-persia-teutonic.md"
-      ]
-    },
-    {
-      "raw": "Trade Node",
-      "count": 296,
-      "kind": "icon",
-      "icon": "trade-node",
-      "files": [
-        "boards/bot-targeting-aragon-portugal-castile.md",
-        "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
-        "boards/bot-targeting-denmark-sweden-kalmar.md"
+        "cards/actions-diplomatic-rows01-02.md",
+        "cards/dd-diplomatic-action-cards.md",
+        "cards/dd-events-age-1-aragon-hungary.md"
       ]
     },
     {
@@ -506,17 +517,6 @@
         "boards/bot-targeting-aragon-portugal-castile.md",
         "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
         "boards/bot-targeting-denmark-sweden-kalmar.md"
-      ]
-    },
-    {
-      "raw": "Alliance",
-      "count": 287,
-      "kind": "icon",
-      "icon": "alliance",
-      "files": [
-        "cards/actions-diplomatic-rows01-02.md",
-        "cards/dd-diplomatic-action-cards.md",
-        "cards/dd-events-age-1-aragon-hungary.md"
       ]
     },
     {
@@ -543,7 +543,7 @@
     },
     {
       "raw": "Stability",
-      "count": 227,
+      "count": 228,
       "kind": "icon",
       "icon": "stability",
       "files": [
@@ -576,7 +576,7 @@
     },
     {
       "raw": "Royal Marriage",
-      "count": 167,
+      "count": 179,
       "kind": "icon",
       "icon": "royal-marriage",
       "files": [
@@ -631,7 +631,7 @@
     },
     {
       "raw": "Imperial Authority",
-      "count": 98,
+      "count": 99,
       "kind": "icon",
       "icon": "imperial-authority",
       "files": [
@@ -652,25 +652,25 @@
       ]
     },
     {
-      "raw": "Ill Health token",
-      "count": 61,
-      "kind": "icon",
-      "icon": "ill-health",
-      "files": [
-        "cards/actions-military-rows01-02.md",
-        "cards/actions-military-rows03-04.md",
-        "cards/dd-events-age-2-b-events-270-274.md"
-      ]
-    },
-    {
       "raw": "Vassal token",
-      "count": 60,
+      "count": 67,
       "kind": "icon",
       "icon": "vassal-token",
       "files": [
         "boards/bot-targeting-dd-germany-italy-horde-barbary.md",
         "cards/actions-diplomatic-rows03-04.md",
         "cards/dd-administrative-action-cards.md"
+      ]
+    },
+    {
+      "raw": "Ill Health token",
+      "count": 66,
+      "kind": "icon",
+      "icon": "ill-health",
+      "files": [
+        "cards/actions-military-rows01-02.md",
+        "cards/actions-military-rows03-04.md",
+        "cards/dd-events-age-2-b-events-270-274.md"
       ]
     },
     {
@@ -751,7 +751,7 @@
     },
     {
       "raw": "Disputed Succession",
-      "count": 33,
+      "count": 34,
       "kind": "icon",
       "icon": "disputed-succession",
       "files": [

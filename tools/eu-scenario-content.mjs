@@ -13,7 +13,7 @@ const WESTERN_ONLY = {
 };
 // Defying Destiny: HRE & Italy 1444 map board, EU4/Допчик/27131f88-ab46-41f8-8a74-62c77cce7859.webp.
 // Ordinary areas are still modeled on the base board; flags and fleets below are printed on the replacement.
-const HRE_ITALY_OFFMAP = {
+export const HRE_ITALY_OFFMAP = {
     england: { manpower: 6, fleets: { 'DOGGERBANK': 3, 'ENGLISH CHANNEL': 5 } },
     france: { manpower: 10, fleets: {} },
     denmark: { manpower: 6, fleets: { 'SKAGERRAK': 5 } },
@@ -22,7 +22,7 @@ const HRE_ITALY_OFFMAP = {
     ottomans: { manpower: 10, fleets: { 'ADRIATIC SEA': 3 } },
     aragon: { manpower: 6, fleets: { 'GULF OF LION': 4 } },
 };
-const HRE_ITALY_1444 = {
+export const HRE_ITALY_1444 = {
     board: 'hre-italy',
     closedRegions: ['Британия и Ирландия', 'Иберия и Атлантические острова', 'Северная Африка',
         'Восточная Европа и Поволжье', 'Кавказ', 'Анатолия, Левант и Египет', 'Северная и Центральная Азия'],
@@ -51,7 +51,7 @@ const HRE_ITALY_1444 = {
     hreItalyOffMap: HRE_ITALY_OFFMAP,
 };
 // Defying Destiny: Eastern Europe + Asian Continent 1444 board (dd-s4-03.md).
-const ASIAN_EASTERN_1444 = {
+export const ASIAN_EASTERN_1444 = {
     board: 'eastern-asia',
     closedRegions: ['Британия и Ирландия', 'Франция и Нидерланды', 'Иберия и Атлантические острова',
         'Германия и Альпы', 'Италия и острова', 'Америка'],

@@ -243,7 +243,8 @@ test('старт 1618: держава без карты 1618 не садится
     // is refused by the card rule, and nothing is written (§3).
     for (const opts of [{ startYear: 1618 }, { scenario: 'S3-08' }]) {
         const state = P.State.create(opts);
-        state.seats.push({ seat: 0, name: 'Host', host: true, realm: 'france', ready: true });
+        // ›Byzantium has no 1618 card (the sheet 001-2 … 018-2 does not print one).
+        state.seats.push({ seat: 0, name: 'Host', host: true, realm: 'byzantium', ready: true });
         const before = JSON.stringify(state);
         const result = rules.apply(state, { t: 'start' }, { seat: 0 });
         assert.equal(result.ok, false, JSON.stringify(opts));
@@ -252,11 +253,11 @@ test('старт 1618: держава без карты 1618 не садится
     // The mat of a Realm with no card for the side throws; the 1444 mat of the
     // same Realm builds as before, and NPR land is a fact of that side.
     const france = P.env.get('EUPlayers').realmById('france');
-    // France has a 1618 card (S1-05 prints it), so its 1618 mat builds; the
-    // Realm with no card of that side is the one that throws (Venice).
+    // France has a 1618 card (004-2), so its 1618 mat builds; the Realm with
+    // no card of that side is the one that throws (Byzantium).
     assert.ok(P.env.get('EUPlayers').mat(france, undefined, 1618).towns.length > 0);
-    const venice = P.env.get('EUPlayers').realmById('venice');
-    assert.throws(() => P.env.get('EUPlayers').mat(venice, undefined, 1618), /комплекта стартов/);
+    const byzantium = P.env.get('EUPlayers').realmById('byzantium');
+    assert.throws(() => P.env.get('EUPlayers').mat(byzantium, undefined, 1618), /комплекта стартов/);
     const npr = P.env.get('EUNpr');
     assert.ok(npr.allProvinces(P.State.create(), 'france').length > 0);
     assert.ok(npr.allProvinces(P.State.create({ startYear: 1618 }), 'france').some(p => p.name === 'Paris'));

@@ -25,6 +25,13 @@ const EUGeography = {
     /** Scenario replacement boards must never mutate the shared base atlas. */
     scenarioRules(state) {
         const id = state && typeof state === 'object' && state.opts?.scenario;
+        if (!id) return {};
+        // The page with the host's variants applied (S2-02 "Asian Continent Map")
+        // when the rules layer is loaded; the printed page otherwise.
+        if (typeof EURules !== 'undefined' && EURules && typeof EURules.scenarioOf === 'function') {
+            const sc = EURules.scenarioOf(state);
+            if (sc) return sc.rules || {};
+        }
         return (typeof EU_DATA !== 'undefined' && EU_DATA.scenarios?.scenarios || [])
             .find(s => s.id === id)?.rules || {};
     },

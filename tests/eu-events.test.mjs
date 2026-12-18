@@ -2,6 +2,7 @@
 // are printed data; this file proves the deck, the row, the Ducats and the choice.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { settleContent } from './eu-content-support.mjs';
 import { loadScripts } from './browser-scripts.mjs';
 import { page as fakePage } from './eu-page.mjs';
 
@@ -158,6 +159,8 @@ test('события: взятие даёт дукаты с карты и кла
     const before = state.eventDisplay.filter(s => s.faceUp && s !== first).map(s => s.ducats || 0);
     const r = P.Rules.apply(state, { t: 'takeEvent', event: first.id, option: optionFor(state, first.id) }, { seat: 0 });
     assert.equal(r.ok, true, r.reason);
+    // A card with a printed decision waits for its owner: decline, the Ducats are the point.
+    if (state.contentEvent) settleContent(P.env, state, null, q => (q.choices || []).some(c => c.id === 'no') ? 'no' : null);
     assert.equal(state.mats[0].ducats, ducats + 5, 'дукаты с карты забраны');
     assert.equal(state.eventDisplay.some(s => s.id === first.id), false, 'карта ушла со стола');
     // §05 step 2: every Event still face-up got 2 Ducats more.
@@ -211,6 +214,7 @@ test('события: взятие стоит хода, и за раунд он�
     const slot = open(learn(state, P));
     assert.ok(slot, 'на столе есть открытая карта');
     assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: slot.id, option: optionFor(state, slot.id) }, { seat: 0 }).ok, true);
+    if (state.contentEvent) settleContent(P.env, state, null, q => (q.choices || []).some(c => c.id === 'no') ? 'no' : null);
     assert.equal(state.turn.seat, 1, 'ход ушёл следующему');
     assert.equal(state.mats[0].eventsTaken, P.Data.TURN.EVENT_PER_ROUND);
     assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: slot.id }, { seat: 0 }).ok, false);

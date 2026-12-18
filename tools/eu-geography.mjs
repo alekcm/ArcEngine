@@ -25,6 +25,10 @@ export const PROVINCE_ALIASES = {
     // The setup cards abbreviate compass words ("C. America", "N. America") where
     // the board prints them in full; nameKey splits "C." into a bare "c".
     'c america': 'Central America',
+    // The 1618 Setup Cards (005-2 Russia, 015-2 Ottomans II) abbreviate "W.
+    // Siberia" for the Area/Province the board prints WEST SIBERIA, and keep the
+    // 1444 spelling "Qusantinah" for the town the 1618 board prints as Kabylia.
+    'w siberia': 'West Siberia', qusantinah: 'Kabylia',
     // Two printed spellings the board answers to its own way: S1-01/S1-04/S3-04
     // print "Poszony" for POZSONY, and S3-04 prints "Berslagen [sic]" for
     // BERGSLAGEN (its own note calls the second a misprint, the first is a plain

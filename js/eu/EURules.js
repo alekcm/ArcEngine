@@ -681,6 +681,10 @@ function setVariantIds(state, wanted) {
         }
         if (sc.realms.length > state.opts.maxSeats) state.opts.maxSeats = Math.min(EUState.MAX_SEATS, sc.realms.length);
         if (sc.realms.length > state.opts.maxSeats) { state.opts.variants = before; return { ok: false, reason: 'за столом не больше ' + EUState.MAX_SEATS + ' мест' }; }
+        // A variant played on the other side of the boards (S3-06 "1618-Start") or
+        // on another board changes the table's atlas before anyone is dealt a mat.
+        state.opts.startYear = EUGeography.sideOfYear(sc.startYear || sc.edition || 1444);
+        state.adjacency = EUGeography.adjacency(state);
         return { ok: true, log: { kind: 'lobby', data: { variants: sc.picked || [], realms: sc.realms.slice() } } };
     }
 }
@@ -859,7 +863,7 @@ EURules.setupPowerOf = function setupPowerOf(state, seat) {
 
 /** Opening effects are setup, not Research/Conversion Actions: no rewards or turn. */
 function applyScenarioOpening(state, sc) {
-    if (!sc) return;
+    if (!sc) { openingIdeas(state, null); return; }
     const rules = sc.rules || {}, opening = sc.opening || {}, features = rules.features || {};
     state.hreLeft = Object.fromEntries((opening.notHre || []).map(a => [a, true]));
     for (const [area, faith] of Object.entries({ ...(opening.faiths || {}), ...(rules.startingFaiths || {}) })) {
@@ -925,7 +929,7 @@ function applyScenarioOpening(state, sc) {
             }
         }
         mat.manpowerAvailable += EUBudget.manpower(mat).units - before;
-        if (rules.noMissions || rules.tierMissions || rules.tierMissionRealm === mat.id) {
+        if (rules.noMissions || rules.tierMissions || rules.tierMissionRealm === mat.id || (rules.noMissionsFor || []).includes(mat.id)) {
             mat.missions = []; mat.missionsAside = [];
         }
     }
@@ -933,6 +937,36 @@ function applyScenarioOpening(state, sc) {
         state.nprEmpire = { id: opening.emperor.realm, name: realmTitle(opening.emperor.realm), npr: true,
             emperor: true, imperialAuthority: opening.emperor.authority, influence: [] };
     }
+    // A variant's own Emperor Authority ("›Austria, as the NPR Emperor, starts at +1").
+    if (Number.isFinite(rules.emperorAuthority)) {
+        if (state.nprEmpire) state.nprEmpire.imperialAuthority = rules.emperorAuthority;
+        for (const m of Object.values(state.mats)) if (m.emperor) m.imperialAuthority = rules.emperorAuthority;
+    }
+    // Printed extra starting pieces ("›Venice starts with a Fleet in the Adriatic Sea with 3 Galleys").
+    for (const [realmId, pieces] of Object.entries(rules.extraUnits || {})) {
+        const m = matOf(state, realmId); if (!m) continue;
+        for (const piece of pieces) {
+            const where = EUGeography.seaName(piece.where) || EUGeography.areaName(piece.where, state) || piece.where;
+            let army = (m.armies || []).find(a => a.where === where);
+            if (!army) { army = { id: 'army-' + ((m.armies || []).length + 1), where, units: [] }; (m.armies ||= []).push(army); }
+            const slot = army.units.find(u => u.type === piece.type && !u.mercenary);
+            if (slot) slot.count += piece.count; else army.units.push({ type: piece.type, count: piece.count, mercenary: false });
+        }
+    }
+    // Printed starting Wars ("›Russia starts at War with ›Polish-Lithuanian Commonwealth").
+    for (const [attacker, defender] of rules.startingWars || []) {
+        if (!matOf(state, attacker) || !matOf(state, defender) || warBetween(state, attacker, defender)) continue;
+        state.wars = (state.wars || []).concat([{ id: 'war-' + ((state.warSeq || 0) + 1), attacker, defender,
+            since: { age: state.turn.age, round: state.turn.round }, casus: true, printed: true }]);
+        state.warSeq = (state.warSeq || 0) + 1;
+    }
+    openingIdeas(state, sc);
+}
+
+/** The opening Idea display, with the Scenario's and the Setup Cards' starting
+ * Ideas already Researched by their Realms. */
+function openingIdeas(state, sc) {
+    const rules = sc?.rules || {}, opening = sc?.opening || {}, features = rules.features || {};
     // The fixed Ideas occupy their printed columns. Fill only the random slots
     // with a seeded shuffle, excluding future Ages and scenario removals.
     const book = state.ideas = { display: { adm: [], dip: [], mil: [] }, researched: {} };
@@ -941,6 +975,15 @@ function applyScenarioOpening(state, sc) {
     for (const [realm, names] of Object.entries(rules.startingIdeas || {})) {
         for (const title of names) fixed.push({ title, owners: realm === 'bots'
             ? Object.values(state.bots || {}).map(b => b.realm) : [realm] });
+    }
+    // A 1618 Setup Card prints the Realm's starting Ideas ("Ideas: QftNW,
+    // Cannons, Tercios/Jan."), in the sheet's abbreviations.
+    for (const mat of Object.values(state.mats)) {
+        const card = EUPlayers.setupFor(EUPlayers.realm(mat.id), state, sc) || {};
+        for (const raw of card.ideas || []) {
+            const title = EURulesData.IDEAS.CARD_ABBREVIATIONS[raw] || raw;
+            if (!fixed.some(f => f.title === title && f.owners.length === 1 && f.owners[0] === mat.id)) fixed.push({ title, owners: [mat.id] });
+        }
     }
     const availableFaces = ideaFaces(state);
     for (const entry of fixed) {
@@ -1657,6 +1700,11 @@ EURules.add('warOnNpr', {
         const truce = truceBetween(state, state.turn.round, mat.id, cmd.realm);
         if (truce) return { ok: false, reason: `перемирие до раунда ${truce.untilRound}` };
         if (warBetween(state, mat.id, cmd.realm)) return { ok: false, reason: 'война уже идёт' };
+        // Interregnum Player Aid / §16: no Ruler — "May not Declare War", except
+        // on a Marriage partner whose token shows Disputed Succession (p. 22). A
+        // Regent whose card prints the same restriction (010-2 Portugal) keeps it.
+        const noWar = dowRestriction(state, mat, cmd.realm);
+        if (noWar) return { ok: false, reason: noWar };
         if (mat.monarch.mil < EURulesData.DIPLO.WAR_POWER) return { ok: false, reason: 'нужна 1 военная власть' };
         mat.monarch.mil -= EURulesData.DIPLO.WAR_POWER;
         if (!cmd.casus && deusVultCasus(state, mat, cmd.realm)) cmd = { ...cmd, casus: true, deusVult: true };
@@ -2322,6 +2370,17 @@ function applyVariants(base, picked) {
         }
         if (v.openAreas) sc.offLimitsAreas = v.openAreas === 'all' ? [] : sc.offLimitsAreas.filter(a => !v.openAreas.includes(a));
         if (v.openSeas) sc.offLimitsSeas = v.openSeas === 'all' ? [] : sc.offLimitsSeas.filter(a => !v.openSeas.includes(a));
+        // Another board (DD "HRE & Italy Map", "Asian Continent Map"): what the
+        // base atlas has and that board does not print is off-limits.
+        if (v.startYear) sc.startYear = Number(v.startYear);
+        const year = EUGeography.sideOfYear(sc.startYear || sc.edition || 1444);
+        const regionAreas = regions => EUGeography.snapshot(year).areas.filter(a => (regions || []).includes(a.region)).map(a => a.name);
+        if (v.board) {
+            sc.offLimitsAreas = [...new Set([...(v.board.areas || []), ...regionAreas(v.board.regions)])];
+            sc.offLimitsSeas = (v.board.seas || []).slice();
+        }
+        if (v.closeAreas || v.closeRegions) sc.offLimitsAreas = [...new Set([...sc.offLimitsAreas, ...(v.closeAreas || []), ...regionAreas(v.closeRegions)])];
+        if (v.closeSeas) sc.offLimitsSeas = [...new Set([...sc.offLimitsSeas, ...v.closeSeas])];
         if (v.tradeCards) sc.rules.tradeKeep = [...new Set([...(sc.rules.tradeKeep || []), ...v.tradeCards])];
         for (const [realm, more] of Object.entries(v.missionsAdd || {})) {
             const rows = sc.missions.decks[realm] ? sc.missions.decks[realm].slice() : [{ deck: 'native', all: true }];
@@ -2334,6 +2393,10 @@ function applyVariants(base, picked) {
             if (eventDisplay !== undefined) sc.eventDisplay = eventDisplay;
         }
         if (typeof v.rounds === 'number') sc.rounds = v.rounds;
+        if (v.startAge) sc.startAge = Number(v.startAge);
+        if (Array.isArray(v.powerStruggles)) sc.powerStruggles = v.powerStruggles.slice();
+        // "›Spain I controls C #1, ›Venice C #2, …": the variant's own Curia track.
+        if (Array.isArray(v.curia)) sc.curia = v.curia.slice();
     }
     sc.players = sc.realms.length;
     // "without the +1 Event": the display holds one Event per PR at the table.
@@ -2448,6 +2511,7 @@ EURules.openingCuria = function openingCuria(state) {
     // takes the Roma slot (S3-01 with ›Papal States).
     let roma = hit.roma || null;
     const sc = scenarioOf(state);
+    if (sc && Array.isArray(sc.curia)) return { id: hit.id, roma, track: sc.curia.map(r => r || null) };
     for (const a of (sc && sc.added) || []) {
         if (!sc.realms.includes(a.realm) || track.includes(a.realm)) continue;
         if (a.cardinal) track.splice(Math.max(0, Math.min(track.length, a.cardinal - 1)), 0, a.realm);
@@ -4508,6 +4572,8 @@ function researchPrestige(state, ideaId, seat) {
     const owners = (state.ideas.researched[ideaId] || []);
     const earlier = owners.filter(s => s !== seat);
     const shared = owners.length <= EURulesData.IDEAS.SHARED_UP_TO ? earlier : [];
+    // S3-06 1618-Start: "No Prestige is scored for Research Idea Actions".
+    if (scenarioOf(state)?.rules?.noResearchPrestige) return { mine: 0, earlier: [] };
     return { mine: EURulesData.IDEAS.PRESTIGE, earlier: shared };
 }
 
@@ -4804,6 +4870,15 @@ function scenarioAfterCommand(state, name) {
     }
 }
 
+/** A pair of Realms whose Alliance may not be voluntarily ended: a Scenario's
+ * `permanentAlliance(s)` rule, or an Alliance a 1618 Setup Card prints with
+ * "(perm.)" (002-2/018-2 Spain I–II, 006-2/015-2 Ottomans I–II), stored on the
+ * state at setup. */
+function permanentAllies(state, a, b) {
+    const rules = scenarioOf(state)?.rules || {};
+    const pairs = [...(rules.permanentAlliance ? [rules.permanentAlliance] : []), ...(rules.permanentAlliances || []), ...(state.permanentAlliances || [])];
+    return pairs.some(p => p.includes(a) && p.includes(b));
+}
 function scenarioExtras(state, sc) {
     const rules = sc?.rules || {};
     state.scenarioStartAreas = Object.fromEntries(EUNpr.realms(state).map(r => [r.id, EUNpr.areaNames(state, r.id)]));
@@ -4815,6 +4890,21 @@ function scenarioExtras(state, sc) {
         const ma = matOf(state, a), mb = matOf(state, b);
         if (ma) ma.alliances = [...new Set([...(ma.alliances || []), b])];
         if (mb) mb.alliances = [...new Set([...(mb.alliances || []), a])];
+    }
+    // The 1618 Setup Cards print what the 1444 ones do not: "Truce: ›Sweden"
+    // (005-2/009-2) and an Alliance marked "(perm.)". Both are read off the card.
+    for (const mat of Object.values(state.mats)) {
+        const card = EUPlayers.setupFor(EUPlayers.realm(mat.id), state, sc) || {};
+        for (const raw of card.permanentAlliances || []) {
+            const b = EUPlayers.realmIdOf(raw); if (!b || b === mat.id) continue;
+            state.permanentAlliances ||= [];
+            if (!state.permanentAlliances.some(p => p.includes(mat.id) && p.includes(b))) state.permanentAlliances.push([mat.id, b]);
+        }
+        for (const raw of card.truces || []) {
+            const b = EUPlayers.realmIdOf(raw); if (!b || b === mat.id) continue;
+            state.truces ||= [];
+            if (!truceBetween(state, state.turn.round || 1, mat.id, b)) state.truces.push({ a: mat.id, b, untilRound: (state.turn.round || 1) + 1 });
+        }
     }
     if (sc?.id === 'S1-03') {
         state.dnprLand ||= {};
@@ -5296,6 +5386,17 @@ function scenarioInstantVictory(state) {
         } else if (sc.rules?.instantProvinces) {
             const names = new Set([...ownedProvinceNames(mat, false), ...occupiedBy(state, mat)]);
             win = sc.rules.instantProvinces.every(n => names.has(EUGeography.provinceName(n, state)));
+        } else if (sc.rules?.objectivesTeam) {
+            // S2-03 Team Variant: "Whichever Team Owns 5 of the following Provinces wins instantly".
+            const members = (sc.rules.teams || []).find(t => t.includes(mat.id)) || [mat.id];
+            const held = new Set();
+            for (const m of Object.values(state.mats)) if (members.includes(m.id)) for (const n of mediterraneanObjectives(state, m)) held.add(n);
+            win = held.size >= sc.rules.objectivesTeam;
+            if (win) {
+                finishGame(state, 'scenario-instant'); state.final.scenario = sc.id;
+                state.final.winners = Object.entries(state.mats).filter(([, m]) => members.includes(m.id)).map(([k]) => +k);
+                return state.final;
+            }
         } else if (sc.id === 'S2-03' && !state.opts.variant) win = mediterraneanObjectives(state, mat).length >= 4;
         if (win) {
             finishGame(state, 'scenario-instant'); state.final.winners = [+seat]; state.final.scenario = sc.id;
@@ -5314,7 +5415,7 @@ EURules.missionHandView = missionHandView;
 function missionPool(state, realmId) {
     const sc = tableScenario(state);
     const scRules = sc && sc.rules ? sc.rules : null;
-    if (scRules?.noMissions || scRules?.tierMissions || scRules?.tierMissionRealm === realmId) return [];
+    if (scRules?.noMissions || scRules?.tierMissions || scRules?.tierMissionRealm === realmId || (scRules?.noMissionsFor || []).includes(realmId)) return [];
     const allowDd = !!(scRules && scRules.allowDdMissions);
     const all = ((typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [])
         .filter(m => allowDd || !String(m.source).includes('/dd-'));
@@ -6937,10 +7038,9 @@ function cutTiesPlan(state, mat, cmd) {
         if (!area || index < 0) return bad('нет щита Claim: ' + raw);
         draft.claims.splice(index, 1); returned.claims.push(area);
     }
-    const fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
     for (const id of cmd.alliances || []) {
         if (typeof id !== 'string' || !(mat.alliances || []).includes(id) || ended.some(r => r.realm === id)) return bad('недопустимый или повторный союз');
-        if (fixed.includes(mat.id) && fixed.includes(id)) return bad('постоянный союз сценария нельзя добровольно расторгнуть');
+        if (permanentAllies(state, mat.id, id)) return bad('постоянный союз сценария нельзя добровольно расторгнуть');
         const atWar = missionRealmAtWar(state, id) || !realmAtPeace(state, { id }), areas = scriptAreas(state, id);
         const plan = influenceCost(state, draft, atWar ? Infinity : EURulesData.CUT_TIES.INFLUENCE, areas);
         const count = Math.min(plan.price, plan.available);
@@ -6950,7 +7050,7 @@ function cutTiesPlan(state, mat, cmd) {
             // Validate every later target before opening the first picker.
             const rest = cmd.alliances || [];
             if (new Set(rest).size !== rest.length || rest.some(r => typeof r !== 'string' || !(mat.alliances || []).includes(r)
-                || fixed.includes(mat.id) && fixed.includes(r))) return bad('недопустимый или защищённый союз');
+                || permanentAllies(state, mat.id, r))) return bad('недопустимый или защищённый союз');
             return { question: { realm: id, rows, count, discount: plan.discount } };
         }
         if (picks === undefined) picks = rows.flatMap(r => Array(r.limit).fill(r.id)).slice(0, count);
@@ -7456,12 +7556,11 @@ function scriptReligion(state, task, selected) {
 
 EURules.relationActions = function relationActions(state, seat) {
     const mat = state.mats[seat], ready = mat && !mat.bot && isActive(state, seat) && !mat.hasPassed && !state.contentEvent && !battleAt(state);
-    const fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
     return { cost: { influence: EURulesData.CUT_TIES.INFLUENCE, stability: EURulesData.CUT_TIES.STABILITY_AT_WAR }, religion: ready ? ['catholic', 'protestant', 'counter-reformed'].filter(f => !stateReligionReason(state, mat, f)) : [],
         influence: ready ? [...new Set((mat.influence || []).map(r => EUGeography.areaName(r.area, state) || String(r.area).toUpperCase()))].filter(Boolean)
             .map(area => ({ area, count: Math.max(0, influenceIn(mat, area)) })).filter(r => r.count) : [],
         claims: ready ? (mat.claims || []).slice() : [],
-        alliances: ready ? (mat.alliances || []).filter(id => !(fixed.includes(mat.id) && fixed.includes(id))).map(id => ({ id, name: realmTitle(id), atWar: missionRealmAtWar(state, id) || !realmAtPeace(state, { id }) })) : [] };
+        alliances: ready ? (mat.alliances || []).filter(id => !permanentAllies(state, mat.id, id)).map(id => ({ id, name: realmTitle(id), atWar: missionRealmAtWar(state, id) || !realmAtPeace(state, { id }) })) : [] };
 };
 
 /** §5: a PR agreement is not a unilateral token placement. The offer, its
@@ -7483,6 +7582,10 @@ function paidRelationReason(state, mat, target, types, deck) {
         if (full) return realmTitle(full.id) + ': отношений не больше ' + relationSupply(state, full, type).limit + '; нужен свободный жетон';
         if (type === 'alliance' && (mat.bot || other.bot)) return 'бот вступает в союз с PR только по событию';
         if (type === 'marriage' ? !marriageTargetEligible(state, mat, target) : !allianceGainEligible(state, mat, target)) return 'эта держава не подходит для ' + (type === 'marriage' ? 'брака' : 'союза');
+        // Interregnum Player Aid: a Realm with no Ruler "may not enter Royal
+        // Marriages" by its own Action; a Regent printed with that restriction
+        // (010-2) neither. A Marriage an Event prints is the Event's, not an Action.
+        if (type === 'marriage' && [mat, other].some(m => m && (m.interregnum || !m.ruler || m.ruler.noMarriage))) return 'без правителя в королевский брак не вступают';
     }
     if (mat.monarch.dip < types.reduce((n, t) => n + (t === 'marriage' ? EURulesData.DIPLO.MARRIAGE_POWER : EURulesData.DIPLO.ALLIANCE_POWER), 0)) return 'не хватает дипломатической власти';
     return null;
@@ -7803,8 +7906,7 @@ EURules.add('callToArms', {
         }
 
         // The Influence price: 2 Offensive, 1 Defensive, per NPR Ally.
-        const fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
-        const price = !mat.bot && fixed.includes(mat.id) && fixed.includes(cmd.realm) || state.contentEvent?.freeCta === cmd.realm ? 0 : defensive ? EURulesData.DIPLO.CTA_DEFENSIVE : EURulesData.DIPLO.CTA_OFFENSIVE;
+            const price = !mat.bot && permanentAllies(state, mat.id, cmd.realm) || state.contentEvent?.freeCta === cmd.realm ? 0 : defensive ? EURulesData.DIPLO.CTA_DEFENSIVE : EURulesData.DIPLO.CTA_OFFENSIVE;
         const allyAreas = EUNpr.areaNames(state, cmd.realm), distant = EUNpr.isDistant(state, cmd.realm);
         const entries = cmd.influence || [];
         if (!Array.isArray(entries) || entries.some(r => !r || typeof r !== 'object' || Array.isArray(r)
@@ -7890,8 +7992,7 @@ EURules.add('ctaAnswer', {
         const c = ctaContext(state,cmd.from,mat.id,w.war);
         if (!c || cmd.defensive != null && cmd.defensive !== c.defensive) return {ok:false,reason:'призыв не соответствует текущей войне'};
         if (cmd.accept && !ctaCanAccept(state,mat,c)) return {ok:false,reason:'наступательный призыв нарушает ограничения объявления войны'};
-        const fixed=scenarioOf(state)?.rules?.permanentAlliance||[];
-        if (!cmd.accept && fixed.includes(mat.id)&&fixed.includes(cmd.from)) return {ok:false,reason:'постоянный союз обязывает принять призыв'};
+        if (!cmd.accept && permanentAllies(state, mat.id, cmd.from)) return {ok:false,reason:'постоянный союз обязывает принять призыв'};
         (state.procedureQueue ||= []).push({who:mat.id,scope:'root',step:{op:'ctaResolve',from:cmd.from,war:c.war.id,accept:cmd.accept,
             ...(cmd.token != null ? {activate:cmd.token} : {})}});
         return {ok:true};
@@ -8003,6 +8104,11 @@ EURules.add('declareWar', {
         const truce = truceBetween(state, state.turn.round, mat.id, cmd.realm);
         if (truce) return { ok: false, reason: `перемирие до раунда ${truce.untilRound}` };
         if (warBetween(state, mat.id, cmd.realm)) return { ok: false, reason: 'война уже идёт' };
+        // Interregnum Player Aid / §16: no Ruler — "May not Declare War", except
+        // on a Marriage partner whose token shows Disputed Succession (p. 22). A
+        // Regent whose card prints the same restriction (010-2 Portugal) keeps it.
+        const noWar = dowRestriction(state, mat, cmd.realm);
+        if (noWar) return { ok: false, reason: noWar };
         if (mat.monarch.mil < EURulesData.DIPLO.WAR_POWER) return { ok: false, reason: 'нужна 1 военная власть' };
 
         mat.monarch.mil -= EURulesData.DIPLO.WAR_POWER;
@@ -9369,7 +9475,12 @@ function rollSide(state, units, extraKinds, sea, baseDice = EURulesData.WAR.BASE
     const capacity = type => fleet.reduce((n, u) => n + ((sea ? type === 'artillery' : u.type === type) ? u.count : 0), 0);
     const kinds = [];
     for (let i = 0; i < baseDice; i++) kinds.push(baseKind || (sea ? 'artillery' : 'infantry'));
-    for (const k of extraKinds || []) kinds.push(k);
+    // A Battle Die "of any type" is chosen by its side when it is rolled: the
+    // kind matching the enemy-facing Units it has most of, since a hit of a kind
+    // the side cannot inflict is lost (the cap below). At sea only Artillery hits.
+    const anyKind = () => sea ? 'artillery'
+        : ['infantry', 'cavalry', 'artillery'].reduce((best, t) => capacity(t) > capacity(best) ? t : best, 'infantry');
+    for (const k of extraKinds || []) kinds.push(k === 'any' ? anyKind() : k);
     const rolls = kinds.map(k => rollDie(state, k));
     const hits = { infantry: 0, cavalry: 0, artillery: 0 };
     for (const r of rolls) {
@@ -9417,6 +9528,9 @@ function leaderDieKind(mat, sea) {
     const kind = m ? m[2].toLowerCase() : '';
     if (/cavalry/.test(kind)) return 'cavalry';
     if (/artillery/.test(kind)) return 'artillery';
+    // "Battle Dice of choice" / the "?" die (rules/06: "1 Battle Die of any
+    // type"): the kind is settled when the dice are rolled (rollSide).
+    if (/choice|any/.test(kind)) return 'any';
     return 'infantry';
 }
 
@@ -12904,7 +13018,7 @@ EURules.add('botExplore', {
             mat.ideas = (mat.ideas || []).concat([face.id]);
             state.ideas = state.ideas || { display: { adm: [], dip: [], mil: [] }, researched: {} };
             state.ideas.researched[face.id] = (state.ideas.researched[face.id] || []).concat([ctx.seat]);
-            addPrestige(mat, EURulesData.IDEAS.PRESTIGE);
+            addPrestige(mat, researchPrestige(state, face.id, ctx.seat).mine);
             mat.botChart = null;
             mat.hasTakenTurn = true;
             if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
@@ -16531,12 +16645,11 @@ function scriptApplyGain(state, task, values) {
  * Events, paid Actions and rewards. Only Event Gains may retrieve a token. */
 function relationSupply(state, mat, type) {
     const marriage = type === 'marriage', held = mat[marriage ? 'marriages' : 'alliances'] || [];
-    const fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
     const limit = (marriage ? EURulesData.DIPLO.MARRIAGES : EURulesData.DIPLO.ALLIANCES)
         + (hasContentIdea(mat, 'Cabinet') ? EURulesData.DIPLO.CABINET_EXTRA_RELATIONS : 0);
     const active = new Set((mat.activeAllies || []).map(a => a.realm || a));
     const retrieve = held.filter(token => marriage ? !marriageIsDisputed(state, mat.id, marriageRealmOf(token))
-        : !active.has(token) && !(fixed.includes(mat.id) && fixed.includes(token))).map(marriageRealmOf).sort((a, b) =>
+        : !active.has(token) && !permanentAllies(state, mat.id, token)).map(marriageRealmOf).sort((a, b) =>
         (mat.bot ? Number(EUNpr.isNpr(state, b)) - Number(EUNpr.isNpr(state, a)) || EUNpr.baseTax(state, a) - EUNpr.baseTax(state, b) : 0) || a.localeCompare(b));
     return { limit, retrieve, needed: held.length >= limit,
         available: held.length < limit || held.length === limit && retrieve.length > 0 };
@@ -16551,6 +16664,15 @@ function allianceGainSupply(state, mat) { return relationSupply(state, mat, 'all
 function farReachingPartner(state, mat, id) {
     return !!mat && hasContentIdea(mat, 'Far-Reaching Dynasty') && EUNpr.isDistant(state, id)
         && scriptAreas(state, id).some(a => touchesCore(state, mat, a));
+}
+/** Interregnum Player Aid: a PR with no Ruler "may not Declare War"; a Regent
+ * printed with that restriction neither. The Disputed Succession CB overrides
+ * both (rules 09a: "even if the target is your Ally, or during an Interregnum"). */
+function dowRestriction(state, mat, target) {
+    if (marriageIsDisputed(state, mat.id, target)) return null;
+    if (mat.interregnum || !mat.ruler) return 'междуцарствие: нельзя объявлять войну';
+    if (mat.ruler.noWar) return 'регент не может объявлять войну';
+    return null;
 }
 function marriageTargetEligible(state, mat, target) {
     const other = matOf(state, target), sc = scenarioOf(state);
@@ -16588,9 +16710,8 @@ function marriageGainEligible(state, mat, target) {
 function allianceGainEligible(state, from, target, spec = {}) {
     const other = matOf(state, target);
     if (!from || !scriptTokenEligible(state, { who: from.id }, target, 'alliance', spec)) return false;
-    const fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
     if (!other && Object.values(state.mats || {}).some(m => m !== from && (m.alliances || []).includes(target)
-        && ((m.activeAllies || []).some(a => (a.realm || a) === target) || fixed.includes(m.id) && fixed.includes(target)))) return false;
+        && ((m.activeAllies || []).some(a => (a.realm || a) === target) || permanentAllies(state, m.id, target)))) return false;
     // An Active NPR's War is also its PR's War, even in saves without an
     // explicit second War row. Ordinary Alliances do not share Wars.
     if (!realmAtPeace(state, { id: peaceRealmPrincipal(state, target) }) || (other?.alliances || []).includes(from.id)) return false;
@@ -17182,8 +17303,7 @@ function scriptWarAllowed(state, who, target, step = {}) {
     if (!step.breakAlliance && (mat?.alliances || []).includes(target)) return false;
     if (!scriptAreas(state, target).length || !scriptAreas(state, who).length) return false;
     if (scenarioOf(state)?.id === 'S2-05' && target === 'brandenburg' && !(state.resolvedEvents || []).includes('201-2')) return false;
-    const fixed = scenarioOf(state)?.rules?.permanentAlliance;
-    if (fixed?.includes(who) && fixed.includes(target)) return false;
+    if (permanentAllies(state, who, target)) return false;
     return true;
 }
 function queueDiplomaticCards(state, task, deal) {
@@ -19101,13 +19221,12 @@ function scriptWarFlow(state, task) {
         const ally = matOf(state, s.ally), caller = matOf(state, s.from);
         state.pendingWar = { war: war.id, of: s.from, ally: s.ally, attacker: war.attacker, defender: war.defender };
         if (ally) {
-            const fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
-            const yes = fx('eventCtAAnswer', { ...s, op: 'eventCtAAnswer', accept: true });
+                    const yes = fx('eventCtAAnswer', { ...s, op: 'eventCtAAnswer', accept: true });
             const no = fx('eventCtAAnswer', { ...s, op: 'eventCtAAnswer', accept: false });
             const context = ctaContext(state, s.from, ally.id, war.id);
             if (!context || !ctaCanAccept(state, ally, context)) { q(who(ally.id, no)); return true; }
             q(who(ally.id, ask([{ id: 'yes', label: 'Принять призыв · ' + realmTitle(s.from), steps: [yes] },
-                ...(!(fixed.includes(ally.id) && fixed.includes(s.from)) ? [{ id: 'no', label: 'Отклонить призыв', steps: [no] }] : [])])));
+                ...(!permanentAllies(state, ally.id, s.from) ? [{ id: 'no', label: 'Отклонить призыв', steps: [no] }] : [])])));
         } else if (caller) {
             const result = EURules.INTENTS.callToArms.apply(state, { realm: s.ally, defensive: s.defensive }, { seat: seatOfRealm(state, caller.id) });
             if (!result.ok) throw new Error(result.reason);
@@ -20709,7 +20828,9 @@ function dealPowerStruggles(state) {
         const named = rules.powerStrugglesByAge ? (rules.powerStrugglesByAge[state.turn.age] || []) : (sc?.powerStruggles || []);
         let picked = named.map(name => powerStruggleById(name)).filter(Boolean).map(c => c.id);
         if (rules.shufflePowerStruggles && picked.length) picked = EUState.shuffle(state, picked);
-        const rest = powerStruggleCards().map(c => c.id).filter(id => !picked.includes(id));
+        // "From …, draw 4 cards at random … to form the deck" (S1-05 Team Variant): the deck is those cards only.
+        if (rules.powerStruggleDraw && picked.length) picked = picked.slice(0, rules.powerStruggleDraw);
+        const rest = rules.powerStruggleDraw ? [] : powerStruggleCards().map(c => c.id).filter(id => !picked.includes(id));
         // Book IV lists are scenario-specific recommendations, not a prefix for
         // the entire base and Deluxe decks. Other books preserve the legacy deck.
         const bookFour = String(sc?.id || '').startsWith('S4-');
@@ -21689,7 +21810,8 @@ function newTradeDeck(state) {
             if (isRemoved(id)) return false;
             if (forcedAside.has(id)) return false;
             if (forcedKeep.has(id)) return true;
-            if (!marks) return true;
+            // S2-03 Team Variant: "All Trade Cards are in play from the beginning".
+            if (!marks || (rules && rules.tradeAllInPlay)) return true;
             const c = byId.get(id);
             if ((c.continents || []).some(n => rules && rules.tradeReturn && rules.tradeReturn.includes(n))) return true;
             return !(c && ((marks.dagger && c.dagger) || (marks.star && c.star)));

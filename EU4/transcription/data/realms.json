@@ -342,12 +342,13 @@
       },
       "setup1618": {
         "id": "aragon",
-        "name": "Spain II",
+        "name": "Spain II (Aragon)",
+        "nameEn": "Spain II (Aragon)",
         "card": "018-2",
-        "capital": null,
-        "cores": [],
         "set": "1618",
         "religion": "Counter-Reformed",
+        "capital": null,
+        "cores": [],
         "provinces": [
           {
             "name": "Milano",
@@ -362,7 +363,7 @@
             "large": false
           },
           {
-            "name": "Artois",
+            "name": "Luxembourg",
             "large": false
           },
           {
@@ -370,11 +371,16 @@
             "large": false
           },
           {
-            "name": "Luxembourg",
+            "name": "Artois",
             "large": false
           },
           {
             "name": "Brugge",
+            "large": false,
+            "unrest": true
+          },
+          {
+            "name": "Antwerpen",
             "large": false,
             "unrest": true
           },
@@ -384,18 +390,43 @@
             "unrest": true
           },
           {
-            "name": "Antwerpen",
-            "large": false,
-            "unrest": true
+            "name": "Sardenya",
+            "large": false
+          },
+          {
+            "name": "Palermo",
+            "large": false
+          },
+          {
+            "name": "Mesina",
+            "large": false
+          },
+          {
+            "name": "Tlemcen",
+            "large": false
+          },
+          {
+            "name": "Oran",
+            "large": false
           }
         ],
         "distantProvinces": [],
         "areas": [
-          "ARAGON"
+          "ARAGON",
+          "NAPLES"
         ],
-        "provinceChoice": false,
         "vassals": [],
+        "distantVassals": [],
+        "provinceChoice": false,
         "influence": [
+          {
+            "area": "SICILY",
+            "value": 1
+          },
+          {
+            "area": "CENTRAL ITALY",
+            "value": 1
+          },
           {
             "area": "LOMBARDY",
             "value": 1
@@ -407,34 +438,64 @@
           {
             "area": "RHINELAND",
             "value": 1
+          },
+          {
+            "area": "CORSICA & SARD.",
+            "value": 1
           }
         ],
         "imperialInfluence": [],
-        "relations": "[Royal Marriage]: ›Austria, ›France",
+        "relations": "[Alliance]: ›Spain I",
+        "truces": [],
+        "permanentAlliances": [
+          "Spain I"
+        ],
         "merchants": [
           "Genoa",
-          "Champ."
+          "Adriatic Sea"
         ],
         "military": [
           {
-            "where": "Aragon",
+            "where": "NAPLES",
             "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
           },
           {
-            "where": "Gulf of Lion",
-            "what": "2 L. Ships"
+            "where": "W. MEDITERRANEAN",
+            "what": "L. Ship"
+          },
+          {
+            "where": "C. MEDITERRANEAN",
+            "what": "L. Ship"
           }
         ],
         "colonists": 0,
+        "ideas": [
+          "Cannons",
+          "Tercios/Janissaries"
+        ],
         "ruler": {
-          "interregnum": true,
-          "name": null,
-          "abilities": null
+          "interregnum": false,
+          "council": null,
+          "name": "Gaspar (regent) de Olivares",
+          "years": "1622–1643",
+          "mortality": "треугольник",
+          "abilities": {
+            "adm": 2,
+            "dip": 1,
+            "mil": 3
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "1 Infantry Die",
+          "regent": true,
+          "noWar": false,
+          "noMarriage": false
         },
-        "source": "scenarios/scenarios-iii-s3-08.md › 018-2"
+        "source": "EU4/transcription/cards/setup-1618-011-018-aid.md › 018-2 Spain II (Aragon) 1618"
       },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:12",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null,
       "setupDd": {
@@ -544,12 +605,11 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "три Infantry Dice"
+          "battleDice": "3 Infantry Dice"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-018-022-1444.md › 018-1 Aragon 1444"
       },
-      "set1444Scenario": "S3-07",
-      "set1618Scenario": "S3-08"
+      "set1444Scenario": "S3-07"
     },
     {
       "id": "athens",
@@ -743,38 +803,39 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "один Infantry Die"
+          "battleDice": "1 Infantry Die"
         },
         "source": "EU4/transcription/cards/setup-1444-001-005.md › 001-1 Austria 1444"
       },
       "setup1618": {
         "id": "austria",
-        "name": "austria",
+        "name": "Austria",
+        "nameEn": "Austria",
         "card": "001-2",
-        "capital": null,
-        "cores": [],
         "set": "1618",
         "religion": "Counter-Reformed",
+        "capital": null,
+        "cores": [],
         "provinces": [
           {
-            "name": "Silesia",
-            "large": false,
-            "unrest": false
-          },
-          {
-            "name": "Krain",
-            "large": false,
-            "unrest": false
-          },
-          {
-            "name": "Rijeka",
-            "large": false,
-            "unrest": false
+            "name": "Sundgau",
+            "large": false
           },
           {
             "name": "Zagreb",
-            "large": false,
-            "unrest": false
+            "large": false
+          },
+          {
+            "name": "Rijeka",
+            "large": false
+          },
+          {
+            "name": "Krain",
+            "large": false
+          },
+          {
+            "name": "Silesia",
+            "large": false
           }
         ],
         "distantProvinces": [],
@@ -784,16 +845,38 @@
           "BOHEMIA",
           "ROYAL HUNGARY"
         ],
-        "provinceChoice": false,
         "vassals": [],
+        "distantVassals": [],
+        "provinceChoice": false,
         "influence": [
           {
-            "area": "SAXONY",
-            "value": 2
+            "area": "BAVARIA & SWABIA",
+            "value": 1
+          },
+          {
+            "area": "LOMBARDY",
+            "value": 1
+          },
+          {
+            "area": "CENTRAL ITALY",
+            "value": 1
           }
         ],
-        "imperialInfluence": [],
-        "relations": "[Claim]: MAZOVIA & MALOPOLSKA",
+        "imperialInfluence": [
+          {
+            "area": "BAVARIA & SWABIA",
+            "value": 1
+          },
+          {
+            "area": "RHINELAND",
+            "value": 1
+          }
+        ],
+        "relations": "Emperor of the HRE (2 [Imperial Authority]), [Alliance]: ›Bavaria, [Royal Marriage]: ›Spain I, ›Tuscany",
+        "truces": [],
+        "permanentAlliances": [],
+        "emperor": true,
+        "imperialAuthority": 2,
         "merchants": [
           "Wien",
           "Adriatic Sea"
@@ -809,16 +892,31 @@
           }
         ],
         "colonists": 0,
+        "ideas": [
+          "Deus Vult",
+          "Cabinet",
+          "Cannons"
+        ],
         "ruler": {
-          "interregnum": true,
-          "name": null,
-          "abilities": null
+          "interregnum": false,
+          "council": null,
+          "name": "Matthias I Habsburg",
+          "years": "1612–1619",
+          "mortality": "квадрат",
+          "abilities": {
+            "adm": 1,
+            "dip": 2,
+            "mil": 1
+          },
+          "illHealth": true,
+          "noDiceMentioned": false,
+          "battleDice": "1 Infantry Die"
         },
-        "source": "scenarios/scenarios-...-S3-03.md › 001-2 1618"
+        "source": "EU4/transcription/cards/setup-1618-001-010.md › 001-2 Austria 1618"
       },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:88",
-      "set1618Scenario": "S3-03",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -1090,7 +1188,7 @@
           },
           "illHealth": true,
           "noDiceMentioned": false,
-          "battleDice": "один Infantry Die"
+          "battleDice": "1 Infantry Die"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-018-022-1444.md › 019-1 Bavaria 1444"
       }
@@ -1506,7 +1604,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "один Infantry Die"
+          "battleDice": "1 Infantry Die"
         },
         "source": "EU4/transcription/cards/setup-1444-011-015.md › 013-1 Brandenburg 1444"
       },
@@ -1542,23 +1640,24 @@
       "setup": null,
       "setup1618": {
         "id": "brandenburg-prussia",
-        "name": "brandenburg-prussia",
+        "name": "Brandenburg-Prussia",
+        "nameEn": "Brandenburg-Prussia",
         "card": "013-2",
-        "capital": null,
-        "cores": [],
         "set": "1618",
         "religion": "Protestant",
+        "capital": "Berlin",
+        "cores": [],
         "provinces": [
           {
-            "name": "Berlin (L)",
+            "name": "Berlin",
             "large": false
           },
           {
-            "name": "Potsdam (L)",
+            "name": "Potsdam",
             "large": false
           },
           {
-            "name": "Altmark (L)",
+            "name": "Altmark",
             "large": false
           },
           {
@@ -1572,28 +1671,43 @@
           {
             "name": "Königsberg",
             "large": false
+          },
+          {
+            "name": "Osterode",
+            "large": false
           }
         ],
         "distantProvinces": [],
         "areas": [],
-        "provinceChoice": false,
         "vassals": [],
+        "distantVassals": [],
+        "provinceChoice": false,
         "influence": [
           {
             "area": "LOWER SAXONY",
             "value": 2
           },
           {
-            "area": "POMERANIA",
-            "value": 1
+            "area": "RHINELAND",
+            "value": 2
           },
           {
             "area": "SAXONY",
             "value": 1
+          },
+          {
+            "area": "POMERANIA",
+            "value": 1
+          },
+          {
+            "area": "WESTPHALIA",
+            "value": 1
           }
         ],
         "imperialInfluence": [],
-        "relations": "[Claim]: POMERANIA; [Claim]: PRUSSIA",
+        "relations": "[Alliance]: ›Palatinate; [Claim]: POMERANIA",
+        "truces": [],
+        "permanentAlliances": [],
         "merchants": [
           "Saxony",
           "Lübeck"
@@ -1605,20 +1719,34 @@
           },
           {
             "where": "BALTIC SEA",
-            "what": "L. Ship"
+            "what": "1 L. Ship"
           }
         ],
         "colonists": 0,
+        "ideas": [
+          "Cannons",
+          "Line Infantry"
+        ],
         "ruler": {
-          "interregnum": true,
-          "name": null,
-          "abilities": null
+          "interregnum": false,
+          "council": null,
+          "name": "Georg Wilhelm I Hohenzollern",
+          "years": "1619–1640",
+          "mortality": "квадрат",
+          "abilities": {
+            "adm": 3,
+            "dip": 3,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "1 Infantry Die"
         },
-        "source": "scenarios/scenarios-...-S3-03.md › 013-2 1618"
+        "source": "EU4/transcription/cards/setup-1618-011-018-aid.md › 013-2 Brandenburg-Prussia 1618"
       },
       "set": "1618",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:52",
-      "set1618Scenario": "S3-03",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -2022,7 +2150,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "два Infantry Dice"
+          "battleDice": "2 Infantry Dice"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-018-022-1444.md › 021-1 Burgundy 1444"
       },
@@ -2133,7 +2261,7 @@
           },
           "illHealth": true,
           "noDiceMentioned": false,
-          "battleDice": "один Infantry Die"
+          "battleDice": "1 Infantry Die"
         },
         "source": "EU4/transcription/cards/setup-1444-016-017.md › 016-1 Byzantium 1444"
       },
@@ -2350,80 +2478,69 @@
           },
           "illHealth": true,
           "noDiceMentioned": false,
-          "battleDice": "два Infantry Dice"
+          "battleDice": "2 Infantry Dice"
         },
         "source": "EU4/transcription/cards/setup-1444-001-005.md › 002-1 Castile 1444"
       },
       "setup1618": {
         "id": "castile",
-        "name": "castile",
+        "name": "Spain I (Castile)",
+        "nameEn": "Spain I (Castile)",
         "card": "002-2",
-        "capital": null,
-        "cores": [],
         "set": "1618",
         "religion": "Counter-Reformed",
+        "capital": null,
+        "cores": [],
         "provinces": [
           {
             "name": "Canarias",
-            "large": false,
-            "unrest": false
+            "large": false
           }
         ],
         "distantProvinces": [
           {
             "name": "Mexico",
-            "large": true,
-            "unrest": false
+            "large": true
           },
           {
             "name": "C. America",
-            "large": true,
-            "unrest": false
+            "large": true
           },
           {
             "name": "Cuzco",
-            "large": true,
-            "unrest": false
+            "large": true
           },
           {
             "name": "Florida",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Antilles",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "New Granada",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Quito",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Charcas",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Chile",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "La Plata",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Philippines",
-            "large": false,
-            "unrest": false
+            "large": false
           }
         ],
         "areas": [
@@ -2431,20 +2548,25 @@
           "LEON",
           "ANDALUCIA"
         ],
-        "provinceChoice": false,
         "vassals": [],
+        "distantVassals": [],
+        "provinceChoice": false,
         "influence": [
           {
             "area": "PORTUGAL",
             "value": 2
           },
           {
-            "area": "CENTRAL ITALY",
+            "area": "C. ITALY",
             "value": 1
           }
         ],
         "imperialInfluence": [],
         "relations": "[Alliance] + [Royal Marriage]: ›Portugal; [Alliance]: ›Spain II; [Royal Marriage]: ›Austria, ›France",
+        "truces": [],
+        "permanentAlliances": [
+          "Spain II"
+        ],
         "merchants": [
           "Sevilla",
           "N. America"
@@ -2455,7 +2577,7 @@
             "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
           },
           {
-            "where": "CENTRAL ATLANTIC",
+            "where": "C. ATLANTIC",
             "what": "L. Ship"
           },
           {
@@ -2476,16 +2598,31 @@
           }
         ],
         "colonists": 0,
+        "ideas": [
+          "QftNW",
+          "Cannons",
+          "Tercios/Jan."
+        ],
         "ruler": {
-          "interregnum": true,
-          "name": null,
-          "abilities": null
+          "interregnum": false,
+          "council": null,
+          "name": "Felipe III Habsburgo",
+          "years": "1598–1621",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 1,
+            "dip": 1,
+            "mil": 1
+          },
+          "illHealth": true,
+          "noDiceMentioned": false,
+          "battleDice": "1 Infantry Die"
         },
-        "source": "scenarios/scenarios-...-S1-05.md › 002-2 1618"
+        "source": "EU4/transcription/cards/setup-1618-001-010.md › 002-2 Spain I (Castile) 1618"
       },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:15",
-      "set1618Scenario": "S1-05",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -2875,13 +3012,141 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "два Infantry Dice"
+          "battleDice": "2 Infantry Dice"
         },
         "source": "EU4/transcription/cards/setup-1444-006-010.md › 008-1 Denmark 1444"
       },
-      "setup1618": null,
+      "setup1618": {
+        "id": "denmark",
+        "name": "Denmark",
+        "nameEn": "Denmark",
+        "card": "008-2",
+        "set": "1618",
+        "religion": "Protestant",
+        "capital": "København",
+        "cores": [],
+        "provinces": [
+          {
+            "name": "København",
+            "large": true
+          },
+          {
+            "name": "Lund",
+            "large": true
+          },
+          {
+            "name": "Gotland",
+            "large": false
+          },
+          {
+            "name": "Vestjylland",
+            "large": false
+          },
+          {
+            "name": "Østjylland",
+            "large": false
+          },
+          {
+            "name": "Slesvig",
+            "large": false
+          },
+          {
+            "name": "Borgarsysla",
+            "large": false
+          },
+          {
+            "name": "Akershus",
+            "large": false
+          },
+          {
+            "name": "Bergenhus",
+            "large": false
+          },
+          {
+            "name": "Trondheim",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "areas": [],
+        "vassals": [
+          {
+            "name": "Holstein",
+            "large": false
+          }
+        ],
+        "distantVassals": [],
+        "provinceChoice": false,
+        "influence": [
+          {
+            "area": "LOWER SAXONY",
+            "value": 2
+          },
+          {
+            "area": "SAXONY",
+            "value": 2
+          },
+          {
+            "area": "JUTLAND",
+            "value": 1
+          },
+          {
+            "area": "POMERANIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance]: ›Bremen, ›Brunswick; [Royal Marriage]: ›England",
+        "truces": [],
+        "permanentAlliances": [],
+        "merchants": [
+          "Lübeck",
+          "North Sea"
+        ],
+        "military": [
+          {
+            "where": "SJÆLLAND & FYN",
+            "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+          },
+          {
+            "where": "SKAGERRAK",
+            "what": "2 L. Ships"
+          },
+          {
+            "where": "NORTH SEA",
+            "what": "L. Ship"
+          },
+          {
+            "where": "BALTIC SEA",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ideas": [
+          "QftNW",
+          "Mercantilism",
+          "Cannons"
+        ],
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Christian IV von Oldenburg",
+          "years": "1588–1648",
+          "mortality": "крест",
+          "abilities": {
+            "adm": 1,
+            "dip": 3,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "1 Infantry Die"
+        },
+        "source": "EU4/transcription/cards/setup-1618-001-010.md › 008-2 Denmark 1618"
+      },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:25",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -3087,13 +3352,112 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "один Infantry Die"
+          "battleDice": "1 Infantry Die"
         },
         "source": "EU4/transcription/cards/setup-1444-001-005.md › 003-1 England 1444"
       },
-      "setup1618": null,
+      "setup1618": {
+        "id": "england",
+        "name": "England",
+        "nameEn": "England",
+        "card": "003-2",
+        "set": "1618",
+        "religion": "Protestant",
+        "capital": null,
+        "cores": [],
+        "provinces": [
+          {
+            "name": "Pale",
+            "large": false
+          },
+          {
+            "name": "Mhumhain",
+            "large": false
+          },
+          {
+            "name": "Ulaidh",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "areas": [
+          "EAST ANGLIA",
+          "WALES & WESSEX",
+          "NORTHUMBRIA"
+        ],
+        "vassals": [],
+        "distantVassals": [],
+        "provinceChoice": false,
+        "influence": [
+          {
+            "area": "SCOTLAND",
+            "value": 2
+          },
+          {
+            "area": "PORTUGAL",
+            "value": 2
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance] + [Royal Marriage]: ›Scotland; [Alliance]: ›Netherlands; [Royal Marriage]: ›Denmark, ›Palatinate; Distant [Claim]: New England, Virginia",
+        "truces": [],
+        "permanentAlliances": [],
+        "merchants": [
+          "English Channel",
+          "North Sea"
+        ],
+        "military": [
+          {
+            "where": "E. ANGLIA",
+            "what": "Army 1: 2 Infantry, 1 Artillery"
+          },
+          {
+            "where": "ENGLISH CH.",
+            "what": "L. Ship, Fleet: 2 H. Ships"
+          },
+          {
+            "where": "DOGGERBANK",
+            "what": "2 L. Ships"
+          },
+          {
+            "where": "E. ATLANTIC",
+            "what": "L. Ship"
+          },
+          {
+            "where": "N.E. ATLANTIC",
+            "what": "L. Ship"
+          },
+          {
+            "where": "N.W. ATLANTIC",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 2,
+        "ideas": [
+          "QftNW",
+          "Mercantilism",
+          "Cannons"
+        ],
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "James I Stuart",
+          "years": "1603–1625",
+          "mortality": "крест",
+          "abilities": {
+            "adm": 2,
+            "dip": 2,
+            "mil": 1
+          },
+          "illHealth": true,
+          "noDiceMentioned": false,
+          "battleDice": "1 Infantry Die"
+        },
+        "source": "EU4/transcription/cards/setup-1618-001-010.md › 003-2 England 1618"
+      },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:17",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -3308,7 +3672,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "один Infantry Die"
+          "battleDice": "1 Infantry Die"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-018-022-1444.md › 022-1 Florence 1444"
       }
@@ -3449,73 +3813,63 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "три Infantry Dice"
+          "battleDice": "3 Infantry Dice"
         },
         "source": "EU4/transcription/cards/setup-1444-001-005.md › 004-1 France 1444"
       },
       "setup1618": {
         "id": "france",
-        "name": "france",
+        "name": "France",
+        "nameEn": "France",
         "card": "004-2",
-        "capital": null,
-        "cores": [],
         "set": "1618",
         "religion": "Counter-Reformed",
+        "capital": "Paris",
+        "cores": [],
         "provinces": [
           {
             "name": "Paris",
-            "large": true,
-            "unrest": false
+            "large": true
           },
           {
             "name": "Champagne",
-            "large": true,
-            "unrest": false
-          },
-          {
-            "name": "Provence",
-            "large": true,
-            "unrest": false
-          },
-          {
-            "name": "Lyon",
-            "large": true,
-            "unrest": false
+            "large": true
           },
           {
             "name": "Bourgogne",
-            "large": true,
-            "unrest": false
+            "large": true
           },
           {
-            "name": "Toulouse",
-            "large": false,
-            "unrest": false
+            "name": "Provence",
+            "large": true
           },
           {
-            "name": "Montpellier",
-            "large": false,
-            "unrest": false
+            "name": "Lyon",
+            "large": true
           },
           {
             "name": "Picardie",
-            "large": false,
-            "unrest": false
+            "large": false
+          },
+          {
+            "name": "Toulouse",
+            "large": false
+          },
+          {
+            "name": "Montpellier",
+            "large": false
           }
         ],
         "distantProvinces": [],
         "areas": [
-          "BRITTANY & NORMANDY",
+          "BRIT. & NORM.",
           "AQUITAINE",
           "LOIRE"
         ],
-        "provinceChoice": false,
         "vassals": [],
+        "distantVassals": [],
+        "provinceChoice": false,
         "influence": [
-          {
-            "area": "SVEALAND",
-            "value": 1
-          },
           {
             "area": "SCOTLAND",
             "value": 1
@@ -3527,10 +3881,16 @@
           {
             "area": "RHINELAND",
             "value": 1
+          },
+          {
+            "area": "SVEALAND",
+            "value": 1
           }
         ],
         "imperialInfluence": [],
-        "relations": "[Royal Marriage]: ›Spain I; [Claim]: BURGUNDY; [Claim]: SEINE; [Claim]: Canada; [Claim]: New England",
+        "relations": "[Royal Marriage]: ›Spain I; [Claim]: BURGUNDY, SEINE; Distant [Claim]: Canada, New England",
+        "truces": [],
+        "permanentAlliances": [],
         "merchants": [
           "Champ.",
           "Bordeaux"
@@ -3549,25 +3909,40 @@
             "what": "L. Ship, Fleet: H. Ship"
           },
           {
-            "where": "E. ATL.",
+            "where": "E. ATLANTIC",
             "what": "L. Ship"
           },
           {
-            "where": "N.W. ATL.",
+            "where": "N.W. ATLANTIC",
             "what": "L. Ship"
           }
         ],
         "colonists": 2,
+        "ideas": [
+          "QftNW",
+          "Mercantilism",
+          "Cannons"
+        ],
         "ruler": {
-          "interregnum": true,
-          "name": null,
-          "abilities": null
+          "interregnum": false,
+          "council": null,
+          "name": "Louis XIII de Bourbon",
+          "years": "1610–1643",
+          "mortality": "треугольник",
+          "abilities": {
+            "adm": 2,
+            "dip": 2,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "1 Infantry Die"
         },
-        "source": "scenarios/scenarios-...-S1-05.md › 004-2 1618"
+        "source": "EU4/transcription/cards/setup-1618-001-010.md › 004-2 France 1618"
       },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:24",
-      "set1618Scenario": "S1-05",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -3916,7 +4291,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "один Cavalry Die"
+          "battleDice": "1 Cavalry Die"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-023-024-034-019-020.md › 023-1 Great Horde 1444"
       }
@@ -4223,7 +4598,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "один Cavalry Die"
+          "battleDice": "1 Cavalry Die"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-023-024-034-019-020.md › 024-1 Hungary 1444"
       }
@@ -4893,7 +5268,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "один Cavalry Die"
+          "battleDice": "1 Cavalry Die"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-025-022-028-024-026.md › 025-1 Lithuania 1444"
       }
@@ -5290,13 +5665,148 @@
           },
           "illHealth": true,
           "noDiceMentioned": false,
-          "battleDice": "два Cavalry Dice"
+          "battleDice": "2 Cavalry Dice"
         },
         "source": "EU4/transcription/cards/setup-1444-011-015.md › 015-1 Mamluks 1444"
       },
-      "setup1618": null,
+      "setup1618": {
+        "id": "mamluks",
+        "name": "Ottomans II (Egypt)",
+        "nameEn": "Ottomans II (Egypt)",
+        "card": "015-2",
+        "set": "1618",
+        "religion": "Muslim",
+        "capital": null,
+        "cores": [],
+        "provinces": [],
+        "distantProvinces": [
+          {
+            "name": "Upper Egypt",
+            "large": true
+          },
+          {
+            "name": "Yemen",
+            "large": false
+          }
+        ],
+        "areas": [
+          "EGYPT",
+          "PALESTINE",
+          "SYRIA",
+          "KARAMAN",
+          "RUM",
+          "KURDISTAN",
+          "IRAQ",
+          "CYRENAICA",
+          "CYPRUS"
+        ],
+        "vassals": [
+          {
+            "name": "Tripoli",
+            "large": false
+          },
+          {
+            "name": "Tunis",
+            "large": false
+          },
+          {
+            "name": "Sousse",
+            "large": false
+          },
+          {
+            "name": "Bizerte",
+            "large": false
+          },
+          {
+            "name": "Qafsah",
+            "large": false
+          },
+          {
+            "name": "Mitidja",
+            "large": false
+          },
+          {
+            "name": "Qusantinah",
+            "large": false
+          }
+        ],
+        "distantVassals": [
+          {
+            "name": "Basra",
+            "large": false
+          },
+          {
+            "name": "Hejaz",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "influence": [
+          {
+            "area": "TUNISIA",
+            "value": 1
+          },
+          {
+            "area": "ALGIERS",
+            "value": 1
+          },
+          {
+            "area": "TRIPOLITANIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance]: ›Ottomans I; [Claim]: ALGIERS",
+        "truces": [],
+        "permanentAlliances": [
+          "Ottomans I"
+        ],
+        "merchants": [
+          "Alexandria",
+          "Aleppo"
+        ],
+        "military": [
+          {
+            "where": "EGYPT",
+            "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+          },
+          {
+            "where": "E. MEDITERRANEAN",
+            "what": "L. Ship, Fleet: 2 Galleys"
+          },
+          {
+            "where": "INDIAN OCEAN",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ideas": [
+          "Cannons",
+          "Noble Knights"
+        ],
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Halil (regent)",
+          "years": "1616–1619 and 1626–1628",
+          "mortality": "крест",
+          "abilities": {
+            "adm": 1,
+            "dip": 2,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "2 Cavalry Dice",
+          "regent": true,
+          "noWar": false,
+          "noMarriage": false
+        },
+        "source": "EU4/transcription/cards/setup-1618-011-018-aid.md › 015-2 Ottomans II (Egypt) 1618"
+      },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:60",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -5514,7 +6024,7 @@
           },
           "illHealth": true,
           "noDiceMentioned": false,
-          "battleDice": "один Infantry Die"
+          "battleDice": "1 Infantry Die"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-025-022-028-024-026.md › 026-1 Milan 1444"
       }
@@ -5713,7 +6223,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "один Cavalry Die"
+          "battleDice": "1 Cavalry Die"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-027-030-033-1444.md › 027-1 Morocco 1444"
       }
@@ -5909,7 +6419,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "два Cavalry Dice"
+          "battleDice": "2 Cavalry Dice"
         },
         "source": "EU4/transcription/cards/setup-1444-001-005.md › 005-1 Muscovy 1444"
       },
@@ -6220,35 +6730,34 @@
       },
       "setup1618": {
         "id": "netherlands",
-        "name": "netherlands",
+        "name": "Netherlands",
+        "nameEn": "Netherlands",
         "card": "011-2",
-        "capital": null,
-        "cores": [],
         "set": "1618",
         "religion": "Protestant",
+        "capital": null,
+        "cores": [],
         "provinces": [],
         "distantProvinces": [
           {
             "name": "Guyana",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Moluccas",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Timor",
-            "large": false,
-            "unrest": false
+            "large": false
           }
         ],
         "areas": [
           "NETHERLANDS"
         ],
-        "provinceChoice": false,
         "vassals": [],
+        "distantVassals": [],
+        "provinceChoice": false,
         "influence": [
           {
             "area": "JUTLAND",
@@ -6265,23 +6774,21 @@
           {
             "area": "RHINELAND",
             "value": 1
-          },
-          {
-            "area": "EAST ANGLIA",
-            "value": 2
           }
         ],
         "imperialInfluence": [],
-        "relations": "[Alliance]: ›England; [Claim]: FLANDERS & WALLONIA; [Claim]: Cape of Good Hope",
+        "relations": "[Alliance]: ›England; [Claim]: FLANDERS & WAL.; Distant [Claim]: Cape of Good Hope",
+        "truces": [],
+        "permanentAlliances": [],
         "merchants": [
-          "Eng. Ch.",
-          "N. Amer.",
-          "E. Indies"
+          "English Channel",
+          "North America",
+          "East Indies"
         ],
         "military": [
           {
-            "where": "NETHERLANDS",
-            "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            "where": "NETHERL.",
+            "what": "Army 1: 2 Infantry, 1 Cav., 1 Art."
           },
           {
             "where": "ENGLISH CH.",
@@ -6292,7 +6799,7 @@
             "what": "L. Ship"
           },
           {
-            "where": "EAST. ATL.",
+            "where": "E. ATL.",
             "what": "L. Ship"
           },
           {
@@ -6317,16 +6824,32 @@
           }
         ],
         "colonists": 0,
+        "ideas": [
+          "QftNW",
+          "Free Trade",
+          "Cannons",
+          "Line Infantry"
+        ],
         "ruler": {
-          "interregnum": true,
-          "name": null,
-          "abilities": null
+          "interregnum": false,
+          "council": null,
+          "name": "Maurits I van Oranje",
+          "years": "1585–1625",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 3,
+            "dip": 3,
+            "mil": 4
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "3 Infantry Dice"
         },
-        "source": "scenarios/scenarios-...-S1-05.md › 011-2 1618"
+        "source": "EU4/transcription/cards/setup-1618-011-018-aid.md › 011-2 Netherlands 1618"
       },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:66",
-      "set1618Scenario": "S1-05",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -6813,13 +7336,162 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "три Artillery Dice"
+          "battleDice": "3 Artillery Dice"
         },
         "source": "EU4/transcription/cards/setup-1444-006-010.md › 006-1 Ottomans 1444"
       },
-      "setup1618": null,
+      "setup1618": {
+        "id": "ottomans",
+        "name": "Ottomans I (Rumelia)",
+        "nameEn": "Ottomans I (Rumelia)",
+        "card": "006-2",
+        "set": "1618",
+        "religion": "Muslim",
+        "capital": null,
+        "cores": [],
+        "provinces": [
+          {
+            "name": "Naxos",
+            "large": false
+          },
+          {
+            "name": "Rhodes",
+            "large": false
+          },
+          {
+            "name": "Bosnia",
+            "large": false
+          },
+          {
+            "name": "Sofya",
+            "large": false
+          },
+          {
+            "name": "Silistre",
+            "large": false
+          },
+          {
+            "name": "Basarabia",
+            "large": false
+          },
+          {
+            "name": "Caffa",
+            "large": false
+          },
+          {
+            "name": "Azov",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "areas": [
+          "MACE. & THRACE",
+          "NORTHERN ANATOLIA",
+          "AYDIN",
+          "GREECE",
+          "SERBIA & ALBANIA",
+          "HUNGARIAN PLAIN"
+        ],
+        "vassals": [
+          {
+            "name": "Torda",
+            "large": false
+          },
+          {
+            "name": "Hunyad",
+            "large": false
+          },
+          {
+            "name": "Tîrgoviste",
+            "large": false
+          },
+          {
+            "name": "Buzau",
+            "large": false
+          },
+          {
+            "name": "Suceava",
+            "large": false
+          },
+          {
+            "name": "Crimea",
+            "large": false
+          },
+          {
+            "name": "Kyzyl-Yar",
+            "large": false
+          },
+          {
+            "name": "Ragusa",
+            "large": false
+          }
+        ],
+        "distantVassals": [],
+        "provinceChoice": false,
+        "influence": [
+          {
+            "area": "CRIMEA",
+            "value": 2
+          },
+          {
+            "area": "WALLACHIA & BULGARIA",
+            "value": 1
+          },
+          {
+            "area": "TRANSYLVANIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance]: ›Ottomans II; [Claim]: ROYAL HUN., AEGEAN ARCHIPEL.",
+        "truces": [],
+        "permanentAlliances": [
+          "Ottomans II"
+        ],
+        "merchants": [
+          "Black Sea",
+          "Adriatic Sea"
+        ],
+        "military": [
+          {
+            "where": "MACE. & THRA.",
+            "what": "Army 1: 2 Inf., 1 Cav., 1 Art."
+          },
+          {
+            "where": "AEGEAN SEA",
+            "what": "L. Ship, Fleet 1: 3 Galleys"
+          },
+          {
+            "where": "BLACK SEA",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ideas": [
+          "Tolerance",
+          "Cannons",
+          "Tercios/Jan."
+        ],
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Osman II Osmanlı",
+          "years": "1618–1622",
+          "mortality": "треугольник",
+          "abilities": {
+            "adm": 2,
+            "dip": 2,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "2 Infantry Dice"
+        },
+        "source": "EU4/transcription/cards/setup-1618-001-010.md › 006-2 Ottomans I (Rumelia) 1618"
+      },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:113",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -6939,9 +7611,115 @@
         },
         "source": "EU4/transcription/cards/setup-1444-011-015.md › 012-1 Papal States 1444"
       },
-      "setup1618": null,
+      "setup1618": {
+        "id": "papal-states",
+        "name": "Papal States",
+        "nameEn": "Papal States",
+        "card": "012-2",
+        "set": "1618",
+        "religion": "Counter-Reformed",
+        "capital": "Roma",
+        "cores": [],
+        "provinces": [
+          {
+            "name": "Roma",
+            "large": true
+          },
+          {
+            "name": "Ancona",
+            "large": false
+          },
+          {
+            "name": "Ferrara",
+            "large": false
+          },
+          {
+            "name": "Avignon",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "areas": [],
+        "vassals": [],
+        "distantVassals": [],
+        "provinceChoice": false,
+        "influence": [
+          {
+            "area": "CENTRAL ITALY",
+            "value": 2
+          },
+          {
+            "area": "LOMBARDY",
+            "value": 2
+          },
+          {
+            "area": "NAPLES",
+            "value": 1
+          },
+          {
+            "area": "VENETIA",
+            "value": 1
+          },
+          {
+            "area": "BURGUNDY",
+            "value": 1
+          },
+          {
+            "area": "BAVARIA & SWABIA",
+            "value": 1
+          },
+          {
+            "area": "SICILY",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "",
+        "truces": [],
+        "permanentAlliances": [],
+        "merchants": [
+          "Genoa",
+          "Adriatic Sea"
+        ],
+        "military": [
+          {
+            "where": "CENTRAL ITALY",
+            "what": "Army 1: 2 Infantry, 1 Artillery"
+          },
+          {
+            "where": "C. MEDITERRANEAN",
+            "what": "L. Ship"
+          },
+          {
+            "where": "ADRIATIC SEA",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ideas": [
+          "Inquisition",
+          "Cannons"
+        ],
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Paulus V",
+          "years": "1605–1621",
+          "mortality": "треугольник",
+          "abilities": {
+            "adm": 1,
+            "dip": 1,
+            "mil": 1
+          },
+          "illHealth": true,
+          "noDiceMentioned": true,
+          "battleDice": null
+        },
+        "source": "EU4/transcription/cards/setup-1618-011-018-aid.md › 012-2 Papal States 1618"
+      },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:91",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -7140,7 +7918,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "три Cavalry Dice"
+          "battleDice": "3 Cavalry Dice"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-027-030-033-1444.md › 030-1 Persia / Qara Qoyunlu 1444"
       }
@@ -7307,62 +8085,41 @@
       "setup": null,
       "setup1618": {
         "id": "polish-lithuania",
-        "name": "polish-lithuania",
+        "name": "Polish-Lithuanian Commonwealth",
+        "nameEn": "Polish-Lithuanian Commonwealth",
         "card": "007-2",
-        "capital": null,
-        "cores": [],
         "set": "1618",
         "religion": "Counter-Reformed",
+        "capital": null,
+        "cores": [],
         "provinces": [
           {
             "name": "Danzig",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Kulm",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Poznań",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Kalisz",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Sieradz",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Livland",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Riga",
-            "large": false,
-            "unrest": false
-          },
-          {
-            "name": "Goldingen",
-            "large": false,
-            "unrest": false
-          },
-          {
-            "name": "Edisanas",
-            "large": false,
-            "unrest": false
-          },
-          {
-            "name": "Zaporoze",
-            "large": false,
-            "unrest": false
+            "large": false
           }
         ],
         "distantProvinces": [],
@@ -7371,11 +8128,25 @@
           "RED RUTHENIA",
           "LITHUANIA",
           "WHITE RUTHENIA",
-          "WESTERN UKRAINE",
-          "EASTERN UKRAINE"
+          "W. UKRAINE",
+          "E. UKRAINE"
         ],
+        "vassals": [
+          {
+            "name": "Goldingen",
+            "large": false
+          },
+          {
+            "name": "Edisanas",
+            "large": false
+          },
+          {
+            "name": "Zaporoze",
+            "large": false
+          }
+        ],
+        "distantVassals": [],
         "provinceChoice": false,
-        "vassals": [],
         "influence": [
           {
             "area": "ESTONIA & LIVONIA",
@@ -7392,26 +8163,48 @@
         ],
         "imperialInfluence": [],
         "relations": "",
+        "truces": [],
+        "permanentAlliances": [],
         "merchants": [
-          "Kiev"
+          "Kiev",
+          "Krakow"
         ],
         "military": [
           {
+            "where": "MAZOVIA & MALOPOLSKA",
+            "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+          },
+          {
             "where": "BALTIC SEA",
-            "what": "Ship"
+            "what": "L. Ship"
           }
         ],
         "colonists": 0,
+        "ideas": [
+          "Tolerance",
+          "Cannons",
+          "Noble Knights"
+        ],
         "ruler": {
-          "interregnum": true,
-          "name": null,
-          "abilities": null
+          "interregnum": false,
+          "council": null,
+          "name": "Zygmunt III Waza",
+          "years": "1587–1632",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 2,
+            "dip": 1,
+            "mil": 3
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "2 Cavalry Dice"
         },
-        "source": "scenarios/scenarios-...-S3-03.md › 007-2 1618"
+        "source": "EU4/transcription/cards/setup-1618-001-010.md › 007-2 Polish-Lithuanian Commonwealth 1618"
       },
       "set": "1618",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:112",
-      "set1618Scenario": "S3-03",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -7540,13 +8333,174 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "один Infantry Die"
+          "battleDice": "1 Infantry Die"
         },
         "source": "EU4/transcription/cards/setup-1444-006-010.md › 010-1 Portugal 1444"
       },
-      "setup1618": null,
+      "setup1618": {
+        "id": "portugal",
+        "name": "Portugal",
+        "nameEn": "Portugal",
+        "card": "010-2",
+        "set": "1618",
+        "religion": "Catholic",
+        "capital": "Lisboa",
+        "cores": [],
+        "provinces": [
+          {
+            "name": "Lisboa",
+            "large": true
+          },
+          {
+            "name": "Porto",
+            "large": false
+          },
+          {
+            "name": "Beira",
+            "large": false
+          },
+          {
+            "name": "Tangiers",
+            "large": false
+          },
+          {
+            "name": "Ceuta",
+            "large": false
+          },
+          {
+            "name": "Madeira",
+            "large": false
+          }
+        ],
+        "distantProvinces": [
+          {
+            "name": "Pernambuco",
+            "large": false
+          },
+          {
+            "name": "Bahia",
+            "large": false
+          },
+          {
+            "name": "Rio de Janeiro",
+            "large": false
+          },
+          {
+            "name": "Gold Coast",
+            "large": false
+          },
+          {
+            "name": "Angola",
+            "large": false
+          },
+          {
+            "name": "Hormuz",
+            "large": false
+          },
+          {
+            "name": "Goa",
+            "large": false
+          },
+          {
+            "name": "Malacca",
+            "large": false
+          }
+        ],
+        "areas": [],
+        "vassals": [],
+        "distantVassals": [
+          {
+            "name": "Kongo",
+            "large": true
+          },
+          {
+            "name": "Kilwa",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "influence": [
+          {
+            "area": "EAST ANGLIA",
+            "value": 2
+          },
+          {
+            "area": "SEINE",
+            "value": 1
+          },
+          {
+            "area": "CENTRAL ITALY",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance] + [Royal Marriage]: ›Spain I",
+        "truces": [],
+        "permanentAlliances": [],
+        "merchants": [
+          "Sevilla",
+          "S. America",
+          "Indian Ocean"
+        ],
+        "military": [
+          {
+            "where": "PORTUGAL",
+            "what": "Army 1: 2 Infantry, 1 Cavalry"
+          },
+          {
+            "where": "C. ATLANTIC",
+            "what": "2 L. Ships"
+          },
+          {
+            "where": "S.W. ATL.",
+            "what": "L. Ship"
+          },
+          {
+            "where": "S.E. ATL.",
+            "what": "L. Ship"
+          },
+          {
+            "where": "EAST AFR. COAST",
+            "what": "L. Ship"
+          },
+          {
+            "where": "INDIAN OCEAN",
+            "what": "L. Ship"
+          },
+          {
+            "where": "EAST INDIES",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ideas": [
+          "QftNW",
+          "Free Trade",
+          "Cannons"
+        ],
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Teodósio (regent)",
+          "years": null,
+          "mortality": "круг",
+          "abilities": {
+            "adm": 2,
+            "dip": 2,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "1 Infantry Die",
+          "regent": true,
+          "noWar": true,
+          "noMarriage": true
+        },
+        "source": "EU4/transcription/cards/setup-1618-001-010.md › 010-2 Portugal 1618"
+      },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:22",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -7750,52 +8704,67 @@
       "setup": null,
       "setup1618": {
         "id": "russia",
-        "name": "russia",
+        "name": "Russia",
+        "nameEn": "Russia",
         "card": "005-2",
-        "capital": null,
-        "cores": [],
         "set": "1618",
         "religion": "Orthodox",
+        "capital": null,
+        "cores": [],
         "provinces": [
           {
-            "name": "Sarai",
-            "large": false,
-            "unrest": false
+            "name": "Astrakhan",
+            "large": false
           },
           {
-            "name": "Astrakhan",
-            "large": false,
-            "unrest": false
+            "name": "Sarai",
+            "large": false
           },
           {
             "name": "Ladoga",
-            "large": false,
-            "unrest": false
+            "large": false
           },
           {
             "name": "Olonets",
-            "large": false,
-            "unrest": false
+            "large": false
           }
         ],
-        "distantProvinces": [],
+        "distantProvinces": [
+          {
+            "name": "Volga",
+            "large": true
+          },
+          {
+            "name": "Tyumen",
+            "large": false
+          },
+          {
+            "name": "Ural",
+            "large": false
+          },
+          {
+            "name": "W. Siberia",
+            "large": false
+          }
+        ],
         "areas": [
           "MOSCOW & RYAZAN",
-          "CENTRAL RUSSIA",
-          "NOVGOROD",
-          "POMORYE",
-          "VOLOGDA",
+          "C. RUSSIA",
           "PERM",
-          "KAZAN",
-          "SARATOV"
+          "NOVGOROD",
+          "VOLOGDA",
+          "POMORYE",
+          "SARATOV",
+          "KAZAN"
         ],
-        "provinceChoice": false,
         "vassals": [
           {
             "name": "Majar",
             "large": false
           }
         ],
+        "distantVassals": [],
+        "provinceChoice": false,
         "influence": [
           {
             "area": "CRIMEA",
@@ -7807,7 +8776,11 @@
           }
         ],
         "imperialInfluence": [],
-        "relations": "[Claim]: WHITE RUTHENIA; [Claim]: EASTERN UKRAINE",
+        "relations": "[Claim]: WHITE RUTHENIA, EASTERN UKRAINE",
+        "truces": [
+          "Sweden"
+        ],
+        "permanentAlliances": [],
         "merchants": [
           "Kazan",
           "Novgorod"
@@ -7819,16 +8792,30 @@
           }
         ],
         "colonists": 0,
+        "ideas": [
+          "Cannons",
+          "Noble Knights"
+        ],
         "ruler": {
-          "interregnum": true,
-          "name": null,
-          "abilities": null
+          "interregnum": false,
+          "council": null,
+          "name": "Mikhail I Romanov",
+          "years": "1613–1645",
+          "mortality": "квадрат",
+          "abilities": {
+            "adm": 3,
+            "dip": 1,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "1 Infantry Die"
         },
-        "source": "scenarios/scenarios-...-S3-03.md › 005-2 1618"
+        "source": "EU4/transcription/cards/setup-1618-001-010.md › 005-2 Russia 1618"
       },
       "set": "1618",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:30",
-      "set1618Scenario": "S3-03",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -7988,7 +8975,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "один Infantry Die"
+          "battleDice": "1 Infantry Die"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-027-030-033-1444.md › 031-1 Savoy 1444"
       }
@@ -8091,7 +9078,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "один Infantry Die"
+          "battleDice": "1 Infantry Die"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-027-030-033-1444.md › 032-1 Saxony 1444"
       }
@@ -8202,7 +9189,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "один Infantry Die"
+          "battleDice": "1 Infantry Die"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-027-030-033-1444.md › 033-1 Scotland 1444"
       }
@@ -8747,9 +9734,130 @@
         },
         "source": "EU4/transcription/cards/setup-1444-006-010.md › 009-1 Sweden 1444"
       },
-      "setup1618": null,
+      "setup1618": {
+        "id": "sweden",
+        "name": "Sweden",
+        "nameEn": "Sweden",
+        "card": "009-2",
+        "set": "1618",
+        "religion": "Protestant",
+        "capital": "Stockholm",
+        "cores": [],
+        "provinces": [
+          {
+            "name": "Stockholm",
+            "large": true
+          },
+          {
+            "name": "Bergslagen",
+            "large": false
+          },
+          {
+            "name": "Östergötland",
+            "large": false
+          },
+          {
+            "name": "Hälsingland",
+            "large": false
+          },
+          {
+            "name": "Österbotten",
+            "large": false
+          },
+          {
+            "name": "Åbo",
+            "large": false
+          },
+          {
+            "name": "Nyland",
+            "large": false
+          },
+          {
+            "name": "Neva",
+            "large": false
+          },
+          {
+            "name": "Reval",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "areas": [],
+        "vassals": [],
+        "distantVassals": [],
+        "provinceChoice": false,
+        "influence": [
+          {
+            "area": "SEINE",
+            "value": 1
+          },
+          {
+            "area": "LOWER SAXONY",
+            "value": 1
+          },
+          {
+            "area": "SAXONY",
+            "value": 1
+          },
+          {
+            "area": "POMERANIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Claim]: ESTONIA & LIVONIA, POMERANIA",
+        "truces": [
+          "Russia"
+        ],
+        "permanentAlliances": [],
+        "merchants": [
+          "Baltic Sea",
+          "Lübeck"
+        ],
+        "military": [
+          {
+            "where": "SVEALAND",
+            "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+          },
+          {
+            "where": "BALTIC SEA",
+            "what": "L. Ship"
+          },
+          {
+            "where": "GULF OF BOTHNIA",
+            "what": "L. Ship"
+          },
+          {
+            "where": "SKAGERRAK",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ideas": [
+          "QftNW",
+          "Cannons",
+          "Line Infantry"
+        ],
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Gustav II Adolf Vasa",
+          "years": "1611–1632",
+          "mortality": "квадрат",
+          "abilities": {
+            "adm": 3,
+            "dip": 3,
+            "mil": 4
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "3 Battle Dice of choice"
+        },
+        "source": "EU4/transcription/cards/setup-1618-001-010.md › 009-2 Sweden 1618"
+      },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:26",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },
@@ -8911,7 +10019,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "один Cavalry Die"
+          "battleDice": "1 Cavalry Die"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-023-024-034-019-020.md › 034-1 Teutonic Order 1444"
       }
@@ -9280,7 +10388,7 @@
           },
           "illHealth": false,
           "noDiceMentioned": false,
-          "battleDice": "два Cavalry Dice"
+          "battleDice": "2 Cavalry Dice"
         },
         "source": "EU4/transcription/cards/dd-setup-cards-035-029-027-030-031.md › 035-1 Tunis 1444"
       }
@@ -9621,13 +10729,117 @@
           },
           "illHealth": true,
           "noDiceMentioned": false,
-          "battleDice": "один Infantry Die"
+          "battleDice": "1 Infantry Die"
         },
         "source": "EU4/transcription/cards/setup-1444-011-015.md › 014-1 Venice 1444"
       },
-      "setup1618": null,
+      "setup1618": {
+        "id": "venice",
+        "name": "Venice",
+        "nameEn": "Venice",
+        "card": "014-2",
+        "set": "1618",
+        "religion": "Catholic",
+        "capital": "Venezia",
+        "cores": [],
+        "provinces": [
+          {
+            "name": "Venezia",
+            "large": true
+          },
+          {
+            "name": "Verona",
+            "large": false
+          },
+          {
+            "name": "Treviso",
+            "large": false
+          },
+          {
+            "name": "Brescia",
+            "large": false
+          },
+          {
+            "name": "Zara",
+            "large": false
+          },
+          {
+            "name": "Creta",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "areas": [],
+        "vassals": [],
+        "distantVassals": [],
+        "provinceChoice": false,
+        "influence": [
+          {
+            "area": "LOMBARDY",
+            "value": 1
+          },
+          {
+            "area": "CENTRAL ITALY",
+            "value": 1
+          },
+          {
+            "area": "SICILY",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "",
+        "truces": [],
+        "permanentAlliances": [],
+        "merchants": [
+          "Adriatic Sea",
+          "Black Sea",
+          "Alexandria"
+        ],
+        "military": [
+          {
+            "where": "VENETIA",
+            "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+          },
+          {
+            "where": "ADRIATIC SEA",
+            "what": "L. Ship"
+          },
+          {
+            "where": "E. MEDITERRANEAN",
+            "what": "L. Ship"
+          },
+          {
+            "where": "AEGEAN SEA",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ideas": [
+          "Cannons",
+          "Free Trade",
+          "Tolerance"
+        ],
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Antonio Priuli",
+          "years": "1618–1623",
+          "mortality": "крест",
+          "abilities": {
+            "adm": 1,
+            "dip": 2,
+            "mil": 1
+          },
+          "illHealth": true,
+          "noDiceMentioned": false,
+          "battleDice": "1 Infantry Die"
+        },
+        "source": "EU4/transcription/cards/setup-1618-011-018-aid.md › 014-2 Venice 1618"
+      },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:101",
+      "set1618Scenario": "sheet",
       "overlordId1444": null,
       "overlordId1618": null
     },

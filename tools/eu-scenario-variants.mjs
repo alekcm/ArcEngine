@@ -23,6 +23,12 @@
 //   rules: {}              — overrides merged over the page's `rules`
 //   rounds / endAfterAge / extraAges — the length of the game
 //   openAreas / openSeas   — Areas and Sea Zones the variant brings into play
+//   closeRegions / closeAreas / closeSeas — regions (atlas names), Areas and Sea
+//                            Zones the variant takes out of play (a replacement
+//                            board that prints less than the base one)
+//   board: {regions, areas, seas} — the variant is played on another board: the
+//                            page's off-limits lists are REPLACED by these
+//   startYear              — the variant uses the other side of the boards
 //   tradeCards: [id]       — Trade cards the variant brings into play
 //   notes: [string]        — printed rules this build applies by hand (shown in
 //                            the lobby, never silently dropped)
@@ -30,6 +36,23 @@
 //                            automatically beyond `notes`. Used only where the
 //                            corpus lacks the source the page points at (a 1618
 //                            Setup Card text, the HRE & Italy / Asian boards).
+import { HRE_ITALY_1444, HRE_ITALY_OFFMAP, ASIAN_EASTERN_1444 } from './eu-scenario-content.mjs';
+
+/** DD p. 11 "The HRE & Italy Map Board" as the only board of the table: the
+ * Areas, Sea Zones and regions of the base atlas it does not print are closed
+ * (the same model S4-04/S4-05 use), its seven Main Flags are Off-map Realms. */
+const HRE_ITALY_BOARD = { regions: HRE_ITALY_1444.closedRegions, areas: HRE_ITALY_1444.closedAreas, seas: HRE_ITALY_1444.closedSeas };
+const HRE_ITALY_RULES = { board: 'hre-italy', hreItalyOffMap: HRE_ITALY_OFFMAP, noManpowerTokens: true, allowDdEvents: true };
+/** The 1444 side of the Asian Continent board instead of the Distant Continents board:
+ * the two Areas it adds (YARKAND, TIBET) and its own edges (`asianBoardExtra`,
+ * read off EU4/Допчик/ddaeff23-….webp); Africa west of ETHIOPIA/KILWA, Australia,
+ * Papua and the Americas are not printed on it. */
+const ASIAN_BOARD_CLOSED = ['ANGOLA', 'BENIN', 'CAPE OF GOOD HOPE', 'GOLD COAST', 'KATSINA', 'KONGO', 'MALI', 'NATAL', 'SONGHAI', 'TIMBUKTU',
+    'EASTERN AUSTRALIA', 'WESTERN AUSTRALIA', 'SOUTHERN AUSTRALIA', 'PAPUA'];
+const ASIAN_BOARD_CLOSED_SEAS = ['NORTHWESTERN ATLANTIC', 'CARIBBEAN SEA', 'EASTERN PACIFIC', 'SOUTHEASTERN PACIFIC',
+    'SOUTHWESTERN ATLANTIC', 'SOUTHEASTERN ATLANTIC', 'GREAT AUSTRALIAN BIGHT'];
+const OFF_MAP_NOTE = 'Off-map Player Realms (DD p. 17): a seated Realm whose Capital the board does not print keeps its off-board Towns/Vassals as uncapturable tokens (Tax and Manpower as on the track), recruits in its Capital Area as on the base board (the unnamed Main-Flag Area is that Area) and cannot have its Capital occupied; its Fleet Strength counts as Ports for NC.';
+
 const S1 = 'scenarios/scenarios-i-', S2 = 'scenarios/scenarios-ii-', S3 = 'scenarios/scenarios-iii-', DD = 'dd/';
 
 /** Shared: "One and Three Age Variants" (S1-01, S4-03 — both printed as two-Age games). */
@@ -66,8 +89,9 @@ export const SCENARIO_VARIANTS = {
         { id: '2-bots', title: 'Variant with 2 Bots', group: 'players', source: S1 + 's1-02.md', requires: 'deluxe',
             add: [{ realm: 'france', order: 5, colour: 'purple', cardinal: 2, bot: true }],
             events: { 1: { add: '104-1, 152B / 104-2, 154B' }, 2: { add: '204-1, 254B / 204-2, 262B' }, 3: { add: '304-1, 354B / 304-2, 359B' } } },
-        { id: 'hre-italy-map', title: 'S1-02 on HRE & Italy Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny', manual: true,
-            notes: ['Played on the 1444-side of the HRE & Italy Map Board with only minor adjustments, such as dropping all the +1 Manpower tokens. This build keeps the Western Europe board.'] },
+        { id: 'hre-italy-map', title: 'S1-02 on HRE & Italy Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny',
+            board: HRE_ITALY_BOARD, rules: HRE_ITALY_RULES,
+            notes: ['Played on the 1444-side of the HRE & Italy Map Board with only minor adjustments, such as dropping all the +1 Manpower tokens.'] },
     ],
     'S1-03': [
         { id: '3p', title: '3-Player Variant', group: 'players', source: S1 + 's1-03.md',
@@ -88,8 +112,18 @@ export const SCENARIO_VARIANTS = {
             events: { 2: { remove: '203-1, 260B / 203-2, 256B' }, 3: { remove: '303-1, 352B / 303-2, 356B' } } },
     ],
     'S1-05': [
-        { id: 'team-6p', title: 'S1-05: Team Variant (6 Players)', group: 'players', source: S2 + 's2-01.md', manual: true,
-            notes: ['Two players play ›Spain I (Castile) and ›Spain II (Aragon) as a Team; 8 Rounds through Ages III–IV with the printed decks and no "+1 Event". The ›English 1618 Setup Card 003-2 is not in the transcription corpus, so the sixth mat cannot be laid out; transcribe the card to enable the variant.'] },
+        { id: 'team-6p', title: 'S1-05: Team Variant (6 Players)', group: 'players', source: S2 + 's2-01.md',
+            add: [{ realm: 'england', order: 1, colour: 'red', card: '003-2', genericMissions: ['1A', '1B', '1C', '2A', '2B', '2C', '2D', '3A', '3B', '3F', '3G'] },
+                { realm: 'aragon', order: 6, colour: 'purple', cardinal: 4, card: '018-2' }],
+            order: ['england', 'austria', 'castile', 'netherlands', 'france', 'aragon'],
+            rounds: 8,
+            events: { 3: { setAB: '31A-1, 32A-1, 33A-1, 34A-1, 353B, 355B, 360B, 301-1, 302-1, 303-1, 304-1, 311-1 / 31A-2, 32A-2, 33A-2, 34A-2, 351B, 357B, 362B, 301-2, 302-2, 303-2, 304-2, 311-2' },
+                4: { setAB: '41A-1, 42A-1, 43A-1, 44A-1, 451B, 452B, 455B, 401-1, 402-1, 403-1, 404-1, 411-1 / 41A-2, 42A-2, 43A-2, 44A-2, 456B, 457B, 458B, 401-2, 402-2, 403-2, 404-2, 411-2' } },
+            powerStruggles: ['The Italian Wars', "Thirty Years' War", 'Distant Trade', 'War of Spanish Succession', 'Seven Years\' War'],
+            rules: { eventDisplay: 6, noMissionsFor: ['aragon'], powerStruggleDraw: 4, shufflePowerStruggles: true,
+                teams: [['castile', 'aragon']], permanentAlliances: [['castile', 'aragon']], interregnumSharesDow: { castile: 'aragon' },
+                realmNames: { castile: 'Spain I', aragon: 'Spain II' }, eventRealms: { spain: 'castile', castile: 'castile', aragon: 'aragon' } },
+            notes: ['›Spain I and ›Spain II play as a Team (Team Play Rules, Scenarios II p. 1): the historical Rulers of ›Castile/›Spain Events always go to ›Spain I; an Event naming ›Castile/›Spain goes to the Team member the Team agrees on (›Spain I when they cannot agree, the one who can pay or be hit when only one can) — by hand.'] },
     ],
     'S1-06': [
         { id: '3-bots', title: 'Variant with 3 Bots', group: 'players', source: S1 + 's1-06.md', requires: 'extraBotDecks',
@@ -97,8 +131,9 @@ export const SCENARIO_VARIANTS = {
             rules: { noManpowerTokens: true },
             events: { 1: { add: '107-1, 153B / 107-2, 156B' }, 2: { add: '207-1, 256B / 207-2, 257B' }, 3: { add: '307-1, 355B / 307-2, 351B' } },
             notes: ['Include the Eastern Europe map board. Do not place any +1 Manpower tokens on setup.'] },
-        { id: 'hre-italy-map', title: 'S1-06 on HRE & Italy Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny', manual: true,
-            notes: ['Played on the 1444-side of the HRE & Italy Map Board, dropping all the +1 Manpower tokens; DenmarkBot is set up as an Off-map Player Realm. This build keeps the Western Europe board.'] },
+        { id: 'hre-italy-map', title: 'S1-06 on HRE & Italy Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny',
+            board: HRE_ITALY_BOARD, rules: { ...HRE_ITALY_RULES, offMapPlayers: ['denmark'] },
+            notes: ['Played on the 1444-side of the HRE & Italy Map Board, dropping all the +1 Manpower tokens; DenmarkBot is set up as an Off-map Player Realm.', OFF_MAP_NOTE] },
     ],
     'S2-01': [
         { id: 'end-age-2', title: 'Shorter Variant: end after Age II', group: 'length', source: S2 + 's2-01.md', endAfterAge: 2 },
@@ -143,12 +178,29 @@ export const SCENARIO_VARIANTS = {
                 2: { add: '208-1, 215-1, 257B, 260B / 208-2, 215-2, 254B, 258B', swap: '/ 262B → 259B' },
                 3: { add: '308-1, 315-1, 355B, 358B / 308-2, 315-2, 357B, 362B' }, 4: { add: '408-1, 415-1, 451B, 455B / 408-2, 415-2, 456B, 457B' } },
             notes: ['We recommend that all Sea Zones, as well as the America map and all the Trade Nodes in the 5-player variants, also be in play. The America map stays off in this build.'] },
-        { id: 'asian-map', title: 'S2-02 with Asian Continent Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny', manual: true,
-            notes: ['Played using the 1444-side of the Asian Continent Map Board instead of the normal Distant Continents Map Board. The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant.'] },
+        { id: 'asian-map', title: 'S2-02 with Asian Continent Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny',
+            closeRegions: ['Америка'], closeAreas: ASIAN_BOARD_CLOSED, closeSeas: ASIAN_BOARD_CLOSED_SEAS,
+            rules: { asianBoardExtra: ASIAN_EASTERN_1444.asianBoardExtra },
+            notes: ['Played using the 1444-side of the Asian Continent Map Board instead of the normal Distant Continents Map Board: YARKAND and TIBET join the map with the board\'s own connections; the Americas, Australia, Papua and Africa west of ETHIOPIA–KILWA are not printed on it.'] },
     ],
     'S2-03': [
-        { id: 'team-6p', title: 'S2-03: Team Variant (6 Players)', group: 'players', source: S2 + 's2-03.md', manual: true,
-            notes: ['Three Teams starting at the beginning of Age III on the 1618 side, 8 Rounds, printed decks and instant-win Provinces. The 1618 Setup Cards 014-2 (›Venice), 006-2 (›Ottomans) and 015-2 (›Mamluks) are not in the transcription corpus, so those mats cannot be laid out; transcribe the cards to enable the variant.'] },
+        { id: 'team-6p', title: 'S2-03: Team Variant (6 Players)', group: 'players', source: S2 + 's2-03.md',
+            startYear: 1618, startAge: 3, rounds: 8,
+            add: [{ realm: 'aragon', order: 6, colour: 'white', cardinal: 4, card: '018-2' }, { realm: 'mamluks', order: 5, colour: 'purple', card: '015-2' }],
+            order: ['venice', 'ottomans', 'castile', 'france', 'mamluks', 'aragon'],
+            curia: ['castile', 'venice', 'france', 'aragon'],
+            openAreas: ['ROYAL HUNGARY', 'HUNGARIAN PLAIN', 'TRANSYLVANIA'],
+            events: { 3: { setAB: '31A-1, 32A-1, 33A-1, 34A-3, 354B, 355B, 358B, 302-1, 304-1, 306-1, 314-1, 315-1 / 31A-2, 32A-2, 33A-2, 34A-2, 351B, 357B, 359B, 302-2, 304-2, 306-2, 314-2, 315-2' },
+                4: { setAB: '41A-1, 42A-1, 43A-1, 44A-1, 451B, 452B, 454B, 402-1, 404-1, 406-1, 414-1, 415-1 / 41A-2, 42A-2, 43A-2, 44A-2, 453B, 456B, 458B, 402-2, 404-2, 406-2, 414-2, 415-2' } },
+            rules: { eventDisplay: 6, noMissions: true, tradeAllInPlay: true, extraPower: 3, powerCap: 5,
+                extraUnits: { venice: [{ where: 'ADRIATIC SEA', type: 'galley', count: 3 }] },
+                teams: [['castile', 'aragon'], ['france', 'venice'], ['ottomans', 'mamluks']],
+                permanentAlliances: [['castile', 'aragon'], ['france', 'venice'], ['ottomans', 'mamluks']],
+                interregnumSharesDow: { castile: 'aragon', ottomans: 'mamluks' }, noCrossTeamAlliances: true,
+                realmNames: { castile: 'Spain I', aragon: 'Spain II', ottomans: 'Ottomans I', mamluks: 'Ottomans II' },
+                eventRealms: { spain: 'castile', castile: 'castile', aragon: 'aragon', ottomans: 'ottomans', mamluks: 'mamluks' },
+                objectives: ['Baleares', 'Creta', 'Cyprus', 'Firenze', 'Genova', 'Gibraltar', 'Malta', 'Provence', 'Rhodes', 'Tangiers'], objectivesTeam: 5 },
+            notes: ['Three Teams on the 1618 side from the beginning of Age III (Team Play Rules, Scenarios II p. 1); no PR may Ally with a member of another Team; Spain as in the S1-05 Team Variant; ›Mamluk Events read ›Mamluks as ›Ottomans II. Whichever Team Owns (or Controls) 5 of Baleares, Creta, Cyprus, Firenze, Genova, Gibraltar, Malta, Provence, Rhodes and Tangiers wins instantly — check by hand if the engine does not stop the game.'] },
     ],
     'S2-06': [
         { id: 'more-bots', title: 'More Bots', group: 'bots', source: S2 + 's2-06.md',
@@ -177,8 +229,9 @@ export const SCENARIO_VARIANTS = {
             rules: { twoPlayers: true, optionalRules: ['OR9', 'OR10'], dnprInvadeUnits: 8 },
             events: { 2: { swap: '202-1 → 254B / 204-1 → 257B' } },
             notes: ['Replace all of ›FranceBot\'s Towns with blue DNPR tokens, and all of ›SpainBot\'s Towns with orange DNPR tokens. Use the 2-player rules (§20.2), Optional Rules 9 and 10, and DNPRs always Invade with 8 Units.'] },
-        { id: 'hre-italy-map', title: 'S3-02 on HRE & Italy Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny', manual: true,
-            notes: ['Uses the 1444-side of the HRE & Italy Map Board; the Bots are treated as Off-map PRs. The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant.'] },
+        { id: 'hre-italy-map', title: 'S3-02 on HRE & Italy Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny',
+            board: HRE_ITALY_BOARD, rules: { ...HRE_ITALY_RULES, offMapPlayers: ['france', 'spain'] },
+            notes: ['Uses the 1444-side of the HRE & Italy Map Board; the Bots are treated as Off-map PRs.', OFF_MAP_NOTE] },
     ],
     'S3-03': [
         { id: '4p-sweden', title: 'Variant: 4 players (›Sweden)', group: 'players', source: S3 + 's3-03.md',
@@ -212,8 +265,17 @@ export const SCENARIO_VARIANTS = {
             add: [{ realm: 'austria', order: 4, colour: 'white', cardinal: 1, card: '001-1', bot: true }], removeDnprs: ['austria'],
             events: { 1: { add: '101-1, 154B / 101-2, 159B' }, 2: { add: '201-1, 256B / 201-2, 255B' }, 3: { add: '301-1, 353B / 301-2, 358B' } },
             notes: ['All additional rules of the Solo Variant with Two Bots apply, apart from Activating AustriaBot.'] },
-        { id: '1618-start', title: '1618-Start Variant', group: 'players', source: S3 + 's3-06.md', manual: true,
-            notes: ['1618 side of the boards and Setup Cards 009-2, 005-2, 007-2; no Missions, no Papal Curia, Northern & Central Asia off-limits; ›Ottomans the only DNPR (green, OR9, NPR Strength 36); Milestone and scoring changes as printed. The text of the ›Swedish 1618 Setup Card 009-2 is not in the transcription corpus, so this table cannot lay the 1618 ›Swedish mat out; transcribe the card to enable the variant.'] },
+        { id: '1618-start', title: '1618-Start Variant', group: 'players', source: S3 + 's3-06.md',
+            startYear: 1618, closeRegions: ['Северная и Центральная Азия'],
+            replace: [{ out: 'muscovy', in: 'russia' }, { out: 'poland', in: 'polish-lithuania' }],
+            removeDnprs: ['austria', 'denmark'],
+            rules: { startWithRulerPower: true, extraPower: 3, extraDucats: { sweden: 15 }, manpowerBonus: { sweden: 2 },
+                startingWars: [['russia', 'polish-lithuania']], emperorAuthority: 1,
+                noMissions: true, features: { curia: false },
+                noExpansionMilestones: true, milestonesRemove: ['Gold Fever', 'Religious Diversity', 'Seize Colonies', 'Formidable Armed Forces'],
+                optionalRules: ['OR9'], nprStrength: { ottomans: 36 }, forcedEventOptions: { '363B': 'B' },
+                noResearchPrestige: true, noFinalScoring: true },
+            notes: ['1618 side of the boards and Setup Cards 009-2, 005-2, 007-2. ›Ottomans (green) are the only DNPR: DNPR token on Constantinople and on every Province they expand to; Optional Rule 9 "Aggressive DNPRs" is in use — resolve its DoW and 3-Unit Invasion by hand. For Tatar Raids III (363B) option B must be selected. The Additional Prestige scoring at the end of each Age is also performed at the end of Age III; no Final Scoring.'] },
     ],
     'S3-07': [
         { id: 'dd-events', title: 'S3-07 with Defying Destiny Events', group: 'events', source: DD + 'dd-variants.md', requires: 'defyingDestiny',
@@ -224,8 +286,11 @@ export const SCENARIO_VARIANTS = {
             events: { 1: { swap: '103-1 → 103-3 / 103-2 → 103-4' }, 2: { swap: '/ 258B → 280B' } } },
     ],
     'S3-08': [
-        { id: 'hre-italy-map', title: 'S3-08 on HRE & Italy Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny', manual: true,
-            notes: ['Uses the 1618-side of the HRE & Italy Map Board with Off-map PRs and the printed Event replacements (360B, 361B → 369B, 318-1; 31A-2, 351B, 358B → 31A-3, 366B, 372B). The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant.'] },
+        { id: 'hre-italy-map', title: 'S3-08 on HRE & Italy Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny',
+            board: HRE_ITALY_BOARD, rules: { ...HRE_ITALY_RULES, offMapPlayers: ['denmark', 'sweden', 'france', 'aragon'],
+                shipMoves: { denmark: { 'NORWEGIAN SEA': 'NORTH SEA' } }, noTradeProtectionAtStart: ['denmark', 'sweden'] },
+            events: { 3: { swap: '360B, 361B → 369B, 318-1 / 31A-2, 351B, 358B → 31A-3, 366B, 372B' } },
+            notes: ['Uses the 1618-side of the HRE & Italy Map Board: ›Netherlands and ›Austria as normal, the other PRs as Off-map PRs with their Armies in their Main-Flag Areas. The ›Danish Ship of the Norwegian Sea stands in the North Sea; neither it nor the ›Swedish Ship in the Skagerrak occupies a Trade Protection slot. A token (icon as printed) on Szepes. 318-1 counts as a Realm-specific Event for ›Spain II; with Flavor Pack 2 any B-Event of the 2nd half of Age III may be 381B.', OFF_MAP_NOTE] },
     ],
     'S4-01': [
         { id: 'seven-tunis', title: '7-Player Variant: ›Tunis', group: 'players', source: DD + 'dd-variants.md', requires: 'extraPlayerSet', seventh: 'tunis',

@@ -1199,6 +1199,8 @@ const EURulesData = {
      * §17.2-17.3. The faces themselves are data (data/ideas.json).
      */
     IDEAS: {
+        // The 1618 Setup Cards abbreviate three Idea titles on their "Ideas" line.
+        CARD_ABBREVIATIONS: { 'QftNW': 'Quest for the New World', 'Tercios/Jan.': 'Tercios/Janissaries', 'Tercios/Janissaries': 'Tercios/Janissaries' },
         // ADM-IDEA-09 "Scientific Revolution": the Research Action costs 1 less.
         SCIENTIFIC_DISCOUNT: 1,
         // …and its Minor Action: swap an unpicked display Idea for 1 ADM.

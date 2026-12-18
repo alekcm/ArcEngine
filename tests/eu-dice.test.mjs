@@ -37,6 +37,8 @@ function party(P, opts = {}) {
         state.mats[seat].armies = [];
         state.mats[seat].units = [];
         state.mats[seat].manpowerExhausted = 0;
+        // The dice are the subject here, not the free Ruler-as-General offer.
+        if (state.mats[seat].ruler) state.mats[seat].ruler.dice = '';
     }
     state.wars = [{ id: 1, attacker: 'castile', defender: 'france', ended: false }];
     // Castile in ARAGON, France next door in AQUITAINE.

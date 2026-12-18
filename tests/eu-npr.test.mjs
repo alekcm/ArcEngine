@@ -29,6 +29,8 @@ function party(P) {
     state.turn.phase = 'action';
     state.turn.seat = 0;
     state.mats[0].monarch = { adm: 5, dip: 5, mil: 5 };
+    // The fixtures test the NPR, not the free Ruler-as-General offer before a battle.
+    if (state.mats[0].ruler) state.mats[0].ruler.dice = '';
     state.adjacency = { 'MOSCOW & RYAZAN': ['NOVGOROD'], NOVGOROD: ['MOSCOW & RYAZAN'] };
     return state;
 }

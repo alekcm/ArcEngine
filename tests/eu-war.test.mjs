@@ -38,6 +38,9 @@ function party(P, opts = {}) {
         state.mats[seat].armies = [];
         state.mats[seat].units = [];
         state.mats[seat].manpowerExhausted = 0;
+        // These fixtures test the dice, not the free Ruler-as-General offer the
+        // cards' Battle Dice would open before every battle.
+        if (state.mats[seat].ruler) state.mats[seat].ruler.dice = '';
     }
     state.wars = [{ id: 1, attacker: 'castile', defender: 'france', ended: false }];
     // Castile in ARAGON, France next door in AQUITAINE.
@@ -215,7 +218,12 @@ test('бой: победа даёт военную власть один раз 
     for (let i = 0; i < 20; i++) {
         state.turn.seat = 0;
         const res = P.Rules.apply(state, { t: 'fight', where: 'AQUITAINE' }, { seat: 0 });
+        assert.equal(res.ok, true, res.reason);
         if (res.result.log && res.result.log.kind === 'battleEnd') { ended = res; break; }
+        // A round that closes nothing asks both sides whether they Retreat: nobody does.
+        if (state.contentEvent) settleContent(P.env, state);
+        const end = state.log.findLast(l => l.kind === 'battleEnd');
+        if (end && state.battles.every(b => !b.open)) { ended = { result: { log: end } }; break; }
     }
     assert.ok(ended, 'бой закончился');
     assert.equal(ended.result.log.data.winner, 0);

@@ -8,6 +8,9 @@ export function contentTable(realms = ['austria', 'france', 'castile'], scenario
     for (const [seat, id] of realms.entries()) {
         s.seats.push({ seat, realm: id, host: !seat, ready: true, name: id, connected: true });
         s.mats[seat] = players.mat(players.realm(id), undefined, s); s.hands[seat] = [];
+        // The printed Rulers' Battle Dice would open the free Ruler-as-General offer
+        // before every Battle; a test that wants a Ruler in command sets him itself.
+        if (s.mats[seat].ruler) s.mats[seat].ruler.dice = '';
     }
     s.phase = 'play'; s.turn.phase = 'action'; s.turn.seat = 0; s.turn.seating = realms.map((_, i) => i);
     s.decks = Object.fromEntries(['ADM', 'DIP', 'MIL'].map(deck => [deck, { draw: get('EU_DATA').cards.cards.filter(c => c.deck === deck).map(c => c.id), discard: [] }]));

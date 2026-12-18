@@ -437,7 +437,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Infantry Dice"
+            "battleDice": "3 Infantry Dice"
           },
           "religion": "",
           "areas": [],
@@ -540,7 +540,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "два Infantry Dice"
+            "battleDice": "2 Infantry Dice"
           },
           "religion": "",
           "areas": [],
@@ -667,7 +667,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "",
           "areas": [],
@@ -1200,7 +1200,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Infantry Dice"
+            "battleDice": "3 Infantry Dice"
           },
           "religion": "Catholic",
           "areas": [],
@@ -1303,7 +1303,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "два Infantry Dice"
+            "battleDice": "2 Infantry Dice"
           },
           "religion": "Catholic",
           "areas": [],
@@ -1430,7 +1430,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -1546,7 +1546,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -2694,7 +2694,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -2809,7 +2809,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -2977,9 +2977,179 @@
           "group": "map",
           "source": "dd/dd-variants.md",
           "requires": "defyingDestiny",
-          "manual": true,
+          "board": {
+            "regions": [
+              "Британия и Ирландия",
+              "Иберия и Атлантические острова",
+              "Северная Африка",
+              "Восточная Европа и Поволжье",
+              "Кавказ",
+              "Анатолия, Левант и Египет",
+              "Северная и Центральная Азия"
+            ],
+            "areas": [
+              "AQUITAINE",
+              "BRITTANY & NORMANDY",
+              "LOIRE",
+              "FINLAND",
+              "OSTROBOTHNIA",
+              "SVEALAND",
+              "NORRLAND",
+              "GÖTALAND & SKÅNE",
+              "SJÆLLAND & FYN",
+              "ØSTLANDET",
+              "VESTLANDET",
+              "TRØNDELAG",
+              "ESTONIA & LIVONIA",
+              "LITHUANIA",
+              "MAZOVIA & MALOPOLSKA",
+              "TRANSYLVANIA",
+              "MOLDAVIA",
+              "WALLACHIA & BULGARIA",
+              "SERBIA & ALBANIA",
+              "MACEDONIA & THRACE",
+              "GREECE",
+              "AEGEAN ARCHIPELAGO",
+              "AMAZONAS",
+              "CALIFORNIA",
+              "CANADA",
+              "CENTRAL AMERICA",
+              "CHARCAS",
+              "CHILE",
+              "CUZCO",
+              "FLORIDA",
+              "GREAT LAKES",
+              "GREAT PLAINS",
+              "GUYANA",
+              "HUDSON BAY",
+              "LA PLATA",
+              "MEXICO",
+              "MINAS GERAIS",
+              "MISSISSIPPI",
+              "NEW GRANADA",
+              "PERNAMBUCO",
+              "QUITO",
+              "RIO DE JANEIRO",
+              "ADAL",
+              "AJUURAAN",
+              "ANGOLA",
+              "BENIN",
+              "CENTRAL AFRICA",
+              "ETHIOPIA",
+              "KATSINA",
+              "KILWA",
+              "KONGO",
+              "MADAGASCAR",
+              "MALI",
+              "MUTAPA",
+              "NATAL",
+              "SONGHAI",
+              "TIMBUKTU",
+              "UPPER EGYPT",
+              "BALKH",
+              "BALUCHISTAN",
+              "BASRA",
+              "BENGAL",
+              "COROMANDEL",
+              "DECCAN",
+              "DELHI",
+              "DOAB",
+              "FARS",
+              "GUJARAT",
+              "HEJAZ",
+              "HERAT",
+              "ISFAHAN",
+              "KHIVA",
+              "NAJD",
+              "SAMARKAND",
+              "YEMEN",
+              "ACEH",
+              "BEIJING",
+              "BRUNEI",
+              "BURMA",
+              "CANTON",
+              "CHENGDU",
+              "EASTERN AUSTRALIA",
+              "HANGZHOU",
+              "HONSHU",
+              "JAVA",
+              "KOREA",
+              "KYUSHU",
+              "PAPUA",
+              "PHILIPPINES",
+              "SIAM",
+              "SOUTH SUMATRA",
+              "SOUTHERN AUSTRALIA",
+              "TIMOR",
+              "VOGELKOP",
+              "WESTERN AUSTRALIA",
+              "XI'AN"
+            ],
+            "seas": [
+              "NORTHEASTERN ATLANTIC",
+              "NORWEGIAN SEA",
+              "GULF OF BOTHNIA",
+              "BAY OF BISCAY",
+              "EASTERN ATLANTIC",
+              "CENTRAL ATLANTIC",
+              "EASTERN MEDITERRANEAN",
+              "AEGEAN SEA",
+              "BLACK SEA",
+              "EASTERN PACIFIC",
+              "SOUTHEASTERN PACIFIC",
+              "SEA OF JAPAN",
+              "GREAT AUSTRALIAN BIGHT",
+              "SEA OF OKHOTSK"
+            ]
+          },
+          "rules": {
+            "board": "hre-italy",
+            "hreItalyOffMap": {
+              "england": {
+                "manpower": 6,
+                "fleets": {
+                  "DOGGERBANK": 3,
+                  "ENGLISH CHANNEL": 5
+                }
+              },
+              "france": {
+                "manpower": 10,
+                "fleets": {}
+              },
+              "denmark": {
+                "manpower": 6,
+                "fleets": {
+                  "SKAGERRAK": 5
+                }
+              },
+              "sweden": {
+                "manpower": 4,
+                "fleets": {
+                  "SKAGERRAK": 4
+                }
+              },
+              "poland": {
+                "manpower": 6,
+                "fleets": {}
+              },
+              "ottomans": {
+                "manpower": 10,
+                "fleets": {
+                  "ADRIATIC SEA": 3
+                }
+              },
+              "aragon": {
+                "manpower": 6,
+                "fleets": {
+                  "GULF OF LION": 4
+                }
+              }
+            },
+            "noManpowerTokens": true,
+            "allowDdEvents": true
+          },
           "notes": [
-            "Played on the 1444-side of the HRE & Italy Map Board with only minor adjustments, such as dropping all the +1 Manpower tokens. This build keeps the Western Europe board."
+            "Played on the 1444-side of the HRE & Italy Map Board with only minor adjustments, such as dropping all the +1 Manpower tokens."
           ],
           "events": {}
         }
@@ -6020,11 +6190,157 @@
           "title": "S1-05: Team Variant (6 Players)",
           "group": "players",
           "source": "scenarios/scenarios-ii-s2-01.md",
-          "manual": true,
-          "notes": [
-            "Two players play ›Spain I (Castile) and ›Spain II (Aragon) as a Team; 8 Rounds through Ages III–IV with the printed decks and no \"+1 Event\". The ›English 1618 Setup Card 003-2 is not in the transcription corpus, so the sixth mat cannot be laid out; transcribe the card to enable the variant."
+          "add": [
+            {
+              "realm": "england",
+              "order": 1,
+              "colour": "red",
+              "card": "003-2",
+              "genericMissions": [
+                "1A",
+                "1B",
+                "1C",
+                "2A",
+                "2B",
+                "2C",
+                "2D",
+                "3A",
+                "3B",
+                "3F",
+                "3G"
+              ]
+            },
+            {
+              "realm": "aragon",
+              "order": 6,
+              "colour": "purple",
+              "cardinal": 4,
+              "card": "018-2"
+            }
           ],
-          "events": {}
+          "order": [
+            "england",
+            "austria",
+            "castile",
+            "netherlands",
+            "france",
+            "aragon"
+          ],
+          "rounds": 8,
+          "events": {
+            "3": {
+              "add": null,
+              "remove": null,
+              "setAB": {
+                "first": [
+                  "31A-1",
+                  "32A-1",
+                  "33A-1",
+                  "34A-1",
+                  "353B",
+                  "355B",
+                  "360B",
+                  "301-1",
+                  "302-1",
+                  "303-1",
+                  "304-1",
+                  "311-1"
+                ],
+                "second": [
+                  "31A-2",
+                  "32A-2",
+                  "33A-2",
+                  "34A-2",
+                  "351B",
+                  "357B",
+                  "362B",
+                  "301-2",
+                  "302-2",
+                  "303-2",
+                  "304-2",
+                  "311-2"
+                ]
+              },
+              "swap": null
+            },
+            "4": {
+              "add": null,
+              "remove": null,
+              "setAB": {
+                "first": [
+                  "41A-1",
+                  "42A-1",
+                  "43A-1",
+                  "44A-1",
+                  "451B",
+                  "452B",
+                  "455B",
+                  "401-1",
+                  "402-1",
+                  "403-1",
+                  "404-1",
+                  "411-1"
+                ],
+                "second": [
+                  "41A-2",
+                  "42A-2",
+                  "43A-2",
+                  "44A-2",
+                  "456B",
+                  "457B",
+                  "458B",
+                  "401-2",
+                  "402-2",
+                  "403-2",
+                  "404-2",
+                  "411-2"
+                ]
+              },
+              "swap": null
+            }
+          },
+          "powerStruggles": [
+            "The Italian Wars",
+            "Thirty Years' War",
+            "Distant Trade",
+            "War of Spanish Succession",
+            "Seven Years' War"
+          ],
+          "rules": {
+            "eventDisplay": 6,
+            "noMissionsFor": [
+              "aragon"
+            ],
+            "powerStruggleDraw": 4,
+            "shufflePowerStruggles": true,
+            "teams": [
+              [
+                "castile",
+                "aragon"
+              ]
+            ],
+            "permanentAlliances": [
+              [
+                "castile",
+                "aragon"
+              ]
+            ],
+            "interregnumSharesDow": {
+              "castile": "aragon"
+            },
+            "realmNames": {
+              "castile": "Spain I",
+              "aragon": "Spain II"
+            },
+            "eventRealms": {
+              "spain": "castile",
+              "castile": "castile",
+              "aragon": "aragon"
+            }
+          },
+          "notes": [
+            "›Spain I and ›Spain II play as a Team (Team Play Rules, Scenarios II p. 1): the historical Rulers of ›Castile/›Spain Events always go to ›Spain I; an Event naming ›Castile/›Spain goes to the Team member the Team agrees on (›Spain I when they cannot agree, the one who can pay or be hit when only one can) — by hand."
+          ]
         }
       ],
       "roundEvents": []
@@ -6423,7 +6739,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -6538,7 +6854,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -6793,9 +7109,183 @@
           "group": "map",
           "source": "dd/dd-variants.md",
           "requires": "defyingDestiny",
-          "manual": true,
+          "board": {
+            "regions": [
+              "Британия и Ирландия",
+              "Иберия и Атлантические острова",
+              "Северная Африка",
+              "Восточная Европа и Поволжье",
+              "Кавказ",
+              "Анатолия, Левант и Египет",
+              "Северная и Центральная Азия"
+            ],
+            "areas": [
+              "AQUITAINE",
+              "BRITTANY & NORMANDY",
+              "LOIRE",
+              "FINLAND",
+              "OSTROBOTHNIA",
+              "SVEALAND",
+              "NORRLAND",
+              "GÖTALAND & SKÅNE",
+              "SJÆLLAND & FYN",
+              "ØSTLANDET",
+              "VESTLANDET",
+              "TRØNDELAG",
+              "ESTONIA & LIVONIA",
+              "LITHUANIA",
+              "MAZOVIA & MALOPOLSKA",
+              "TRANSYLVANIA",
+              "MOLDAVIA",
+              "WALLACHIA & BULGARIA",
+              "SERBIA & ALBANIA",
+              "MACEDONIA & THRACE",
+              "GREECE",
+              "AEGEAN ARCHIPELAGO",
+              "AMAZONAS",
+              "CALIFORNIA",
+              "CANADA",
+              "CENTRAL AMERICA",
+              "CHARCAS",
+              "CHILE",
+              "CUZCO",
+              "FLORIDA",
+              "GREAT LAKES",
+              "GREAT PLAINS",
+              "GUYANA",
+              "HUDSON BAY",
+              "LA PLATA",
+              "MEXICO",
+              "MINAS GERAIS",
+              "MISSISSIPPI",
+              "NEW GRANADA",
+              "PERNAMBUCO",
+              "QUITO",
+              "RIO DE JANEIRO",
+              "ADAL",
+              "AJUURAAN",
+              "ANGOLA",
+              "BENIN",
+              "CENTRAL AFRICA",
+              "ETHIOPIA",
+              "KATSINA",
+              "KILWA",
+              "KONGO",
+              "MADAGASCAR",
+              "MALI",
+              "MUTAPA",
+              "NATAL",
+              "SONGHAI",
+              "TIMBUKTU",
+              "UPPER EGYPT",
+              "BALKH",
+              "BALUCHISTAN",
+              "BASRA",
+              "BENGAL",
+              "COROMANDEL",
+              "DECCAN",
+              "DELHI",
+              "DOAB",
+              "FARS",
+              "GUJARAT",
+              "HEJAZ",
+              "HERAT",
+              "ISFAHAN",
+              "KHIVA",
+              "NAJD",
+              "SAMARKAND",
+              "YEMEN",
+              "ACEH",
+              "BEIJING",
+              "BRUNEI",
+              "BURMA",
+              "CANTON",
+              "CHENGDU",
+              "EASTERN AUSTRALIA",
+              "HANGZHOU",
+              "HONSHU",
+              "JAVA",
+              "KOREA",
+              "KYUSHU",
+              "PAPUA",
+              "PHILIPPINES",
+              "SIAM",
+              "SOUTH SUMATRA",
+              "SOUTHERN AUSTRALIA",
+              "TIMOR",
+              "VOGELKOP",
+              "WESTERN AUSTRALIA",
+              "XI'AN"
+            ],
+            "seas": [
+              "NORTHEASTERN ATLANTIC",
+              "NORWEGIAN SEA",
+              "GULF OF BOTHNIA",
+              "BAY OF BISCAY",
+              "EASTERN ATLANTIC",
+              "CENTRAL ATLANTIC",
+              "EASTERN MEDITERRANEAN",
+              "AEGEAN SEA",
+              "BLACK SEA",
+              "EASTERN PACIFIC",
+              "SOUTHEASTERN PACIFIC",
+              "SEA OF JAPAN",
+              "GREAT AUSTRALIAN BIGHT",
+              "SEA OF OKHOTSK"
+            ]
+          },
+          "rules": {
+            "board": "hre-italy",
+            "hreItalyOffMap": {
+              "england": {
+                "manpower": 6,
+                "fleets": {
+                  "DOGGERBANK": 3,
+                  "ENGLISH CHANNEL": 5
+                }
+              },
+              "france": {
+                "manpower": 10,
+                "fleets": {}
+              },
+              "denmark": {
+                "manpower": 6,
+                "fleets": {
+                  "SKAGERRAK": 5
+                }
+              },
+              "sweden": {
+                "manpower": 4,
+                "fleets": {
+                  "SKAGERRAK": 4
+                }
+              },
+              "poland": {
+                "manpower": 6,
+                "fleets": {}
+              },
+              "ottomans": {
+                "manpower": 10,
+                "fleets": {
+                  "ADRIATIC SEA": 3
+                }
+              },
+              "aragon": {
+                "manpower": 6,
+                "fleets": {
+                  "GULF OF LION": 4
+                }
+              }
+            },
+            "noManpowerTokens": true,
+            "allowDdEvents": true,
+            "offMapPlayers": [
+              "denmark"
+            ]
+          },
           "notes": [
-            "Played on the 1444-side of the HRE & Italy Map Board, dropping all the +1 Manpower tokens; DenmarkBot is set up as an Off-map Player Realm. This build keeps the Western Europe board."
+            "Played on the 1444-side of the HRE & Italy Map Board, dropping all the +1 Manpower tokens; DenmarkBot is set up as an Off-map Player Realm.",
+            "Off-map Player Realms (DD p. 17): a seated Realm whose Capital the board does not print keeps its off-board Towns/Vassals as uncapturable tokens (Tax and Manpower as on the track), recruits in its Capital Area as on the base board (the unnamed Main-Flag Area is that Area) and cannot have its Capital occupied; its Fleet Strength counts as Ports for NC."
           ],
           "events": {}
         }
@@ -7069,7 +7559,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Artillery Dice"
+            "battleDice": "3 Artillery Dice"
           },
           "religion": "Muslim",
           "areas": [],
@@ -7814,7 +8304,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "два Cavalry Dice"
+            "battleDice": "2 Cavalry Dice"
           },
           "religion": "Orthodox",
           "areas": [],
@@ -8458,9 +8948,114 @@
           "group": "map",
           "source": "dd/dd-variants.md",
           "requires": "defyingDestiny",
-          "manual": true,
+          "closeRegions": [
+            "Америка"
+          ],
+          "closeAreas": [
+            "ANGOLA",
+            "BENIN",
+            "CAPE OF GOOD HOPE",
+            "GOLD COAST",
+            "KATSINA",
+            "KONGO",
+            "MALI",
+            "NATAL",
+            "SONGHAI",
+            "TIMBUKTU",
+            "EASTERN AUSTRALIA",
+            "WESTERN AUSTRALIA",
+            "SOUTHERN AUSTRALIA",
+            "PAPUA"
+          ],
+          "closeSeas": [
+            "NORTHWESTERN ATLANTIC",
+            "CARIBBEAN SEA",
+            "EASTERN PACIFIC",
+            "SOUTHEASTERN PACIFIC",
+            "SOUTHWESTERN ATLANTIC",
+            "SOUTHEASTERN ATLANTIC",
+            "GREAT AUSTRALIAN BIGHT"
+          ],
+          "rules": {
+            "asianBoardExtra": {
+              "areas": [
+                "YARKAND",
+                "TIBET"
+              ],
+              "vassals": {
+                "yarkand": "chagatai"
+              },
+              "owners": {
+                "yarkand": "yarkand",
+                "tibet": "tsang"
+              },
+              "provinces": [
+                {
+                  "name": "Yarkand",
+                  "area": "YARKAND",
+                  "size": "small",
+                  "tax": 1
+                },
+                {
+                  "name": "Tibet",
+                  "area": "TIBET",
+                  "size": "small",
+                  "tax": 1
+                }
+              ],
+              "realms": [
+                {
+                  "id": "tsang",
+                  "name": "Tsang",
+                  "boards": [
+                    "DC"
+                  ],
+                  "capitalArea": "Tibet",
+                  "capitalArea1444": "Tibet",
+                  "religion1444": null,
+                  "tax1444": 1
+                }
+              ],
+              "addEdges": [
+                [
+                  "YARKAND",
+                  "KAZAKHSTAN"
+                ],
+                [
+                  "YARKAND",
+                  "SAMARKAND"
+                ],
+                [
+                  "YARKAND",
+                  "BALKH"
+                ],
+                [
+                  "YARKAND",
+                  "CHAGATAI"
+                ],
+                [
+                  "YARKAND",
+                  "TIBET"
+                ],
+                [
+                  "TIBET",
+                  "CHAGATAI"
+                ],
+                [
+                  "TIBET",
+                  "CHENGDU"
+                ]
+              ],
+              "removeEdges": [
+                [
+                  "SAMARKAND",
+                  "CHAGATAI"
+                ]
+              ]
+            }
+          },
           "notes": [
-            "Played using the 1444-side of the Asian Continent Map Board instead of the normal Distant Continents Map Board. The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant."
+            "Played using the 1444-side of the Asian Continent Map Board instead of the normal Distant Continents Map Board: YARKAND and TIBET join the map with the board's own connections; the Americas, Australia, Papua and Africa west of ETHIOPIA–KILWA are not printed on it."
           ],
           "events": {}
         }
@@ -8973,7 +9568,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -9087,7 +9682,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "два Cavalry Dice"
+            "battleDice": "2 Cavalry Dice"
           },
           "religion": "Muslim",
           "areas": [],
@@ -9203,11 +9798,193 @@
           "title": "S2-03: Team Variant (6 Players)",
           "group": "players",
           "source": "scenarios/scenarios-ii-s2-03.md",
-          "manual": true,
-          "notes": [
-            "Three Teams starting at the beginning of Age III on the 1618 side, 8 Rounds, printed decks and instant-win Provinces. The 1618 Setup Cards 014-2 (›Venice), 006-2 (›Ottomans) and 015-2 (›Mamluks) are not in the transcription corpus, so those mats cannot be laid out; transcribe the cards to enable the variant."
+          "startYear": 1618,
+          "startAge": 3,
+          "rounds": 8,
+          "add": [
+            {
+              "realm": "aragon",
+              "order": 6,
+              "colour": "white",
+              "cardinal": 4,
+              "card": "018-2"
+            },
+            {
+              "realm": "mamluks",
+              "order": 5,
+              "colour": "purple",
+              "card": "015-2"
+            }
           ],
-          "events": {}
+          "order": [
+            "venice",
+            "ottomans",
+            "castile",
+            "france",
+            "mamluks",
+            "aragon"
+          ],
+          "curia": [
+            "castile",
+            "venice",
+            "france",
+            "aragon"
+          ],
+          "openAreas": [
+            "ROYAL HUNGARY",
+            "HUNGARIAN PLAIN",
+            "TRANSYLVANIA"
+          ],
+          "events": {
+            "3": {
+              "add": null,
+              "remove": null,
+              "setAB": {
+                "first": [
+                  "31A-1",
+                  "32A-1",
+                  "33A-1",
+                  "34A-3",
+                  "354B",
+                  "355B",
+                  "358B",
+                  "302-1",
+                  "304-1",
+                  "306-1",
+                  "314-1",
+                  "315-1"
+                ],
+                "second": [
+                  "31A-2",
+                  "32A-2",
+                  "33A-2",
+                  "34A-2",
+                  "351B",
+                  "357B",
+                  "359B",
+                  "302-2",
+                  "304-2",
+                  "306-2",
+                  "314-2",
+                  "315-2"
+                ]
+              },
+              "swap": null
+            },
+            "4": {
+              "add": null,
+              "remove": null,
+              "setAB": {
+                "first": [
+                  "41A-1",
+                  "42A-1",
+                  "43A-1",
+                  "44A-1",
+                  "451B",
+                  "452B",
+                  "454B",
+                  "402-1",
+                  "404-1",
+                  "406-1",
+                  "414-1",
+                  "415-1"
+                ],
+                "second": [
+                  "41A-2",
+                  "42A-2",
+                  "43A-2",
+                  "44A-2",
+                  "453B",
+                  "456B",
+                  "458B",
+                  "402-2",
+                  "404-2",
+                  "406-2",
+                  "414-2",
+                  "415-2"
+                ]
+              },
+              "swap": null
+            }
+          },
+          "rules": {
+            "eventDisplay": 6,
+            "noMissions": true,
+            "tradeAllInPlay": true,
+            "extraPower": 3,
+            "powerCap": 5,
+            "extraUnits": {
+              "venice": [
+                {
+                  "where": "ADRIATIC SEA",
+                  "type": "galley",
+                  "count": 3
+                }
+              ]
+            },
+            "teams": [
+              [
+                "castile",
+                "aragon"
+              ],
+              [
+                "france",
+                "venice"
+              ],
+              [
+                "ottomans",
+                "mamluks"
+              ]
+            ],
+            "permanentAlliances": [
+              [
+                "castile",
+                "aragon"
+              ],
+              [
+                "france",
+                "venice"
+              ],
+              [
+                "ottomans",
+                "mamluks"
+              ]
+            ],
+            "interregnumSharesDow": {
+              "castile": "aragon",
+              "ottomans": "mamluks"
+            },
+            "noCrossTeamAlliances": true,
+            "realmNames": {
+              "castile": "Spain I",
+              "aragon": "Spain II",
+              "ottomans": "Ottomans I",
+              "mamluks": "Ottomans II"
+            },
+            "eventRealms": {
+              "spain": "castile",
+              "castile": "castile",
+              "aragon": "aragon",
+              "ottomans": "ottomans",
+              "mamluks": "mamluks"
+            },
+            "objectives": [
+              "Baleares",
+              "Creta",
+              "Cyprus",
+              "Firenze",
+              "Genova",
+              "Gibraltar",
+              "Malta",
+              "Provence",
+              "Rhodes",
+              "Tangiers"
+            ],
+            "objectivesTeam": 5
+          },
+          "notes": [
+            "Three Teams on the 1618 side from the beginning of Age III (Team Play Rules, Scenarios II p. 1); no PR may Ally with a member of another Team; Spain as in the S1-05 Team Variant; ›Mamluk Events read ›Mamluks as ›Ottomans II. Whichever Team Owns (or Controls) 5 of Baleares, Creta, Cyprus, Firenze, Genova, Gibraltar, Malta, Provence, Rhodes and Tangiers wins instantly — check by hand if the engine does not stop the game."
+          ]
         }
       ],
       "roundEvents": []
@@ -11834,7 +12611,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Orthodox",
           "areas": [],
@@ -11948,7 +12725,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Artillery Dice"
+            "battleDice": "3 Artillery Dice"
           },
           "religion": "Muslim",
           "areas": [],
@@ -12054,7 +12831,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -12861,7 +13638,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -12971,7 +13748,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Infantry Dice"
+            "battleDice": "3 Infantry Dice"
           },
           "religion": "Catholic",
           "areas": [],
@@ -13759,7 +14536,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -13834,7 +14611,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -15075,9 +15852,184 @@
           "group": "map",
           "source": "dd/dd-variants.md",
           "requires": "defyingDestiny",
-          "manual": true,
+          "board": {
+            "regions": [
+              "Британия и Ирландия",
+              "Иберия и Атлантические острова",
+              "Северная Африка",
+              "Восточная Европа и Поволжье",
+              "Кавказ",
+              "Анатолия, Левант и Египет",
+              "Северная и Центральная Азия"
+            ],
+            "areas": [
+              "AQUITAINE",
+              "BRITTANY & NORMANDY",
+              "LOIRE",
+              "FINLAND",
+              "OSTROBOTHNIA",
+              "SVEALAND",
+              "NORRLAND",
+              "GÖTALAND & SKÅNE",
+              "SJÆLLAND & FYN",
+              "ØSTLANDET",
+              "VESTLANDET",
+              "TRØNDELAG",
+              "ESTONIA & LIVONIA",
+              "LITHUANIA",
+              "MAZOVIA & MALOPOLSKA",
+              "TRANSYLVANIA",
+              "MOLDAVIA",
+              "WALLACHIA & BULGARIA",
+              "SERBIA & ALBANIA",
+              "MACEDONIA & THRACE",
+              "GREECE",
+              "AEGEAN ARCHIPELAGO",
+              "AMAZONAS",
+              "CALIFORNIA",
+              "CANADA",
+              "CENTRAL AMERICA",
+              "CHARCAS",
+              "CHILE",
+              "CUZCO",
+              "FLORIDA",
+              "GREAT LAKES",
+              "GREAT PLAINS",
+              "GUYANA",
+              "HUDSON BAY",
+              "LA PLATA",
+              "MEXICO",
+              "MINAS GERAIS",
+              "MISSISSIPPI",
+              "NEW GRANADA",
+              "PERNAMBUCO",
+              "QUITO",
+              "RIO DE JANEIRO",
+              "ADAL",
+              "AJUURAAN",
+              "ANGOLA",
+              "BENIN",
+              "CENTRAL AFRICA",
+              "ETHIOPIA",
+              "KATSINA",
+              "KILWA",
+              "KONGO",
+              "MADAGASCAR",
+              "MALI",
+              "MUTAPA",
+              "NATAL",
+              "SONGHAI",
+              "TIMBUKTU",
+              "UPPER EGYPT",
+              "BALKH",
+              "BALUCHISTAN",
+              "BASRA",
+              "BENGAL",
+              "COROMANDEL",
+              "DECCAN",
+              "DELHI",
+              "DOAB",
+              "FARS",
+              "GUJARAT",
+              "HEJAZ",
+              "HERAT",
+              "ISFAHAN",
+              "KHIVA",
+              "NAJD",
+              "SAMARKAND",
+              "YEMEN",
+              "ACEH",
+              "BEIJING",
+              "BRUNEI",
+              "BURMA",
+              "CANTON",
+              "CHENGDU",
+              "EASTERN AUSTRALIA",
+              "HANGZHOU",
+              "HONSHU",
+              "JAVA",
+              "KOREA",
+              "KYUSHU",
+              "PAPUA",
+              "PHILIPPINES",
+              "SIAM",
+              "SOUTH SUMATRA",
+              "SOUTHERN AUSTRALIA",
+              "TIMOR",
+              "VOGELKOP",
+              "WESTERN AUSTRALIA",
+              "XI'AN"
+            ],
+            "seas": [
+              "NORTHEASTERN ATLANTIC",
+              "NORWEGIAN SEA",
+              "GULF OF BOTHNIA",
+              "BAY OF BISCAY",
+              "EASTERN ATLANTIC",
+              "CENTRAL ATLANTIC",
+              "EASTERN MEDITERRANEAN",
+              "AEGEAN SEA",
+              "BLACK SEA",
+              "EASTERN PACIFIC",
+              "SOUTHEASTERN PACIFIC",
+              "SEA OF JAPAN",
+              "GREAT AUSTRALIAN BIGHT",
+              "SEA OF OKHOTSK"
+            ]
+          },
+          "rules": {
+            "board": "hre-italy",
+            "hreItalyOffMap": {
+              "england": {
+                "manpower": 6,
+                "fleets": {
+                  "DOGGERBANK": 3,
+                  "ENGLISH CHANNEL": 5
+                }
+              },
+              "france": {
+                "manpower": 10,
+                "fleets": {}
+              },
+              "denmark": {
+                "manpower": 6,
+                "fleets": {
+                  "SKAGERRAK": 5
+                }
+              },
+              "sweden": {
+                "manpower": 4,
+                "fleets": {
+                  "SKAGERRAK": 4
+                }
+              },
+              "poland": {
+                "manpower": 6,
+                "fleets": {}
+              },
+              "ottomans": {
+                "manpower": 10,
+                "fleets": {
+                  "ADRIATIC SEA": 3
+                }
+              },
+              "aragon": {
+                "manpower": 6,
+                "fleets": {
+                  "GULF OF LION": 4
+                }
+              }
+            },
+            "noManpowerTokens": true,
+            "allowDdEvents": true,
+            "offMapPlayers": [
+              "france",
+              "spain"
+            ]
+          },
           "notes": [
-            "Uses the 1444-side of the HRE & Italy Map Board; the Bots are treated as Off-map PRs. The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant."
+            "Uses the 1444-side of the HRE & Italy Map Board; the Bots are treated as Off-map PRs.",
+            "Off-map Player Realms (DD p. 17): a seated Realm whose Capital the board does not print keeps its off-board Towns/Vassals as uncapturable tokens (Tax and Manpower as on the track), recruits in its Capital Area as on the base board (the unnamed Main-Flag Area is that Area) and cannot have its Capital occupied; its Fleet Strength counts as Ports for NC."
           ],
           "events": {}
         }
@@ -15480,7 +16432,16 @@
               "value": 2
             }
           ],
-          "imperialInfluence": [],
+          "imperialInfluence": [
+            {
+              "area": "BAVARIA & SWABIA",
+              "value": 1
+            },
+            {
+              "area": "RHINELAND",
+              "value": 1
+            }
+          ],
           "relations": "[Claim]: Mazovia & Malopolska",
           "merchants": [
             "Wien",
@@ -16788,7 +17749,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "три Artillery Dice"
+            "battleDice": "3 Artillery Dice"
           },
           "religion": "Muslim",
           "areas": [],
@@ -18531,9 +19492,65 @@
           "title": "1618-Start Variant",
           "group": "players",
           "source": "scenarios/scenarios-iii-s3-06.md",
-          "manual": true,
+          "startYear": 1618,
+          "closeRegions": [
+            "Северная и Центральная Азия"
+          ],
+          "replace": [
+            {
+              "out": "muscovy",
+              "in": "russia"
+            },
+            {
+              "out": "poland",
+              "in": "polish-lithuania"
+            }
+          ],
+          "removeDnprs": [
+            "austria",
+            "denmark"
+          ],
+          "rules": {
+            "startWithRulerPower": true,
+            "extraPower": 3,
+            "extraDucats": {
+              "sweden": 15
+            },
+            "manpowerBonus": {
+              "sweden": 2
+            },
+            "startingWars": [
+              [
+                "russia",
+                "polish-lithuania"
+              ]
+            ],
+            "emperorAuthority": 1,
+            "noMissions": true,
+            "features": {
+              "curia": false
+            },
+            "noExpansionMilestones": true,
+            "milestonesRemove": [
+              "Gold Fever",
+              "Religious Diversity",
+              "Seize Colonies",
+              "Formidable Armed Forces"
+            ],
+            "optionalRules": [
+              "OR9"
+            ],
+            "nprStrength": {
+              "ottomans": 36
+            },
+            "forcedEventOptions": {
+              "363B": "B"
+            },
+            "noResearchPrestige": true,
+            "noFinalScoring": true
+          },
           "notes": [
-            "1618 side of the boards and Setup Cards 009-2, 005-2, 007-2; no Missions, no Papal Curia, Northern & Central Asia off-limits; ›Ottomans the only DNPR (green, OR9, NPR Strength 36); Milestone and scoring changes as printed. The text of the ›Swedish 1618 Setup Card 009-2 is not in the transcription corpus, so this table cannot lay the 1618 ›Swedish mat out; transcribe the card to enable the variant."
+            "1618 side of the boards and Setup Cards 009-2, 005-2, 007-2. ›Ottomans (green) are the only DNPR: DNPR token on Constantinople and on every Province they expand to; Optional Rule 9 \"Aggressive DNPRs\" is in use — resolve its DoW and 3-Unit Invasion by hand. For Tatar Raids III (363B) option B must be selected. The Additional Prestige scoring at the end of each Age is also performed at the end of Age III; no Final Scoring."
           ],
           "events": {}
         }
@@ -18947,7 +19964,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -19066,7 +20083,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Infantry Dice"
+            "battleDice": "3 Infantry Dice"
           },
           "religion": "Catholic",
           "areas": [],
@@ -19165,7 +20182,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "два Infantry Dice"
+            "battleDice": "2 Infantry Dice"
           },
           "religion": "Catholic",
           "areas": [],
@@ -19284,7 +20301,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -20246,7 +21263,7 @@
             }
           ],
           "imperialInfluence": [],
-          "relations": "[Alliance]: ›England; [Claim]: FLANDERS & WALLONIA; [Claim]: Cape of Good Hope",
+          "relations": "[Alliance]: ›England; [Claim]: FLANDERS & WAL.; Distant [Claim]: Cape of Good Hope",
           "merchants": [
             "Eng. Ch.",
             "North Sea",
@@ -20753,11 +21770,229 @@
           "group": "map",
           "source": "dd/dd-variants.md",
           "requires": "defyingDestiny",
-          "manual": true,
+          "board": {
+            "regions": [
+              "Британия и Ирландия",
+              "Иберия и Атлантические острова",
+              "Северная Африка",
+              "Восточная Европа и Поволжье",
+              "Кавказ",
+              "Анатолия, Левант и Египет",
+              "Северная и Центральная Азия"
+            ],
+            "areas": [
+              "AQUITAINE",
+              "BRITTANY & NORMANDY",
+              "LOIRE",
+              "FINLAND",
+              "OSTROBOTHNIA",
+              "SVEALAND",
+              "NORRLAND",
+              "GÖTALAND & SKÅNE",
+              "SJÆLLAND & FYN",
+              "ØSTLANDET",
+              "VESTLANDET",
+              "TRØNDELAG",
+              "ESTONIA & LIVONIA",
+              "LITHUANIA",
+              "MAZOVIA & MALOPOLSKA",
+              "TRANSYLVANIA",
+              "MOLDAVIA",
+              "WALLACHIA & BULGARIA",
+              "SERBIA & ALBANIA",
+              "MACEDONIA & THRACE",
+              "GREECE",
+              "AEGEAN ARCHIPELAGO",
+              "AMAZONAS",
+              "CALIFORNIA",
+              "CANADA",
+              "CENTRAL AMERICA",
+              "CHARCAS",
+              "CHILE",
+              "CUZCO",
+              "FLORIDA",
+              "GREAT LAKES",
+              "GREAT PLAINS",
+              "GUYANA",
+              "HUDSON BAY",
+              "LA PLATA",
+              "MEXICO",
+              "MINAS GERAIS",
+              "MISSISSIPPI",
+              "NEW GRANADA",
+              "PERNAMBUCO",
+              "QUITO",
+              "RIO DE JANEIRO",
+              "ADAL",
+              "AJUURAAN",
+              "ANGOLA",
+              "BENIN",
+              "CENTRAL AFRICA",
+              "ETHIOPIA",
+              "KATSINA",
+              "KILWA",
+              "KONGO",
+              "MADAGASCAR",
+              "MALI",
+              "MUTAPA",
+              "NATAL",
+              "SONGHAI",
+              "TIMBUKTU",
+              "UPPER EGYPT",
+              "BALKH",
+              "BALUCHISTAN",
+              "BASRA",
+              "BENGAL",
+              "COROMANDEL",
+              "DECCAN",
+              "DELHI",
+              "DOAB",
+              "FARS",
+              "GUJARAT",
+              "HEJAZ",
+              "HERAT",
+              "ISFAHAN",
+              "KHIVA",
+              "NAJD",
+              "SAMARKAND",
+              "YEMEN",
+              "ACEH",
+              "BEIJING",
+              "BRUNEI",
+              "BURMA",
+              "CANTON",
+              "CHENGDU",
+              "EASTERN AUSTRALIA",
+              "HANGZHOU",
+              "HONSHU",
+              "JAVA",
+              "KOREA",
+              "KYUSHU",
+              "PAPUA",
+              "PHILIPPINES",
+              "SIAM",
+              "SOUTH SUMATRA",
+              "SOUTHERN AUSTRALIA",
+              "TIMOR",
+              "VOGELKOP",
+              "WESTERN AUSTRALIA",
+              "XI'AN"
+            ],
+            "seas": [
+              "NORTHEASTERN ATLANTIC",
+              "NORWEGIAN SEA",
+              "GULF OF BOTHNIA",
+              "BAY OF BISCAY",
+              "EASTERN ATLANTIC",
+              "CENTRAL ATLANTIC",
+              "EASTERN MEDITERRANEAN",
+              "AEGEAN SEA",
+              "BLACK SEA",
+              "EASTERN PACIFIC",
+              "SOUTHEASTERN PACIFIC",
+              "SEA OF JAPAN",
+              "GREAT AUSTRALIAN BIGHT",
+              "SEA OF OKHOTSK"
+            ]
+          },
+          "rules": {
+            "board": "hre-italy",
+            "hreItalyOffMap": {
+              "england": {
+                "manpower": 6,
+                "fleets": {
+                  "DOGGERBANK": 3,
+                  "ENGLISH CHANNEL": 5
+                }
+              },
+              "france": {
+                "manpower": 10,
+                "fleets": {}
+              },
+              "denmark": {
+                "manpower": 6,
+                "fleets": {
+                  "SKAGERRAK": 5
+                }
+              },
+              "sweden": {
+                "manpower": 4,
+                "fleets": {
+                  "SKAGERRAK": 4
+                }
+              },
+              "poland": {
+                "manpower": 6,
+                "fleets": {}
+              },
+              "ottomans": {
+                "manpower": 10,
+                "fleets": {
+                  "ADRIATIC SEA": 3
+                }
+              },
+              "aragon": {
+                "manpower": 6,
+                "fleets": {
+                  "GULF OF LION": 4
+                }
+              }
+            },
+            "noManpowerTokens": true,
+            "allowDdEvents": true,
+            "offMapPlayers": [
+              "denmark",
+              "sweden",
+              "france",
+              "aragon"
+            ],
+            "shipMoves": {
+              "denmark": {
+                "NORWEGIAN SEA": "NORTH SEA"
+              }
+            },
+            "noTradeProtectionAtStart": [
+              "denmark",
+              "sweden"
+            ]
+          },
+          "events": {
+            "3": {
+              "add": null,
+              "remove": null,
+              "setAB": null,
+              "swap": {
+                "first": [
+                  [
+                    "360B",
+                    "369B"
+                  ],
+                  [
+                    "361B",
+                    "318-1"
+                  ]
+                ],
+                "second": [
+                  [
+                    "31A-2",
+                    "31A-3"
+                  ],
+                  [
+                    "351B",
+                    "366B"
+                  ],
+                  [
+                    "358B",
+                    "372B"
+                  ]
+                ]
+              }
+            }
+          },
           "notes": [
-            "Uses the 1618-side of the HRE & Italy Map Board with Off-map PRs and the printed Event replacements (360B, 361B → 369B, 318-1; 31A-2, 351B, 358B → 31A-3, 366B, 372B). The HRE & Italy and Asian Continent Map Boards are not in the geography corpus, so this table keeps its printed board; add the board data to enable the variant."
-          ],
-          "events": {}
+            "Uses the 1618-side of the HRE & Italy Map Board: ›Netherlands and ›Austria as normal, the other PRs as Off-map PRs with their Armies in their Main-Flag Areas. The ›Danish Ship of the Norwegian Sea stands in the North Sea; neither it nor the ›Swedish Ship in the Skagerrak occupies a Trade Protection slot. A token (icon as printed) on Szepes. 318-1 counts as a Realm-specific Event for ›Spain II; with Flavor Pack 2 any B-Event of the 2nd half of Age III may be 381B.",
+            "Off-map Player Realms (DD p. 17): a seated Realm whose Capital the board does not print keeps its off-board Towns/Vassals as uncapturable tokens (Tax and Manpower as on the track), recruits in its Capital Area as on the base board (the unnamed Main-Flag Area is that Area) and cannot have its Capital occupied; its Fleet Strength counts as Ports for NC."
+          ]
         }
       ],
       "roundEvents": []
@@ -21433,7 +22668,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Cavalry Dice"
+            "battleDice": "3 Cavalry Dice"
           },
           "religion": "shia",
           "areas": [],
@@ -21537,7 +22772,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Cavalry Die"
+            "battleDice": "1 Cavalry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -21649,7 +22884,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Infantry Dice"
+            "battleDice": "3 Infantry Dice"
           },
           "religion": "Catholic",
           "areas": [],
@@ -21761,7 +22996,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "два Infantry Dice"
+            "battleDice": "2 Infantry Dice"
           },
           "religion": "Catholic",
           "areas": [],
@@ -22576,7 +23811,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -23600,7 +24835,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Cavalry Die"
+            "battleDice": "1 Cavalry Die"
           },
           "religion": "sunni",
           "governmentForm": "Steppe Horde",
@@ -23685,7 +24920,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Cavalry Dice"
+            "battleDice": "3 Cavalry Dice"
           },
           "religion": "shia",
           "areas": [],
@@ -23795,7 +25030,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "два Cavalry Dice"
+            "battleDice": "2 Cavalry Dice"
           },
           "religion": "sunni",
           "areas": [],
@@ -23914,7 +25149,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Artillery Dice"
+            "battleDice": "3 Artillery Dice"
           },
           "religion": "sunni",
           "areas": [],
@@ -24995,7 +26230,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "governmentForm": "Republic",
@@ -25151,7 +26386,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -25226,7 +26461,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -26323,7 +27558,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -26398,7 +27633,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -26477,7 +27712,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -26636,7 +27871,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -26711,7 +27946,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -27556,7 +28791,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "два Cavalry Dice"
+            "battleDice": "2 Cavalry Dice"
           },
           "religion": "sunni",
           "areas": [],
@@ -27639,7 +28874,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Cavalry Die"
+            "battleDice": "1 Cavalry Die"
           },
           "religion": "sunni",
           "areas": [],
@@ -27718,7 +28953,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -27821,7 +29056,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "два Infantry Dice"
+            "battleDice": "2 Infantry Dice"
           },
           "religion": "Catholic",
           "areas": [],
@@ -27933,7 +29168,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Infantry Dice"
+            "battleDice": "3 Infantry Dice"
           },
           "religion": "Catholic",
           "areas": [],
@@ -29677,7 +30912,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Artillery Dice"
+            "battleDice": "3 Artillery Dice"
           },
           "religion": "Muslim",
           "areas": [],
@@ -29781,7 +31016,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Cavalry Die"
+            "battleDice": "1 Cavalry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -29889,7 +31124,7 @@
             },
             "illHealth": true,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -30001,7 +31236,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Infantry Dice"
+            "battleDice": "3 Infantry Dice"
           },
           "religion": "Catholic",
           "areas": [],
@@ -30117,7 +31352,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -30224,7 +31459,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Cavalry Die"
+            "battleDice": "1 Cavalry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -30788,7 +32023,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "два Infantry Dice"
+            "battleDice": "2 Infantry Dice"
           },
           "religion": "Catholic",
           "areas": [],
@@ -30902,7 +32137,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "три Infantry Dice"
+            "battleDice": "3 Infantry Dice"
           },
           "religion": "Catholic",
           "areas": [],
@@ -31017,7 +32252,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -31143,7 +32378,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Infantry Die"
+            "battleDice": "1 Infantry Die"
           },
           "religion": "Catholic",
           "areas": [],
@@ -31929,7 +33164,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Cavalry Die"
+            "battleDice": "1 Cavalry Die"
           },
           "religion": "Catholic",
           "governmentForm": "Theocracy",
@@ -32142,7 +33377,7 @@
             },
             "illHealth": false,
             "noDiceMentioned": false,
-            "battleDice": "один Cavalry Die"
+            "battleDice": "1 Cavalry Die"
           },
           "religion": "Catholic",
           "areas": [],

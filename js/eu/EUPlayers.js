@@ -109,15 +109,23 @@ const EUPlayers = {
             // the mat keeps it, so the card that prints the same shape sickens him.
             ruler: ruler.abilities
                 ? { name: ruler.name || ruler.council || null, skill: { ...ruler.abilities }, years: ruler.years || null,
-                    mortality: ruler.mortality || null, health: ruler.health || null }
+                    mortality: ruler.mortality || null, health: ruler.health || null,
+                    // The card's own banner: Battle Dice, a printed Ill Health token,
+                    // and a Regent's printed restrictions (010-2 Portugal: "May not
+                    // Declare War or enter [Royal Marriage]" — Interregnum Player Aid:
+                    // a Regent is not an Interregnum, but keeps such restrictions).
+                    dice: ruler.battleDice || '',
+                    ...(ruler.illHealth ? { illHealth: 1, health: Math.max(ruler.health || 0, 1) } : {}),
+                    ...(ruler.regent ? { regent: true, noWar: !!ruler.noWar, noMarriage: !!ruler.noMarriage } : {}) }
                 : null,
             interregnum: Boolean(ruler.interregnum),
             papalController: false,
             // §18.1: the Holy Roman Emperor has an Imperial Authority from 0 to +6,
             // and the 1444 setup starts him at +3. The title is a printed setup fact
             // (Austria in 1444), the authority is a counter on the mat.
-            emperor: Boolean(realm.id === 'austria' && s.imperialInfluence && s.imperialInfluence.length),
-            imperialAuthority: EURulesData.HRE.SETUP_AUTHORITY,
+            emperor: Boolean(s.emperor || realm.id === 'austria' && s.imperialInfluence && s.imperialInfluence.length),
+            // A 1618 card prints the Emperor's own Authority ("Emperor of the HRE (2 IA)").
+            imperialAuthority: Number.isFinite(s.imperialAuthority) ? s.imperialAuthority : EURulesData.HRE.SETUP_AUTHORITY,
             // §19.1: Cardinals on the Papal Curia track, leftmost first.
             cardinals: 0,
             hasPassed: false,
@@ -286,7 +294,11 @@ const EUPlayers = {
      * printed name, never on position.
      */
     realmIdOf(name) {
-        const aliases = { 'spain i': 'Castile', 'spain ii': 'Aragon', 'great britain': 'England', 'habsburgs': 'Castile', 'protestant league': 'Brandenburg' };
+        // The 1618 sheet prints "Palatinate" (003-2, 013-2) for the aid's "The
+        // Palatinate", and numbers the two Ottoman seats (Ottomans I = Rumelia,
+        // the Realm `ottomans`; Ottomans II = Egypt, the Realm the aid calls Mamluks).
+        const aliases = { 'spain i': 'Castile', 'spain ii': 'Aragon', 'great britain': 'England', 'habsburgs': 'Castile', 'protestant league': 'Brandenburg',
+            'palatinate': 'The Palatinate', 'ottomans i': 'Ottomans', 'ottomans ii': 'Mamluks' };
         const raw = String(name || '').replace(/\*/g, '').trim().toLowerCase();
         const want = (aliases[raw] || raw).toLowerCase();
         if (!want) return null;
@@ -296,7 +308,9 @@ const EUPlayers = {
 
     /** Vassals as separate mats tokens. */
     vassals(realm, stateOrYear, card) {
-        return ((card || this.setupOf(realm, EUGeography.year(stateOrYear)) || {}).vassals || []).flatMap(v => {
+        const s = card || this.setupOf(realm, EUGeography.year(stateOrYear)) || {};
+        // "Distant [Vassal token]: Kongo (L), Kilwa" — a Vassal on a distant Area is a Vassal.
+        return (s.vassals || []).concat(s.distantVassals || []).flatMap(v => {
             const p = EUGeography.province(v.name, stateOrYear);
             if (!p) throw new Error(realm.id + ': неизвестная вассальная провинция ' + v.name);
             const size = v.large ? 'large' : p.size;
@@ -317,7 +331,7 @@ const EUPlayers = {
             for (const item of String(entry.what || '').split(/[,;]/)) {
                 const text = item.trim();
                 if (!text) continue;
-                const m = /^(?:Army \d+:\s*|Fleet:\s*)?(?:(\d+)\s+)?(.*)$/.exec(text);
+                const m = /^(?:Army(?: \d+)?:\s*|Fleet(?: \d+)?:\s*)?(?:(\d+)\s+)?(.*)$/.exec(text);
                 if (!m) continue;
                 const count = m[1] ? Number(m[1]) : 1;
                 const type = this.unitType(m[2]);
@@ -350,9 +364,10 @@ const EUPlayers = {
     /** Printed unit name -> the id used by EURulesData.UNITS. */
     unitType(name) {
         const text = String(name).toLowerCase();
-        if (/infantry|^units?$/.test(text)) return 'infantry';
-        if (/cavalry/.test(text)) return 'cavalry';
-        if (/artillery/.test(text)) return 'artillery';
+        // The 1618 cards abbreviate: "2 Inf., 1 Cav., 1 Art.".
+        if (/infantry|^units?$|^inf\.?$/.test(text)) return 'infantry';
+        if (/cavalry|^cav\.?$/.test(text)) return 'cavalry';
+        if (/artillery|^art\.?$/.test(text)) return 'artillery';
         // The card abbreviates a Heavy Ship as "H. Ship" ("L. Ship, Fleet: H. Ship").
         if (/heavy|\bh\.\s*ship\b/.test(text)) return 'heavyShip';
         if (/galley/.test(text)) return 'galley';

@@ -295,11 +295,26 @@ Flag cannot be Sieged, HRE/Italy p. 11).
   (`tests/eu-variant-rules.test.mjs`). S2-06/S2-07 "More Bots" and S3-06
   "Solo with Two Bots" were already run by `scenarioBotReplacementSteps` /
   `soloBotReplacement`; their records are no longer `manual`.
-  Still reminders only (`manual: true`, prose shown in the lobby as `notes`),
-  each because the corpus lacks the source the page points at: Team variants
-  (S1-05 needs ›English 1618 card 003-2; S2-03 needs 014-2/006-2/015-2),
-  S3-06 1618-Start (needs ›Swedish 009-2), and the HRE & Italy / Asian map
-  variants (those boards are not in the geography corpus).
+  The 1618 Setup Cards 001-2 … 018-2 (sheet `EU4/cards/setup-cards-1618-sheet.png`,
+  transcriptions `EU4/transcription/cards/setup-1618-*.md`) are now dealt by
+  `EUPlayers.mat` (Rulers with Battle Dice / Ill Health / Regent restrictions,
+  printed Emperor Authority, distant Vassals, Interregnum DoW rules), so no
+  variant is `manual` any more: the Team variants (S1-05 ›England+›Spain II;
+  S2-03 three Teams from Age III on the 1618 side — `startYear`/`startAge`,
+  Team instant win `objectivesTeam`, `tradeAllInPlay`, printed Curia order,
+  ›Venice's 3 Galleys `extraUnits`), S3-06 1618-Start (`startWithRulerPower`
+  + 3 of choice, ›Sweden 15 Ducats and +2 Manpower, ›Russia at War with the
+  Commonwealth, NPR Emperor +1 IA, no Missions/Curia, N&C Asia closed,
+  Milestone removals, `noResearchPrestige`, `noFinalScoring`) and the HRE &
+  Italy / Asian Continent map variants (`board` / `closeRegions` replace or
+  narrow the page's off-limits lists in `applyVariants`; `EUGeography.scenarioRules`
+  reads the variant-applied page). Approximations: Team-member event
+  beneficiary choice, OR9 "Aggressive DNPRs", 363B option B and ›Ottomans'
+  printed NPR Strength 36 are lobby notes; Off-map PRs on the HRE & Italy
+  board (`rules.offMapPlayers`) only keep their Armies in their Main-Flag
+  Areas — the DD p. 17 off-map recruitment / Fleet-as-Ports rules are not
+  modelled for PRs (NPRs: `hreItalyOffMap`); the ›Danish ship move and the
+  Szepes token of S3-08 are notes.
   Approximations: an added Realm is dealt its printed Setup Card (S3-02
   AustriaBot's "Towns on all Core Provinces, 4 Units" is not special-cased);
   Eastern Europe / America boards named by a variant stay as the base page has
