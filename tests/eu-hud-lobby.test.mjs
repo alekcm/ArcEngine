@@ -40,31 +40,33 @@ test('lobby exposes all thirty-two Book I–IV scenarios and the selected scenar
     assert.doesNotMatch(hud.root.innerHTML, /2–4/);
 });
 
-test('host start and guest readiness stay locked until two server-confirmed missions are chosen', () => {
+test('the lobby starts without missions; the Realm chooses them at the table over the open map', () => {
     const { hud, view, el } = lobby();
-    // The lobby button leads to the setup stage over the open map; the stage's own start is the locked one.
     assert.equal(el('[data-lobby-start]').disabled, false);
-    assert.match(el('[data-lobby-start]').innerHTML, /К подготовке державы/);
-    assert.equal(el('#eu-setup').hidden, true);
+    assert.match(el('[data-lobby-start]').innerHTML, /Начать S2-01/);
+    assert.equal(el('#eu-mission-pick').hidden, true, 'no mission panel in the lobby');
+    assert.equal(el('[data-lobby-missions]').hidden, true);
     hud.enterSetupStage();
     assert.equal(el('#eu-setup').hidden, false);
-    assert.equal(el('#eu-lobby').hidden, true);
-    assert.equal(el('[data-setup-start]').disabled, true);
+    assert.equal(el('[data-lobby-missions]').hidden, true, 'the setup stage carries no mission choice either');
+    assert.equal(el('[data-setup-start]').disabled, false);
+    // At the table the choice appears as its own panel and locks only its confirm button.
+    view.phase = 'play'; view.missionChoice.inGame = true; hud.showLobby(view, true);
+    assert.equal(el('#eu-setup').hidden, true);
+    assert.equal(el('#eu-mission-pick').hidden, false);
     assert.equal(el('[data-lobby-missions]').hidden, false);
     assert.match(el('[data-lobby-missions]').innerHTML, /&lt;printed text&gt;/);
+    assert.equal(el('[data-mission-confirm]').disabled, true);
     view.missionChoice.chosen = ['a']; hud.showLobby(view, true);
-    assert.equal(el('[data-setup-start]').disabled, true);
+    assert.equal(el('[data-mission-confirm]').disabled, true);
     view.missionChoice.chosen = ['a', 'c']; hud.showLobby(view, true);
-    assert.equal(el('[data-setup-start]').disabled, false);
-    view.seats[0].host = false; hud.showLobby(view, true);
-    assert.equal(el('[data-setup-start]').hidden, true);
-    assert.equal(el('[data-lobby-scenario]').disabled, true);
-    assert.equal(el('[data-setup-ready]').hidden, false);
-    assert.equal(el('[data-setup-ready]').disabled, false);
-    view.missionChoice.chosen = ['a']; hud.showLobby(view, true);
-    assert.equal(el('[data-setup-ready]').disabled, true);
-    hud.showLobby(view, false);
-    assert.equal(el('#eu-setup').hidden, true, 'a lost room leaves the setup stage');
+    assert.equal(el('[data-mission-confirm]').disabled, false);
+    hud._click({ target: { closest: sel => sel === 'button' ? { dataset: { missionConfirm: '' }, disabled: false } : null } });
+    assert.equal(hud._missionPending.confirm, true);
+    assert.equal(el('[data-mission-confirm]').disabled, true, 'waiting for the server');
+    view.missionChoice = null; hud.showLobby(view, true);
+    assert.equal(el('#eu-mission-pick').hidden, true);
+    assert.equal(hud._missionPending, null);
 });
 
 test('extra Monarch Power is distributed with bounded −/+ steppers, never a free number field', () => {
@@ -93,22 +95,17 @@ test('extra Monarch Power is distributed with bounded −/+ steppers, never a fr
 
 test('mission selection waits for its own snapshot and cannot drop a previous pick on a double click', () => {
     const { hud, view, el, sent } = lobby();
-    hud.enterSetupStage();
+    view.phase = 'play'; view.missionChoice.inGame = true; hud.showLobby(view, true);
     hud._chooseMission('a'); hud._chooseMission('b');
     assert.equal(sent.length, 1);
     assert.deepEqual(JSON.parse(JSON.stringify(sent[0])), { action: 'missions', ids: ['a'] });
-    assert.equal(el('[data-setup-start]').disabled, true);
-    hud.showLobby({ ...view }, true); // another player's update, not our acknowledgement
-    assert.ok(hud._missionPending);
+    assert.equal(el('[data-mission-confirm]').disabled, true);
     view.missionChoice.chosen = ['a']; hud.showLobby(view, true);
-    assert.equal(hud._missionPending, null);
-    hud._chooseMission('c');
-    assert.deepEqual(JSON.parse(JSON.stringify(sent[1])), { action: 'missions', ids: ['a', 'c'] });
-    view.missionChoice.chosen = ['a', 'c']; hud.showLobby(view, true);
-    assert.equal(el('[data-setup-start]').disabled, false);
-    hud._chooseMission('b'); assert.equal(sent.length, 2, 'cannot choose a third mission');
-    hud._chooseMission('a'); assert.equal(el('[data-setup-start]').disabled, true, 'unselect is pending');
-    hud.clearLobbyPending(); assert.equal(hud._missionPending, null);
+    assert.equal(hud._missionPending, null, 'acknowledged by the snapshot that carries the pick');
+    hud._chooseMission('b');
+    assert.deepEqual(JSON.parse(JSON.stringify(sent[1])), { action: 'missions', ids: ['a', 'b'] });
+    hud.showLobby(view, false);
+    assert.equal(el('#eu-mission-pick').hidden, true);
 });
 
 test('occupied realms are unavailable and changing realms clears a stale secret mission draft', () => {

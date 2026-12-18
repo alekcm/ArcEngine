@@ -219,17 +219,44 @@ test('Миссии: выбор двух из зелёных стартовых �
     assert.equal(P.R.missionChoiceOf(fresh, 0).chosen.length, 0, 'выбор Франции забыт');
 });
 
-test('Миссии: старт без выбора двух миссий у каждой державы отказан', () => {
+test('Миссии: старт без выбора миссий открывает стол; держава выбирает их за столом до первого своего действия', () => {
     const P = page();
     const state = lobby(P, 'S2-01', 6);
     S2_REALMS.forEach((realm, seat) => {
         P.R.apply(state, { t: 'pickRealm', realm }, { seat });
         P.R.apply(state, { t: 'setReady', ready: true }, { seat });
     });
-    const refused = P.R.apply(state, { t: 'start' }, { seat: 0 });
-    assert.equal(refused.ok, false);
-    assert.match(refused.reason, /миссии/);
-    assert.equal(state.phase, 'lobby');
+    const started = P.R.apply(state, { t: 'start' }, { seat: 0 });
+    assert.equal(started.ok, true, started.reason);
+    assert.equal(state.phase, 'play');
+    for (const mat of Object.values(state.mats)) {
+        assert.equal(mat.missionsPending, 2, mat.id);
+        assert.equal(mat.missions.length, 0);
+        assert.equal(mat.missionsAside.length, 3, 'the whole green pool waits');
+    }
+    const choice = P.R.missionChoiceOf(state, 0);
+    assert.equal(choice.inGame, true); assert.equal(choice.picks, 2); assert.equal(choice.options.length, 3);
+    // The Ottoman seat (0) opens Round 1: its own Action waits for the Missions, nothing else does.
+    while (!(state.turn.phase === 'action' && state.turn.seat === 0)) {
+        const r = P.R.apply(state, { t: 'nextPhase' }, { seat: 0 });
+        if (!r.ok && state.turn.phase === 'income') for (const seat of S2_REALMS.keys()) P.R.apply(state, { t: 'collect' }, { seat });
+        else assert.equal(r.ok, true, state.turn.phase + ': ' + r.reason);
+    }
+    const refused = P.R.apply(state, { t: 'pass' }, { seat: 0 });
+    assert.equal(refused.ok, false); assert.match(refused.reason, /стартовые миссии/);
+    assert.equal(P.R.apply(state, { t: 'confirmMissions' }, { seat: 0 }).ok, false, 'nothing chosen yet');
+    const ids = choice.options.slice(1).map(m => m.id);
+    assert.equal(P.R.apply(state, { t: 'pickMissions', ids: [ids[0]] }, { seat: 0 }).ok, true);
+    assert.equal(P.R.apply(state, { t: 'confirmMissions' }, { seat: 0 }).ok, false, 'one of two');
+    assert.equal(P.R.apply(state, { t: 'pickMissions', ids }, { seat: 0 }).ok, true);
+    assert.equal(P.R.apply(state, { t: 'confirmMissions' }, { seat: 0 }).ok, true);
+    assert.equal(JSON.stringify(state.mats[0].missions.map(m => m.id)), JSON.stringify(ids));
+    assert.equal(state.mats[0].missionsAside.length, 1);
+    assert.equal(state.mats[0].missionsPending, undefined);
+    assert.equal(P.R.missionChoiceOf(state, 0), null);
+    assert.equal(P.R.apply(state, { t: 'pickMissions', ids }, { seat: 0 }).ok, false, 'chosen for good');
+    const again = P.R.apply(state, { t: 'pass' }, { seat: 0 });
+    assert.doesNotMatch(again.reason || '', /стартовые миссии/);
 });
 
 test('Миссии: S1-01 тоже печатает выбор двух миссий; без такого выбора колода — прежняя', () => {

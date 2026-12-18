@@ -62,10 +62,6 @@ test('3D bridge creates all 32 imported Book I–IV scenarios, never an empty, D
 
 test('real S2-01 startup preserves human mission picks, fills five bots and applies the printed order/setup', () => {
     const t = table();
-    game._startCampaign('england'); t.pump();
-    assert.equal(t.state.phase, 'lobby');
-    assert.equal(t.state.seats.length, 1, 'no bots before the human chooses missions');
-    assert.equal(game._pendingStart, null);
     const chosen = t.missions(0); t.refresh();
     game._startCampaign('england'); t.pump();
     assert.equal(t.state.phase, 'play');
@@ -111,11 +107,12 @@ test('a pre-existing generic room is explicitly converted to S2-01 before missio
     const t = table('');
     assert.equal(t.state.opts.maxSeats, 4);
     game._startCampaign('england'); t.pump();
-    assert.deepEqual(t.sent.map(c => c.t), ['setScenario', 'pickRealm']);
+    assert.deepEqual(t.sent.map(c => c.t).slice(0, 2), ['setScenario', 'pickRealm']);
     assert.equal(t.state.opts.scenario, 'S2-01'); assert.equal(t.state.opts.maxSeats, 6);
-    assert.equal(t.state.phase, 'lobby');
-    assert.equal(t.P.View.build(t.state, 0).missionChoice.picks, 2);
-    t.missions(0); t.refresh();
-    game._startCampaign('england'); t.pump();
-    assert.equal(t.state.phase, 'play'); assert.equal(t.state.seats.length, 6);
+    assert.equal(t.state.phase, 'play', 'Missions are chosen at the table, not before the start');
+    assert.equal(t.state.seats.length, 6);
+    const choice = t.P.View.build(t.state, 0).missionChoice;
+    assert.equal(choice.picks, 2); assert.equal(choice.inGame, true);
+    assert.equal(t.state.mats[0].missionsPending, 2);
+    assert.ok(Object.values(t.state.mats).filter(m => m.id !== 'england').every(m => m.missions.length === 2), 'bots took theirs');
 });

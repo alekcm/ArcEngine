@@ -32,6 +32,23 @@ test('a scenario preview greys Realms off the table and keeps the ones playing',
     assert.equal(w._displayOwner('sweden'), 'sweden');
 });
 
+test('the lobby board hides the capitals of Realms that are not at the table instead of dimming them', () => {
+    const w = app();
+    w.setScenarioPreview({ realms: ['france', 'england'], offLimits: [], seats: { france: { name: 'Вы', bot: false }, england: { name: 'Бот', bot: true } } });
+    const classes = new Map();
+    const mk = (province, capital) => ({ province, capital, el: { innerHTML: '', style: { setProperty() {} }, classList: { toggle: (c, on) => { classes.set(province + ':' + c, !!on); } }, querySelector() { return null; } } });
+    w._labels = [mk('Paris', true), mk('Stockholm', true), mk('Uppsala', false)];
+    w._labelRoot = { classList: { toggle() {} } };
+    const provinces = [{ name: 'Paris', owner: 'france', area: 'FRANCE' }, { name: 'Stockholm', owner: 'sweden', area: 'SWEDEN' }, { name: 'Uppsala', owner: 'sweden', area: 'SWEDEN' }];
+    w._map = { provinces, provinceByName: Object.fromEntries(provinces.map(p => [p.name, p])) };
+    w._cityRadii = {}; w._ownerRows = new Map(); w._offLimits = new Set(); w._previewDirty = false; w._previewWasLobby = true;
+    w._refreshInfluenceTokens = () => {}; w._syncAreaLabel = () => {};
+    w.applyView({ phase: 'lobby', seats: [], mats: {} });
+    assert.equal(classes.get('Paris:lobby-hidden'), false);
+    assert.equal(classes.get('Stockholm:lobby-hidden'), true, 'an absent Realm shows no capital');
+    assert.equal(classes.get('Uppsala:lobby-hidden'), false, 'ordinary towns stay as they were');
+});
+
 test('capital labels name the player or the bot sitting on that Realm', () => {
     const w = app();
     const el = { innerHTML: '', classList: { toggle() {} }, querySelector() { return null; } };

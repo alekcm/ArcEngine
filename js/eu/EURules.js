@@ -345,6 +345,12 @@ const EURules = {
         if (bad) return { ok: false, reason: bad, changed: false };
 
         const seat = ctx && Number.isInteger(ctx.seat) ? ctx.seat : -1;
+        // §17.2 at the table: a Realm's own first Action Turn waits for its
+        // starting Missions; looking at the map and the other seats' turns do not.
+        if (state.phase === 'play' && state.turn.phase === 'action' && state.turn.seat === seat && state.mats[seat]?.missionsPending
+            && !['pickMissions', 'confirmMissions', 'say', 'undo'].includes(name)) {
+            return { ok: false, reason: 'сначала выберите стартовые миссии', changed: false };
+        }
         // The host is a player too: a command open to 'player' is open to the host.
         const roles = def.roles || ['player'];
         const role = EURules.roleOf(state, seat);
@@ -1112,10 +1118,8 @@ EURules.add('start', {
                 state.missionPicks[s.seat] = startingMissions(state, s.realm)
                     .map(m => m.id).slice(0, picks);
             }
-            const lacking = seated.filter(s => ((state.missionPicks || {})[s.seat] || []).length !== Math.min(picks, startingMissions(state, s.realm).length));
-            if (lacking.length) {
-                return { ok: false, reason: `выберите по ${picks} стартовые миссии: ${lacking.map(s => realmTitle(s.realm)).join(', ')}` };
-            }
+            // A person who has not chosen yet chooses at the table, on the open
+            // map, before the first Action of their own: the game starts anyway.
         }
         const powerMissing = seated.filter(s => !state.bots?.[s.seat] && !validSetupPower(state, state.powerChoices?.[s.seat]));
         if (powerMissing.length) return { ok: false, reason: 'распределите стартовую власть: ' + powerMissing.map(s => realmTitle(s.realm)).join(', ') };
@@ -1144,8 +1148,16 @@ EURules.add('start', {
                 // the other starting Missions are set aside for later Rounds.
                 const chosen = (state.missionPicks || {})[s.seat] || [];
                 const pool = startingMissions(state, s.realm).map(m => m.id);
-                mat.missions = chosen.map(id => ({ id, scored: false }));
-                mat.missionsAside = pool.filter(id => !chosen.includes(id));
+                const need = Math.min(picks, pool.length);
+                if (chosen.length === need) {
+                    mat.missions = chosen.map(id => ({ id, scored: false }));
+                    mat.missionsAside = pool.filter(id => !chosen.includes(id));
+                } else {
+                    // Still to choose: the whole green pool waits, the draft stays.
+                    mat.missions = [];
+                    mat.missionsAside = pool.slice();
+                    mat.missionsPending = need;
+                }
             } else if (sc && sc.missions && sc.missions.printed
                 && Object.hasOwn(sc.missions.printed, s.realm)) {
                 // A Scenario that underlines its starting Missions deals exactly
@@ -5502,15 +5514,16 @@ function startingMissions(state, realmId) {
  *   { ids: [missionId…] }
  */
 EURules.add('pickMissions', {
-    hint: 'выбрать стартовые миссии (тайно, до старта)',
+    hint: 'выбрать стартовые миссии (тайно; в лобби или за столом до первого своего действия)',
     fields: { ids: 'array' },
     apply(state, cmd, ctx) {
-        if (state.phase !== 'lobby') return { ok: false, reason: 'партия уже началась' };
         const seat = EUState.seatOf(state, ctx.seat);
         if (!seat) return { ok: false, reason: 'вы не за столом' };
         if (!seat.realm) return { ok: false, reason: 'сначала выберите державу' };
+        const pendingMat = state.phase === 'play' ? state.mats[ctx.seat] : null;
+        if (state.phase !== 'lobby' && !(pendingMat && pendingMat.missionsPending)) return { ok: false, reason: 'стартовые миссии уже выбраны' };
         const sc = scenarioOf(state);
-        const picks = sc && sc.missions && sc.missions.picks ? sc.missions.picks : 0;
+        const picks = pendingMat ? pendingMat.missionsPending : sc && sc.missions && sc.missions.picks ? sc.missions.picks : 0;
         if (!picks) return { ok: false, reason: 'в этом сценарии стартовые миссии раздаются без выбора' };
         const ids = (Array.isArray(cmd.ids) ? cmd.ids : []).map(String);
         if (new Set(ids).size !== ids.length) return { ok: false, reason: 'миссия выбрана дважды' };
@@ -5524,6 +5537,28 @@ EURules.add('pickMissions', {
         state.missionPicks = state.missionPicks || {};
         state.missionPicks[ctx.seat] = ids;
         return { ok: true };
+    },
+});
+
+/**
+ * At the table: the chosen starting Missions go to the hand, the rest of the
+ * green pool is set aside (§17.2). Until then the seat's own Action Turn waits.
+ */
+EURules.add('confirmMissions', {
+    hint: 'принять выбранные стартовые миссии (за столом)',
+    fields: {},
+    apply(state, cmd, ctx) {
+        const mat = state.phase === 'play' ? state.mats[ctx.seat] : null;
+        if (!mat || !mat.missionsPending) return { ok: false, reason: 'стартовые миссии уже выбраны' };
+        const chosen = ((state.missionPicks || {})[ctx.seat] || []).slice();
+        if (chosen.length !== mat.missionsPending) return { ok: false, reason: `выберите ${mat.missionsPending} стартовые миссии` };
+        const pool = (mat.missionsAside || []).slice();
+        if (chosen.some(id => !pool.includes(id))) return { ok: false, reason: 'такой стартовой миссии у державы нет' };
+        mat.missions = chosen.map(id => ({ id, scored: false }));
+        mat.missionsAside = pool.filter(id => !chosen.includes(id));
+        delete mat.missionsPending;
+        if (state.missionPicks) delete state.missionPicks[ctx.seat];
+        return { ok: true, log: { kind: 'missions', data: { realm: mat.id, count: chosen.length } } };
     },
 });
 
@@ -5576,11 +5611,24 @@ EURules.provinceChoiceOf = function provinceChoiceOf(state, seat) {
 };
 
 EURules.missionChoiceOf = function missionChoiceOf(state, seat) {
+    const me = EUState.seatOf(state, seat);
+    if (!me || !me.realm) return null;
+    if (state.phase === 'play') {
+        const mat = state.mats[seat];
+        if (!mat || !mat.missionsPending) return null;
+        const aside = mat.missionsAside || [];
+        return {
+            picks: mat.missionsPending, inGame: true,
+            chosen: ((state.missionPicks || {})[seat] || []).slice(),
+            options: startingMissions(state, me.realm).filter(m => aside.includes(m.id)).map(m => ({
+                id: m.id, title: m.title, prestige: m.prestige, requirement: m.requirement || '',
+            })),
+        };
+    }
     const sc = scenarioOf(state);
     const requested = sc && sc.missions && sc.missions.picks ? sc.missions.picks : 0;
-    const me = EUState.seatOf(state, seat);
-    const picks = me && me.realm ? Math.min(requested, startingMissions(state, me.realm).length) : 0;
-    if (!picks || !me || !me.realm || state.phase !== 'lobby') return null;
+    const picks = Math.min(requested, startingMissions(state, me.realm).length);
+    if (!picks || state.phase !== 'lobby') return null;
     return {
         picks,
         chosen: ((state.missionPicks || {})[seat] || []).slice(),

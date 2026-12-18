@@ -1375,6 +1375,10 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .variant-body .variant-req { display: block; font-size: 8.5px; color: #cbb685; font-style: italic; }
 /* Realm setup over the open map, once the lobby is done. */
 #eu-hud.in-setup > :not(#eu-setup):not(#eu-view-tools):not(#eu-layer-legend):not(#eu-card-dialog):not(#eu-toast):not(#eu-codex-tip) { display: none !important; }
+#eu-mission-pick { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: 440px; max-height: 58vh; padding: 22px 24px; background: #102127f5; border: 1px solid #c8b07966; box-shadow: 0 20px 60px #06141766, inset 0 0 0 5px #0e1b2033; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8c9c7633 transparent; pointer-events: auto; z-index: 6; }
+#eu-mission-pick .lobby-missions { margin-top: 12px; }
+#eu-hud.in-mission-pick #eu-hand { visibility: hidden; }
+.city-label.lobby-hidden { display: none !important; }
 #eu-setup { position: absolute; right: 4.5vw; top: 50%; transform: translateY(-50%); width: 416px; max-height: calc(100vh - 64px); padding: 22px 24px; background: #102127f5; border: 1px solid #c8b07966; box-shadow: 0 20px 60px #06141766, inset 0 0 0 5px #0e1b2033; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8c9c7633 transparent; pointer-events: auto; }
 .setup-stage-head { display: flex; gap: 12px; align-items: flex-start; }
 .setup-stage-head svg { width: 36px; height: 42px; flex: 0 0 auto; }

@@ -68,9 +68,16 @@ test('a generic lobby must acknowledge S2-01 before any realms, bots or start ca
     EUGame3D.applyView(lobbyView([{ seat: 0, you: true, host: true, realm: null }], []));
     assert.deepEqual(c.sent.at(-1), { t: 'pickRealm', realm: 'england' });
     EUGame3D.applyView(lobbyView(undefined, []));
-    assert.equal(c.sent.length, 2, 'no guessed missions or generic roster');
+    assert.equal(c.sent.length, 3, 'no guessed missions: the start goes on, Missions are chosen at the table');
+    assert.equal(c.sent.at(-1).t, 'botSeat');
+    assert.equal(c.calls.setupStage, 0);
+    // A Realm with a printed setup choice (province pair / extra power) still stops at the setup stage.
+    c.sent.length = 0; EUGame3D._pendingStart = null;
+    EUGame3D.applyView({ ...lobbyView(undefined, []), setupPower: { count: 4, cap: 6, base: 3, chosen: null } });
+    EUGame3D._startCampaign('england');
     assert.equal(EUGame3D._pendingStart, null);
-    assert.equal(c.calls.setupStage, 1, 'missions and setup are chosen over the open map, after the lobby');
+    assert.equal(c.sent.length, 0);
+    assert.equal(c.calls.setupStage, 1, 'setup is chosen over the open map, after the lobby');
 });
 
 test('changing the scenario or realm in the lobby sets the table but never opens the setup stage', () => {
@@ -142,7 +149,7 @@ test('march mode never silently picks the first of several armies', () => {
 });
 
 
-test('campaign preparation creates S2-01 explicitly and waits for server mission choices', () => {
+test('campaign preparation creates S2-01 explicitly and starts the table without waiting for mission choices', () => {
     const c = setup(); c.client.connected = false;
     EUGame3D.view = null;
     EUGame3D.lobbyAction('start', { realm: 'england', scenario: 'S2-01', name: 'Alice' });
@@ -153,8 +160,8 @@ test('campaign preparation creates S2-01 explicitly and waits for server mission
     EUGame3D.applyView(lobbyView([{ seat: 0, you: true, host: true, realm: null }], []));
     assert.deepEqual(c.sent, [{ t: 'pickRealm', realm: 'england' }]);
     EUGame3D.applyView(lobbyView(undefined, []));
-    assert.equal(c.sent.length, 1);
-    assert.equal(EUGame3D._pendingStart, null);
+    assert.equal(c.sent.length, 2, 'Missions are chosen at the table: the start seats the bots');
+    assert.equal(c.sent.at(-1).t, 'botSeat');
 });
 
 test('starting a network table preserves human realms and seats each missing bot only after confirmation', () => {

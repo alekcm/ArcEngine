@@ -171,9 +171,14 @@ const EUHud = {
                 </div>
                 <div class="lobby-caption"><span data-i18n="lobby.briefKicker">${esc(L('lobby.briefKicker'))}</span><b>Начало эпохи открытий</b><small data-lobby-caption-small>S2-01 · Большая кампания · 6 держав</small><div class="lobby-brief" data-lobby-brief></div></div>
             </section>
+            <section id="eu-mission-pick" class="setup-stage mission-pick" hidden aria-label="${esc(L('missions.pickAria'))}">
+                <div class="setup-stage-head"><span data-mission-shield></span><div><span class="eyebrow" data-i18n="missions.pickKicker">${esc(L('missions.pickKicker'))}</span><h2 data-mission-title></h2><p data-i18n="missions.pickLede">${esc(L('missions.pickLede'))}</p></div></div>
+                <section class="lobby-missions" data-lobby-missions hidden aria-label="Стартовые миссии"></section>
+                <div class="setup-stage-actions"><button data-mission-confirm class="primary lobby-start"><span data-i18n="missions.confirm">${esc(L('missions.confirm'))}</span> ${icon('arrow')}</button></div>
+                <p class="solo-note" data-i18n="missions.pickNote">${esc(L('missions.pickNote'))}</p>
+            </section>
             <section id="eu-setup" class="setup-stage" hidden aria-label="${esc(L('setup.stageAria'))}">
                 <div class="setup-stage-head"><span data-setup-shield></span><div><span class="eyebrow" data-i18n="setup.stageKicker">${esc(L('setup.stageKicker'))}</span><h2 data-setup-title></h2><p data-setup-lede></p></div></div>
-                <section class="lobby-missions" data-lobby-missions hidden aria-label="Стартовые миссии"></section>
                 <section class="lobby-missions" data-lobby-setup hidden aria-label="Параметры старта"></section>
                 <div class="setup-stage-actions">
                     <button data-setup-back class="setup-back">${icon('arrow')}<span data-i18n="setup.back">${esc(L('setup.back'))}</span></button>
@@ -198,7 +203,7 @@ const EUHud = {
             lobbyScenario: q('[data-lobby-scenario]'), lobbyScenarioApply: q('[data-lobby-scenario-apply]'),
             scenarioFilters: q('[data-scenario-filters]'), scenarioList: q('[data-scenario-list]'), scenarioCount: q('[data-scenario-count]'),
             lobbySetup: q('[data-lobby-setup]'), lobbyMissions: q('[data-lobby-missions]'), lobbyRealm: document.createElement('select'), lobbyName: q('[data-lobby-name]'), lobbyCode: q('[data-lobby-code]'),
-            setupStage: q('#eu-setup'), setupStart: q('[data-setup-start]'), setupReady: q('[data-setup-ready]'), setupBack: q('[data-setup-back]'), lobbyBrief: q('[data-lobby-brief]'),
+            setupStage: q('#eu-setup'), missionPick: q('#eu-mission-pick'), missionConfirm: q('[data-mission-confirm]'), setupStart: q('[data-setup-start]'), setupReady: q('[data-setup-ready]'), setupBack: q('[data-setup-back]'), lobbyBrief: q('[data-lobby-brief]'),
             lobbyStart: q('[data-lobby-start]'), lobbyReady: q('[data-lobby-ready]'), lobbyCreate: q('[data-lobby-create]'),
             toast: q('#eu-toast'), roster: q('[data-roster]'), search: q('[data-search]'), results: q('[data-search-results]'),
             dialog: q('#eu-card-dialog'), dialogBody: q('[data-dialog-body]'), hover: q('#eu-hover'),
@@ -350,6 +355,7 @@ const EUHud = {
         if ('lobbyStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок', variants: this._variantChoice || [] });
         if ('lobbyScenarioApply' in d && this._onLobby) this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [] });
         if (d.missionPick) this._chooseMission(d.missionPick);
+        if ('missionConfirm' in d && this._onLobby) { this._missionPending = { confirm: true }; this._onLobby('confirmMissions', {}); this.showLobby(this._lobbyView, this._lobbyConnected); }
         if ('provincePick' in d && this._onLobby) this._onLobby('provinces', { index: Number(d.provincePick) });
         if (d.setupPowerStep) { this._stepSetupPower(d.setupPowerStep, Number(d.setupPowerDelta)); return; }
         if ('setupPowerApply' in d && this._onLobby) this._onLobby('power', { power: { ...this._powerDraft } });
@@ -703,6 +709,7 @@ const EUHud = {
         this._els.lobby.hidden = !lobby || stage; this.root.classList.toggle('in-lobby', lobby && !stage);
         this.root.classList.toggle('in-setup', stage);
         if (this._els.setupStage) this._els.setupStage.hidden = !stage;
+        this._renderMissionPick(view, connected, mine);
         if (!lobby) return;
         if (mine && !host && view.opts?.scenario) {
             this._scenarioChoice = view.opts.scenario;
@@ -722,7 +729,7 @@ const EUHud = {
         this._renderScenarioFilters();
         this._renderScenarioList();
         this._renderScenario();
-        const needMissions = !!(choice && choice.chosen.length !== choice.picks);
+        const needMissions = false; // chosen at the table, before the Realm's first Action
         const needSetup = !!(hasRoom && supported && (view.provinceChoice?.picked === null || view.setupPower && !view.setupPower.chosen));
         this._renderSetup(view, busy);
         this._els.lobbyStatus.innerHTML = `<i class="${online ? 'online' : ''}"></i><span>${hasRoom ? L('lobby.room', { code: P.esc(EUNet.code) }) + ' · ' + (supported ? P.esc(this._scenarioChoice) + ' · ' + scenario.realms.length + ' ' + L('lobby.seats') : L('lobby.scenarioNotChosen')) : online ? L('lobby.serverReady') : L('lobby.waiting')}</span>`;
@@ -757,7 +764,6 @@ const EUHud = {
             const available = [...this._els.lobbyRealm.options].find(o => !o.disabled);
             if (available) this._chooseRealm(available.value, false);
         }
-        this._renderMissions(choice, mine, busy);
         this._els.lobbySeats.innerHTML = hasRoom ? seats.map(s => `<div>${s.realm ? P.shield(s.realm) : P.icon('reserve')}<span>${P.esc(s.name || L('lobby.player')) }<small>${s.realm ? P.esc(P.realm(s.realm)) : L('lobby.seatChoose')}</small></span><em>${s.you ? L('lobby.seatYou') : ''}${s.ready ? L('lobby.seatReady') : ''}</em></div>`).join('') : '';
         this.root.querySelector('[data-solo-note]').textContent = hasRoom && !host
             ? L('lobby.setupReady') : L('lobby.soloCount', { realms: scenario.realms.length });
@@ -1037,6 +1043,26 @@ const EUHud = {
     },
     focusMissions() {
         if (!this._els.lobbyMissions.hidden) this._els.lobbyMissions.scrollIntoView({ block: 'nearest' });
+    },
+    /** Starting Missions are chosen at the table, on the open map, before the Realm's first Action. */
+    _renderMissionPick(view, connected, mine) {
+        const el = this._els.missionPick; if (!el) return;
+        const choice = view && view.phase === 'play' && connected && mine && mine.realm ? view.missionChoice : null;
+        if (this._missionPending && view && view.phase === 'play') {
+            // Our own pick is acknowledged by the snapshot that carries it; a confirm by the choice disappearing.
+            if (!choice) this._missionPending = null;
+            else if (!this._missionPending.confirm && JSON.stringify(this._missionPending.ids) === JSON.stringify(choice.chosen)) this._missionPending = null;
+        }
+        const busy = !!this._missionPending;
+        el.hidden = !choice;
+        this.root.classList.toggle('in-mission-pick', !!choice);
+        if (!choice) { this._els.lobbyMissions.hidden = true; return; }
+        const L = (key, vars) => t(key, vars), P = EUPresentation;
+        this.root.querySelector('[data-mission-shield]').innerHTML = P.shield(mine.realm);
+        this.root.querySelector('[data-mission-title]').textContent = this._lobbyRealmName(mine.realm);
+        this._renderMissions(choice, mine, busy);
+        this._els.missionConfirm.disabled = busy || choice.chosen.length !== choice.picks;
+        this._els.missionConfirm.title = choice.chosen.length !== choice.picks ? L('lobby.chooseMissions') : '';
     },
     _renderMissions(choice, mine, busy) {
         const el = this._els.lobbyMissions;

@@ -203,16 +203,17 @@ const EUGame3D = {
             } else this.client.send({ t: 'pickRealm', realm: payload.realm });
         } else if (action === 'missions') {
             if (this._pendingStart || !mine) return;
-            if (mine.ready) this.client.send({ t: 'setReady', ready: false });
+            if (mine.ready && this.view?.phase === 'lobby') this.client.send({ t: 'setReady', ready: false });
             this.client.send({ t: 'pickMissions', ids: payload.ids });
+        } else if (action === 'confirmMissions') {
+            this.client.send({ t: 'confirmMissions' });
         } else if (action === 'provinces') {
             this.client.send({ t: 'pickProvinces', index: payload.index });
         } else if (action === 'power') {
             this.client.send({ t: 'pickSetupPower', power: payload.power });
         } else if (action === 'ready') {
-            const choice = this.view && this.view.missionChoice;
             if (!mine || !mine.realm) return this.hud.toast('Сначала выберите державу');
-            if (!mine.ready && (choice && choice.chosen.length !== choice.picks || this.view.provinceChoice?.picked === null || this.view.setupPower && !this.view.setupPower.chosen)) {
+            if (!mine.ready && (this.view.provinceChoice?.picked === null || this.view.setupPower && !this.view.setupPower.chosen)) {
                 if (this.view.opts?.scenario && this.hud.enterSetupStage) return this.hud.enterSetupStage();
                 return this.hud.toast('Сначала выберите миссии и параметры старта');
             }
@@ -290,10 +291,9 @@ const EUGame3D = {
         if (!sc || sc.id !== pending.scenario || !sc.roster?.length) return this._cancelStart('Сервер ещё не передал состав сценария');
         if (!sc.roster.some(row => row.realm === pending.realm)) return this._cancelStart('Этой державы нет в выбранном сценарии');
         if (own.realm !== pending.realm) return send({ t: 'pickRealm', realm: pending.realm });
-        const choice = v.missionChoice;
         // A scenario/realm change (start = false) ends here: the table is set.
         if (!pending.start) return this._cancelStart();
-        if (choice && choice.chosen.length !== choice.picks || v.provinceChoice?.picked === null || v.setupPower && !v.setupPower.chosen) {
+        if (v.provinceChoice?.picked === null || v.setupPower && !v.setupPower.chosen) {
             // The lobby is done: missions and the Realm's setup are chosen over
             // the open map, then the host starts from there.
             this._cancelStart();

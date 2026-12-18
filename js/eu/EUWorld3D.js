@@ -1910,7 +1910,11 @@ const EUWorld3D = {
                 if (this._lobby && this._preview && label.capital && owner && shown !== 'inactive' && this._preview.seats[owner]) st.seat = this._preview.seats[owner];
                 if (st.war || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally || st.seat) cityStatus.set(label.province, st);
                 label.el.style.setProperty('--city-owner', this.colorForRealm(shown));
-                if (label.el.classList && typeof label.el.classList.toggle === 'function') label.el.classList.toggle('inactive', shown === 'inactive');
+                if (label.el.classList && typeof label.el.classList.toggle === 'function') {
+                    label.el.classList.toggle('inactive', shown === 'inactive');
+                    // The lobby board names only the capitals of the Realms at the table.
+                    label.el.classList.toggle('lobby-hidden', !!(this._lobby && this._preview && label.capital && shown === 'inactive'));
+                }
                 this._syncCityLabel(label, shown === 'inactive' ? null : owner, cityStatus.get(label.province) || null);
             }
         }

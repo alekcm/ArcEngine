@@ -125,6 +125,7 @@ test('обход: четыре раунда всеми командами, ка�
     // An unnamed table prints no starting Missions or Province pairs to pick:
     // the refusal is the answer, and the walk reaches the commands that way.
     act(0, { t: 'pickMissions', ids: [] }, { must: false, reached: true });
+    act(0, { t: 'confirmMissions' }, { must: false, reached: true });
     // The Scenario's own lobby (S2-01 prints all three): the walking table is
     // unnamed, so the DNPR and the variant answer that they need a Scenario page —
     // the refusal IS the answer the walk reaches. The roster deal works anywhere.
