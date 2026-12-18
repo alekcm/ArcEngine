@@ -886,7 +886,7 @@ test('обход: четыре раунда всеми командами, ка�
     botStep({ t: 'botRaid' });
     botStep({ t: 'botCleanseHeresy' });
     const spyTarget = Object.values(state.mats).find(m => m && m.id !== state.mats[2].id);
-    if (spyTarget) botStep({ t: 'botSpy', target: spyTarget.id, area: botAreas[0] });
+    if (spyTarget) botStep({ t: 'botSpy', target: spyTarget.id, area: [botAreas[0]] });
 
     // V25 (§21): a Realm leaves the table at the end of a Round, in Cleanup, after
     // its Wars are resolved. The walk gives the third seat's Realm the leave; its

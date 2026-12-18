@@ -1589,6 +1589,15 @@ const EUApp = {
      * and who sits in every printed seat — a person or a Bot. Each control sends one
      * command; the server owns the rules, this only shows the page's own text.
      */
+    /** A printed variant in the player's words: what it changes at the table, not its id. */
+    _variantInfo(scenarioId, v) {
+        const P = typeof EUPresentation !== 'undefined' ? EUPresentation : null;
+        const page = (typeof EU_DATA !== 'undefined' && EU_DATA.scenarios ? EU_DATA.scenarios.scenarios : []).find(s => s.id === scenarioId);
+        const full = page && (page.variants || []).find(x => x.id === v.id);
+        if (P && typeof P.variantInfo === 'function' && page && full) return P.variantInfo(page, full);
+        const facts = [v.adds.length ? '+ ' + v.adds.join(', ') : '', v.removes.length ? '− ' + v.removes.join(', ') : ''].filter(Boolean);
+        return { title: v.title, group: v.group || '', facts, requires: v.requires || '' };
+    },
     scenarioLobby(L) {
         const box = document.createElement('section');
         box.className = 'eu-scenario-lobby';
@@ -1624,12 +1633,12 @@ const EUApp = {
             ${(L.variants || []).length ? `<section class="eu-lobby-variants">
                 <b>Напечатанные варианты</b>
                 <p class="eu-hint">Варианты одной группы исключают друг друга; серые — только напоминание о правилах, которые применяются вручную.</p>
-                ${L.variants.map(v => `<label class="eu-variant-one${v.manual ? ' manual' : ''}">
+                ${L.variants.map(v => { const vi = this._variantInfo(L.id, v); return `<label class="eu-variant-one${v.manual ? ' manual' : ''}">
                     <input type="checkbox" data-variant-id="${esc(v.id)}"${v.on ? ' checked' : ''}${host ? '' : ' disabled'}>
-                    <span>${esc(v.title)}${v.requires ? ' <small>(' + esc(v.requires) + ')</small>' : ''}</span>
-                    <span class="eu-hint">${[v.adds.length ? '+ ' + v.adds.map(esc).join(', ') : '', v.removes.length ? '− ' + v.removes.map(esc).join(', ') : ''].filter(Boolean).join('; ')}</span>
+                    <span><b>${esc(vi.title)}</b>${vi.requires ? ' <small>(' + esc(vi.requires) + ')</small>' : ''}</span>
+                    <span class="eu-hint">${vi.facts.map(esc).join(' · ')}</span>
                     ${v.notes.length ? `<ul class="eu-variant-notes">${v.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-                </label>`).join('')}
+                </label>`; }).join('')}
             </section>` : ''}
             <section class="eu-lobby-roster">
                 <b>Кто за кого</b>

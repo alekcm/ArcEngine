@@ -4446,6 +4446,7 @@ function passReward(state, orderIndex) {
  * §20.2: "Each player must take 2 Event Actions each Action Phase before they may
  * Pass" — one Action Card plus one Event, where the standard game takes one.
  */
+EURules.eventsNeeded = function (state) { return eventsNeeded(state); };
 function eventsNeeded(state) {
     // S4-04 "Even Faster Variant": the page prints its own count — one Event per Round.
     if (scenarioOf(state)?.rules?.eventActions) return Number(scenarioOf(state).rules.eventActions);
@@ -13435,7 +13436,7 @@ EURules.add('botResearch', {
  */
 EURules.add('botSpy', {
     hint: 'бот ведёт тайное действие: беспокойство соперника или кубики (solo §p. 13)',
-    fields: { target: 'string', area: 'string?', roll: 'bool?' },
+    fields: { target: 'string', area: 'array?', roll: 'bool?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
         const gate = botMat(state, ctx);
@@ -14802,7 +14803,11 @@ EURules.eventDeck = function eventDeck(state, age, half) {
         const card = eventById(id);
         if (!card || !card.realm || !evRemap[card.realm] || evRemap[card.realm] === card.realm) return id;
         const target = evRemap[card.realm];
-        const hit = eventCards().find(c => c.realm === target && c.age === card.age && c.id.endsWith(id.slice(-1)));
+        // The printed card stays when the only candidate is an expansion card the
+        // page does not deal (S3-08: 302-2 "counts as Realm-specific Event for
+        // Spain II" — the Aragon mat; the play-time realm mapping reads it so).
+        const hit = eventCards().find(c => c.realm === target && c.age === card.age && c.id.endsWith(id.slice(-1))
+            && (sc.rules?.allowDdEvents || !String(c.source).includes('/dd-')));
         return hit ? hit.id : id;
     };
     const perRound = sc?.roundEvents?.find(d => d.round === (state.turn.playedRounds || 0) + 1);
@@ -14820,7 +14825,7 @@ EURules.eventDeck = function eventDeck(state, age, half) {
             const card = eventById(id);
             if (!card) throw new Error(sc.id + ': не найдена карта ' + id);
             if (defeatedOttomanEvent(state, id)) return false;
-            if (String(card.source).includes('/dd-') && !sc.rules?.allowDdEvents) throw new Error(sc.id + ': карта дополнения вне базовой колоды');
+            if (String(card.source).includes('/dd-') && !sc.rules?.allowDdEvents) throw new Error(sc.id + ': карта дополнения вне базовой колоды: ' + id);
             // A Flavor Pack card is dealt only where a page lists it (the FP variants add them by id).
             // A Realm-Event of a Realm not at this table is never dealt (§16.1).
             return true;
@@ -19737,7 +19742,10 @@ function scriptSpecialAnswer(state, q, cmd) {
     const command = q.choices.find(c => c.id === cmd.reward)?.command || cmd.action;
     if (!command || typeof command !== 'object') throw new Error('укажите параметры предоставленного действия');
     const form = selected.form || (selected.id === 'perform' ? q.form : null);
-    if (form && command.t !== form.command) throw new Error('действие не соответствует выбранному варианту');
+    // A bot (and the diplomacy panel) name an NPR alliance `alliance` and a war
+    // on an NPR `warOnNpr`; the granted action's form prints the player command.
+    const sameAs = { forgeAlliance: ['alliance'], declareWar: ['warOnNpr'], trade: ['tradePay'] };
+    if (form && command.t !== form.command && !(sameAs[form.command] || []).includes(command.t)) throw new Error('действие не соответствует выбранному варианту: ' + command.t + ' вместо ' + form.command);
     const result = scriptCommand(state, q.task, command);
     if (!result.ok) throw new Error(result.reason);
     return true;

@@ -653,6 +653,181 @@ const EUPresentation = {
         }
         return fallback || id;
     },
+    /**
+     * Victory conditions and the Scenario-specific rules of the 32 Book I–IV
+     * scenarios, said in the player's words (the booklets' "Victory Conditions"
+     * and "Scenario-specific Rules" sections; `tools/eu-extract.mjs` is not
+     * involved — this is lobby prose, not engine data).
+     */
+    scenarioRules: {
+        'S1-00': { goal: ['Больше всего престижа в конце 2-го раунда эпохи I.', 'Most Prestige at the end of Round 2 of Age I.'],
+            rules: [['Нет действий «Исследовать», «Колонизировать», «Сменить веру», «Изучить идею».', 'No Explore, Colonize, Change State Religion or Research Ideas actions.'],
+                ['Нет Курии, СРИ, идей, вассалов и побочных эффектов событий.', 'No Curia, HRE, Ideas, Vassals or secondary Event effects.'],
+                ['Мирные условия только: белый мир, сохранить положение, унижение, полная аннексия.', 'Peace terms: White Peace, Keep Board State, Humiliation, Full Annexation only.']] },
+        'S1-01': { goal: ['Больше всего престижа в конце эпохи II.', 'Most Prestige at the end of Age II.'], rules: [] },
+        'S1-02': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'],
+            rules: [['Англию и Арагон нельзя сделать вассалами.', '›England and ›Aragon cannot be Vassalized.'],
+                ['Австрия-бот — император; имперских выборов нет.', 'AustriaBot is the Emperor: no Imperial Elections.'],
+                ['Папская область держит только римского кардинала.', '›Papal States may hold only the Roma Cardinal.'],
+                ['Нидерланды при «Генеральных штатах» не объявляют войн и не заключают браков.', '›Netherlands under the Estates-General declare no wars and make no Royal Marriages.']] },
+        'S1-03': { goal: ['Мгновенная победа: 16 городов на дальних континентах (минимум 2 на каждой карте). Иначе — больше всего престижа в конце эпохи III; в финале города в Америке +1, Африке +2, на Дальнем Востоке +3, в Индии и Аравии +4, золотые провинции ещё +2.', 'Instant win: 16 Towns on the Distant Continents (2+ per map). Otherwise most Prestige at the end of Age III; Final Scoring adds per Town: America 1, Africa 2, Far East 3, India & Arabia 4, Gold Province +2.'],
+            rules: [['Нидерланды и Фландрию нельзя осаждать и подчинять до события «Голландцы объявляют независимость».', 'No Sieges or Subjugation in NETHERLANDS and FLANDERS & WALLONIA before Dutch Declare Independence.'],
+                ['Португалия не исследует Америку, пока соперник не поставит там щит.', '›Portugal cannot Explore America until an Opponent has a Claim there.']] },
+        'S1-04': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'], rules: [] },
+        'S1-05': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'],
+            rules: [['Финальный подсчёт: Нидерланды +1 за каждую свою провинцию во Фландрии.', 'Final Scoring: ›Netherlands +1 per Province Owned in FLANDERS & WALLONIA.']] },
+        'S1-06': { goal: ['Мгновенная победа: владеть или занимать Копенгаген, Вену и Париж одновременно. Иначе — больше всего престижа в конце эпохи III.', 'Instant win: Own or Occupy København, Wien and Paris at once. Otherwise most Prestige at the end of Age III.'],
+            rules: [['Обогнали бота по доходу или аннексировали его — на его место встаёт Франция-бот.', 'Eclipse a Bot (annex it or out-earn it) and FranceBot takes its place.']] },
+        'S2-01': { goal: ['Больше всего престижа в конце эпохи IV.', 'Most Prestige at the end of Age IV.'], rules: [] },
+        'S2-02': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'], rules: [] },
+        'S2-03': { goal: ['Мгновенная победа: владеть 4 из провинций Афины, Балеары, Кипр, Флоренция, Генуя, Неаполь, Прованс, Родос, Танжер, Тунис (контроль чужой провинции тоже считается). Иначе — больше всего престижа в конце эпохи III.', 'Instant win: Own 4 of Athína, Baleares, Cyprus, Firenze, Genova, Napoli, Provence, Rhodes, Tangiers, Tunis (Control counts). Otherwise most Prestige at the end of Age III.'], rules: [] },
+        'S2-04': { goal: ['Больше всего престижа в конце 3-го раунда.', 'Most Prestige at the end of Round 3.'],
+            rules: [['С Османами нельзя заключать союз и делать их вассалом.', 'No one may Ally or Vassalize ›Ottomans.'],
+                ['Без «+1 события»: на столе 6 событий.', 'No “+1 Event”: 6 Events on display.'],
+                ['Во 2-м раунде боты заключают мир только при полной победе.', 'Bots accept Peace in Round 2 only on Total Victory.']] },
+        'S2-05': { goal: ['Больше всего престижа в конце 6-го раунда; в финале бонусы за протестантские и католические области (Нортумбрия, Луара, СРИ, курфюрсты).', 'Most Prestige at the end of Round 6; Final Scoring adds Prestige for Protestant/Catholic Areas (Northumbria, Loire, the HRE, Electors).'],
+            rules: [['Папская область и Протестантская лига — религиозные соперники: обращают области друг друга.', '›Papal States and ›Protestant League are Religious Rivals and may Convert each other’s Areas.'],
+                ['Лиге нельзя объявлять войну до события «Шмалькальденская лига».', '›Protestant League cannot be Declared War upon before League of Schmalkalden.'],
+                ['Кастильские и австрийские события — события Габсбургов; столица Габсбургов — Мадрид.', '›Castilian and ›Austrian Events are ›Habsburg Events; the Habsburg Capital is Madrid.']] },
+        'S2-06': { goal: ['Мгновенная победа Византии: выполнить миссию 4C и иметь доход выше каждого бота. Иначе — больше всего престижа в конце эпохи IV.', '›Byzantium wins instantly with Mission 4C and a higher Tax Income than each Bot. Otherwise most Prestige at the end of Age IV.'],
+            rules: [['Аннексия Австрии распускает СРИ.', 'Full Annexation of ›Austria disbands the HRE.'],
+                ['Османы-бот всегда объявляют войну, если событие даёт выбор.', 'OttomanBot always Declares War when an Event offers it.'],
+                ['Нет престижа за безраздельный контроль Курии.', 'No Prestige for Uncontested Control of the Curia.']] },
+        'S2-07': { goal: ['Мгновенная победа Ульма: миссии 4A и 4B и доход выше каждого бота. Иначе — больше всего престижа в конце эпохи IV.', '›Ulm wins instantly with Missions 4A and 4B and a higher Tax Income than each Bot. Otherwise most Prestige at the end of Age IV.'],
+            rules: [['Старт с картами «Шпионская сеть» и «Подчинить» в руке.', 'Start with Spy Network and Subjugate in hand.'],
+                ['Провинции вассалов — ключевые для торговли; корабли можно строить у портов вассалов.', 'Vassal Provinces are Key Provinces for Trade; Ships may be built at Vassal Ports.'],
+                ['Подчинять более богатые NPR можно при королевском браке с ними.', 'Richer NPRs may be Subjugated with a Royal Marriage.']] },
+        'S3-01': { goal: ['Больше всего престижа в конце эпохи IV.', 'Most Prestige at the end of Age IV.'], rules: [] },
+        'S3-02': { goal: ['Больше всего престижа в конце 3-го раунда; боты получают престиж только за города.', 'Most Prestige at the end of Round 3; Bots score Prestige for Towns only.'], rules: [] },
+        'S3-03': { goal: ['Престиж только за контроль Сейма и за области борьбы; финального подсчёта нет. Победитель — по престижу в конце эпохи IV.', 'Prestige only for the Sejm Controller and the Battleground Areas; no Final Scoring. Ranked by Prestige at the end of Age IV.'], rules: [] },
+        'S3-04': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'], rules: [] },
+        'S3-05': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'],
+            rules: [['Инки играют по особым правилам Нового Света (религия Инти).', '›Inca play by the New World rules (the Inti religion).']] },
+        'S3-06': { goal: ['Больше всего престижа в конце эпохи III. В конце каждой эпохи: +2 за город или вассала в новом балтийском порту, +4/+2 за первое/второе место по кораблям на Балтике; −4 без новых портов, −2 без кораблей.', 'Most Prestige at the end of Age III. Each Age: +2 per Town/Vassal on a new Baltic Port, +4/+2 for most/second-most Ships in the Baltic; −4 with no new Ports, −2 with no Ships.'], rules: [] },
+        'S3-07': { goal: ['Больше всего престижа в конце эпохи II.', 'Most Prestige at the end of Age II.'], rules: [] },
+        'S3-08': { goal: ['Больше всего престижа в конце эпохи III; подсчёт борьбы за власть после 2-го и 4-го раундов. Финального подсчёта нет.', 'Most Prestige at the end of Age III; Power Struggle scoring after Rounds 2 and 4. No Final Scoring.'], rules: [] },
+        'S4-01': { goal: ['Больше всего престижа в конце последнего раунда.', 'Most Prestige at the end of the final Round.'],
+            rules: [['Жетоны +1 людских ресурсов на столицах нескольких NPR.', '+1 Manpower tokens on several NPR Capitals.'],
+                ['Динамические NPR расширяются дважды за символ.', 'Each DNPR expands twice per Expansion symbol.']] },
+        'S4-02': { goal: ['Больше всего престижа в конце последнего раунда.', 'Most Prestige at the end of the final Round.'],
+            rules: [['Австрия — NPR-император с +3 власти; Курии нет.', '›Austria is the NPR Emperor at +3 IA; no Papal Curia.'],
+                ['Франция, Англия и Дания — динамические NPR.', '›France, ›England and ›Denmark start as DNPRs.']] },
+        'S4-03': { goal: ['Больше всего престижа в конце последнего раунда.', 'Most Prestige at the end of the final Round.'],
+            rules: [['Доска Восточной Европы и Азии; степные державы и Персия.', 'The Eastern Europe & Asia board; steppe Realms and Persia.']] },
+        'S4-04': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'],
+            rules: [['Папская область может держать кардиналов, даже владея Римом.', '›Papal States may hold Cardinals even while Owning Roma.']] },
+        'S4-05': { goal: ['Больше всего престижа в конце последнего раунда.', 'Most Prestige at the end of the final Round.'],
+            rules: [['Австрия — император-DNPR с +3 власти; кардиналы розданы с самого начала.', '›Austria is the DNPR Emperor at +3 IA; Cardinals are dealt at setup.'],
+                ['Богемия начинает с маркерами борьбы в Праге, Рудогорье и Оломоуце.', '›Bohemia starts with Battleground markers in Praha, Rudohoří and Olomouc.']] },
+        'S4-06': { goal: ['Больше всего престижа в конце эпохи II. Торговый доход можно менять на престиж (3/2/1), в фазе 4E +1 за слот защиты торговли и за новый порт.', 'Most Prestige at the end of Age II. Trade Income may be taken as Prestige (3/2/1); Phase 4E: +1 per Trade Protection slot and per new Port.'], rules: [] },
+        'S4-07': { goal: ['Побеждает команда с наибольшим престижем в конце эпохи III.', 'The Team with the most Prestige at the end of Age III wins.'],
+            rules: [['Османы I и Османы II играют командой; мамлюкские события — события Османов II.', '›Ottomans I and II play as a Team; ›Mamluk Events are ›Ottomans II Events.']] },
+        'S4-08': { goal: ['Больше всего престижа в конце последнего раунда. +3 за выигранную сухопутную битву с Османами-ботом, +2 за морскую, +5 за контроль Константинополя в начале фазы 3, +8 за полную победу над ботом. Бот побеждает сразу при полной победе над игроком, двух занятых столицах, владении Римом или всех городах на карте.', 'Most Prestige at the end of the final Round. +3 per Land Battle won against OttomanBot, +2 Naval, +5 for Controlling Constantinople at Phase 3, +8 for a Total Victory. The Bot wins instantly on a Total Victory, two PR Capitals, Roma, or all its Towns placed.'],
+            rules: [['Усиленный Османы-бот: осаждает после победы, расширяется как DNPR, 12 власти бота за раунд.', 'Super-charged OttomanBot: Sieges after a win, expands like a DNPR, 12 Bot Power per Round.']] },
+        'S4-09': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'],
+            rules: [['Обогнали бота — его заменяет Дания/Испания или Англия (доп. правило 8).', 'An Eclipsed Bot is replaced by DenmarkBot/SpainBot or EnglandBot (Optional Rule 8).']] },
+        'S4-10': { goal: ['Больше всего престижа в конце эпохи III; два пути ордена — духовный или светский — задают цели после эпохи II.', 'Most Prestige at the end of Age III; the Order’s two paths, Religious or Secularized, set the goals after Age II.'],
+            rules: [['Обогнали бота — его заменяет Швеция или Московия (доп. правило 8).', 'An Eclipsed Bot is replaced by SwedenBot or MuscovyBot (Optional Rule 8).']] },
+    },
+    /** The goal and the special rules of a scenario in the current language. */
+    scenarioBrief(id) {
+        const m = id && Object.hasOwn(this.scenarioRules, id) ? this.scenarioRules[id] : null;
+        const i = this._isRu() ? 0 : 1;
+        if (!m) return { goal: i ? 'Most Prestige at the end of the final Round.' : 'Больше всего престижа в конце последнего раунда.', rules: [] };
+        return { goal: m.goal[i] || m.goal[0], rules: m.rules.map(r => r[i] || r[0]) };
+    },
+    /** The variant groups of the booklets, as lobby headings. */
+    variantGroups: {
+        players: ['Состав игроков', 'Players'], length: ['Длительность', 'Length'], events: ['Другие события', 'Alternative Events'],
+        map: ['Другая карта', 'Map Board'], fp1: ['Flavor Pack 1: Британия', 'Flavor Pack 1: Britannia'], fp2: ['Flavor Pack 2: СРИ', 'Flavor Pack 2: Holy Roman Empire'],
+        bots: ['Боты', 'Bots'], speed: ['Темп партии', 'Pace'], favors: ['Имперские милости', 'Imperial Favors'],
+    },
+    variantRequires: {
+        defyingDestiny: ['дополнение Defying Destiny', 'the Defying Destiny expansion'], flavorPack1: ['Flavor Pack 1: Britannia', 'Flavor Pack 1: Britannia'],
+        flavorPack2: ['Flavor Pack 2: Holy Roman Empire', 'Flavor Pack 2: Holy Roman Empire'], deluxe: ['издание Deluxe', 'the Deluxe edition'],
+        extraBotDecks: ['набор Extra Bot Decks', 'the Extra Bot Decks add-on'], extraPlayerSet: ['набор Extra Player Set', 'the Extra Player Set'],
+        scenariosIII: ['буклет Scenarios III', 'the Scenarios III booklet'],
+    },
+    /**
+     * A printed variant in the player's words: a short title, the group, what
+     * it changes on this table (read from the variant's own data, so it cannot
+     * drift from what the server deals) and the add-on it needs.
+     */
+    variantInfo(sc, v) {
+        const ru = this._isRu(), i = ru ? 0 : 1;
+        const name = id => this.realm(id);
+        const list = ids => ids.map(name).join(', ');
+        const facts = [];
+        if (v.rules?.twoPlayers) facts.push(ru ? 'Партия на двоих' : 'A two-player game');
+        if (v.seventh) facts.push(ru ? `Седьмой игрок — ${name(v.seventh)}` : `A seventh player: ${name(v.seventh)}`);
+        const added = (v.add || []).filter(a => !(v.replace || []).some(r => r.in === a.realm) && a.realm !== v.seventh);
+        const bots = added.filter(a => a.bot).map(a => a.realm), humans = added.filter(a => !a.bot).map(a => a.realm);
+        if (humans.length) facts.push((ru ? 'Добавляется ' : 'Adds ') + list(humans));
+        if (bots.length) facts.push((ru ? 'Добавляется бот: ' : 'Adds a Bot: ') + list(bots));
+        if ((v.remove || []).length) facts.push((ru ? (v.remove.length > 1 ? 'Выбывают: ' : 'Выбывает ') : 'Without ') + list(v.remove));
+        for (const r of v.replace || []) facts.push(ru ? `${name(r.in)} вместо ${name(r.out)}` : `${name(r.in)} instead of ${name(r.out)}`);
+        if (v.rules?.teams?.length) facts.push((ru ? 'Командная игра: ' : 'Teams: ') + v.rules.teams.map(t => t.map(name).join(' + ')).join(', '));
+        if (v.endAfterAge) facts.push(ru ? `Игра заканчивается после эпохи ${['', 'I', 'II', 'III', 'IV'][v.endAfterAge]} — короче` : `The game ends after Age ${['', 'I', 'II', 'III', 'IV'][v.endAfterAge]} — shorter`);
+        if (v.extraAges) facts.push(ru ? `Ещё ${v.extraAges === 1 ? 'одна эпоха' : v.extraAges + ' эпохи'} — длиннее` : `${v.extraAges} more Age${v.extraAges > 1 ? 's' : ''} — longer`);
+        if (v.rounds) facts.push(ru ? `${v.rounds} раундов` : `${v.rounds} Rounds`);
+        if (v.startYear) facts.push(ru ? `Старт в ${v.startYear} году${v.startAge ? ', с эпохи ' + ['', 'I', 'II', 'III', 'IV'][v.startAge] : ''}` : `Starts in ${v.startYear}${v.startAge ? ', from Age ' + ['', 'I', 'II', 'III', 'IV'][v.startAge] : ''}`);
+        const board = v.board?.board || v.rules?.board;
+        if (board === 'hre-italy') facts.push(ru ? 'Только карта СРИ и Италии: дальние державы играют с края доски' : 'The HRE & Italy board only: distant Realms play off-map');
+        else if (board === 'eastern-asia') facts.push(ru ? 'Карта Восточной Европы и Азии' : 'The Eastern Europe & Asia board');
+        if ((v.closeRegions || []).length) facts.push((ru ? 'Закрыто: ' : 'Closed: ') + v.closeRegions.join(', '));
+        if ((v.dnprs || []).length) facts.push((ru ? 'Динамические NPR: ' : 'DNPRs: ') + list(v.dnprs.map(d => d.realm || d)));
+        if (v.rules?.noMissions) facts.push(ru ? 'Без миссий' : 'No Missions');
+        if (v.rules?.extraPower) facts.push(ru ? `+${v.rules.extraPower} власти на старте` : `+${v.rules.extraPower} Power at the start`);
+        if (v.rules?.eventActions) facts.push(ru ? 'Одно событие на игрока за раунд' : 'One Event per player each Round');
+        if (v.rules?.imperialFavors) facts.push(ru ? 'Правила имперских милостей' : 'Imperial Favors rules');
+        if ((v.rules?.optionalRules || []).length) facts.push((ru ? 'Доп. правила: ' : 'Optional rules: ') + v.rules.optionalRules.join(', '));
+        const eventsChanged = Object.values(v.events || {}).some(e => e && Object.values(e).some(x => x && (Array.isArray(x) ? x.length : Object.values(x).some(y => y && y.length))));
+        if (eventsChanged) facts.push(v.group === 'fp1' || v.group === 'fp2' ? (ru ? 'Часть событий заменяется картами Flavor Pack' : 'Some Events are swapped for Flavor Pack cards')
+            : ru ? 'Другой набор событий' : 'A different set of Events');
+        if (!facts.length) facts.push(v.group === 'bots' ? (ru ? 'Боты встают на место NPR по книге' : 'Bots replace NPRs as the booklet prints') : ru ? 'Меняет раскладку по книге сценариев' : 'Changes the table as the booklet prints');
+        const titles = [
+            [/^(\d)-Player Variant.*$/i, m => ru ? `На ${m[1]} игроков` : `${m[1]} players`],
+            [/^(\d)-player variant: (.+)$/i, m => ru ? `На ${m[1]} игроков: ${m[2].replace(/›/g, '')}` : `${m[1]} players: ${m[2]}`],
+            [/^(\d)-Player Variant: (.+)$/i, m => ru ? `На ${m[1]} игроков: ${m[2].replace(/›/g, '')}` : `${m[1]} players: ${m[2]}`],
+            [/^Variant: (\d) players \((.+)\)$/i, m => ru ? `На ${m[1]} игроков: ${m[2].replace(/›/g, '')}` : `${m[1]} players: ${m[2]}`],
+            [/^2-Player Variant with no Bots$/i, () => ru ? 'На двоих, без ботов' : 'Two players, no Bots'],
+            [/^One Age Variant$/i, () => ru ? 'Одна эпоха' : 'One Age'], [/^Three Age Variant$/i, () => ru ? 'Три эпохи' : 'Three Ages'],
+            [/^Shorter Variant: end after Age (\w+)$/i, m => ru ? `Короче: до конца эпохи ${m[1]}` : `Shorter: ends after Age ${m[1]}`],
+            [/with Alternative Events$/i, () => ru ? 'Альтернативные события' : 'Alternative Events'],
+            [/with New Events$/i, () => ru ? 'Новые события' : 'New Events'],
+            [/with Defying Destiny Events$/i, () => ru ? 'События Defying Destiny' : 'Defying Destiny Events'],
+            [/^Flavor Pack 1: ›English Events$/i, () => ru ? 'События Англии из Flavor Pack 1' : 'Flavor Pack 1: English Events'],
+            [/^Flavor Pack 2: ›Austrian Events$/i, () => ru ? 'События Австрии из Flavor Pack 2' : 'Flavor Pack 2: Austrian Events'],
+            [/^Flavor Pack 2: Holy Roman Empire$/i, () => ru ? 'События СРИ из Flavor Pack 2' : 'Flavor Pack 2: Holy Roman Empire'],
+            [/^Flavor Pack Variant/i, () => ru ? 'События из Flavor Pack 2' : 'Flavor Pack 2 Events'],
+            [/on HRE & Italy Map$/i, () => ru ? 'На карте СРИ и Италии' : 'On the HRE & Italy map'],
+            [/with Asian Continent Map$/i, () => ru ? 'С картой Азии' : 'With the Asian Continent map'],
+            [/^Variant with (\d) Bots?$/i, m => ru ? `С ботами: ${m[1]}` : `With ${m[1]} Bots`],
+            [/^Variant with Bots$/i, () => ru ? 'С ботами' : 'With Bots'], [/^No Bots Variant$/i, () => ru ? 'Без ботов' : 'No Bots'],
+            [/^More Bots$/i, () => ru ? 'Больше ботов' : 'More Bots'], [/^AustriaBot Variant$/i, () => ru ? 'Австрия — бот' : 'AustriaBot'],
+            [/^Solo Variant with Two Bots$/i, () => ru ? 'Соло с двумя ботами' : 'Solo with two Bots'],
+            [/^Solo Variant with Three Bots$/i, () => ru ? 'Соло с тремя ботами' : 'Solo with three Bots'],
+            [/^1618-Start Variant$/i, () => ru ? 'Старт в 1618 году' : 'Start in 1618'],
+            [/Team Variant \(6 Players\)$/i, () => ru ? 'Командная игра на шестерых' : 'Team game for six'],
+            [/^Even Faster Variant$/i, () => ru ? 'Ещё быстрее' : 'Even faster'], [/^Imperial Favors Variant$/i, () => ru ? 'Имперские милости' : 'Imperial Favors'],
+            [/^Hundred Years' War Variant \(Flavor Pack 1\)$/i, () => ru ? 'Столетняя война (Flavor Pack 1)' : 'Hundred Years’ War (Flavor Pack 1)'],
+            [/^Hundred Years' War Variant$/i, () => ru ? 'Столетняя война' : 'Hundred Years’ War'],
+            [/^Bold Ambition Variant w\/ 3 Bots \(Flavor Pack 1\)$/i, () => ru ? 'Дерзкие амбиции: 3 бота (Flavor Pack 1)' : 'Bold Ambition: 3 Bots (Flavor Pack 1)'],
+            [/^Bold Ambition Variant w\/ 3 Bots$/i, () => ru ? 'Дерзкие амбиции: 3 бота' : 'Bold Ambition: 3 Bots'],
+            [/^3-Player\/Solo Variant$/i, () => ru ? 'На троих или соло' : 'Three players or solo'],
+        ];
+        let title = v.title;
+        for (const [re, fn] of titles) { const m = re.exec(v.title); if (m) { title = fn(m); break; } }
+        title = title.replace(/›/g, '');
+        if (ru) {
+            title = title.replace(/ and /g, ' и ').replace(/\bOttomans I\b/g, 'Османы I');
+            const named = (typeof EU_DATA !== 'undefined' && EU_DATA.realms?.realms || []).filter(r => r.name).sort((a, b) => b.name.length - a.name.length);
+            for (const r of named) title = title.split(r.name).join(this.realm(r.id));
+        }
+        const group = (this.variantGroups[v.group] || [v.group, v.group])[i];
+        const req = v.requires ? (this.variantRequires[v.requires] || [v.requires, v.requires])[i] : '';
+        return { title, group, facts, requires: req ? (ru ? 'Нужно ' : 'Needs ') + req : '' };
+    },
     scenarioShortTitle(id, fallback) {
         return this.scenario(id, fallback).replace(/\s*\([^)]*\)\s*$/, '').trim();
     },

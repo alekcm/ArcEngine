@@ -158,10 +158,7 @@ const EUHud = {
                     <button data-lobby-scenario-apply class="scenario-apply" hidden>Применить S2-01 к комнате</button>
                     <h2 data-i18n="lobby.chooseRealm">Выберите державу</h2><p class="lobby-intro" data-i18n="lobby.rosterIntro">Состав стола в порядке хода.</p>
                     <div class="realm-choices" role="group" aria-label="${esc(L('lobby.realmGroup'))}">${campaign.realms.map(id => `<button data-realm-pick="${id}" aria-pressed="${id === 'england'}">${P.shield(id)}<span>${esc(P.realm(id))}</span></button>`).join('')}</div>
-                    <label class="field-label" for="eu-lobby-realm" data-i18n="lobby.realmLabel">Держава сценария</label><select id="eu-lobby-realm" data-lobby-realm></select>
                     <label class="field-label" for="eu-player-name" data-i18n="lobby.nameLabel">Ваше имя</label><input id="eu-player-name" data-lobby-name value="Игрок" maxlength="24" autocomplete="nickname" placeholder="Игрок">
-                    <section class="lobby-missions" data-lobby-missions hidden aria-label="Стартовые миссии"></section>
-                    <section class="lobby-missions" data-lobby-setup hidden aria-label="Параметры старта"></section>
                     <div class="lobby-table" data-lobby-seats></div>
                     <button data-lobby-ready class="lobby-ready" hidden>Готов</button>
                     <button data-lobby-start class="primary lobby-start"><span data-i18n="lobby.start">Начать кампанию</span> ${icon('arrow')}</button>
@@ -172,7 +169,18 @@ const EUHud = {
                     </details>
                     <div class="lobby-status" data-lobby-status><i></i><span data-i18n="lobby.waiting">Соединение с сервером…</span></div>
                 </div>
-                <div class="lobby-caption"><span>ПОЛИТИЧЕСКИЙ АТЛАС</span><b>Начало эпохи открытий</b><small data-lobby-caption-small>S2-01 · Большая кампания · 6 держав</small></div>
+                <div class="lobby-caption"><span data-i18n="lobby.briefKicker">${esc(L('lobby.briefKicker'))}</span><b>Начало эпохи открытий</b><small data-lobby-caption-small>S2-01 · Большая кампания · 6 держав</small><div class="lobby-brief" data-lobby-brief></div></div>
+            </section>
+            <section id="eu-setup" class="setup-stage" hidden aria-label="${esc(L('setup.stageAria'))}">
+                <div class="setup-stage-head"><span data-setup-shield></span><div><span class="eyebrow" data-i18n="setup.stageKicker">${esc(L('setup.stageKicker'))}</span><h2 data-setup-title></h2><p data-setup-lede></p></div></div>
+                <section class="lobby-missions" data-lobby-missions hidden aria-label="Стартовые миссии"></section>
+                <section class="lobby-missions" data-lobby-setup hidden aria-label="Параметры старта"></section>
+                <div class="setup-stage-actions">
+                    <button data-setup-back class="setup-back">${icon('arrow')}<span data-i18n="setup.back">${esc(L('setup.back'))}</span></button>
+                    <button data-setup-ready class="lobby-ready" hidden>Готов</button>
+                    <button data-setup-start class="primary lobby-start" hidden><span data-i18n="lobby.start">${esc(L('lobby.start'))}</span> ${icon('arrow')}</button>
+                </div>
+                <p class="solo-note" data-setup-note></p>
             </section>
             <aside id="eu-bot-feed" class="eu-bot-feed" aria-live="polite" hidden></aside>
             <aside id="eu-codex-tip" class="eu-codex-tip" role="tooltip" hidden></aside>
@@ -189,7 +197,8 @@ const EUHud = {
             lobby: q('#eu-lobby'), lobbyStatus: q('[data-lobby-status]'), lobbySeats: q('[data-lobby-seats]'),
             lobbyScenario: q('[data-lobby-scenario]'), lobbyScenarioApply: q('[data-lobby-scenario-apply]'),
             scenarioFilters: q('[data-scenario-filters]'), scenarioList: q('[data-scenario-list]'), scenarioCount: q('[data-scenario-count]'),
-            lobbySetup: q('[data-lobby-setup]'), lobbyMissions: q('[data-lobby-missions]'), lobbyRealm: q('[data-lobby-realm]'), lobbyName: q('[data-lobby-name]'), lobbyCode: q('[data-lobby-code]'),
+            lobbySetup: q('[data-lobby-setup]'), lobbyMissions: q('[data-lobby-missions]'), lobbyRealm: document.createElement('select'), lobbyName: q('[data-lobby-name]'), lobbyCode: q('[data-lobby-code]'),
+            setupStage: q('#eu-setup'), setupStart: q('[data-setup-start]'), setupReady: q('[data-setup-ready]'), setupBack: q('[data-setup-back]'), lobbyBrief: q('[data-lobby-brief]'),
             lobbyStart: q('[data-lobby-start]'), lobbyReady: q('[data-lobby-ready]'), lobbyCreate: q('[data-lobby-create]'),
             toast: q('#eu-toast'), roster: q('[data-roster]'), search: q('[data-search]'), results: q('[data-search-results]'),
             dialog: q('#eu-card-dialog'), dialogBody: q('[data-dialog-body]'), hover: q('#eu-hover'),
@@ -213,7 +222,6 @@ const EUHud = {
             if (el && !el.closest('button, a, input, select, textarea')) { event.preventDefault(); el.click(); }
         });
         this._els.lobbyScenario.addEventListener('change', () => this._selectScenario(this._els.lobbyScenario.value, true));
-        this._els.lobbyRealm.addEventListener('change', () => this._chooseRealm(this._els.lobbyRealm.value));
         this._els.search.addEventListener('input', () => this._search());
         this._els.search.addEventListener('keydown', event => {
             if (event.key === 'Enter') { const result = this._els.results.querySelector('button'); if (result) result.click(); }
@@ -343,8 +351,11 @@ const EUHud = {
         if ('lobbyScenarioApply' in d && this._onLobby) this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [] });
         if (d.missionPick) this._chooseMission(d.missionPick);
         if ('provincePick' in d && this._onLobby) this._onLobby('provinces', { index: Number(d.provincePick) });
-        if ('setupPowerApply' in d && this._onLobby) this._onLobby('power', { power: Object.fromEntries(
-            [...this._els.lobbySetup.querySelectorAll('[data-setup-power]')].map(el => [el.dataset.setupPower, Number(el.value)])) });
+        if (d.setupPowerStep) { this._stepSetupPower(d.setupPowerStep, Number(d.setupPowerDelta)); return; }
+        if ('setupPowerApply' in d && this._onLobby) this._onLobby('power', { power: { ...this._powerDraft } });
+        if ('setupBack' in d) { this._setupStage = false; this.showLobby(this._lobbyView, this._lobbyConnected); return; }
+        if ('setupStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок', variants: this._variantChoice || [] });
+        if ('setupReady' in d && this._onLobby) this._onLobby('ready', {});
         if ('lobbyReady' in d && this._onLobby) this._onLobby('ready', {});
         if ('handToggle' in d) this._toggleHand();
         if (d.cardOpen) this.openCard(d.cardOpen, 'hand');
@@ -684,9 +695,15 @@ const EUHud = {
         if (!this._els.lobby) return;
         this._lobbyView = view; this._lobbyConnected = connected;
         const lobby = !view || view.phase === 'lobby'; this._lobbyVisible = lobby;
-        this._els.lobby.hidden = !lobby; this.root.classList.toggle('in-lobby', lobby);
-        if (!lobby) return;
         const P = EUPresentation, seats = view && view.seats || [], mine = seats.find(s => s.you), host = mine && mine.host;
+        // Mission picks and the rest of a Realm's setup happen over the open
+        // map, after the lobby: the stage needs a seated Realm in a live room.
+        if (!lobby || !connected || !mine || !mine.realm || view.opts?.scenario !== this._scenarioChoice) this._setupStage = false;
+        const stage = lobby && !!this._setupStage;
+        this._els.lobby.hidden = !lobby || stage; this.root.classList.toggle('in-lobby', lobby && !stage);
+        this.root.classList.toggle('in-setup', stage);
+        if (this._els.setupStage) this._els.setupStage.hidden = !stage;
+        if (!lobby) return;
         if (mine && !host && view.opts?.scenario) {
             this._scenarioChoice = view.opts.scenario;
             if (this._scenarioFilter !== 'all') {
@@ -713,16 +730,19 @@ const EUHud = {
         this._els.lobbyScenario.disabled = this._scenarioLocked;
         this._els.lobbyScenarioApply.hidden = !hasRoom || supported || !host;
         this._els.lobbyScenarioApply.disabled = busy;
-        this._els.lobbyStart.disabled = !online || busy || needMissions || needSetup || !!(hasRoom && !host);
-        this._els.lobbyStart.title = hasRoom && !host ? L('lobby.hostStarts') : needMissions ? L('lobby.chooseMissions') : needSetup ? L('lobby.chooseSetup') : '';
+        const needStage = needMissions || needSetup;
+        this._els.lobbyStart.disabled = !online || busy || !!(hasRoom && !host);
+        this._els.lobbyStart.title = hasRoom && !host ? L('lobby.hostStarts') : '';
         const caption = busy ? L('lobby.busy') : hasRoom && !host ? L('lobby.waitLeader')
-            : needMissions ? L('lobby.chooseMissions') : needSetup ? L('lobby.chooseSetup') : hasRoom && supported && mine.realm ? L('lobby.starting', { scenario: this._scenarioChoice }) : L('lobby.prepare', { scenario: this._scenarioChoice });
+            : needStage ? L('lobby.toSetup') : hasRoom && supported && mine.realm ? L('lobby.starting', { scenario: this._scenarioChoice }) : L('lobby.prepare', { scenario: this._scenarioChoice });
         this._els.lobbyStart.innerHTML = caption + P.icon('arrow');
         this._els.lobbyReady.hidden = !hasRoom || !!host;
-        this._els.lobbyReady.disabled = busy || !hasRoom || !mine?.realm || !supported || (!mine.ready && (needMissions || needSetup));
-        this._els.lobbyReady.textContent = mine && mine.ready ? L('lobby.notReady') : L('lobby.ready');
+        this._els.lobbyReady.disabled = busy || !hasRoom || !mine?.realm || !supported;
+        this._els.lobbyReady.textContent = mine && mine.ready ? L('lobby.notReady') : needStage ? L('lobby.toSetup') : L('lobby.ready');
+        if (stage) this._renderSetupStage(view, mine, host, busy, needMissions, needSetup, choice);
         this._els.lobbyCreate.disabled = !online || busy || hasRoom;
         this._els.lobbyRealm.disabled = busy || !!(hasRoom && !supported && !host);
+        this._els.lobbyName.disabled = busy;
         const taken = new Set(seats.filter(s => !s.you && s.realm).map(s => s.realm));
         for (const option of this._els.lobbyRealm.options) {
             option.disabled = taken.has(option.value) || (scenario.requiredBots || []).includes(option.value);
@@ -869,6 +889,8 @@ const EUHud = {
         this.root.querySelector('.lobby-caption small').textContent = sc.id + ' · ' + title;
         const capBold = this.root.querySelector('.lobby-caption b');
         if (capBold && info) capBold.textContent = info.hook;
+        const brief = P.scenarioBrief ? P.scenarioBrief(sc.id) : null;
+        if (this._els.lobbyBrief) this._els.lobbyBrief.innerHTML = brief ? `<div class="brief-goal"><span>${P.esc(L('lobby.goal'))}</span><b>${P.esc(brief.goal)}</b></div>${brief.rules.length ? `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><ul>${brief.rules.map(r => `<li>${P.esc(r)}</li>`).join('')}</ul></div>` : `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><p>${P.esc(L('lobby.noSpecialRules'))}</p></div>`}` : '';
         const variants = (sc.variants || []).filter(v => !v.manual || v.notes?.length);
         const picked = (this._variantChoice || []).filter(id => variants.some(v => v.id === id));
         const renderKey = sc.id + '|' + picked.join(',');
@@ -877,13 +899,21 @@ const EUHud = {
         const box = this.root.querySelector('#eu-scenario-variants');
         if (box) {
             box.hidden = !variants.length;
-            box.innerHTML = variants.length ? `<div class="section-heading"><span>${P.esc(L('scenario.variants'))}</span></div><div class="variant-choices">${variants.map(v => {
+            const groups = new Map();
+            for (const v of variants) {
+                const vi = P.variantInfo ? P.variantInfo(sc, v) : { title: v.title, group: '', facts: [], requires: v.requires || '' };
+                if (!groups.has(vi.group)) groups.set(vi.group, []);
+                groups.get(vi.group).push({ v, vi });
+            }
+            box.innerHTML = variants.length ? `<div class="section-heading"><span>${P.esc(L('scenario.variants'))}</span></div><p class="variant-hint">${P.esc(L('scenario.variantsHint'))}</p>${[...groups].map(([group, rows]) => `<div class="variant-group"><small class="variant-group-name">${P.esc(group)}</small><div class="variant-choices">${rows.map(({ v, vi }) => {
                 const on = picked.includes(v.id);
-                return `<button data-variant-pick="${P.esc(v.id)}" aria-pressed="${on}" class="${v.manual ? 'manual' : ''}" title="${P.esc((v.notes || []).join(' '))}"><span>${P.esc(v.title)}${v.requires ? ` <small>(${P.esc(v.requires)})</small>` : ''}</span></button>`;
-            }).join('')}</div>` : '';
+                return `<button data-variant-pick="${P.esc(v.id)}" aria-pressed="${on}" class="${v.manual ? 'manual' : ''}" title="${P.esc((v.notes || []).join(' '))}"><span class="variant-body"><b>${P.esc(vi.title)}</b>${vi.facts.length ? `<small class="variant-facts">${vi.facts.map(P.esc).join(' · ')}</small>` : ''}${vi.requires ? `<small class="variant-req">${P.esc(vi.requires)}</small>` : ''}</span></button>`;
+            }).join('')}</div></div>`).join('')}` : '';
         }
         const roster = this._variantRoster(sc, picked);
         const requiredBots = this._variantBots(sc, picked);
+        this._lobbyPreview = { scenario: sc.id, realms: roster, bots: requiredBots, offLimits: this._variantOffLimits(sc, picked) };
+        if (this._onLobby) this._onLobby('preview', this._lobbyPreview);
         this._els.lobbyRealm.innerHTML = '';
         for (const id of roster) {
             const option = document.createElement('option'); option.value = id; option.textContent = this._lobbyRealmName(id);
@@ -919,6 +949,19 @@ const EUHud = {
         }
         return realms;
     },
+    /** What the chosen Scenario (and its ticked variants) closes on the board — a client-side preview; the server's table is authoritative. */
+    _variantOffLimits(sc, picked) {
+        let areas = (sc.offLimitsAreas || []).slice();
+        for (const id of picked) {
+            const v = (sc.variants || []).find(x => x.id === id); if (!v || v.manual) continue;
+            if (v.openAreas === 'all') areas = []; else if (Array.isArray(v.openAreas)) areas = areas.filter(a => !v.openAreas.includes(a));
+            if (v.board && Array.isArray(v.board.areas)) areas = v.board.areas.slice();
+            for (const a of v.closeAreas || []) if (!areas.includes(a)) areas.push(a);
+        }
+        return areas;
+    },
+    /** The lobby's current scenario preview for the map: roster, bots, closed Areas. */
+    lobbyPreview() { return this._lobbyPreview || null; },
     _variantBots(sc, picked) {
         let bots = (sc.requiredBots || []).slice();
         for (const id of picked) {
@@ -938,7 +981,51 @@ const EUHud = {
         const P = EUPresentation, el = this._els.lobbySetup;
         el.hidden = !pair && !power;
         el.innerHTML = (pair ? `<div class="section-heading"><span>${L('setup.headingProvinces')}</span></div><div class="mission-choices">${pair.options.map((names, i) => `<button data-province-pick="${i}" aria-pressed="${pair.picked === i}" ${busy ? 'disabled' : ''}>${P.esc(names.map(n => P.city(n)).join(' + '))}</button>`).join('')}</div>` : '')
-            + (power ? `<div class="section-heading"><span>${L('setup.headingPower')}</span></div><p>${L('setup.powerText', { count: power.count, cap: power.cap, base: power.base })}</p><div class="setup-powers">${['adm', 'dip', 'mil'].map(k => `<label>${P.mpChip(k, '')}<input data-setup-power="${k}" type="number" min="0" max="${power.cap - power.base}" value="${power.chosen?.[k] || 0}" ${busy ? 'disabled' : ''}></label>`).join('')}</div><button data-setup-power-apply ${busy ? 'disabled' : ''}>${power.chosen ? L('setup.save') : L('setup.confirm')}</button>` : '');
+            + (power ? this._powerMarkup(power, busy) : '');
+    },
+    /** Extra Monarch Power at setup: −/+ steppers within the printed cap, never a free number field. */
+    _powerMarkup(power, busy) {
+        const L = (key, vars) => t(key, vars), P = EUPresentation;
+        const max = power.cap - power.base, draft = this._powerDraft || {};
+        const fresh = this._powerDraftKey !== JSON.stringify([power.count, power.cap, power.chosen]);
+        if (fresh) {
+            this._powerDraftKey = JSON.stringify([power.count, power.cap, power.chosen]);
+            this._powerDraft = { adm: power.chosen?.adm || 0, dip: power.chosen?.dip || 0, mil: power.chosen?.mil || 0 };
+        }
+        const d = this._powerDraft, used = d.adm + d.dip + d.mil, left = power.count - used;
+        const saved = !!power.chosen && power.chosen.adm === d.adm && power.chosen.dip === d.dip && power.chosen.mil === d.mil;
+        return `<div class="section-heading"><span>${L('setup.headingPower')}</span><b>${used} / ${power.count}</b></div><p>${L('setup.powerText', { count: power.count, cap: power.cap, base: power.base })}</p><div class="setup-powers">${['adm', 'dip', 'mil'].map(k => `<div class="setup-power-row"><span class="setup-power-name">${P.mpChip(k, '')}<small>${power.base + d[k]} / ${power.cap}</small></span><span class="stepper"><button type="button" data-setup-power-step="${k}" data-setup-power-delta="-1" aria-label="−" ${busy || d[k] <= 0 ? 'disabled' : ''}>−</button><output aria-live="polite">${d[k]}</output><button type="button" data-setup-power-step="${k}" data-setup-power-delta="1" aria-label="+" ${busy || left <= 0 || d[k] >= max ? 'disabled' : ''}>+</button></span></div>`).join('')}</div><p class="setup-left">${left > 0 ? L('setup.powerLeft', { count: left }) : L('setup.powerDone')}</p><button data-setup-power-apply class="primary" ${busy || left !== 0 || saved ? 'disabled' : ''}>${saved ? L('setup.saved') : L('setup.confirm')}</button>`;
+    },
+    _stepSetupPower(kind, delta) {
+        const power = this._lobbyView?.setupPower; if (!power || !this._powerDraft || this._lobbyBusy) return;
+        const d = this._powerDraft, max = power.cap - power.base, used = d.adm + d.dip + d.mil;
+        const next = d[kind] + delta;
+        if (next < 0 || next > max || used + delta > power.count) return;
+        d[kind] = next;
+        this._setupKey = '';
+        this.showLobby(this._lobbyView, this._lobbyConnected);
+    },
+    /** The post-lobby stage: a Realm's missions and setup over the open map. */
+    _renderSetupStage(view, mine, host, busy, needMissions, needSetup, choice) {
+        const L = (key, vars) => t(key, vars), P = EUPresentation, els = this._els;
+        const sc = EU_DATA.scenarios.scenarios.find(s => s.id === this._scenarioChoice);
+        this.root.querySelector('[data-setup-shield]').innerHTML = P.shield(mine.realm);
+        this.root.querySelector('[data-setup-title]').textContent = this._lobbyRealmName(mine.realm) + ' · ' + (sc ? sc.id : '');
+        this.root.querySelector('[data-setup-lede]').textContent = needMissions ? L('lobby.chooseMissions') : needSetup ? L('lobby.chooseSetup') : L('setup.allSet');
+        const nothing = !choice && !view.provinceChoice && !view.setupPower;
+        if (nothing) this.root.querySelector('[data-setup-lede]').textContent = L('setup.nothing');
+        els.setupStart.hidden = !host; els.setupReady.hidden = !!host;
+        els.setupStart.disabled = busy || needMissions || needSetup;
+        els.setupStart.title = needMissions ? L('lobby.chooseMissions') : needSetup ? L('lobby.chooseSetup') : '';
+        els.setupReady.disabled = busy || (!mine.ready && (needMissions || needSetup));
+        els.setupReady.textContent = mine.ready ? L('lobby.notReady') : L('lobby.ready');
+        els.setupBack.disabled = busy;
+        this.root.querySelector('[data-setup-note]').textContent = host ? L('lobby.soloCount', { realms: sc ? sc.realms.length : 0 }) : L('lobby.setupReady');
+    },
+    /** Called by the app when the host's start reaches the setup step. */
+    enterSetupStage() {
+        this._setupStage = true;
+        this.showLobby(this._lobbyView, this._lobbyConnected);
     },
     setLobbyBusy(busy) {
         this._lobbyBusy = busy;

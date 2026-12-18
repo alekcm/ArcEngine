@@ -234,9 +234,15 @@ const EUWorld3D = {
                 [t.x + Math.cos(i / 24 * Math.PI * 2) * 44, t.z + Math.sin(i / 24 * Math.PI * 2) * 44]);
             const ring = this._lines('territoryRing:' + t.name, [ringPts], 34.0, t.gold ? '#a87d22' : '#4a5750', .85);
             this._colonialMarkers.set('territory:' + t.name, { station: pad, ring });
-            const rec = this._label(String(t.territory), t.x, t.z, 'territory-label' + (t.gold ? ' gold' : ''),
+            // The printed Territory is named on the board even before anyone
+            // colonises it: "Siberia 2", not a bare number.
+            const areaText = typeof EUPresentation.area === 'function' ? EUPresentation.area(t.name) : t.name;
+            const rec = this._label(areaText, t.x, t.z, 'territory-label' + (t.gold ? ' gold' : ''),
                 { territoryLabel: true, territory: t.territory, area: t.name, gold: !!t.gold, y: 40 });
-            if (rec.el) rec.el.title = `${t.name} · ${this._t('info.territory', 'Территория')} ${t.territory}`;
+            if (rec.el) {
+                rec.el.title = `${areaText} · ${this._t('info.territory', 'Территория')} ${t.territory}`;
+                if (typeof rec.el.querySelector === 'function') rec.el.innerHTML = `<span class="territory-name">${EUPresentation.esc(areaText)}</span><b class="territory-no">${t.territory}</b>`;
+            }
         }
     },
 
@@ -565,6 +571,47 @@ const EUWorld3D = {
     /** Populate the trade layer with all seated realms' Merchant pawns (upright = ready,
      *  laid on side = used this round), Light Ships in Trade Protection slots, Pirates,
      *  and Expanded-node halos. Skips rebuilding when the trade state fingerprint matches. */
+    /** Influence tokens as small stacked wooden discs on the Area itself (one
+     *  stack per Realm, one disc per token), beside the printed Area name. */
+    _refreshInfluenceTokens(infByArea) {
+        if (!this._atlas || !this._atlas.areaLabels || typeof BABYLON === 'undefined' || !BABYLON.MeshBuilder) return;
+        const key = JSON.stringify([...infByArea].map(([a, arr]) => [a, arr.map(i => i.realm + ':' + i.value + (i.mine ? '*' : ''))]));
+        if (key === this._influenceKey) return;
+        this._influenceKey = key;
+        if (this._influenceRoot) this._influenceRoot.dispose();
+        this._influenceRoot = new BABYLON.TransformNode('influenceTokens', this.scene);
+        if (!infByArea.size) return;
+        const labels = {};
+        for (const [area, p] of Object.entries(this._atlas.areaLabels)) labels[String(area).toUpperCase()] = p;
+        const rim = this._mat('influenceRim', '#2a2420');
+        for (const [up, arr] of infByArea) {
+            const p = labels[up]; if (!p) continue;
+            const distant = !!(p.board && p.board !== 'europe');
+            const d = distant ? 30 : 15, h = distant ? 6 : 3.2, baseY = (distant ? 33 : 34.5);
+            const total = arr.length, spread = d * 1.3;
+            arr.forEach((inf, idx) => {
+                const x = p.x + (idx - (total - 1) / 2) * spread, z = p.z + d * 1.5;
+                const enamel = this._mat('enamel:' + (inf.realm || 'neutral'), this.colorForRealm(inf.realm));
+                for (let n = 0; n < Math.min(5, inf.value); n++) {
+                    const disc = BABYLON.MeshBuilder.CreateCylinder('influence:' + up + ':' + inf.realm + ':' + n,
+                        { diameter: d, height: h, tessellation: 18 }, this.scene);
+                    disc.position.set(x, baseY + h * (n + .5), z);
+                    disc.material = enamel; disc.parent = this._influenceRoot;
+                    disc.isPickable = true;
+                    disc.metadata = { kind: 'area', name: this._atlasAreaName ? this._atlasAreaName(up) : up, influence: { realm: inf.realm, value: inf.value } };
+                    if (n === 0 && inf.mine) {
+                        const ring = BABYLON.MeshBuilder.CreateTorus('influenceRing:' + up + ':' + inf.realm,
+                            { diameter: d * 1.25, thickness: h * .5, tessellation: 20 }, this.scene);
+                        ring.position.set(x, baseY + h * .3, z); ring.material = rim; ring.parent = this._influenceRoot; ring.isPickable = false;
+                    }
+                }
+            });
+        }
+    },
+    _atlasAreaName(up) {
+        for (const area of Object.keys(this._atlas.areaLabels)) if (String(area).toUpperCase() === up) return area;
+        return up;
+    },
     _refreshTradeTokens() {
         if (!this._tradeRoot || !this._tradeNodes || !this._tradeNodes.size) return;
         const trade = (this._view && this._view.trade) || {};
@@ -899,7 +946,7 @@ const EUWorld3D = {
         // inspector show the actual owner, even in a shared Area.
         let color = BABYLON.Color3.Black(), weight = 0;
         for (const p of members) {
-            const owner = this._ownerRows.has(p.name) ? EUPresentation.owner(this._ownerRows.get(p.name)) : p.owner;
+            const owner = this._displayOwner(this._ownerRows.has(p.name) ? EUPresentation.owner(this._ownerRows.get(p.name)) : p.owner);
             const n = p.size ? 2 : 1;
             color.addInPlace(BABYLON.Color3.FromHexString(this.colorForRealm(owner)).scale(n)); weight += n;
         }
@@ -936,7 +983,21 @@ const EUWorld3D = {
             mesh.material = mat;
         }
     },
-    colorForRealm(id) { return EUPresentation.color(id); },
+    colorForRealm(id) { return id === 'inactive' ? '#8b9388' : EUPresentation.color(id); },
+    /** Lobby preview of the chosen Scenario: Realms not at the table are
+     *  inactive (grey), their towns are plain, and the preview's closed Areas
+     *  join the server's. `null` clears it. */
+    setScenarioPreview(preview) {
+        const key = preview ? JSON.stringify([[...preview.realms || []], preview.offLimits || [], preview.seats || {}]) : '';
+        if (key === this._previewKey) return;
+        this._previewKey = key;
+        this._preview = preview ? { realms: new Set(preview.realms || []), offLimits: new Set(preview.offLimits || []), seats: preview.seats || {} } : null;
+        this._previewDirty = true;
+    },
+    _displayOwner(owner) {
+        if (!owner || !this._lobby || !this._preview) return owner;
+        return this._preview.realms.has(owner) ? owner : 'inactive';
+    },
 
     _buildCities() {
         const stone = this._mat('cityStone', '#f2e4c0'), roof = this._mat('cityRoof', '#465b51');
@@ -1123,6 +1184,7 @@ const EUWorld3D = {
             status.rebel ? 'R' : status.unrest ? 'U' : '',
             status.overlord ? 'V:' + status.overlord : '',
             status.ally ? 'A:' + status.ally + (status.allyMine ? '*' : '') : '',
+            status.seat ? 'S:' + status.seat.name + (status.seat.bot ? '~' : '') : '',
         ].filter(Boolean).join('|') : '';
         const key = `${name}#${owner || ''}#${badges}`;
         if (label._cityKey === key) return;
@@ -1134,6 +1196,7 @@ const EUWorld3D = {
             if (status.rebel) parts.push(`<i class="cb cb-unrest" title="${P.esc(this._t('info.rebel', 'Мятежники'))}">!</i>`);
             else if (status.unrest) parts.push(`<i class="cb cb-unrest" title="${P.esc(this._t('info.unrest', 'Беспорядки'))}">!</i>`);
             if (status.overlord) parts.push(`<i class="cb cb-vassal" style="--bc:${P.esc(this.colorForRealm(status.overlord))}" title="${P.esc(this._t('info.overlord', 'Сюзерен'))}: ${P.esc(P.realm(status.overlord))}">♛</i>`);
+            if (status.seat) parts.push(`<i class="cb cb-seat${status.seat.bot ? ' bot' : ''}" title="${P.esc(status.seat.bot ? this._t('lobby.botTag', 'бот') : this._t('lobby.player', 'Игрок'))}">${P.esc(status.seat.name)}</i>`);
             if (status.ally) parts.push(`<i class="cb cb-ally${status.allyMine ? ' mine' : ''}" style="--bc:${P.esc(this.colorForRealm(status.ally))}" title="${P.esc(this._t('info.allies', 'Союзник'))}: ${P.esc(P.realm(status.ally))}">★</i>`);
         }
         const coat = owner && typeof P.shield === 'function' ? `<span class="city-coat">${P.shield(owner, 'city-shield')}</span>` : '';
@@ -1193,6 +1256,10 @@ const EUWorld3D = {
                 } else {
                     label.el.textContent = EUPresentation.city(label.province);
                 }
+            } else if (label.territoryLabel && label.area) {
+                const areaText = typeof EUPresentation.area === 'function' ? EUPresentation.area(label.area) : label.area;
+                if (typeof label.el.querySelector === 'function') label.el.innerHTML = `<span class="territory-name">${EUPresentation.esc(areaText)}</span><b class="territory-no">${label.territory}</b>`;
+                else label.el.textContent = areaText;
             } else if (label.tradeLabel) {
                 const nameEl = label.el.querySelector && label.el.querySelector('.node-name');
                 const txt = (typeof EUPresentation.tradeNode === 'function'
@@ -1735,6 +1802,12 @@ const EUWorld3D = {
         this._labelRoot.classList.toggle('in-lobby', this._lobby);
         this._ownerRows = new Map((view.sieges && view.sieges.provinces || []).map(p => [p.name, p]));
         this._offLimits = new Set(view.scenarioLobby && view.scenarioLobby.offLimitsAreas || []);
+        if (this._lobby && this._preview) for (const a of this._preview.offLimits) this._offLimits.add(a);
+        if (this._previewDirty || this._lobby !== this._previewWasLobby) {
+            // A new preview (or leaving the lobby) re-tints every printed town.
+            this._previewDirty = false; this._previewWasLobby = this._lobby;
+            for (const p of this._map.provinces) if (!this._ownerRows.has(p.name)) this.setProvinceOwner(p.name, p.owner);
+        }
         for (const [name, row] of this._ownerRows) {
             this.setProvinceOwner(name, EUPresentation.owner(row));
             const p = this._map.provinceByName[name];
@@ -1811,6 +1884,7 @@ const EUWorld3D = {
         }
         const cityStatus = new Map();
         this._areaInfluence = infByArea;
+        this._refreshInfluenceTokens(infByArea);
         this._cityStatus = cityStatus;
         for (const label of this._labels) {
             if (!label.el) continue;
@@ -1832,9 +1906,12 @@ const EUWorld3D = {
                     ally,
                     allyMine: !!(ally && ally === myId),
                 };
-                if (st.war || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally) cityStatus.set(label.province, st);
-                label.el.style.setProperty('--city-owner', this.colorForRealm(owner));
-                this._syncCityLabel(label, owner, cityStatus.get(label.province) || null);
+                const shown = this._displayOwner(owner);
+                if (this._lobby && this._preview && label.capital && owner && shown !== 'inactive' && this._preview.seats[owner]) st.seat = this._preview.seats[owner];
+                if (st.war || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally || st.seat) cityStatus.set(label.province, st);
+                label.el.style.setProperty('--city-owner', this.colorForRealm(shown));
+                if (label.el.classList && typeof label.el.classList.toggle === 'function') label.el.classList.toggle('inactive', shown === 'inactive');
+                this._syncCityLabel(label, shown === 'inactive' ? null : owner, cityStatus.get(label.province) || null);
             }
         }
         const tokens = [];
@@ -1884,6 +1961,7 @@ const EUWorld3D = {
     setProvinceOwner(name, realm) {
         const p = this._map.provinceByName[name], radius = this._cityRadii[name];
         if (!p || !radius) return;
+        realm = this._displayOwner(realm);
         const closed = this._offLimits.has(p.area), key = closed ? 'closed' : realm || 'neutral';
         let template = this._cityTemplates[key];
         if (!template) {
@@ -2052,7 +2130,7 @@ const EUWorld3D = {
                 const chipPad = label.tradeLabel ? 18 + (label.merchantCount || 0) * 14 + (label.hasPirates ? 20 : 0) : 0;
                 const charW = label.far ? 6.2 : label.areaLabel ? 6.4 : label.capital ? 6.6 : label.major ? 5.8 : 5.2;
                 const padX = label.province ? (label.capital ? 14 : 6) : 10;
-                const w = label.territoryLabel ? 22
+                const w = label.territoryLabel ? textLen * 6 + 26
                     : label.seaLinkLabel ? (label.extra ? 42 : 24)
                     : Math.min(label.areaLabel ? 190 : 270, textLen * charW) + padX + chipPad;
                 const h = label.territoryLabel || label.seaLinkLabel ? 22

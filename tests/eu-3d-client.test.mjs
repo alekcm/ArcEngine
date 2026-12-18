@@ -14,7 +14,7 @@ globalThis.EUNet = { seat: 0, code: 'TEST' };
 const EUGame3D = require('../js/eu/EUGame3D.js');
 
 function setup() {
-    const sent = [], calls = { views: [], stats: [], controls: [], toasts: [], moveTargets: [], enabled: [], cards: null, rooms: [], layers: [], viewAction: null };
+    const sent = [], calls = { views: [], stats: [], controls: [], toasts: [], moveTargets: [], enabled: [], cards: null, rooms: [], layers: [], viewAction: null, setupStage: 0 };
     const map = {
         year: 1444,
         realms: { england: { id: 'england', name: 'England', colorHex: '#123456' } },
@@ -35,7 +35,7 @@ function setup() {
         onViewAction(cb) { calls.viewAction = cb; },
         onAction() {}, onLobby() {}, onCard(cb) { calls.cards = cb; }, onEvent() {}, showLobby() {}, setControls: x => calls.controls.push(x),
         setStats: x => calls.stats.push(x), setHand() {}, setEvents() {}, setDrawTaken() {}, setYear() {},
-        setRealm() {}, showInfo() {}, setModeButton() {}, setActionEnabled: (action, enabled) => calls.enabled.push({ action, enabled }), toast: x => calls.toasts.push(x),
+        setRealm() {}, showInfo() {}, setModeButton() {}, setActionEnabled: (action, enabled) => calls.enabled.push({ action, enabled }), toast: x => calls.toasts.push(x), enterSetupStage: () => { calls.setupStage++; },
     };
     const client = {
         connected: true,
@@ -70,7 +70,7 @@ test('a generic lobby must acknowledge S2-01 before any realms, bots or start ca
     EUGame3D.applyView(lobbyView(undefined, []));
     assert.equal(c.sent.length, 2, 'no guessed missions or generic roster');
     assert.equal(EUGame3D._pendingStart, null);
-    assert.match(c.calls.toasts.at(-1), /параметры старта/);
+    assert.equal(c.calls.setupStage, 1, 'missions and setup are chosen over the open map, after the lobby');
 });
 
 test('3D renderer consumes server views and sends recruit/move/end-turn intents only', () => {

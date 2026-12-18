@@ -483,7 +483,7 @@ EUBotAdmin.walk = function walk(state, mat, which, node, turn, opened) {
         const target = (A.FOCUSES.find(f => focus[f] && focus[f].cubes > 0)) || focusName || null;
         switch (node) {
             case N.START: {
-                if (!target) return { step: 'end', next: null, why: 'узел 1: ни кубов на планшете, ни Focus на карте' };
+                if (!target) return { step: 'end', next: null, why: 'узел 1: ни жетонов на планшете, ни Focus на карте' };
                 return { step: 'placeCube', focus: target, amount: spent, next: null,
                     why: 'узел 1: ' + spent + ' силы в Focus ' + target };
             }
@@ -497,7 +497,7 @@ EUBotAdmin.walk = function walk(state, mat, which, node, turn, opened) {
                 const need = EURulesData.BOT.FOCUS_CUBES;
                 if (have < need) {
                     return { step: 'end', next: null,
-                        why: 'узлы 2-4: кубов ' + have + ' из ' + need + ' — карта откладывается' };
+                        why: 'узлы 2-4: жетонов ' + have + ' из ' + need + ' — карта откладывается' };
                 }
                 const milestone = A.milestoneFor(state, target);
                 if (milestone && !milestone.scored.includes(Number(Object.keys(state.mats).find(k => state.mats[k] === mat)))) {
@@ -507,7 +507,7 @@ EUBotAdmin.walk = function walk(state, mat, which, node, turn, opened) {
                 }
                 return { step: 'scoreFocus', focus: target, milestone: null,
                     prestige: EURulesData.BOT.FOCUS_MILESTONE_PRESTIGE, next: null,
-                    why: 'узлы 2-4: вехи такого типа нет — 3 престижа, кубы снимаются' };
+                    why: 'узлы 2-4: вехи такого типа нет — 3 престижа, жетоны снимаются' };
             }
             default:
                 return null;
@@ -523,8 +523,8 @@ EUBotAdmin.walk = function walk(state, mat, which, node, turn, opened) {
         switch (node) {
             case N.START: {
                 if (other.length) return { step: 'goto', next: N.FOCUS_MATCH,
-                    why: 'узел 1: куб в Focus ' + other[0] + ' — к узлу 2' };
-                return { step: 'goto', next: N.ROLL, why: 'узел 1: кубов вне Economic нет — к узлу 3' };
+                    why: 'узел 1: жетон в Focus ' + other[0] + ' — к узлу 2' };
+                return { step: 'goto', next: N.ROLL, why: 'узел 1: жетонов вне Economic нет — к узлу 3' };
             }
             case N.FOCUS_MATCH: {
                 for (const name of other.concat(withCubes)) {

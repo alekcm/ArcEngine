@@ -464,7 +464,9 @@ const EUBotDiplo = {
             ? String(row.capital).toUpperCase() : null;
         const room = row.areas.filter(a => EUBotDiplo.cubesIn(state, mat, a) < EURulesData.DIPLO.INFLUENCE_MAX);
         if (!room.length) {
-            const covert = row.areas.some(a => EUBotDiplo.opponentInfluence(state, mat, [a]) > 0);
+            // A Covert Action is only legal against a Realm the bot is at War with.
+            const covert = EUBotDiplo.enemies(state, mat).includes(row.id)
+                && row.areas.some(a => EUBotDiplo.opponentInfluence(state, mat, [a]) > 0);
             if (covert) {
                 return Object.assign({ step: 'covert', next: null, area: capital || row.areas[0] },
                     head('места нет — тайное действие'));
@@ -521,7 +523,7 @@ const EUBotDiplo = {
         const pool = [...new Set(prefer.concat(mine))].filter(a => !placed.includes(a) && room(a));
         if (!pool.length) {
             return { step: 'goto', next: EUBotDiplo.N.SPEND,
-                why: 'узел 10: все области, где есть место, уже получили кубик за этот ход — к узлу 11' };
+                why: 'узел 10: все области, где есть место, уже получили жетон за этот ход — к узлу 11' };
         }
         return { step: 'influence', next: EUBotDiplo.N.SPEND, node, area: pool[0],
             count: EURulesData.BOT.DIPLO_INFLUENCE_ADD, fresh: true,

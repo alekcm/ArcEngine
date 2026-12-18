@@ -184,6 +184,8 @@ const EUGame3D = {
             if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
             if (this.client.createRoom(payload.name || 'Игрок', scenario) === false) return this._cancelStart('Не удалось создать сценарий');
             this.hud.toast('Готовим ' + scenario + '…');
+        } else if (action === 'preview') {
+            this._applyScenarioPreview(this.view);
         } else if (action === 'join') {
             if (!payload.code) return this.hud.toast('Введите код комнаты');
             this._cancelStart();
@@ -210,11 +212,39 @@ const EUGame3D = {
         } else if (action === 'ready') {
             const choice = this.view && this.view.missionChoice;
             if (!mine || !mine.realm) return this.hud.toast('Сначала выберите державу');
-            if (!mine.ready && (choice && choice.chosen.length !== choice.picks || this.view.provinceChoice?.picked === null || this.view.setupPower && !this.view.setupPower.chosen)) return this.hud.toast('Сначала выберите стартовые миссии');
+            if (!mine.ready && (choice && choice.chosen.length !== choice.picks || this.view.provinceChoice?.picked === null || this.view.setupPower && !this.view.setupPower.chosen)) {
+                if (this.view.opts?.scenario && this.hud.enterSetupStage) return this.hud.enterSetupStage();
+                return this.hud.toast('Сначала выберите миссии и параметры старта');
+            }
             this.client.send({ t: 'setReady', ready: !mine.ready });
         } else if (action === 'start') this._startCampaign(payload.realm, scenario, true, payload.variants);
     },
 
+    /** While in the lobby the board shows the chosen Scenario's table: who sits
+     *  where (people by name, bots), which Realms are out, which Areas are closed. */
+    _applyScenarioPreview(view, repaint = true) {
+        if (!this.world || typeof this.world.setScenarioPreview !== 'function') return;
+        const pv = this.hud && typeof this.hud.lobbyPreview === 'function' ? this.hud.lobbyPreview() : null;
+        const inLobby = !view || view.phase === 'lobby';
+        if (!pv || !inLobby) { this.world.setScenarioPreview(null); if (repaint && view) this.world.applyView(view); return; }
+        const sc = view && view.scenarioLobby && view.scenarioLobby.id === pv.scenario ? view.scenarioLobby : null;
+        const realms = sc && Array.isArray(sc.roster) && sc.roster.length ? sc.roster.map(r => r.realm) : pv.realms;
+        const offLimits = sc ? sc.offLimitsAreas || [] : pv.offLimits;
+        const seats = {};
+        const botTag = typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t('lobby.bot') : 'Бот';
+        const you = typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t('lobby.you') : 'Вы';
+        for (const id of realms) if (pv.bots.includes(id)) seats[id] = { name: botTag, bot: true };
+        for (const row of sc && sc.roster || []) if (row.bot) seats[row.realm] = { name: botTag, bot: true };
+        for (const s of view && view.seats || []) {
+            if (!s.realm) continue;
+            const bot = (sc && sc.roster || []).some(r => r.seat === s.seat && r.bot);
+            seats[s.realm] = bot ? { name: botTag, bot: true } : { name: s.you ? you : (s.name || ''), bot: false };
+        }
+        if (!(view && view.seats || []).some(s => s.you && s.realm) && this.hud._realmChoice && realms.includes(this.hud._realmChoice) && !seats[this.hud._realmChoice]) seats[this.hud._realmChoice] = { name: you, bot: false };
+        for (const id of realms) if (!seats[id]) seats[id] = { name: botTag, bot: true };
+        this.world.setScenarioPreview({ realms, offLimits, seats });
+        if (repaint && view) this.world.applyView(view);
+    },
     _cancelStart(message) {
         this._pendingStart = null;
         if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(false);
@@ -261,8 +291,11 @@ const EUGame3D = {
         if (own.realm !== pending.realm) return send({ t: 'pickRealm', realm: pending.realm });
         const choice = v.missionChoice;
         if (!pending.start || choice && choice.chosen.length !== choice.picks || v.provinceChoice?.picked === null || v.setupPower && !v.setupPower.chosen) {
-            this._cancelStart('Выберите параметры старта, затем начните кампанию.');
-            if (this.hud.focusMissions) this.hud.focusMissions();
+            // The lobby is done: missions and the Realm's setup are chosen over
+            // the open map, then the host starts from there.
+            this._cancelStart();
+            if (this.hud.enterSetupStage) this.hud.enterSetupStage();
+            else if (this.hud.focusMissions) this.hud.focusMissions();
             return;
         }
         // Never redeal a human seat, including a person who has not chosen yet.
@@ -291,6 +324,7 @@ const EUGame3D = {
             this.selected = null; this.selectedArea = null; this.selectedArmy = null;
             if (this.hud.setMapLayer) this.hud.setMapLayer(this.world._layer || 'political', this.map);
         }
+        this._applyScenarioPreview(view, false);
         this.world.applyView(view);
         this.playerSeat = EUNet.seat;
         const seat = (view.seats || []).find(s => s.you) || (view.seats || []).find(s => s.seat === this.playerSeat);

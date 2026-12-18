@@ -178,7 +178,9 @@ function armyToSiege(state, mat) {
 
 /** Has this bot taken its Event Action of the Round? (§4.2, one per Action Phase) */
 function pickedEvent(state, mat) {
-    return (mat.eventsTaken || 0) >= EURulesData.TURN.EVENT_PER_ROUND;
+    // S4-04 "Even Faster", the 2-player variant: the table prints its own count.
+    const need = typeof EURules.eventsNeeded === 'function' ? EURules.eventsNeeded(state) : EURulesData.TURN.EVENT_PER_ROUND;
+    return (mat.eventsTaken || 0) >= need;
 }
 
 /**
@@ -589,7 +591,8 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
                             + ' мусульманская — крестовый поход (узел 22)' };
                 }
             }
-            if ((mat.claims || []).map(a => String(a).toUpperCase()).includes(area)) {
+            // A Core token counts as the Claim on its Area (§7.6): no second shield there.
+            if (EURules.effectiveClaims(mat).map(a => String(a).toUpperCase()).includes(area)) {
                 return { step: 'end', page: PAGE.MILITARY, node: N.CRUSADE, die,
                     why: line + ': щит на ' + area + ' уже стоит, а повода нет — ход кончен' };
             }
@@ -1299,7 +1302,7 @@ EUBot.adminMove = function adminMove(state, seat, chart, plan) {
             case 'close':
                 return { t: 'botExplore', action: 'close' };
             case 'spyUnrest':
-                return { t: 'botSpy', target: step.target, area: step.areas || [] };
+                return { t: 'botSpy', target: step.target, area: Array.isArray(step.areas) ? step.areas : step.areas ? [step.areas] : [] };
             case 'spyRoll':
                 return { t: 'botSpy', target: step.target, roll: true };
             case 'military':

@@ -31,3 +31,14 @@ test('харнесс бота: сценарий с выбором стартов
     assert.equal(out.why, undefined, out.why);
     assert.equal(out.steps, 40, 'партия идёт, а не падает на старте');
 });
+
+// Scenarios whose bot tables used to refuse a chart step mid-game (sweep, seed 5):
+// S2-04 claim on a Core'd Area, S1-02/S3-01 a granted alliance named `alliance`,
+// S2-07 a Covert Action outside a War, S4-02/S4-04 passing before the variant's
+// two Events, S3-08 an expansion card swapped into a printed deck.
+for (const [id, seed, limit] of [['S2-04', 7, 200], ['S1-02', 5, 160], ['S3-01', 5, 200], ['S2-07', 5, 180], ['S4-02', 5, 60], ['S4-04', 5, 200], ['S3-08', 5, 200]]) {
+    test(`боты ${id}: ${limit} шагов партии без отказов схемы (сид ${seed})`, { timeout: 240000 }, () => {
+        const out = playOne(seed, { scenario: id, limit });
+        assert.equal(out.why, undefined, out.why);
+    });
+}

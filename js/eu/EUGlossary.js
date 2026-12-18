@@ -241,7 +241,7 @@ const EUGlossary = {
             cost: '1–3 ДИП · ход',
             summary: ['Присоединяет независимую малую державу к вашему лагерю — она будет воевать за вас и не достанется врагам.', 'Binds a minor realm (NPR) to your side so it fights for you instead of your rivals.'],
             rules: [
-                ['Нужны: свободный жетон союза, мир с этой державой и минимум 2 кубика вашего влияния в её областях.', 'Requires a free alliance token, peace, and at least 2 of your influence in its areas.'],
+                ['Нужны: свободный жетон союза, мир с этой державой и минимум 2 жетона вашего влияния в её областях.', 'Requires a free alliance token, peace, and at least 2 of your influence in its areas.'],
                 ['Цена — половина её базового налога в очках дипломатии (от 1 до 3).', 'Costs half its base tax in Diplomatic Power (1 to 3).'],
                 ['Чтобы перехватить союз у соперника, у вас должно быть строго больше влияния, чем у него.', 'To steal an alliance from a rival, you must have strictly more influence than them.'],
             ],
@@ -249,16 +249,16 @@ const EUGlossary = {
         },
         influence: {
             icon: 'cube', tone: 'dip', cat: ['Дипломатия', 'Diplomacy'],
-            title: ['Влияние (кубики)', 'Influence'],
+            title: ['Влияние (жетоны)', 'Influence'],
             cost: '1 ДИП (далее 1 ДИП или 3 дук.)',
             summary: ['Политическое присутствие вашей державы в областях на карте. Ключ к союзам, вассалам и миссиям.', 'Your political sway in map areas. Essential for alliances, vassals, claims, and missions.'],
             rules: [
-                ['За одно действие первый кубик стоит 1 ДИП, каждый следующий — 1 ДИП или 3 дуката.', 'In one action the first cube costs 1 DIP; each extra costs 1 DIP or 3 ducats.'],
-                ['Ограничения: не более 2 кубиков в одну область за ход и не более 5 кубиков всего в области.', 'Limits: max 2 cubes per area per turn, and max 5 cubes total per area.'],
+                ['За одно действие первый жетон стоит 1 ДИП, каждый следующий — 1 ДИП или 3 дуката.', 'In one action the first cube costs 1 DIP; each extra costs 1 DIP or 3 ducats.'],
+                ['Ограничения: не более 2 жетонов в одну область за ход и не более 5 жетонов всего в области.', 'Limits: max 2 cubes per area per turn, and max 5 cubes total per area.'],
                 ['Размещается в соседних областях, прибрежных к вашим морям или по условиям карт.', 'Placed in adjacent areas, reachable coastlines, or via card effects.'],
-                ['У каждой державы общий запас из 30 кубиков: на влияние, очки власти монарха, витрину, смену фокуса и маркеры оккупации/мятежа. Остаток указан во вкладках «Дипломатия» и «Держава».', 'Each realm shares a 30-cube supply across influence, monarch power, display cards, focus change, and occupation/rebel markers. Remaining cubes appear in the Diplomacy and Realm tabs.'],
+                ['У каждой державы общий запас из 30 жетонов: на влияние, очки власти монарха, витрину, смену фокуса и маркеры оккупации/мятежа. Остаток указан во вкладках «Дипломатия» и «Держава».', 'Each realm shares a 30-cube supply across influence, monarch power, display cards, focus change, and occupation/rebel markers. Remaining cubes appear in the Diplomacy and Realm tabs.'],
             ],
-            tip: ['Если кубики в запасе кончились, старые можно вернуть малым действием «Разрыв связей» или прямо при размещении.', 'If you run out of cubes, retrieve old ones via Cut Ties or inside the Influence panel.'],
+            tip: ['Если жетоны в запасе кончились, старые можно вернуть малым действием «Разрыв связей» или прямо при размещении.', 'If you run out of cubes, retrieve old ones via Cut Ties or inside the Influence panel.'],
             related: ['act.forgeAlliance', 'claim', 'act.cutTies', 'dip'],
         },
         mortality: {
@@ -329,7 +329,7 @@ const EUGlossary = {
             icon: 'close', tone: 'muted', cat: ['Малое действие', 'Minor action'],
             title: ['Разрыв связей', 'Cut Ties'],
             cost: 'Малое · ход не тратит',
-            summary: ['Позволяет вернуть свои кубики влияния и претензии в запас или расторгнуть союз.', 'Retrieve your influence cubes or claims back to supply, or cancel an alliance.'],
+            summary: ['Позволяет вернуть свои жетоны влияния и претензии в запас или расторгнуть союз.', 'Retrieve your influence cubes or claims back to supply, or cancel an alliance.'],
             rules: [
                 ['Не тратит ваш основной ход. Браки и щитовые жетоны этим действием не снимаются.', 'Does not spend your turn. Marriages and cores cannot be removed this way.'],
                 ['Расторжение мирного союза стоит влияние (меньше, если есть брак); воюющего — всё влияние и стабильность, плюс перемирие.', 'Breaking a peaceful alliance costs influence; breaking a warring one costs all influence, stability, and adds a truce.'],

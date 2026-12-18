@@ -32,35 +32,72 @@ test('lobby exposes all thirty-two Book I–IV scenarios and the selected scenar
     assert.match(hud.root.innerHTML, /<option value="S3-08"[^>]*>S3-08 ·/);
     assert.match(hud.root.innerHTML, /<option value="S4-10"[^>]*>S4-10 ·/);
     assert.equal((hud.root.innerHTML.match(/<option value="S[1-4]-/g) || []).length, 32);
-    assert.deepEqual(el('[data-lobby-realm]').options.map(o => o.value), ['ottomans', 'france', 'castile', 'england', 'austria', 'poland']);
+    assert.deepEqual(hud._els.lobbyRealm.options.map(o => o.value), ['ottomans', 'france', 'castile', 'england', 'austria', 'poland']);
+    assert.doesNotMatch(hud.root.innerHTML, /data-lobby-realm/, 'no scenario-realm dropdown: the roster tiles are the only realm choice');
+    assert.match(el('[data-lobby-brief]').innerHTML, /Цель.*Больше всего престижа/);
+    assert.match(el('[data-lobby-brief]').innerHTML, /Особые правила/);
     assert.match(hud.root.innerHTML, /6 держав/);
     assert.doesNotMatch(hud.root.innerHTML, /2–4/);
 });
 
 test('host start and guest readiness stay locked until two server-confirmed missions are chosen', () => {
     const { hud, view, el } = lobby();
-    assert.equal(el('[data-lobby-start]').disabled, true);
+    // The lobby button leads to the setup stage over the open map; the stage's own start is the locked one.
+    assert.equal(el('[data-lobby-start]').disabled, false);
+    assert.match(el('[data-lobby-start]').innerHTML, /К подготовке державы/);
+    assert.equal(el('#eu-setup').hidden, true);
+    hud.enterSetupStage();
+    assert.equal(el('#eu-setup').hidden, false);
+    assert.equal(el('#eu-lobby').hidden, true);
+    assert.equal(el('[data-setup-start]').disabled, true);
     assert.equal(el('[data-lobby-missions]').hidden, false);
     assert.match(el('[data-lobby-missions]').innerHTML, /&lt;printed text&gt;/);
     view.missionChoice.chosen = ['a']; hud.showLobby(view, true);
-    assert.equal(el('[data-lobby-start]').disabled, true);
+    assert.equal(el('[data-setup-start]').disabled, true);
     view.missionChoice.chosen = ['a', 'c']; hud.showLobby(view, true);
-    assert.equal(el('[data-lobby-start]').disabled, false);
+    assert.equal(el('[data-setup-start]').disabled, false);
     view.seats[0].host = false; hud.showLobby(view, true);
-    assert.equal(el('[data-lobby-start]').disabled, true);
+    assert.equal(el('[data-setup-start]').hidden, true);
     assert.equal(el('[data-lobby-scenario]').disabled, true);
-    assert.equal(el('[data-lobby-ready]').hidden, false);
-    assert.equal(el('[data-lobby-ready]').disabled, false);
+    assert.equal(el('[data-setup-ready]').hidden, false);
+    assert.equal(el('[data-setup-ready]').disabled, false);
     view.missionChoice.chosen = ['a']; hud.showLobby(view, true);
-    assert.equal(el('[data-lobby-ready]').disabled, true);
+    assert.equal(el('[data-setup-ready]').disabled, true);
+    hud.showLobby(view, false);
+    assert.equal(el('#eu-setup').hidden, true, 'a lost room leaves the setup stage');
+});
+
+test('extra Monarch Power is distributed with bounded −/+ steppers, never a free number field', () => {
+    const { hud, view, el, sent } = lobby();
+    view.missionChoice = null;
+    view.setupPower = { count: 4, cap: 6, base: 3, chosen: null };
+    hud.enterSetupStage();
+    const setup = el('[data-lobby-setup]');
+    assert.equal(setup.hidden, false);
+    assert.doesNotMatch(setup.innerHTML, /type="number"/);
+    assert.match(setup.innerHTML, /data-setup-power-step="adm" data-setup-power-delta="-1" aria-label="−" disabled/);
+    assert.match(setup.innerHTML, /Осталось распределить: 4/);
+    hud._stepSetupPower('adm', 1); hud._stepSetupPower('adm', 1); hud._stepSetupPower('adm', 1);
+    assert.equal(hud._powerDraft.adm, 3);
+    hud._stepSetupPower('adm', 1);
+    assert.equal(hud._powerDraft.adm, 3, 'cap − base bounds the stepper');
+    assert.match(setup.innerHTML, /data-setup-power-step="adm" data-setup-power-delta="1" aria-label="\+" disabled/);
+    assert.match(setup.innerHTML, /data-setup-power-apply class="primary" disabled/);
+    hud._stepSetupPower('mil', 1); hud._stepSetupPower('mil', 1);
+    assert.equal(hud._powerDraft.mil, 1, 'the printed count bounds the total');
+    assert.match(setup.innerHTML, /Всё распределено/);
+    assert.doesNotMatch(setup.innerHTML, /data-setup-power-apply class="primary" disabled/);
+    hud._click({ target: { closest: sel => sel === 'button' ? { dataset: { setupPowerApply: '' }, disabled: false } : null } });
+    assert.deepEqual(JSON.parse(JSON.stringify(sent.at(-1))), { action: 'power', power: { adm: 3, dip: 0, mil: 1 } });
 });
 
 test('mission selection waits for its own snapshot and cannot drop a previous pick on a double click', () => {
     const { hud, view, el, sent } = lobby();
+    hud.enterSetupStage();
     hud._chooseMission('a'); hud._chooseMission('b');
     assert.equal(sent.length, 1);
     assert.deepEqual(JSON.parse(JSON.stringify(sent[0])), { action: 'missions', ids: ['a'] });
-    assert.equal(el('[data-lobby-start]').disabled, true);
+    assert.equal(el('[data-setup-start]').disabled, true);
     hud.showLobby({ ...view }, true); // another player's update, not our acknowledgement
     assert.ok(hud._missionPending);
     view.missionChoice.chosen = ['a']; hud.showLobby(view, true);
@@ -68,16 +105,16 @@ test('mission selection waits for its own snapshot and cannot drop a previous pi
     hud._chooseMission('c');
     assert.deepEqual(JSON.parse(JSON.stringify(sent[1])), { action: 'missions', ids: ['a', 'c'] });
     view.missionChoice.chosen = ['a', 'c']; hud.showLobby(view, true);
-    assert.equal(el('[data-lobby-start]').disabled, false);
+    assert.equal(el('[data-setup-start]').disabled, false);
     hud._chooseMission('b'); assert.equal(sent.length, 2, 'cannot choose a third mission');
-    hud._chooseMission('a'); assert.equal(el('[data-lobby-start]').disabled, true, 'unselect is pending');
+    hud._chooseMission('a'); assert.equal(el('[data-setup-start]').disabled, true, 'unselect is pending');
     hud.clearLobbyPending(); assert.equal(hud._missionPending, null);
 });
 
 test('occupied realms are unavailable and changing realms clears a stale secret mission draft', () => {
     const { hud, view, el } = lobby();
     view.seats.push({ seat: 1, realm: 'france', ready: true }); hud.showLobby(view, true);
-    assert.equal(el('[data-lobby-realm]').options.find(o => o.value === 'france').disabled, true);
+    assert.equal(hud._els.lobbyRealm.options.find(o => o.value === 'france').disabled, true);
     hud._chooseMission('a');
     view.seats[0].realm = 'castile'; hud.showLobby(view, true);
     assert.equal(hud._missionPending, null);

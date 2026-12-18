@@ -201,7 +201,7 @@ const EUContentUI = {
             ${extra}<button type="submit" ${rows.length ? '' : 'disabled'}>${action === 'forgeAlliance' ? 'Заключить союз' : 'Предложить соглашение'}</button></form>`;
         const cubes = d.cubes;
         const cubesHtml = cubes && cubes.max
-            ? `<p class="cubes-reserve-row${cubes.free <= d.influencePerTurn ? ' is-low' : ''}"><strong>${this._rich('[Influence]')} Запас кубиков · ${cubes.free}/${cubes.max}</strong><small>Общий запас для влияния, власти монарха, витрины и оккупации/мятежа (занято: ${cubes.used}).</small></p>`
+            ? `<p class="cubes-reserve-row${cubes.free <= d.influencePerTurn ? ' is-low' : ''}"><strong>${this._rich('[Influence]')} Запас жетонов · ${cubes.free}/${cubes.max}</strong><small>Общий запас для влияния, власти монарха, витрины и оккупации/мятежа (занято: ${cubes.used}).</small></p>`
             : '';
         return `<section class="content-diplomacy"><h3>Дипломатические отношения ${this._help('act.diplo')}</h3>
             <p><strong>${this._rich('[Royal Marriage]')} Браки · ${d.marriages.length}/${d.maxMarriages}</strong><small>${partners(d.marriages, d.disputed)}</small></p>
@@ -224,7 +224,7 @@ const EUContentUI = {
         return `<details class="relation-maintenance"><summary>${this._rich('[Influence]')} Влияние · несколько областей за одно действие</summary><form data-influence-action>
             <small>Первая единица — ${this._chip('dip', 1)}; каждая последующая — ${this._chip('dip', 1)} или ${this._cost('3 дук.')}. Достижимость фиксируется на начало хода. Не более 2 кубиков на область за ход, всего 5 в области. Свободных обычных кубиков: ${data.cubes}.</small>
             ${rows(data.areas,'place')}
-            ${data.cubes<3?`<details><summary>Возврат кубиков при исчерпании запаса</summary>${rows(data.retrieve,'retrieve')}</details>`:''}
+            ${data.cubes<3?`<details><summary>Возврат жетонов при исчерпании запаса</summary>${rows(data.retrieve,'retrieve')}</details>`:''}
             <span class="act-pair"><button type="submit">Разместить · одно действие</button>${this._help('act.influence')}</span></form></details>`;
     },
     relationActions(view) {
@@ -237,7 +237,7 @@ const EUContentUI = {
                 <label>Новая вера<select data-state-faith ${d.religion.length ? 'required' : 'disabled'}><option value="">${d.religion.length ? 'Выберите…' : 'Нет доступного перехода'}</option>${d.religion.map(f => `<option value="${esc(f)}">${esc(faith[f] || f)}</option>`).join('')}</select></label>
                 <button type="submit" ${d.religion.length ? '' : 'disabled'}>Сменить веру · действие</button></form>
             <form data-cut-ties><h4>Разрыв связей · малое действие ${this._help('act.cutTies')}</h4>
-                <small>Вернуть свои кубики ${this._rich('[Influence]')} / претензии ${this._rich('[Claim]')} или расторгнуть союз. Браки и щитовые жетоны ${this._rich('[Core]')} здесь не снимаются. Плата за мирный союз — до ${d.cost.influence} влияния с учётом браков; за воюющего союзника — всё влияние и ${d.cost.stability} стабильности. После разрыва действует перемирие.</small>
+                <small>Вернуть свои жетоны ${this._rich('[Influence]')} / претензии ${this._rich('[Claim]')} или расторгнуть союз. Браки и щитовые жетоны ${this._rich('[Core]')} здесь не снимаются. Плата за мирный союз — до ${d.cost.influence} влияния с учётом браков; за воюющего союзника — всё влияние и ${d.cost.stability} стабильности. После разрыва действует перемирие.</small>
                 ${d.influence.map(r => `<label class="ties-cubes"><span><input type="checkbox" data-cut-influence="${esc(r.area)}"> ${esc(this._area(r.area))} · ${r.count} ${this._rich('[Influence]')}</span><input type="number" data-cut-count min="1" max="${r.count}" value="1" step="1" disabled required aria-label="Вернуть кубики: ${esc(this._area(r.area))}"></label>`).join('')}
                 ${d.claims.map(a => `<label class="relation-combined"><input type="checkbox" data-cut-claim="${esc(a)}">${this._rich('[Claim]')} Претензия · ${esc(this._area(a))}</label>`).join('')}
                 ${d.alliances.map(r => `<label class="relation-combined"><input type="checkbox" data-cut-alliance="${esc(r.id)}">${esc(this._realm(r.id, r.name))}${r.atWar ? ' · воюет' : ' · в мире'}</label>`).join('')}
