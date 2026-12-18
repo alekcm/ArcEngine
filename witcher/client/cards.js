@@ -125,10 +125,34 @@ function fxGlyphs(f, opts = {}) {
 const TAB = { green: [100, -14], yellow: [95, 94], purple: [86, 196], blue: [76, 299], red: [66, 402] };
 const nameSize = (name) => Math.min(27, Math.floor(250 / (name.length * 0.56)));
 
+/** Mage cards use their own light, typeset face. The source scan is artwork only, never the face. */
+function mageActionCard(c, opts = {}) {
+    const cost = opts.cost ?? c.cost;
+    const cc = cost < c.cost ? 'down' : cost > c.cost ? 'up' : '';
+    const mageColor = /^#[0-9a-f]{3,8}$/i.test(c.color) ? c.color : (CARD_COLOR[c.color] || '#807054');
+    const links = (c.links || []).map(l => `<span class="mage-link ${esc(l.color)}" title="${esc(COLOR_NAME[l.color] || l.color)} · ${esc(fxText(l.fx))}"><i></i><b>${esc(fxText(l.fx))}</b></span>`).join('');
+    const detailDraw = c.fx.draw ? `<span class="mage-draw ${c.fx.draw < 0 ? 'down' : 'up'}">${c.fx.draw < 0 ? 'сбросить' : 'взять'} <b>${Math.abs(c.fx.draw)}</b> карту${Math.abs(c.fx.draw) === 1 ? '' : 'ы'}</span>` : '';
+    const restFx = { ...c.fx }; delete restFx.draw;
+    const restText = fxText(restFx);
+    const effects = [detailDraw, restText !== 'нет эффекта' ? `<span>${esc(restText)}</span>` : ''].filter(Boolean).join('<i>·</i>') || '<span>нет эффекта</span>';
+    const details = `${c.name} — ${COLOR_NAME[c.color] || 'чародейская карта'}. ${fxText(c.fx)}. Стоимость ${c.cost}. Местность: ${TERRAIN_NAME[c.terrain]}.` + (c.extra ? ` Дополнительно за ${c.extra.cost} энергии: ${fxText(c.extra.fx)}.` : '') + (c.links || []).map(l => ` Связь ${COLOR_NAME[l.color]}: ${fxText(l.fx)}.`).join('') + (c.text ? ` ${c.text}` : '');
+    return `<div class="card mage-action ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(c.id)}" style="--mage-color:${mageColor}" title="${esc(details)}">
+        <div class="mage-art" style="background-image:${artCss(c.id, '#8b7658', 'spec')}"></div>
+        <div class="mage-top"><span class="mage-school">${esc(COLOR_NAME[c.color] || 'Чародей')}</span><span class="mage-terrain" title="${esc(TERRAIN_NAME[c.terrain])}">${icon(c.terrain)}</span></div>
+        <div class="mage-cost ${cc}">${cost}</div>
+        <h3 class="mage-name">${esc(c.name)}</h3>
+        <div class="mage-main">${icon('spec')}${effects}</div>
+        ${c.extra ? `<div class="mage-extra"><b>+${c.extra.cost} энергии</b><span>${esc(fxText(c.extra.fx))}</span></div>` : ''}
+        ${links ? `<div class="mage-links">${links}</div>` : ''}
+        ${opts.order ? `<div class="order">${opts.order}</div>` : ''}
+    </div>`;
+}
+
 /** Action card (starter or common). opts: {sel, dim, order, small, cost, mod, linkHi} */
 export function actionCard(id, opts = {}) {
     const c = CARDS[id];
     if (!c) return `<div class="card blank"></div>`;
+    if (c.mageCard) return mageActionCard(c, opts);
     if (c.printed) return printedAction(c, opts);
     const col = CARD_COLOR[c.color] || '#777';
     const terr = c.terrain;
@@ -167,8 +191,8 @@ function printedAction(c, opts) {
         + (c.extra && !c.extra.all ? ` Доп. эффект за ${c.extra.cost} энергии: ${fxText(c.extra.fx)}.` : '')
         + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? ' / при 2 картах этого цвета дальше — ещё урон 3' : ''}.`).join('') + (c.text ? ' ' + c.text : '');
     const cc = !c.burn && cost !== c.cost ? (cost < c.cost ? 'down' : 'up') : '';
-    return `<div class="card action printed ${c.mageCard ? 'mage-card' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(c.id)}" style="--cc:${col}" title="${esc(tip)}">
-        <div class="face"><div class="art" style="background-image:${artCss(c.id, col)}"></div>${c.mageCard ? `<div class="mage-card-title">${esc(c.name)}</div><div class="mage-card-cost ${cc}">${cost}</div>` : cc ? `<div class="cs over ${cc}">${cost}</div>` : ''}</div>
+    return `<div class="card action printed ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(c.id)}" style="--cc:${col}" title="${esc(tip)}">
+        <div class="face"><div class="art" style="background-image:${artCss(c.id, col)}"></div>${cc ? `<div class="cs over ${cc}">${cost}</div>` : ''}</div>
         ${opts.mod && !c.burn ? `<div class="cmod ${opts.mod < 0 ? 'down' : 'up'}">${opts.mod > 0 ? '+' : '−'}${Math.abs(opts.mod)}</div>` : ''}
         ${opts.order ? `<div class="order">${opts.order}</div>` : ''}
     </div>`;
@@ -230,27 +254,27 @@ export function bigMonsterCard(id, opts = {}) {
         <div class="bm-right">${b.attacks.map((a, i) => `<div class="bm-atk ${opts.hi === i + 1 ? 'hi' : ''}">${claws(i + 1)}<b>${esc(a.name)}</b><span>${esc(a.text)}</span></div>`).join('')}</div>
     </div>`;
 }
-// Readable detail view, kept separate from the compact combat card.
+// Independent reference view: attack dossier | monster portrait and passive | trail dossier.
 export function monsterDetails(id, opts = {}) {
     const m = MONSTER[id], b = BIG[id];
     if (!m || !b) return monsterCard(id, { big: true });
     const lv = ['', 'I', 'II', 'III'][m.level];
-    const have = opts.have || [];
-    const vulns = (b.vulns || []).map((text, i) => ({ text, n: i + 1, active: have.includes(i + 1) }))
+    const vulns = (b.vulns || []).map((text, i) => ({ text, n: i + 1, active: (opts.have || []).includes(i + 1) }))
         .sort((a, z) => Number(z.active) - Number(a.active));
-    const disabledAttackNames = new Set(vulns.filter(v => v.active).flatMap(v => {
-        const found = [...v.text.matchAll(/игнорируйте особую атаку монстра «([^»]+)»/gi)];
-        return found.map(x => x[1].toLocaleLowerCase('ru'));
-    }));
-    return `<div class="monster-details">
-        <section class="md-rules"><h3 class="md-threat">${claws(1)}<span>Особые атаки</span></h3>
-            ${b.attacks.map((a, i) => `<article class="${disabledAttackNames.has(a.name.toLocaleLowerCase('ru')) ? 'inactive' : ''}"><b>${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`).join('')}
-            <h3 class="md-discard">Способность сброса</h3><article><b>${esc(b.discard.name)}</b><p>${esc(b.discard.text)}</p></article>
+    const disabledNames = new Set(vulns.filter(v => v.active).flatMap(v =>
+        [...v.text.matchAll(/игнорируйте особую атаку монстра «([^»]+)»/gi)].map(match => match[1].toLocaleLowerCase('ru'))));
+    const terrain = opts.terrain || m.terrain || 'water';
+    return `<div class="monster-reference">
+        <section class="mr-attacks"><header><span class="mr-header-icon">${claws(1)}</span><h3>Особые атаки</h3></header>
+            <div class="mr-attack-list">${b.attacks.map((a, i) => `<article class="mr-attack ${disabledNames.has(a.name.toLocaleLowerCase('ru')) ? 'is-suppressed' : ''}"><span class="mr-attack-number">${claws(i + 1)}<b>${VROMAN[i]}</b></span><div><h4>${esc(a.name)}</h4><p>${esc(a.text)}</p></div></article>`).join('')}</div>
+            <article class="mr-discard"><h4>${icon('deck')} Способность сброса · ${esc(b.discard.name)}</h4><p>${esc(b.discard.text)}</p></article>
         </section>
-        <section class="md-portrait"><div class="md-art" style="background-image:${artCss(id, '#5a2a2a', 'skull')}"></div>
-            <div class="md-heading"><h3>${esc(m.name)}</h3><span>Уровень ${lv} · Жизнь ${m.life}</span></div>
-            <div class="md-passive"><b>Особая способность</b><p>${esc(m.ability)}</p></div></section>
-        <section class="md-vulns"><h3>Уязвимости</h3>${vulns.map(v => `<article class="${v.active ? 'have' : 'inactive'}"><span class="md-vicon"><img src="assets/tokens/${esc(opts.terrain || m.terrain || 'water')}.png" alt="Жетон следа">${v.active ? '<b aria-label="Есть жетон">✓</b>' : ''}</span><span class="md-vtext"><b>${VROMAN[v.n - 1]}</b><span>${esc(v.text)}</span></span></article>`).join('')}</section>
+        <section class="mr-monster"><div class="mr-art" style="background-image:${artCss(id, '#5a2a2a', 'skull')}"></div>
+            <div class="mr-heading"><h2>${esc(m.name)}</h2><span>Уровень ${lv} · жизнь ${m.life}</span></div>
+            <div class="mr-ability"><b>Особая способность</b><p>${esc(m.ability)}</p></div></section>
+        <section class="mr-trails"><header><h3>Уязвимости</h3><span class="mr-trail-key"><img src="assets/tokens/${esc(terrain)}.png" alt=""> След</span></header>
+            ${vulns.length ? vulns.map(v => `<article class="mr-vuln ${v.active ? 'is-active' : ''}"><div class="mr-vuln-mark"><img src="assets/tokens/${esc(terrain)}.png" alt=""><b>${v.active ? '✓' : VROMAN[v.n - 1]}</b></div><p>${esc(v.text)}</p></article>`).join('') : '<p class="mr-empty">У этого монстра нет уязвимостей.</p>'}
+        </section>
     </div>`;
 }
 export function bigMonsterBack(id, opts = {}) {

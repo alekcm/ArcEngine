@@ -165,7 +165,7 @@ function renderMonsters(v) {
             const myArmor = p ? armor[Math.max(0, Math.min(4, p.track))] : '—';
             const move = LEG_MOVE[L.moveDeck?.[0]];
             S.board && S.board.focus(L.loc);
-            openViewer(MONSTER[L.mon].name + ' — легендарный монстр', `<div class="legend-details"><section><h3>${icon('bite')} Особые атаки</h3>${LEGEND[L.mon].attacks.map((a,i)=>`<article><b>${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`).join('')}</section><div class="legend-center">${legendCard(L.mon, { big: true })}<p><b>${esc(LEGEND[L.mon].ability)}</b></p></div><section><h3>Охота</h3><article><b>Ваша броня: ${myArmor}</b><p>Броня снижает урон, полученный монстром, в каждом вашем ходу битвы.</p></article><article><b>Следующее перемещение</b><p>${esc(move ? LOC[move.main]?.name : 'Карта перемещения ещё не открыта')}</p></article></section></div>`, 'legend-viewer');
+            openViewer(MONSTER[L.mon].name + ' — легендарный монстр', `<div class="legend-reference"><section class="legend-attacks"><h3>${icon('bite')} Особые атаки</h3>${LEGEND[L.mon].attacks.map((a,i)=>`<article><b>${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`).join('')}</section><div class="legend-center">${legendCard(L.mon, { big: true })}<p><b>${esc(LEGEND[L.mon].ability)}</b></p></div><section class="legend-facts"><h3>Охота</h3><article><b>Ваша броня: ${myArmor}</b><p>Броня снижает урон, полученный монстром, в каждом вашем ходу битвы.</p></article><article><b>Следующее перемещение</b><p>${esc(move ? LOC[move.main]?.name : 'Карта перемещения ещё не открыта')}</p></article></section></div>`, 'legend-viewer');
         };
         el.onclick = show;
         el.setAttribute('role', 'button');

@@ -174,7 +174,7 @@ export function initZoom() {
         cur = null; hosts = [];
     };
     const show = (on) => {
-        const c = on && over && over.closest ? over.closest('.card.action, .card.attack, .card.mutagen, .evcard') : null;
+        const c = on && over && over.closest ? over.closest('.card.action, .card.mage-action, .card.attack, .card.mutagen, .evcard') : null;
         if (c === cur) return;
         reset();
         if (!c) return;
