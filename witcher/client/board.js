@@ -3,7 +3,7 @@
 /* global BABYLON */
 import { SCHOOLS } from '/shared/data/rules-data.mjs';
 import { MONSTER, LOC } from '/shared/engine/util.mjs';
-import { toonMaterial, inkMini } from './toon.js';
+import { toonMaterial } from './toon.js';
 import { Relief, BOARD_TOON } from './relief.js';
 
 // Board pins: pixel coordinates of the location number badges on Игровой стол.jpg.
@@ -265,8 +265,7 @@ export class Board {
             model.parent = root; model.position.y = 0.034;
             model.scaling.setAll(scale);
             model.isPickable = false;
-            model.material = toonMaterial(this.scene, name + 'mm', color);
-            inkMini(model, height);
+            model.material = toonMaterial(this.scene, name + 'mm', color, null, true);
             this.shadows.addShadowCaster(model);
             model.receiveShadows = true;
         }
@@ -564,8 +563,7 @@ export class Preview {
         if (data) {
             const m = buildMesh(this.scene, data, 'pvm');
             m.parent = root;
-            m.material = toonMaterial(this.scene, 'pvmat', SCHOOLS[school].color);
-            inkMini(m, 1);
+            m.material = toonMaterial(this.scene, 'pvmat', SCHOOLS[school].color, null, true);
             this.pm = m;
         }
         this.node = root;

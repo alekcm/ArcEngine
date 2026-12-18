@@ -26,7 +26,7 @@ client/                 браузер: app.js (связь, события, кл
                         миниатюры, камера), hud.js, prompt.js, fight.js, poker.js, lobby.js,
                         cards.js (лица карт; арт — client/art/<ID>.*, иначе заглушка), icons.js (SVG),
                         sound.js (процедурный звук), store.js (Store — не localStorage напрямую),
-                        toon.js (плоский цвет + тушь по выпуклым рёбрам), fonts/ (OFL, LICENSE.md)
+                        toon.js (toon-материал и тушь по переходам нормалей миниатюр), fonts/ (OFL, LICENSE.md)
 client/assets/cards/    рамки, медальоны, глифы, пергамент — вырезаны tools/frames.mjs из сканов
 client/assets/continent.jpg  поле (вырезано из Witcher/Прочее/Игровой стол.jpg)
 tools/check.mjs         ЕДИНЫЕ ВОРОТА — гонять перед коммитом

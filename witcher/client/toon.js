@@ -1,20 +1,18 @@
-// Waha's toon lighting and EdgesRenderer ink, adapted to the Witcher miniatures.
-// Its hard-surface models have strong creases; the scanned Witcher models are much smoother.
-// Use a lower crease threshold and wider ink so their internal lines remain visible too.
-// Babylon's line shader offsets in clip space: width still depends on camera distance and FOV,
-// not just model size. Scaling the waha width by height / 27 alone made the ink nearly invisible.
+// Waha's toon lighting, adapted to the scanned Witcher miniatures. Their dense,
+// smooth triangles make Waha's individual crease edges appear as disconnected dots.
+// Miniature materials instead ink screen-space normal changes on the surface itself.
+// The board and relief use the same lighting without the miniature ink.
 
 export const TOON = { bands: 4, soft: 0.02, low: 0.48, spec: 0.25, specSize: 0.075, rim: 0.28, rimWidth: 0.24 };
-const WAHA_MINI = 27, WAHA_INK_WIDTH = 20;
-export const INK = { angle: 25, color: 0x171717, widthPerUnit: 2.5 * WAHA_INK_WIDTH / WAHA_MINI };
 
 class ToonPlugin extends BABYLON.MaterialPluginBase {
-    constructor(material, cfg) {
-        super(material, 'ArcToon', 500, { ARCTOON: true }, true, true);
+    constructor(material, cfg, ink) {
+        super(material, 'ArcToon', 500, { ARCTOON: true, ARCINK: false }, true, true);
         this.cfg = cfg || TOON;
+        this.ink = !!ink;
     }
     getClassName() { return 'ArcToonPlugin'; }
-    prepareDefines(defines) { defines.ARCTOON = true; }
+    prepareDefines(defines) { defines.ARCTOON = true; defines.ARCINK = this.ink; }
     getUniforms() {
         return {
             ubo: [{ name: 'arcToonA', size: 4, type: 'vec4' }, { name: 'arcToonB', size: 4, type: 'vec4' }],
@@ -70,27 +68,23 @@ if (arcToonB.y > 0.0) {
     float arcR = smoothstep(arcE - 0.05, arcE + 0.05, arcF) * arcToonB.y;
     color.rgb += baseColor.rgb * arcR;
 }
+#ifdef ARCINK
+// Detect surface detail rather than drawing each tiny triangle edge. Keeping the
+// ink inside the material means it is depth-tested and never appears through the model.
+float arcCrease = length(dFdx(normalW)) + length(dFdy(normalW));
+float arcInk = smoothstep(0.18, 0.21, arcCrease);
+color.rgb = mix(color.rgb, vec3(0.09), arcInk);
+#endif
 #endif
 `,
 };
 
 /** A solid-colour toon material for a miniature. */
-export function toonMaterial(scene, name, hex, cfg) {
+export function toonMaterial(scene, name, hex, cfg, ink = false) {
     const m = new BABYLON.StandardMaterial(name, scene);
     m.diffuseColor = BABYLON.Color3.FromHexString(hex);
     m.specularColor = new BABYLON.Color3(0.34, 0.31, 0.25);
     m.specularPower = 36;
-    if (BABYLON.MaterialPluginBase) m.arcToon = new ToonPlugin(m, cfg ? Object.assign({}, TOON, cfg) : TOON);
+    if (BABYLON.MaterialPluginBase) m.arcToon = new ToonPlugin(m, cfg ? Object.assign({}, TOON, cfg) : TOON, ink);
     return m;
-}
-
-/**
- * Ink edges as World3D.inkMesh does them: EdgesRenderer on creases sharper than INK.angle.
- * height — the miniature's longest dimension in world units (waha uses 27).
- */
-export function inkMini(mesh, height = 1) {
-    mesh.enableEdgesRendering(Math.cos(INK.angle * Math.PI / 180), true);
-    mesh.edgesWidth = INK.widthPerUnit * height;
-    const c = BABYLON.Color3.FromInts((INK.color >> 16) & 255, (INK.color >> 8) & 255, INK.color & 255);
-    mesh.edgesColor = new BABYLON.Color4(c.r, c.g, c.b, 1);
 }
