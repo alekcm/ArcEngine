@@ -168,8 +168,10 @@ export function renderFight() {
     }
 
     // Hand cards are big (readable without zoom); when they do not fit they overlap like a fan.
+    // The card size mirrors .card.action.huge in style.css: @media (max-height: 900px), (max-width: 1300px).
     const handN = p ? p.hand.filter(id => !combo.includes(id)).length : 0;
-    const overlap = handN > 1 ? Math.max(0, (handN * ((window.innerHeight <= 900 ? 214 : 250) + 8) - Math.min(window.innerWidth - 40, 1500)) / (handN - 1)) : 0;
+    const handW = window.innerHeight <= 900 || window.innerWidth <= 1300 ? 214 : 250;
+    const overlap = handN > 1 ? Math.max(0, (handN * (handW + 8) - Math.min(window.innerWidth - 40, 1500)) / (handN - 1)) : 0;
     const hand = p ? p.hand.map((id, i) => {
         if (combo.includes(id)) return '';
         let ok = myStage;

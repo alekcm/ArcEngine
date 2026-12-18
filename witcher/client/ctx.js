@@ -37,9 +37,114 @@ export function banner(title, sub = '', ms = 1600) {
     clearTimeout(bannerTimer);
     bannerTimer = setTimeout(() => b.classList.remove('show'), ms);
 }
+/** Text for an HTML attribute (title, data-why): escapes the markup characters. */
+function attr(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 /** Button markup; a disabled button carries its reason in a hover tooltip (on a wrapper,
- *  because disabled buttons do not receive pointer events everywhere). */
-export function btn({ id, label, why = null, primary = false, small = false, icon = '', key = '', data = '' }) {
-    const b = `<button class="btn ${primary ? 'primary' : ''} ${small ? 'small' : ''}" ${id ? `id="${id}"` : ''} ${data} ${why ? 'disabled' : ''}>${icon}${label}${key ? ` <kbd>${key}</kbd>` : ''}</button>`;
-    return why ? `<span class="whywrap" data-why="${String(why).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">${b}</span>` : b;
+ *  because disabled buttons do not receive pointer events everywhere). title — the tooltip;
+ *  for an icon-only button (no label) it is also the aria-label. */
+export function btn({ id, label, why = null, primary = false, small = false, icon = '', key = '', data = '', title = '' }) {
+    const t = title ? ` title="${attr(title)}"` : '';
+    const aria = title && !label ? ` aria-label="${attr(title)}"` : '';
+    const b = `<button class="btn ${primary ? 'primary' : ''} ${small ? 'small' : ''}" ${id ? `id="${id}"` : ''} ${data}${t}${aria} ${why ? 'disabled' : ''}>${icon}${label}${key ? ` <kbd>${key}</kbd>` : ''}</button>`;
+    return why ? `<span class="whywrap" data-why="${attr(why)}">${b}</span>` : b;
+}
+
+// ─── Styled dialogs instead of the native prompt()/confirm(): the #ask overlay, Enter/Esc, a Promise result. ───
+let askDone = null;
+
+export const askVisible = () => askDone != null;
+
+function askClose(result) {
+    const done = askDone;
+    askDone = null;
+    const box = $('ask');
+    if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+    const hud = $('hud');
+    if (hud) hud.inert = false;   // the table behind the dialog takes the keyboard back
+    if (done) done(result);
+}
+
+/** Cancel the open dialog (Esc anywhere, incl. focus outside the box). */
+export function askDismiss() { if (askDone) askClose(null); }
+
+function askBox(title, text) {
+    const box = $('ask');
+    box.innerHTML = '';
+    const d = document.createElement('div');
+    d.className = 'askbox';
+    const h = document.createElement('h3');
+    h.textContent = title;
+    d.append(h);
+    if (text) {
+        const p = document.createElement('p');
+        p.textContent = text;
+        d.append(p);
+    }
+    box.append(d);
+    box.classList.remove('hidden');
+    box.onclick = (e) => { if (e.target === box) askDismiss(); };   // a click on the dim backdrop — cancel
+    const hud = $('hud');
+    if (hud) hud.inert = true;    // focus and keys stay in the dialog, not in the table behind it
+    return d;
+}
+
+/** Promise<string|null> — a one-line text dialog (the game's style of prompt()). */
+export function askText(title, value = '', ok = 'OK') {
+    if (askDone) askClose(null);
+    return new Promise((resolve) => {
+        askDone = resolve;
+        const d = askBox(title, null);
+        const input = document.createElement('input');
+        input.value = String(value);
+        input.maxLength = 80;
+        const row = document.createElement('div');
+        row.className = 'row';
+        const okB = document.createElement('button');
+        okB.className = 'btn primary';
+        okB.textContent = ok;
+        const cancelB = document.createElement('button');
+        cancelB.className = 'btn';
+        cancelB.textContent = 'Отмена';
+        row.append(cancelB, okB);
+        d.append(input, row);
+        input.focus();
+        input.select();
+        const submit = () => askClose(input.value);
+        okB.onclick = submit;
+        cancelB.onclick = () => askClose(null);
+        input.onkeydown = (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submit(); }
+        };
+        d.onkeydown = (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); askClose(null); }
+        };
+    });
+}
+
+/** Promise<boolean> — a yes/cancel dialog (the game's style of confirm()). */
+export function askConfirm(title, text, ok = 'Да', cancel = 'Нет') {
+    if (askDone) askClose(null);
+    return new Promise((resolve) => {
+        askDone = resolve;
+        const d = askBox(title, text);
+        const row = document.createElement('div');
+        row.className = 'row';
+        const okB = document.createElement('button');
+        okB.className = 'btn primary';
+        okB.textContent = ok;
+        const cancelB = document.createElement('button');
+        cancelB.className = 'btn';
+        cancelB.textContent = cancel;
+        row.append(cancelB, okB);
+        d.append(row);
+        okB.focus();
+        okB.onclick = () => askClose(true);
+        cancelB.onclick = () => askClose(false);
+        d.onkeydown = (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); askClose(false); }
+        };
+    });
 }

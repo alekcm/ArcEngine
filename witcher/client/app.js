@@ -1,7 +1,7 @@
 // Client entry: connection and reconnect, message routing, event feedback (sound, banners,
 // camera), hotkeys. Rendering lives in lobby.js, hud.js, prompt.js, fight.js, poker.js; the 3D
 // table in board.js.
-import { S, $, send, cmd, toast, banner, me } from './ctx.js';
+import { S, $, send, cmd, toast, banner, me, askVisible, askDismiss } from './ctx.js';
 import { Store } from './store.js';
 import { Board } from './board.js';
 import { loadArtIndex, esc } from './cards.js';
@@ -218,6 +218,8 @@ window.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && e.target.id === 'chatInput') return;
         if (e.key !== 'Escape') return;
     }
+    // The save/lobby dialog owns the keyboard while it is open (its box handles Enter/Esc itself).
+    if (askVisible()) { if (e.key === 'Escape') askDismiss(); return; }
     if (!S.view) { if (e.key === 'Enter' && $('lStart')) $('lStart').click(); return; }
     // While a viewer/help overlay is open only its own Esc works: a stray Enter must not
     // answer a prompt hidden underneath.

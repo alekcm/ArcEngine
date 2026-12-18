@@ -1,6 +1,6 @@
 // Table HUD: participants, phase bar, monsters, card row, actions with reasons, hand, own
 // tableau, log/chat, move payment and the map tooltip.
-import { S, $, cmd, send, me, btn, toast } from './ctx.js';
+import { S, $, cmd, send, me, btn, toast, askText, askConfirm } from './ctx.js';
 import { bombOf } from '/shared/data/bombs-data.mjs';
 import { icon, TERRAIN_COLOR, SKILL_ICON } from './icons.js';
 import { actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, bigMonsterCard, bigMonsterBack, legendCard, ruinToken } from './cards.js';
@@ -41,8 +41,10 @@ export function renderHud() {
 
 // ---------------------------------------------------------------------------------------------
 function renderPlayers(v) {
+    const box = $('players');
+    const st = box.scrollTop;   // a re-render must not lose the scroll of a long table
     const act = v.turn ? v.turn.seat : -1;
-    $('players').innerHTML = v.players.map(p => {
+    box.innerHTML = v.players.map(p => {
         const sc = SCHOOLS[p.school];
         const tr = Array.from({ length: WIN }, (_, i) => `<i class="${i < p.track ? 'on' : ''}"></i>`).join('');
         const tracks = ['forest', 'mountain', 'water'].map(t => `<span class="c-${t}" title="Жетон следа: ${TERRAIN_NAME[t]}">${icon('track', p.trackTokens[t] ? 'on' : '')}</span>`).join('');
@@ -67,20 +69,21 @@ function renderPlayers(v) {
             <div class="troph" title="${esc(p.trophies.map(trophyLabel).join(', ') || 'Трофеев нет')}">${tr}<small>${p.track}/${WIN} трофеев${v.legend ? ` · броня ${ARMOR[v.legend.side][Math.min(4, p.track)]}` : ''}</small></div>
         </div>`;
     }).join('');
-    for (const el of $('players').querySelectorAll('.pl')) el.onclick = () => openPlayer(Number(el.dataset.seat));
-    for (const b of $('players').querySelectorAll('[data-player-info]')) b.onclick = (e) => { e.stopPropagation(); openPlayer(Number(b.dataset.playerInfo)); };
+    box.scrollTop = st;
+    for (const el of box.querySelectorAll('.pl')) el.onclick = () => openPlayer(Number(el.dataset.seat));
+    for (const b of box.querySelectorAll('[data-player-info]')) b.onclick = (e) => { e.stopPropagation(); openPlayer(Number(b.dataset.playerInfo)); };
 }
 
 function renderTop(v) {
     const t = v.turn;
     const p = t ? v.players[t.seat] : null;
     const ph = !t ? 0 : v.fight ? 2 : t.phase;
-    const step = (n, label) => `<span class="${ph === n ? 'on' : ph > n ? 'done' : ''}">${label}</span>`;
+    const step = (n, label, tip) => `<span class="${ph === n ? 'on' : ph > n ? 'done' : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${label}</span>`;
     $('topbar').innerHTML = `<span class="round">Раунд ${v.round}</span>
-        ${p ? `<span class="who" style="--sc:${SCHOOLS[p.school].color}"><i></i>${esc(p.name)}</span>` : ''}
-        <div class="phases">${step(1, 'I. Путь')}${step(2, v.fight ? 'II. Битва' : 'II. Битва / медитация / исследование')}${step(3, 'III. Развитие')}</div>
-        ${S.you != null && v.players[S.you] ? btn({ id: 'topDeck', label: 'Моя колода', icon: icon('deck'), small: true }).replace('<button', '<button title="Все карты колоды, вместе с рукой и сбросом"') : ''}
-        ${v.solo ? '<span style="color:var(--dim)">Одиночная игра</span>' : ''}${modeTag(v)}`;
+        ${p ? `<span class="who" style="--sc:${SCHOOLS[p.school].color}"><i></i><span class="nm">${esc(p.name)}</span></span>` : ''}
+        <div class="phases">${step(1, 'I. Путь', 'Перемещение и действие локации')}${step(2, v.fight ? 'II. Битва' : 'II. Действие', 'II: битва, медитация или исследование')}${step(3, 'III. Развитие', 'Добор до 3 карт и покупка карты из ряда')}</div>
+        ${S.you != null && v.players[S.you] ? btn({ id: 'topDeck', label: 'Моя колода', icon: icon('deck'), small: true, title: 'Все карты колоды, вместе с рукой и сбросом' }) : ''}
+        ${v.solo ? '<span class="solotag" style="color:var(--dim)">Одиночная игра</span>' : ''}${modeTag(v)}`;
     const deck = $('topDeck'); if (deck) deck.onclick = () => openMyDeck();
 }
 /** Mode badge with the active house rules in its tooltip; the alt balance gets its own mark. */
@@ -95,18 +98,18 @@ function renderTools() {
     const u = S.undo || {};
     const canUndo = u.depth > 0 && (u.self || S.host);
     $('tools').innerHTML = [
-        btn({ id: 'tRow', label: '', icon: icon('card'), small: true, key: 'R' }).replace('<button', '<button title="Ряд карт"'),
-        btn({ id: 'tUndo', label: '', icon: icon('undo'), small: true, key: 'Z', why: canUndo ? null : (u.depth ? 'Отменить чужое или открывшее скрытое действие может только хозяин стола' : 'Нечего отменять') }).replace('<button', `<button title="Отменить: ${esc(u.label || '')}"`),
-        S.host ? btn({ id: 'tSave', label: '', icon: icon('save'), small: true }).replace('<button', '<button title="Сохранить партию"') : '',
-        S.host ? btn({ id: 'tLobby', label: 'Лобби', small: true }).replace('<button', '<button title="Завершить партию и вернуться в лобби (сохраните её перед этим)"') : '',
-        btn({ id: 'tSound', label: '', icon: icon(isMuted() ? 'mute' : 'sound'), small: true }).replace('<button', '<button title="Звук"'),
-        btn({ id: 'tHelp', label: '', icon: icon('help'), small: true, key: 'F1' }).replace('<button', '<button title="Справка и горячие клавиши"'),
+        btn({ id: 'tRow', label: '', icon: icon('card'), small: true, key: 'R', title: 'Ряд карт' }),
+        btn({ id: 'tUndo', label: '', icon: icon('undo'), small: true, key: 'Z', title: `Отменить: ${u.label || ''}`, why: canUndo ? null : (u.depth ? 'Отменить чужое или открывшее скрытое действие может только хозяин стола' : 'Нечего отменять') }),
+        S.host ? btn({ id: 'tSave', label: '', icon: icon('save'), small: true, title: 'Сохранить партию' }) : '',
+        S.host ? btn({ id: 'tLobby', label: 'Лобби', small: true, title: 'Завершить партию и вернуться в лобби (сохраните её перед этим)' }) : '',
+        btn({ id: 'tSound', label: '', icon: icon(isMuted() ? 'mute' : 'sound'), small: true, title: 'Звук' }),
+        btn({ id: 'tHelp', label: '', icon: icon('help'), small: true, key: 'F1', title: 'Справка и горячие клавиши' }),
     ].join('');
     const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
     on('tRow', () => { S.ui.rowOpen = !S.ui.rowOpen; renderRow(S.view); });
     on('tUndo', () => send({ t: 'undo' }));
-    on('tSave', () => { const n = prompt('Название сохранения', ''); if (n !== null) send({ t: 'save', name: n }); });
-    on('tLobby', () => { if (confirm('Вернуться в лобби? Несохранённая партия будет потеряна (автосохранение — в списке сохранений).')) send({ t: 'newGame' }); });
+    on('tSave', () => { askText('Название сохранения', '', 'Сохранить').then(n => { if (n !== null) send({ t: 'save', name: n }); }); });
+    on('tLobby', () => { askConfirm('Вернуться в лобби?', 'Несохранённая партия будет потеряна (автосохранение — в списке сохранений).', 'В лобби').then(ok => { if (ok) send({ t: 'newGame' }); }); });
     on('tSound', () => { setMuted(!isMuted()); renderTools(); });
     on('tHelp', () => openHelp());
 }
@@ -324,6 +327,12 @@ function renderHand(v) {
     const p = me();
     const el = $('hand');
     if (!p || !p.hand || v.fight) { el.innerHTML = ''; return; }
+    // Fit the row between the side panels: the wider the hand, the smaller the printed cards.
+    const bw = $('bottom').clientWidth || 900;
+    const hcw = Math.max(76, Math.min(128, Math.floor((bw - 24) / Math.max(1, p.hand.length)) + 6));
+    el.style.setProperty('--hcw', hcw + 'px');
+    el.style.setProperty('--hch', Math.round(hcw * 199 / 128) + 'px');
+    el.style.setProperty('--hk', (hcw / 579).toFixed(4));
     const pay = S.ui.pay;
     el.innerHTML = p.hand.map(id => {
         let cls = '';
@@ -594,4 +603,13 @@ export function openHelp() {
     $('hClose').onclick = () => el.classList.add('hidden');
     el.onclick = (e) => { if (e.target === el) el.classList.add('hidden'); };
 }
+// The hand is fitted to the space between the side panels — re-measure on a window resize.
+let handResize = 0;
+window.addEventListener('resize', () => {
+    if (handResize || !S.view) return;
+    handResize = requestAnimationFrame(() => {
+        handResize = 0;
+        if (S.view && !$('hud').classList.contains('hidden')) renderHand(S.view);
+    });
+});
 export { fxText };
