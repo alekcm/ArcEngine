@@ -390,6 +390,7 @@ const EUView = {
                     id: sc.id,
                     title: sc.title,
                     offLimitsAreas: (sc.offLimitsAreas || []).slice(),
+                    offLimitsSeas: (sc.offLimitsSeas || []).slice(),
                     firstPlayer: sc.firstPlayer || null,
                     startYear: sc.startYear || EUGeography.year(state),
                     canChoose: state.phase === 'lobby',

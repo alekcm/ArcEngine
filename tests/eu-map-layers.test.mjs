@@ -117,10 +117,12 @@ test('religion legend follows new snapshots and shows only faiths actually prese
     const { hud, state, view, legend, click } = hudTable();
     click('religion');
     assert.doesNotMatch(legend.innerHTML, /Протестантизм|Контрреформация/);
-    for (const id of ['catholic', 'orthodox', 'muslim', 'diverse', 'unknown']) {
+    for (const id of ['catholic', 'orthodox', 'muslim', 'diverse']) {
         assert.ok(legend.innerHTML.includes(P.religions[id].label));
         assert.ok(legend.innerHTML.includes(P.religions[id].color));
     }
+    // "Не указаны" is a painter's fallback, not a faith: the legend omits it.
+    assert.ok(!legend.innerHTML.includes(P.religions.unknown.label));
     state.areaFaiths = { SEINE: 'protestant', BOHEMIA: 'counter-reformed' };
     hud.setTurn(view());
     assert.equal(hud._mapLayer, 'religion');

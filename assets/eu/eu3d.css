@@ -15,6 +15,8 @@
 html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #172e35; color: var(--text); font: 12px var(--sans); }
 button, input, select { font: inherit; }
 button { color: inherit; cursor: pointer; }
+/* No browser default face: an unstyled button must never flash white over the dark panels. */
+button { background: transparent; border: 1px solid transparent; border-radius: 2px; }
 button:disabled { cursor: not-allowed; opacity: .45; }
 button, input, select { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
@@ -129,6 +131,11 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .event-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 40%, #16272c80); }
 .event-art i { position: absolute; right: 8px; bottom: 5px; z-index: 1; color: #fff3cd; font: 600 18px var(--serif); font-style: normal; }
 .event-art > svg { width: 32px; height: 32px; color: #bfab7b; }
+.event-coat { position: absolute; left: 6px; top: 5px; z-index: 1; width: 26px; height: 30px; filter: drop-shadow(0 1px 2px #000c); }
+.event-coat .realm-shield { width: 26px; height: 30px; }
+.event-ducats { position: absolute; left: 6px; bottom: 5px; z-index: 1; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px 1px 4px; border-radius: 10px; background: #16272ccc; border: 1px solid #d8b86a80; color: #f3dd9a; font: 600 11px var(--serif); }
+.event-ducats svg { width: 12px; height: 12px; }
+.event-card.is-faction .event-art { border-bottom-color: #d8b86a80; }
 .event-caption { display: block; padding: 10px 11px; }
 .event-caption > small { display: block; font-size: 7px; letter-spacing: .14em; color: #b5a87d; margin-bottom: 4px; }
 .event-caption > strong { display: block; font: 600 19px/1.05 var(--serif); color: #e5dec8; }
@@ -170,6 +177,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .continent-label { color: #1d312fd4; font: 700 14px var(--serif); letter-spacing: .22em; text-shadow: 0 1px 3px #f0ead4b8; }
 .sea-label { color: #c7dde2a6; font: 600 9px var(--serif); letter-spacing: .15em; text-shadow: 0 1px 2px #0b1b2088; }
 .sea-label.ocean { color: #d0e4e9b8; font-size: 10px; letter-spacing: .18em; }
+.sea-label.closed { color: #8d9a9c80; text-decoration: line-through; text-decoration-color: #b0bcc080; }
 .inset-label { color: #b9bfa8; font: 600 9px var(--sans); letter-spacing: .13em; }
 .compass-label { color: #bdb28c; font: 600 14px var(--serif); }
 .sea-link-label { display: inline-flex; align-items: center; justify-content: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: #142f38eb; border: 1px solid #d8bc7b; color: #f2e4bd; font: 700 9px var(--sans); letter-spacing: .04em; box-shadow: 0 1px 4px #06141980; }
@@ -223,7 +231,11 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .trade-label .merchant-chip.used { opacity: .62; transform: rotate(78deg); }
 .trade-label .pirate-chip { padding: 0 4px; border-radius: 999px; background: #7f221c; border: 1px solid #e0766c; color: #ffe6e3; font-size: 8px; font-weight: 700; }
 .trade-label .expanded-chip { color: #f4d26b; font-size: 9px; line-height: 1; }
-.island-label { color: #d9ecef; background: #12292fe8; border: 1px solid #8fc0c980; border-radius: 2px; padding: 2px 5px; font: 600 9px var(--sans); letter-spacing: .16em; pointer-events: none; }
+.city-port { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 1px); display: inline-grid; place-items: center; width: 11px; height: 11px; border-radius: 50%; background: #f6f1e4; color: #1d2b30; border: 1px solid #1d2b30cc; box-shadow: 0 1px 2px #06121699; pointer-events: none; }
+.city-port svg { width: 8px; height: 8px; }
+.city-port.island { background: #3e7fb0; color: #f3f6f8; border-color: #e6eef2d9; }
+.city-label.capital-label .city-port { width: 13px; height: 13px; }
+.city-label.capital-label .city-port svg { width: 9px; height: 9px; }
 .atlas-label.schematic { display: none; }
 .city-label.capital-label { color: #f7e9c0; background: #132628d9; border-color: #d4b67199; padding: 2px 6px 2px 5px; font: 700 10.5px/1.15 var(--serif); letter-spacing: .04em; text-decoration: none; box-shadow: 0 2px 5px #05111580; }
 .city-label.capital-label::before { width: 6px; height: 6px; border-color: #f7e1a0; }
@@ -346,7 +358,8 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 #eu-connection { position: absolute; top: 80px; left: 50%; transform: translateX(-50%); color: #f6d6b3; background: #623c30; padding: 12px 20px; border: 1px solid #c58b66; z-index: 70; }
 
 /* The campaign opens on the atlas, not in a configuration modal. */
-#eu-lobby { position: absolute; inset: 0; background: linear-gradient(90deg, #0c1a20f5 0%, #0e2027df 22%, #10272c70 48%, #12282f20 64%, #0e202736 100%); pointer-events: auto; }
+#eu-lobby { position: absolute; inset: 0; background: linear-gradient(90deg, #0c1a20f5 0%, #0e2027df 22%, #10272c70 48%, #12282f20 64%, #0e202736 100%); pointer-events: none; }
+#eu-lobby .lobby-heading, #eu-lobby .realm-introduction, #eu-lobby .lobby-panel, #eu-lobby .lobby-caption { pointer-events: auto; }
 .lobby-heading { position: absolute; left: 6.5vw; top: 12vh; }
 .brand-kicker { color: #d4be88; font-size: 10px; letter-spacing: .48em; }
 .lobby-heading h1 { margin: 23px 0 15px; color: #eee5ce; font: 600 clamp(65px, 6.7vw, 113px)/.79 var(--serif); letter-spacing: -.045em; text-shadow: 0 5px 24px #071b25; }
@@ -462,7 +475,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .lobby-caption > span { color: #b7a275; letter-spacing: .15em; font-size: 7px; }
 .lobby-caption b { font: 600 19px var(--serif); font-weight: 600; color: #c4ceba; }
 .lobby-caption small { font-size: 8px; color: #94a79d; }
-#eu-hud.in-lobby > :not(#eu-lobby):not(#eu-card-dialog):not(#eu-toast):not(#eu-codex-tip) { display: none !important; }
+#eu-hud.in-lobby > :not(#eu-lobby):not(#eu-card-dialog):not(#eu-toast):not(#eu-codex-tip):not(#eu-hover) { display: none !important; }
 #eu-hud.in-lobby #eu-toast { top: auto; bottom: 25px; }
 
 /* Native dialog gives keyboard focus containment and Escape for free. */
@@ -1318,7 +1331,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .area-city-list button > span small { flex-basis: 100%; }
 
 /* ── Realm Dossier & clickable owner ───────────────────────────────────────── */
-.province-owner.is-clickable { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; }
+.province-owner.is-clickable { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; background: #13262b; border: 1px solid #8f9e8344; padding: 10px 12px; }
 .province-owner.is-clickable > span { flex: 1; }
 .province-owner.is-clickable:hover { border-color: var(--gold); background: #21383b; }
 .dossier-heading { display: flex; align-items: center; gap: 10px; }
@@ -1387,9 +1400,12 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .variant-body .variant-req { display: block; font-size: 8.5px; color: #cbb685; font-style: italic; }
 /* Realm setup over the open map, once the lobby is done. */
 #eu-hud.in-setup > :not(#eu-setup):not(#eu-view-tools):not(#eu-layer-legend):not(#eu-card-dialog):not(#eu-toast):not(#eu-codex-tip) { display: none !important; }
-#eu-mission-pick { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: 440px; max-height: 58vh; padding: 22px 24px; background: #102127f5; border: 1px solid #c8b07966; box-shadow: 0 20px 60px #06141766, inset 0 0 0 5px #0e1b2033; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8c9c7633 transparent; pointer-events: auto; z-index: 6; }
+/* Starting Missions take the left column's place; the column returns once they are confirmed. */
+#eu-mission-pick { position: absolute; left: 22px; top: 151px; bottom: 96px; width: 330px; max-height: none; padding: 20px 22px; background: #102127f5; border: 1px solid #c8b07966; box-shadow: 0 20px 60px #06141766, inset 0 0 0 5px #0e1b2033; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8c9c7633 transparent; pointer-events: auto; z-index: 6; animation: mission-glow 2.2s ease-in-out infinite; }
 #eu-mission-pick .lobby-missions { margin-top: 12px; }
-#eu-hud.in-mission-pick #eu-hand { visibility: hidden; }
+#eu-hud.in-mission-pick #eu-left { display: none; }
+@keyframes mission-glow { 0%, 100% { border-color: #c8b07966; box-shadow: 0 20px 60px #06141766, 0 0 0 0 #e8cb8000, inset 0 0 0 5px #0e1b2033; } 50% { border-color: #f0d48d; box-shadow: 0 20px 60px #06141766, 0 0 26px 4px #e8cb8066, inset 0 0 0 5px #0e1b2033; } }
+@media (prefers-reduced-motion: reduce) { #eu-mission-pick { animation: none; border-color: #f0d48d; } }
 .city-label.lobby-hidden { display: none !important; }
 #eu-setup { position: absolute; right: 4.5vw; top: 50%; transform: translateY(-50%); width: 416px; max-height: calc(100vh - 64px); padding: 22px 24px; background: #102127f5; border: 1px solid #c8b07966; box-shadow: 0 20px 60px #06141766, inset 0 0 0 5px #0e1b2033; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8c9c7633 transparent; pointer-events: auto; }
 .setup-stage-head { display: flex; gap: 12px; align-items: flex-start; }

@@ -150,6 +150,7 @@ const EUGame3D = {
         if (hud.onContent) hud.onContent(command => this.client.send(command));
         world.onSelect(meta => this.select(meta));
         if (world.onHover && hud.showHover) world.onHover((p, point, row) => hud.showHover(p, point, row));
+        if (world.onCancel) world.onCancel(() => { if (hud._onViewAction) hud._onViewAction('cancel'); });
         if (typeof EUI18n !== 'undefined' && typeof EUI18n.onChange === 'function') {
             EUI18n.onChange(() => {
                 if (this.world && typeof this.world.refreshLabels === 'function') this.world.refreshLabels();
@@ -186,6 +187,8 @@ const EUGame3D = {
             this.hud.toast('Готовим ' + scenario + '…');
         } else if (action === 'preview') {
             this._applyScenarioPreview(this.view);
+        } else if (action === 'name') {
+            if (this.client.connected && payload && payload.name && this.view && this.view.phase === 'lobby') this.client.send({ t: 'setName', name: payload.name });
         } else if (action === 'join') {
             if (!payload.code) return this.hud.toast('Введите код комнаты');
             this._cancelStart();
@@ -229,6 +232,15 @@ const EUGame3D = {
         const inLobby = !view || view.phase === 'lobby';
         const board = view || { phase: 'lobby', seats: [], mats: {} };
         if (!pv || !inLobby) { this.world.setScenarioPreview(null); if (repaint) this.world.applyView(board); return; }
+        // The lobby board shows the side of the map the Scenario is played on
+        // (1618 for Napoleon Rising: Russia exists there), not always 1444.
+        const side = Number(pv.year || 0);
+        if (side && this.map && this.map.year !== side && typeof EUMap !== 'undefined' && EUMap.build) {
+            this.map = EUMap.build(side);
+            if (this.world.setMap) this.world.setMap(this.map);
+            if (this.hud.setMapLayer) this.hud.setMapLayer(this.world._layer || 'political', this.map);
+            repaint = true;
+        }
         const sc = view && view.scenarioLobby && view.scenarioLobby.id === pv.scenario ? view.scenarioLobby : null;
         const realms = sc && Array.isArray(sc.roster) && sc.roster.length ? sc.roster.map(r => r.realm) : pv.realms;
         const offLimits = sc ? sc.offLimitsAreas || [] : pv.offLimits;
@@ -240,12 +252,43 @@ const EUGame3D = {
         for (const s of view && view.seats || []) {
             if (!s.realm) continue;
             const bot = (sc && sc.roster || []).some(r => r.seat === s.seat && r.bot);
-            seats[s.realm] = bot ? { name: botTag, bot: true } : { name: s.you ? you : (s.name || ''), bot: false };
+            const typed = s.you && typeof this.hud.lobbyName === 'function' ? this.hud.lobbyName() : '';
+            seats[s.realm] = bot ? { name: botTag, bot: true } : { name: (s.you && typed) || s.name || (s.you ? you : ''), bot: false };
         }
-        if (!(view && view.seats || []).some(s => s.you && s.realm) && this.hud._realmChoice && realms.includes(this.hud._realmChoice) && !seats[this.hud._realmChoice]) seats[this.hud._realmChoice] = { name: you, bot: false };
+        // The Realm picked in the lobby box is yours at once, under your name.
+        const mine = this.hud._realmChoice;
+        if (mine && realms.includes(mine) && !pv.bots.includes(mine)) {
+            const ownSeat = (view && view.seats || []).find(s => s.you);
+            if (!ownSeat || !ownSeat.realm || ownSeat.realm === mine || !seats[mine] || seats[mine].bot) {
+                const typed = typeof this.hud.lobbyName === 'function' ? this.hud.lobbyName() : '';
+                seats[mine] = { name: typed || (ownSeat && ownSeat.name) || you, bot: false };
+            }
+        }
         for (const id of realms) if (!seats[id]) seats[id] = { name: botTag, bot: true };
-        this.world.setScenarioPreview({ realms, offLimits, seats });
+        this.world.setScenarioPreview({ realms, offLimits, seats, offLimitsSeas: sc && sc.offLimitsSeas || pv.offLimitsSeas || [] });
         if (repaint) this.world.applyView(board);
+        const frameKey = pv.scenario + '|' + side;
+        if (frameKey !== this._lobbyFrameKey) { this._lobbyFrameKey = frameKey; this._frameLobbyScenario(realms, offLimits); }
+    },
+    /** Point the lobby camera at the Scenario's theatre: the lands of its Realms
+     *  framed in the part of the screen the lobby panels leave open. */
+    _frameLobbyScenario(realms, offLimits) {
+        if (!this.map || !this.world || typeof this.world.focus !== 'function') return;
+        const closed = new Set(offLimits || []);
+        const set = new Set(realms || []);
+        let pts = this.map.provinces.filter(p => set.has(p.owner) && !closed.has(p.area) && p.board === 'europe');
+        if (!pts.length) pts = this.map.provinces.filter(p => !closed.has(p.area) && p.board === 'europe');
+        if (!pts.length) return;
+        const xs = pts.map(p => p.x), zs = pts.map(p => p.z);
+        const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+        const aspect = typeof window !== 'undefined' && window.innerHeight ? window.innerWidth / window.innerHeight : 1.7;
+        const fovTan = Math.tan((this.world.camera && this.world.camera.fov || .68) / 2);
+        const needW = (maxX - minX) * 1.35 + 900, needH = (maxZ - minZ) * 1.35 + 900;
+        // Only the middle ~45% of the width is free of lobby panels.
+        const radius = Math.max(1400, Math.min(26000, Math.max(needW / (2 * fovTan * aspect * .45), needH / (2 * fovTan * .78))));
+        const viewW = radius * 2 * fovTan * aspect;
+        const cx = (minX + maxX) / 2 - viewW * .05, cz = (minZ + maxZ) / 2;
+        this.world.focus(cx, cz, radius);
     },
     _cancelStart(message) {
         this._pendingStart = null;
@@ -364,7 +407,7 @@ const EUGame3D = {
             dip: mat.monarch?.dip == null ? '—' : mat.monarch.dip,
             mil: mat.monarch?.mil == null ? '—' : mat.monarch.mil,
         });
-        this.hud.setYear((view.opts && view.opts.startYear) || this.map.year);
+        this.hud.setYear((view.scenarioLobby && view.scenarioLobby.startYear) || (view.opts && view.opts.startYear) || this.map.year);
         const turnPhase = view.turn && view.turn.phase || '';
         const active = this._isActive();
         if (this.world.setCanAct) this.world.setCanAct(active);
@@ -958,7 +1001,6 @@ const EUGame3D = {
             }
             actions.push({ act: 'openDiplo', icon: 'quill', label: T('info.openDiplo', null, 'Дипломатия') });
         }
-        if (province) actions.push({ act: 'openArea', area, icon: 'map', label: T('info.viewArea', null, 'Открыть всю область') });
         return actions;
     },
 
@@ -990,7 +1032,14 @@ const EUGame3D = {
             ['Область', province.area ? EUPresentation.area(province.area) : '—'],
             ['Размер', province.size ? 'большая' : 'малая'],
             ['Религия области', EUPresentation.religion(EUPresentation.areaFaith(province.area, this.view, province.religion)).label],
-            ['Порт', province.port ? 'есть' : 'нет'],
+            ['Порт', (() => {
+                const G = typeof EUGeography !== 'undefined' && EUGeography.port ? EUGeography.port(province.name, this.map.year) : null;
+                if (!G && !province.port) return 'нет';
+                const seas = (G && G.seas || []).map(z => EUPresentation.sea ? EUPresentation.sea(z) : z);
+                const closed = new Set(this.view?.scenarioLobby?.offLimitsSeas || []);
+                const text = seas.map((label, i) => closed.has(String((G.seas || [])[i]).toUpperCase()) ? label + ' (вне игры)' : label).join(', ');
+                return (G && G.island ? 'островной' : 'есть') + (text ? ' · выход в: ' + text : '');
+            })()],
             ['Столица', province.capital ? 'да' : 'нет'],
         ];
         if (st.overlord) rows.push([this._T('info.overlord', null, 'Сюзерен'), EUPresentation.realm(st.overlord)]);

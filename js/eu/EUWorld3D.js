@@ -84,6 +84,7 @@ const EUWorld3D = {
         canvas.addEventListener('pointercancel', stopDrag);
         canvas.addEventListener('pointerleave', () => { stopDrag(); canvas.classList.remove('pointer'); this._hover(null); });
         canvas.addEventListener('wheel', () => { this._focusTween = null; }, { passive: true });
+        canvas.addEventListener('contextmenu', event => event.preventDefault());
         scene.onPointerObservable.add(info => {
             if (info.type === BABYLON.PointerEventTypes.POINTERMOVE) {
                 if (info.event.buttons) return;
@@ -92,8 +93,15 @@ const EUWorld3D = {
                 canvas.classList.toggle('pointer', !!(meta && meta.kind));
                 this._hover(meta, info.event);
             }
-            if (info.type !== BABYLON.PointerEventTypes.POINTERUP || !down || down.button !== 0) return;
+            if (info.type !== BABYLON.PointerEventTypes.POINTERUP || !down) return;
             const event = info.event;
+            // A short right click (no drag: dragging rotates the camera) cancels
+            // the current order or selection, like Escape.
+            if (down.button === 2) {
+                if (Math.hypot(event.clientX - down.x, event.clientY - down.y) <= 6 && this._cancelCb) this._cancelCb();
+                return;
+            }
+            if (down.button !== 0) return;
             if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6) return;
             const hit = scene.pick(scene.pointerX, scene.pointerY, mesh => !!(mesh.metadata && mesh.metadata.kind));
             if (this._selectCb) {
@@ -1022,6 +1030,7 @@ const EUWorld3D = {
         this._tradeNodes = new Map(); this._tradeSlots = new Map(); this._tradeTokenKey = ''; this._tradeLabels = [];
         this._worldMode = false; this._schematic = false;
         this._tokens = []; this._moving = []; this._labels = []; this.clearHighlight();
+        this._closedSeasKey = ''; for (const m of this._closedSeaMarks || []) m.dispose(); this._closedSeaMarks = [];
         this._ownerRows = new Map(); this._offLimits = new Set();
         this._labelRoot.replaceChildren(); this._lastPose = '';
         this.buildMap(map);
@@ -1077,11 +1086,38 @@ const EUWorld3D = {
      *  inactive (grey), their towns are plain, and the preview's closed Areas
      *  join the server's. `null` clears it. */
     setScenarioPreview(preview) {
-        const key = preview ? JSON.stringify([[...preview.realms || []], preview.offLimits || [], preview.seats || {}]) : '';
+        const key = preview ? JSON.stringify([[...preview.realms || []], preview.offLimits || [], preview.seats || {}, preview.offLimitsSeas || []]) : '';
         if (key === this._previewKey) return;
         this._previewKey = key;
-        this._preview = preview ? { realms: new Set(preview.realms || []), offLimits: new Set(preview.offLimits || []), seats: preview.seats || {} } : null;
+        this._preview = preview ? { realms: new Set(preview.realms || []), offLimits: new Set(preview.offLimits || []), seats: preview.seats || {}, offLimitsSeas: new Set(preview.offLimitsSeas || []) } : null;
         this._previewDirty = true;
+    },
+    /** Sea Zones the Scenario closes: their names fade and a dark wash marks the
+     *  water, so a fleet is never sent toward a sea that is out of the game. */
+    _refreshClosedSeas(names) {
+        const want = new Set((names || []).map(n => String(n).toUpperCase()));
+        const key = [...want].sort().join('|');
+        if (key === this._closedSeasKey) return;
+        this._closedSeasKey = key;
+        for (const m of this._closedSeaMarks || []) m.dispose();
+        this._closedSeaMarks = [];
+        for (const label of this._labels || []) {
+            if (!label.seaLabel || !label.el || !label.el.classList) continue;
+            const closed = want.has(String(label.seaName).toUpperCase());
+            label.el.classList.toggle('closed', closed);
+            label.el.title = closed ? (typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t('map.seaClosed') : 'Вне игры по сценарию') : '';
+        }
+        if (!want.size || typeof BABYLON === 'undefined' || !this.scene || !this._map || typeof this._map.seaPositionOf !== 'function') return;
+        const mat = this._mat('seaClosedWash', '#2a3034', true); mat.alpha = .42;
+        for (const name of want) {
+            const pos = this._map.seaPositionOf(name);
+            if (!pos) continue;
+            const distant = !!(typeof EUMap !== 'undefined' && EUMap.DISTANT_SEAS && EUMap.DISTANT_SEAS[name.toLowerCase()]);
+            const disc = BABYLON.MeshBuilder.CreateDisc('seaClosed:' + name, { radius: distant ? 900 : 420, tessellation: 40 }, this.scene);
+            disc.rotation.x = Math.PI / 2; disc.position.set(pos.x, 1.6, pos.z);
+            disc.material = mat; disc.isPickable = false;
+            this._closedSeaMarks.push(disc);
+        }
     },
     _displayOwner(owner) {
         if (!owner || !this._lobby || !this._preview) return owner;
@@ -1118,12 +1154,6 @@ const EUWorld3D = {
                     p.z + Math.sin(i / 39 * Math.PI * 2) * radius * 2.35]);
                 const shallow = this._lines('islandRing:' + p.name, [ring], 33.6, '#7ea9a4', .9);
                 if (shallow) this._cityParts.push(shallow);
-                // Only Venice carries the island tag; fourteen «ОСТРОВ» labels in
-                // the Mediterranean would drown the names they are meant to help.
-                if (p.name === 'Venezia') {
-                    this._label(this._t('info.island', 'ОСТРОВ'), p.x + radius * 3.1, p.z + radius * 3.1, 'island-label',
-                        { islandLabel: true, i18nKey: 'info.island', i18nFallback: 'ОСТРОВ' });
-                }
             }
             const base = BABYLON.MeshBuilder.CreateCylinder('cityRim:' + p.name,
                 { diameter: radius * 2, height: 3, tessellation: 24 }, this.scene);
@@ -1262,6 +1292,13 @@ const EUWorld3D = {
         }
     },
 
+    /** Printed harbour of a Province: { island, seas[] } or null. */
+    _portInfo(name) {
+        const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
+        if (!G || typeof G.port !== 'function') return null;
+        const p = G.port(name, this._map && this._map.year);
+        return p ? { island: !!p.island, seas: p.seas || [] } : null;
+    },
     _syncCityLabel(label, owner, status) {
         const el = label && label.el;
         if (!el || typeof el.querySelector !== 'function') return;
@@ -1289,7 +1326,11 @@ const EUWorld3D = {
             if (status.ally) parts.push(`<i class="cb cb-ally${status.allyMine ? ' mine' : ''}" style="--bc:${P.esc(this.colorForRealm(status.ally))}" title="${P.esc(this._t('info.allies', 'Союзник'))}: ${P.esc(P.realm(status.ally))}">★</i>`);
         }
         const coat = owner && typeof P.shield === 'function' ? `<span class="city-coat">${P.shield(owner, 'city-shield')}</span>` : '';
-        el.innerHTML = `${coat}<span class="city-name">${P.esc(name)}</span>${parts.length ? `<span class="city-badges">${parts.join('')}</span>` : ''}`;
+        // The printed harbour mark under a port town: an anchor in a white
+        // circle, blue when the town is an island (reached only by sea).
+        const portInfo = this._portInfo(label.province);
+        const port = portInfo ? `<span class="city-port${portInfo.island ? ' island' : ''}" title="${P.esc(this._t(portInfo.island ? 'info.islandPort' : 'info.port', portInfo.island ? 'Островной порт' : 'Порт'))}: ${P.esc((portInfo.seas || []).map(z => this.seaLabel ? this.seaLabel(z) : z).join(', '))}">${P.icon ? P.icon('anchor') : '⚓'}</span>` : '';
+        el.innerHTML = `${coat}<span class="city-name">${P.esc(name)}</span>${parts.length ? `<span class="city-badges">${parts.join('')}</span>` : ''}${port}`;
         const hasCoat = !!coat;
         if (label._hasCoat !== hasCoat && el.classList && typeof el.classList.toggle === 'function') {
             el.classList.toggle('has-coat', hasCoat);
@@ -1927,6 +1968,7 @@ const EUWorld3D = {
         this._ownerRows = new Map((view.sieges && view.sieges.provinces || []).map(p => [p.name, p]));
         this._offLimits = new Set(view.scenarioLobby && view.scenarioLobby.offLimitsAreas || []);
         if (this._lobby && this._preview) for (const a of this._preview.offLimits) this._offLimits.add(a);
+        this._refreshClosedSeas(this._lobby && this._preview ? [...this._preview.offLimitsSeas || []] : (view.scenarioLobby && view.scenarioLobby.offLimitsSeas || []));
         if (this._previewDirty || this._lobby !== this._previewWasLobby) {
             // A new preview (or leaving the lobby) re-tints every printed town.
             this._previewDirty = false; this._previewWasLobby = this._lobby;
@@ -2135,6 +2177,7 @@ const EUWorld3D = {
     },
     moveToken(token, province) { const p = this._map.provinceByName[province]; if (p && token._rec) this.moveTokenTo(token._rec, p.x, p.z); },
 
+    onCancel(fn) { this._cancelCb = fn; },
     focus(x, z, radius, beta) {
         if (!this.camera) return;
         this._stopInertia();
