@@ -15,6 +15,7 @@
 /* global BABYLON */
 import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses } from './relief-height.mjs';
 import { toonMaterial } from './toon.js';
+import { crossedFirGeometry } from './fir-geometry.mjs';
 import { SHIELD_OFFSETS } from './marker-positions.mjs';
 
 /** Lighting of everything painted on the board (soft bands, no hard glint, a faint rim). */
@@ -658,17 +659,18 @@ export class Relief {
         let seed = 11;
         const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
         const kinds = ['#1f3b2a', '#2b4a2c', '#36502f'].map((hex, k) => {
-            const top = BABYLON.MeshBuilder.CreateCylinder('firT' + k, { diameterTop: 0, diameterBottom: 0.05, height: 0.07, tessellation: 6 }, S);
-            top.position.y = 0.085;
-            const low = BABYLON.MeshBuilder.CreateCylinder('firL' + k, { diameterTop: 0.015, diameterBottom: 0.075, height: 0.08, tessellation: 6 }, S);
-            low.position.y = 0.045;
-            const trunk = BABYLON.MeshBuilder.CreateCylinder('firS' + k, { diameter: 0.014, height: 0.03, tessellation: 4 }, S);
-            trunk.position.y = 0.012;
-            const fir = BABYLON.Mesh.MergeMeshes([top, low, trunk], true);
-            fir.convertToFlatShadedMesh();
+            const fir = new BABYLON.Mesh('fir' + k, S);
+            const data = crossedFirGeometry();
+            const vd = new BABYLON.VertexData();
+            vd.positions = data.positions; vd.indices = data.indices;
+            const normals = [];
+            BABYLON.VertexData.ComputeNormals(vd.positions, vd.indices, normals);
+            vd.normals = normals;
+            vd.applyToMesh(fir);
             fir.material = toonMaterial(S, 'firM' + k, hex, BOARD_TOON);
             fir.material.specularColor = new BABYLON.Color3(0, 0, 0);
-            fir.isPickable = false; fir.receiveShadows = true;
+            fir.material.backFaceCulling = false;
+            fir.isPickable = false; fir.receiveShadows = false;
             return { fir, mats: [] };
         });
         const busy = [...reg.buildings.map(b => ({ x: b.x, y: b.y, r: footPx(b) + 6 })), ...this.holes.map(o => ({ x: o.x, y: o.y, r: Math.max(o.rx, o.ry) + 4 })),
@@ -700,7 +702,6 @@ export class Relief {
             k.mats.forEach((mm, q) => mm.copyToArray(buf, q * 16));
             k.fir.thinInstanceSetBuffer('matrix', buf, 16, true);
             k.fir.thinInstanceRefreshBoundingInfo();
-            this.shadows.addShadowCaster(k.fir);
         }
         this.firCount = (this.firCount || 0) + kinds.reduce((s, k) => s + k.mats.length, 0);
     }

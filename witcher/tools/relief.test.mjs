@@ -2,8 +2,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail } from '../client/relief-height.mjs';
+import { crossedFirGeometry } from '../client/fir-geometry.mjs';
 
 const W = 240, H = 160, BASE = 0.045;
+
+test('world-map firs use only two crossed double-sided triangles', () => {
+    const { positions, indices } = crossedFirGeometry();
+    assert.equal(positions.length / 3, 12);
+    assert.equal(indices.length / 3, 4);
+    assert.ok(Math.max(...positions) <= 0.16);
+});
 /** A synthetic "painting": green grass, a blue-grey massif (left), a thin pale-blue river
  *  through the grass, a parchment plate inside the massif. */
 function painting() {
