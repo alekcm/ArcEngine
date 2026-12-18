@@ -599,6 +599,7 @@ export class Relief {
         this.meshes.push(mesh);
         this.mesh = this.meshes[0];
 
+        this.plantFirs(reg, rgba, field, w, h);
         for (const b of reg.buildings) {
             const p = this.world(b.x, b.y, b.h);
             const build = this['build' + b.kind[0].toUpperCase() + b.kind.slice(1)];
@@ -648,6 +649,60 @@ export class Relief {
         if (p.kind === 'longhouse') return { x: p.x, y: p.y, rx: 18 * (p.size || 1), ry: 14 * (p.size || 1) };
         if (p.kind === 'menhirs') return { x: p.x, y: p.y, rx: 16, ry: 14 };
         return { x: p.x, y: p.y, rx: 15 * (p.size || 1), ry: 14 * (p.size || 1) };
+    }
+
+    /** Low-poly firs where the forest is painted (thin instances: one draw call per colour). */
+    plantFirs(reg, rgba, field, w, h) {
+        const S = this.scene;
+        const [x0, y0] = reg.px;
+        let seed = 11;
+        const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+        const kinds = ['#1f3b2a', '#2b4a2c', '#36502f'].map((hex, k) => {
+            const top = BABYLON.MeshBuilder.CreateCylinder('firT' + k, { diameterTop: 0, diameterBottom: 0.05, height: 0.07, tessellation: 6 }, S);
+            top.position.y = 0.085;
+            const low = BABYLON.MeshBuilder.CreateCylinder('firL' + k, { diameterTop: 0.015, diameterBottom: 0.075, height: 0.08, tessellation: 6 }, S);
+            low.position.y = 0.045;
+            const trunk = BABYLON.MeshBuilder.CreateCylinder('firS' + k, { diameter: 0.014, height: 0.03, tessellation: 4 }, S);
+            trunk.position.y = 0.012;
+            const fir = BABYLON.Mesh.MergeMeshes([top, low, trunk], true);
+            fir.convertToFlatShadedMesh();
+            fir.material = toonMaterial(S, 'firM' + k, hex, BOARD_TOON);
+            fir.material.specularColor = new BABYLON.Color3(0, 0, 0);
+            fir.isPickable = false; fir.receiveShadows = true;
+            return { fir, mats: [] };
+        });
+        const busy = [...reg.buildings.map(b => ({ x: b.x, y: b.y, r: footPx(b) + 6 })), ...this.holes.map(o => ({ x: o.x, y: o.y, r: Math.max(o.rx, o.ry) + 4 })),
+            ...reg.props.filter(p => p.kind === 'field').map(p => ({ x: p.x, y: p.y, r: Math.max(p.w, p.d) / 2 + 4 }))];
+        const seas = REGIONS.flatMap(r => r.sea || []), lands = REGIONS.flatMap(r => r.land || []);
+        const STEP = 9;
+        for (let y = 4; y < h - 4; y += STEP) for (let x = 4; x < w - 4; x += STEP) {
+            const jx = Math.round(x + (rnd() - 0.5) * STEP), jy = Math.round(y + (rnd() - 0.5) * STEP);
+            const i = (jy * w + jx) * 4;
+            if (!isForest(rgba[i], rgba[i + 1], rgba[i + 2])) continue;
+            // a forest pixel alone (a shadow, a dark stroke) is not a forest: most of its neighbours must be
+            let n = 0;
+            for (const [dx, dy] of [[-4, 0], [4, 0], [0, -4], [0, 4]]) { const k = ((jy + dy) * w + jx + dx) * 4; if (isForest(rgba[k], rgba[k + 1], rgba[k + 2])) n++; }
+            if (n < 3 || rnd() < 0.35) continue;
+            if (busy.some(b => Math.hypot(x0 + jx - b.x, y0 + jy - b.y) < b.r)) continue;
+            // nothing grows on the sea (dark-green water reads as forest), except where an island is cut out of it
+            const gx = x0 + jx, gy = y0 + jy;
+            if (seas.some(q => inPoly(q, gx, gy)) && !lands.some(q => inPoly(q, gx, gy))) continue;
+            const ht = field[jy * w + jx];
+            if (ht > 0.24) continue;   // the tree line
+            const p = this.world(x0 + jx, y0 + jy, ht - 0.004);
+            const s = 0.45 + rnd() * 0.35;   // a hut is 0.075: a fir a little taller than its roof
+            const mat = BABYLON.Matrix.Compose(new BABYLON.Vector3(s, s * (0.9 + rnd() * 0.3), s), BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Y, rnd() * 6.28), p);
+            kinds[Math.floor(rnd() * kinds.length)].mats.push(mat);
+        }
+        for (const k of kinds) {
+            if (!k.mats.length) { k.fir.dispose(); continue; }
+            const buf = new Float32Array(k.mats.length * 16);
+            k.mats.forEach((mm, q) => mm.copyToArray(buf, q * 16));
+            k.fir.thinInstanceSetBuffer('matrix', buf, 16, true);
+            k.fir.thinInstanceRefreshBoundingInfo();
+            this.shadows.addShadowCaster(k.fir);
+        }
+        this.firCount = (this.firCount || 0) + kinds.reduce((s, k) => s + k.mats.length, 0);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -937,11 +992,6 @@ export class Relief {
     /** A house: walls, a gabled roof (`pitch` of the depth), windows; `timber` adds the dark
      *  beams of a half-timbered upper storey (Vizima). */
     townHouse(k, x, z, w, d, hh, wall, roof, ry = 0, timber = null, pitch = 0.62, y0 = 0) {
-        // Keep the main castle/landmark geometry, but only build every other small town house.
-        // The kit is unique per city, so the alternating pattern is stable and evenly distributed.
-        const cityHouseIndex = k.cityHouseIndex || 0;
-        k.cityHouseIndex = cityHouseIndex + 1;
-        if (cityHouseIndex % 2) return null;
         if (y0) { k.box(w, hh + 0.04, d, x, y0 + (hh - 0.04) / 2, z, wall, ry); return this.houseTop(k, x, z, w, d, hh, roof, ry, pitch, y0); }
         k.box(w, hh, d, x, hh / 2, z, wall, ry);
         k.roof(w * 1.06, d * 1.12, d * pitch, x, hh, z, roof, ry);
