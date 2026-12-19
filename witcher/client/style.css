@@ -778,7 +778,25 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .monster-details .md-rules { grid-area: rules; }
 .monster-details .md-vulns { grid-area: vulns; }
 .monster-details .md-vulns article { opacity: .48; }
+.monster-details .md-vulns article.no-vulnerabilities { opacity: 1; }
+/* Consistent reference-section headings and clear body text across regular and legendary monsters. */
+.monster-details h3, .monster-details .md-passive > b, .monster-details .md-trophy > b { color: #efc780; font: 700 19px var(--serif); }
+.monster-details .md-passive > b, .monster-details .md-trophy > b { display: block; margin: 0 0 5px; }
+.monster-details .md-passive p { color: #e4cc8a; }
+.monster-details .md-trophy p { color: #eee4d3; text-align: left; }
+#monsters .monster-description { color: #f4ead7; text-shadow: 0 1px 2px #000; }
 .monster-details .md-vulns article.have { opacity: 1; box-shadow: 0 0 0 1px #c9a34a; background: #fff4c822; }
+.md-dagon-trophies { margin-top: 14px; padding-top: 13px; border-top: 1px solid #6d5040; }
+.md-dagon-trophies h3 { font-size: 19px; }
+.md-dagon-trophies > p { color: #d4c7b5; font-size: 12px; }
+.md-dagon-trophies ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.md-dagon-trophies li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: baseline; padding: 5px 7px; border-radius: 5px; background: #31402b; color: #f3ead7; font-size: 11.5px; }
+.md-dagon-trophies li > span { min-width: 0; }
+.md-dagon-trophies li small { text-align: right; white-space: nowrap; color: #c8e0a8; }
+.md-dagon-trophies li.taken { background: #30302e; color: #97948d; }
+.md-dagon-trophies li.taken small { color: #b4b0a8; }
+.md-dagon-trophies li.mine { background: #49391d; color: #f4d995; }
+@media (max-width: 600px) { .md-dagon-trophies ul { grid-template-columns: 1fr; } }
 .monster-details .md-vulns article span { display: flex; align-items: flex-start; gap: 6px; }
 .monster-details .md-vulns .ic { width: 16px; height: 16px; flex: 0 0 16px; color: var(--gold2); }
 .monster-details .md-vulns strong { color: #a9d58b; margin-left: auto; }

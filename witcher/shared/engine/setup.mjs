@@ -125,7 +125,7 @@ export function createGame(opts) {
             seat, name: lp.name || SCHOOLS[school].hero, school, bot: lp.bot || 0, loc: SCHOOLS[school].home,
             ...(mage ? { mage: true, home: null, barrier: 0 } : {}),
             gold, hand: [], deck, discard: [], removed: [], elixirs: [], bombs: [],
-            skills: { combat: 1, defense: 1, alchemy: 1, spec: 1 }, level: 1, shield: 4,
+            skills: { combat: 1, defense: 1, alchemy: 1, spec: 1 }, level: 1, shield: 1,
             trophies: [], track: 0, witcherTrophies: n - 1, trackTokens: { forest: null, mountain: null, water: null },
             hunts: [], quests: [], gear: [], keeps: [], mutagens: [], monstersDefeated: 0, monsterPoints: 0, turns: 0,
             ...(state.exp.includes('legendary') ? { ruins: [] } : {}),

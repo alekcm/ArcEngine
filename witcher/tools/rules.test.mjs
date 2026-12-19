@@ -28,7 +28,7 @@ test('данные: колоды и поле импортированы из md 
     for (const c of [...STARTER, ...COMMON]) assert.ok(['blue', 'red', 'green', 'purple', 'yellow'].includes(c.color), c.id);
 });
 
-test('подготовка (с. 6–8): 10 стартовых карт, броня 4, рука и золото по таблице, 3 монстра', () => {
+test('подготовка (с. 6–8): 10 стартовых карт, щит 1, рука и золото по таблице, 3 монстра', () => {
     for (let n = 1; n <= 5; n++) {
         const st = game(n);
         if (n === 2) {
@@ -39,7 +39,7 @@ test('подготовка (с. 6–8): 10 стартовых карт, брон
         assert.equal(st.slots.filter(s => s.mon).length, 3, `${n} игр.: по монстру на каждый тип местности`);
         st.players.forEach((p, i) => {
             assert.equal(allCards(p).length, 10, 'стартовая колода — 10 карт');
-            assert.equal(p.shield, 4, 'все игроки начинают с 4 брони');
+            assert.equal(p.shield, 1, 'по правилам щит начинает на делении 1');
             assert.equal(p.loc, SCHOOLS[p.school].home, 'ведьмак начинает в своей школе');
             const [hand, gold] = START_RES[n][i];
             assert.equal(p.hand.length, hand, `рука игрока ${i + 1} при ${n} игроках`);

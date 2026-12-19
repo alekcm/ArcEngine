@@ -561,7 +561,7 @@ export class Board {
         const target = track => this.ground(dagonSpot(track));
         if (!st.mini) {
             const m = st.mini = { mon: 'DAGON', loading: true, track: sk.track };
-            const made = await this.makeModel('DAGON', '#3a6a6a', 1.14, 'skmini');
+            const made = await this.makeModel('DAGON', '#3a6a6a', 0.82, 'skmini');
             if (st.mini !== m) { disposeOwned(made.root); return; }
             Object.assign(m, made, { loading: false });
             made.root.position = target(st.desiredTrack);

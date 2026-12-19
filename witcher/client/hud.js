@@ -201,7 +201,7 @@ function renderMonsters(v) {
                 || `<div class="legview">${legendCard(monster.mon, { big: true })}<p>Победив этого монстра, вы побеждаете в игре.</p></div>`;
         } else if (kind === 'dagon') {
             title = 'Дагон — подробная карта';
-            html = monsterDetails('DAGON');
+            html = monsterDetails('DAGON', { owner: p, players: v.players, exp: v.exp });
         } else {
             const slot = v.slots[Number(card.dataset.slot)];
             if (!slot?.mon) return;

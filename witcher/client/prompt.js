@@ -174,7 +174,7 @@ export function initZoom() {
         cur = null; hosts = [];
     };
     const show = (on) => {
-        const c = on && over && over.closest ? over.closest('.card.action, .card.attack, .card.mutagen, .evcard') : null;
+        const c = on && over && over.closest ? over.closest('.card, .evcard, .ruin') : null;
         if (c === cur) return;
         reset();
         if (!c) return;
@@ -198,8 +198,17 @@ export function initZoom() {
     document.addEventListener('keydown', (e) => { if (e.key === 'Alt') { e.preventDefault(); if (pointer && !cur) over = document.elementFromPoint(...pointer) || over; show(true); } });
     document.addEventListener('keyup', (e) => { if (e.key === 'Alt') { e.preventDefault(); show(false); } });
     window.addEventListener('blur', () => show(false));
-    // A re-render replaces the card element: drop the stale state.
-    new MutationObserver(() => { if (cur && !cur.isConnected) reset(); }).observe(document.body, { childList: true, subtree: true });
+    // Suppress native browser tooltips on card faces; the card remains clickable for its full view.
+    const stripCardTitles = (root) => {
+        if (root.matches?.('.card, .evcard, .ruin')) root.removeAttribute('title');
+        root.querySelectorAll?.('.card[title], .evcard[title], .ruin[title]').forEach(node => node.removeAttribute('title'));
+    };
+    stripCardTitles(document.body);
+    // A re-render replaces the card element: drop the stale state and strip titles from new cards.
+    new MutationObserver((records) => {
+        if (cur && !cur.isConnected) reset();
+        for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1) stripCardTitles(node);
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
 }
 
 // Exploration / event card: the card itself on the left (options are clickable on it, like

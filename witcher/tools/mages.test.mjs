@@ -63,6 +63,17 @@ function fightWith(st, mon = 'MON-01', { track = true } = {}) {
 }
 const setHand = (p, ids) => { p.deck.push(...p.hand.filter(x => !ids.includes(x))); p.hand = ids.slice(); for (const id of ids) { let i = p.deck.indexOf(id); if (i >= 0) p.deck.splice(i, 1); i = p.discard.indexOf(id); if (i >= 0) p.discard.splice(i, 1); } };
 
+test('выбор персонажа: идентификаторы школ не перепутаны с именами чародеев', () => {
+    const expected = { alzur: 'Альзур', ardea: 'Ардея', gehira: 'Гехира', otar: 'Отар', philippa: 'Филиппа' };
+    for (const [school, hero] of Object.entries(expected)) {
+        assert.equal(MAGES[school].hero, hero, `${school} card data`);
+        assert.equal(SCHOOLS[school].hero, hero, `${school} school selector`);
+        const st = createGame({ seed: 1, exp: ['mages'], players: [{ name: '', school }] });
+        assert.equal(st.players[0].school, school);
+        assert.equal(st.players[0].name, hero, `${school} default player label`);
+    }
+});
+
 test('данные: 90 общих карт, 50 начальных (по 10, по 2 каждого цвета), 5 планшетов, 20 трофеев', () => {
     assert.equal(MAGE_COMMON.length, 90);
     assert.equal(MAGE_START.length, 50);
@@ -147,17 +158,18 @@ test('альт: повышение мудрости показывает до т
 test('чародейское событие снижает энергию, не подменяя её щитом и не обрезая потерю уровнем мудрости', () => {
     const st = game({ schools: ['alzur'] });
     const p = st.players[0];
-    assert.equal(p.shield, 4);
+    assert.equal(p.shield, 1, 'по обычной подготовке маркер уровня щита/энергии стоит на 1');
+    p.shield = 3;
     step(st, { op: 'eventFx', seat: 0, e: { shield: -2 } });
-    assert.equal(p.shield, 2);
-    assert.match(st.log.at(-1).t, /энергия 4 → 2/);
+    assert.equal(p.shield, 1);
+    assert.match(st.log.at(-1).t, /энергия 3 → 1/);
 });
 
 test('мудрость и энергия: максимум вне битвы — мудрость, в битве — 4; повышение мудрости даёт энергию; урон идёт мимо энергии', () => {
     const st = game();
     const p = st.players[0];
     assert.equal(skillName(p, 'defense'), 'Мудрость');
-    assert.equal(p.shield, 4, 'чародей начинает с 4 энергии независимо от мудрости');
+    assert.equal(p.shield, 1, 'чародей начинает с 1 энергией, как требует обычная подготовка; мудрость тоже начинается с 1');
     assert.equal(maxShield(st, p), 1);
     p.shield = 0;
     step(st, { op: 'raiseSkill', seat: 0, skill: 'defense' });
