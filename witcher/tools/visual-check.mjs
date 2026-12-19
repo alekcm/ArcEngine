@@ -37,18 +37,27 @@ try {
     }
     const panel = await page.locator('#monsters').evaluate(el => ({
         cards: [...el.querySelectorAll('.monster-panel')].length,
-        cities: [...el.querySelectorAll('[data-focus-city]')].length,
+        cities: [...el.querySelectorAll('[data-focus-city], [data-focus-dagon]')].length,
         clipped: [...el.querySelectorAll('.monster-description')].filter(d => d.scrollHeight > d.clientHeight + 1).length,
     }));
     if (!panel.cards || panel.cities !== panel.cards || panel.clipped) {
         throw new Error(`Monster panel check failed: ${JSON.stringify(panel)}`);
     }
-    const beforeFocus = await page.evaluate(() => window.__visualBoard.cam.target.asArray());
-    await page.locator('[data-focus-city]').first().click();
-    await page.waitForTimeout(800);
+    const cityLink = page.locator('[data-focus-city]').first();
+    const expectedCity = await cityLink.evaluate(el => window.__visualBoard.cityFocusTarget(Number(el.dataset.focusCity)).asArray());
+    await cityLink.click();
+    await page.waitForFunction(() => window.__visualBoard.focusObs === null, null, { timeout: 20_000 });
     const focusResult = await page.evaluate(() => ({ target: window.__visualBoard.cam.target.asArray(), viewerOpen: !document.querySelector('#viewer').classList.contains('hidden') }));
-    if (focusResult.viewerOpen || focusResult.target.every((value, index) => Math.abs(value - beforeFocus[index]) < 0.01)) {
-        throw new Error('City link did not move the camera independently of opening the card.');
+    if (focusResult.viewerOpen || focusResult.target.some((value, index) => Math.abs(value - expectedCity[index]) > 0.05)) {
+        throw new Error(`City focus mismatch: actual=${JSON.stringify(focusResult.target)} expected=${JSON.stringify(expectedCity)} viewer=${focusResult.viewerOpen}`);
+    }
+    const dagonLink = page.locator('[data-focus-dagon]');
+    const expectedDagon = await dagonLink.evaluate(el => window.__visualBoard.sk.mini.root.position.asArray());
+    await dagonLink.click();
+    await page.waitForFunction(() => window.__visualBoard.focusObs === null, null, { timeout: 20_000 });
+    const afterDagon = await page.evaluate(() => ({ target: window.__visualBoard.cam.target.asArray(), viewerOpen: !document.querySelector('#viewer').classList.contains('hidden') }));
+    if (afterDagon.viewerOpen || afterDagon.target.some((value, index) => Math.abs(value - expectedDagon[index]) > 0.05)) {
+        throw new Error(`Dagon track focus mismatch: actual=${JSON.stringify(afterDagon.target)} expected=${JSON.stringify(expectedDagon)} viewer=${afterDagon.viewerOpen}`);
     }
     for (const card of await page.locator('#monsters .monster-panel').all()) {
         await card.locator('.mini').click();
@@ -81,7 +90,7 @@ try {
     await page.waitForTimeout(1800);
     await page.screenshot({ path: output, timeout: 90_000 });
     if (errors.length) throw new Error(`Browser runtime errors:\n${errors.join('\n')}`);
-    console.log(`Visual checks passed: ${orientations.length} monsters face south, ${panel.cards} shared panels, ${panel.cities} city links, no clipped descriptions; city click moved camera. Screenshot: ${output}`);
+    console.log(`Visual checks passed: ${orientations.length} monsters face south, ${panel.cards} shared panels, ${panel.cities} city links, no clipped descriptions; city and current Dagon-track links move the camera independently; all card viewers are shared. Screenshot: ${output}`);
 } finally {
     await browser.close();
 }

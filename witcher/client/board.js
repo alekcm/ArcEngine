@@ -31,6 +31,24 @@ const MAP_W = 16, MAP_H = 16 * 2777 / 3375;
 // School crests, measured on continent.jpg in image pixels.
 const SCHOOL_CREST = { 0: [3712, 1578], 1: [1447, 345], 3: [3762, 141], 10: [2533, 1747], 15: [3944, 2312], 17: [3162, 2930] };
 const imageWorld = ([x, y]) => new BABYLON.Vector3((x / 4096 - 0.5) * MAP_W, 0, (0.5 - y / 3370) * MAP_H);
+const CITY_BUILDING_LOC = Object.freeze({
+    becheltNar: 0, kaerSeren: 1, hengfors: 2, kaerMorhen: 3, banArd: 4, cidaris: 5,
+    novigrad: 6, vizima: 7, vengerberg: 8, cintra: 9, haernCaduch: 10, beauclair: 11,
+    glenmore: 12, doldet: 13, lokIhor: 14, gorthurGvaed: 15, duvod: 16, stygga: 17, ardModron: 18,
+});
+const ISLAND_CITY_CENTERS = Object.freeze({ 19: [542, 1735], 20: [344, 2170], 21: [690, 2832] });
+function cityWorld(loc) {
+    const building = REGIONS.flatMap(region => region.buildings).find(b => CITY_BUILDING_LOC[b.kind] === Number(loc));
+    if (building) return imageWorld([building.x, building.y]);
+    if (ISLAND_CITY_CENTERS[Number(loc)]) return imageWorld(ISLAND_CITY_CENTERS[Number(loc)]);
+    if (PINS[loc] && Number(loc) <= 21) {
+        const [x, y] = pxImage(PINS[loc]), [dx, dy] = markerOffset(loc);
+        const side = BANNER_RIGHT.has(Number(loc)) ? 1 : -1;
+        // Locations without a 3D city model are centered on their printed nameplate, not the terrain badge.
+        return imageWorld([x + dx + side * 186, y + dy + 4]);
+    }
+    return pinWorld(loc);
+}
 const badgeWorld = n => {
     if (!PINS[n] || n > 21) return pinWorld(n);
     const [x, y] = pxImage(PINS[n]), [dx, dy] = markerOffset(n);
@@ -38,14 +56,12 @@ const badgeWorld = n => {
 };
 /** Board pins are in the pixels of the original scan; continent.jpg is its crop (4096 × 3370). */
 const pxImage = ([x, y]) => [(x - 2050) * 4096 / 3375, (y - 270) * 3370 / 2777];
-function figureSpot(loc, legendary) {
+function figureSpot(loc, size = 1) {
     if (!PINS[loc] || +loc > 21) return pinWorld(loc).add(new BABYLON.Vector3(0.72, 0, 0.65));
     const [x, y] = pxImage(PINS[loc]), [dx, dy] = markerOffset(loc);
-    // Put every monster in the open space immediately beyond the far end of that city's
-    // printed name banner: the same side as the user's marked circle, opposite its terrain badge.
-    // Banner endpoints are measured from the board scan (FIGURE_OBSTACLES uses ±350 px).
+    // Larger bases stay farther beyond the nameplate; smaller monsters sit closer to the city.
     const side = BANNER_RIGHT.has(+loc) ? 1 : -1;
-    const fromBadge = (legendary ? 440 : 405);
+    const fromBadge = 360 + Math.max(1, Math.min(4, size)) * 20;
     return imageWorld([x + dx + side * fromBadge, y + dy + 8]);
 }
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
@@ -257,9 +273,8 @@ export class Board {
     buildCityPickZones() {
         // Invisible, generous hit areas follow the actual 3D city footprints; the location badge
         // remains independently clickable, while towers and terrain need no pixel-perfect taps.
-        const cityLoc = { kaerMorhen: 3, banArd: 4, hengfors: 2, vizima: 7, haernCaduch: 10, novigrad: 6, cintra: 9 };
         for (const region of REGIONS) for (const building of region.buildings) {
-            const loc = cityLoc[building.kind];
+            const loc = CITY_BUILDING_LOC[building.kind];
             if (loc == null) continue;
             const center = imageWorld([building.x, building.y]);
             const zone = BABYLON.MeshBuilder.CreateCylinder(`city-pick-${loc}`, {
@@ -436,14 +451,14 @@ export class Board {
                 if (this.monsters[i] !== m) { disposeOwned(made.root); continue; }
                 Object.assign(m, made, { loading: false, baseRot: Math.PI * 1.85 });
                 const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
-                made.root.position = battling ? this.combatSpot(loc, 1) : this.ground(figureSpot(loc, false));
+                made.root.position = battling ? this.combatSpot(loc, 1) : this.ground(figureSpot(loc, MONSTER[s.mon].level));
                 made.root.rotation.y = battling ? Math.PI / 2 : m.baseRot;
                 this.appear(made.root);
             }
             const current = this.monsters[i];
             if (current && !current.loading && current.root) {
                 const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
-                const target = battling ? this.combatSpot(loc, 1) : this.ground(figureSpot(loc, false));
+                const target = battling ? this.combatSpot(loc, 1) : this.ground(figureSpot(loc, MONSTER[s.mon].level));
                 current.root.rotation.y = battling ? Math.PI / 2 : current.baseRot;
                 if (BABYLON.Vector3.Distance(current.root.position, target) > 0.02) this.slide(current.root, target);
             }
@@ -454,7 +469,7 @@ export class Board {
         const cur = this.legend;
         if (!L) { if (cur && cur.root) this.vanish(cur.root); this.legend = null; return; }
         const battling = !!(fight && fight.kind === 'monster' && fight.legend);
-        const at = () => battling ? this.combatSpot(L.loc, 1) : this.ground(figureSpot(L.loc, true));
+        const at = () => battling ? this.combatSpot(L.loc, 1) : this.ground(figureSpot(L.loc, 4));
         if (cur && cur.mon === L.mon) {
             if (cur.root) {
                 const target = at();
@@ -667,13 +682,25 @@ export class Board {
     }
 
     focus(loc, radius = 7.5) {
+        this.focusPoint(loc == null ? null : this.ground(pinWorld(loc).add(new BABYLON.Vector3(0, 0, 0.3))), radius);
+    }
+    cityFocusTarget(loc) {
+        return this.ground(cityWorld(loc).add(new BABYLON.Vector3(0, 0.3, 0)));
+    }
+    focusCity(loc, radius = 7.5) {
+        this.focusPoint(this.cityFocusTarget(loc), radius);
+    }
+    focusDagonTrack(track, radius = 7.5) {
+        this.focusPoint(this.ground(dagonSpot(track)), radius);
+    }
+    focusPoint(target, radius = 7.5) {
         // Own tween: assigning cam.target would recompute alpha/beta/radius from the position.
         const cam = this.cam;
         const to = {
-            target: loc == null ? this.camHome.target.clone() : this.ground(pinWorld(loc).add(new BABYLON.Vector3(0, 0, 0.3))),
-            radius: loc == null ? this.camHome.radius : radius,
-            alpha: loc == null ? this.camHome.alpha : cam.alpha,
-            beta: loc == null ? this.camHome.beta : Math.min(cam.beta, 0.95),
+            target: target == null ? this.camHome.target.clone() : target,
+            radius: target == null ? this.camHome.radius : radius,
+            alpha: target == null ? this.camHome.alpha : cam.alpha,
+            beta: target == null ? this.camHome.beta : Math.min(cam.beta, 0.95),
         };
         const from = { target: cam.target.clone(), radius: cam.radius, alpha: cam.alpha, beta: cam.beta };
         if (this.focusObs) this.scene.onBeforeRenderObservable.remove(this.focusObs);

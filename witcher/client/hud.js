@@ -119,13 +119,15 @@ function renderTools() {
 /** Numbers of my vulnerability tokens of a terrain. */
 const myVulns = (v, terrain) => ((me() || {}).vulns || []).filter(x => x.terrain === terrain).map(x => x.n);
 
-function monsterPanel({ kind, id, name, level = '', loc, terrain, slotIndex = null, description = '', traceCount = null, side = '' }) {
-    const place = LOC[loc]?.name || 'место неизвестно';
+function monsterPanel({ kind, id, name, level = '', loc, terrain, slotIndex = null, description = '', traceCount = null, side = '', cityLabel = null, dagonTrack = null }) {
+    const place = cityLabel || LOC[loc]?.name || 'место неизвестно';
     const levelBadge = level ? `<span class="lvb">${esc(level)}</span>` : '';
     const sideBadge = side ? `<span class="lvb">${esc(side)}</span>` : '';
     const terrainMark = terrain ? `<span class="terrain-glyph" title="${esc(TERRAIN_NAME[terrain] || '')}">${icon(terrain, 'c-' + terrain)}</span>` : '';
     const traces = traceCount == null ? '' : `<span class="monster-traces" title="Жетоны следа игроков">${icon('track')} ${traceCount}</span>`;
-    const locButton = `<button class="monster-city" type="button" data-focus-city="${loc}" title="Переместить камеру к городу: ${esc(place)}">${esc(place)}</button>`;
+    const locButton = dagonTrack == null
+        ? `<button class="monster-city" type="button" data-focus-city="${loc}" title="Переместить камеру к городу: ${esc(place)}">${esc(place)}</button>`
+        : `<button class="monster-city" type="button" data-focus-dagon="${dagonTrack}" title="Переместить камеру к текущему участку пути Дагона">${esc(place)}</button>`;
     return `<div class="mslot panel monster-panel ${kind === 'legend' ? 'legend' : ''}" data-monster-card="${kind}" data-monster-id="${esc(id)}" data-monster-loc="${loc}" ${kind === 'regular' ? `data-slot="${slotIndex}"` : ''} style="--tc:${kind === 'legend' ? '#b07a2a' : kind === 'dagon' ? '#2a7f86' : TERRAIN_COLOR[terrain] || '#8a7a6a'}" role="button" tabindex="0" aria-label="Открыть подробности: ${esc(name)}">
         <div class="mini" style="background-image:${artCss(id, kind === 'dagon' ? '#1d3a44' : '#5a2a2a', 'skull')}"></div>
         <div class="inf"><div class="monster-head"><b>${esc(name)}</b>${levelBadge}${sideBadge}${terrainMark}${traces}${locButton}</div>
@@ -146,7 +148,9 @@ function renderMonsters(v) {
             description: `${note}<br>${esc(mon?.ability || '')}` });
     })() : '';
     const sk = v.sk;
-    const dagon = sk ? monsterPanel({ kind: 'dagon', id: 'DAGON', name: 'Дагон', level: `${sk.track + 1}/4`, loc: 30, terrain: LOC[30]?.terrain,
+    const dagon = sk ? monsterPanel({ kind: 'dagon', id: 'DAGON', name: 'Дагон', level: `${Math.min(sk.track + 1, 4)}/4`, loc: 30, terrain: LOC[30]?.terrain,
+        cityLabel: `Трек Дагона · участок ${Math.min(sk.track + 1, 4)}`,
+        dagonTrack: sk.track,
         description: `${sk.track >= TRACK_TOP ? 'Активен' : 'Неактивен'} · ${sk.track >= TRACK_TOP ? 'В океане всегда опасно' : `Спокойно ${calmRange(sk.track)}, опасно ${dangerRange(sk.track)}`}` }) : '';
     const regular = v.slots.map((slot, i) => {
         if (!slot.mon) return `<div class="mslot panel"><div class="mini" style="background:#0005"></div><div class="inf"><div class="monster-head"><b style="color:var(--dim)">Нет монстра</b><span class="terrain-glyph">${icon(slot.terrain, 'c-' + slot.terrain)}</span></div></div></div>`;
@@ -165,14 +169,21 @@ function renderMonsters(v) {
         const city = event.target.closest('[data-focus-city]');
         if (city) {
             event.stopPropagation();
-            S.board?.focus(Number(city.dataset.focusCity), 7.5);
+            S.board?.focusCity(Number(city.dataset.focusCity), 7.5);
+            return;
+        }
+        const dagonTrack = event.target.closest('[data-focus-dagon]');
+        if (dagonTrack) {
+            event.stopPropagation();
+            S.board?.focusDagonTrack(Number(dagonTrack.dataset.focusDagon), 7.5);
             return;
         }
         const card = event.target.closest('[data-monster-card]');
         if (!card) return;
         const loc = Number(card.dataset.monsterLoc);
-        S.board?.focus(loc, 7.5);
         const kind = card.dataset.monsterCard;
+        if (kind === 'dagon') S.board?.focusDagonTrack(v.sk?.track ?? 0, 7.5);
+        else S.board?.focusCity(loc, 7.5);
         let title, html, viewClass = 'monster-viewer';
         if (kind === 'legend') {
             const monster = v.legend;
