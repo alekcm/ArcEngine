@@ -57,3 +57,20 @@ test('a second press on the chosen tile releases the Realm: no name on the board
     hud._renderScenario && hud._renderScenario();
     assert.equal(hud._realmChoice, null, 'a re-render does not silently pick a Realm back');
 });
+
+test('in the lobby a press on a town takes its Realm, a second press on your own gives it back', () => {
+    hud._selectScenario('S1-00', true);
+    hud._chooseRealm('france');
+    G.view = null; G.world._preview = { holdings: {} };
+    sent.length = 0;
+    const toasts = []; hud.toast = m => toasts.push(m);
+    G.select({ kind: 'province', name: 'Madrid' });
+    assert.equal(hud._realmChoice, 'castile', 'Madrid is Castile: taken');
+    G.select({ kind: 'province', name: 'Madrid' });
+    assert.equal(hud._realmChoice, null, 'pressed again: released');
+    G.select({ kind: 'province', name: 'Wien' });
+    assert.equal(hud._realmChoice, null, 'Austria is not in S1-00');
+    assert.match(toasts.at(-1), /не участвует/);
+    G.select({ kind: 'province', name: 'London' });
+    assert.equal(hud._realmChoice, 'england');
+});

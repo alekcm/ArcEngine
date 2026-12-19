@@ -426,6 +426,28 @@ const EUGame3D = {
         return { rect, x: Math.min(rect.right - 60, W * .40), y: H * .52, pad: 24 };
     },
     _lobbyFreeRect() { return this._lobbyEye().rect; },
+    /** Lobby: a press on a town of a Realm at the table takes that Realm (a
+     *  press on your own takes it back), the same as pressing its tile. */
+    _lobbyPickFromBoard(meta) {
+        const inLobby = !this.view || this.view.phase === 'lobby';
+        if (!inLobby || !this.hud || typeof this.hud._chooseRealm !== 'function') return false;
+        const name = typeof meta === 'string' ? meta : meta && (meta.kind === 'province' ? meta.name : meta.token && meta.token.province);
+        if (!name) return inLobby && meta && meta.kind !== 'empty';
+        const pv = typeof this.hud.lobbyPreview === 'function' ? this.hud.lobbyPreview() : null;
+        const province = this.map && this.map.provinceByName && this.map.provinceByName[name];
+        if (!pv || !province) return true;
+        const preview = this.world && this.world._preview;
+        const owner = (preview && preview.holdings && preview.holdings[name]) || province.owner;
+        const L = (k, f) => (typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t(k) : f);
+        if (!owner || !(pv.realms || []).includes(owner)) { this.hud.toast(L('lobby.notAtTable', 'Эта держава не участвует в сценарии')); return true; }
+        if ((pv.bots || []).includes(owner)) { this.hud.toast(L('lobby.botTag', 'бот')); return true; }
+        const mine = this.view && (this.view.seats || []).find(s => s.you);
+        const takenByOther = (this.view && this.view.seats || []).some(s => !s.you && s.realm === owner && s.connected !== false);
+        if (takenByOther) { this.hud.toast(L('lobby.occupied', 'Держава уже занята')); return true; }
+        if (owner === this.hud._realmChoice || (mine && mine.realm === owner && !this.hud._realmChoice)) this.hud._dropRealm();
+        else this.hud._chooseRealm(owner);
+        return true;
+    },
     _cancelStart(message) {
         this._pendingStart = null;
         if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(false);
@@ -788,6 +810,7 @@ const EUGame3D = {
 
     select(meta) {
         if (!meta) return;
+        if (this._lobbyPickFromBoard(meta)) return;
         if (meta.kind === 'empty') {
             if (this.moveMode || this.navalMode) {
                 this._exitModes();
