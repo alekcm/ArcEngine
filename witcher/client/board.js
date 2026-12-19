@@ -308,10 +308,15 @@ export class Board {
     buildPin(n) {
         const scene = this.scene;
         const p = pinWorld(n);
-        // A picking quad flat on the map plane under the badge (the 2D board itself): no raised
-        // volume, so a click resolves to exactly the map pixel beneath the cursor.
-        const disc = BABYLON.MeshBuilder.CreateGround('pin' + n, { width: 0.95, height: 0.95 }, scene);
-        disc.position = p.add(new BABYLON.Vector3(0, 0.01, 0.25));
+        // A flat oval on the board: cover the city footprint and just a little of its adjacent
+        // name/action/terrain area, without the oversized square corners of the old picking quad.
+        // Keep it on the relief surface so the hit target does not float over hills or sink into
+        // the map. The visible pin remains independent of this invisible picking surface.
+        const disc = BABYLON.MeshBuilder.CreateDisc('pin' + n, { radius: 1, tessellation: 40 }, scene);
+        disc.rotation.x = Math.PI / 2;
+        disc.scaling.set(0.62, 0.36, 1);
+        const hitCenter = p.add(new BABYLON.Vector3(0, 0, 0.25));
+        disc.position = new BABYLON.Vector3(hitCenter.x, this.relief ? this.relief.heightAt(hitCenter.x, hitCenter.z) + 0.006 : 0.01, hitCenter.z);
         disc.visibility = 0.0001; disc.isPickable = true; disc.metadata = { loc: n };
         this.pins[n] = disc;
         const ring = BABYLON.MeshBuilder.CreateTorus('ring' + n, { diameter: 0.62, thickness: 0.05, tessellation: 40 }, scene);
