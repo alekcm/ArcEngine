@@ -6,8 +6,7 @@ import { MONSTER, LOC } from '/shared/engine/util.mjs';
 import { toonMaterial } from './toon.js';
 import { markerArtwork } from './markers.mjs';
 import { markerOffset, shipOffset } from './marker-positions.mjs';
-import { Relief, BOARD_TOON, REGIONS, footPx } from './relief.js';
-import { chooseFigureSpot } from './figure-layout.mjs';
+import { Relief, BOARD_TOON, REGIONS } from './relief.js';
 import { boardScaling, reliefStepForAdapter } from './render-performance.mjs';
 import { disposeOwned } from './scene-resources.mjs';
 
@@ -36,33 +35,15 @@ const badgeWorld = n => {
 };
 /** Board pins are in the pixels of the original scan; continent.jpg is its crop (4096 × 3370). */
 const pxImage = ([x, y]) => [(x - 2050) * 4096 / 3375, (y - 270) * 3370 / 2777];
-// Protect every action plaque, badge, school crest and built-up area, not only the target's.
-const FIGURE_OBSTACLES = [
-    ...Object.entries(PINS).filter(([n]) => +n <= 21).flatMap(([n, pin]) => {
-        const [x, y] = pxImage(pin), [dx, dy] = markerOffset(+n);
-        const plate = BANNER_RIGHT.has(+n) ? { x0: x + 22, y0: y - 60, x1: x + 350, y1: y + 68 }
-            : { x0: x - 350, y0: y - 60, x1: x - 22, y1: y + 68 };
-        return [plate, { x: x + dx, y: y + dy, r: 70 }];
-    }),
-    ...Object.values(SCHOOL_CREST).map(([x, y]) => ({ x, y, r: 65 })),
-    ...REGIONS.flatMap(r => r.buildings.map(b => ({ x: b.x, y: b.y, r: footPx(b) }))),
-    ...REGIONS.flatMap(r => r.props.filter(p => ['house', 'hut', 'longhouse', 'watchtower', 'ruin'].includes(p.kind))
-        .map(p => ({ x: p.x, y: p.y, r: p.kind === 'house' ? 30 : 20 }))),
-];
-const FIGURE_SPOTS = new Map();
 function figureSpot(loc, legendary) {
     if (!PINS[loc] || +loc > 21) return pinWorld(loc).add(new BABYLON.Vector3(0.72, 0, 0.65));
-    const key = `${loc}:${legendary}`;
-    if (!FIGURE_SPOTS.has(key)) {
-        const [x, y] = pxImage(PINS[loc]), [dx, dy] = markerOffset(loc);
-        const radius = (legendary ? 0.625 : 0.41) * 256 + 8;
-        FIGURE_SPOTS.set(key, chooseFigureSpot([x + dx, y + dy], radius, FIGURE_OBSTACLES,
-            { x0: 28, y0: 28, x1: 4068, y1: 3342 }));
-    }
-    const p = FIGURE_SPOTS.get(key);
-    // Place the monster on the open side opposite the printed location banner, consistently
-    // across all cities, rather than letting the miniature drift over the name/terrain label.
-    return imageWorld([p.x + (BANNER_RIGHT.has(+loc) ? -105 : 105), p.y]);
+    const [x, y] = pxImage(PINS[loc]), [dx, dy] = markerOffset(loc);
+    // Put every monster in the open space immediately beyond the far end of that city's
+    // printed name banner: the same side as the user's marked circle, opposite its terrain badge.
+    // Banner endpoints are measured from the board scan (FIGURE_OBSTACLES uses ±350 px).
+    const side = BANNER_RIGHT.has(+loc) ? 1 : -1;
+    const fromBadge = (legendary ? 470 : 440);
+    return imageWorld([x + dx + side * fromBadge, y + dy + 8]);
 }
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
 export const TERRAIN_HEX = { forest: '#3f9a3a', mountain: '#9aa0a8', water: '#2f86cf', joker: '#c49a3a' };
@@ -159,7 +140,7 @@ export class Board {
         // Everything placed on the board takes its height from it (ground()); until the painting is
         // read the board is flat, then resnap() lifts what already stands on it.
         this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, url: 'assets/continent.jpg', terrainStep: this.reliefStep, pins: Object.entries(PINS).map(([n, p]) => [...pxImage(p), BANNER_RIGHT.has(+n), +n]) });
-        this.relief.ready.then(() => { this.resnap(); this.invalidateShadows(); });
+        this.relief.ready.then(() => { this.buildCityPickZones(); this.resnap(); this.invalidateShadows(); });
         this.witchers = {};   // seat -> { root, school }
         this.monsters = {};   // slot -> { root, mon, loc }
         this.markers = {};    // track/hunt markers
@@ -279,6 +260,26 @@ export class Board {
         for (const c of Object.values(this.markers)) lift(c, c.metadata ? c.metadata.dy : 0.03);
         if (this.activeRing) lift(this.activeRing, 0.13);
         for (const r of Object.values(this.searchRings || {})) lift(r, 0.13);
+    }
+
+    buildCityPickZones() {
+        // Invisible, generous hit areas follow the actual 3D city footprints; the location badge
+        // remains independently clickable, while towers and terrain need no pixel-perfect taps.
+        const cityLoc = { kaerMorhen: 3, banArd: 4, hengfors: 2, vizima: 7, haernCaduch: 10, novigrad: 6, cintra: 9 };
+        for (const region of REGIONS) for (const building of region.buildings) {
+            const loc = cityLoc[building.kind];
+            if (loc == null) continue;
+            const center = imageWorld([building.x, building.y]);
+            const zone = BABYLON.MeshBuilder.CreateCylinder(`city-pick-${loc}`, {
+                diameter: Math.max(1.35, (building.foot || 0.4) * 2.6), height: 1.8, tessellation: 24,
+            }, this.scene);
+            zone.position = this.ground(center).add(new BABYLON.Vector3(0, 0.9, 0));
+            zone.visibility = 0.0001;
+            zone.isPickable = true;
+            zone.metadata = { loc };
+            this.cityPickZones ||= [];
+            this.cityPickZones.push(zone);
+        }
     }
 
     buildPin(n) {
