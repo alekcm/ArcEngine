@@ -333,3 +333,20 @@ test('Tactical Retreat explains when the retreat decision happens instead of ref
     assert.match(text, /без обычной дополнительной потери/);
     assert.doesNotMatch(text, /шаге 6 боя/);
 });
+
+test('event translations explicitly state the original rounding direction', () => {
+    const {P, env} = ui();
+    const cards = env.get('EU_DATA').events.cards;
+    const checked = [];
+    for (const card of cards) {
+        const sources = [{ raw:card.text, translated:P.eventText(card) }, ...(card.options || []).map(option => ({raw:option.text, translated:P.eventOption(card.id, option).text}))];
+        for (const {raw, translated} of sources) {
+            const match = String(raw || '').match(/\(round(?:ed|ing)?\s+(up|down)\)/i);
+            if (!match) continue;
+            checked.push(card.id);
+            const direction = match[1].toLowerCase() === 'up' ? 'вверх' : 'вниз';
+            assert.match(translated, new RegExp('\\(округляя ' + direction + '\\)'), card.id);
+        }
+    }
+    assert.deepEqual(checked.sort(), ['13A-1', '22A-1', '307-1', '33A-1'].sort());
+});
