@@ -987,7 +987,7 @@ const EUGlossary = {
             title: ['Кардинал и Курия', 'Cardinal & Papal Curia'],
             summary: ['Влияние в Папской курии для католических держав.', 'Influence in the Papal Curia for Catholic realms.'],
             rules: [
-                ['Контролёр Курии получает +1 ДИП в фазе дохода, скидку −1 УПР на повышение стабильности и −1 дукат к содержанию каждого советника.', 'The Papal Controller gains +1 DIP in Income, −1 ADM to raise stability, and −1 ducat upkeep per advisor.'],
+                ['Контролёр Курии получает +1 [Diplomatic Power] в фазе дохода, скидку −1 [Administrative Power] на повышение стабильности и −1 [Ducats] к содержанию каждого советника.', 'The Papal Controller gains +1 [Diplomatic Power] in Income, −1 [Administrative Power] to raise stability, and −1 [Ducats] upkeep per advisor.'],
                 ['Также контролёр Курии может объявлять отлучение от церкви и крестовые походы (в эпохах I–II).', 'The Papal Controller can also declare excommunications and crusades (in Ages I–II).'],
             ],
             related: ['stateReligion', 'dip', 'stability', 'advisor', 'prestige'],

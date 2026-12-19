@@ -632,3 +632,19 @@ test('colonist help explains spending, colonization and distant alliances rather
     assert.match(text, /при призыве такого союзника на войну тратятся вместо влияния/);
     assert.doesNotMatch(text, /получается по событиям/i);
 });
+
+test('Cardinal and Curia help renders income and discounts as interactive resource icons', () => {
+    const env = loadGlossaryEnv(), G = env.get('EUGlossary'), P = env.get('EUPresentation');
+    const entry = G.get('cardinal');
+    for (const [lang, index] of [['ru', 0], ['en', 1]]) {
+        env.get('EUI18n').lang = lang;
+        const html = P.rich(entry.rules[0][index], {excludeTerm:'cardinal', map:false});
+        for (const term of ['dip', 'adm', 'ducats']) {
+            assert.match(html, new RegExp('data-term="' + term + '"'));
+        }
+        assert.match(html, /\+1\s*<span[^>]+data-term="dip"/);
+        assert.match(html, /−1\s*<span[^>]+data-term="adm"/);
+        assert.match(html, /−1\s*<span[^>]+data-term="ducats"/);
+        assert.doesNotMatch(html, /\bADM\b|\bDIP\b|УПР|ДИП|\[Administrative Power\]/);
+    }
+});
