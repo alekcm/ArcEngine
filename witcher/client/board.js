@@ -268,9 +268,8 @@ export class Board {
     /** The relief has been built: everything already on the board goes up onto it. */
     resnap() {
         const lift = (node, dy = 0) => { if (node) node.position.y = this.relief.heightAt(node.position.x, node.position.z) + dy; };
-        for (const n of Object.keys(this.rings)) lift(this.rings[n], 0.13);
-        // Picking surfaces intentionally stay on the flat printed board plane; sampling the relief
-        // here can lift a whole city hit area above the city when its center sits on a mountain.
+        // City hit targets and their hover rings are intentionally kept on the flat printed-board
+        // plane. Sampling relief here can lift either one high above the city (notably Glenmore).
         for (const w of Object.values(this.witchers)) if (w.root) lift(w.root);
         for (const m of Object.values(this.monsters)) if (m.root) lift(m.root);
         if (this.legend && this.legend.root) lift(this.legend.root);
