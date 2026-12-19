@@ -11,7 +11,7 @@ import { botCommand, bestCombo, cardValue } from '../shared/bots.mjs';
 import { CARDS, maxShield } from '../shared/engine/util.mjs';
 import { comboError, comboTotals } from '../shared/engine/fight.mjs';
 import { MAGE_COMMON, MAGE_START, MAGES, MAGE_TROPHIES } from '../shared/data/mages-data.mjs';
-import { SCHOOLS, SPEC_TABLE, wtrophyCards, normalizeExp, skillName } from '../shared/data/rules-data.mjs';
+import { SCHOOLS, SPEC_TABLE, wtrophyCards, normalizeExp, skillName, normalizeMageName } from '../shared/data/rules-data.mjs';
 import { mageStartLocs } from '../shared/engine/setup.mjs';
 import { playGame } from './sim.mjs';
 
@@ -72,6 +72,11 @@ test('выбор персонажа: идентификаторы школ не 
         assert.equal(st.players[0].school, school);
         assert.equal(st.players[0].name, hero, `${school} default player label`);
     }
+    assert.equal(normalizeMageName('Ардея', 'alzur'), 'Альзур', 'legacy hero-name nickname follows the selected mage');
+    assert.equal(normalizeMageName('Алиса', 'alzur'), 'Алиса', 'custom nickname is preserved');
+    assert.equal(normalizeMageName('Ардея', 'wolf'), 'Ардея', 'witcher names are not rewritten');
+    const switched = createGame({ seed: 2, exp: ['mages'], players: [{ name: 'Ардея', school: 'alzur' }] });
+    assert.equal(switched.players[0].name, 'Альзур', 'a stale mage hero name cannot mislabel the selected mage');
 });
 
 test('данные: 90 общих карт, 50 начальных (по 10, по 2 каждого цвета), 5 планшетов, 20 трофеев', () => {

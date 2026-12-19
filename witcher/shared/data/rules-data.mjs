@@ -25,6 +25,12 @@ export const SCHOOLS = {
         name: m.hero, school: m.title, hero: m.hero, home: null, color: m.color, spec: m.spec, model: `Witcher/Маги/${m.hero}.obj`, exp: 'mages', mage: true,
     }])),
 };
+/** A saved character name can be a stale mage hero after switching schools; carry the selection forward. */
+export const normalizeMageName = (name, school) => {
+    const target = SCHOOLS[school];
+    const legacyMageName = Object.values(SCHOOLS).some(sc => sc.mage && sc.hero === name);
+    return target?.mage && legacyMageName ? target.hero : name;
+};
 export const MAGE_ORDER = ['alzur', 'ardea', 'gehira', 'otar', 'philippa'];
 export const isMage = (p) => !!(p && SCHOOLS[p.school] && SCHOOLS[p.school].mage);
 export const SCHOOL_ORDER = ['wolf', 'cat', 'bear', 'viper', 'griffin'];

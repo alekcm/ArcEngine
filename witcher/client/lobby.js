@@ -4,7 +4,7 @@ import { S, $, send, btn } from './ctx.js';
 import { Store } from './store.js';
 import { icon } from './icons.js';
 import { esc } from './cards.js';
-import { SCHOOLS, SCHOOL_ORDER, GAME_MODES, HOUSE_RULES, EXPANSIONS_READY, TURN_VARIANTS, BALANCES } from '/shared/data/rules-data.mjs';
+import { SCHOOLS, SCHOOL_ORDER, GAME_MODES, HOUSE_RULES, EXPANSIONS_READY, TURN_VARIANTS, BALANCES, normalizeMageName } from '/shared/data/rules-data.mjs';
 import { TRAIL_PARTS } from '/shared/data/trail-data.mjs';
 import { LEGENDS } from '/shared/data/gen-data.mjs';
 import { ARMOR, SOLO_MOVES, SOLO_NAME, legendOpts } from '/shared/data/legend-data.mjs';
@@ -82,7 +82,13 @@ export function renderLobby() {
         const sc = SCHOOLS[b.dataset.schoolInfo];
         openViewer(`${sc.hero} — ${sc.school}`, schoolInfoHtml(b.dataset.schoolInfo, { balance: L.settings.balance || 'classic' }));
     };
-    for (const c of el.querySelectorAll('.school')) c.onclick = () => { if (!c.classList.contains('taken')) send({ t: 'lobby', school: c.dataset.school }); };
+    for (const c of el.querySelectorAll('.school')) c.onclick = () => {
+        if (c.classList.contains('taken')) return;
+        const previousName = S.name;
+        const name = normalizeMageName(previousName, c.dataset.school);
+        if (name !== previousName) { S.name = name; Store.set('name', name); }
+        send({ t: 'lobby', ...(name !== previousName ? { name } : {}), school: c.dataset.school });
+    };
     for (const b of el.querySelectorAll('[data-kick]')) b.onclick = () => send({ t: 'lobby', kick: Number(b.dataset.kick) });
     for (const b of el.querySelectorAll('[data-load]')) b.onclick = () => send({ t: 'load', name: b.dataset.load });
     const on = (id, ev, f) => { const e = $(id); if (e) e[ev] = f; };
