@@ -25,7 +25,38 @@ try {
     await page.goto(`${baseUrl}/client/?visualCheck=1`, { waitUntil: 'networkidle', timeout: 60_000 });
     await page.locator('#lStart').waitFor({ timeout: 30_000 });
     await page.locator('#lStart').click();
-    await page.waitForFunction(() => window.__visualBoard?.sk?.mini?.root, null, { timeout: 60_000 });
+    await page.waitForFunction(() => window.__visualBoard?.sk?.mini?.root && Object.values(window.__visualBoard.monsters).every(m => !m.loading && m.root), null, { timeout: 60_000 });
+    const orientations = await page.evaluate(() => [
+        ...Object.values(window.__visualBoard.monsters).map(m => m.root.rotation.y),
+        ...(window.__visualBoard.legend?.root ? [window.__visualBoard.legend.root.rotation.y] : []),
+        window.__visualBoard.sk.mini.root.rotation.y,
+    ]);
+    const expectedFacing = Math.PI * 1.85;
+    if (!orientations.length || orientations.some(rotation => Math.abs(Math.atan2(Math.sin(rotation - expectedFacing), Math.cos(rotation - expectedFacing))) > 0.001)) {
+        throw new Error(`Monsters are not all turned south: ${JSON.stringify(orientations)}`);
+    }
+    const panel = await page.locator('#monsters').evaluate(el => ({
+        cards: [...el.querySelectorAll('.monster-panel')].length,
+        cities: [...el.querySelectorAll('[data-focus-city]')].length,
+        clipped: [...el.querySelectorAll('.monster-description')].filter(d => d.scrollHeight > d.clientHeight + 1).length,
+    }));
+    if (!panel.cards || panel.cities !== panel.cards || panel.clipped) {
+        throw new Error(`Monster panel check failed: ${JSON.stringify(panel)}`);
+    }
+    const beforeFocus = await page.evaluate(() => window.__visualBoard.cam.target.asArray());
+    await page.locator('[data-focus-city]').first().click();
+    await page.waitForTimeout(800);
+    const focusResult = await page.evaluate(() => ({ target: window.__visualBoard.cam.target.asArray(), viewerOpen: !document.querySelector('#viewer').classList.contains('hidden') }));
+    if (focusResult.viewerOpen || focusResult.target.every((value, index) => Math.abs(value - beforeFocus[index]) < 0.01)) {
+        throw new Error('City link did not move the camera independently of opening the card.');
+    }
+    for (const card of await page.locator('#monsters .monster-panel').all()) {
+        await card.locator('.mini').click();
+        if (!await page.locator('#viewer').evaluate(el => el.classList.contains('monster-viewer'))) {
+            throw new Error('Monster, Dagon and legendary details must share the same viewer layout.');
+        }
+        await page.locator('#vClose').click();
+    }
     await page.evaluate((showGuide) => {
         const board = window.__visualBoard;
         const root = board.sk.mini.root;
@@ -39,14 +70,18 @@ try {
             material.disableLighting = true;
             guide.material = material;
         }
-        board.cam.setTarget(root.position);
+        if (board.focusObs) {
+            board.scene.onBeforeRenderObservable.remove(board.focusObs);
+            board.focusObs = null;
+        }
+        board.cam.target.copyFrom(root.position);
         board.cam.radius = 2.6;
         board.cam.beta = 1.05;
     }, process.env.SHOW_GUIDE !== '0');
     await page.waitForTimeout(1800);
-    await page.screenshot({ path: output });
+    await page.screenshot({ path: output, timeout: 90_000 });
     if (errors.length) throw new Error(`Browser runtime errors:\n${errors.join('\n')}`);
-    console.log(`Dagon board screenshot: ${output}`);
+    console.log(`Visual checks passed: ${orientations.length} monsters face south, ${panel.cards} shared panels, ${panel.cities} city links, no clipped descriptions; city click moved camera. Screenshot: ${output}`);
 } finally {
     await browser.close();
 }

@@ -376,13 +376,13 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #viewer.player-viewer .player-card-list .card.small { --cw: 130px; --ch: 190px; }
 #viewer.player-viewer .player-card-list .card.small .name { top: 43%; font-size: 11px; line-height: 1.08; }
 #viewer.player-viewer .player-card-list .card.small .txt { top: 63%; left: 6px; right: 6px; font-size: 9px; line-height: 1.2; }
-#viewer.legend-viewer { z-index: 84; }
-#viewer.legend-viewer .box { width: min(1700px, 98vw); max-width: 1700px; max-height: 96vh; }
+#viewer.legend-viewer, #viewer.monster-viewer { z-index: 84; }
+#viewer.legend-viewer .box, #viewer.monster-viewer .box { width: min(1700px, 98vw); max-width: 1700px; max-height: 96vh; }
 #viewer.legend-viewer .legview .card.legendbig { --cw: min(68vw, 72vh, 850px); --ch: min(85vh, 1060px, calc(min(68vw, 72vh, 850px) * 1.25)); }
 @media (max-width: 700px) {
     #viewer.deck-viewer { padding: 72px 8px 8px; }
     #viewer.deck-viewer .box { width: min(500px, 92vw); max-height: calc(100vh - 84px); }
-    #viewer.player-viewer .box, #viewer.legend-viewer .box { width: 98vw; max-height: 96vh; padding: 12px; }
+    #viewer.player-viewer .box, #viewer.legend-viewer .box, #viewer.monster-viewer .box { width: 98vw; max-height: 96vh; padding: 12px; }
     #viewer.player-viewer .player-card-list .card.small { --cw: 100px; --ch: 150px; }
     #viewer.legend-viewer .legview .card.legendbig { --cw: 82vw; --ch: 100vh; }
 }
@@ -904,3 +904,15 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
   #monsters .mslot.legend .inf small { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
   #monsters .mslot.legend .inf b { font-size: 13px; }
 }
+/* One readable, shared header/description layout for regular, legendary and Skellige monsters. */
+#monsters .monster-panel { align-items: flex-start; min-height: 54px; }
+#monsters .monster-panel .inf { min-width: 0; }
+#monsters .monster-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; min-width: 0; line-height: 1.25; }
+#monsters .monster-head b { display: inline; font: 700 14px var(--serif); }
+#monsters .monster-head .terrain-glyph { display: inline-flex; align-items: center; flex: none; }
+#monsters .monster-traces { display: inline-flex; align-items: center; gap: 3px; color: var(--gold2); font-size: 11px; white-space: nowrap; }
+#monsters .monster-city { border: 0; border-bottom: 1px dotted #b9a16f; background: none; color: #d5c18b; padding: 0; font: 600 11px var(--font); cursor: pointer; }
+#monsters .monster-city:hover, #monsters .monster-city:focus-visible { color: #fff0b5; border-bottom-style: solid; outline: none; }
+#monsters .monster-description { display: block !important; margin-top: 3px; white-space: normal; line-height: 1.3 !important; max-height: none !important; overflow: visible !important; }
+#monsters .monster-panel.legend .monster-description { -webkit-line-clamp: unset; }
+#monsters .monster-panel .monster-description { -webkit-line-clamp: unset !important; -webkit-box-orient: initial; }

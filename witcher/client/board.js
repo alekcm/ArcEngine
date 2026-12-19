@@ -45,7 +45,7 @@ function figureSpot(loc, legendary) {
     // printed name banner: the same side as the user's marked circle, opposite its terrain badge.
     // Banner endpoints are measured from the board scan (FIGURE_OBSTACLES uses ±350 px).
     const side = BANNER_RIGHT.has(+loc) ? 1 : -1;
-    const fromBadge = (legendary ? 470 : 440);
+    const fromBadge = (legendary ? 440 : 405);
     return imageWorld([x + dx + side * fromBadge, y + dy + 8]);
 }
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
@@ -434,17 +434,17 @@ export class Board {
                 const m = this.monsters[i] = { mon: s.mon, loc, loading: true };
                 const made = await this.makeModel(s.mon, '#8a7a6a', [0, 0.48, 0.65, 0.82][MONSTER[s.mon].level] || 0.65, 'm' + i);
                 if (this.monsters[i] !== m) { disposeOwned(made.root); continue; }
-                Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
+                Object.assign(m, made, { loading: false, baseRot: Math.PI * 1.85 });
                 const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
                 made.root.position = battling ? this.combatSpot(loc, 1) : this.ground(figureSpot(loc, false));
-                made.root.rotation.y = battling ? -Math.PI / 2 : m.baseRot;
+                made.root.rotation.y = battling ? Math.PI / 2 : m.baseRot;
                 this.appear(made.root);
             }
             const current = this.monsters[i];
             if (current && !current.loading && current.root) {
                 const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
                 const target = battling ? this.combatSpot(loc, 1) : this.ground(figureSpot(loc, false));
-                current.root.rotation.y = battling ? -Math.PI / 2 : current.baseRot;
+                current.root.rotation.y = battling ? Math.PI / 2 : current.baseRot;
                 if (BABYLON.Vector3.Distance(current.root.position, target) > 0.02) this.slide(current.root, target);
             }
         }
@@ -458,7 +458,7 @@ export class Board {
         if (cur && cur.mon === L.mon) {
             if (cur.root) {
                 const target = at();
-                cur.root.rotation.y = battling ? -Math.PI / 2 : Math.PI * 0.85;
+                cur.root.rotation.y = battling ? Math.PI / 2 : Math.PI * 1.85;
                 if (BABYLON.Vector3.Distance(cur.root.position, target) > 0.02) this.slide(cur.root, target);
             }
             cur.loc = L.loc;
@@ -468,9 +468,9 @@ export class Board {
         const m = this.legend = { mon: L.mon, loc: L.loc, loading: true };
         const made = await this.makeModel(L.mon, '#8a6a3a', 1.25, 'legend');
         if (this.legend !== m) { disposeOwned(made.root); return; }
-        Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
+        Object.assign(m, made, { loading: false, baseRot: Math.PI * 1.85 });
         made.root.position = at();
-        made.root.rotation.y = battling ? -Math.PI / 2 : Math.PI * 0.85;
+        made.root.rotation.y = battling ? Math.PI / 2 : Math.PI * 1.85;
         this.appear(made.root);
     }
     appear(node) {
@@ -538,13 +538,13 @@ export class Board {
             if (st.mini !== m) { disposeOwned(made.root); return; }
             Object.assign(m, made, { loading: false });
             made.root.position = target(st.desiredTrack);
-            made.root.rotation.y = fightingDagon ? -Math.PI / 2 : Math.PI * 0.85;
+            made.root.rotation.y = fightingDagon ? Math.PI / 2 : Math.PI * 1.85;
             made.root.setEnabled(st.active);
             m.track = st.desiredTrack;
             this.appear(made.root);
         } else if (st.mini.root) {
             st.mini.track = sk.track;
-            st.mini.root.rotation.y = fightingDagon ? -Math.PI / 2 : Math.PI * 0.85;
+            st.mini.root.rotation.y = fightingDagon ? Math.PI / 2 : Math.PI * 1.85;
             const to = target(sk.track);
             if (BABYLON.Vector3.Distance(st.mini.root.position, to) > 0.02) this.slide(st.mini.root, to);
         }
