@@ -433,6 +433,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card .face > * { position: absolute; }
 .card .face img { pointer-events: none; }
 .card .face .frame { left: 0; top: 0; width: 579px; height: 899px; }
+.card.action .face .counterattack-mark { left: 270px; top: 488px; width: 112px; height: 90px; object-fit: contain; filter: drop-shadow(0 1px 2px #17130f); }
 .card.action .face .art { left: 0; top: 0; width: 579px; height: 899px; background-size: cover; background-position: 62% 40%; }
 .card.action .face .art::after { display: none; }
 .card.action .terr { left: 8px; top: 754px; width: 136px; height: 136px; }
