@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadScripts } from './browser-scripts.mjs';
+import { contentTable } from './eu-content-support.mjs';
+
+function ui() {
+    const document = { activeElement: null };
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EULocaleRu.js', 'js/eu/EULocaleRuEvents.js', 'js/eu/EUI18n.js', 'js/eu/EUCardArt.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js', 'js/eu/EUContentUI.js'], { document });
+    const hud = env.get('EUHud'), P = env.get('EUPresentation');
+    const body = { innerHTML: '', querySelector() { return null; }, querySelectorAll() { return []; } };
+    const dialog = { open: false, classList: { remove() {} }, showModal() { this.open = true; }, close() { this.open = false; } };
+    hud._els = { dialog, dialogBody: body }; hud._view = { seats: [{ seat: 0, you: true }], mats: {}, turn: { phase: 'action', seat: 0 } };
+    hud._events = []; hud._hand = []; hud._eventAvailable = true; hud._eventChoices = {};
+    return { hud, P, body, dialog, env, C: env.get('EUContentUI') };
+}
+
+test('event artwork, choices, secondary effects and localized ruler appear in the inspection', () => {
+    const { hud, body, env } = ui();
+    const raw = env.get('EU_DATA').events.cards.find(c => c.id === '404-2');
+    hud._events = [{ ...raw, faceUp: true, secondary: { keys: ['unrest', 'dnpr'], order: ['dnpr', 'mortality', 'unrest'], mortality: 'круг', colours: ['blue'] } }];
+    hud.openCard(raw.id, 'event');
+    assert.match(body.innerHTML, /<img src="assets\/eu\/art\//);
+    assert.match(body.innerHTML, /Людовик XVI/);
+    assert.equal((body.innerHTML.match(/data-event-outcome=/g) || []).length, 2);
+    assert.doesNotMatch(body.innerHTML, /data-event-option/);
+    assert.match(body.innerHTML, /основной текст не действует/);
+    assert.ok(body.innerHTML.indexOf('Расширение динамических держав') < body.innerHTML.indexOf('Смертность: Круг'));
+    assert.ok(body.innerHTML.indexOf('Смертность: Круг') < body.innerHTML.indexOf('Беспокойство и восстания'));
+    const sent = []; hud.onEvent(c => sent.push(c));
+    const button = { dataset: { eventPick: raw.id, eventOutcome: 'B' }, disabled: false };
+    hud._click({ target: { closest: sel => sel === 'button' ? button : null } });
+    assert.equal(sent[0].option, 'B'); assert.equal(sent[0].event, '404-2');
+});
+
+test('action-card inspection shows full artwork, usage guidance and bold action names', () => {
+    const { hud, body, env } = ui();
+    const face = env.get('EU_DATA').cards.cards.find(c => c.group === 'MIL-05');
+    hud._hand = [{ ...face, instance: 'test', paid: true, canPlay: true, play: { variants: [{ id: 'play', label: 'Выложить карту на стол', choices: [] }] } }];
+    hud.openCard('test', 'hand');
+    assert.match(body.innerHTML, /<img src="assets\/eu\/art\/mil-05.jpg"/);
+    assert.match(body.innerHTML, /Использований: 4/);
+    assert.match(body.innerHTML, /<strong>1 — Новаторская тактика:<\/strong>/);
+    assert.match(body.innerHTML, /Сыграть карту/);
+});
+
+test('character names and battle dice are readable and no internal advisor code is shown', () => {
+    const { P, env } = ui();
+    assert.equal(P.diceLabel('2 cavalry'), '2 кубика кавалерии');
+    assert.equal(P.diceLabel('3 Battle Dice of choice'), '3 кубика на выбор');
+    assert.equal(P.characterName('Louis XVI'), 'Людовик XVI');
+    assert.equal(P.characterName('Alessandro'), 'Алессандро');
+    assert.doesNotMatch(P.characterCardHtml({ name: 'Alessandro', kind: 'advisor', advisor: 'mil2', skill: 2, type: 'mil' }), /mil2/);
+    assert.match(P.characterCardHtml({ name: 'Louis XVI', kind: 'leader', dice: '2 cavalry' }), /2 кубика кавалерии/);
+    env.get('EUI18n').lang = 'en'; assert.equal(P.characterName('Louis XVI'), 'Louis XVI');
+});
+
+test('display card uses and action choices are presented without an ambiguous variant dropdown', () => {
+    const { C } = ui();
+    const html = C.form({ variants: [{ id: 'a', label: 'Первое', choices: [] }, { id: 'b', label: 'Второе', choices: [] }] }, 'useDisplay', 'MIL-05-1');
+    assert.match(html, /data-content-pick="a"/); assert.match(html, /data-content-pick="b"/);
+    assert.match(html, /select hidden[^>]*data-content-reward/);
+    assert.match(html, /Выполнить действие/);
+    assert.match(C.missions({ displayActions: [{ id: 'x', title: 'Military Reforms', remaining: 2, uses: 4, decision: null }], missions: { hand: [], size: 3 } }), /Осталось использований: <b>2 из 4<\/b>/);
+});
+
+test('authoritative view supplies private hand uses and even unavailable display cards', () => {
+    const T = contentTable(); const face = T.get('EU_DATA').cards.cards.find(c => c.group === 'MIL-05');
+    T.s.hands[0] = [{ id: face.id, instance: 'test', paid: true }];
+    T.s.mats[0].display = [{ id: face.id, uses: 4, used: 2 }]; T.s.turn.seat = 1;
+    const v = T.View.build(T.s, 0);
+    assert.equal(v.hand[0].uses, face.uses);
+    assert.equal(v.displayActions[0].remaining, 2); assert.equal(v.displayActions[0].uses, 4);
+    assert.equal(v.displayActions[0].decision, null);
+    assert.equal(T.View.build(T.s, 1).displayActions.length, 0);
+});
+
+test('button selection switches the active targets and submits the chosen action', () => {
+    const { C } = ui(), sent = [], listeners = {};
+    const select = { value: 'a', addEventListener() {} };
+    const buttons = ['a', 'b'].map(id => ({ dataset: { contentPick: id }, setAttribute(k, v) { this[k] = v; }, hasAttribute(k) { return k === 'data-content-pick'; } }));
+    const target = { dataset: { contentTarget: 'pick' }, value: 'paris', disabled: false, addEventListener() {} };
+    const fields = ['a', 'b'].map(id => ({ dataset: { contentVariant: id }, hidden: id !== 'a',
+        querySelectorAll(s) { return s === 'select, input, button' && id === 'b' ? [target] : []; }, querySelector() { return null; } }));
+    const form = { dataset: { contentForm: 'useDisplay', contentId: 'MIL-05-1' },
+        querySelector(s) { return s === '[data-content-reward]' ? select : null; },
+        querySelectorAll(s) { return s === '[data-content-variant]' ? fields : s === '[data-content-pick]' ? buttons : s === '[data-content-target]' ? [target] : []; },
+        addEventListener(type, cb) { listeners[type] = cb; } };
+    const root = { querySelectorAll(s) { return s === '[data-content-form]' ? [form] : []; } };
+    C.bind(root, cmd => sent.push(cmd));
+    assert.equal(target.disabled, true);
+    listeners.click({ target: { closest: () => buttons[1] } });
+    assert.equal(fields[0].hidden, true); assert.equal(fields[1].hidden, false); assert.equal(target.disabled, false);
+    assert.equal(buttons[1]['aria-pressed'], 'true');
+    listeners.submit({ preventDefault() {} });
+    assert.equal(sent[0].reward, 'b'); assert.deepEqual(Array.from(sent[0].targets.pick), ['paris']);
+});

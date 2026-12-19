@@ -1312,17 +1312,93 @@ const EUPresentation = {
         if (!d) return '';
         const s = String(d).trim();
         if (!this._isRu()) return s;
-        return s
-            .replace(/\bInfantry Dice\b/gi, 'куб. пехоты')
-            .replace(/\bInfantry Die\b/gi, 'куб. пехоты')
-            .replace(/\bCavalry Dice\b/gi, 'куб. кавалерии')
-            .replace(/\bCavalry Die\b/gi, 'куб. кавалерии')
-            .replace(/\bArtillery Dice\b/gi, 'куб. артиллерии')
-            .replace(/\bArtillery Die\b/gi, 'куб. артиллерии')
-            .replace(/\bWhite Dice\b/gi, 'бел. куб.')
-            .replace(/\bWhite Die\b/gi, 'бел. куб.')
-            .replace(/\bDice\b/gi, 'куб.')
-            .replace(/\bDie\b/gi, 'куб.');
+        const m = /^(\d+)\s*(.*)$/i.exec(s);
+        const n = m ? Number(m[1]) : 1, kind = (m ? m[2] : s).toLowerCase();
+        const unit = /cavalry/.test(kind) ? 'кавалерии' : /artillery/.test(kind) ? 'артиллерии'
+            : /infantry/.test(kind) ? 'пехоты' : /choice|any/.test(kind) ? 'на выбор'
+            : /white/.test(kind) ? 'белых' : '';
+        const word = n % 10 === 1 && n % 100 !== 11 ? 'кубик' : n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? 'кубика' : 'кубиков';
+        return `${n} ${word}${unit ? ' ' + unit : ''}`;
+    },
+    characterName(name) {
+        if (!name || !this._isRu()) return String(name || '');
+        const names = {
+            'Louis XVI': 'Людовик XVI', 'Louis XV': 'Людовик XV',
+            'Privy Council': 'Тайный совет', 'Novus Rex': 'Новый правитель',
+            'Albrecht Wallenstein': 'Альбрехт Валленштейн', 'Erasmus Roterodamus': 'Эразм Роттердамский',
+            'Alexander Menshikov': 'Александр Меншиков', 'Andrey Kurbsky': 'Андрей Курбский',
+            'Girolamo Savonarola': 'Джироламо Савонарола', 'Cesare Borgia': 'Чезаре Борджиа',
+            'Jakob Fugger': 'Якоб Фуггер', 'Andrea Doria': 'Андреа Дориа',
+            'Gjergj Skanderbeg': 'Георгий Скандербег', 'Vlad Dracula': 'Влад Дракула',
+            'Francisco': 'Франсиско', 'Johannes': 'Иоганнес', 'Stephen': 'Стивен', 'Immanuel': 'Иммануил',
+            'Simon': 'Симон', 'Maximilien': 'Максимильен', 'Henrietta Maria': 'Генриетта Мария', 'Marie': 'Мария',
+            'Rembrandt': 'Рембрандт', 'Robert': 'Роберт', 'John': 'Джон', 'Baruch': 'Барух', 'Nikolaus': 'Николаус',
+            'Galileo': 'Галилео', 'Curtis': 'Кёртис', 'Giancarlo': 'Джанкарло', 'Christiaan': 'Христиан', 'David': 'Давид',
+            'Francis': 'Фрэнсис', 'François': 'Франсуа', 'Tomáš': 'Томаш', 'Jules': 'Жюль', 'Pierre': 'Пьер',
+            'Leopold Wilhelm': 'Леопольд Вильгельм', 'Caterina': 'Катерина', 'James': 'Джеймс', 'Ferdinand': 'Фердинанд',
+            'Isaac': 'Исаак', 'Maria Magdalena': 'Мария Магдалена', 'Thomas': 'Томас', 'Afonso': 'Афонсу', 'Martin': 'Мартин',
+            'Izzet': 'Иззет', 'René': 'Рене', 'Corfitz': 'Корфиц', 'Henri': 'Анри', 'Vespasiano': 'Веспасиано',
+            'Maria': 'Мария', 'Louis': 'Людовик', 'Edvin': 'Эдвин', 'Patrick': 'Патрик', 'Hernán': 'Эрнан', 'Jacques': 'Жак',
+            'Joana': 'Жуана', 'Tieleman': 'Тилеман', 'Margarete': 'Маргарета', 'Alessio': 'Алессио', 'Peter': 'Пётр',
+            'Geoffrey': 'Джеффри', 'Niccolò': 'Никколо', 'Philippe': 'Филипп', 'Pyotr': 'Пётр', 'Michael': 'Михаил',
+            'Juan José': 'Хуан Хосе', 'Olivier': 'Оливье', 'Victor': 'Виктор', 'Nils': 'Нильс', 'Jeanne Antoinette': 'Жанна Антуанетта',
+            'Pieter': 'Питер', 'Elisabeth': 'Елизавета', 'Barbara': 'Барбара', 'Walter': 'Уолтер', 'Roberto': 'Роберто',
+            'Caroline': 'Каролина', 'Raimondo': 'Раймондо', 'Vlad': 'Влад', 'Gerhard': 'Герхард', 'Alexander': 'Александр',
+            'Christopher': 'Кристофер', 'Ingmar': 'Ингмар', 'Urbain': 'Юрбен', 'Svante': 'Сванте', 'Karl Augustus': 'Карл Август',
+            'Alessandro': 'Алессандро', 'Albert': 'Альберт', 'Gareth': 'Гарет', 'Armand': 'Арман', 'Guidobaldo': 'Гвидобальдо',
+            'Eugene': 'Евгений', 'Martinus': 'Мартинус', 'Steven': 'Стивен', 'Quentin': 'Квентин', 'Horatio': 'Горацио',
+            'Hüsayn': 'Хусейн', 'Abdullah': 'Абдулла', 'Carlo Francesco': 'Карло Франческо', 'Jonathan': 'Джонатан',
+            'Brodie': 'Броди', 'Jan Amor': 'Ян Амор', 'Gustav': 'Густав',
+        };
+        if (names[name]) return names[name];
+        // Preserve canonical spellings in state; translate common dynasty and
+        // given names, and transliterate other components as a fallback.
+        const words = { Henry:'Генрих', Edward:'Эдуард', Lancaster:'Ланкастер', Joan:'Хуан', Ferran:'Фердинанд', Ludwig:'Людвиг', Albrecht:'Альбрехт', Charles:'Карл',
+            Lorenzo:'Лоренцо', Girolamo:'Джироламо', Ahmad:'Ахмад', Muhammad:'Мухаммад', Francesco:'Франческо',
+            Wilhelm:'Вильгельм', Rudolf:'Рудольф', Carlos:'Карл', Cosimo:'Козимо', Ferdinando:'Фердинандо',
+            Maximilian:'Максимилиан', Leopold:'Леопольд', Isabella:'Изабелла', Frederick:'Фридрих',
+            James:'Яков', Mary:'Мария', Anne:'Анна', Louis:'Людовик', Marie:'Мария', Philippe:'Филипп',
+            Peter:'Пётр', Alexander:'Александр', Christina:'Кристина', Christian:'Кристиан',
+            Habsburg:'Габсбург', Habsbourg:'Габсбург', Habsburgo:'Габсбург', Stuart:'Стюарт',
+            Wittelsbach:'Виттельсбах', Medici:'Медичи', Sforza:'Сфорца', Oldenburg:'Ольденбург',
+            Valois:'Валуа', Bourgogne:'Бургундский', Trastámara:'Трастамара', Borgia:'Борджиа',
+            de:'де', von:'фон', di:'ди', z:'из', Council:'совет' };
+        const letters = {a:'а',b:'б',c:'к',d:'д',e:'е',f:'ф',g:'г',h:'х',i:'и',j:'й',k:'к',l:'л',m:'м',n:'н',o:'о',p:'п',q:'к',r:'р',s:'с',t:'т',u:'у',v:'в',w:'в',x:'кс',y:'и',z:'з'};
+        return String(name).replace(/[\p{Script=Latin}]+/gu, word => {
+            if (/^[IVX]+$/.test(word)) return word;
+            if (words[word]) return words[word];
+            if (names[word]) return names[word];
+            return word.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/ı/g, 'i').replace(/ß/g, 'ss').replace(/æ/gi, 'ae').replace(/œ/gi, 'oe').replace(/ø/gi, 'o').replace(/đ/gi, 'd').replace(/ð/gi, 'd').replace(/þ/gi, 'th')
+                .replace(/sh|ch|sch|th|ph|[A-Za-z]/gi, c => {
+                    const x = ({ sch:'ш', sh:'ш', ch:'ч', th:'т', ph:'ф' })[c.toLowerCase()] || letters[c.toLowerCase()] || c;
+                    return c[0] === c[0].toUpperCase() ? x[0].toUpperCase() + x.slice(1) : x;
+                });
+        });
+    },
+    eventSecondaryHtml(effects) {
+        if (!effects) return '';
+        const descriptions = {
+            unrest: ['Беспокойство и восстания', 'Игроки бросают кубики мятежников за беспокойство; действующий игрок бросает не более одного.'],
+            native: ['Восстание туземцев', 'Игроки теряют колониста из запаса и получают беспокойство в дальнем городе; действующий игрок может избежать одного эффекта.'],
+            lostAtSea: ['Потеря в море', 'Каждый соперник теряет корабль, не находящийся рядом с дружественным портом.'],
+            pirates: ['Пираты', 'Пират появляется в морском торговом узле.'],
+            cardinal: ['Смерть кардинала', 'Один кардинал, кроме кардинала Рима, покидает Курию.'],
+            attrition: ['Истощение', 'Воющие державы, кроме действующей, несут потери за развёрнутые сухопутные отряды.'],
+            disloyal: ['Непокорные вассалы', 'Недовольные вассалы вызывают беспокойство и могут поднять восстание.'],
+            dnpr: ['Расширение динамических держав', 'Динамические малые державы указанных цветов могут расшириться.'],
+            religious: ['Распространение религии', 'Религиозные идеи распространяются на карте.'],
+            revolution: ['Распространение революции', 'Революция распространяется на карте.'],
+            powerStruggle: ['Борьба за власть', 'Разыгрывается соответствующая борьба за власть, если её условия выполнены.'],
+        };
+        const keys = effects.keys || [], order = effects.order || [...keys, ...(effects.mortality ? ['mortality'] : [])];
+        const rows = order.map(key => {
+            const pair = key === 'mortality' ? ['Смертность: ' + this.mortalityLabel(effects.mortality), 'Персонажи с этим символом получают нездоровье; второй жетон нездоровья приводит к смерти.'] : descriptions[key];
+            if (!pair) return `<li>${this.esc(key)}</li>`;
+            const colours = key === 'dnpr' && effects.colours?.length ? ' (' + effects.colours.map(c => ({green:'зелёный', violet:'фиолетовый', blue:'синий', yellow:'жёлтый', orange:'оранжевый', pink:'розовый', red:'красный'}[c] || c)).join(', ') + ')' : '';
+            const unsupported = (effects.refused || []).some(r => (typeof r === 'string' ? r : r.symbol) === key);
+            return `<li><b>${this.esc(pair[0] + colours)}</b> — ${this.esc(pair[1])}${unsupported ? ' <em>Не поддерживается в этой версии.</em>' : ''}</li>`;
+        }).join('');
+        return `<section class="event-secondary"><h3>Нижние эффекты</h3><p>${effects.enabled === false ? 'Этот сценарий отключает вторичные эффекты событий.' : 'Срабатывают после основного текста выбранного события, слева направо. У невыбранных событий основной текст не действует, а нижние эффекты разыгрываются автоматически после того, как все игроки выбрали события.'}</p>${rows ? `<ol>${rows}</ol>` : '<p>На этой карте нижних эффектов нет.</p>'}</section>`;
     },
     characterSummary(ch) {
         if (!ch || !ch.name) return '';
@@ -1360,9 +1436,9 @@ const EUPresentation = {
                 ? `<div class="char-skills">${ch.type ? this.mpChip(String(ch.type).toLowerCase(), ch.skill != null ? '+' + ch.skill : '') : ''}${ch.upkeep != null ? this.mpChip('ducats', '−' + ch.upkeep) : ''}</div>`
                 : '';
         const meta = [];
-        if (ch.kind === 'advisor' && ch.advisor && ch.advisor !== ch.name) meta.push(this.esc(ch.advisor));
+        // Internal advisor codes (e.g. mil2) are not player-facing labels.
         const dice = ch.dice || ch.battleDice;
-        if (dice) meta.push(`<span class="char-meta-pill">${this.diceHtml(dice)}</span>`);
+        if (dice) meta.push(`<span class="char-meta-pill">${this.diceHtml(dice)} ${this.esc(this.diceLabel(dice))}</span>`);
         if (ch.kind === 'leader' && ch.appoint != null) meta.push(`<span class="char-meta-pill">${ru ? 'Назначение:' : 'Appoint:'} ${this.mpChip('mil', ch.appoint)}</span>`);
         if (ch.mortality) meta.push(`<span class="char-meta-pill" data-term="mortality">${ru ? 'Смертность:' : 'Mortality:'} ${this.esc(this.mortalityLabel(ch.mortality))}</span>`);
         const ill = Number(ch.illHealth || ch.health || 0);
@@ -1372,7 +1448,7 @@ const EUPresentation = {
             meta.push(`<span class="char-meta-note">${ru ? 'Как правитель при смене династии: навыки выше' : 'If crowned as ruler: skills above'}</span>`);
         }
         return `<div class="char-stat-card ${this.esc(opts.cls || '')}">
-            <div class="char-stat-head"><small class="char-role">${this.esc(label)}</small><b>${this.esc(ch.name)}</b></div>
+            <div class="char-stat-head"><small class="char-role">${this.esc(label)}</small><b>${this.esc(this.characterName(ch.name))}</b></div>
             ${statsHtml}
             ${meta.length ? `<div class="char-meta">${meta.join('')}</div>` : ''}
         </div>`;

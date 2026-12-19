@@ -50,14 +50,17 @@ const EUContentUI = {
         const P = this._P();
         const text = eventId && P && P.resolveEventText ? P.resolveEventText(eventId, v, optKey)
             : (P && P.translateRulesText ? P.translateRulesText(v) : String(v || ''));
-        return P && P.rich ? P.rich(text) : this.escape(text);
+        const ruler = eventId && P && P.eventCard ? P.eventCard(eventId)?.ruler?.name : null;
+        const localized = ruler && P.characterName ? text.split(ruler).join(P.characterName(ruler)) : text;
+        return P && P.rich ? P.rich(localized) : this.escape(localized);
     },
     _eventPlain(eventId, v, optKey) {
         const P = this._P();
         if (!v) return '';
         const text = eventId && P && P.resolveEventText ? P.resolveEventText(eventId, v, optKey)
             : (P && P.translateRulesText ? P.translateRulesText(v) : String(v || ''));
-        return this._plain(text);
+        const ruler = eventId && P && P.eventCard ? P.eventCard(eventId)?.ruler?.name : null;
+        return this._plain(ruler && P.characterName ? text.split(ruler).join(P.characterName(ruler)) : text);
     },
     _cost(v) {
         const P = this._P();
@@ -85,8 +88,9 @@ const EUContentUI = {
         const fmtPlain = s => this._eventPlain(eventId, s, optKey);
         return `<form class="content-choice" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}>
             ${decision.text ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
+            ${variants.length > 1 ? `<div class="content-variant-list" role="group" aria-label="Выберите действие">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${esc(fmtPlain(v.label) || 'Без дополнительного действия')}</strong></button>`).join('')}</div>` : ''}
             ${variants.map((v, index) => `<fieldset data-content-variant="${esc(v.id)}" ${index ? 'hidden' : ''}>
-                <legend>${fmt(v.label || 'Без дополнительного действия')}</legend>
+                ${variants.length === 1 ? `<legend>${fmt(v.label || 'Без дополнительного действия')}</legend>` : ''}
                 ${(v.choices || []).map(c => `<div class="content-targets" ${c.when ? `data-content-when="${esc(c.when.key)}" data-content-when-value="${esc(c.when.value)}"` : ''}><span>${fmt(c.label)}</span>${Array.from({ length: c.count }, (_, n) =>
                     `<label>${c.count > 1 ? `Цель ${n + 1}` : 'Цель'}<select data-content-target="${esc(c.key)}" ${index ? 'disabled' : ''} ${!c.optional || n < (c.minimum || 0) ? 'required' : ''}>
                     ${c.optional || c.options.length > 1 ? `<option value="">${c.optional ? 'Не выбирать' : 'Выберите…'}</option>` : ''}
@@ -94,9 +98,9 @@ const EUContentUI = {
                     ${!c.count ? '<small>Нет применимых целей.</small>' : ''}</div>`).join('')}
                 ${v.action ? `<div class="content-action" data-action-command="${esc(v.action.command)}"><div data-action-group>${v.action.fields.map(f => this.actionField(f)).join('')}</div></div>` : ''}
             </fieldset>`).join('')}
-            <label>Вариант<select data-content-reward ${variants.length ? '' : 'disabled'}>${variants.map(v =>
-                `<option value="${esc(v.id)}">${esc(fmtPlain(v.label) || 'Без дополнительного действия')}</option>`).join('')}</select></label>
-            <button type="submit" class="primary" ${disabled || !variants.length ? 'disabled' : ''}>Подтвердить выбор</button>
+            <select hidden aria-hidden="true" tabindex="-1" data-content-reward ${variants.length ? '' : 'disabled'}>${variants.map(v =>
+                `<option value="${esc(v.id)}">${esc(fmtPlain(v.label) || 'Без дополнительного действия')}</option>`).join('')}</select>
+            <button type="submit" class="primary" ${disabled || !variants.length ? 'disabled' : ''}>${command === 'playCard' ? 'Сыграть карту' : command === 'useDisplay' ? 'Выполнить действие' : 'Подтвердить выбор'}</button>
             <small class="content-error" role="status" aria-live="polite"></small>
         </form>`;
     },
@@ -120,10 +124,16 @@ const EUContentUI = {
         }
         return out;
     },
+    displayUses(d) {
+        const total = Math.max(0, Number(d.uses ?? d.remaining) || 0);
+        const remaining = Math.max(0, Math.min(total, Number(d.remaining) || 0));
+        const marks = total <= 20 ? `<span class="display-use-marks" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i class="${i < remaining ? 'available' : 'spent'}"></i>`).join('')}</span>` : '';
+        return `<p class="display-uses">Осталось использований: <b>${this.escape(remaining)} из ${this.escape(total)}</b>${marks}</p>`;
+    },
     missions(view) {
         const esc = value => this.escape(value), missions = view && view.missions, P = this._P();
         if (!missions) return '';
-        return `${(view.displayActions || []).map(d => `<section class="content-display"><h3>${esc(this._title(d.title))} · ${d.remaining}</h3>${this.form(d.decision, 'useDisplay', d.id)}</section>`).join('')}<section class="content-missions"><h3>Миссии · ${missions.hand.length}/${missions.size} ${this._help('mission')}</h3>
+        return `${(view.displayActions || []).map(d => `<section class="content-display"><h3>${esc(this._title(d.title))}</h3>${this.displayUses(d)}${d.decision ? this.form(d.decision, 'useDisplay', d.id) : '<p class="muted">Сейчас нет доступных действий этой карты.</p>'}</section>`).join('')}<section class="content-missions"><h3>Миссии · ${missions.hand.length}/${missions.size} ${this._help('mission')}</h3>
             <small>${missions.tiered ? 'Миссии сценария: выполните хотя бы одну миссию предыдущего уровня.' : 'Рука и выбор награды видны только вам. Новые миссии выбираются в фазе добора.'}</small>
             ${missions.hand.map(m => {
                 const loc = P && P.mission ? P.mission(m) : { title: m.title, req: m.requirement, rew: m.reward && m.reward.text };
@@ -467,6 +477,7 @@ const EUContentUI = {
         for (const form of root.querySelectorAll('[data-content-form]')) {
             const change = () => {
                 const reward = form.querySelector('[data-content-reward]').value;
+                for (const button of form.querySelectorAll('[data-content-pick]')) button.setAttribute('aria-pressed', String(button.dataset.contentPick === reward));
                 for (const field of form.querySelectorAll('[data-content-variant]')) {
                     field.hidden = field.dataset.contentVariant !== reward;
                     for (const input of field.querySelectorAll('select, input, button')) input.disabled = field.hidden;
@@ -483,6 +494,7 @@ const EUContentUI = {
             for (const enabled of form.querySelectorAll('[data-action-enabled]')) enabled.addEventListener('change', change);
             form.addEventListener('click', event => {
                 const button = event.target.closest('button'); if (!button) return;
+                if (button.hasAttribute('data-content-pick')) { form.querySelector('[data-content-reward]').value = button.dataset.contentPick; change(); }
                 if (button.hasAttribute('data-action-add')) { const list = button.parentElement.querySelector('[data-action-rows]'); list.appendChild(list.firstElementChild.cloneNode(true)); change(); }
                 if (button.hasAttribute('data-action-remove')) { const row = button.closest('[data-action-row]'); if (row.parentElement.children.length > 1) row.remove(); }
             });

@@ -475,8 +475,8 @@ test('UX overhaul: unique NPR coats, localized reactive event with ruler compare
     assert.doesNotMatch(evHtml, /›England loses/);
     assert.match(evHtml, /eu-tok-/);
     assert.match(evHtml, /ruler-compare/);
-    assert.match(evHtml, /Henry VI Lancaster/);
-    assert.match(evHtml, /Edward IV/);
+    assert.match(evHtml, /Генрих VI Ланкастер/);
+    assert.match(evHtml, /Эдуард IV/);
     assert.match(evHtml, /\+2/); // MIL delta 3 - 1
     assert.match(evHtml, /Франция/);
 

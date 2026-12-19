@@ -15104,8 +15104,8 @@ EURules.eventRow = function eventRow(state) {
                 // text — and which of the symbols this build cannot carry.
                 secondary: slot.faceUp ? (() => {
                     const effects = eventEffects(card);
-                    return { keys: effects.keys, mortality: effects.mortality,
-                        refused: effects.keys.filter(k => NOT_PRINTED[k]).map(k => k) };
+                    return { keys: effects.keys, order: effects.order || null, colours: effects.colours, mortality: effects.mortality,
+                        enabled: scenarioOf(state)?.rules?.features?.secondary !== false, refused: effects.keys.filter(k => NOT_PRINTED[k]).map(k => k) };
                 })() : null,
             };
         }),
@@ -21816,23 +21816,23 @@ function displayDecisions(state, seat) {
     return (mat.display || []).flatMap(d => {
         const face = cardById(d.id), left = d.uses - (d.used || 0), variants = [];
         if (face?.group === 'DIP-05' && active && left >= 1 && mat.monarch.dip >= EURulesData.DISPLAY.SPY_POWER) {
-            if (opponents.length) variants.push({ id: 'support', label: 'Support Rebels · 2 DIP / 1 использование', choices: [target('Соперник', opponents.map(m => m.id))] });
+            if (opponents.length) variants.push({ id: 'support', label: 'Поддержать мятежников · 2 DIP / 1 использование', choices: [target('Соперник', opponents.map(m => m.id))] });
             for (const other of opponents) {
                 const tokens = [...other.towns.map((t, i) => ({ t, id: 'town:' + i })), ...other.vassals.map((t, i) => ({ t, id: 'vassal:' + i }))].filter(r => !r.t.unrest && !r.t.occupiedBy && !r.t.rebel);
-                if (tokens.length) variants.push({ id: 'discontent:' + other.id, label: 'Sow Discontent · ' + other.name + ' · 2 DIP / 1 использование',
+                if (tokens.length) variants.push({ id: 'discontent:' + other.id, label: 'Посеять смуту · ' + other.name + ' · 2 DIP / 1 использование',
                     choices: [{ ...target('Города или вассалы одного соперника', tokens.map(r => r.id), Math.min(EURulesData.DISPLAY.DISCONTENT, tokens.length)), labels: Object.fromEntries(tokens.map(r => [r.id, r.t.name])) }] });
             }
             const influence = opponents.flatMap(m => (m.influence || []).filter(i => i.value > 0 && influenceIn(mat, i.area) < EURulesData.DIPLO.INFLUENCE_MAX).map(i => JSON.stringify([m.id, i.area])));
-            if (influence.length) variants.push({ id: 'sabotage', label: 'Sabotage Reputation · 2 DIP / 1 использование', choices: [target('Чужое влияние', influence)] });
+            if (influence.length) variants.push({ id: 'sabotage', label: 'Подорвать репутацию · 2 DIP / 1 использование', choices: [target('Чужое влияние', influence)] });
         }
         if (face?.group === 'MIL-05' && left >= 1) {
             const battle = battleAt(state);
             if (battle && battle.window==='actions' && battle.windowSeat===seat && !battle.sea && [battle.attacker, battle.defender].includes(seat) && !(battle.displayActionRound?.[seat] === battle.round)
-                && mat.monarch.mil >= EURulesData.DISPLAY.TACTICS_POWER) variants.push({ id: 'tactics', label: 'Innovatory Tactics · 1 MIL / 1 использование', choices: [target('4 дополнительных боевых кубика', EURulesData.ARMY.LAND, EURulesData.DISPLAY.TACTICS_DICE, true)] });
-            if (active && mat.monarch.mil >= EURulesData.DISPLAY.MANPOWER_POWER) variants.push({ id: 'manpower', label: 'Increase Manpower · 1 MIL / 1 использование', choices: [] });
+                && mat.monarch.mil >= EURulesData.DISPLAY.TACTICS_POWER) variants.push({ id: 'tactics', label: 'Новаторская тактика · 1 MIL / 1 использование', choices: [target('4 дополнительных боевых кубика', EURulesData.ARMY.LAND, EURulesData.DISPLAY.TACTICS_DICE, true)] });
+            if (active && mat.monarch.mil >= EURulesData.DISPLAY.MANPOWER_POWER) variants.push({ id: 'manpower', label: 'Увеличить резерв · 1 MIL / 1 использование', choices: [] });
             if (active && left >= EURulesData.DISPLAY.RESEARCH_USES && mat.monarch.mil >= EURulesData.DISPLAY.RESEARCH_POWER) {
                 const ideas = (displayOf(state).display.mil || []).filter(id => !mat.ideas.includes(id));
-                if (ideas.length) variants.push({ id: 'innovation', label: 'Military Innovation · 2 MIL / 2 использования', choices: [target('Военная идея на столе', ideas)] });
+                if (ideas.length) variants.push({ id: 'innovation', label: 'Военные инновации · 2 MIL / 2 использования', choices: [target('Военная идея на столе', ideas)] });
             }
         }
         return variants.length ? [{ id: d.id, title: face.title, remaining: left, decision: { variants } }] : [];
@@ -21973,10 +21973,10 @@ EURules.cardDecisions = function cardDecisions(state, seat, face) {
     } else if (face.group === 'MIL-05') {
         if (!mat.display.some(d => cardById(d.id)?.group === 'MIL-05')) {
             const program = contentSteps(state, mat, [{ op: 'gain', field: 'stability', amount: -1 }]);
-            variants.push({ id: 'play', label: 'Military Reforms · −1 стабильности', choices: program.flatMap((s, i) => s.selector ? [contentChoice(state, mat, s, String(i))] : []) });
+            variants.push({ id: 'play', label: 'Военные реформы · −1 стабильности', choices: program.flatMap((s, i) => s.selector ? [contentChoice(state, mat, s, String(i))] : []) });
         }
     } else if (/Display/.test(face.type)) {
-        if (!mat.display.some(d => cardById(d.id)?.group === face.group)) variants.push({ id: 'play', label: 'Выложить Display Card', choices: [] });
+        if (!mat.display.some(d => cardById(d.id)?.group === face.group)) variants.push({ id: 'play', label: 'Выложить карту на стол', choices: [] });
     } else {
         const ids = [...new Set([...mat.alliances, ...mat.vassals.map(v => v.realm || missionCoreOwner(state, v.name, true))])];
         for (const id of ids) for (const mode of ['vassalize', 'annex']) {
@@ -21995,7 +21995,7 @@ EURules.cardDecisions = function cardDecisions(state, seat, face) {
         }
     }
     if (/Display/.test(face.type) && mat.display.length >= EURulesData.DISPLAY.MAX_CARDS) {
-        for (const v of variants) v.choices.push(target('replaceDisplay', 'Сбросить прежнюю Display Card', mat.display.map(d => d.id), mat.display.length - EURulesData.DISPLAY.MAX_CARDS + 1));
+        for (const v of variants) v.choices.push(target('replaceDisplay', 'Сбросить прежнюю карту на столе', mat.display.map(d => d.id), mat.display.length - EURulesData.DISPLAY.MAX_CARDS + 1));
     }
     return { variants };
 };

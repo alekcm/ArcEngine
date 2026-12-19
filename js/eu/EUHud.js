@@ -410,7 +410,7 @@ const EUHud = {
         }
         if (d.eventPick && this._onEvent) {
             const other = this._els.dialogBody.querySelector('[data-event-other]');
-            this._onEvent({ event: d.eventPick, option: this._eventChoices[d.eventPick] || '',
+            this._onEvent({ event: d.eventPick, option: d.eventOutcome || this._eventChoices[d.eventPick] || '',
                 ...(other ? { other: Number(other.value) } : {}) }); this.closeDialog();
         }
         if (d.provinceGo && this._onViewAction) {
@@ -599,7 +599,7 @@ const EUHud = {
         if (this._els.realmRuler) {
             const rl = mat && mat.ruler;
             this._els.realmRuler.textContent = rl && rl.name
-                ? `${rl.name} (${rl.skill ? `${rl.skill.adm ?? 0}/${rl.skill.dip ?? 0}/${rl.skill.mil ?? 0}` : '—'})`
+                ? `${P.characterName(rl.name)} (${rl.skill ? `${rl.skill.adm ?? 0}/${rl.skill.dip ?? 0}/${rl.skill.mil ?? 0}` : '—'})`
                 : (mat && mat.interregnum ? (P._isRu() ? 'Междуцарствие' : 'Interregnum') : '');
         }
         const power = mat && mat.monarch;
@@ -653,7 +653,7 @@ const EUHud = {
         if (peace) {
             detail = P.realm(d.realm)
                 + (d.exchange?.tax ? ` · обмен по ${d.exchange.tax} нал.: ${d.exchange.toBot.map(c => P.city(c)).join(', ')} ↔ ${d.exchange.toEnemy.map(c => P.city(c)).join(', ')}` : '')
-                + (d.ruler ? ` · новый правитель: ${d.ruler.name}` : '')
+                + (d.ruler ? ` · новый правитель: ${EUPresentation.characterName(d.ruler.name)}` : '')
                 + (d.alliance ? ' · союз заключён' : '');
         } else if (['diplomacy', 'diplomacyDeclined', 'diplomacyWithdrawn'].includes(kind)) {
             detail = typeof EUContentUI !== 'undefined' && EUContentUI.diplomacySummary ? EUContentUI.diplomacySummary(d, id => P.realm(id)) : '';
@@ -1473,7 +1473,7 @@ const EUHud = {
             const art = card.faceUp && P.art(card);
             const rawCard = card.faceUp && card.id && P.eventCard ? P.eventCard(card.id) : null;
             const rulerSk = rawCard && rawCard.ruler && (rawCard.ruler.abilities || rawCard.ruler.skill);
-            const rulerTag = rulerSk ? ` <b class="event-ruler-tag" title="${P.esc(rawCard.ruler.name)}">${P.icon('crown')}${rulerSk.adm ?? 0}/${rulerSk.dip ?? 0}/${rulerSk.mil ?? 0}</b>` : '';
+            const rulerTag = rulerSk ? ` <b class="event-ruler-tag" title="${P.esc(P.characterName(rawCard.ruler.name))}">${P.icon('crown')}${rulerSk.adm ?? 0}/${rulerSk.dip ?? 0}/${rulerSk.mil ?? 0}</b>` : '';
             if (card.options && card.options.length && !this._eventChoices[card.id]) this._eventChoices[card.id] = card.options[0].key || card.options[0].choice;
             const ducats = Math.round(Number(card.ducats) || 0);
             const ducatTag = ducats > 0 ? `<b class="event-ducats" title="${P.esc(L('events.ducatsOn'))}">${P.icon('coin')}${ducats}</b>` : '';
@@ -1681,13 +1681,13 @@ const EUHud = {
             <section class="realm-card" data-realm-card="court">
                 <div class="realm-card-head"><h4>${P.icon('crown')} ${P.esc(L('realm.court'))} ${P.helpBtn ? P.helpBtn('act.court', 'eu-help-inline') : ''}</h4><span class="cost-chip minor">${P.esc(L('realm.tagMinor'))}</span></div>
                 ${P.characterCardHtml ? P.characterCardHtml(mat.ruler, { label: L('realm.ruler'), emptyText: P._isRu() ? 'Междуцарствие' : 'Interregnum', compact: true }) : ''}
-                ${(chars.advisors || []).length ? `<ul class="char-list">${chars.advisors.map(a => `<li><span><b>${P.esc(a.name)}</b><small>${P.mpChip(String(a.type || '').toLowerCase(), a.skill != null ? '+' + a.skill : '')} · ${P.mpChip('ducats', '−' + (a.upkeep || 0))}${a.mortality ? ' · ' + P.esc(P.mortalityLabel(a.mortality)) : ''}</small></span><button type="button" data-fire-char="${P.esc(a.type || '')}">${P.esc(L('realm.fire'))}</button></li>`).join('')}</ul>` : `<p class="muted small-note">${P.esc(L('realm.noAdvisors'))}</p>`}
-                ${chars.general ? `<div class="char-row-single"><span><b>${P.esc(chars.general.name)}</b><small>${P.esc(L('hand.leader'))}${chars.general.dice ? ' · ' + P.diceHtml(chars.general.dice) : ''}${chars.general.mortality ? ' · ' + P.esc(P.mortalityLabel(chars.general.mortality)) : ''}</small></span><button type="button" data-fire-char="general">${P.esc(L('realm.fire'))}</button></div>` : `<p class="muted small-note">${P.esc(L('realm.noGeneral'))}</p>`}
+                ${(chars.advisors || []).length ? `<ul class="char-list">${chars.advisors.map(a => `<li><span><b>${P.esc(P.characterName(a.name))}</b><small>${P.mpChip(String(a.type || '').toLowerCase(), a.skill != null ? '+' + a.skill : '')} · ${P.mpChip('ducats', '−' + (a.upkeep || 0))}${a.mortality ? ' · ' + P.esc(P.mortalityLabel(a.mortality)) : ''}</small></span><button type="button" data-fire-char="${P.esc(a.type || '')}">${P.esc(L('realm.fire'))}</button></li>`).join('')}</ul>` : `<p class="muted small-note">${P.esc(L('realm.noAdvisors'))}</p>`}
+                ${chars.general ? `<div class="char-row-single"><span><b>${P.esc(P.characterName(chars.general.name))}</b><small>${P.esc(L('hand.leader'))}${chars.general.dice ? ' · ' + P.diceHtml(chars.general.dice) + ' ' + P.esc(P.diceLabel(chars.general.dice)) : ''}${chars.general.mortality ? ' · ' + P.esc(P.mortalityLabel(chars.general.mortality)) : ''}</small></span><button type="button" data-fire-char="general">${P.esc(L('realm.fire'))}</button></div>` : `<p class="muted small-note">${P.esc(L('realm.noGeneral'))}</p>`}
                 ${handChars.length ? `<details class="compact-details"><summary>${P.esc(L('realm.fromHand'))} (${handChars.length})</summary><ul class="char-list">${handChars.map(c => {
                     const isAdv = c.kind === 'advisor';
                     const costHtml = isAdv ? P.mpChip('ducats', '−' + (c.upkeep || 0)) : P.mpChip('mil', '−' + (c.appoint || 0));
                     const stat = P.characterSummary ? P.characterSummary(c) : '';
-                    return `<li><span><button type="button" data-card-open="${P.esc(c.instance)}" class="char-open-link">${P.esc(c.name)}</button><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))}${stat ? ' · ' + P.esc(stat) : ''}${c.dice ? ' · ' + P.diceHtml(c.dice) : ''} · ${costHtml}</small></span><button type="button" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${view.turn?.phase === 'action' && !mat.hasPassed ? '' : 'disabled'}>${P.esc(L('catalog.go'))}</button></li>`;
+                    return `<li><span><button type="button" data-card-open="${P.esc(c.instance)}" class="char-open-link">${P.esc(P.characterName(c.name))}</button><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))}${stat ? ' · ' + P.esc(stat) : ''}${c.dice ? ' · ' + P.diceHtml(c.dice) + ' ' + P.esc(P.diceLabel(c.dice)) : ''} · ${costHtml}</small></span><button type="button" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${view.turn?.phase === 'action' && !mat.hasPassed ? '' : 'disabled'}>${P.esc(L('catalog.go'))}</button></li>`;
                 }).join('')}</ul></details>` : ''}
             </section>
             <section class="realm-card" data-realm-card="ideas">
@@ -1746,7 +1746,7 @@ const EUHud = {
             const costTip = [pwr.adm ? `${pwr.adm} ${L('stat.adm')}` : '', pwr.dip ? `${pwr.dip} ${L('stat.dip')}` : '', pwr.mil ? `${pwr.mil} ${L('stat.mil')}` : '', price.ducats ? `${price.ducats} дук.` : ''].filter(Boolean).join(' + ') || 'Бесплатно';
             const chKind = card.character && card.character.kind ? L(card.character.kind === 'leader' ? 'hand.leader' : 'hand.advisor') : '';
             const chStat = card.character && P.characterSummary ? P.characterSummary(card.character) : '';
-            const subtitle = card.character && card.character.name ? `${card.character.name}${chStat ? ' · ' + chStat : chKind ? ' · ' + chKind : ''}` : (P.cardType(card.type) || 'Действие');
+            const subtitle = card.character && card.character.name ? `${P.characterName(card.character.name)}${chStat ? ' · ' + chStat : chKind ? ' · ' + chKind : ''}` : (P.cardType(card.type) || 'Действие');
             const isPlayable = !!(card.paid && card.canPlay && !cleanup);
             const cls = !card.paid ? 'unpaid' : isPlayable ? 'playable' : '';
             return `<article class="hand-card ${cls}" style="--deck:${deck[2]};--card-index:${i}">
@@ -1822,8 +1822,8 @@ const EUHud = {
         if (ch && P.characterCardHtml) {
             const existingAdv = ch.kind === 'advisor' && myMat ? (myMat.advisors || []).find(a => String(a.type || '').toLowerCase() === String(ch.type || '').toLowerCase()) : null;
             const existingGen = ch.kind === 'leader' && myMat ? myMat.general : null;
-            const replaceNote = existingAdv ? `<small class="char-replace-note">${P._isRu() ? `Заменит текущего советника: ${existingAdv.name}` : `Will replace current advisor: ${existingAdv.name}`}</small>`
-                : existingGen ? `<small class="char-replace-note">${P._isRu() ? `Заменит текущего генерала: ${existingGen.name}` : `Will replace current general: ${existingGen.name}`}</small>` : '';
+            const replaceNote = existingAdv ? `<small class="char-replace-note">${P._isRu() ? `Заменит текущего советника: ${P.esc(P.characterName(existingAdv.name))}` : `Will replace current advisor: ${P.esc(P.characterName(existingAdv.name))}`}</small>`
+                : existingGen ? `<small class="char-replace-note">${P._isRu() ? `Заменит текущего генерала: ${P.esc(P.characterName(existingGen.name))}` : `Will replace current general: ${P.esc(P.characterName(existingGen.name))}`}</small>` : '';
             charBlockHtml = `<div class="detail-character-wrap">${P.characterCardHtml(ch)}${replaceNote}</div>`;
         } else if (evRuler && P.characterCardHtml) {
             const incoming = { name: evRuler.name, skill: evRuler.abilities || evRuler.skill, mortality: evRuler.mortality, dice: evRuler.battleDice || evRuler.dice, illHealth: evRuler.illHealth };
@@ -1831,9 +1831,21 @@ const EUHud = {
         }
         const evActionsHtml = pendingReadOnly
             ? `<small class="muted">${P._isRu() ? 'Это событие сейчас активно — примите решение в панели «События».' : 'This event is currently resolving — make your choice in the Events panel.'}</small><button type="button" data-dialog-close>${P._isRu() ? 'Закрыть' : 'Close'}</button>`
-            : `${options.length ? `<label for="eu-event-choice">Ваше решение</label><select id="eu-event-choice" data-event-option="${P.esc(id)}">${options.map(opt => { const loc = P.eventOption(card.id, opt); return `<option value="${P.esc(opt.key || opt.choice)}" ${(opt.key || opt.choice) === this._eventChoices[id] ? 'selected' : ''}>${P.esc(opt.choice || opt.key)} · ${P.esc(P.plain(loc.title || loc.text || ''))}</option>`; }).join('')}</select>` : ''}${otherPicker}<button class="primary" data-event-pick="${P.esc(id)}" ${this._eventAvailable ? '' : 'disabled'}>Принять решение ${P.icon('arrow')}</button>${this._eventAvailable ? '' : '<small class="muted">Событие выбирается в ваш ход, в фазе действий.</small>'}`;
-        this._els.dialogBody.innerHTML = `<div class="card-detail" style="--deck:${deck[2]}"><div class="detail-illustration ${art ? '' : 'engraved'}" ${art ? `style="background-image:url('${art}')"` : ''}>${art ? '' : P.icon(deck[1])}<span>${P.icon(deck[1])}${P.esc(deckTitle)}${cardCostHtml ? ' · ' + cardCostHtml : ''}</span></div><div class="detail-copy"><span class="eyebrow">${P.esc(card.id)}${card.type ? ' · ' + P.esc(P.cardType(card.type)) : ''}</span><h2 id="eu-dialog-title">${P.esc(locTitle)}</h2>${card.title && locTitle !== card.title ? `<p class="original-title">${P.esc(card.title)}</p>` : ''}<div class="rules-text">${lines.map(line => '<p>' + P.rich(line) + '</p>').join('')}${locOpts.map(({ opt, loc, hasCrown }) => `<div class="event-option"><b>${P.esc(opt.choice || opt.key)}${hasCrown ? ' ' + P.tokenHtml('корона') : ''} · ${P.rich(loc.title)}</b><p>${P.rich(loc.text)}</p></div>`).join('')}${!lines.length && !options.length ? '<p>Дополнительного текста в открытом состоянии карты нет.</p>' : ''}</div>
-            ${charBlockHtml}
+            : `${otherPicker}${!options.length ? `<button class="primary" data-event-pick="${P.esc(id)}" ${this._eventAvailable ? '' : 'disabled'}>Разыграть событие ${P.icon('arrow')}</button>` : ''}${this._eventAvailable ? '' : '<small class="muted">Событие выбирается в ваш ход, в фазе действий.</small>'}`;
+        const secondary = kind === 'event' ? (card.secondary || rawEv?.effects) : null;
+        const secondaryHtml = kind === 'event' && P.eventSecondaryHtml ? P.eventSecondaryHtml(secondary) : '';
+        const rulesLine = line => {
+            // Some translations have plain action headings instead of Markdown.
+            if (kind === 'hand' && /^-\s/.test(line) && !line.includes('**') && line.includes(':')) {
+                const i = line.indexOf(':');
+                return P.rich('**' + line.slice(0, i + 1) + '**' + line.slice(i + 1));
+            }
+            return P.rich(line);
+        };
+        const usesHtml = kind === 'hand' && Number(card.uses) > 0
+            ? `<div class="card-uses"><b>Использований: ${P.esc(card.uses)}</b><span>После розыгрыша карта остаётся на столе. Число перед названием действия — стоимость власти монарха указанного типа. Некоторые действия расходуют несколько использований; после последнего карта сбрасывается.</span></div>` : '';
+        this._els.dialogBody.innerHTML = `<div class="card-detail" style="--deck:${deck[2]}"><div class="detail-illustration ${art ? '' : 'engraved'}" >${art ? `<img src="${P.esc(art)}" alt="">` : P.icon(deck[1])}<span>${P.icon(deck[1])}${P.esc(deckTitle)}${cardCostHtml ? ' · ' + cardCostHtml : ''}</span></div><div class="detail-copy"><span class="eyebrow">${P.esc(card.id)}${card.type ? ' · ' + P.esc(P.cardType(card.type)) : ''}</span><h2 id="eu-dialog-title">${P.esc(locTitle)}</h2>${card.title && locTitle !== card.title ? `<p class="original-title">${P.esc(card.title)}</p>` : ''}<div class="rules-text">${lines.map(line => '<p>' + rulesLine(line) + '</p>').join('')}${locOpts.map(({ opt, loc, hasCrown }) => `<div class="event-option"><div><b>${P.esc(opt.choice || opt.key)}${hasCrown ? ' ' + P.tokenHtml('корона') : ''} · ${P.rich(loc.title)}</b><p>${P.rich(loc.text)}</p></div>${kind === 'event' && !pendingReadOnly && !card.collective ? `<button type="button" class="event-outcome" data-event-pick="${P.esc(id)}" data-event-outcome="${P.esc(opt.key || opt.choice)}" ${this._eventAvailable ? '' : 'disabled'}>Выбрать этот исход</button>` : ''}</div>`).join('')}${!lines.length && !options.length ? '<p>Дополнительного текста в открытом состоянии карты нет.</p>' : ''}</div>
+            ${usesHtml}${charBlockHtml}${secondaryHtml}
             <div class="detail-actions">${kind === 'hand' ? !card.paid ? `<button class="primary" data-card-keep="true" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Оставить · ${P.mpChip('ducats', this._keepCost)}</button><button data-card-keep="false" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Сбросить</button>` : cleanup ? `<button data-card-discard="${P.esc(id)}">Сбросить карту</button>` : `${card.canPlay ? (card.play && typeof EUContentUI !== 'undefined' ? EUContentUI.form(card.play, 'playCard', card.instance) : `<button class="primary" data-card-play="${P.esc(id)}">Сыграть карту${cardCostHtml ? ' ' + cardCostHtml : ''}</button>`) : '<span class="muted">Карта оплачена. Сейчас её нельзя сыграть.</span>'}${appointBtn}` : evActionsHtml}</div><small class="source-note">${P._isRu && !P._isRu() ? 'Hold cursor for 0.5s on an icon or underlined term for rules help. Click a realm or area name to locate it on the map.' : 'Удерживайте курсор 0,5 сек. на значке или подчёркнутом термине для справки. Нажмите на название страны или области, чтобы показать на карте.'}</small></div></div>`;
         if (typeof EUContentUI !== 'undefined') EUContentUI.bind(this._els.dialogBody, command => { if (this._onContent) this._onContent(command); });
         if (!this._els.dialog.open) this._els.dialog.showModal();

@@ -140,7 +140,7 @@ const EUView = {
                     const price = EURules.actionCardPrice(state.mats[seat] || {}, face);
                     return { instance: c.instance, id: c.id, paid: !!c.paid,
                         title: face ? face.title : c.id, deck: face ? face.deck : null,
-                        type: face ? face.type : '', text: face ? face.text : [],
+                        type: face ? face.type : '', text: face ? face.text : [], uses: face ? face.uses : null,
                         character: face ? face.character : null, price, canPlay: EURules.canPlayCard(state, seat, c), play: EURules.cardDecisions(state, seat, face) };
                 }),
             // Public counts only: how many cards each Realm holds, never which.
@@ -696,7 +696,15 @@ const EUView = {
             // Reserve and the hand sizes, as §4.5 A3 and C print them.
             rounds: state.rounds || [],
             eventResolution: EURules.pendingEventView(state, seat),
-            displayActions: EURules.displayDecisions(state, seat),
+            displayActions: (() => {
+                if (!own) return [];
+                const decisions = EURules.displayDecisions(state, seat);
+                return (state.mats[seat]?.display || []).map(d => {
+                    const decision = decisions.find(row => row.id === d.id), face = EUPlayers.card(d.id);
+                    return { id: d.id, title: face?.title || d.id, remaining: Math.max(0, (d.uses || 0) - (d.used || 0)),
+                        uses: d.uses || 0, decision: decision?.decision || null };
+                });
+            })(),
             missions: {
                 hand: (state.mats[seat] ? EURules.missionHandView(state, state.mats[seat]) : []).map(h => {
                     const face = EURules.missionFaces(state)
