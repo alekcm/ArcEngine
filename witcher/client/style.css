@@ -124,9 +124,13 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .c-bomb { color: #e0844a; } .c-forest { color: #5fb35a; } .c-mountain { color: #aeb4bd; } .c-water { color: #4ea3e6; }
 .c-gold { color: var(--gold2); } .c-red { color: #e06a5c; } .c-shield { color: #8ec4f0; }
 
-#monsters { position: absolute; right: 10px; top: 56px; display: flex; flex-direction: column; gap: 8px; width: 262px;
-    /* stops above #side (right, bottom:10) so a long slot list never reaches it */
-    max-height: calc(100vh - 66px - min(42vh, 420px)); overflow-y: auto; }
+#monsters { position: absolute; right: 10px; top: 56px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 6px; width: min(610px, 52vw); max-height: none; overflow: visible; }
+#monsters .mslot { min-width: 0; padding: 6px; gap: 7px; }
+#monsters .mslot .mini { width: 48px; height: 48px; }
+#monsters .mslot .inf small { display: block; line-height: 1.25; overflow-wrap: anywhere; }
+#monsters .mslot:not(.legend) .inf small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#monsters .mslot.legend { grid-column: 1 / -1; }
+@media (max-width: 1050px) { #monsters { width: min(420px, 48vw); grid-template-columns: 1fr; } #monsters .mslot.legend { grid-column: auto; } }
 .mslot { display: flex; gap: 9px; padding: 7px; align-items: center; cursor: pointer; }
 .mslot[data-slot]:hover, .mslot[data-sk]:hover, .mslot[data-legend]:hover, .mslot[role="button"]:focus-visible { border-color: var(--gold2); box-shadow: 0 0 0 1px var(--gold2), 0 10px 30px #0009; outline: none; }
 #fMonCard { cursor: pointer; }
@@ -204,13 +208,15 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.back b { font-size: 12px; color: var(--dim); }
 .card.monster { --cw: 150px; --ch: 210px; border-color: #7a2f26; }
 .card.monster.big { --cw: 230px; --ch: 330px; }
-.card.monster .art { height: 50%; }
+.card.monster .art { top: 50%; height: 50%; }
 .card.monster .lv { position: absolute; left: 5px; top: 5px; background: #000b; color: var(--gold2); font: 700 14px var(--serif); padding: 1px 8px; border-radius: 5px; border: 1px solid var(--line2); }
 .card.monster .life { position: absolute; right: 5px; top: 5px; background: #4a1611e0; display: flex; align-items: center; gap: 2px; padding: 2px 7px; border-radius: 10px; font: 700 14px var(--serif); }
-.card.monster .name { top: 44%; font-size: 15px; }
-.card.monster .txt { top: 59%; bottom: 6px; overflow: auto; }
-.card.monster.big .txt { top: 57%; }
-.card.monster.big .name { font-size: 19px; top: 43%; }
+.card.monster .name { top: 51%; font-size: 15px; z-index: 2; padding: 2px 4px; background: #090705b8; color: var(--gold2); }
+.card.monster .txt.ability { top: 17%; bottom: 53%; overflow: auto; text-align: center; padding: 0 4px; }
+.card.monster .txt.ability b { color: var(--gold2); font-family: var(--serif); }
+.card.monster .txt.trophy { top: auto; bottom: 5px; left: 8px; right: 8px; z-index: 2; text-align: center; padding: 3px 5px; border-radius: 5px; background: #090705c9; color: #f1cf7a; }
+.card.monster.big .txt.ability { top: 15%; bottom: 53%; font-size: 13px; }
+.card.monster.big .name { font-size: 19px; top: 51%; }
 .card .txt { position: absolute; left: 7px; right: 7px; top: 56%; font-size: 10.5px; line-height: 1.3; color: #ddd2bd; }
 .card.monster.big .txt { font-size: 13px; }
 .card .txt.trophy { top: auto; bottom: 6px; color: #f1cf7a; }
@@ -787,7 +793,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .md-rules article b, .md-vulns article b { color: #efc780; }
 .md-vulns article { display: flex; gap: 10px; }
 .md-vulns article.have { outline: 2px solid #c9a34a; }
-@media (max-width: 900px) { .monster-details { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .monster-details { grid-template-columns: 1fr; grid-template-areas: "portrait" "rules" "vulns"; } }
 #mine.hidden, #side.hidden { display: none; }
 
 /* Fight remains an overlay on the living map: compact anchored panels leave the board visible. */
@@ -836,3 +842,12 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 @keyframes resourceGain { 0% { transform: translateY(0) scale(1); color: inherit; } 36% { transform: translateY(-12px) scale(1.18); color: #a9e59a; text-shadow: 0 0 18px #8fdf7d; } 100% { transform: none; color: inherit; text-shadow: none; } }
 #fight .fhand .card.pick.can { box-shadow: 0 0 0 1px #82c78366; }
 #fight .fhand .card.no { opacity: .62; filter: grayscale(.7) brightness(.58); }
+/* Neutral mage cards share the clean pale frame treatment of Witcher neutral cards. */
+.card.action.mage-card .face .frame { filter: brightness(1.45) contrast(.86) saturate(.28); }
+.card.action.mage-card .extra-text { padding: 11px 16px; font-family: 'WEv', 'Fira Sans Condensed', sans-serif; font-size: 23px; line-height: 1.16; white-space: pre-line; }
+.card.action.mage-card .extra-text { overflow: auto; }
+#monsters .terrain-glyph { display: inline-flex; vertical-align: middle; }
+#monsters .terrain-glyph .ic { width: 17px; height: 17px; vertical-align: middle; }
+.legend-details .legend-trophy { border-color: var(--gold); background: #4b351b; }
+.legend-details .legend-trophy p { color: #ffdf9a; font-weight: 700; }
+@media (max-height: 740px) and (min-width: 1051px) { #monsters { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(740px, 60vw); gap: 4px; } #monsters .mslot.legend { grid-column: 1 / -1; } }

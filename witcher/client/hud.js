@@ -3,7 +3,7 @@
 import { S, $, cmd, send, me, btn, toast, askText, askConfirm } from './ctx.js';
 import { bombOf } from '/shared/data/bombs-data.mjs';
 import { icon, TERRAIN_COLOR, SKILL_ICON } from './icons.js';
-import { actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, bigMonsterCard, bigMonsterBack, monsterDetails, legendCard, ruinToken } from './cards.js';
+import { actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, bigMonsterCard, bigMonsterBack, monsterDetails, legendCard, legendDetails, ruinToken } from './cards.js';
 import { BIG, ROMAN as VROMAN, vulnText } from '/shared/data/vuln-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { ARMOR, LEG_MOVE } from '/shared/data/legend-data.mjs';
@@ -147,7 +147,7 @@ function skelligeSlot(v) {
 }
 function renderMonsters(v) {
     $('monsters').innerHTML = legendSlot(v) + skelligeSlot(v) + v.slots.map((s, i) => {
-        if (!s.mon) return `<div class="mslot panel" style="--tc:${TERRAIN_COLOR[s.terrain]}"><div class="mini" style="background:#0005"></div><div class="inf"><b style="color:var(--dim)">Нет монстра</b><small>${icon(s.terrain, 'c-' + s.terrain)}${TERRAIN_NAME[s.terrain]}</small></div></div>`;
+        if (!s.mon) return `<div class="mslot panel" style="--tc:${TERRAIN_COLOR[s.terrain]}"><div class="mini" style="background:#0005"></div><div class="inf"><b style="color:var(--dim)">Нет монстра</b><small title="${esc(TERRAIN_NAME[s.terrain])}">${icon(s.terrain, 'c-' + s.terrain)}</small></div></div>`;
         const m = MONSTER[s.mon];
         const vb = (v.vulnBoard || []).find(x => x.terrain === s.terrain);
         const vulnTxt = vb ? ` · <span class="c-vuln" title="Жетон уязвимости этого монстра лежит лицом вниз в локации ${esc(LOC[vb.loc].name)}">${icon('skull')}${esc(LOC[vb.loc].name)}</span>` : '';
@@ -155,14 +155,13 @@ function renderMonsters(v) {
         return `<div class="mslot panel" style="--tc:${TERRAIN_COLOR[s.terrain]}" data-slot="${i}" role="button" tabindex="0" aria-label="Открыть карточку монстра: ${esc(m.name)}" title="Нажмите, чтобы открыть подробную карточку: ${esc(m.name)}">
             <div class="mini" style="background-image:${artCss(s.mon, '#5a2a2a', 'skull')}"></div>
             <div class="inf"><b>${esc(m.name)} <span class="lvb">${['', 'I', 'II', 'III'][m.level]}</span></b>
-            <small>${icon(s.terrain, 'c-' + s.terrain)}${esc(TERRAIN_NAME[s.terrain])} · ${esc(m.ability)} · следов: ${v.players.reduce((n, p) => n + (p.trackTokens[s.terrain] || 0), 0)} ${hunters}${vulnTxt}</small></div></div>`;
+            <small><span class="terrain-glyph" title="${esc(TERRAIN_NAME[s.terrain])}">${icon(s.terrain, 'c-' + s.terrain)}</span> · ${esc(m.ability)} · следов: ${v.players.reduce((n, p) => n + (p.trackTokens[s.terrain] || 0), 0)} ${hunters}${vulnTxt}</small></div></div>`;
     }).join('');
     for (const el of $('monsters').querySelectorAll('.mslot[data-legend]')) {
         const show = () => {
             const L = S.view.legend; if (!L) return;
             S.board && S.board.focus(L.loc);
-            openViewer(MONSTER[L.mon].name + ' — легендарный монстр', `<div class="legview">${legendCard(L.mon, { big: true })}
-                <p>Броня (сторона ${L.side}) по числу трофеев 0–4: ${ARMOR[L.side].join(' / ')} — столько урона поглощается в каждом вашем ходу битвы. Запас жизни: 20 боевых карт минус ваши жетоны руин. Победа над монстром — победа в игре.</p></div>`, 'legend-viewer');
+            openViewer(MONSTER[L.mon].name + ' — легендарный монстр', legendDetails(L.mon, { side: L.side, loc: L.loc, armor: myArmor, move: L.lastMove, life: Math.max(0, 20 - (v.solo ? Math.floor(mine.length / 2) : mine.length)) }), 'legend-viewer');
         };
         el.onclick = show;
         el.setAttribute('role', 'button');
@@ -196,7 +195,7 @@ export function renderRow(v) {
     const el = $('row');
     el.classList.toggle('open', !!S.ui.rowOpen);
     if (!S.ui.rowOpen) return;
-    const cells = (row) => row.map((id, i) => id ? actionCard(id, { small: true, cost: Math.max(0, CARDS[id].cost + ROW_MODS[i]), mod: ROW_MODS[i] }) : '<div class="card small blank" style="opacity:.2"></div>').join('');
+    const cells = (row) => row.map((id, i) => id ? actionCard(id, { small: true, cost: Math.max(0, CARDS[id].cost + ROW_MODS[i]), mod: ROW_MODS[i], hideMod: true }) : '<div class="card small blank" style="opacity:.2"></div>').join('');
     // «Чародеи» (mixed game): the mage row lies above the normal one; taking a card removes the
     // card of the same position from the other row.
     el.innerHTML = (v.mrow ? `<div class="ttl"><span>Ряд чародеев · карта той же позиции в другом ряду уходит из игры</span><span>${icon('deck')} ${v.mactionDeck}</span></div>

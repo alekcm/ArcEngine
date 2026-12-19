@@ -11,7 +11,7 @@ import { MAGE_TROPHY_TEXT } from '/shared/data/mages-data.mjs';
 import { EVENTS, SORCERER_EVENTS } from '/shared/data/events-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { BIG, SPECIAL, ROMAN as VROMAN } from '/shared/data/vuln-data.mjs';
-import { LEGEND, LEG_ATTACK, LEG_MOVE, RUIN } from '/shared/data/legend-data.mjs';
+import { LEGEND, LEG_ATTACK, LEG_MOVE, RUIN, ARMOR } from '/shared/data/legend-data.mjs';
 import { DAGON } from '/shared/data/skellige-data.mjs';
 import { icon, CARD_COLOR, TERRAIN_COLOR } from './icons.js';
 
@@ -142,7 +142,7 @@ export function actionCard(id, opts = {}) {
     }).join('');
     const tip = `${c.name} — ${COLOR_NAME[c.color]}. ${fxText(c.fx)}. Стоимость ${c.cost}. Местность: ${TERRAIN_NAME[terr]}.` + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? `; условие: ${fxText(l.cond.fx)}` : ''}.`).join('') + (c.text ? ` ${c.text}` : '');
     const cc = cost < c.cost ? 'down' : cost > c.cost ? 'up' : '';
-    return `<div class="card action ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${col}" title="${esc(tip)}">
+    return `<div class="card action ${c.mageCard ? 'mage-card' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${col}" title="${esc(tip)}">
         <div class="face">
             <div class="art" style="background-image:${artCss(id, col)}"></div>
             ${tabs}
@@ -154,7 +154,7 @@ export function actionCard(id, opts = {}) {
             <div class="nm" style="font-size:${nameSize(c.name)}px">${esc(c.name)}</div>
             <div class="cs ${cc}">${cost}</div>
         </div>
-        ${opts.mod ? `<div class="cmod ${opts.mod < 0 ? 'down' : 'up'}">${opts.mod > 0 ? '+' : '−'}${Math.abs(opts.mod)}</div>` : ''}
+        ${opts.mod && !opts.hideMod ? `<div class="cmod ${opts.mod < 0 ? 'down' : 'up'}">${opts.mod > 0 ? '+' : '−'}${Math.abs(opts.mod)}</div>` : ''}
         ${opts.order ? `<div class="order">${opts.order}</div>` : ''}
     </div>`;
 }
@@ -168,9 +168,9 @@ function printedAction(c, opts) {
         + (c.extra && !c.extra.all ? ` Доп. эффект за ${c.extra.cost} энергии: ${fxText(c.extra.fx)}.` : '')
         + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? ' / при 2 картах этого цвета дальше — ещё урон 3' : ''}.`).join('') + (c.text ? ' ' + c.text : '');
     const cc = !c.burn && cost !== c.cost ? (cost < c.cost ? 'down' : 'up') : '';
-    return `<div class="card action printed ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(c.id)}" style="--cc:${col}" title="${esc(tip)}">
+    return `<div class="card action printed ${c.mageCard ? 'mage-card' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(c.id)}" style="--cc:${col}" title="${esc(tip)}">
         <div class="face"><div class="art" style="background-image:${artCss(c.id, col)}"></div>${cc ? `<div class="cs over ${cc}">${cost}</div>` : ''}</div>
-        ${opts.mod && !c.burn ? `<div class="cmod ${opts.mod < 0 ? 'down' : 'up'}">${opts.mod > 0 ? '+' : '−'}${Math.abs(opts.mod)}</div>` : ''}
+        ${opts.mod && !opts.hideMod && !c.burn ? `<div class="cmod ${opts.mod < 0 ? 'down' : 'up'}">${opts.mod > 0 ? '+' : '−'}${Math.abs(opts.mod)}</div>` : ''}
         ${opts.order ? `<div class="order">${opts.order}</div>` : ''}
     </div>`;
 }
@@ -210,9 +210,9 @@ export function monsterCard(id, opts = {}) {
         <div class="art" style="background-image:${artCss(id, '#5a2a2a', 'skull')}"></div>
         <div class="lv">${lv}</div>
         <div class="life">${icon('card')}<b>${opts.life != null ? opts.life : m.life}</b></div>
+        <div class="txt ability"><b>Особая способность</b><br>${esc(m.ability)}</div>
         <div class="name">${esc(m.name)}</div>
-        <div class="txt">${esc(m.ability)}</div>
-        ${opts.trophy ? `<div class="txt trophy"><i>${icon('trophy')}</i>${esc(m.trophy)}</div>` : ''}
+        <div class="txt trophy"><i>${icon('trophy')}</i>${esc(m.trophy)}</div>
     </div>`;
 }
 
@@ -252,7 +252,7 @@ export function monsterDetails(id, opts = {}) {
             <div class="md-passive"><b>Особая способность</b><p>${esc(data.ability)}</p></div></section>
         <section class="md-rules"><h3>Особые атаки</h3>${b.attacks.map((a, i) => `<article><b>${claws(i + 1)} ${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`).join('')}
             <h3>Способность сброса</h3><article><b>${esc(b.discard.name || 'Сброс особой карты')}</b><p>${esc(b.discard.text || (id === 'DAGON' ? 'При сбросе особой боевой карты применяется эффект, указанный правилами Дагона.' : ''))}</p></article></section>
-        <section class="md-vulns"><h3>Уязвимости</h3>${(opts.have || []).map(n => n).sort((a, b) => Number((opts.have || []).includes(b)) - Number((opts.have || []).includes(a))).map(n => `<article class="have"><b>${VROMAN[n - 1]}</b><span>${icon('track')} ${esc((b.vulns || [])[n - 1] || '')} <strong aria-label="Активная уязвимость">✓</strong></span></article>`).join('')}${(b.vulns || []).map((t, i) => i + 1).filter(n => !(opts.have || []).includes(n)).map(n => `<article class="inactive"><b>${VROMAN[n - 1]}</b><span>${icon('track')} ${esc((b.vulns || [])[n - 1])}</span></article>`).join('')}</section>
+        <section class="md-vulns"><h3>Уязвимости</h3>${!(b.vulns || []).length ? `<article class="no-vulnerabilities"><b>Уязвимостей нет</b><span>${esc(id === 'DAGON' ? 'У богов этого мира отсутствуют уязвимости. Удачи в битве!' : 'У этого монстра нет уязвимостей.')}</span></article>` : ''}${(opts.have || []).map(n => n).sort((a, b) => Number((opts.have || []).includes(b)) - Number((opts.have || []).includes(a))).map(n => `<article class="have"><b>${VROMAN[n - 1]}</b><span>${icon('track')} ${esc((b.vulns || [])[n - 1] || '')} <strong aria-label="Активная уязвимость">✓</strong></span></article>`).join('')}${(b.vulns || []).map((t, i) => i + 1).filter(n => !(opts.have || []).includes(n)).map(n => `<article class="inactive"><b>${VROMAN[n - 1]}</b><span>${icon('track')} ${esc((b.vulns || [])[n - 1])}</span></article>`).join('')}</section>
     </div>`;
 }
 export function bigMonsterBack(id, opts = {}) {
@@ -294,6 +294,24 @@ const levels = (cells) => `<div class="arow lv">${cells.map((c, i) => `<span cla
 
 // «Легендарная охота»: the large legendary card, the combat / movement cards and the ruin tokens
 // are shown as printed (Легендарные монстры/*.jpg, cut by tools/art.mjs legend).
+export function legendDetails(id, opts = {}) {
+    const l = LEGEND[id];
+    if (!l) return '';
+    const side = opts.side || 'B';
+    const armor = ARMOR[side] || ARMOR.B;
+    const move = opts.move && LEG_MOVE[opts.move];
+    return `<div class="monster-details legend-details">
+        <section class="md-portrait"><div class="md-art" style="background-image:${artCss(id, '#5a3a2a', 'skull')}"></div>
+            <div class="md-heading"><h3>${esc(l.name)}</h3><span>Легендарный монстр · локация ${esc(LOC[opts.loc] ? LOC[opts.loc].name : '—')}</span></div>
+            <div class="md-passive"><b>Особая способность</b><p>${esc(l.ability)}</p></div></section>
+        <section class="md-rules"><h3>Особые атаки</h3>${(l.attacks || []).map((a, i) => `<article><b>${claws(i + 1)} ${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`).join('')}</section>
+        <section class="md-vulns"><h3>Броня и трофей</h3><article><b>Броня · сторона ${esc(side)}</b><p>По вашей шкале трофеев броня: ${armor.join(' / ')}; сейчас для вас — ${opts.armor == null ? '—' : opts.armor}. Каждый пункт брони снижает урон от комбинации.</p></article>
+            <article><b>Запас жизни</b><p>${opts.life == null ? '20 боевых карт' : `${opts.life} боевых карт для вас`}; каждый жетон руин уменьшает его.</p></article>
+            ${move ? `<article><b>Последний открытый маршрут</b><p>${esc(LOC[move.main]?.name || '')} → ${esc(LOC[move.second]?.name || '')}. Следующая карта перемещения скрыта до открытия.</p></article>` : '<article><b>Перемещение</b><p>Следующая карта перемещения пока скрыта и будет открыта перед ходом монстра.</p></article>'}
+            <article class="legend-trophy"><b>Трофей за победу</b><p>Победив этого монстра, вы побеждаете в игре.</p></article></section>
+    </div>`;
+}
+
 export function legendCard(id, opts = {}) {
     const L = LEGEND[id];
     if (!L) return '';
