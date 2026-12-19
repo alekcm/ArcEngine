@@ -737,7 +737,9 @@ const EUHud = {
         this._scenarioLocked = busy || !!(hasRoom && !host);
         this._renderScenarioFilters();
         this._renderScenarioList();
-        this._renderScenario();
+        // The Scenario card (and the map preview it triggers) must not keep the
+        // buttons below from being rendered.
+        try { this._renderScenario(); } catch (e) { console.error('scenario card', e); }
         const needMissions = false; // chosen at the table, before the Realm's first Action
         const needSetup = !!(hasRoom && supported && (view.provinceChoice?.picked === null || view.setupPower && !view.setupPower.chosen));
         this._renderSetup(view, busy);

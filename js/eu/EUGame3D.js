@@ -172,7 +172,7 @@ const EUGame3D = {
             });
         }
         if (hud.setMapLayer) hud.setMapLayer('political', map);
-        hud.showLobby(null, false);
+        try { hud.showLobby(null, false); } catch (e) { console.error('lobby', e); }
         hud.setControls({ canAct: false, phase: 'подключение' });
         client.init({
             onView: view => this.applyView(view),
@@ -193,7 +193,8 @@ const EUGame3D = {
             if (this.client.createRoom(payload.name || 'Игрок', scenario) === false) return this._cancelStart('Не удалось создать сценарий');
             this.hud.toast('Готовим ' + scenario + '…');
         } else if (action === 'preview') {
-            this._applyScenarioPreview(this.view);
+            // A preview problem must never block the lobby itself.
+            try { this._applyScenarioPreview(this.view); } catch (e) { console.error('lobby preview', e); }
         } else if (action === 'name') {
             if (this.client.connected && payload && payload.name && this.view && this.view.phase === 'lobby') this.client.send({ t: 'setName', name: payload.name });
         } else if (action === 'join') {
@@ -320,6 +321,9 @@ const EUGame3D = {
     /** Point the lobby camera at the Scenario's theatre: the lands of its Realms
      *  framed in the part of the screen the lobby panels leave open. */
     _frameLobbyScenario(realms, offLimits, holdings = null) {
+        try { this._frameLobbyScenarioUnsafe(realms, offLimits, holdings); } catch (e) { console.error('lobby frame', e); }
+    },
+    _frameLobbyScenarioUnsafe(realms, offLimits, holdings = null) {
         if (!this.map || !this.world || typeof this.world.focus !== 'function') return;
         const closed = new Set(offLimits || []);
         const set = new Set(realms || []);
@@ -364,6 +368,9 @@ const EUGame3D = {
     },
     _lobbyFreeRect() { return this._lobbyEye().rect; },
     _settleLobbyFrame(points, token, tries) {
+        try { this._settleLobbyFrameUnsafe(points, token, tries); } catch (e) { console.error('lobby frame', e); }
+    },
+    _settleLobbyFrameUnsafe(points, token, tries) {
         const w = this.world;
         if (!w || token !== this._lobbyFrameKey || (this.view && this.view.phase !== 'lobby') || typeof w.project !== 'function' || !w.camera) return;
         if (w._focusTween) { this._lobbySettleTimer = setTimeout(() => this._settleLobbyFrame(points, token, tries), 200); return; }
@@ -474,7 +481,7 @@ const EUGame3D = {
             this.selected = null; this.selectedArea = null; this.selectedArmy = null;
             if (this.hud.setMapLayer) this.hud.setMapLayer(this.world._layer || 'political', this.map);
         }
-        this._applyScenarioPreview(view, false);
+        try { this._applyScenarioPreview(view, false); } catch (e) { console.error('lobby preview', e); }
         this.world.applyView(view);
         this.playerSeat = EUNet.seat;
         const seat = (view.seats || []).find(s => s.you) || (view.seats || []).find(s => s.seat === this.playerSeat);
