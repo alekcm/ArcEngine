@@ -125,7 +125,7 @@ function legendSlot(v) {
     const arm = ARMOR[L.side];
     const myArmor = p ? arm[Math.max(0, Math.min(4, p.track))] : null;
     const mine = p ? (p.ruins || []) : [];
-    return `<div class="mslot panel legend" data-legend="1" style="--tc:#b07a2a" title="${esc(m.name + ': ' + m.ability)}">
+    return `<div class="mslot panel legend" data-legend="1" role="button" tabindex="0" aria-label="Открыть подробности легендарного монстра: ${esc(m.name)}" style="--tc:#b07a2a" title="${esc(m.name + ': ' + m.ability)}">
         <div class="mini" style="background-image:${artCss(L.mon, '#5a3a2a', 'skull')}"></div>
         <div class="inf"><b>${esc(m.name)} <span class="lvb" title="Памятка «Легендарной охоты», сторона ${L.side}: броня по шкале трофеев ${arm.join('/')}">${L.side}</span></b>
         <small>${icon('shield')}броня для вас ${myArmor == null ? '—' : myArmor} · ${L.lastMove && LEG_MOVE[L.lastMove] ? `последний маршрут: ${LOC[LEG_MOVE[L.lastMove].main].name} → ${LOC[LEG_MOVE[L.lastMove].second].name}` : `до перемещения: ${L.moveDeck} карт в закрытой колоде`}</small>
@@ -161,12 +161,14 @@ function renderMonsters(v) {
         const show = () => {
             const L = S.view.legend; if (!L) return;
             S.board && S.board.focus(L.loc);
-            openViewer(MONSTER[L.mon].name + ' — легендарный монстр', legendDetails(L.mon, { side: L.side, loc: L.loc, armor: myArmor, move: L.lastMove, life: Math.max(0, 20 - (v.solo ? Math.floor(mine.length / 2) : mine.length)) }), 'legend-viewer');
+            const name = (MONSTER[L.mon] || {}).name || 'Легендарный монстр';
+            const details = legendDetails(L.mon, { side: L.side, loc: L.loc, armor: myArmor, move: L.lastMove, life: Math.max(0, 20 - (v.solo ? Math.floor(mine.length / 2) : mine.length)) });
+            openViewer(name + ' — легендарный монстр', details || `<div class="legview">${legendCard(L.mon, { big: true })}<p>Победив этого монстра, вы побеждаете в игре.</p></div>`, 'legend-viewer');
         };
         el.onclick = show;
         el.setAttribute('role', 'button');
         el.tabIndex = 0;
-        el.setAttribute('aria-label', `Открыть карту легендарного монстра: ${MONSTER[S.view.legend.mon].name}`);
+        el.setAttribute('aria-label', `Открыть карту легендарного монстра: ${(MONSTER[S.view.legend.mon] || {}).name || 'Легендарный монстр'}`);
         el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } };
         const openButton = el.querySelector('[data-show-legend]');
         if (openButton) openButton.onclick = (e) => { e.stopPropagation(); show(); };

@@ -247,9 +247,12 @@ export function monsterDetails(id, opts = {}) {
     if (!data) return '';
     const lv = ['', 'I', 'II', 'III'][data.level];
     return `<div class="monster-details">
-        <section class="md-portrait"><div class="md-art" style="background-image:${artCss(id, '#5a2a2a', 'skull')}"></div>
-            <div class="md-heading"><h3>${esc(data.name)}</h3><span>Уровень ${lv} · Жизнь ${data.life}</span></div>
-            <div class="md-passive"><b>Особая способность</b><p>${esc(data.ability)}</p></div></section>
+        <section class="md-portrait">
+            <div class="md-passive"><b>Особая способность</b><p>${esc(data.ability)}</p></div>
+            <div class="md-art-wrap"><div class="md-art" style="background-image:${artCss(id, '#5a2a2a', 'skull')}"></div>
+                <div class="md-heading"><h3>${esc(data.name)}</h3><span>Уровень ${lv} · Жизнь ${data.life}</span></div></div>
+            <div class="md-trophy"><b>Трофей</b><p>${esc(data.trophy || (id === 'DAGON' ? 'Награда за победу над Дагоном указана в правилах Скеллиге.' : 'Трофей этого монстра.'))}</p></div>
+        </section>
         <section class="md-rules"><h3>Особые атаки</h3>${b.attacks.map((a, i) => `<article><b>${claws(i + 1)} ${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`).join('')}
             <h3>Способность сброса</h3><article><b>${esc(b.discard.name || 'Сброс особой карты')}</b><p>${esc(b.discard.text || (id === 'DAGON' ? 'При сбросе особой боевой карты применяется эффект, указанный правилами Дагона.' : ''))}</p></article></section>
         <section class="md-vulns"><h3>Уязвимости</h3>${!(b.vulns || []).length ? `<article class="no-vulnerabilities"><b>Уязвимостей нет</b><span>${esc(id === 'DAGON' ? 'У богов этого мира отсутствуют уязвимости. Удачи в битве!' : 'У этого монстра нет уязвимостей.')}</span></article>` : ''}${(opts.have || []).map(n => n).sort((a, b) => Number((opts.have || []).includes(b)) - Number((opts.have || []).includes(a))).map(n => `<article class="have"><b>${VROMAN[n - 1]}</b><span>${icon('track')} ${esc((b.vulns || [])[n - 1] || '')} <strong aria-label="Активная уязвимость">✓</strong></span></article>`).join('')}${(b.vulns || []).map((t, i) => i + 1).filter(n => !(opts.have || []).includes(n)).map(n => `<article class="inactive"><b>${VROMAN[n - 1]}</b><span>${icon('track')} ${esc((b.vulns || [])[n - 1])}</span></article>`).join('')}</section>
@@ -301,14 +304,15 @@ export function legendDetails(id, opts = {}) {
     const armor = ARMOR[side] || ARMOR.B;
     const move = opts.move && LEG_MOVE[opts.move];
     return `<div class="monster-details legend-details">
-        <section class="md-portrait"><div class="md-art" style="background-image:${artCss(id, '#5a3a2a', 'skull')}"></div>
-            <div class="md-heading"><h3>${esc(l.name)}</h3><span>Легендарный монстр · локация ${esc(LOC[opts.loc] ? LOC[opts.loc].name : '—')}</span></div>
-            <div class="md-passive"><b>Особая способность</b><p>${esc(l.ability)}</p></div></section>
+        <section class="md-portrait">
+            <div class="md-passive"><b>Особая способность</b><p>${esc(l.ability)}</p></div>
+            <div class="md-art-wrap"><div class="md-art" style="background-image:${artCss(id, '#5a3a2a', 'skull')}"></div>
+                <div class="md-heading"><h3>${esc(l.name)}</h3><span>Легендарный монстр · локация ${esc(LOC[opts.loc] ? LOC[opts.loc].name : '—')}</span></div></div>
+            <div class="md-trophy"><b>Трофей</b><p>Победив этого монстра, вы побеждаете в игре.</p></div></section>
         <section class="md-rules"><h3>Особые атаки</h3>${(l.attacks || []).map((a, i) => `<article><b>${claws(i + 1)} ${VROMAN[i]} · ${esc(a.name)}</b><p>${esc(a.text)}</p></article>`).join('')}</section>
-        <section class="md-vulns"><h3>Броня и трофей</h3><article><b>Броня · сторона ${esc(side)}</b><p>По вашей шкале трофеев броня: ${armor.join(' / ')}; сейчас для вас — ${opts.armor == null ? '—' : opts.armor}. Каждый пункт брони снижает урон от комбинации.</p></article>
+        <section class="md-vulns"><h3>Броня и перемещение</h3><article><b>Броня · сторона ${esc(side)}</b><p>По вашей шкале трофеев броня: ${armor.join(' / ')}; сейчас для вас — ${opts.armor == null ? '—' : opts.armor}. Каждый пункт брони снижает урон от комбинации.</p></article>
             <article><b>Запас жизни</b><p>${opts.life == null ? '20 боевых карт' : `${opts.life} боевых карт для вас`}; каждый жетон руин уменьшает его.</p></article>
-            ${move ? `<article><b>Последний открытый маршрут</b><p>${esc(LOC[move.main]?.name || '')} → ${esc(LOC[move.second]?.name || '')}. Следующая карта перемещения скрыта до открытия.</p></article>` : '<article><b>Перемещение</b><p>Следующая карта перемещения пока скрыта и будет открыта перед ходом монстра.</p></article>'}
-            <article class="legend-trophy"><b>Трофей за победу</b><p>Победив этого монстра, вы побеждаете в игре.</p></article></section>
+            ${move ? `<article><b>Последний открытый маршрут</b><p>${esc(LOC[move.main]?.name || '')} → ${esc(LOC[move.second]?.name || '')}. Следующая карта перемещения скрыта до открытия.</p></article>` : '<article><b>Перемещение</b><p>Следующая карта перемещения пока скрыта и будет открыта перед ходом монстра.</p></article>'}</section>
     </div>`;
 }
 
