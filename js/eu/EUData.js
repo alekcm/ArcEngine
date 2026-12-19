@@ -134367,6 +134367,17 @@ const EU_DATA = {
             "ROYAL HUNGARY",
             "HUNGARIAN PLAIN",
             "TRANSYLVANIA",
+            "KARELIA",
+            "NOVGOROD",
+            "POMORYE",
+            "VOLOGDA",
+            "PERM",
+            "MOSCOW & RYAZAN",
+            "CENTRAL RUSSIA",
+            "KAZAN",
+            "SARATOV",
+            "WHITE RUTHENIA",
+            "RED RUTHENIA",
             "EAST ANGLIA",
             "IRELAND",
             "NORTHUMBRIA",
@@ -134382,6 +134393,11 @@ const EU_DATA = {
             "TRØNDELAG",
             "VESTLANDET",
             "ØSTLANDET",
+            "ESTONIA & LIVONIA",
+            "LITHUANIA",
+            "MAZOVIA & MALOPOLSKA",
+            "PRUSSIA",
+            "WIELKOPOLSKA",
             "CHAGATAI",
             "EAST SIBERIA",
             "FURDAN",
@@ -134421,6 +134437,7 @@ const EU_DATA = {
             "closedRegions": [
               "Британия и Ирландия",
               "Скандинавия и Финляндия",
+              "Польша, Литва и Прибалтика",
               "Северная и Центральная Азия"
             ],
             "closedAreas": [
@@ -134436,7 +134453,18 @@ const EU_DATA = {
               "WESTPHALIA",
               "ROYAL HUNGARY",
               "HUNGARIAN PLAIN",
-              "TRANSYLVANIA"
+              "TRANSYLVANIA",
+              "KARELIA",
+              "NOVGOROD",
+              "POMORYE",
+              "VOLOGDA",
+              "PERM",
+              "MOSCOW & RYAZAN",
+              "CENTRAL RUSSIA",
+              "KAZAN",
+              "SARATOV",
+              "WHITE RUTHENIA",
+              "RED RUTHENIA"
             ]
           },
           "opening": {

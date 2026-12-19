@@ -665,7 +665,7 @@ const EUPresentation = {
     scenarioRules: {
         'S1-00': { goal: ['Больше всего престижа в конце 2-го раунда эпохи I.', 'Most Prestige at the end of Round 2 of Age I.'],
             rules: [['Нет действий «Исследовать», «Колонизировать», «Сменить веру», «Изучить идею».', 'No Explore, Colonize, Change State Religion or Research Ideas actions.'],
-                ['Нет Курии, СРИ, идей, вассалов и побочных эффектов событий.', 'No Curia, HRE, Ideas, Vassals or secondary Event effects.'],
+                ['Нет Курии, СРИ, идей, вассалов и вторичных эффектов событий.', 'No Curia, HRE, Ideas, Vassals or secondary Event effects.'],
                 ['Мирные условия только: белый мир, сохранить положение, унижение, полная аннексия.', 'Peace terms: White Peace, Keep Board State, Humiliation, Full Annexation only.']] },
         'S1-01': { goal: ['Больше всего престижа в конце эпохи II.', 'Most Prestige at the end of Age II.'], rules: [['Открыты только Западная и Центральная Европа: Османы, Польша и Восток вне игры.', 'Only Western and Central Europe are open: Ottomans, Poland and the East are out of play.']] },
         'S1-02': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'],
@@ -745,16 +745,10 @@ const EUPresentation = {
         map: ['Другая карта', 'Map Board'], fp1: ['Flavor Pack 1: Британия', 'Flavor Pack 1: Britannia'], fp2: ['Flavor Pack 2: СРИ', 'Flavor Pack 2: Holy Roman Empire'],
         bots: ['Боты', 'Bots'], speed: ['Темп партии', 'Pace'], favors: ['Имперские милости', 'Imperial Favors'],
     },
-    variantRequires: {
-        defyingDestiny: ['дополнение Defying Destiny', 'the Defying Destiny expansion'], flavorPack1: ['Flavor Pack 1: Britannia', 'Flavor Pack 1: Britannia'],
-        flavorPack2: ['Flavor Pack 2: Holy Roman Empire', 'Flavor Pack 2: Holy Roman Empire'], deluxe: ['издание Deluxe', 'the Deluxe edition'],
-        extraBotDecks: ['набор Extra Bot Decks', 'the Extra Bot Decks add-on'], extraPlayerSet: ['набор Extra Player Set', 'the Extra Player Set'],
-        scenariosIII: ['буклет Scenarios III', 'the Scenarios III booklet'],
-    },
     /**
      * A printed variant in the player's words: a short title, the group, what
      * it changes on this table (read from the variant's own data, so it cannot
-     * drift from what the server deals) and the add-on it needs.
+     * drift from what the server deals) — nothing more.
      */
     variantInfo(sc, v) {
         const ru = this._isRu(), i = ru ? 0 : 1;
@@ -784,9 +778,8 @@ const EUPresentation = {
         if (v.rules?.eventActions) facts.push(ru ? 'Одно событие на игрока за раунд' : 'One Event per player each Round');
         if (v.rules?.imperialFavors) facts.push(ru ? 'Правила имперских милостей' : 'Imperial Favors rules');
         if ((v.rules?.optionalRules || []).length) facts.push((ru ? 'Доп. правила: ' : 'Optional rules: ') + v.rules.optionalRules.join(', '));
-        const eventsChanged = Object.values(v.events || {}).some(e => e && Object.values(e).some(x => x && (Array.isArray(x) ? x.length : Object.values(x).some(y => y && y.length))));
-        if (eventsChanged) facts.push(v.group === 'fp1' || v.group === 'fp2' ? (ru ? 'Часть событий заменяется картами Flavor Pack' : 'Some Events are swapped for Flavor Pack cards')
-            : ru ? 'Другой набор событий' : 'A different set of Events');
+        // The booklet's event swaps follow the seat list automatically; the player does not need to
+        // read about them here, and every printed expansion is already part of the game.
         if (!facts.length) facts.push(v.group === 'bots' ? (ru ? 'Боты встают на место NPR по книге' : 'Bots replace NPRs as the booklet prints') : ru ? 'Меняет раскладку по книге сценариев' : 'Changes the table as the booklet prints');
         const titles = [
             [/^(\d)-Player Variant.*$/i, m => ru ? `На ${m[1]} игроков` : `${m[1]} players`],
@@ -828,8 +821,7 @@ const EUPresentation = {
             for (const r of named) title = title.split(r.name).join(this.realm(r.id));
         }
         const group = (this.variantGroups[v.group] || [v.group, v.group])[i];
-        const req = v.requires ? (this.variantRequires[v.requires] || [v.requires, v.requires])[i] : '';
-        return { title, group, facts, requires: req ? (ru ? 'Нужно ' : 'Needs ') + req : '' };
+        return { title, group, facts, requires: '' };
     },
     scenarioShortTitle(id, fallback) {
         return this.scenario(id, fallback).replace(/\s*\([^)]*\)\s*$/, '').trim();

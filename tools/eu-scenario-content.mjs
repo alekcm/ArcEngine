@@ -142,10 +142,15 @@ export const SCENARIO_CONTENT = {
         closedSeas: ['WESTERN MEDITERRANEAN'],
     },
     'S2-03': { objectives: ['Athína', 'Baleares', 'Cyprus', 'Firenze', 'Genova', 'Napoli', 'Provence', 'Rhodes', 'Tangiers', 'Tunis'], tradeRemove: ['T09-1', 'T16-1'], tradeReturn: [2, 3],
-        closedRegions: ['Британия и Ирландия', 'Скандинавия и Финляндия', 'Северная и Центральная Азия'],
+        // The shaded band of the S2-03 5P board map: the whole north from the British Isles to the
+        // Volga — Poland, Lithuania, the Baltic and Muscovy included; only the Black Sea coast,
+        // Moldavia, the Ukraine and Astrakhan stay open on the eastern board.
+        closedRegions: ['Британия и Ирландия', 'Скандинавия и Финляндия', 'Польша, Литва и Прибалтика', 'Северная и Центральная Азия'],
         closedAreas: ['NETHERLANDS', 'FLANDERS & WALLONIA', 'RHINELAND', 'BOHEMIA', 'BAVARIA & SWABIA',
             'BRANDENBURG', 'LOWER SAXONY', 'POMERANIA', 'SAXONY', 'WESTPHALIA',
-            'ROYAL HUNGARY', 'HUNGARIAN PLAIN', 'TRANSYLVANIA'],
+            'ROYAL HUNGARY', 'HUNGARIAN PLAIN', 'TRANSYLVANIA',
+            'KARELIA', 'NOVGOROD', 'POMORYE', 'VOLOGDA', 'PERM', 'MOSCOW & RYAZAN', 'CENTRAL RUSSIA',
+            'KAZAN', 'SARATOV', 'WHITE RUTHENIA', 'RED RUTHENIA'],
     },
     'S2-04': { startingPrestige: { 'brandenburg-prussia': 10 }, manpowerBonus: { 'brandenburg-prussia': 2 }, noMissions: true, extraPower: 4, powerCap: 5, eventDisplay: 6,
         closedRegions: ['Северная и Центральная Азия'],

@@ -952,13 +952,13 @@ const EUHud = {
             box.hidden = !variants.length;
             const groups = new Map();
             for (const v of variants) {
-                const vi = P.variantInfo ? P.variantInfo(sc, v) : { title: v.title, group: '', facts: [], requires: v.requires || '' };
+                const vi = P.variantInfo ? P.variantInfo(sc, v) : { title: v.title, group: '', facts: [] };
                 if (!groups.has(vi.group)) groups.set(vi.group, []);
                 groups.get(vi.group).push({ v, vi });
             }
             box.innerHTML = variants.length ? `<div class="section-heading"><span>${P.esc(L('scenario.variants'))}</span></div><p class="variant-hint">${P.esc(L('scenario.variantsHint'))}</p>${[...groups].map(([group, rows]) => `<div class="variant-group"><small class="variant-group-name">${P.esc(group)}</small><div class="variant-choices">${rows.map(({ v, vi }) => {
                 const on = picked.includes(v.id);
-                return `<button data-variant-pick="${P.esc(v.id)}" aria-pressed="${on}" class="${v.manual ? 'manual' : ''}" title="${P.esc((v.notes || []).join(' '))}"><span class="variant-body"><b>${P.esc(vi.title)}</b>${vi.facts.length ? `<small class="variant-facts">${vi.facts.map(P.esc).join(' · ')}</small>` : ''}${vi.requires ? `<small class="variant-req">${P.esc(vi.requires)}</small>` : ''}</span></button>`;
+                return `<button data-variant-pick="${P.esc(v.id)}" aria-pressed="${on}" class="${v.manual ? 'manual' : ''}" title="${P.esc((v.notes || []).join(' '))}"><span class="variant-body"><b>${P.esc(vi.title)}</b>${vi.facts.length ? `<small class="variant-facts">${vi.facts.map(P.esc).join(' · ')}</small>` : ''}</span></button>`;
             }).join('')}</div></div>`).join('')}` : '';
         }
         const roster = this._variantRoster(sc, picked);
