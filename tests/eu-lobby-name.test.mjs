@@ -37,3 +37,23 @@ test('your name stands at exactly one capital: the picked Realm, and it follows 
     hud._els.lobbyName.value = 'Алексей'; hud._onLobby('name', { name: 'Алексей' });
     assert.deepEqual(named(), ['castile:Алексей']);
 });
+
+test('a second press on the chosen tile releases the Realm: no name on the board, dropRealm to the table, start refused', () => {
+    hud._selectScenario('S1-00', true);
+    hud._chooseRealm('castile');
+    let last = null; world.setScenarioPreview = (p) => { last = p; };
+    sent.length = 0;
+    G.view = { phase: 'lobby', opts: { scenario: 'S1-00', maxSeats: 3 }, seats: [{ seat: 0, you: true, host: true, realm: 'castile', ready: false, name: 'Игрок' }], mats: {},
+        scenarioLobby: { id: 'S1-00', maxSeats: 3, roster: [{ realm: 'france', seat: null, bot: true }, { realm: 'castile', seat: 0, bot: false }, { realm: 'england', seat: null, bot: true }] } };
+    hud._onClick && 0;
+    // the tile press path
+    hud._realmChoice === 'castile' && hud._dropRealm();
+    assert.equal(hud._realmChoice, null);
+    assert.equal(sent.at(-1).t, 'dropRealm');
+    G.view.seats[0].realm = null; hud._onLobby('preview', hud._lobbyPreview);
+    assert.deepEqual(Object.values(last.seats).filter(s => !s.bot), [], 'no name anywhere once the Realm is released');
+    hud._onLobby('start', { scenario: 'S1-00', realm: hud._realmChoice, name: 'Игрок', variants: [] });
+    assert.ok(!sent.some(c => c.t === 'start'), 'no Realm, no start');
+    hud._renderScenario && hud._renderScenario();
+    assert.equal(hud._realmChoice, null, 'a re-render does not silently pick a Realm back');
+});

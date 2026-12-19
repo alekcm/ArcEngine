@@ -20,7 +20,7 @@ const EUView = {
     ACTIONS: {
         // The Scenario's lobby, before any Command is a Turn: which DNPRs start,
         // whether the printed variant is played, and who sits in every seat.
-        host: ['setName', 'setScenario', 'pickRealm', 'setReady', 'pickMissions', 'confirmMissions', 'pickProvinces', 'pickSetupPower', 'start', 'say', 'undo',
+        host: ['setName', 'setScenario', 'pickRealm', 'dropRealm', 'setReady', 'pickMissions', 'confirmMissions', 'pickProvinces', 'pickSetupPower', 'start', 'say', 'undo',
             'electEmperor', 'nprEmperor', 'leaveHre', 'rejoinHre',
             'setDnprs', 'setVariant', 'setVariants', 'setSeventh', 'seatRoster',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
@@ -40,7 +40,7 @@ const EUView = {
             'botSpendInfluence', 'botMilestone', 'botRaid', 'botCleanseHeresy', 'botExplore', 'botClearUnrest', 'botCore',
             'botConvert', 'botStateReligion', 'botFocus', 'botScoreFocus', 'botResearch', 'botSpy', 'cardinal', 'papalAction',
             'replaceDeadPaper', 'shiaDevelop'],
-        player: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'confirmMissions', 'pickProvinces', 'pickSetupPower', 'say',
+        player: ['setName', 'pickRealm', 'dropRealm', 'setReady', 'pickMissions', 'confirmMissions', 'pickProvinces', 'pickSetupPower', 'say',
             'leaveHre', 'rejoinHre',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'answerEvent', 'endTurn',

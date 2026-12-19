@@ -207,6 +207,9 @@ const EUGame3D = {
             if (!/^S[1-4]-/.test(scenario)) return;
             this.client.scenario = scenario;
             if (this.client.connected) this._startCampaign(payload.realm, scenario, false, payload.variants);
+        } else if (action === 'drop') {
+            try { this._applyScenarioPreview(this.view); } catch (e) { console.error('lobby preview', e); }
+            if (this.client.connected && !this._pendingStart && mine && mine.realm) this.client.send({ t: 'dropRealm' });
         } else if (action === 'pick') {
             // Your name goes to the capital of the Realm you pick at once, not
             // only when the table confirms the seat.
@@ -233,7 +236,10 @@ const EUGame3D = {
                 return this.hud.toast('Сначала выберите миссии и параметры старта');
             }
             this.client.send({ t: 'setReady', ready: !mine.ready });
-        } else if (action === 'start') this._startCampaign(payload.realm, scenario, true, payload.variants);
+        } else if (action === 'start') {
+            if (!payload.realm && !(mine && mine.realm)) return this.hud.toast(typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t('lobby.noRealm') : 'Держава не выбрана');
+            this._startCampaign(payload.realm || mine.realm, scenario, true, payload.variants);
+        }
     },
 
     /** While in the lobby the board shows the chosen Scenario's table: who sits

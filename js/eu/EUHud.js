@@ -350,7 +350,8 @@ const EUHud = {
         if ('fullscreen' in d) { this.toggleFullscreen(); return; }
         if (d.lang && typeof EUI18n !== 'undefined' && EUI18n.set) { EUI18n.set(d.lang); this._repaintLanguage(); return; }
         if (d.language) { this._repaintLanguage(); return; }
-        if (d.realmPick) this._chooseRealm(d.realmPick);
+        // A second press on the chosen tile releases the Realm (so two people can swap).
+        if (d.realmPick) { if (d.realmPick === this._realmChoice) this._dropRealm(); else this._chooseRealm(d.realmPick); }
         if (d.scenarioFilter) { this._setScenarioFilter(d.scenarioFilter); return; }
         if (d.scenarioPick) { this._selectScenario(d.scenarioPick, true); return; }
         if (d.variantPick) { this._toggleVariant(d.variantPick); return; }
@@ -460,7 +461,16 @@ const EUHud = {
         }
     },
 
+    _dropRealm(notify = true) {
+        this._realmChoice = null; this._els.lobbyRealm.value = '';
+        this.root.querySelectorAll('[data-realm-pick]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+        this.root.querySelector('[data-lobby-shield]').innerHTML = '';
+        this.root.querySelector('[data-lobby-title]').textContent = t('lobby.noRealm');
+        this.root.querySelector('[data-lobby-dynasty]').textContent = t('lobby.noRealmHint');
+        if (notify && this._onLobby) this._onLobby('drop', { scenario: this._scenarioChoice });
+    },
     _chooseRealm(id, notify = true) {
+        if (!id) return this._dropRealm(notify);
         this._realmChoice = id; this._els.lobbyRealm.value = id;
         this.root.querySelectorAll('[data-realm-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.realmPick === id)));
         this.root.querySelector('[data-lobby-shield]').innerHTML = EUPresentation.shield(id);
@@ -963,7 +973,7 @@ const EUHud = {
             this._els.lobbyRealm.appendChild(option);
         }
         this.root.querySelector('.realm-choices').innerHTML = roster.map(id => `<button data-realm-pick="${id}" aria-pressed="false" ${requiredBots.includes(id) ? 'disabled' : ''}>${P.shield(id)}<span>${P.esc(this._lobbyRealmName(id))}${requiredBots.includes(id) ? L('lobby.botTag') : ''}</span></button>`).join('');
-        if (!roster.includes(this._realmChoice) || requiredBots.includes(this._realmChoice)) this._realmChoice = roster.find(r => !requiredBots.includes(r));
+        if (this._realmChoice && (!roster.includes(this._realmChoice) || requiredBots.includes(this._realmChoice))) this._realmChoice = roster.find(r => !requiredBots.includes(r));
         this._chooseRealm(this._realmChoice, false);
     },
     /** Tick or untick one printed variant; variants of one group exclude each other. */

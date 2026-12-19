@@ -238,6 +238,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .city-label.capital-label .city-port svg { width: 9px; height: 9px; }
 .atlas-label.schematic { display: none; }
 .city-label.capital-label { color: #f7e9c0; background: #132628d9; border-color: #d4b67199; padding: 2px 6px 2px 5px; font: 700 10.5px/1.15 var(--serif); letter-spacing: .04em; text-decoration: none; box-shadow: 0 2px 5px #05111580; }
+.city-label.lobby-capital { color: #f7e9c0; background: #132628e6; border-color: #d4b67199; padding: 2px 6px 2px 5px; font: 700 10.5px/1.15 var(--serif); letter-spacing: .04em; box-shadow: 0 2px 5px #05111580; }
 .city-label.capital-label::before { width: 6px; height: 6px; border-color: #f7e1a0; }
 .city-label.selected { color: #152627; background: #efcf83; border-color: #fff0c2; text-shadow: none; box-shadow: 0 2px 8px #05121699; z-index: 4; }
 .city-label.selected::before { border-color: #1b2e2f; box-shadow: none; }

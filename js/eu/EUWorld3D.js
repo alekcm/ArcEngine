@@ -2490,6 +2490,7 @@ const EUWorld3D = {
                 label.el.style.transform = `translate(${p.x}px,${p.y + 8}px) translateX(-50%)`;
             }
             label.el.hidden = !show;
+            if (label.province && !!label._pinned !== pinned) { label._pinned = pinned; label.el.classList.toggle('lobby-capital', pinned); }
             label.el.classList.toggle('selected', important && !(pinned && !flashed && !hovered && label.province !== this._selection));
             if (label.province) {
                 const dimmed = hasMove && !this._moveNames.has(label.province) && label.province !== this._selection;

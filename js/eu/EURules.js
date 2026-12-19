@@ -574,6 +574,26 @@ EURules.add('pickRealm', {
     },
 });
 
+/** Give a Realm back to the pool: the seat stays, its Realm choice goes. Two
+ *  people swap Realms by one dropping, the other picking, the first picking. */
+EURules.add('dropRealm', {
+    hint: 'отпустить державу',
+    fields: {},
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'партия уже началась' };
+        const seat = EUState.seatOf(state, ctx.seat);
+        if (!seat) return { ok: false, reason: 'вы не за столом' };
+        const old = seat.realm;
+        if (!old) return { ok: true };
+        seat.realm = null; seat.ready = false;
+        if (state.missionPicks) delete state.missionPicks[ctx.seat];
+        if (state.provinceChoices) delete state.provinceChoices[ctx.seat];
+        if (state.powerChoices) delete state.powerChoices[ctx.seat];
+        if (state.realms && state.realms[old] && state.realms[old].seat === ctx.seat) delete state.realms[old];
+        return { ok: true, log: { kind: 'pick', data: { realm: null, from: old } } };
+    },
+});
+
 /**
  * The lobby choices a Scenario page prints about the TABLE itself (S2-01):
  * which DNPRs start, whether the printed variant replaces a Realm, and who sits

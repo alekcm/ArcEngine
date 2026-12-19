@@ -142,3 +142,19 @@ test('the lobby camera frames the open European board only: no distant boards, n
         assert.equal(used.length, open.length, `${id}: the whole open European board is framed`);
     }
 });
+
+test('two people swap Realms in the lobby: drop, pick, pick — no third command needed', () => {
+    const P = page(), R = P.env.get('EURules');
+    const state = P.State.create({ scenario: 'S2-01', seed: 1 });
+    state.seats.push({ seat: 0, name: 'Alice', realm: null, host: true, ready: false, connected: true });
+    state.seats.push({ seat: 1, name: 'Boris', realm: null, host: false, ready: false, connected: true });
+    const ok = (cmd, seat) => { const r = R.apply(state, cmd, { seat }); assert.equal(r.ok, true, `${cmd.t}: ${r.reason}`); return r; };
+    ok({ t: 'pickRealm', realm: 'france' }, 0); ok({ t: 'pickRealm', realm: 'england' }, 1);
+    assert.equal(R.apply(state, { t: 'pickRealm', realm: 'france' }, { seat: 1 }).ok, false, 'France is held');
+    ok({ t: 'dropRealm' }, 0);
+    assert.equal(state.seats[0].realm, null); assert.equal(state.realms.france, undefined);
+    ok({ t: 'pickRealm', realm: 'france' }, 1); ok({ t: 'pickRealm', realm: 'england' }, 0);
+    assert.equal(state.seats[0].realm, 'england'); assert.equal(state.seats[1].realm, 'france');
+    assert.equal(state.realms.france.seat, 1); assert.equal(state.realms.england.seat, 0);
+    assert.equal(P.env.get('EUView').ACTIONS.player.includes('dropRealm'), true);
+});
