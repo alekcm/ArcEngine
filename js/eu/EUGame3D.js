@@ -328,39 +328,71 @@ const EUGame3D = {
         if (!pts.length) pts = this.map.provinces.filter(p => !closed.has(p.area) && p.board === 'europe');
         if (!pts.length) return;
         const points = pts.map(p => [p.x, p.z]);
-        const rect = this._lobbyFreeRect();
-        // The theatre's centre sits in the left-centre of the open window (the
-        // eye's resting point between the title column and the panel), with the
-        // rest of the map to its right as context, and nothing under the panel.
-        const W = typeof window !== 'undefined' && window.innerWidth || 1920, H = typeof window !== 'undefined' && window.innerHeight || 1080;
-        const pose = typeof this.world.fitPoints === 'function' ? this.world.fitPoints(points, rect, .5, { px: W * .42, py: H * .47 }) : null;
-        if (pose) return this.world.focus(pose.x, pose.z, pose.radius, pose.beta);
-        const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
-        const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
-        const aspect = typeof window !== 'undefined' && window.innerHeight ? window.innerWidth / window.innerHeight : 1.7;
-        const fovTan = Math.tan((this.world.camera && this.world.camera.fov || .68) / 2);
-        const needW = (maxX - minX) * 1.35 + 900, needH = (maxZ - minZ) * 1.35 + 900;
-        const radius = Math.max(1400, Math.min(26000, Math.max(needW / (2 * fovTan * aspect * .45), needH / (2 * fovTan * .78))));
-        const viewW = radius * 2 * fovTan * aspect;
-        this.world.focus((minX + maxX) / 2 - viewW * .05, (minZ + maxZ) / 2, radius);
-    },
-    /** The part of the screen the lobby leaves open: right of the title column
-     *  and the Realm caption, left of the scenario panel. Measured from the DOM,
-     *  so a narrower window or a taller caption narrows the window too. */
-    _lobbyFreeRect() {
-        const W = typeof window !== 'undefined' && window.innerWidth || 1920, H = typeof window !== 'undefined' && window.innerHeight || 1080;
-        let left = W * .29, right = W * .745, top = H * .06, bottom = H * .94;
-        const root = this.hud && this.hud.root && typeof this.hud.root.querySelector === 'function' ? this.hud.root : (typeof document !== 'undefined' ? document : null);
-        if (root && typeof root.querySelectorAll === 'function') {
-            const measure = sel => Array.from(root.querySelectorAll(sel) || []).map(el => typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null).filter(r => r && r.width > 0 && r.height > 0);
-            const lefts = measure('#eu-lobby .lobby-heading, #eu-lobby .realm-introduction, #eu-lobby .lobby-caption');
-            const panels = measure('#eu-lobby .lobby-panel');
-            if (lefts.length) left = Math.max(...lefts.map(r => r.right));
-            if (panels.length) right = Math.min(...panels.map(r => r.left));
-            if (lefts.length || panels.length) { top = H * .05; bottom = H * .95; }
+        const eye = this._lobbyEye();
+        const pose = typeof this.world.fitPoints === 'function' ? this.world.fitPoints(points, eye.rect, .5, { px: eye.x, py: eye.y }) : null;
+        if (!pose) {
+            const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
+            const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+            const aspect = typeof window !== 'undefined' && window.innerHeight ? window.innerWidth / window.innerHeight : 1.7;
+            const fovTan = Math.tan((this.world.camera && this.world.camera.fov || .68) / 2);
+            const needW = (maxX - minX) * 1.35 + 900, needH = (maxZ - minZ) * 1.35 + 900;
+            const radius = Math.max(1400, Math.min(26000, Math.max(needW / (2 * fovTan * aspect * .45), needH / (2 * fovTan * .78))));
+            const viewW = radius * 2 * fovTan * aspect;
+            return this.world.focus((minX + maxX) / 2 - viewW * .05, (minZ + maxZ) / 2, radius);
         }
-        if (right - left < W * .25) { left = W * .31; right = W * .74; }
-        return { left, top, right, bottom };
+        this.world.focus(pose.x, pose.z, pose.radius, pose.beta);
+        // Then check against the picture that is really drawn: once the camera
+        // has settled, the theatre's projected box is measured on screen and the
+        // camera nudged until its centre sits on the eye point and it fits.
+        const token = this._lobbyFrameKey;
+        clearTimeout(this._lobbySettleTimer);
+        this._lobbySettleTimer = setTimeout(() => this._settleLobbyFrame(points, token, 0), 650);
+    },
+    /** The eye point of the lobby: where a person looks between the title column
+     *  and the panel, and the window the theatre must stay inside. Fractions of
+     *  the screen, with the panel's real left edge when it can be measured. */
+    _lobbyEye() {
+        const W = typeof window !== 'undefined' && window.innerWidth || 1920, H = typeof window !== 'undefined' && window.innerHeight || 1080;
+        let right = W * .745;
+        const root = this.hud && this.hud.root && typeof this.hud.root.querySelectorAll === 'function' ? this.hud.root : (typeof document !== 'undefined' ? document : null);
+        if (root && typeof root.querySelectorAll === 'function') {
+            const panels = Array.from(root.querySelectorAll('#eu-lobby .lobby-panel') || []).map(el => typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null).filter(r => r && r.width > 0);
+            if (panels.length) right = Math.min(right, ...panels.map(r => r.left));
+        }
+        const rect = { left: W * .30, top: H * .08, right, bottom: H * .95 };
+        return { rect, x: Math.min(rect.right - 60, W * .40), y: H * .52, pad: 24 };
+    },
+    _lobbyFreeRect() { return this._lobbyEye().rect; },
+    _settleLobbyFrame(points, token, tries) {
+        const w = this.world;
+        if (!w || token !== this._lobbyFrameKey || (this.view && this.view.phase !== 'lobby') || typeof w.project !== 'function' || !w.camera) return;
+        if (w._focusTween) { this._lobbySettleTimer = setTimeout(() => this._settleLobbyFrame(points, token, tries), 200); return; }
+        let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+        for (const [x, z] of points) {
+            const p = w.project(x, z, 38);
+            if (!p || !p.visible || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
+            l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y);
+        }
+        const eye = this._lobbyEye(), rect = eye.rect;
+        const dx = eye.x - (l + r) / 2, dy = eye.y - (t + b) / 2;
+        const availW = 2 * Math.min(eye.x - rect.left, rect.right - eye.x) - 2 * eye.pad;
+        const availH = 2 * Math.min(eye.y - rect.top, rect.bottom - eye.y) - 2 * eye.pad;
+        const f = Math.max((r - l) / Math.max(40, availW), (b - t) / Math.max(40, availH));
+        const zoom = f > 1.02 || f < .92;
+        if ((Math.abs(dx) < 4 && Math.abs(dy) < 4 && !zoom) || tries >= 4) return;
+        const cam = w.camera, tx = cam.target.x, tz = cam.target.z;
+        const p0 = w.project(tx, tz, 38), px = w.project(tx + 100, tz, 38), pz = w.project(tx, tz + 100, 38);
+        if (!p0 || !px || !pz) return;
+        // Screen offset of a world step, inverted: how far the target must move
+        // for the picture to shift by (dx, dy) — the picture moves against the target.
+        const a = (px.x - p0.x) / 100, c = (pz.x - p0.x) / 100, bb = (px.y - p0.y) / 100, d = (pz.y - p0.y) / 100;
+        const det = a * d - bb * c;
+        if (!Number.isFinite(det) || Math.abs(det) < 1e-9) return;
+        const scale = zoom ? f : 1;
+        const wx = (d * dx - c * dy) / det, wz = (-bb * dx + a * dy) / det;
+        const radius = Math.max(cam.lowerRadiusLimit || 700, Math.min(cam.upperRadiusLimit || 29000, cam.radius * scale));
+        w.focus(tx - wx * scale, tz - wz * scale, radius, .5);
+        this._lobbySettleTimer = setTimeout(() => this._settleLobbyFrame(points, token, tries + 1), 650);
     },
     _cancelStart(message) {
         this._pendingStart = null;

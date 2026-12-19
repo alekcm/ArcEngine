@@ -2394,6 +2394,13 @@ const EUWorld3D = {
                 : (inSelArea ? cam.radius < 4600 : cam.radius < 2300);
             let show = this._labelsOn && !(label.realmLabel && ['religion', 'hre'].includes(this._layer))
                 && !(this._schematic && label.province) && p.visible && (lod || important) && p.x > 35 && p.x < width - 35 && p.y > 75 && p.y < height - 75;
+            // The lobby names only the towns of the Realms at the table, whatever
+            // the label's cached state says.
+            if (show && label.province && this._lobby && this._preview) {
+                const row = this._ownerRows && this._ownerRows.get(label.province);
+                const owner = row ? EUPresentation.owner(row) : (this._map && this._map.provinceByName[label.province] || {}).owner;
+                if (this._displayOwnerOf(label.province, owner) === 'inactive') show = false;
+            }
             if (show) {
                 const textLen = (label.el.textContent || '').length;
                 const chipPad = label.tradeLabel ? 18 + (label.merchantCount || 0) * 17 + (label.hasPirates ? 20 : 0) : 0;
