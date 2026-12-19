@@ -2220,11 +2220,13 @@ const EUWorld3D = {
         const fovTan = Math.tan((cam.fov || .68) / 2);
         if (!canProject) {
             const needW = Math.max(...xs) - Math.min(...xs) + 700, needH = (Math.max(...zs) - Math.min(...zs)) * Math.max(.35, Math.cos(beta)) + 700;
-            const freeW = 2 * Math.min(ax - box.left, box.right - ax) / cw, freeH = 2 * Math.min(ay - box.top, box.bottom - ay) / ch;
+            const freeW = (box.right - box.left) / cw, freeH = (box.bottom - box.top) / ch;
             const aspect = cw / ch;
             const radius = Math.max(cam.lowerRadiusLimit || 700, Math.min(cam.upperRadiusLimit || 29000, Math.max(needW / (2 * fovTan * aspect * freeW), needH / (2 * fovTan * freeH))));
             const viewW = radius * 2 * fovTan * aspect, viewH = radius * 2 * fovTan / Math.max(.35, Math.cos(beta));
-            return { x: cx - viewW * (ax / cw - .5), z: cz + viewH * (ay / ch - .5), radius, beta };
+            const hw = needW / viewW * cw / 2, hh = needH / viewH * ch / 2;
+            const gx = Math.min(Math.max(ax, box.left + hw), box.right - hw), gy = Math.min(Math.max(ay, box.top + hh), box.bottom - hh);
+            return { x: cx - viewW * (gx / cw - .5), z: cz + viewH * (gy / ch - .5), radius, beta };
         }
         const saved = { target: cam.target.clone(), radius: cam.radius, beta: cam.beta };
         // A stale render size (before the first layout) would skew the aspect.
@@ -2246,11 +2248,18 @@ const EUWorld3D = {
         };
         const pad = 36;
         const fits = (bb) => !bb.behind && bb.l >= box.left + pad && bb.r <= box.right - pad && bb.t >= box.top + pad && bb.b <= box.bottom - pad;
+        // The box's centre goes to the anchor when it can; a wide theatre is
+        // slid along until it lies inside the window (the window, not the
+        // anchor, bounds the zoom).
+        const goal = (bb) => {
+            const hw = (bb.r - bb.l) / 2, hh = (bb.b - bb.t) / 2;
+            return { x: Math.min(Math.max(ax, box.left + pad + hw), box.right - pad - hw), y: Math.min(Math.max(ay, box.top + pad + hh), box.bottom - pad - hh) };
+        };
         const centre = (radius) => {
-            // Move the target until the projected box sits on the anchor point.
+            // Move the target until the projected box sits on its goal point.
             for (let i = 0; i < 4; i++) {
-                const bb = projectAll(cx, cz, radius);
-                const dx = ax - (bb.l + bb.r) / 2, dy = ay - (bb.t + bb.b) / 2;
+                const bb = projectAll(cx, cz, radius), g = goal(bb);
+                const dx = g.x - (bb.l + bb.r) / 2, dy = g.y - (bb.t + bb.b) / 2;
                 if (Math.abs(dx) < 1 && Math.abs(dy) < 1) break;
                 // Screen x grows with world x; screen y grows as world z falls
                 // (the camera looks up the map from the south).

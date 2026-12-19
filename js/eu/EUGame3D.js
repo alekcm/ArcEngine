@@ -328,8 +328,12 @@ const EUGame3D = {
         const closed = new Set(offLimits || []);
         const set = new Set(realms || []);
         const ownerOf = p => (holdings && holdings[p.name]) || p.owner;
-        let pts = this.map.provinces.filter(p => set.has(ownerOf(p)) && !closed.has(p.area) && p.board === 'europe');
-        if (!pts.length) pts = this.map.provinces.filter(p => !closed.has(p.area) && p.board === 'europe');
+        // The lobby shows the Europe that is in play: every open Area of the
+        // European board (closed Areas and the distant boards stay out of the
+        // frame), and the Realms at the table are always inside that.
+        const europe = this.map.provinces.filter(p => p.board === 'europe');
+        let pts = europe.filter(p => !closed.has(p.area));
+        if (!pts.length) pts = europe.filter(p => set.has(ownerOf(p)));
         if (!pts.length) return;
         const points = pts.map(p => [p.x, p.z]);
         const eye = this._lobbyEye();
@@ -381,10 +385,14 @@ const EUGame3D = {
             l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y);
         }
         const eye = this._lobbyEye(), rect = eye.rect;
-        const dx = eye.x - (l + r) / 2, dy = eye.y - (t + b) / 2;
-        const availW = 2 * Math.min(eye.x - rect.left, rect.right - eye.x) - 2 * eye.pad;
-        const availH = 2 * Math.min(eye.y - rect.top, rect.bottom - eye.y) - 2 * eye.pad;
+        const availW = rect.right - rect.left - 2 * eye.pad, availH = rect.bottom - rect.top - 2 * eye.pad;
         const f = Math.max((r - l) / Math.max(40, availW), (b - t) / Math.max(40, availH));
+        // After the zoom the box is (r-l)/f wide: it sits on the eye point when it
+        // can, otherwise as close to it as the window allows.
+        const hw = (r - l) / Math.max(f, 1) / 2, hh = (b - t) / Math.max(f, 1) / 2;
+        const gx = Math.min(Math.max(eye.x, rect.left + eye.pad + hw), rect.right - eye.pad - hw);
+        const gy = Math.min(Math.max(eye.y, rect.top + eye.pad + hh), rect.bottom - eye.pad - hh);
+        const dx = gx - (l + r) / 2, dy = gy - (t + b) / 2;
         const zoom = f > 1.02 || f < .92;
         if ((Math.abs(dx) < 4 && Math.abs(dy) < 4 && !zoom) || tries >= 4) return;
         const cam = w.camera, tx = cam.target.x, tz = cam.target.z;

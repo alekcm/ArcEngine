@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRequire } from 'node:module';
 import { page } from './eu-page.mjs';
+import { loadScripts } from './browser-scripts.mjs';
 const require = createRequire(import.meta.url);
 const game = require('../js/eu/EUGame3D.js');
 const bridge = require('../js/eu/EUClient.js');
@@ -115,4 +116,29 @@ test('a pre-existing generic room is explicitly converted to S2-01 before missio
     assert.equal(choice.picks, 2); assert.equal(choice.inGame, true);
     assert.equal(t.state.mats[0].missionsPending, 2);
     assert.ok(Object.values(t.state.mats).filter(m => m.id !== 'england').every(m => m.missions.length === 2), 'bots took theirs');
+});
+
+test('the lobby camera frames the open European board only: no distant boards, no closed Areas', () => {
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EUAtlasData.js', 'js/eu/EUCardArt.js', 'js/eu/EUPresentation.js', 'js/eu/EUMap.js']);
+    const EUMap = env.get('EUMap'), EU_DATA = env.get('EU_DATA');
+    const calls = [];
+    const world = { onSelect() {}, applyView() {}, fitPoints(points) { calls.push(points); return null; }, focus() {}, project: null };
+    const hud = { onAction() {}, onLobby() {}, onCard() {}, onEvent() {}, showLobby() {}, setControls() {}, toast() {} };
+    for (const id of ['S1-00', 'S1-06', 'S2-04', 'S4-01']) {
+        const sc = EU_DATA.scenarios.scenarios.find(s => s.id === id);
+        const map = EUMap.build(sc.edition === '1618' ? 1618 : 1444);
+        game.init({ map, world, hud, client: { connected: true, init() {}, send() { return true; } } });
+        game._lobbyFrameKey = id;
+        calls.length = 0;
+        game._frameLobbyScenario(sc.realms, sc.offLimitsAreas || [], null);
+        assert.ok(calls.length, `${id}: the camera was pointed`);
+        const pts = calls[0], closed = new Set(sc.offLimitsAreas || []);
+        const byXZ = new Map(map.provinces.map(p => [p.x + ':' + p.z, p]));
+        const used = pts.map(([x, z]) => byXZ.get(x + ':' + z)).filter(Boolean);
+        assert.equal(used.length, pts.length, `${id}: every framed point is a Province`);
+        assert.ok(used.every(p => p.board === 'europe'), `${id}: no distant board in the frame`);
+        assert.ok(used.every(p => !closed.has(p.area)), `${id}: no closed Area in the frame`);
+        const open = map.provinces.filter(p => p.board === 'europe' && !closed.has(p.area));
+        assert.equal(used.length, open.length, `${id}: the whole open European board is framed`);
+    }
 });
