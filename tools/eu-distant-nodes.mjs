@@ -1,8 +1,8 @@
 // Dumps the distant nodes (province-bearing Areas and Territories off the
 // European board), the printed roads between them and a radius per node, for
 // tools/make-eu-distant-pieces.py. There a node's piece grows from the node and
-// from its half of every road out of it; the partition covers all playable
-// non-European land, while European Areas are excluded.
+// from its half of every road out of it; the partition covers anchored land
+// and nearby islands while remote islands and European Areas are excluded.
 import { loadScripts } from '../tests/browser-scripts.mjs';
 import { writeFileSync } from 'node:fs';
 const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EUAtlasData.js']);

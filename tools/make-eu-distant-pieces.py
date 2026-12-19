@@ -7,9 +7,9 @@ then writes two display layers back into the atlas (both sides):
   distantPieces[name]  — the land a settled node colours: the Voronoi region
                          of the node together with its half of every road out
                          of it, clipped to the coastline and away from Europe's
-                         Areas. All playable non-European land is assigned,
-                         with inhabited landmasses partitioned by local nodes.
-                         Greenland is decorative and has no playable area.
+                         Areas. Landmasses with nodes are partitioned locally;
+                         only nearby coastal or archipelago islands are added.
+                         Remote islands with no Area remain unassigned.
   distantBoards[board] — the whole theatre of a distant board (its land AND
                          waters): the union of its nodes' Voronoi cells inside
                          the frame, minus Europe. Retained as atlas metadata;
@@ -20,7 +20,6 @@ Run:  node tools/eu-distant-nodes.mjs /tmp/eu-distant-nodes.json
 Requires Shapely >= 2, NumPy and mapbox-earcut (build-time only).
 """
 import json
-import math
 import re
 import sys
 from pathlib import Path
@@ -31,6 +30,7 @@ from shapely import MultiPoint, Point, box, voronoi_polygons
 from shapely.geometry import LineString, Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
+from shapely.strtree import STRtree
 
 ROOT = Path(__file__).resolve().parents[1]
 ATLAS = ROOT / 'js/eu/EUAtlasData.js'
@@ -108,15 +108,13 @@ def main():
     if not land.is_valid:
         land = land.buffer(0)
     land_parts = list(land.geoms) if hasattr(land, 'geoms') else [land]
-    # Greenland is decorative on this board: neither Canada nor Hudson Bay
-    # has a printed land connection to it. Keep it unassigned on both sides.
-    west, east, south, north = atlas['projection']['bounds']
-    miller = lambda lat: 1.25 * math.log(math.tan(math.pi / 4 + .4 * math.radians(lat)))
-    greenland_point = Point(left + (-42 - west) / (east - west) * (right - left),
-                            bottom + (miller(72) - miller(south)) / (miller(north) - miller(south)) * (top - bottom))
-    greenland = next((part for part in land_parts if part.covers(greenland_point)), None)
-    if greenland is None:
-        raise ValueError('Could not locate Greenland in the atlas land geometry')
+    # Oceanic islands do not become playable merely because they are the
+    # closest patch of land to a node. Only coastal islands or a nearby,
+    # connected archipelago can belong to a node with a real land anchor.
+    tree = STRtree(land_parts)
+    coastal_gap = 35.0
+    archipelago_gap = 75.0
+    archipelago_reach = 550.0
 
     for side, side_atlas in [('1444', atlas), ('1618', atlas['sides']['1618'])]:
         info = dump[side]
@@ -159,17 +157,14 @@ def main():
                 regions.setdefault(key, []).append(cell)
             return {key: unary_union(cells).intersection(frame) for key, cells in regions.items()}
 
-        # The global cells cover small islands without a local node. Large land
-        # masses with nodes are partitioned again using *only* their own nodes:
-        # this prevents Timor or Papua from acquiring a slice of Australia.
+        # A landmass containing nodes is partitioned only by those nodes; a
+        # territory cannot jump a strait onto another inhabited landmass.
         global_regions = partition(node_points)
         home = {key: min(range(len(land_parts)), key=lambda i: land_parts[i].distance(pt))
                 for key, pt in node_points.items()}
         local_keys = {}
         for key, index in home.items():
             local_keys.setdefault(index, []).append(key)
-        local_land = unary_union([land_parts[i] for i in local_keys])
-        free_land = land.difference(local_land).difference(greenland).difference(europe)
         local_pieces = {}
         for index, keys in local_keys.items():
             region_by_key = partition(keys)
@@ -177,14 +172,56 @@ def main():
             for key in keys:
                 local_pieces[key] = region_by_key[key].intersection(playable)
 
+        # Detached islands need positive geographical evidence. A mainland
+        # territory can take only small islands immediately off its own coast;
+        # a node on an island can also reach a nearby chain of islands, bounded
+        # in distance from its anchor island. Remote oceanic islands stay neutral.
+        island_candidates = {}
+        for key, source in local_pieces.items():
+            if source.is_empty:
+                continue
+            home_index = home[key]
+            home_part = land_parts[home_index]
+            if home_part.area >= 1_000_000:
+                for i in tree.query(source.buffer(coastal_gap)):
+                    i = int(i)
+                    part = land_parts[i]
+                    if i in local_keys or part.area > home_part.area * .03:
+                        continue
+                    if source.distance(part) <= coastal_gap:
+                        island_candidates.setdefault(i, set()).add(key)
+            else:
+                queue, visited = [home_index], {home_index}
+                while queue:
+                    current = queue.pop()
+                    for i in tree.query(land_parts[current].buffer(archipelago_gap)):
+                        i = int(i)
+                        if i in visited or i in local_keys:
+                            continue
+                        part = land_parts[i]
+                        if home_part.distance(part) > archipelago_reach or land_parts[current].distance(part) > archipelago_gap:
+                            continue
+                        visited.add(i); queue.append(i)
+                        island_candidates.setdefault(i, set()).add(key)
+
+        island_pieces = {key: [] for key in node_points}
+        for index, keys in island_candidates.items():
+            playable = land_parts[index].difference(europe)
+            if playable.is_empty:
+                continue
+            # All candidates are nearby; split shared islands only between
+            # eligible areas, not distant nodes across an ocean.
+            nearby = partition(sorted(keys))
+            for key, region in nearby.items():
+                island_pieces[key].append(region.intersection(playable))
+
         pieces, boards = {}, {}
         for n in nodes:
             key = n['key']
             region = global_regions[key]
-            # Preserve matching borders; independent simplification opens seams.
-            piece = local_pieces[key].union(region.intersection(free_land))
+            piece = unary_union([local_pieces[key], *island_pieces[key]])
             if piece.is_empty or piece.area < 50:
-                piece = Point(n['x'], n['z']).buffer(60, quad_segs=10).intersection(land).difference(greenland)
+                piece = Point(n['x'], n['z']).buffer(60, quad_segs=10).intersection(land_parts[home[key]]).difference(europe)
             pieces[key] = geometry_data(piece)
             boards.setdefault(n['board'], []).append(region)
         side_atlas['distantPieces'] = pieces

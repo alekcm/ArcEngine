@@ -725,6 +725,23 @@ test('distant influence and claim tokens enlarge for overview and shrink again o
     } finally { env.engine.dispose(); }
 });
 
+test('unassigned ocean islands cannot be picked as a distant territory', () => {
+    const env = scene(); prepareMap();
+    try {
+        world._buildDistantPieces();
+        world._refreshDistantPaint();
+        env.scene.meshes.forEach(m => m.computeWorldMatrix(true));
+        const pick = (x, z) => env.scene.pickWithRay(
+            new B.Ray(new B.Vector3(x, 200, z), new B.Vector3(0, -1, 0)), m => !!m.metadata?.kind);
+        const isolated = pick(-400.5, -1543.8);
+        assert.equal(isolated.hit, false, 'isolated Atlantic island is not Angola');
+        const point = atlas.territories.find(t => t.name === 'ANGOLA');
+        const angola = pick(point.x, point.z);
+        assert.ok(angola.hit);
+        assert.equal(angola.pickedMesh.metadata.name, 'ANGOLA', 'the actual territory remains pickable');
+    } finally { env.engine.dispose(); }
+});
+
 test('European port towns stand at the water and their harbour tokens face it', () => {
     const env = scene(), map = prepareMap();
     try {

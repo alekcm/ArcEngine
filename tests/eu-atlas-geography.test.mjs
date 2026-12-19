@@ -154,11 +154,12 @@ test('dissolved imperial outline has no internal city or Area edges; ribbons fol
     }
 });
 
-test('both map sides partition the whole playable world land into European or distant areas', () => {
+test('both map sides partition playable main landmasses without gaps or overlaps', () => {
     const land = atlas.land[0].rings; // Antarctica is decorative, not a playable area.
-    // Greenland is decorative as well; it has no printed playable Area.
-    const greenland = land.find(r => inside(project(-42, 72), [r]));
-    assert.ok(greenland, 'Greenland coastline exists');
+    // Remote islands without printed Areas deliberately remain unassigned.
+    const playableMasses = [[70, 35], [-100, 40], [134, -25], [144, -5], [47, -19]]
+        .map(([lon, lat]) => land.find(r => inside(project(lon, lat), [r])));
+    assert.ok(playableMasses.every(Boolean), 'playable landmasses are present');
     const makeShapes = tiles => Object.entries(tiles).map(([key, t]) => {
         const points = t.rings.flat();
         return { key, rings: t.rings, minX: Math.min(...points.map(p => p[0])), maxX: Math.max(...points.map(p => p[0])),
@@ -172,7 +173,7 @@ test('both map sides partition the whole playable world land into European or di
         let checked = 0;
         for (let x = -12457; x < 12600; x += 337) for (let z = -7941; z < 8100; z += 337) {
             const p = { x, z };
-            if (!inside(p, land) || inside(p, [greenland]) || european.some(s => contains(p, s))) continue;
+            if (!inside(p, land) || !playableMasses.some(r => inside(p, [r])) || european.some(s => contains(p, s))) continue;
             const owners = distant.filter(s => contains(p, s));
             assert.equal(owners.length, 1, `${year}: unassigned or overlapping land at ${x}, ${z}: ${owners.map(s => s.key)}`);
             checked++;
@@ -206,6 +207,28 @@ test('Australia is split only among its own territories and Greenland remains un
             const p = project(lon, lat);
             if (!inside(p, [greenland])) continue;
             assert.equal(pieces.some(([, tile]) => inside(p, tile.rings)), false, `${year}: Greenland ${lon}, ${lat}`);
+        }
+    }
+});
+
+test('remote islands are not claimed by the nearest distant territory across open ocean', () => {
+    // Interior points on separate landmasses, previously captured by an
+    // unrestricted world-wide Voronoi fill, covering all five theatres.
+    const isolated = [
+        ['western Arctic', 4430.7, 6756], ['eastern Arctic', 6786.7, 7304.3],
+        ['Indian Ocean', 3887.3, -1936.5], ['South Atlantic', -400.5, -1543.8],
+        ['North Atlantic', -1445.9, 5286.9], ['Canadian Arctic', -4910.6, 5681.6],
+    ];
+    for (const [year, side] of [['1444', atlas], ['1618', atlas.sides['1618']]]) {
+        for (const [name, x, z] of isolated) {
+            const p = { x, z };
+            assert.ok(inside(p, atlas.land[0].rings), `${name} is land`);
+            const owners = Object.entries(side.distantPieces).filter(([, tile]) => inside(p, tile.rings)).map(([key]) => key);
+            assert.deepEqual(owners, [], `${year}: ${name} should not be part of ${owners}`);
+        }
+        for (const [name, lon, lat] of [['MADAGASCAR', 47, -19], ['PHILIPPINES', 121, 16], ['PHILIPPINES', 125, 8]]) {
+            const p = project(lon, lat);
+            assert.ok(inside(p, side.distantPieces[name].rings), `${year}: ${name} keeps its actual land`);
         }
     }
 });
