@@ -307,3 +307,31 @@ test('сетевое лобби: реальные HUD и клиент созда
         assert.equal(H._lobbyBusy,false); assert.match(H._els.lobbyStatus.innerHTML,new RegExp(N.code));
     } finally { N.close(); }
 });
+
+test('сервер: откат реально возвращает сыгранную карту, её цену и ход после промежуточной команды', async () => {
+    const { contentTable } = await import('./eu-content-support.mjs');
+    const P = contentTable(['france', 'england']);
+    P.s.hands[0] = [{ id: 'ADM-03-3', instance: 'undo-card', paid: true }];
+    P.s.decks.ADM.draw = P.s.decks.ADM.draw.filter(id => id !== 'ADM-03-3');
+    P.s.mats[0].monarch.adm = 10; P.s.mats[0].ducats = 20;
+    const a = client(); await a.open(); a.send({t:'create',name:'Аня'});
+    await a.next('joined'); await a.next('view');
+    try {
+        a.send({t:'load',save:P.State.toSave(P.s)});
+        let ack; do { ack=await a.next('ack'); } while (ack.cmd !== 'load');
+        const played=await a.act({t:'playCard',instance:'undo-card'});
+        assert.equal(played.ok,true,played.reason);
+        const afterPlay=await fresh(a,played);
+        assert.equal(afterPlay.hand.some(c=>c.instance==='undo-card'),false);
+        assert.equal(afterPlay.turn.seat,1);
+        const extra=await a.act({t:'say',text:'после карты'}); assert.equal(extra.ok,true);
+        const undoExtra=await a.act({t:'undo',steps:1}); assert.equal(undoExtra.ok,true);
+        assert.equal(undoExtra.view.hand.some(c=>c.instance==='undo-card'),false);
+        assert.ok(undoExtra.view.undoAvailable>=1);
+        const undoPlay=await a.act({t:'undo',steps:1}); assert.equal(undoPlay.ok,true);
+        const restored=undoPlay.view;
+        assert.ok(restored.hand.some(c=>c.instance==='undo-card' && c.paid));
+        assert.equal(restored.mats[0].monarch.adm,10); assert.equal(restored.mats[0].ducats,20);
+        assert.equal(restored.turn.seat,0); assert.equal(restored.undoAvailable,0);
+    } finally { a.close(); }
+});

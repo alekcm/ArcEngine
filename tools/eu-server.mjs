@@ -119,7 +119,9 @@ function newRoom(hostName, scenario) {
 }
 
 function viewOf(room, seat) {
-    return View.build(room.state, seat);
+    const view = View.build(room.state, seat);
+    view.undoAvailable = Math.min(room.history.length, MAX_UNDO);
+    return view;
 }
 
 function send(socket, obj) {

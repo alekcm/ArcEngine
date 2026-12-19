@@ -257,3 +257,10 @@ test('room invite shows a complete link and hides without a room', () => {
     env.ctx.location={href:'http://localhost:3000/game',hostname:'localhost'};
     hud._renderInvite('AB23'); assert.match(hud._els.inviteNote.textContent,/только на вашем устройстве/);
 });
+
+test('undo button uses actual server history, not the sequence number', () => {
+    const {hud,el}=lobby();
+    const view={phase:'play',seq:1,undoAvailable:2,opts:{startYear:1444},turn:{age:1,round:1,phase:'action'},seats:[{seat:0,you:true,host:true}],log:[]};
+    hud.setTurn(view); assert.equal(el('.top-undo').disabled,false);
+    view.undoAvailable=0; view.seq=50; hud.setTurn(view); assert.equal(el('.top-undo').disabled,true);
+});

@@ -273,3 +273,21 @@ test('карты: пустая колода перемешивает сброс,
     assert.equal(pile.discard.length, P.Data.CARDS.RESHUFFLE_KEEP, 'верхние 5 остались сбросом');
     assert.equal(pile.draw.length, 8 - P.Data.CARDS.RESHUFFLE_KEEP - 1, 'остальное вернулось в колоду минус одна взятая');
 });
+
+test('battle action cards cannot be played as normal turns, without spending or losing them', () => {
+    const P = page(), state = party(P);
+    state.turn.phase = 'action'; state.turn.seat = 0;
+    state.mats[0].monarch.mil = 10; state.mats[0].ducats = 20;
+    const faces = P.Data0.cards.cards.filter(c => c.type === 'Battle Action');
+    assert.ok(faces.length > 0);
+    for (const face of faces) {
+        const card = { id: face.id, instance: 'battle-' + face.id, paid: true };
+        state.hands[0] = [card];
+        assert.equal(P.Rules.canPlayCard(state, 0, card), false, face.id);
+        assert.equal(P.View.build(state, 0).hand[0].canPlay, false, face.id);
+        const before = JSON.stringify(state);
+        const res = P.Rules.apply(state, { t: 'playCard', instance: card.instance }, { seat: 0 });
+        assert.equal(res.ok, false, face.id); assert.match(res.reason, /окне боя/);
+        assert.equal(JSON.stringify(state), before, face.id);
+    }
+});

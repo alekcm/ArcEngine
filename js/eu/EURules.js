@@ -22000,7 +22000,7 @@ function selectNewAllianceCubes(state, task, selected) {
 // Private card forms are constructed by the rule engine, not by the browser.
 EURules.canPlayCard = function canPlayCard(state, seat, card) {
     const mat = state.mats[seat], face = cardById(card.id);
-    return !!(card.paid && mat && face && isActive(state, seat) && !state.contentEvent && !battleAt(state) && payAbility(mat, relationCardFace(mat, face)).ok);
+    return !!(card.paid && mat && face && face.type !== 'Battle Action' && isActive(state, seat) && !state.contentEvent && !battleAt(state) && payAbility(mat, relationCardFace(mat, face)).ok);
 };
 EURules.cardDecisions = function cardDecisions(state, seat, face) {
     const mat = state.mats[seat];
@@ -22062,6 +22062,8 @@ EURules.add('playCard', {
         if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
         if (!card.paid) return { ok: false, reason: 'за карту не заплачено: сбросьте её' };
         const face = cardById(card.id);
+        if (!face) return { ok: false, reason: 'неизвестная карта' };
+        if (face.type === 'Battle Action') return { ok: false, reason: 'боевое действие можно сыграть только в окне боя' };
         const mat = gate.mat;
         if (cmd.reward != null) {
             const decision = EURules.cardDecisions(state, ctx.seat, face), choice = decision?.variants.find(v => v.id === cmd.reward);
