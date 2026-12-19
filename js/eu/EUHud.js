@@ -2718,7 +2718,7 @@ const EUHud = {
             ${meta.offLimits ? `<p class="area-closed">${P.esc(L('info.areaClosed'))}</p>` : ''}
             ${this._renderInspectorActions(meta.actions)}
             ${infHtml}
-            <dl class="province-facts"><div><dt>${P.esc(L('fact.religion'))}</dt><dd${this._faithTermAttr(meta.faith)}>${P.esc(L('faith.' + (meta.faith || 'unknown')))}</dd></div><div><dt>${P.esc(L('fact.hre'))}</dt><dd>${P.esc(this._hreText(meta.hre, meta.hreLeft))}</dd></div></dl>
+            <dl class="province-facts"><div><dt>${P.esc(L('fact.religion'))}</dt><dd${this._faithTermAttr(meta.faith)}>${P.esc(L('faith.' + (meta.faith || 'unknown')))}</dd></div><div><dt>${P.esc(L('fact.hre'))}</dt><dd>${P.esc(this._hreText(meta.hre, meta.hreLeft))}</dd></div>${meta.gold ? `<div><dt>${P.esc(L('info.goldProvince'))}</dt><dd data-term="goldProvince">${P.esc(L('info.goldPresent'))}</dd></div>` : ''}</dl>
             <div class="area-city-list">${cities.map(p => `<button data-province-go="${P.esc(p.name)}">${P.shield(p.owner)}<span><b class="${p.capital ? 'is-capital' : ''}">${P.esc(P.city(p.name))}</b>${cityTags(p)}<small>${P.esc(P.realm(p.owner))}${p.size ? ' · ' + P.esc(L('info.largeCity')) : ''}${p.hre ? ' · ' + this._hreText(p.hre, meta.hreLeft) : ''}</small></span>${P.icon('arrow')}</button>`).join('')}</div>
             <div class="province-tags">${armies.map(a => `<span>${P.icon('flag')}${P.esc(P.realm(a.realm))} · ${P.esc(L('info.force'))} ${P.esc(a.strength)}</span>`).join('')}</div>
             <p class="inspector-note">${P.esc(L('info.clickCityHint'))}</p>`;
@@ -3102,6 +3102,25 @@ const EUHud = {
             }
         }
         this._tipHoverTarget = null;
+    },
+    /** Map labels live outside the HUD, but use the same hoverable codex. */
+    bindMapHints(root) {
+        if (!root || !root.addEventListener || this._mapHintRoot === root) return;
+        if (this._mapHintRoot && this._mapHintHandlers) {
+            for (const [type, fn, capture] of this._mapHintHandlers) this._mapHintRoot.removeEventListener(type, fn, capture);
+        }
+        const over = event => this._codexOver(event);
+        const out = event => this._codexOut(event);
+        const activate = event => {
+            if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
+            const hit = event.target?.closest?.('[data-map-hint]');
+            if (!hit || !root.contains(hit)) return;
+            event.preventDefault(); event.stopPropagation();
+            this._cancelCodexHover(); this._showCodexFor(hit, true);
+        };
+        this._mapHintHandlers = [['mouseover', over, false], ['mouseout', out, false], ['click', activate, true], ['keydown', activate, true]];
+        this._mapHintRoot = root;
+        for (const [type, fn, capture] of this._mapHintHandlers) root.addEventListener(type, fn, capture);
     },
     _codexOver(event) {
         const target = event.target && typeof event.target.closest === 'function' ? event.target : null;

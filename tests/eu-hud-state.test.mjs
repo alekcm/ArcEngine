@@ -258,3 +258,24 @@ test('hand card advisor summaries show resource icons instead of power abbreviat
     }
     assert.match(subtitles[3], /1\/2\/3/);
 });
+
+test('map hint bindings show the codex without selecting the underlying city', () => {
+    setup();
+    const h = Object.assign(Object.create(hud), {_mapHintRoot:null, _mapHintHandlers:null});
+    const handlers = {};
+    const root = {addEventListener(type, fn, capture){handlers[type] = {fn,capture};}, contains: () => true};
+    const selected = [], events = [];
+    h._showCodexFor = (element, pinned) => selected.push([element.dataset.term,pinned]);
+    h._cancelCodexHover = () => {};
+    h._codexOver = () => events.push('over'); h._codexOut = () => events.push('out');
+    h.bindMapHints(root); h.bindMapHints(root);
+    assert.equal(handlers.click.capture,true);
+    handlers.mouseover.fn({}); handlers.mouseout.fn({}); assert.deepEqual(events,['over','out']);
+    const marker = {dataset:{term:'goldProvince'}};
+    const target = {closest: () => marker}; let stopped=0, prevented=0;
+    const event = {type:'click', target, stopPropagation(){stopped++;}, preventDefault(){prevented++;}};
+    handlers.click.fn(event);
+    assert.deepEqual(selected,[['goldProvince',true]]); assert.equal(stopped,1); assert.equal(prevented,1);
+    handlers.keydown.fn({...event,type:'keydown',key:'Enter'});
+    assert.equal(selected.length,2);
+});

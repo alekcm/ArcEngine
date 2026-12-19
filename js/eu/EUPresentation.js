@@ -157,6 +157,7 @@ const EUPresentation = {
     },
     paths: {
         crown: '<path d="m3 7 4 3 5-6 5 6 4-3-2 12H5L3 7Z"/><path d="M5 16h14"/>',
+        goldBar: '<path d="M6 8h12l3 10H3L6 8ZM6 8l2-3h8l2 3M3 18h18"/>',
         coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6"/><path d="M10 8h2a4 4 0 0 1 0 8h-2V8Z"/>',
         reserve: '<circle cx="12" cy="7" r="3"/><path d="M6 21v-4a6 6 0 0 1 12 0v4M4 10a3 3 0 0 0-1 5M20 10a3 3 0 0 1 1 5"/>',
         balance: '<path d="M12 3v17M5 21h14M4 7h16M5 7l-3 7h6L5 7Zm14 0-3 7h6l-3-7Z"/>',

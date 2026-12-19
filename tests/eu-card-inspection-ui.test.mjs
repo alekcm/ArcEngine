@@ -350,3 +350,17 @@ test('event translations explicitly state the original rounding direction', () =
     }
     assert.deepEqual(checked.sort(), ['13A-1', '22A-1', '307-1', '33A-1'].sort());
 });
+
+test('gold Territory inspector offers interactive help explaining the gold marker', () => {
+    const {hud, env} = ui();
+    hud._els.info = {innerHTML:''};
+    hud.showArea('MINAS GERAIS', [], [], {open:false, gold:true});
+    assert.match(hud._els.info.innerHTML, /data-term="goldProvince"/);
+    const entry=env.get('EUGlossary').get('goldProvince');
+    assert.match(entry.summary[0], /месторождение золота/);
+    assert.match(entry.rules[0][0], /не начисляет дукаты автоматически/);
+    assert.match(entry.rules[1][0], /картах торговли золотом/);
+    assert.match(entry.rules[2][0], /половину базового налогового дохода/);
+    hud.showArea('AMAZONAS', [], [], {open:false, gold:false});
+    assert.doesNotMatch(hud._els.info.innerHTML, /data-term="goldProvince"/);
+});

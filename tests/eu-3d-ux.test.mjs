@@ -688,3 +688,15 @@ test('selected city explains an NPR Manpower marker in its inspector', () => {
     const rows = c.calls.findLast(x => x[0] === 'info')[2];
     assert.ok(rows.some(row => row[1] === '+1' && row[2] === 'nprManpowerToken'));
 });
+
+test('gold Province and uncolonized gold Territory expose the rules term in their inspectors', () => {
+    const c = makeController();
+    c.game.applyView(sampleActionView());
+    c.game.map.provinceByName.Edirne.gold = true;
+    c.game.select({kind:'province',name:'Edirne'});
+    const rows = c.calls.findLast(x => x[0] === 'info')[2];
+    assert.ok(rows.some(row => row[2] === 'goldProvince'));
+    c.game.map.areaByName = {'WALLACHIA & BULGARIA':{territory:2,gold:true}};
+    c.game._showArea('WALLACHIA & BULGARIA');
+    assert.equal(c.calls.findLast(x => x[0] === 'area')[4].gold,true);
+});

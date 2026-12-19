@@ -203,6 +203,10 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .territory-label .territory-no { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border-radius: 50%; background: #3f4d45; color: #f1ebd8; font-size: 8px; }
 .territory-label.gold .territory-no { background: #9e741c; }
 .territory-label.gold { background: #efd790f0; border-color: #9e741c; color: #2d2007; }
+.map-gold-marker { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 16px; height: 16px; border: 1px solid #f7d882; border-radius: 50%; background: #674307; color: #ffe59a; box-shadow: 0 1px 3px #080805bb; pointer-events: auto; cursor: help; }
+.map-gold-marker svg { width: 12px; height: 12px; stroke-width: 1.8; }
+.map-gold-marker:focus-visible { outline: 2px solid #fff1b2; outline-offset: 2px; }
+
 .city-label { display: inline-flex; align-items: center; gap: 4px; color: #f4edd8; background: transparent; padding: 1px 4px; border: 1px solid transparent; font: 500 10px/1.15 var(--sans); letter-spacing: .015em; border-radius: 2px; text-shadow: 0 1px 2px #071216f2, 0 -1px 2px #071216d9, 1px 0 2px #071216e6, -1px 0 2px #071216e6, 0 0 5px #050f12cc; pointer-events: auto; }
 .city-label::before { content: ''; display: inline-block; width: 5px; height: 5px; flex: 0 0 auto; background: var(--city-owner); border: 1px solid #f2e8c9e6; border-radius: 50%; box-shadow: 0 0 2px #061216e6; }
 .city-label.major-label { color: #faf3de; font-weight: 600; font-size: 10.5px; }

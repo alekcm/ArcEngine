@@ -623,6 +623,17 @@ const EUGlossary = {
             ],
             related: ['ducats', 'stability', 'act.collect'],
         },
+        goldProvince: {
+            icon: 'goldBar', tone: 'ducat', cat: ['Торговля', 'Trade'],
+            title: ['Золотая провинция', 'Gold Province'],
+            summary: ['Метка показывает месторождение золота в провинции или дальней территории.', 'This mark identifies a Gold Province or Distant Territory.'],
+            rules: [
+                ['Сам значок не начисляет дукаты автоматически: город приносит обычный налог. Золото учитывается в условиях некоторых событий, миссий и сценариев.', 'The symbol does not automatically give Ducats: the Town provides normal tax. Gold matters for some Events, Missions and Scenarios.'],
+                ['Некоторые золотые провинции указаны на картах торговли золотом как ключевые. Для дохода выполняйте условия выбранной карты торговли и узла.', 'Some Gold Provinces are listed as Key Provinces on Gold Trade Cards. To collect income, meet the chosen Trade Card and node requirements.'],
+                ['При торговле по карте золота, если ваш доход превышает половину базового налогового дохода, заплатите 1 [Administrative Power] или возьмите [Interest token].', 'When trading with a Gold card, if your Trade Income exceeds half your Base Tax Income, pay 1 [Administrative Power] or take an [Interest token].'],
+            ],
+            related: ['act.trade', 'tradeNode', 'tax', 'loan'],
+        },
         expandedTrade: {
             icon: 'globe', tone: 'dip', cat: ['Торговля', 'Trade'],
             title: ['Жетон расширенной торговли', 'Expanded Trade token'],
@@ -1279,6 +1290,7 @@ const EUGlossary = {
     /** Glossary phrase stems/forms for auto-underlining in prose (lowercased). */
     termPhrases: {
         ru: [
+            ['золотая провинция', 'goldProvince'], ['золотые провинции', 'goldProvince'], ['золотых провинций', 'goldProvince'], ['золотыми провинциями', 'goldProvince'], ['золотую провинцию', 'goldProvince'],
             ['жетон расширенной торговли', 'expandedTrade'], ['жетона расширенной торговли', 'expandedTrade'], ['расширенной торговли', 'expandedTrade'],
             ['суммарный административный навык', 'administrativeSkill'], ['административный навык', 'administrativeSkill'], ['административного навыка', 'administrativeSkill'],
             ['династический брак', 'marriage'], ['династического брака', 'marriage'], ['династическому браку', 'marriage'],
@@ -1404,6 +1416,7 @@ const EUGlossary = {
             ['торговля', 'act.trade'], ['торговли', 'act.trade'], ['торговлю', 'act.trade'], ['торговле', 'act.trade'],
         ],
         en: [
+            ['gold province', 'goldProvince'], ['gold provinces', 'goldProvince'],
             ['expanded trade token', 'expandedTrade'], ['expanded trade tokens', 'expandedTrade'],
             ['administrative skill total', 'administrativeSkill'], ['administrative skill', 'administrativeSkill'],
             ['royal marriage', 'marriage'], ['royal marriages', 'marriage'],

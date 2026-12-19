@@ -167,3 +167,17 @@ test('the map places the NPR Manpower badge only on the cities supplied by the v
     assert.doesNotMatch(labels[0].el.innerHTML, /cb-npr-manpower/);
     assert.match(labels[1].el.innerHTML, /cb-npr-manpower/);
 });
+
+test('gold marker appears on marked cities and territories, without replacing other badges', () => {
+    const w = app(); P.icon = glyph => `<svg data-icon="${glyph}"></svg>`;
+    const el = {innerHTML:'', classList:{toggle(){}}, querySelector(){return null;}};
+    const label = {el, province:'Rudohori', gold:true};
+    w._syncCityLabel(label, 'ottomans', {nprManpower:1});
+    assert.match(el.innerHTML, /data-map-hint="goldProvince" data-term="goldProvince"/);
+    assert.match(el.innerHTML, /data-icon="goldBar"/);
+    assert.match(el.innerHTML, /cb-npr-manpower/);
+    label.gold = false; w._syncCityLabel(label, 'ottomans', {nprManpower:1});
+    assert.doesNotMatch(el.innerHTML, /map-gold-marker/);
+    assert.match(w._territoryLabelHtml({gold:true, territory:3}, 'Минaс'), /data-term="goldProvince"/);
+    assert.doesNotMatch(w._territoryLabelHtml({gold:false, territory:3}, 'Территория'), /map-gold-marker/);
+});

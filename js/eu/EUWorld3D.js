@@ -294,7 +294,12 @@ const EUWorld3D = {
     },
     _territoryLabelHtml(label, name) {
         const port = label.port ? `<span class="territory-port" title="${EUPresentation.esc(this._t('info.port', 'порт'))}">${EUPresentation.icon('anchor')}</span>` : '';
-        return `<span class="territory-name">${EUPresentation.esc(name)}</span>${port}<b class="territory-no">${label.territory}</b>`;
+        return `<span class="territory-name">${EUPresentation.esc(name)}</span>${port}${label.gold ? this._goldMarkerHtml() : ''}<b class="territory-no">${label.territory}</b>`;
+    },
+
+    _goldMarkerHtml() {
+        const P = EUPresentation, label = this._t('info.goldProvince', 'Золотая провинция');
+        return `<span class="map-gold-marker" data-map-hint="goldProvince" data-term="goldProvince" tabindex="0" role="button" aria-label="${P.esc(label)}">${P.icon('goldBar')}</span>`;
     },
 
     /** Road-like connectors drawn from the printed land adjacency graph
@@ -1839,7 +1844,7 @@ const EUWorld3D = {
         for (const p of this._map.provinces) {
             const tier = p.capital ? ' capital-label' : p.size ? ' major-label' : ' minor-label';
             const label = this._label(EUPresentation.city(p.name), p.x, p.z, 'city-label' + tier,
-                { province: p.name, area: p.area, capital: !!p.capital, major: !!p.size, y: 57 });
+                { province: p.name, area: p.area, capital: !!p.capital, major: !!p.size, gold: !!p.gold, y: 57 });
             if (label.el) {
                 label.el.style.setProperty('--city-owner', this.colorForRealm(p.owner));
                 this._syncCityLabel(label, p.owner, null);
@@ -1868,7 +1873,7 @@ const EUWorld3D = {
             status.ally ? 'A:' + status.ally + (status.allyMine ? '*' : '') : '',
             status.seat ? 'S:' + status.seat.name + (status.seat.bot ? '~' : '') : '',
         ].filter(Boolean).join('|') : '';
-        const key = `${name}#${owner || ''}#${badges}`;
+        const key = `${name}#${owner || ''}#${badges}#${!!label.gold}`;
         if (label._cityKey === key) return;
         label._cityKey = key;
         const parts = [];
@@ -1888,7 +1893,7 @@ const EUWorld3D = {
         const coat = owner && typeof P.shield === 'function' ? `<span class="city-coat">${P.shield(owner, 'city-shield')}</span>` : '';
         // The harbour is a token set into the town disc on the board (see
         // _buildPortToken); the label carries no port icon.
-        el.innerHTML = `${coat}<span class="city-name">${P.esc(name)}</span>${parts.length ? `<span class="city-badges">${parts.join('')}</span>` : ''}`;
+        el.innerHTML = `${coat}<span class="city-name">${P.esc(name)}</span>${label.gold ? this._goldMarkerHtml() : ''}${parts.length ? `<span class="city-badges">${parts.join('')}</span>` : ''}`;
         const hasCoat = !!coat;
         if (label._hasCoat !== hasCoat && el.classList && typeof el.classList.toggle === 'function') {
             el.classList.toggle('has-coat', hasCoat);

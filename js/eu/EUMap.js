@@ -388,7 +388,7 @@ const EUMap = {
                     name, area: p.area, region: a.region,
                     x: anchor.x, z: anchor.z, board: anchor.board,
                     owner: ownerOf[name] || null, tax: Number(p.tax) || 0,
-                    size: p.size === 'large' ? 1 : 0, capital: !!p.capital,
+                    size: p.size === 'large' ? 1 : 0, capital: !!p.capital, gold: !!p.gold,
                     port: !!(p.ports && p.ports.length), ports: (p.ports || []).map(String), religion: p.religion || a.religion || '', hre: !!p.hre,
                 };
                 provinceList.push(rec); provinceByName[name] = rec; list.push(rec);

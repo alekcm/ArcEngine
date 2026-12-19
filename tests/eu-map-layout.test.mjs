@@ -120,3 +120,20 @@ test('port towns stand at the coast of their own Sea Zone; two-sea ports where t
         assert.ok(best < 25, `${p.name} (${p.ports.join('/')}) is ${best | 0} from its border end`);
     }
 });
+
+test('map exposes the gold flag for every Province on both board sides', () => {
+    const {get} = build();
+    for (const year of [1444, 1618]) {
+        const map = get(`EUMap.build(${year})`), geo = get(`EUGeography.snapshot(${year})`);
+        let marked = 0;
+        for (const p of map.provinces) {
+            assert.equal(p.gold, !!geo.provinces[p.name].gold, year + ' ' + p.name);
+            if (p.gold) marked++;
+        }
+        assert.ok(marked > 0);
+        assert.equal(map.provinceByName.Rudohori.gold,true);
+        assert.equal(map.provinceByName.London.gold,false);
+    }
+    assert.equal(get('EUMap.build(1444).areaByName["NEW GRANADA"].gold'), true);
+    assert.equal(get('EUMap.build(1618).provinceByName["New Grenada"].gold'), true);
+});

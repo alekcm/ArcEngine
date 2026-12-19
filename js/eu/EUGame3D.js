@@ -93,6 +93,7 @@ const EUGame3D = {
 
     init({ map, world, hud, client }) {
         this.map = map; this.world = world; this.hud = hud; this.client = client;
+        if (hud.bindMapHints && world._labelRoot) hud.bindMapHints(world._labelRoot);
         this.selected = null; this.selectedArea = null; this.selectedArmy = null;
         this.selectedNavy = null; this.selectedTradeNode = null; this.selectedSea = null;
         this.moveMode = false; this.navalMode = false;
@@ -1425,7 +1426,7 @@ const EUGame3D = {
         const armies = (this.view?.sieges?.armies || []).filter(a => String(a.where).toLowerCase() === area.toLowerCase());
         const printed = this.map.areaByName && this.map.areaByName[area];
         if (this.hud.showArea) this.hud.showArea(area, cities, armies, { open,
-            faith: EUPresentation.areaFaith(area, this.view, printed?.religion), hre: printed?.hre,
+            faith: EUPresentation.areaFaith(area, this.view, printed?.religion), hre: printed?.hre, gold: !!(printed?.territory && printed?.gold),
             hreLeft: EUPresentation.leftHre(area, this.view), offLimits: (this.view?.scenarioLobby?.offLimitsAreas || []).includes(area),
             actions: this._areaActions(area, null, null), badges: this._areaBadges(area) });
     },
@@ -1454,6 +1455,7 @@ const EUGame3D = {
             })()],
             ['Столица', province.capital ? 'да' : 'нет'],
         ];
+        if (province.gold) rows.push([this._T('info.goldProvince', null, 'Золотая провинция'), this._T('info.goldPresent', null, 'Есть'), 'goldProvince']);
         const nprManpower = Math.max(0, Number(this.view?.nprManpower?.[province.name]) || 0);
         if (nprManpower) rows.push([this._T('info.nprManpowerToken', null, 'Жетон военной мощи малой державы'), '+' + nprManpower, 'nprManpowerToken']);
         if (st.overlord) rows.push([this._T('info.overlord', null, 'Сюзерен'), EUPresentation.realm(st.overlord)]);
