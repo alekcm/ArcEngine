@@ -864,7 +864,52 @@ const EUGlossary = {
                 ['Слой «Религия» (клавиша 2) показывает веру каждой области на карте.', 'Press 2 (Religion layer) to view every area\'s faith on the map.'],
                 ['Обычная смена веры стоит престижа и стабильности и может вызвать беспорядки; контрреформация оплачивается УПР без этих штрафов.', 'Normal conversion costs prestige and stability; Counter-Reformation costs ADM without those penalties.'],
             ],
-            related: ['act.convert', 'protestant', 'counterReformed', 'cardinal'],
+            related: ['catholic', 'orthodox', 'muslim', 'protestant', 'counterReformed', 'act.convert'],
+        },
+        catholic: {
+            icon: 'cross', tone: 'faith', cat: ['Религия', 'Religion'],
+            title: ['Католичество', 'Catholicism'],
+            summary: ['Вера Западной Европы I эпохи. Католические державы участвуют в Папской курии.', 'The faith of Western Europe in Age I. Catholic realms take part in the Papal Curia.'],
+            rules: [
+                ['Только католическая держава может получать кардиналов и контролировать Курию (картами «Человек церкви»).', 'Only a Catholic realm can gain Cardinals and control the Curia (through Man of the Church cards).'],
+                ['Со II эпохи католическая держава может сменить веру на протестантизм, а после Тридентского собора — принять контрреформацию. Контрреформация считается католичеством.', 'From Age II a Catholic realm may turn Protestant, and after the Council of Trent adopt the Counter-Reformation, which still counts as Catholic.'],
+                ['Браки — только с христианскими державами.', 'Marriages only with Christian realms.'],
+                ['Область чужой веры с вашими провинциями — религиозные разногласия: в фазе мира беспорядок на 1 ваш город в каждой такой области и −1 влияние (или беспорядок у вассала).', 'An area of another faith where you hold provinces is in religious dissent: in the Peace phase, unrest on 1 of your towns in each such area and −1 influence (or unrest on a vassal).'],
+            ],
+            related: ['cardinal', 'counterReformed', 'protestant', 'act.convert'],
+        },
+        orthodox: {
+            icon: 'cross', tone: 'faith', cat: ['Религия', 'Religion'],
+            title: ['Православие', 'Orthodoxy'],
+            summary: ['Вера Восточной Европы. Православная держава дешевле восстанавливает стабильность.', 'The faith of Eastern Europe. An Orthodox realm restores stability more cheaply.'],
+            rules: [
+                ['Исключение из правил стабильности: подъём с −1 до 0 и с 0 до +1 стоит на 1 УПР меньше.', 'Exception to the stability rule: raising from −1 to 0 and from 0 to +1 costs 1 ADM less.'],
+                ['В Курии не участвует; сменить государственную веру обычным действием нельзя.', 'Takes no part in the Curia; cannot change state religion by the basic action.'],
+                ['Браки — только с христианскими державами.', 'Marriages only with Christian realms.'],
+                ['Область чужой веры с вашими провинциями — религиозные разногласия: в фазе мира беспорядок на 1 ваш город в каждой такой области и −1 влияние (или беспорядок у вассала).', 'An area of another faith where you hold provinces is in religious dissent: in the Peace phase, unrest on 1 of your towns in each such area and −1 influence (or unrest on a vassal).'],
+            ],
+            related: ['stability', 'stateReligion', 'act.convert'],
+        },
+        muslim: {
+            icon: 'cross', tone: 'faith', cat: ['Религия', 'Religion'],
+            title: ['Ислам', 'Islam'],
+            summary: ['Вера Анатолии, Ближнего Востока и Северной Африки.', 'The faith of Anatolia, the Middle East and North Africa.'],
+            rules: [
+                ['В I–II эпохах контролёр Курии может объявить крестовый поход против области, где 2+ провинций принадлежат мусульманским державам.', 'In Ages I–II the Papal Controller may call a Crusade on an area where 2+ provinces belong to Muslim realms.'],
+                ['Браки — только с мусульманскими державами. В Курии не участвует; сменить государственную веру обычным действием нельзя.', 'Marriages only with Muslim realms. Takes no part in the Curia; cannot change state religion by the basic action.'],
+                ['Область чужой веры с вашими провинциями — религиозные разногласия: в фазе мира беспорядок на 1 ваш город в каждой такой области и −1 влияние (или беспорядок у вассала).', 'An area of another faith where you hold provinces is in religious dissent: in the Peace phase, unrest on 1 of your towns in each such area and −1 influence (or unrest on a vassal).'],
+            ],
+            related: ['cardinal', 'stateReligion', 'act.convert'],
+        },
+        diverse: {
+            icon: 'cross', tone: 'faith', cat: ['Религия', 'Religion'],
+            title: ['Смешанная вера', 'Diverse Faiths'],
+            summary: ['Область, где не преобладает ни одна вера.', 'An area where no single faith dominates.'],
+            rules: [
+                ['Для любой державы такая область всегда в религиозных разногласиях: в фазе мира беспорядок на 1 ваш город там и −1 влияние (или беспорядок у вассала).', 'For every realm such an area is always in religious dissent: in the Peace phase, unrest on 1 of your towns there and −1 influence (or unrest on a vassal).'],
+                ['Её нельзя обратить и нельзя принять как государственную веру. Малые державы в ней сохраняют веру по справочному листу.', 'It cannot be converted nor adopted as a state religion. Minor realms there keep the faith of their player aid.'],
+            ],
+            related: ['stateReligion', 'unrest', 'act.convert'],
         },
         protestant: {
             icon: 'cross', tone: 'faith', cat: ['Религия', 'Religion'],
@@ -872,7 +917,9 @@ const EUGlossary = {
             summary: ['Новое течение, распространяющееся по Европе со II эпохи и раскалывающее католический мир.', 'The new faith spreading across Europe from Age II, reshaping alliances and the HRE.'],
             rules: [
                 ['Протестантские державы не участвуют в Курии, но открывают особые миссии и события.', 'Protestant realms leave the Curia but unlock distinct missions and events.'],
-                ['Исключение из правил обращения: протестантская держава обращает область на 1 дешевле.', 'Exception to the conversion rule: a Protestant realm converts an area for 1 less.'],
+                ['Исключение из правил обращения: протестантская держава обращает область на 1 УПР дешевле; карта «Развитие» ей тоже на 1 УПР дешевле.', 'Exception to the conversion rule: a Protestant realm converts an area for 1 ADM less; the Development card also costs it 1 ADM less.'],
+                ['Протестантская держава может вернуться в католичество обычным действием. Браки — только с христианскими державами.', 'A Protestant realm may return to Catholicism by the basic action. Marriages only with Christian realms.'],
+                ['Область чужой веры с вашими провинциями — религиозные разногласия: в фазе мира беспорядок на 1 ваш город в каждой такой области и −1 влияние (или беспорядок у вассала).', 'An area of another faith where you hold provinces is in religious dissent: in the Peace phase, unrest on 1 of your towns in each such area and −1 influence (or unrest on a vassal).'],
             ],
             related: ['stateReligion', 'counterReformed', 'act.convert', 'hre'],
         },
@@ -881,7 +928,8 @@ const EUGlossary = {
             title: ['Контрреформация', 'Counter-Reformed'],
             summary: ['Усиленная католическая позиция для борьбы с Реформацией.', 'A militant Catholic stance resisting the Reformation.'],
             rules: [
-                ['Принимается за административную власть без потерь престижа, стабильности и браков.', 'Adopted for Administrative Power without prestige, stability, or marriage losses.'],
+                ['Принимается за 3 УПР без потерь престижа, стабильности и браков. Во всём считается католичеством (Курия, крестовые походы, браки).', 'Adopted for 3 ADM without prestige, stability, or marriage losses. Counts as Catholic in every respect (Curia, Crusades, marriages).'],
+                ['Заразная вера: распространяется на новые области по значку событий, сдерживая протестантизм.', 'An infectious faith: it spreads to new areas on the event symbol, holding back Protestantism.'],
             ],
             related: ['stateReligion', 'protestant', 'act.convert'],
         },
@@ -1142,6 +1190,10 @@ const EUGlossary = {
             ['кардинал', 'cardinal'], ['кардинала', 'cardinal'], ['кардиналов', 'cardinal'], ['кардиналы', 'cardinal'],
             ['курия', 'cardinal'], ['курии', 'cardinal'], ['курию', 'cardinal'], ['курией', 'cardinal'],
             ['контрреформация', 'counterReformed'], ['контрреформации', 'counterReformed'], ['контрреформацию', 'counterReformed'], ['контрреформацией', 'counterReformed'],
+            ['католичество', 'catholic'], ['католичества', 'catholic'], ['католичеству', 'catholic'], ['католическая', 'catholic'], ['католической', 'catholic'], ['католические', 'catholic'], ['католических', 'catholic'],
+            ['православие', 'orthodox'], ['православия', 'orthodox'], ['православию', 'orthodox'], ['православная', 'orthodox'], ['православной', 'orthodox'], ['православные', 'orthodox'], ['православных', 'orthodox'],
+            ['ислам', 'muslim'], ['ислама', 'muslim'], ['исламу', 'muslim'], ['мусульманская', 'muslim'], ['мусульманской', 'muslim'], ['мусульманские', 'muslim'], ['мусульманских', 'muslim'],
+            ['смешанная вера', 'diverse'], ['смешанной веры', 'diverse'], ['смешанной верой', 'diverse'],
             ['протестантизм', 'protestant'], ['протестантизма', 'protestant'], ['протестантизму', 'protestant'], ['реформация', 'protestant'], ['реформации', 'protestant'],
             ['колонист', 'colonist'], ['колониста', 'colonist'], ['колонисты', 'colonist'], ['колонистов', 'colonist'],
             ['колонизация', 'act.colonize'], ['колонизации', 'act.colonize'], ['колонизацию', 'act.colonize'],
@@ -1212,6 +1264,7 @@ const EUGlossary = {
             ['administrative power', 'adm'], ['diplomatic power', 'dip'], ['military power', 'mil'],
             ['holy roman empire', 'hre'], ['hre', 'hre'], ['not hre', 'notHre'],
             ['counter-reformed', 'counterReformed'], ['counter-reformation', 'counterReformed'],
+            ['catholic', 'catholic'], ['catholicism', 'catholic'], ['orthodox', 'orthodox'], ['orthodoxy', 'orthodox'], ['muslim', 'muslim'], ['islam', 'muslim'], ['diverse faiths', 'diverse'],
             ['base tax', 'tax'], ['tax', 'tax'],
             ['full annexation', 'peaceAnnex'], ['keep current board state', 'peaceKeep'], ['status quo', 'peaceKeep'],
             ['estates-general', 'estatesGeneral'], ['estates general', 'estatesGeneral'],
@@ -1344,6 +1397,12 @@ const EUGlossary = {
         'if', 'in', 'on', 'or', 'of', 'to', 'by', 'as', 'at', 'no', 'so', 'up', 'bar', 'may', 'can', 'man',
     ]),
 
+    /** Glossary entry for a faith id as the boards print it (sunni/shia fold into Islam). */
+    faithTerm(faith) {
+        const key = String(faith || '').toLowerCase();
+        return { catholic: 'catholic', 'counter-reformed': 'counterReformed', orthodox: 'orthodox', muslim: 'muslim', sunni: 'muslim', shia: 'muslim',
+            protestant: 'protestant', diverse: 'diverse' }[key] || null;
+    },
     resolveId(id) {
         if (!id) return null;
         if (Object.hasOwn(this.entries, id)) return id;

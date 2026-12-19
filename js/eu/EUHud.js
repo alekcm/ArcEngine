@@ -1151,6 +1151,11 @@ const EUHud = {
         }).join('')}</div>`;
         if (focused) [...el.querySelectorAll('[data-mission-pick]')].find(b => b.dataset.missionPick === focused)?.focus({ preventScroll: true });
     },
+    /** ` data-term="…"` for a faith label, so hovering it opens that faith's hint. */
+    _faithTermAttr(faith) {
+        const term = typeof EUGlossary !== 'undefined' && EUGlossary.faithTerm ? EUGlossary.faithTerm(faith) : null;
+        return term ? ` data-term="${term}"` : '';
+    },
     /** The whole Mission deck of my Realm as a readable chain, tier by tier
      *  (§17.2): what each Mission asks, what it pays and what it unlocks. */
     openMissionTree(tree) {
@@ -1626,7 +1631,7 @@ const EUHud = {
             </section>
             <section class="realm-card">
                 <div class="realm-card-head"><h4>${P.icon('shield')} ${P.esc(L('realm.religion'))} ${P.helpBtn ? P.helpBtn('act.religion', 'eu-help-inline') : ''}</h4></div>
-                <div class="realm-kv" data-term="stateReligion"><span>${P.esc(L('realm.stateFaith'))}</span><b>${P.esc(view.religion?.religion ? P.religion(view.religion.religion).label : '—')}</b></div>
+                <div class="realm-kv" data-term="stateReligion"><span>${P.esc(L('realm.stateFaith'))}</span><b${this._faithTermAttr(view.religion?.religion)}>${P.esc(view.religion?.religion ? P.religion(view.religion.religion).label : '—')}</b></div>
                 <div class="realm-kv" data-term="hre"><span>${P.esc(L('realm.emperor'))}</span><b>${emp.emperor?.realm ? P.esc(P.realm(emp.emperor.realm)) : '—'}</b></div>
                 ${emp.emperor ? `<div class="realm-kv" data-term="imperialAuthority"><span>${P.esc(L('realm.authority'))}</span><b>${emp.emperor.authority ?? 0} / ${emp.cap ?? 0}</b></div>` : ''}
                 ${emp.mine?.emperor ? `<div class="realm-btn-row"><button type="button" data-realm-cmd="raiseAuthority" ${active ? '' : 'disabled'}>${P.esc(L('realm.raiseAuth'))}</button></div>` : ''}
@@ -2048,7 +2053,7 @@ const EUHud = {
             ${meta.offLimits ? `<p class="area-closed">${P.esc(L('info.areaClosed'))}</p>` : ''}
             ${this._renderInspectorActions(meta.actions)}
             ${infHtml}
-            <dl class="province-facts"><div><dt>${P.esc(L('fact.religion'))}</dt><dd>${P.esc(L('faith.' + (meta.faith || 'unknown')))}</dd></div><div><dt>${P.esc(L('fact.hre'))}</dt><dd>${P.esc(this._hreText(meta.hre, meta.hreLeft))}</dd></div></dl>
+            <dl class="province-facts"><div><dt>${P.esc(L('fact.religion'))}</dt><dd${this._faithTermAttr(meta.faith)}>${P.esc(L('faith.' + (meta.faith || 'unknown')))}</dd></div><div><dt>${P.esc(L('fact.hre'))}</dt><dd>${P.esc(this._hreText(meta.hre, meta.hreLeft))}</dd></div></dl>
             <div class="area-city-list">${cities.map(p => `<button data-province-go="${P.esc(p.name)}">${P.shield(p.owner)}<span><b class="${p.capital ? 'is-capital' : ''}">${P.esc(P.city(p.name))}</b>${cityTags(p)}<small>${P.esc(P.realm(p.owner))}${p.size ? ' · ' + P.esc(L('info.largeCity')) : ''}${p.hre ? ' · ' + this._hreText(p.hre, meta.hreLeft) : ''}</small></span>${P.icon('arrow')}</button>`).join('')}</div>
             <div class="province-tags">${armies.map(a => `<span>${P.icon('flag')}${P.esc(P.realm(a.realm))} · ${P.esc(L('info.force'))} ${P.esc(a.strength)}</span>`).join('')}</div>
             <p class="inspector-note">${P.esc(L('info.clickCityHint'))}</p>`;
@@ -2076,7 +2081,7 @@ const EUHud = {
                 [L('stat.stability'), m.stability == null ? '—' : (m.stability > 0 ? '+' + m.stability : m.stability), 'stability'],
                 [L('stat.ducats'), m.ducats == null ? '—' : Math.round(m.ducats), 'ducats'],
                 [ru ? 'Займы' : 'Loans', (m.interest || []).length, 'loan'],
-                [L('fact.religion'), m.religion ? L('faith.' + m.religion) : '—', 'stateReligion'],
+                [L('fact.religion'), m.religion ? L('faith.' + m.religion) : '—', (typeof EUGlossary !== 'undefined' && EUGlossary.faithTerm(m.religion)) || 'stateReligion'],
                 [L('stat.provinces'), data.cities.length, 'town'],
                 [ru ? 'Вассалы' : 'Vassals', (m.vassals || []).length, 'vassal'],
                 [L('realm.handCount'), data.handCount == null ? '—' : data.handCount, 'actionCard'],
@@ -2118,11 +2123,11 @@ const EUHud = {
             const facts = [
                 [L('realm.citiesOwned'), data.cities.length],
                 [ru ? 'Общий налог' : 'Total tax', data.totalTax],
-                [L('fact.religion'), data.religion ? L('faith.' + data.religion) : '—'],
+                [L('fact.religion'), data.religion ? L('faith.' + data.religion) : '—', this._faithTermAttr(data.religion)],
                 [ru ? 'Беспорядки' : 'Unrest', data.unrestCount],
             ];
             if (data.manpower) facts.push([L('stat.manpower'), data.manpower]);
-            body = `<dl class="province-facts">${facts.map(([k, v]) => `<div><dt>${P.esc(k)}</dt><dd>${P.esc(v)}</dd></div>`).join('')}</dl>
+            body = `<dl class="province-facts">${facts.map(([k, v, attr]) => `<div><dt>${P.esc(k)}</dt><dd${attr || ''}>${P.esc(v)}</dd></div>`).join('')}</dl>
                 <div class="dossier-section"><h4>${P.icon('quill')} ${P.esc(L('hud.tabs.diplo'))}</h4>${relRows.join('')}</div>`;
         }
         const citiesHtml = data.cities.length
@@ -2240,7 +2245,7 @@ const EUHud = {
                 el.innerHTML += `<span class="hover-inf">${P.esc(L('info.influenceHeading'))}: ${P.esc(inf.map(i => `${P.realm(i.realm)} ${i.value}`).join(', '))}</span>`;
             }
         }
-        if (province.layer === 'religion') el.innerHTML += `<span>${P.esc(L('faith.' + (province.religion || 'unknown')))}</span>`;
+        if (province.layer === 'religion') el.innerHTML += `<span${this._faithTermAttr(province.religion)}>${P.esc(L('faith.' + (province.religion || 'unknown')))}</span>`;
         if (province.layer === 'hre') el.innerHTML += `<span>${P.esc(this._hreText(province.kind === 'area' ? province.hre : !!province.hre, province.hreLeft))}</span>`;
         el.innerHTML += cta;
         place(185);

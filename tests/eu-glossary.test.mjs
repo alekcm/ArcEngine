@@ -584,3 +584,15 @@ test('"own" and "occupy" are distinct rulebook terms, each with its own help ent
     assert.deepEqual(terms(G.annotateHtml('Победа: владеть или занимать Вену.', { map: false })), ['own', 'occupation']);
     assert.deepEqual(terms(G.annotateHtml('You win if you Own or Occupy Wien.', { lang: 'en', map: false })), ['own', 'occupation']);
 });
+
+test('every printed faith has its own hint and the area label points at it', () => {
+    const EUGlossary = loadGlossaryEnv().get('EUGlossary');
+    for (const faith of ['catholic', 'orthodox', 'muslim', 'protestant', 'counter-reformed', 'diverse']) {
+        const id = EUGlossary.faithTerm(faith);
+        assert.ok(id && EUGlossary.entries[id], faith + ' has a glossary entry');
+        assert.ok(EUGlossary.entries[id].rules.length >= 2, faith + ' says what it does');
+    }
+    assert.equal(EUGlossary.faithTerm('sunni'), 'muslim');
+    assert.equal(EUGlossary.faithTerm('inti'), null);
+    assert.match(EUGlossary.entries.orthodox.rules[0][0], /−1 до 0/);
+});
