@@ -301,6 +301,17 @@ const EUGlossary = {
             rules: [['Её действия могут поддерживать мятежников, сеять смуту или подрывать репутацию; карта сбрасывается после последнего использования.', 'Its actions can support rebels, sow discontent or undermine reputation; the card is discarded after its last use.']],
             related: ['covertAction', 'reaction', 'displayCard'],
         },
+        nprManpowerToken: {
+            icon: 'reserve', tone: 'mil', cat: ['Малые державы', 'Non-Player Realms'],
+            title: ['Жетон +1 к военной мощи малой державы', '+1 NPR Manpower token'],
+            summary: ['Жетон усиливает малую державу, которой принадлежит эта провинция.', 'The token strengthens the Non-Player Realm that owns this Province.'],
+            rules: [
+                ['Каждый жетон добавляет 1 к военной мощи этой малой державы в данной области и в соседних областях.', 'Each token adds 1 Military Capacity for its NPR owner in this Area and adjacent Areas.'],
+                ['Также добавляет 1 к базовому налогу и силе малой державы, но не увеличивает стоимость осады провинции.', 'It also adds 1 to the NPR’s Base Tax and Strength, but does not increase the cost to siege the Province.'],
+                ['Если игрок аннексирует провинцию или делает её вассалом, жетон убирается.', 'Remove the token when a player annexes or vassalizes the Province.'],
+            ],
+            related: ['npr', 'manpower', 'tax'],
+        },
         claim: {
             icon: 'scroll', tone: 'claim', cat: ['Дипломатия', 'Diplomacy'],
             title: ['Претензия', 'Claim'],

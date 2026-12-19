@@ -16,6 +16,26 @@ const EUView = {
     HIDDEN: [
         'procedureQueue', 'alliedReturnQueue', 'ideaEffectQueue', 'hreElectionQueue', 'scenarioTriggers','v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq', 'tradeSeq', 'eventPicked', 'eventTouched', 'pendingWar'],
 
+    /** Public, currently applicable NPR +1 Manpower markers by Province. */
+    nprManpowerTokens(state) {
+        if (state.phase !== 'play') return {};
+        const occupiedByPlayers = new Set(Object.values(state.mats || {}).flatMap(m => [...(m?.towns || []), ...(m?.vassals || [])].map(t => t.name)));
+        const names = new Set(Object.keys(state.nprManpower || {}));
+        // Compatibility with saves made before whole-Area setup tokens were materialized.
+        const sc = typeof EURules !== 'undefined' && EURules.scenarioOf ? EURules.scenarioOf(state) : null;
+        for (const raw of sc?.opening?.extraNpr || []) if (/^each Province in /i.test(raw)) {
+            const area = EUGeography.area(raw.replace(/^each Province in /i, ''), state);
+            for (const p of area?.provinces || []) names.add(typeof p === 'string' ? p : p.name);
+        }
+        const out = {};
+        for (const name of names) {
+            if (occupiedByPlayers.has(name)) continue;
+            const count = typeof EUNpr !== 'undefined' ? EUNpr.extraManpower(state, name) : Number(state.nprManpower?.[name]) || 0;
+            if (count > 0) out[name] = count;
+        }
+        return out;
+    },
+
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
         // The Scenario's lobby, before any Command is a Turn: which DNPRs start,
@@ -106,7 +126,7 @@ const EUView = {
             nprHoldings: state.nprHoldings || {},
             nprOverlords: state.nprOverlords || {},
             scenarioReplacements: state.scenarioReplacements || {},
-            nprManpower: state.nprManpower || {},
+            nprManpower: this.nprManpowerTokens(state),
             nprAllies: state.nprAllies || {},
             annexed: state.annexed || {},
             revolution: state.revolution || {},

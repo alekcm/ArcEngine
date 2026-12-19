@@ -225,6 +225,8 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .cb { display: inline-flex; align-items: center; justify-content: center; min-width: 11px; height: 11px; padding: 0 2px; border-radius: 2px; font: 700 7.5px/1 var(--sans); font-style: normal; border: 1px solid #f2e8c966; color: #fff6dc; text-shadow: none; box-shadow: 0 1px 2px #040d1099; }
 .cb-war { background: #8f221b; border-color: #f08a7e; color: #ffe3de; }
 .cb-occ { background: #964516; border-color: #f2ad6b; color: #ffebd6; }
+.cb-npr-manpower { gap: 1px; background: #a51c20; border-color: #ef9c81; color: #fff5dd; }
+.cb-npr-manpower svg { width: 10px; height: 10px; }
 .cb-unrest { background: #b54d12; border-color: #ffd085; color: #fff3d6; }
 .cb-vassal { background: var(--bc, #344a63); border-color: #e8cf8e; color: #fff4d1; }
 .cb-ally { background: var(--bc, #23576b); border-color: #9ad8eb; color: #e6f8ff; }

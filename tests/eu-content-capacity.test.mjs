@@ -90,3 +90,36 @@ test('Active NPR ally halves defense rounded up, while Distant PR recruitment ne
     assert.equal(N.mc(P.s, 'france', 'MEXICO'), 2);
     P.s.illHealthAreas = ['MEXICO']; assert.equal(N.mc(P.s, 'france', 'MEXICO'), 2);
 });
+
+test('scenario NPR Manpower markers count once and project to the map only for NPR Provinces', async () => {
+    const {startScenario} = await import('./eu-content-support.mjs');
+    const P = startScenario('S1-02'), N = P.get('EUNpr'), V = P.get('EUView');
+    for (const name of ['Poznań', 'Kalisz', 'Sieradz']) {
+        assert.equal(P.s.nprManpower[name], 1);
+        assert.equal(N.extraManpower(P.s, name), 1, name + ' must not count the same printed marker twice');
+        assert.equal(V.build(P.s, 0).nprManpower[name], 1);
+    }
+    const player = P.s.mats[0];
+    player.towns.push({name:'Poznań', area:'WIELKOPOLSKA', size:'small'});
+    assert.equal(V.build(P.s, 0).nprManpower['Poznań'], undefined);
+    P.s.nprManpower.Kalisz = 0;
+    assert.equal(V.build(P.s, 0).nprManpower.Kalisz, undefined);
+});
+
+test('whole-Area NPR markers are materialized and old saves still show them', async () => {
+    const {startScenario} = await import('./eu-content-support.mjs');
+    const P = startScenario('S2-05'), N = P.get('EUNpr'), V = P.get('EUView');
+    for (const name of ['Kraków','Warszawa','Sandomierz','Lublin']) {
+        assert.equal(P.s.nprManpower[name], 1);
+        assert.equal(N.extraManpower(P.s, name), 1);
+        assert.equal(V.build(P.s, 0).nprManpower[name], 1);
+    }
+    delete P.s.nprManpower['Kraków'];
+    assert.equal(V.build(P.s, 0).nprManpower['Kraków'], 1, 'old save without materialized marker');
+    const actor = P.s.mats[0], row = P.get('EUGeography').province('Kraków', P.s);
+    P.get('scriptGrantProvince')(P.s, actor.id, {...row, name:'Kraków', owner:'poland'}, {kind:'town'});
+    assert.equal(P.s.nprManpower['Kraków'], 0, 'annexation removes the marker');
+    assert.equal(V.build(P.s, 0).nprManpower['Kraków'], undefined);
+    actor.towns = actor.towns.filter(t => t.name !== 'Kraków');
+    assert.equal(N.extraManpower(P.s, 'Kraków'), 0, 'removed marker does not reappear after liberation');
+});

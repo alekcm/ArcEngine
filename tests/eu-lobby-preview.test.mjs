@@ -134,3 +134,36 @@ test('every Realm at the table gets a named town in the lobby, capital symbol or
     assert.equal(lon.el.hidden, false, 'London is named');
     assert.equal(par.el.hidden, true, 'France is not at the table: Paris is not named');
 });
+
+test('NPR Manpower badge updates and disappears alongside other city statuses', () => {
+    const w = app();
+    P.icon = glyph => `<svg data-icon="${glyph}"></svg>`;
+    const el = {innerHTML:'', classList:{toggle(){}}, querySelector(){return null;}};
+    const label = {el, province:'Poznań'};
+    w._syncCityLabel(label, 'poland', {nprManpower:1});
+    assert.match(el.innerHTML, /cb-npr-manpower/);
+    assert.match(el.innerHTML, /\+1<svg data-icon="reserve"/);
+    assert.match(el.innerHTML, /Жетон \+1/);
+    w._syncCityLabel(label, 'poland', {nprManpower:2, unrest:true});
+    assert.match(el.innerHTML, /\+2<svg/);
+    assert.match(el.innerHTML, /cb-unrest/);
+    w._syncCityLabel(label, 'poland', null);
+    assert.doesNotMatch(el.innerHTML, /cb-npr-manpower/);
+});
+
+test('the map places the NPR Manpower badge only on the cities supplied by the view', () => {
+    const w = app(); P.icon = glyph => `<svg data-icon="${glyph}"></svg>`;
+    const mk = province => ({province, area:'WIELKOPOLSKA', el:{innerHTML:'', style:{setProperty(){}}, classList:{toggle(){}}, querySelector(){return null;}}});
+    const labels = [mk('Poznań'),mk('Kalisz')];
+    w._labels = labels; w._labelRoot = {classList:{toggle(){}}};
+    const provinces = labels.map(l => ({name:l.province,owner:'poland',area:l.area}));
+    w._map = {provinces,provinceByName:Object.fromEntries(provinces.map(p => [p.name,p]))};
+    w._cityRadii = {}; w._ownerRows = new Map(); w._offLimits = new Set(); w._previewDirty=false; w._previewWasLobby=false;
+    w._refreshInfluenceTokens=()=>{}; w._syncAreaLabel=()=>{};
+    w.applyView({phase:'play',seats:[],mats:{},nprManpower:{'Poznań':1}});
+    assert.match(labels[0].el.innerHTML, /cb-npr-manpower/);
+    assert.doesNotMatch(labels[1].el.innerHTML, /cb-npr-manpower/);
+    w.applyView({phase:'play',seats:[],mats:{},nprManpower:{Kalisz:1}});
+    assert.doesNotMatch(labels[0].el.innerHTML, /cb-npr-manpower/);
+    assert.match(labels[1].el.innerHTML, /cb-npr-manpower/);
+});

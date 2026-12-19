@@ -963,7 +963,12 @@ function applyScenarioOpening(state, sc) {
             const name = EUGeography.provinceName(raw, state);
             if (name) state.nprManpower[name] = (state.nprManpower[name] || 0) + 1;
         };
-        for (const p of opening.extraNpr || []) bump(p);
+        for (const p of opening.extraNpr || []) {
+            if (/^each Province in /i.test(p)) {
+                const area = EUGeography.area(p.replace(/^each Province in /i, ''), state);
+                for (const province of area?.provinces || []) bump(typeof province === 'string' ? province : province.name);
+            } else bump(p);
+        }
         // A variant's own +1 Manpower tokens (S4-06 4-Player: Lisboa, Porto; S3-08 on
         // the HRE & Italy board: the token on Szepes).
         for (const p of rules.manpowerTokens || []) bump(p);
@@ -17762,6 +17767,7 @@ function scriptGrantProvince(state, who, row, step) {
     const mat = matOf(state, who);
     if (!mat) return;
     const vassalRealm = step.kind === 'vassal' && !mat.bot ? row.realm || missionCoreOwner(state, row.name, true) || row.owner : null;
+    const hadNprManpower = !row.territory && EUNpr.extraManpower(state, row.name) > 0;
     for (const other of Object.values(state.mats)) {
         if (other !== mat && !step.replace) continue;
         other.towns = (other.towns || []).filter(t => t.name !== row.name);
@@ -17781,7 +17787,7 @@ function scriptGrantProvince(state, who, row, step) {
                 if (other !== mat) applyTokenStep(state, other, { field: 'marriage', realm: vassalRealm, amount: -1 });
             }
         } else mat.towns.push(token);
-        if (state.nprManpower) delete state.nprManpower[row.name];
+        if (hadNprManpower) { state.nprManpower ||= {}; state.nprManpower[row.name] = 0; }
     }
 }
 function scriptWarAllowed(state, who, target, step = {}) {

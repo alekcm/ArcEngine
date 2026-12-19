@@ -800,11 +800,16 @@ const EUNpr = {
     },
 
     extraManpower(state, name) {
-        const printed = this._scenario(state)?.opening?.extraNpr || [];
+        // The setup already places individually named tokens in nprManpower.
+        // Do not add the printed list again: that would count each token twice.
+        // Old saves may predate materializing an "each Province in" entry.
+        if (Object.values(state.mats || {}).some(m => [...(m?.towns || []), ...(m?.vassals || [])].some(t => t.name === name))) return 0;
+        const stored = state.nprManpower?.[name];
+        if (stored != null) return Math.max(0, Number(stored) || 0);
         const province = EUGeography.province(name, state);
-        return (state.nprManpower?.[name] || 0) + (printed.some(raw => /^each Province in /i.test(raw)
-            ? EUGeography.areaName(raw.replace(/^each Province in /i, ''), state) === province?.area
-            : EUGeography.provinceName(raw, state) === name) ? 1 : 0);
+        if (!province) return 0;
+        return (this._scenario(state)?.opening?.extraNpr || []).some(raw => /^each Province in /i.test(raw)
+            && EUGeography.areaName(raw.replace(/^each Province in /i, ''), state) === province.area) ? 1 : 0;
     },
     strength(state, id) {
         // A Scenario's printed "initial NPR Strength" (S3-06 1618-Start: ›Ottomans 36)

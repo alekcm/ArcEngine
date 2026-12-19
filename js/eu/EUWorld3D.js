@@ -1860,6 +1860,7 @@ const EUWorld3D = {
         const P = EUPresentation;
         const name = P.city(label.province);
         const badges = status ? [
+            status.nprManpower ? 'M:' + status.nprManpower : '',
             status.war ? 'W' : '',
             status.occupiedBy ? 'O:' + status.occupiedBy : '',
             status.rebel ? 'R' : status.unrest ? 'U' : '',
@@ -1872,6 +1873,10 @@ const EUWorld3D = {
         label._cityKey = key;
         const parts = [];
         if (status) {
+            if (status.nprManpower) {
+                const tip = this._t('info.nprManpowerToken', 'Жетон +1 к военной мощи малой державы');
+                parts.push(`<i class="cb cb-npr-manpower" title="${P.esc(tip)}" aria-label="${P.esc(tip)}">+${P.esc(status.nprManpower)}${P.icon('reserve')}</i>`);
+            }
             if (status.war) parts.push(`<i class="cb cb-war" title="${P.esc(this._t('info.atWar', 'Война'))}">⚔</i>`);
             if (status.occupiedBy) parts.push(`<i class="cb cb-occ" style="--bc:${P.esc(this.colorForRealm(status.occupiedBy))}" title="${P.esc(this._t('info.occupied', 'Оккупация'))}: ${P.esc(P.realm(status.occupiedBy))}">⚑</i>`);
             if (status.rebel) parts.push(`<i class="cb cb-unrest" title="${P.esc(this._t('info.rebel', 'Мятежники'))}">!</i>`);
@@ -2706,6 +2711,7 @@ const EUWorld3D = {
                 const ally = owner ? (myAllies.has(owner) ? myId : (nprAllies.get(owner) || null)) : null;
                 const overlord = (tw && tw.overlord) || (owner ? (vassalOf.has(owner) ? vassalOf.get(owner) : (typeof EUPresentation.overlordOf === 'function' ? EUPresentation.overlordOf(view, owner) : null)) : null);
                 const st = {
+                    nprManpower: Math.max(0, Number(view.nprManpower?.[label.province]) || 0),
                     war: !!(owner && enemyRealms.has(owner)),
                     occupiedBy: (row && row.occupiedBy) || (tw && tw.occupiedBy) || null,
                     unrest: !!((row && row.unrest) || (tw && tw.unrest) || (owner && nprUnrestSet.has(owner + '|' + label.province.toLowerCase()))),
@@ -2717,7 +2723,7 @@ const EUWorld3D = {
                 const shown = this._displayOwnerOf(label.province, owner);
                 const lobbyCapital = this._lobby && this._preview && (this._preview.capitals ? this._preview.capitals.has(label.province) : label.capital);
                 if (lobbyCapital && shown !== 'inactive' && this._preview.seats[shown]) st.seat = this._preview.seats[shown];
-                if (st.war || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally || st.seat) cityStatus.set(label.province, st);
+                if (st.nprManpower || st.war || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally || st.seat) cityStatus.set(label.province, st);
                 label.el.style.setProperty('--city-owner', this.colorForRealm(shown));
                 if (label.el.classList && typeof label.el.classList.toggle === 'function') {
                     label.el.classList.toggle('inactive', shown === 'inactive');

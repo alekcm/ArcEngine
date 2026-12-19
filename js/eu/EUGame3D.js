@@ -1454,6 +1454,8 @@ const EUGame3D = {
             })()],
             ['Столица', province.capital ? 'да' : 'нет'],
         ];
+        const nprManpower = Math.max(0, Number(this.view?.nprManpower?.[province.name]) || 0);
+        if (nprManpower) rows.push([this._T('info.nprManpowerToken', null, 'Жетон военной мощи малой державы'), '+' + nprManpower, 'nprManpowerToken']);
         if (st.overlord) rows.push([this._T('info.overlord', null, 'Сюзерен'), EUPresentation.realm(st.overlord)]);
         if (st.allies && st.allies.length) rows.push([this._T('info.allies', null, 'Союзник'), st.allies.map(a => EUPresentation.realm(a)).join(', ')]);
         const armies = this.view && this.view.sieges && this.view.sieges.armies.filter(a =>

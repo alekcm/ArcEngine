@@ -678,3 +678,13 @@ test('claim body matches the face orientation and has a front-facing top', () =>
     assert.ok(crossY < 0, 'top winding matches Babylon ground');
     engine.dispose();
 });
+
+test('selected city explains an NPR Manpower marker in its inspector', () => {
+    const c = makeController();
+    c.game.applyView(sampleActionView({nprManpower:{Edirne:1},
+    }));
+    c.calls.length = 0;
+    c.game.select({kind:'province', name:'Edirne'});
+    const rows = c.calls.findLast(x => x[0] === 'info')[2];
+    assert.ok(rows.some(row => row[1] === '+1' && row[2] === 'nprManpowerToken'));
+});
