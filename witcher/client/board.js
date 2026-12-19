@@ -6,7 +6,8 @@ import { MONSTER, LOC } from '/shared/engine/util.mjs';
 import { toonMaterial } from './toon.js';
 import { markerArtwork } from './markers.mjs';
 import { markerOffset, shipOffset } from './marker-positions.mjs';
-import { Relief, BOARD_TOON, REGIONS } from './relief.js';
+import { Relief, BOARD_TOON, REGIONS, footPx } from './relief.js';
+import { chooseFigureSpot } from './figure-layout.mjs';
 import { boardScaling, reliefStepForAdapter } from './render-performance.mjs';
 import { disposeOwned } from './scene-resources.mjs';
 
@@ -22,39 +23,24 @@ const PINS = {
 /** Locations whose name banner is printed to the right of the badge (elsewhere it is to the left). */
 const BANNER_RIGHT = new Set([0, 1, 5, 6, 9, 12, 13]);
 /** «Скеллиге»: the divisions of the Dagon track under his location (index 0 = the bottom one). */
-const DAGON_TRACK = [[2035, 1300], [2035, 1100], [2035, 905], [2035, 715], [2232, 430]];
-// The fifth track space is Dagon's printed location (the large circle above the track).
-export const dagonSpot = track => {
-    const index = Math.min(track, DAGON_TRACK.length - 1);
-    const [x, y] = DAGON_TRACK[index];
-    // Align to the center of each printed circle, 30 scan pixels below the legacy track anchors.
-    const spot = pxWorld([x, y + (index === 4 ? 0 : 30)]);
-    // The lower track circles lie just beyond the scan crop; keep those bases on the tabletop.
-    if (index < 4) spot.x = -MAP_W / 2 + 0.18;
-    return spot;
-};
+const DAGON_TRACK = [[2035, 1300], [2035, 1100], [2035, 905], [2035, 715]];
 const pxWorld = ([x, y]) => new BABYLON.Vector3(((x - 2050) / 3375 - 0.5) * MAP_W, 0, (0.5 - (y - 270) / 2777) * MAP_H);
 const MAP_W = 16, MAP_H = 16 * 2777 / 3375;
 // School crests, measured on continent.jpg in image pixels.
 const SCHOOL_CREST = { 0: [3712, 1578], 1: [1447, 345], 3: [3762, 141], 10: [2533, 1747], 15: [3944, 2312], 17: [3162, 2930] };
 const imageWorld = ([x, y]) => new BABYLON.Vector3((x / 4096 - 0.5) * MAP_W, 0, (0.5 - y / 3370) * MAP_H);
-const CITY_BUILDING_LOC = Object.freeze({
-    becheltNar: 0, kaerSeren: 1, hengfors: 2, kaerMorhen: 3, banArd: 4, cidaris: 5,
-    novigrad: 6, vizima: 7, vengerberg: 8, cintra: 9, haernCaduch: 10, beauclair: 11,
-    glenmore: 12, doldet: 13, lokIhor: 14, gorthurGvaed: 15, duvod: 16, stygga: 17, ardModron: 18,
-});
-const ISLAND_CITY_CENTERS = Object.freeze({ 19: [542, 1735], 20: [344, 2170], 21: [690, 2832] });
-function cityWorld(loc) {
-    const building = REGIONS.flatMap(region => region.buildings).find(b => CITY_BUILDING_LOC[b.kind] === Number(loc));
-    if (building) return imageWorld([building.x, building.y]);
-    if (ISLAND_CITY_CENTERS[Number(loc)]) return imageWorld(ISLAND_CITY_CENTERS[Number(loc)]);
-    if (PINS[loc] && Number(loc) <= 21) {
-        const [x, y] = pxImage(PINS[loc]), [dx, dy] = markerOffset(loc);
-        const side = BANNER_RIGHT.has(Number(loc)) ? 1 : -1;
-        // Locations without a 3D city model are centered on their printed nameplate, not the terrain badge.
-        return imageWorld([x + dx + side * 186, y + dy + 4]);
-    }
-    return pinWorld(loc);
+// City hit areas must be anchored to the actual 3D city footprints, not the printed number pins.
+// The number pins can be 100s of pixels away (Glenmore is the clearest example).
+const CITY_BUILDING_BY_LOC = {
+    0: 'becheltNar', 1: 'kaerSeren', 2: 'hengfors', 3: 'kaerMorhen', 4: 'banArd',
+    5: 'cidaris', 6: 'novigrad', 7: 'vizima', 8: 'vengerberg', 9: 'cintra',
+    10: 'haernCaduch', 11: 'beauclair', 12: 'glenmore', 13: 'doldet', 14: 'lokIhor',
+    15: 'gorthurGvaed', 16: 'duvod', 17: 'stygga', 18: 'ardModron',
+};
+const CITY_BUILDINGS = new Map(REGIONS.flatMap(r => r.buildings.map(b => [b.kind, b])));
+function cityHitWorld(n) {
+    const building = CITY_BUILDINGS.get(CITY_BUILDING_BY_LOC[n]);
+    return building ? imageWorld([building.x, building.y]) : pinWorld(n);
 }
 const badgeWorld = n => {
     if (!PINS[n] || n > 21) return pinWorld(n);
@@ -63,16 +49,31 @@ const badgeWorld = n => {
 };
 /** Board pins are in the pixels of the original scan; continent.jpg is its crop (4096 × 3370). */
 const pxImage = ([x, y]) => [(x - 2050) * 4096 / 3375, (y - 270) * 3370 / 2777];
-export function figureSpot(loc, size = 1) {
+// Protect every action plaque, badge, school crest and built-up area, not only the target's.
+const FIGURE_OBSTACLES = [
+    ...Object.entries(PINS).filter(([n]) => +n <= 21).flatMap(([n, pin]) => {
+        const [x, y] = pxImage(pin), [dx, dy] = markerOffset(+n);
+        const plate = BANNER_RIGHT.has(+n) ? { x0: x + 22, y0: y - 60, x1: x + 350, y1: y + 68 }
+            : { x0: x - 350, y0: y - 60, x1: x - 22, y1: y + 68 };
+        return [plate, { x: x + dx, y: y + dy, r: 70 }];
+    }),
+    ...Object.values(SCHOOL_CREST).map(([x, y]) => ({ x, y, r: 65 })),
+    ...REGIONS.flatMap(r => r.buildings.map(b => ({ x: b.x, y: b.y, r: footPx(b) }))),
+    ...REGIONS.flatMap(r => r.props.filter(p => ['house', 'hut', 'longhouse', 'watchtower', 'ruin'].includes(p.kind))
+        .map(p => ({ x: p.x, y: p.y, r: p.kind === 'house' ? 30 : 20 }))),
+];
+const FIGURE_SPOTS = new Map();
+function figureSpot(loc, legendary) {
     if (!PINS[loc] || +loc > 21) return pinWorld(loc).add(new BABYLON.Vector3(0.72, 0, 0.65));
-    const [x, y] = pxImage(PINS[loc]), [dx, dy] = markerOffset(loc);
-    // Larger bases stay farther beyond the nameplate; smaller monsters sit closer to the city.
-    const side = BANNER_RIGHT.has(+loc) ? 1 : -1;
-    // The base must sit just beyond the printed city-name plaque, not over the city itself.
-    // Keep the base just outside the plaque edge: its center is ~186 scan px from the badge.
-    // Reserve the plaque half-width and only the base radius, so it nearly touches the banner.
-    const fromBadge = 320 + Math.max(1, Math.min(4, size)) * 15;
-    return imageWorld([x + dx + side * fromBadge, y + dy + 8]);
+    const key = `${loc}:${legendary}`;
+    if (!FIGURE_SPOTS.has(key)) {
+        const [x, y] = pxImage(PINS[loc]), [dx, dy] = markerOffset(loc);
+        const radius = (legendary ? 0.625 : 0.41) * 256 + 8;
+        FIGURE_SPOTS.set(key, chooseFigureSpot([x + dx, y + dy], radius, FIGURE_OBSTACLES,
+            { x0: 28, y0: 28, x1: 4068, y1: 3342 }));
+    }
+    const p = FIGURE_SPOTS.get(key);
+    return imageWorld([p.x, p.y]);
 }
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
 export const TERRAIN_HEX = { forest: '#3f9a3a', mountain: '#9aa0a8', water: '#2f86cf', joker: '#c49a3a' };
@@ -145,15 +146,9 @@ export class Board {
         cam.lowerBetaLimit = 0.12; cam.upperBetaLimit = 1.25;
         cam.wheelDeltaPercentage = 0.012; cam.panningSensibility = 140; cam.inertia = 0.82; cam.panningInertia = 0.82;
         cam.minZ = 0.1;
-        cam.attachControl(canvas, true, false, 0);
+        cam.attachControl(canvas, true);
         cam.panningAxis = new BABYLON.Vector3(1, 0, 1);
-        // Babylon's ArcRotate input map defaults to left-drag rotation and right-drag panning.
-        for (const action of cam.movement.input.inputMap) {
-            if (action.source !== 'pointer') continue;
-            if (action.interaction === 'rotate') action.button = 2;
-            else if (action.interaction === 'pan' && !(action.modifiers && action.modifiers.ctrl)) action.button = 0;
-        }
-        canvas.addEventListener('contextmenu', event => event.preventDefault());
+        cam._panningMouseButton = 2;
         this.camHome = { alpha: cam.alpha, beta: cam.beta, radius: cam.radius, target: cam.target.clone() };
 
         const hemi = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.2, 1, -0.3), scene);
@@ -175,7 +170,7 @@ export class Board {
         // Everything placed on the board takes its height from it (ground()); until the painting is
         // read the board is flat, then resnap() lifts what already stands on it.
         this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, url: 'assets/continent.jpg', terrainStep: this.reliefStep, pins: Object.entries(PINS).map(([n, p]) => [...pxImage(p), BANNER_RIGHT.has(+n), +n]) });
-        this.relief.ready.then(() => { this.buildCityPickZones(); this.resnap(); this.invalidateShadows(); });
+        this.relief.ready.then(() => { this.resnap(); this.invalidateShadows(); });
         this.witchers = {};   // seat -> { root, school }
         this.monsters = {};   // slot -> { root, mon, loc }
         this.markers = {};    // track/hunt markers
@@ -232,6 +227,17 @@ export class Board {
         const sm = new BABYLON.StandardMaterial('sm', scene);
         sm.diffuseColor = new BABYLON.Color3(0.13, 0.11, 0.09); sm.specularColor = new BABYLON.Color3(0, 0, 0);
         slab.material = sm; slab.receiveShadows = true; slab.isPickable = false;
+        // The printed lower Dagon spaces are outside the map crop, on the wooden margin. Restore
+        // that strip from the scan instead of placing his miniature over the danger text.
+        const trackW = MAP_W * 130 / 3375;
+        const trackBase = BABYLON.MeshBuilder.CreateBox('trackBase', { width: trackW, depth: MAP_H, height: 0.12 }, scene);
+        trackBase.position.set(-MAP_W / 2 - trackW / 2, -0.065, 0);
+        trackBase.material = sm; trackBase.isPickable = false;
+        const track = BABYLON.MeshBuilder.CreateGround('dagonTrack', { width: trackW, height: MAP_H }, scene);
+        track.position.set(-MAP_W / 2 - trackW / 2, 0.001, 0);
+        const trackMat = toonMaterial(scene, 'dagonTrackMat', '#ffffff', BOARD_TOON);
+        trackMat.diffuseTexture = new BABYLON.Texture('assets/dagon-track.jpg', scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
+        trackMat.specularColor = new BABYLON.Color3(0, 0, 0); track.material = trackMat; track.receiveShadows = true; track.isPickable = false;
         const map = this.map = BABYLON.MeshBuilder.CreateGround('map', { width: MAP_W, height: MAP_H }, scene);
         map.position.y = 0.0;
         // the same toon lighting as the relief regions (relief.js), so they meet the flat board without a seam
@@ -258,7 +264,7 @@ export class Board {
         clearTimeout(this.shadowRefreshTimer);
         this.shadowRefreshTimer = setTimeout(() => {
             this.shadowRefreshTimer = null;
-            if (!this.scene.isDisposed) this.shadows.getShadowMap().resetRefreshCounter();
+            if (!this.scene.isDisposed()) this.shadows.getShadowMap().resetRefreshCounter();
         }, 250);
     }
     addShadowCaster(mesh) {
@@ -275,8 +281,11 @@ export class Board {
     /** The relief has been built: everything already on the board goes up onto it. */
     resnap() {
         const lift = (node, dy = 0) => { if (node) node.position.y = this.relief.heightAt(node.position.x, node.position.z) + dy; };
-        // City hit targets and their hover rings are intentionally kept on the flat printed-board
-        // plane. Sampling relief here can lift either one high above the city (notably Glenmore).
+        // Hover rings follow the relief so they remain visible just above the board surface.
+        for (const n of Object.keys(this.rings)) lift(this.rings[n], 0.13);
+        // Keep picking ellipses flat, but snap their centers to the city foundations after relief
+        // builds. This samples one point only, not the terrain across the ellipse.
+        for (const n of Object.keys(this.pins)) if (Number(n) <= 21) lift(this.pins[n], 0.006);
         for (const w of Object.values(this.witchers)) if (w.root) lift(w.root);
         for (const m of Object.values(this.monsters)) if (m.root) lift(m.root);
         if (this.legend && this.legend.root) lift(this.legend.root);
@@ -287,32 +296,14 @@ export class Board {
         for (const r of Object.values(this.searchRings || {})) lift(r, 0.13);
     }
 
-    buildCityPickZones() {
-        // Invisible, generous hit areas follow the actual 3D city footprints; the location badge
-        // remains independently clickable, while towers and terrain need no pixel-perfect taps.
-        for (const region of REGIONS) for (const building of region.buildings) {
-            const loc = CITY_BUILDING_LOC[building.kind];
-            if (loc == null) continue;
-            const center = imageWorld([building.x, building.y]);
-            const zone = BABYLON.MeshBuilder.CreateCylinder(`city-pick-${loc}`, {
-                diameter: Math.max(1.35, (building.foot || 0.4) * 2.6), height: 1.8, tessellation: 24,
-            }, this.scene);
-            zone.position = this.ground(center).add(new BABYLON.Vector3(0, 0.9, 0));
-            zone.visibility = 0.0001;
-            zone.isPickable = true;
-            zone.metadata = { loc };
-            this.cityPickZones ||= [];
-            this.cityPickZones.push(zone);
-        }
-    }
-
     buildPin(n) {
         const scene = this.scene;
         const p = pinWorld(n);
         // A flat oval on the board: cover the city footprint and just a little of its adjacent
         // name/action/terrain area, without the oversized square corners of the old picking quad.
-        // Keep it on the relief surface so the hit target does not float over hills or sink into
-        // the map. The visible pin remains independent of this invisible picking surface.
+        // Anchor the hit area to the actual city footprint (not the printed number pin, which can
+        // be far away); its wide, shallow oval provides only a modest extension into nearby art.
+        // The visible pin remains independent of this invisible picking surface.
         // Build the oval directly in the XZ plane (rather than rotating a 2D disc, whose
         // transformed scale can introduce an unintended vertical extent).
         const segments = 40, rx = 0.62, rz = 0.36;
@@ -327,7 +318,9 @@ export class Board {
         vertexData.positions = positions; vertexData.indices = indices;
         vertexData.normals = positions.map((_, i) => i % 3 === 1 ? 1 : 0);
         vertexData.applyToMesh(disc);
-        const hitCenter = p.add(new BABYLON.Vector3(0, 0, 0.25));
+        const hitCenter = cityHitWorld(n);
+        // Start just above the printed board. resnap() later places in-board hit areas at the
+        // actual foundation height under their city center; off-board Skellige pins stay here.
         disc.position.set(hitCenter.x, 0.006, hitCenter.z);
         disc.visibility = 0.0001; disc.isPickable = true; disc.metadata = { loc: n };
         this.pins[n] = disc;
@@ -388,10 +381,6 @@ export class Board {
         }
     }
 
-    /** Fight positions flank the city pin so the miniatures face one another across the map. */
-    combatSpot(loc, side) {
-        return this.ground(pinWorld(loc).add(new BABYLON.Vector3(side * 0.78, 0, 0.28)));
-    }
     /** Spots around a location: witchers on a small arc north of the badge, the monster to the east. */
     spot(loc, idx, count) {
         const base = pinWorld(loc).add(new BABYLON.Vector3(-0.72, 0, 0.65));
@@ -418,7 +407,7 @@ export class Board {
         return { root, model };
     }
 
-    async syncWitchers(all, fight = null) {
+    async syncWitchers(all) {
         // «Чародеи»: a mage has no location until it picks its start (setup).
         const players = all.filter(p => p.loc != null);
         const byLoc = {};
@@ -437,14 +426,7 @@ export class Board {
         for (const p of players) {
             const w = this.witchers[p.seat];
             if (!w || w.loading) continue;
-            let target = this.spot(p.loc, byLoc[p.loc].indexOf(p.seat), byLoc[p.loc].length);
-            let side = null;
-            if (fight && fight.kind === 'duel' && (p.seat === fight.att || p.seat === fight.def)) side = p.seat === fight.att ? -1 : 1;
-            else if (fight && fight.kind === 'monster' && p.seat === fight.seat) side = -1;
-            const loc = fight && fight.kind === 'monster' && fight.legend ? fight.loc : p.loc;
-            if (side != null && loc != null) target = this.combatSpot(loc, side);
-            if (side != null) w.root.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
-            else w.root.rotation.y = 0;
+            const target = this.spot(p.loc, byLoc[p.loc].indexOf(p.seat), byLoc[p.loc].length);
             if (w.loc !== p.loc) { this.hop(w.root, target); w.loc = p.loc; }
             else if (BABYLON.Vector3.Distance(w.root.position, target) > 0.01) this.slide(w.root, target);
         }
@@ -471,7 +453,7 @@ export class Board {
         });
     }
 
-    async syncMonsters(slots, fight = null) {
+    async syncMonsters(slots) {
         for (let i = 0; i < slots.length; i++) {
             const s = slots[i];
             const cur = this.monsters[i];
@@ -484,33 +466,19 @@ export class Board {
                 const m = this.monsters[i] = { mon: s.mon, loc, loading: true };
                 const made = await this.makeModel(s.mon, '#8a7a6a', [0, 0.48, 0.65, 0.82][MONSTER[s.mon].level] || 0.65, 'm' + i);
                 if (this.monsters[i] !== m) { disposeOwned(made.root); continue; }
-                Object.assign(m, made, { loading: false, baseRot: Math.PI * 1.85 });
-                const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
-                made.root.position = battling ? this.combatSpot(loc, 1) : this.ground(figureSpot(loc, MONSTER[s.mon].level));
-                made.root.rotation.y = battling ? Math.PI / 2 : m.baseRot;
+                Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
+                made.root.position = this.ground(figureSpot(loc, false));
                 this.appear(made.root);
-            }
-            const current = this.monsters[i];
-            if (current && !current.loading && current.root) {
-                const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
-                const target = battling ? this.combatSpot(loc, 1) : this.ground(figureSpot(loc, MONSTER[s.mon].level));
-                current.root.rotation.y = battling ? Math.PI / 2 : current.baseRot;
-                if (BABYLON.Vector3.Distance(current.root.position, target) > 0.02) this.slide(current.root, target);
             }
         }
     }
     /** «Легендарная охота»: the legendary monster's figure (larger, a golden base); slides when it moves. */
-    async syncLegend(L, fight = null) {
+    async syncLegend(L) {
         const cur = this.legend;
         if (!L) { if (cur && cur.root) this.vanish(cur.root); this.legend = null; return; }
-        const battling = !!(fight && fight.kind === 'monster' && fight.legend);
-        const at = () => battling ? this.combatSpot(L.loc, 1) : this.ground(figureSpot(L.loc, 4));
+        const at = () => this.ground(figureSpot(L.loc, true));
         if (cur && cur.mon === L.mon) {
-            if (cur.root) {
-                const target = at();
-                cur.root.rotation.y = battling ? Math.PI / 2 : Math.PI * 1.85;
-                if (BABYLON.Vector3.Distance(cur.root.position, target) > 0.02) this.slide(cur.root, target);
-            }
+            if (cur.loc !== L.loc && cur.root) { cur.loc = L.loc; this.slide(cur.root, at()); }
             cur.loc = L.loc;
             return;
         }
@@ -518,9 +486,8 @@ export class Board {
         const m = this.legend = { mon: L.mon, loc: L.loc, loading: true };
         const made = await this.makeModel(L.mon, '#8a6a3a', 1.25, 'legend');
         if (this.legend !== m) { disposeOwned(made.root); return; }
-        Object.assign(m, made, { loading: false, baseRot: Math.PI * 1.85 });
+        Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
         made.root.position = at();
-        made.root.rotation.y = battling ? Math.PI / 2 : Math.PI * 1.85;
         this.appear(made.root);
     }
     appear(node) {
@@ -542,7 +509,7 @@ export class Board {
     }
 
     /** «Скеллиге»: ships, Dagon on his track or in his location, the event islands. */
-    async syncSkellige(sk, fight = null) {
+    async syncSkellige(sk) {
         const st = this.sk || (this.sk = { ships: [], tiles: {}, mini: null, marker: null });
         for (const n of [30, 31, 32, 33, 34, 35]) if (this.pins[n]) this.pins[n].isPickable = !!sk && (n === 30 || sk.islands.includes(n));
         st.active = !!sk;
@@ -580,23 +547,19 @@ export class Board {
         // The event islands: a parchment tile with the island's name.
         for (const n of sk.islands) if (!st.tiles[n]) { st.tiles[n] = this.makeIslandTile(n); this.appear(st.tiles[n]); }
         // Dagon's miniature advances on the track, then stands in his printed location.
-        const fightingDagon = !!(fight && fight.kind === 'monster' && fight.mon === 'DAGON');
-        const target = track => this.ground(dagonSpot(track));
+        const target = track => track >= DAGON_TRACK.length ? this.ground(pinWorld(30)) : this.ground(pxWorld(DAGON_TRACK[track]));
         if (!st.mini) {
             const m = st.mini = { mon: 'DAGON', loading: true, track: sk.track };
-            const made = await this.makeModel('DAGON', '#3a6a6a', 1.2, 'skmini');
+            const made = await this.makeModel('DAGON', '#3a6a6a', 0.8, 'skmini');
             if (st.mini !== m) { disposeOwned(made.root); return; }
             Object.assign(m, made, { loading: false });
             made.root.position = target(st.desiredTrack);
-            made.root.rotation.y = fightingDagon ? Math.PI / 2 : Math.PI * 1.85;
             made.root.setEnabled(st.active);
             m.track = st.desiredTrack;
             this.appear(made.root);
-        } else if (st.mini.root) {
+        } else if (st.mini.root && st.mini.track !== sk.track) {
             st.mini.track = sk.track;
-            st.mini.root.rotation.y = fightingDagon ? Math.PI / 2 : Math.PI * 1.85;
-            const to = target(sk.track);
-            if (BABYLON.Vector3.Distance(st.mini.root.position, to) > 0.02) this.slide(st.mini.root, to);
+            this.slide(st.mini.root, target(sk.track));
         }
 
     }
@@ -717,25 +680,13 @@ export class Board {
     }
 
     focus(loc, radius = 7.5) {
-        this.focusPoint(loc == null ? null : this.ground(pinWorld(loc).add(new BABYLON.Vector3(0, 0, 0.3))), radius);
-    }
-    cityFocusTarget(loc) {
-        return this.ground(cityWorld(loc).add(new BABYLON.Vector3(0, 0.3, 0)));
-    }
-    focusCity(loc, radius = 7.5) {
-        this.focusPoint(this.cityFocusTarget(loc), radius);
-    }
-    focusDagonTrack(track, radius = 7.5) {
-        this.focusPoint(this.ground(dagonSpot(track)), radius);
-    }
-    focusPoint(target, radius = 7.5) {
         // Own tween: assigning cam.target would recompute alpha/beta/radius from the position.
         const cam = this.cam;
         const to = {
-            target: target == null ? this.camHome.target.clone() : target,
-            radius: target == null ? this.camHome.radius : radius,
-            alpha: target == null ? this.camHome.alpha : cam.alpha,
-            beta: target == null ? this.camHome.beta : Math.min(cam.beta, 0.95),
+            target: loc == null ? this.camHome.target.clone() : this.ground(pinWorld(loc).add(new BABYLON.Vector3(0, 0, 0.3))),
+            radius: loc == null ? this.camHome.radius : radius,
+            alpha: loc == null ? this.camHome.alpha : cam.alpha,
+            beta: loc == null ? this.camHome.beta : Math.min(cam.beta, 0.95),
         };
         const from = { target: cam.target.clone(), radius: cam.radius, alpha: cam.alpha, beta: cam.beta };
         if (this.focusObs) this.scene.onBeforeRenderObservable.remove(this.focusObs);
