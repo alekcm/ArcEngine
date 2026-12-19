@@ -97,8 +97,11 @@ function onMessage(m) {
             break;
         case 'lobby':
             S.lobby = m;
-            if (m.phase === 'lobby') { releaseBoard(); S.view = null; $('hud').classList.add('hidden'); hideGameLayers(); updateTitle(); }
+            if (m.phase === 'lobby') { S.view = null; $('hud').classList.add('hidden'); hideGameLayers(); updateTitle(); }
             renderLobby();
+            // Warm up the world while players are in the lobby so the first game state does not
+            // have to construct the full 3D board on demand.
+            if (m.phase === 'lobby') ensureBoard();
             break;
         case 'state': onState(m); break;
         case 'error': toast(m.err); break;
