@@ -1111,6 +1111,16 @@ const EUGlossary = {
             ],
             related: ['act.peace', 'vassal', 'peaceKeep'],
         },
+        administrativeSkill: {
+            icon: 'crown', tone: 'adm', cat: ['Двор', 'Court'],
+            title: ['Суммарный административный навык', 'Administrative Skill Total'],
+            summary: ['Сумма административного навыка правителя и навыка назначенного административного советника.', 'The ruler’s Administrative skill plus the appointed Administrative advisor’s skill.'],
+            rules: [
+                ['Если административного советника нет, его вклад равен 0. Например, навык правителя 2 и советника 1 дают сумму 3.', 'If there is no Administrative advisor, their contribution is 0. For example, ruler skill 2 and advisor skill 1 total 3.'],
+                ['Навыки указаны у правителя и советника во вкладке «Держава». Это не запас административной власти: тратить его для проверки не нужно.', 'Find the skills on the ruler and advisor in the Realm tab. This is not your stored Administrative Power and is not spent on the check.'],
+            ],
+            related: ['ruler', 'advisor', 'adm'],
+        },
         advisor: {
             icon: 'crown', tone: 'gold', cat: ['Двор', 'Court'],
             title: ['Советник', 'Advisor'],
@@ -1156,6 +1166,7 @@ const EUGlossary = {
     /** Glossary phrase stems/forms for auto-underlining in prose (lowercased). */
     termPhrases: {
         ru: [
+            ['суммарный административный навык', 'administrativeSkill'], ['административный навык', 'administrativeSkill'], ['административного навыка', 'administrativeSkill'],
             ['династический брак', 'marriage'], ['династического брака', 'marriage'], ['династическому браку', 'marriage'],
             ['династическим браком', 'marriage'], ['династическом браке', 'marriage'], ['династические браки', 'marriage'],
             ['династических браков', 'marriage'], ['династических брака', 'marriage'], ['династическими браками', 'marriage'],
@@ -1269,6 +1280,7 @@ const EUGlossary = {
             ['торговля', 'act.trade'], ['торговли', 'act.trade'], ['торговлю', 'act.trade'], ['торговле', 'act.trade'],
         ],
         en: [
+            ['administrative skill total', 'administrativeSkill'], ['administrative skill', 'administrativeSkill'],
             ['royal marriage', 'marriage'], ['royal marriages', 'marriage'],
             ['disputed succession', 'disputedSuccession'],
             ['state religion', 'stateReligion'],

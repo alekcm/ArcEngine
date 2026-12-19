@@ -6,7 +6,7 @@ import { contentTable } from './eu-content-support.mjs';
 
 function ui() {
     const document = { activeElement: null };
-    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EULocaleRu.js', 'js/eu/EULocaleRuEvents.js', 'js/eu/EUI18n.js', 'js/eu/EUCardArt.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js', 'js/eu/EUContentUI.js'], { document });
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EULocaleRu.js', 'js/eu/EULocaleRuEvents.js', 'js/eu/EUI18n.js', 'js/eu/EUCardArt.js', 'js/eu/EUGlossary.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js', 'js/eu/EUContentUI.js'], { document });
     const hud = env.get('EUHud'), P = env.get('EUPresentation');
     const body = { innerHTML: '', querySelector() { return null; }, querySelectorAll() { return []; } };
     const dialog = { open: false, classList: { remove() {} }, showModal() { this.open = true; }, close() { this.open = false; } };
@@ -108,4 +108,18 @@ test('card inspection artwork is displayed whole without enlarging its small sou
     hud._hand=[{...face,instance:'harvest',paid:true}]; hud.openCard('harvest','hand');
     assert.match(body.innerHTML, /<img src="assets\/eu\/art\/adm-03.jpg"/);
     assert.match(body.innerHTML, /Урожайный год/);
+});
+
+
+test('Exceptional Year explains administrative skill in its interactive tooltip', () => {
+    const {hud,body,env}=ui();
+    const face=env.get('EU_DATA').cards.cards.find(c=>c.id==='ADM-03-3');
+    hud._hand=[{...face,instance:'harvest',paid:true}]; hud.openCard('harvest','hand');
+    assert.match(body.innerHTML, /data-term="administrativeSkill">суммарный административный навык<\/span>/i);
+    const entry=env.get('EUGlossary').get('administrativeSkill');
+    assert.match(entry.summary[0], /правителя.*советника/);
+    assert.match(entry.rules[0][0], /нет.*0/);
+    assert.match(entry.rules[1][0], /не запас административной власти/);
+    env.get('EUI18n').lang='en'; hud.openCard('harvest','hand');
+    assert.match(body.innerHTML, /data-term="administrativeSkill">Administrative Skill Total<\/span>/);
 });
