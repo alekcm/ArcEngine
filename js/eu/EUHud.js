@@ -102,7 +102,7 @@ const EUHud = {
                 <div id="eu-diplo" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-diplo" hidden></div>
                 <div id="eu-realm-panel" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-realm" hidden></div>
                 <div id="eu-info" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-info" hidden><div class="empty-inspector">${icon('compass')}<h3 data-i18n="hud.infoEmptyTitle">${esc(L('hud.infoEmptyTitle'))}</h3><p data-i18n="hud.infoEmptyNote">${esc(L('hud.infoEmptyNote'))}</p></div></div>
-                <div id="eu-log" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-log" hidden><div class="section-heading"><span data-i18n="hud.logHeading">${esc(L('hud.logHeading'))}</span></div><ol data-log></ol></div>
+                <div id="eu-log" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-log" hidden><div class="section-heading"><span data-i18n="hud.logHeading">${esc(L('hud.logHeading'))}</span></div><small>Последние 400 записей партии</small><ol data-log></ol></div>
             </aside>
             <div id="eu-view-tools" aria-label="Управление картой">
                 <div class="map-modes" role="group" aria-label="${esc(L('layer.legendAria'))}">${Object.entries(P.mapLayers).map(([id], idx) => {
@@ -398,6 +398,9 @@ const EUHud = {
         if (d.cardOpenEvent) this.openCard(d.cardOpenEvent, 'event');
         if ('openLogTab' in d) { this.setTab('log'); }
         if (d.activityIdea) { this.openActivityIdea(d.activityIdea); return; }
+        if (d.activityCard) { this.openActivityCard(d.activityCard); return; }
+        if (d.activityToggle) { this._activityCollapsed = !this._activityCollapsed; this._drawBotFeed(); return; }
+        if (d.activityClear) { this._botFeedItems = []; this._drawBotFeed(); return; }
         if (d.activityDismiss) { this._dismissActivity(d.activityDismiss); return; }
         if (d.highlightRealm && this._onViewAction) {
             this._onViewAction('mapLink', { kind: 'realm', id: d.highlightRealm, label: EUPresentation.realm(d.highlightRealm) });
@@ -626,8 +629,7 @@ const EUHud = {
         const d = row && row.data || {};
         const kind = row && row.kind || '';
         const peace = kind === 'peace';
-        const authorSeat = (kind === 'bot' || peace || kind === 'diplomacy' || kind === 'playCard' || kind === 'event') && Number.isInteger(d.seat)
-            ? d.seat : row.seat;
+        const authorSeat = kind !== 'eventPending' && Number.isInteger(d.seat) ? d.seat : row.seat;
         const seat = (seats || []).find(s => Number(s.seat) === Number(authorSeat));
         const realmId = seat && seat.realm ? seat.realm : (d.realm && kind !== 'peace' && kind !== 'declareWar' && kind !== 'warOnNpr' ? null : null);
         const realmName = realmId ? P.realm(realmId) : (seat ? seat.name : '');
@@ -647,7 +649,25 @@ const EUHud = {
         };
         const kindKey = 'log.' + kind;
         const kindText = L(kindKey);
-        let headline = kindText === kindKey ? kind : kindText;
+        const activityLabels = { war:'Объявил войну', battleEnd:'Бой завершён', botPeace:'Мирное предложение бота',
+            botNaval:'Морское действие бота', nprBattle:'Бой с малой державой', occupied:'Захват', retreat:'Отступление',
+            displayAction:'Действие выложенной карты', tradePay:'Итоги торговли', tradeDraw:'Открыты торговые карты',
+            tradeDecline:'Отказ от торговли', tradePending:'Торговля ожидает решения', tradeGold:'Золото и инфляция',
+            mission:'Миссия выполнена', milestone:'Достигнут рубеж', fabricateClaims:'Созданы претензии',
+            powerStruggle:'Борьба за власть', rebels:'Восстание', unrest:'Беспокойство', election:'Выборы',
+            papal:'Действие курии', cardinal:'Кардинал', stability:'Изменена стабильность', stabilityOverflow:'Избыток стабильности',
+            imperialSolidarity:'Имперская солидарность', nprEmperor:'Император Священной Римской империи',
+            scenarioResolution:'Событие сценария', ruleProcedure:'Процедура правил', peaceAftermath:'Последствия мира',
+            eventAction:'Действие события', eventBattle:'Бой события', alliedReturn:'Возвращение союзных войск',
+            fire:'Отставка персонажа', retire:'Отставка', disband:'Роспуск отрядов', peace:'Мир',
+            loan:'Заём', repay:'Погашение займа', surrender:'Капитуляция', claim:'Претензия', core:'Щитовая область',
+            naval:'Морское действие', recruit:'Набор войск', move:'Марш армии', focus:'Фокус', trade:'Торговля',
+            pass:'Пас', discard:'Сбросил карту', eventPending:'Ожидается решение события',
+            battle:'Начался бой', movementResolution:'Итог марша', phase:'Смена фазы', round:'Новый раунд',
+            income:'Доход', prestige:'Престиж', refresh:'Восстановление', refreshManpower:'Восстановление резерва',
+            peaceStep:'Этап мира', peacePass:'Пас в фазе мира', over:'Игра окончена', peaceDeclined:'Мирное предложение отклонено',
+            peaceWithdrawn:'Мирное предложение отозвано', diplomacyDeclined:'Соглашение отклонено', diplomacyWithdrawn:'Соглашение отозвано' };
+        let headline = activityLabels[kind] || (kindText === kindKey ? 'Действие игры' : kindText);
         let detail = '';
         let detailHtml = '';
         const linkArea = a => `<button type="button" class="eu-maplink" data-map-kind="area" data-map-id="${P.esc(a)}" data-map-label="${P.esc(P.area(a))}">${P.esc(P.area(a))}</button>`;
@@ -657,6 +677,13 @@ const EUHud = {
             const data = typeof EU_DATA !== 'undefined' ? EU_DATA.ideas : null;
             const face = [...(data?.ideas || []), ...(data?.ddIdeas || []), ...(data?.governmentForms || [])].find(f => f.id === id || f.title === id);
             return `<button type="button" class="activity-idea-link" data-activity-idea="${P.esc(id)}">${P.esc(P.title(face?.title || id))}</button>`;
+        };
+        const cardFace = id => typeof EU_DATA !== 'undefined' ? EU_DATA.cards?.cards?.find(c => c.id === id) : null;
+        const cardLink = id => {
+            const face = cardFace(id);
+            if (!face) return P.esc(id || '');
+            const title = P.title(face.title || id), text = P.cardText(face);
+            return `<button type="button" class="activity-card-link" data-activity-card="${P.esc(id)}" title="${P.esc(String(text || ''))}">${P.esc(title)}</button>`;
         };
         const year = view?.opts?.startYear;
         const geography = typeof EUGeography !== 'undefined' ? EUGeography : null;
@@ -676,7 +703,7 @@ const EUHud = {
         const eventTargets = steps => {
             const verbs = { develop: 'Развит город', province: 'Провинция', unrest: 'Беспокойство', claim: 'Претензия',
                 influence: 'Влияние', faith: 'Религия', rebels: 'Мятежники', dnpr: 'Расширение державы', removeHoldings: 'Изменены владения',
-                moveCapital: 'Столица', blockade: 'Блокада', townToDnpr: 'Провинция', botDevelop: 'Развит город' };
+                moveCapital: 'Столица', blockade: 'Блокада', townToDnpr: 'Провинция', botDevelop: 'Развит город', selection: 'Выбрана цель' };
             const out = [];
             for (const step of steps || []) {
                 if (!step || !verbs[step.op]) continue;
@@ -691,7 +718,7 @@ const EUHud = {
                 + (d.exchange?.tax ? ` · обмен по ${d.exchange.tax} нал.: ${d.exchange.toBot.map(c => P.city(c)).join(', ')} ↔ ${d.exchange.toEnemy.map(c => P.city(c)).join(', ')}` : '')
                 + (d.ruler ? ` · новый правитель: ${EUPresentation.characterName(d.ruler.name)}` : '')
                 + (d.alliance ? ' · союз заключён' : '');
-        } else if (['diplomacy', 'diplomacyDeclined', 'diplomacyWithdrawn'].includes(kind)) {
+        } else if (['diplomacyDeclined', 'diplomacyWithdrawn'].includes(kind)) {
             detail = typeof EUContentUI !== 'undefined' && EUContentUI.diplomacySummary ? EUContentUI.diplomacySummary(d, id => P.realm(id)) : '';
         } else if (kind === 'event' || kind === 'takeEvent') {
             const card = d.event && P.eventCard ? P.eventCard(d.event) : null;
@@ -733,7 +760,7 @@ const EUHud = {
             const bits = [];
             if (d.card) {
                 bits.push(`${d.action === 'NavalTrade' ? 'Торговая карта' : 'Карта бота'} №${P.esc(d.card)}${typeof d.paid === 'number' ? ` · сила: ${P.esc(d.paid)}` : ''}`);
-                const card = d.action !== 'NavalTrade' && typeof EUBot !== 'undefined' && EUBot.deck().find(c => c.id === d.card);
+                const card = d.action !== 'NavalTrade' && typeof EU_DATA !== 'undefined' && EU_DATA.bots?.deck?.find(c => c.id === d.card);
                 if (card) {
                     const words = { Event:'Событие', Military:'Военное', Diplomatic:'Дипломатия', Administrative:'Администрация', Naval:'Морское', Explore:'Исследование', Colonize:'Колонизация', Focus:'Фокус', War:'Война' };
                     const name = x => words[x] || x;
@@ -749,6 +776,7 @@ const EUHud = {
             if (Array.isArray(d.provinces)) bits.push(d.provinces.map(p => location(p.name || p) || P.esc(p.name || p)).join(', '));
             if (typeof d.units === 'number') bits.push(`${P.esc(d.units)} отрядов`);
             if (d.battle === true) bits.push('начался бой');
+            if (d.leader) bits.push('Лидер: ' + P.esc(P.characterName(typeof d.leader === 'string' ? d.leader : d.leader.name || '')));
             if (d.focus) bits.push('Фокус: ' + P.esc(P.entity(d.focus)));
             if (d.count != null) bits.push('Количество: ' + P.esc(d.count));
             if (d.converted?.to) bits.push('Религия: ' + P.esc(P.religion(d.converted.to).label));
@@ -759,7 +787,7 @@ const EUHud = {
             const entries = d.lines && typeof d.lines === 'object' ? Object.entries(d.lines) : (d.area ? [[d.area, d.count || 1]] : []);
             detailHtml = entries.map(([a, n]) => `+${n} ${linkArea(a)}`).join(', ');
             detail = entries.map(([a, n]) => `+${n} ${P.area(a)}`).join(', ');
-        } else if (kind === 'declareWar' || kind === 'warOnNpr') {
+        } else if (kind === 'declareWar' || kind === 'warOnNpr' || kind === 'war') {
             const foe = d.target || d.realm || d.npr;
             if (foe) { detailHtml = linkRealm(foe); detail = P.realm(foe); }
         } else if (kind === 'recruit' && Array.isArray(d.lines)) {
@@ -775,15 +803,62 @@ const EUHud = {
             const cities = (d.provinces || []).map(p => location(p.province) || P.esc(p.province || ''));
             detailHtml = [d.target ? linkRealm(d.target) : '', P.esc(terms.join(', ')), cities.join(', ')].filter(Boolean).join(' · ');
             detail = d.target ? P.realm(d.target) : '';
-        } else if (kind === 'playCard') {
-            const face = typeof EU_DATA !== 'undefined' ? EU_DATA.cards?.cards?.find(c => c.id === d.card) : null;
-            headline = 'Сыграл карту действия'; detail = P.title(d.title || face?.title || d.card || '');
-            const text = face ? P.cardText(face) : '';
-            detailHtml = P.esc(detail) + (text ? '<div class="activity-event-text">' + P.rich(text) + '</div>' : '')
+        } else if (kind === 'playCard' || kind === 'displayAction') {
+            const face = cardFace(d.card), text = face ? P.cardText(face) : '';
+            headline = kind === 'displayAction' ? 'Использовал действие выложенной карты' : 'Сыграл карту действия';
+            detail = P.title(d.title || face?.title || d.card || '');
+            const actions = { tactics:'Новаторская тактика', manpower:'Увеличить резерв', innovation:'Военные инновации', support:'Поддержать мятежников', sabotage:'Подорвать репутацию', discontent:'Посеять смуту', recruit:'Набор',
+                war:'Война', influence:'Влияние', trade:'Торговля', develop:'Развитие', place:'Размещение' };
+            const targetValues = (d.targetDetails || Object.values(d.targets || {}).flatMap(x => Array.isArray(x) ? x : [x])).filter(x => typeof x === 'string');
+            const targets = targetValues.map(x => { const ideas = typeof EU_DATA !== 'undefined' ? [...(EU_DATA.ideas?.ideas || []), ...(EU_DATA.ideas?.ddIdeas || []), ...(EU_DATA.ideas?.governmentForms || [])] : []; return ideas.some(i => i.id === x || i.title === x) ? linkIdea(x) : location(x) || P.esc(P.entity(x)); }).join(', ');
+            detailHtml = cardLink(d.card) + (d.action ? ' · действие: ' + P.esc(actions[d.action] || actions[String(d.action).split(':')[0]] || d.action) : '')
+                + (d.uses ? ' · использований: ' + P.esc(d.uses) : '') + (targets ? '<div class="activity-targets">Цели: ' + targets + '</div>' : '')
+                + (text ? '<div class="activity-event-text">' + P.rich(text) + '</div>' : '')
                 + (eventTargets(d.steps) ? '<div class="activity-targets">' + eventTargets(d.steps) + '</div>' : '');
         } else if (['claim', 'core', 'convert', 'naval'].includes(kind)) {
             const raw = d.area || d.where || d.to;
             detail = raw ? P.entity(raw) : ''; detailHtml = raw ? location(raw) || P.esc(detail) : '';
+        } else if (kind === 'rulerChange') {
+            headline = d.interregnum ? 'МЕЖДУЦАРСТВИЕ · нет правителя' : 'Сменился правитель';
+            detail = d.interregnum ? ((d.previous ? P.characterName(d.previous) + ' · ' : '') + 'нет правителя; действует жетон 1/1/1')
+                : (d.previous ? P.characterName(d.previous) + ' → ' : '') + P.characterName(d.ruler || '');
+        } else if (kind === 'leaderChange') {
+            headline = d.ruler ? 'Правитель возглавил армию' : d.role === 'admiral' ? 'Назначен адмирал' : 'Назначен генерал';
+            detail = P.characterName(d.name || '');
+            detailHtml = P.esc(detail) + (d.where ? ' · ' + (location(d.where) || P.esc(P.entity(d.where))) : '');
+        } else if (kind === 'characterDeath') {
+            const roles = { ruler:'правитель', general:'генерал', admiral:'адмирал', advisors:'советник' };
+            headline = 'Умер персонаж'; detail = `${roles[d.role] || d.role || ''} ${P.characterName(d.name || '')}`;
+        } else if (kind === 'appoint') {
+            const roles = { ruler:'правителя', general:'генерала', admiral:'адмирала', advisor:'советника' };
+            headline = 'Назначил ' + (roles[d.as] || 'персонажа'); detail = P.characterName(d.name || '');
+            detailHtml = P.esc(detail) + (d.where ? ' · ' + (location(d.where) || P.esc(P.entity(d.where))) : '') + (d.card ? ' · ' + cardLink(d.card) : '');
+        } else if (['colonize', 'colony', 'explore'].includes(kind)) {
+            headline = kind === 'explore' ? 'Исследовал территорию' : kind === 'colonize' ? 'Колонизировал территорию' : 'Развил колонию';
+            const raw = d.area || d.where; detail = raw ? P.entity(raw) : '';
+            detailHtml = raw ? location(raw) || P.esc(detail) : '';
+            if (d.colonists != null) detailHtml += ` · колонистов: ${P.esc(d.colonists)}`;
+        } else if (kind === 'fire') {
+            headline = 'Освободил персонажа от должности'; detail = P.characterName(d.name || '');
+        } else if (kind === 'stability') {
+            headline = 'Повысил стабильность'; detail = d.stability != null ? `Теперь: ${d.stability}` : '';
+        } else if (kind === 'cardinal') {
+            headline = 'Изменилось число кардиналов'; detail = `${d.realm ? P.realm(d.realm) + ' · ' : ''}${d.before ?? '?'} → ${d.after ?? '?'}`;
+        } else if (['relocate', 'retreat', 'disband'].includes(kind)) {
+            headline = { relocate:'Переместил персонажа', retreat:'Отступил', disband:'Распустил отряды' }[kind];
+            const parts = [d.name && P.esc(P.characterName(d.name)), d.from && (location(d.from) || P.esc(P.entity(d.from))),
+                d.to && (location(d.to) || P.esc(P.entity(d.to))), d.where && (location(d.where) || P.esc(P.entity(d.where))),
+                d.count != null && P.esc(d.count) + ' отрядов'].filter(Boolean);
+            detailHtml = parts.join(' · '); detail = d.where || d.to || '';
+        } else if (kind === 'battleEnd') {
+            headline = 'Бой завершён'; detail = d.where || '';
+            detailHtml = [d.where && (location(d.where) || P.esc(P.entity(d.where))), d.winner != null && 'Победитель: ' + P.esc(String(d.winner))].filter(Boolean).join(' · ');
+        } else if (kind === 'mission' || kind === 'milestone') {
+            headline = kind === 'mission' ? 'Выполнил миссию' : 'Достиг рубежа';
+            detail = P.title(d.title || d.id || '');
+            detailHtml = P.esc(detail) + (d.prestige != null ? ` · престиж +${P.esc(d.prestige)}` : '') + (eventTargets(d.reward) ? '<div class="activity-targets">' + eventTargets(d.reward) + '</div>' : '');
+        } else if (kind === 'loan' || kind === 'repay') {
+            headline = kind === 'loan' ? 'Взял заём' : 'Погасил заём'; detail = d.ducats != null ? `${d.ducats} дукатов` : '';
         } else if (kind === 'swapIdea') {
             headline = 'Сменил идею'; detail = P.title(d.to || '');
             detailHtml = (d.from ? linkIdea(d.from) + ' → ' : '') + (d.to ? linkIdea(d.to) : '');
@@ -810,6 +885,9 @@ const EUHud = {
         } else if (kind === 'fight') {
             headline = 'Бой'; detail = d.where || '';
             detailHtml = d.where ? location(d.where) || P.esc(P.entity(d.where)) : '';
+        } else if (d.area) {
+            detail = P.entity(d.area); detailHtml = location(d.area) || P.esc(detail);
+            if (d.count != null) detailHtml += ' · ' + P.esc(d.count);
         } else if (d.title) {
             detail = P.title(d.title);
         } else if (d.where) {
@@ -821,14 +899,14 @@ const EUHud = {
         } else if (d.phase) {
             detail = L('phase.' + d.phase) !== 'phase.' + d.phase ? L('phase.' + d.phase) : d.phase;
         }
-        const publicSteps = new Set(['develop', 'province', 'unrest', 'claim', 'influence', 'faith', 'rebels', 'dnpr', 'removeHoldings', 'moveCapital', 'blockade', 'townToDnpr', 'botDevelop']);
+        const publicSteps = new Set(['develop', 'province', 'unrest', 'claim', 'influence', 'faith', 'rebels', 'dnpr', 'removeHoldings', 'moveCapital', 'blockade', 'townToDnpr', 'botDevelop', 'selection']);
         const stepPlace = (d.steps || []).filter(step => publicSteps.has(step.op)).flatMap(step => Array.isArray(step.targets) ? step.targets : [step.province || step.area || step.town].filter(Boolean))[0];
         const rawPlace = (d.provinces || [])[0]?.name || stepPlace || d.area || d.where || (kind !== 'religion' ? d.to : null);
         const place = typeof rawPlace === 'string' ? rawPlace.replace(/^\d+:(?:v:\d+:|c:)?/, '').replace(/^occupied:/, '') : '';
         const city = place && geography?.provinceName?.(place, year), area = place && geography?.areaName?.(place, year), sea = place && geography?.seaName?.(place);
         const nav = (d.idea || (kind === 'swapIdea' && d.to)) ? { kind: 'idea', id: d.idea || d.to } : city ? { kind: 'city', id: city, label: P.city(city) }
             : area ? { kind: 'area', id: area, label: P.area(area) } : sea ? { kind: 'sea', id: sea, label: P.sea(sea) }
-                : ['declareWar', 'warOnNpr', 'alliance', 'marriage', 'subjugate', 'diplomacy'].includes(kind) || kind === 'bot' && ['War', 'Alliance', 'Marriage'].includes(d.action)
+                : ['declareWar', 'warOnNpr', 'war', 'alliance', 'marriage', 'subjugate', 'diplomacy'].includes(kind) || kind === 'bot' && ['War', 'Alliance', 'Marriage'].includes(d.action)
                     ? (d.target || d.realm || d.npr ? { kind: 'realm', id: d.target || d.realm || d.npr, label: P.realm(d.target || d.realm || d.npr) } : null) : null;
         return { realmId, realmName, actorName: seat?.name || realmName, headline, detail, detailHtml, nav, peace, kind, isBot: !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
     },
@@ -838,27 +916,25 @@ const EUHud = {
         if (!el) return;
         const P = EUPresentation, L = k => t(k);
         const raw = view.log || [];
-        const dedup = [];
-        const seen = new Set();
-        for (let i = raw.length - 1; i >= 0 && dedup.length < 40; i--) {
-            const row = raw[i];
-            const d = row.data || {};
-            // Skip duplicate host wrapper for botCard when bot's own entry is logged right next to it.
-            if (row.kind === 'bot' && d.cmd === 'botCard') continue;
-            // Skip back-to-back duplicate event / eventPending emitted by double logging.
-            const sig = `${row.at}|${row.seat}|${row.kind}|${d.event || ''}|${d.option || ''}|${d.card || ''}|${d.action || ''}|${d.seat ?? ''}|${d.realm || ''}|${d.phase || ''}`;
-            if ((row.kind === 'event' || row.kind === 'eventPending' || row.kind === 'bot') && seen.has(sig)) continue;
-            seen.add(sig);
-            dedup.push(row);
-        }
+        // Distinct actions can have identical timestamps, kinds and names. Do
+        // not collapse them: the journal is the recovery path after notifications.
+        const dedup = raw.slice(-400).reverse().filter(row => !(row.kind === 'bot' && row.data?.cmd));
         el.innerHTML = dedup.map(row => {
             const f = this.formatLogEntry(row, seats, view);
             const shield = f.realmId ? P.shield(f.realmId, 'log-shield') : '';
             const body = f.detailHtml || P.esc(f.detail);
-            return `<li class="${f.kind === 'eventPending' ? 'is-pending' : ''}${f.kind === 'bot' ? ' is-bot-meta' : ''}"><span>${P.esc(f.at)}</span>${shield}<div><b>${P.esc(f.headline)}</b><small>${P.esc(f.realmName)}${body ? (f.peace ? ' ↔ ' : ' · ') + body : ''}</small></div></li>`;
+            return `<li class="${f.kind === 'eventPending' || f.kind === 'rulerChange' && /МЕЖДУЦАРСТВИЕ/.test(f.headline) ? 'is-pending' : ''}${f.kind === 'bot' ? ' is-bot-meta' : ''}"><span>${P.esc(f.at)}</span>${shield}<div><b>${P.esc(f.headline)}</b><small>${P.esc([f.isBot ? 'Бот' : f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · '))}${body ? (f.peace ? ' ↔ ' : ' · ') + body : ''}</small></div></li>`;
         }).join('') || '<li class="muted">' + P.esc(L('log.empty')) + '</li>';
     },
 
+    /** Public cards can be inspected even after leaving another player's display. */
+    openActivityCard(id) {
+        const P = EUPresentation, face = typeof EU_DATA !== 'undefined' && EU_DATA.cards?.cards?.find(c => c.id === id);
+        if (!face) return this.toast('Описание карты не найдено');
+        this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogKind = null;
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Карта действия · ${P.esc(face.id)}</span><h2 id="eu-dialog-title">${P.esc(P.title(face.title))}</h2><div class="rules-text">${P.rich(P.cardText(face))}</div></div>`;
+        if (!this._els.dialog.open) this._els.dialog.showModal();
+    },
     /** Open a public Idea by id or printed title, even after it leaves the display. */
     openActivityIdea(id) {
         const P = EUPresentation, data = typeof EU_DATA !== 'undefined' ? EU_DATA.ideas : null;
@@ -874,15 +950,14 @@ const EUHud = {
         const el = this._els && this._els.botFeed;
         if (!el || !entry || this._lobbyVisible) return;
         const id = String(this._activityCounter = (this._activityCounter || 0) + 1);
-        const timer = setTimeout(() => this._dismissActivity(id), 30000);
         this._botFeedItems = this._botFeedItems || [];
-        this._botFeedItems.push({ id, entry, timer });
-        while (this._botFeedItems.length > 8) clearTimeout(this._botFeedItems.shift().timer);
+        this._botFeedItems.push({ id, entry });
+        // The full bounded journal remains available after older notices leave
+        // this short, scrollable overlay. No notice disappears on a timer.
+        if (this._botFeedItems.length > 100) this._botFeedItems.shift();
         this._drawBotFeed();
     },
     _dismissActivity(id) {
-        const item = (this._botFeedItems || []).find(it => it.id === String(id));
-        if (item) clearTimeout(item.timer);
         this._botFeedItems = (this._botFeedItems || []).filter(it => it.id !== String(id));
         this._drawBotFeed();
     },
@@ -892,16 +967,17 @@ const EUHud = {
         const list = this._botFeedItems || [];
         if (!list.length) { el.hidden = true; el.innerHTML = ''; return; }
         const P = EUPresentation;
-        el.innerHTML = list.slice().reverse().map(({ id, entry: f }) => {
+        const toolbar = `<div class="activity-toolbar"><button type="button" data-activity-toggle="1">${this._activityCollapsed ? 'Показать' : 'Свернуть'} уведомления (${list.length})</button><button type="button" data-open-log-tab="1">Журнал</button><button type="button" data-activity-clear="1" title="Очистить только уведомления; записи останутся в журнале">Очистить</button></div>`;
+        el.innerHTML = toolbar + (this._activityCollapsed ? '' : list.slice().reverse().map(({ id, entry: f }) => {
             const actor = f.isBot ? `Бот ${f.realmName || f.actorName || ''}`
-                : [f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · ');
+                : [f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · ') || 'Игра';
             const detail = f.detailHtml || P.esc(f.detail || '');
             const nav = f.nav?.kind === 'idea' ? `data-activity-idea="${P.esc(f.nav.id)}"`
                 : f.nav ? `data-map-kind="${P.esc(f.nav.kind)}" data-map-id="${P.esc(f.nav.id)}" data-map-label="${P.esc(f.nav.label || f.nav.id)}"` : 'data-open-log-tab="1"';
-            return `<article class="bot-feed-item${f.kind === 'eventPending' ? ' is-urgent' : ''}">
+            return `<article class="bot-feed-item${f.kind === 'eventPending' || f.kind === 'rulerChange' && /МЕЖДУЦАРСТВИЕ/.test(f.headline) || f.kind === 'characterDeath' ? ' is-urgent' : ''}">
                 ${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<div class="activity-copy"><button type="button" class="activity-head" ${nav}><b>${P.esc(actor)}</b> · ${P.esc(f.headline)}</button>${detail ? `<div class="activity-detail">${detail}</div>` : ''}</div>
                 <button type="button" class="activity-close" data-activity-dismiss="${P.esc(id)}" aria-label="Закрыть уведомление">×</button></article>`;
-        }).join('');
+        }).join(''));
         el.hidden = false;
     },
 

@@ -60,3 +60,91 @@ test('research link opens the real localized idea text', () => {
     assert.match(hud._els.dialogBody.innerHTML, new RegExp(face.id));
     assert.ok(hud._els.dialogBody.innerHTML.length > 100);
 });
+
+test('public bot card details work without loading the bot engine in the browser', () => {
+    const { hud, view } = hudFixture();
+    const entry = hud.formatLogEntry({ seat: 1, kind: 'bot', data: { action: 'Military', card: '02', paid: 1 } }, view.seats, view);
+    assert.match(entry.detailHtml, /Карта бота №02/); assert.match(entry.detailHtml, /Направление:/); assert.match(entry.detailHtml, /сила/);
+});
+
+test('live recruit, movement, colonization and appointments enter the feed', () => {
+    const shown = []; Game.hud = { formatLogEntry: row => row, pushBotFeed: row => shown.push(row) }; Game._feedSeen = null; Game._lastLogSeq = 0;
+    const v = { mats: { 0: { id: 'france' }, 1: { id: 'england', bot: true } }, log: [], seats: [] }; Game._emitBotFeed(v);
+    for (const [i, kind] of ['bot', 'move', 'colonize', 'appoint', 'war', 'displayAction', 'rulerChange', 'characterDeath'].entries())
+        v.log.push({ seq: i + 1, seat: 1, kind, data: kind === 'bot' ? { action: 'Recruit' } : {} });
+    Game._emitBotFeed(v); assert.deepEqual(shown.map(r => r.kind), ['bot', 'move', 'colonize', 'appoint', 'war', 'displayAction', 'rulerChange', 'characterDeath']);
+});
+
+test('card links expose hover text and a readable dialog for played and reusable effects', () => {
+    const { hud, view } = hudFixture();
+    for (const kind of ['playCard', 'displayAction']) {
+        const entry = hud.formatLogEntry({ seat: 0, kind, data: { card: 'MIL-05-1', action: 'innovation', uses: 2, targetDetails: ['MIL-IDEA-01'] } }, view.seats, view);
+        assert.match(entry.detailHtml, /data-activity-card="MIL-05-1"/); assert.match(entry.detailHtml, /title="/);
+        if (kind === 'displayAction') assert.match(entry.detailHtml, /Военные инновации/);
+    }
+    hud.openActivityCard('MIL-05-1'); assert.equal(hud._els.dialog.open, true); assert.match(hud._els.dialogBody.innerHTML, /MIL-05-1/);
+});
+
+test('notices persist until dismissed and journal projects 400 entries to reconnecting players', () => {
+    const { hud, view } = hudFixture();
+    for (let i = 0; i < 12; i++) hud.pushBotFeed(hud.formatLogEntry({ seat: 0, kind: 'colonize', data: { area: 'NEW ENGLAND' } }, view.seats, view));
+    assert.equal(hud._botFeedItems.length, 12); assert.match(hud._els.botFeed.innerHTML, /data-activity-toggle/);
+    hud._activityCollapsed = true; hud._drawBotFeed(); assert.doesNotMatch(hud._els.botFeed.innerHTML, /<article/);
+    hud._activityCollapsed = false; hud._drawBotFeed(); assert.match(hud._els.botFeed.innerHTML, /<article/);
+    const T = contentTable(); T.s.log = Array.from({ length: 400 }, (_, i) => ({ seq: i + 1, seat: 0, kind: 'pass', data: {} }));
+    assert.equal(T.View.build(T.s, 1).log.length, 400);
+});
+
+test('actual death and interregnum are distinct public notifications; a rejected command creates neither', () => {
+    const T = contentTable(['castile', 'france']); const mat = T.s.mats[0];
+    mat.ruler.mortality = 'квадрат'; mat.ruler.illHealth = 1; const old = mat.ruler.name;
+    const card = T.get('EU_DATA').events.cards.find(c => c.id === '11A-4');
+    T.R.add('testMortalityFeed', { fields: { fail: 'bool?' }, apply(state, cmd) { T.R.secondary(state, card, 0, {}); return cmd.fail ? { ok: false, reason: 'test rollback' } : { ok: true }; } });
+    assert.equal(T.run({ t: 'testMortalityFeed', fail: true }).ok, false);
+    assert.equal(T.s.log.some(x => x.kind === 'characterDeath'), false);
+    assert.equal(T.run({ t: 'testMortalityFeed' }).ok, true);
+    const death = T.s.log.find(x => x.kind === 'characterDeath'), change = T.s.log.find(x => x.kind === 'rulerChange');
+    assert.equal(death.data.name, old); assert.equal(death.data.role, 'ruler'); assert.equal(death.seat, 0);
+    assert.equal(change.data.interregnum, true); assert.equal(change.data.previous, old); assert.equal(change.data.ruler, null);
+    const { hud, view } = hudFixture(); const notice = hud.formatLogEntry(change, view.seats, view);
+    assert.match(notice.headline, /МЕЖДУЦАРСТВИЕ/); assert.match(notice.detail, /1\/1\/1/);
+});
+
+test('real multi-use card command records its public card and selected action', () => {
+    const T = contentTable(['france', 'england']); const m = T.s.mats[0];
+    m.display = [{ id: 'MIL-05-1', uses: 4, used: 0 }]; m.monarch.mil = 5; m.manpowerExhausted = 3;
+    const result = T.run({ t: 'useDisplay', id: 'MIL-05-1', reward: 'manpower', targets: { pick: [] } });
+    assert.equal(result.ok, true, result.reason);
+    const row = T.s.log.find(x => x.kind === 'displayAction'); assert.equal(row.data.card, 'MIL-05-1'); assert.equal(row.data.action, 'manpower');
+});
+
+test('a bot really colonizes, and the resulting authority log reaches the feed', () => {
+    const T = contentTable(['castile', 'france']), m = T.s.mats[0];
+    m.bot = true; m.botPower = 5; m.botSpent = 0; m.botChart = 'colonize'; m.colonists = 3; m.claims = ['NEW ENGLAND']; m.ideas = ['DIP-IDEA-08'];
+    m.armies = ['BAY OF BISCAY', 'EASTERN ATLANTIC', 'NORTHWESTERN ATLANTIC'].map(where => ({ where, units: [{ type: 'lightShip', count: 1 }] }));
+    m.units = m.armies.flatMap(a => a.units.map(u => ({ ...u, where: a.where })));
+    const shown = []; Game.hud = { formatLogEntry: row => row, pushBotFeed: row => shown.push(row) }; Game._feedSeen = null; Game._lastLogSeq = 0;
+    Game._emitBotFeed(T.View.build(T.s, 1));
+    const result = T.run({ t: 'botTurn' }); assert.equal(result.ok, true, result.reason);
+    assert.ok(m.colonies.some(c => c.area === 'NEW ENGLAND'));
+    Game._emitBotFeed(T.View.build(T.s, 1)); assert.ok(shown.some(r => r.kind === 'colonize' && r.data.area === 'NEW ENGLAND'));
+    const { hud, view } = hudFixture();
+    const f = hud.formatLogEntry(shown.find(r => r.kind === 'colonize'), view.seats, view);
+    assert.match(f.headline, /Колонизировал/); assert.match(f.detailHtml, /data-map-kind=/);
+});
+
+test('leader assigned inside another procedure is recorded, with location and without false deaths', () => {
+    const T = contentTable(['france', 'england']);
+    T.R.add('testLeaderFeed', { fields: {}, apply(state) { state.mats[0].general = { name: 'Example', where: 'ILE DE FRANCE' }; return { ok: true }; } });
+    assert.equal(T.run({ t: 'testLeaderFeed' }).ok, true);
+    const log = T.s.log.find(r => r.kind === 'leaderChange');
+    assert.equal(log.data.name, 'Example'); assert.equal(log.data.where, 'ILE DE FRANCE');
+    assert.equal(T.s.log.some(r => r.kind === 'characterDeath'), false);
+});
+
+test('journal retains separate identical actions rather than collapsing repeated moves', () => {
+    const { hud, view } = hudFixture(); const logEl = { innerHTML: '' };
+    hud.root = { querySelector: selector => selector === '[data-log]' ? logEl : null };
+    view.log = Array.from({ length: 2 }, (_, i) => ({ seq: i + 1, at: '1.1', seat: 1, kind: 'bot', data: { action: 'Recruit', where: 'ILE DE FRANCE', units: 1 } }));
+    hud._renderLog(view, view.seats); assert.equal((logEl.innerHTML.match(/Набор войск/g) || []).length, 2);
+});

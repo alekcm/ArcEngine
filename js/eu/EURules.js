@@ -429,6 +429,35 @@ const EURules = {
 
         // The journal line is part of the command's effect and appears exactly once,
         // here — no screen writes its own "игрок сказал" line.
+        // Report actual ruler transitions, including those caused by Events,
+        // battle and nested rule procedures, not only the appoint command.
+        // Nested commands may have reported the same final transition already.
+        if (snapshot.phase === 'play') for (const [key, mat] of Object.entries(state.mats || {})) {
+            const old = snapshot.mats?.[key];
+            if (!old || !mat || old.id !== mat.id) continue;
+            const beforeRuler = old.interregnum ? null : old.ruler?.name || null;
+            const afterRuler = mat.interregnum ? null : mat.ruler?.name || null;
+            const vacant = !!mat.interregnum || !mat.ruler;
+            if (beforeRuler === afterRuler && (!!old.interregnum || !old.ruler) === vacant) continue;
+            const already = state.log.some(e => e.seq > snapshot.seq && e.kind === 'rulerChange'
+                && e.data?.seat === +key && e.data?.ruler === afterRuler && e.data?.interregnum === vacant);
+            if (!already) EURules.log(state, { kind: 'rulerChange', data: { seat: +key, previous: beforeRuler,
+                ruler: afterRuler, interregnum: vacant } }, +key);
+        }
+        if (snapshot.phase === 'play') for (const [key, mat] of Object.entries(state.mats || {})) {
+            const old = snapshot.mats?.[key];
+            if (!old || !mat || old.id !== mat.id) continue;
+            for (const role of ['general', 'admiral']) {
+                const beforeLeader = old[role], leader = mat[role];
+                if (!leader || (beforeLeader?.name === leader.name && beforeLeader?.where === leader.where)) continue;
+                // A regular appointment already provides these details.
+                if (result?.log?.kind === 'appoint' && +key === seat && result.log.data?.as === role) continue;
+                const already = state.log.some(e => e.seq > snapshot.seq && e.kind === 'leaderChange'
+                    && e.data?.seat === +key && e.data?.role === role && e.data?.name === leader.name && e.data?.where === (leader.where || null));
+                if (!already) EURules.log(state, { kind: 'leaderChange', data: { seat: +key, role, name: leader.name || '',
+                    previous: beforeLeader?.name || null, where: leader.where || null, ruler: !!leader.ruler } }, +key);
+            }
+        }
         if (result && result.log) EURules.log(state, result.log, seat);
         const changed = JSON.stringify({ ...state, seq: 0 }) !== before;
         if (changed) state.seq++;
@@ -6566,8 +6595,11 @@ function woundCharacter(state, mat, role, tokens, character = mat[role]) {
     if (!character) return null;
     character.illHealth = (character.illHealth || 0) + tokens;
     const health = character.illHealth, dead = health >= EURulesData.CHARACTERS.ILL_HEALTH_LIMIT;
-    if (dead) discardCharacterRole(state, mat, role, character);
-    else if (role === 'ruler' && mat.general?.ruler) mat.general.illHealth = health;
+    if (dead) {
+        const seat = seatOfRealm(state, mat.id);
+        EURules.log(state, { kind: 'characterDeath', data: { seat, role, name: character.name || '' } }, seat);
+        discardCharacterRole(state, mat, role, character);
+    } else if (role === 'ruler' && mat.general?.ruler) mat.general.illHealth = health;
     return { health, dead, role };
 }
 function queueRulerReaction(state, task, realm) {
@@ -17469,7 +17501,18 @@ function scriptExecuteSelection(state, task, selected) {
     if (task.step.op === 'returnAlliedUnits') { applyAlliedReturn(state, matOf(state, task.who), task.step, selected); return; }
     if (scriptExtendedSelection(state, task, selected)) return;
     const s = task.step, mem = scriptMemory(state, task), p = state.contentEvent, mat = matOf(state, task.who);
-    if (s.op === 'select') { mem[s.key] = selected; return; }
+    if (s.op === 'select') {
+        mem[s.key] = selected;
+        // Record only public map selections, and call them selections rather
+        // than completed effects (a later step may be refused or conditional).
+        if (['areas', 'towns', 'provinces', 'seas'].includes(s.selector?.kind)) {
+            const rows = scriptSelectForEffect(state, task);
+            const targets = selected.map(id => rows.find(r => r.id === id)).filter(Boolean)
+                .map(row => row.name || row.area || row.id).filter(Boolean);
+            if (targets.length) p.steps.push({ op: 'selection', who: task.who, targets });
+        }
+        return;
+    }
     const rows = scriptSelectForEffect(state, task);
     const gainSelector = s.op === 'relation' ? relationGainSelector(state, task) : null;
     if (s.op === 'relation' && !mat && s.type === 'alliance' && optionalRule(state, 'OR17') && EUNpr.isNpr(state, task.who)) {
@@ -21850,6 +21893,13 @@ EURules.add('useDisplay', {
         const choice = variant.choices[0];
         if (picks.length !== (choice?.count || 0) || picks.some(id => !choice?.options.includes(id)) || choice && !choice.repeated && new Set(picks).size !== picks.length) return { ok: false, reason: 'выберите допустимые цели действия' };
         const display = mat.display.find(d => d.id === cmd.id), face = cardById(display.id), cfg = EURulesData.DISPLAY;
+        // Choice labels are public board entities; save the resolved names before
+        // indices in another Realm's token arrays can change.
+        const targetDetails = picks.map(id => {
+            if (choice?.labels?.[id]) return choice.labels[id];
+            if (cmd.reward === 'sabotage') { const pair = JSON.parse(id); return pair[1]; }
+            return id;
+        });
         let uses = 1, power = cfg.SPY_POWER;
         if (face.group === 'DIP-05') {
             mat.monarch.dip -= power;
@@ -21886,7 +21936,7 @@ EURules.add('useDisplay', {
             if (face.group === 'DIP-05') mat.spyNetworksUsed = (mat.spyNetworksUsed || 0) + 1;
         }
         if (cmd.reward !== 'tactics') { mat.hasTakenTurn = true; advanceTurn(state, ctx.seat); }
-        return { ok: true, log: { kind: 'displayAction', data: { card: display.id, action: cmd.reward, uses, power, targets: picks } } };
+        return { ok: true, log: { kind: 'displayAction', data: { seat: ctx.seat, card: display.id, action: cmd.reward, uses, power, targets: picks, targetDetails } } };
     },
 });
 EURules.displayDecisions = displayDecisions;
@@ -22895,7 +22945,7 @@ EURules.add('appoint', {
         const card = hand.find(c => c.instance === cmd.instance);
         hand.splice(hand.indexOf(card), 1);
         return { ok: true, log: { kind: 'appoint', data: {
-            seat: ctx.seat, card: face.id, as, name: ch.name,
+            seat: ctx.seat, card: face.id, as, name: ch.name, where: as === 'general' || as === 'admiral' ? (cmd.where || null) : null,
             ducats: as === 'advisor' ? (ch.upkeep || 0) : 0,
             power: as === 'advisor' || as === 'ruler' ? 0 : (ch.appoint || 0),
         } } };

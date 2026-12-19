@@ -732,7 +732,7 @@ const EUView = {
             // What the Draw Phase is waiting for, and what keeping a card costs.
             draw: { phase: state.turn.phase === 'draw', cost: EUBudget.keepCost(1),
                 size: EURulesData.CARDS.DRAW },
-            log: state.log.slice(-120).map(entry => {
+            log: state.log.slice(-400).map(entry => {
                 // Hiding the private reveal panel is insufficient if its cards
                 // still travel to every client in the shared journal payload.
                 if (entry.seat === seat) return entry;

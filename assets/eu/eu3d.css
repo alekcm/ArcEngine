@@ -1620,3 +1620,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .bot-feed-item .eu-maplink, .activity-idea-link { display: inline; padding: 0; border: 0; border-bottom: 1px dotted currentColor; background: transparent; color: #9ddbe5; font: inherit; text-align: left; cursor: pointer; }
 .activity-close { flex: 0 0 auto; padding: 0 4px; border: 0; background: transparent; color: #e0d8bf; font-size: 16px; cursor: pointer; }
 #eu-bot-feed[hidden] { display: none; }
+.activity-toolbar { display: flex; gap: 5px; align-items: center; padding: 5px 8px; background: #0f2228ed; border: 1px solid #c9b07488; }
+.activity-toolbar button { border: 0; padding: 2px 5px; background: transparent; color: #f2ead2; font: inherit; cursor: pointer; }
+.activity-toolbar button:hover { text-decoration: underline; }
+.activity-card-link { display: inline; padding: 0; border: 0; border-bottom: 1px dotted currentColor; background: transparent; color: #9ddbe5; font: inherit; cursor: pointer; }
