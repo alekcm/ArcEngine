@@ -735,9 +735,18 @@ const EUView = {
             log: state.log.slice(-120).map(entry => {
                 // Hiding the private reveal panel is insufficient if its cards
                 // still travel to every client in the shared journal payload.
-                if (entry.kind !== 'tradeDraw' || entry.seat === seat) return entry;
-                const { cards, ...data } = entry.data || {};
-                return { ...entry, data: { ...data, count: (cards || []).length } };
+                if (entry.seat === seat) return entry;
+                if (entry.kind === 'tradeDraw' || entry.kind === 'draw') {
+                    const { cards, ...data } = entry.data || {};
+                    return { ...entry, data: { ...data, count: data.count ?? (cards || []).length } };
+                }
+                // A kept Action Card remains in a human's private hand. Bot deck
+                // cards and discarded or played Action Cards are public instead.
+                if (entry.kind === 'keep') {
+                    const { card, ...data } = entry.data || {};
+                    return { ...entry, data };
+                }
+                return entry;
             }),
             you: { seat: Number.isInteger(seat) ? seat : null, role, name: me ? me.name : null },
             actions: this.ACTIONS[role] || [],

@@ -396,7 +396,9 @@ const EUHud = {
         }
         if (d.eventOpen) this.openCard(d.eventOpen, 'event');
         if (d.cardOpenEvent) this.openCard(d.cardOpenEvent, 'event');
-        if ('openLogTab' in d) { this.setTab('log'); if (this._els.botFeed) this._els.botFeed.hidden = true; }
+        if ('openLogTab' in d) { this.setTab('log'); }
+        if (d.activityIdea) { this.openActivityIdea(d.activityIdea); return; }
+        if (d.activityDismiss) { this._dismissActivity(d.activityDismiss); return; }
         if (d.highlightRealm && this._onViewAction) {
             this._onViewAction('mapLink', { kind: 'realm', id: d.highlightRealm, label: EUPresentation.realm(d.highlightRealm) });
         }
@@ -650,6 +652,40 @@ const EUHud = {
         let detailHtml = '';
         const linkArea = a => `<button type="button" class="eu-maplink" data-map-kind="area" data-map-id="${P.esc(a)}" data-map-label="${P.esc(P.area(a))}">${P.esc(P.area(a))}</button>`;
         const linkRealm = id => `<button type="button" class="eu-maplink" data-map-kind="realm" data-map-id="${P.esc(id)}" data-map-label="${P.esc(P.realm(id))}">${P.esc(P.realm(id))}</button>`;
+        const linkCity = name => `<button type="button" class="eu-maplink" data-map-kind="city" data-map-id="${P.esc(name)}" data-map-label="${P.esc(P.city(name))}">${P.esc(P.city(name))}</button>`;
+        const linkIdea = id => {
+            const data = typeof EU_DATA !== 'undefined' ? EU_DATA.ideas : null;
+            const face = [...(data?.ideas || []), ...(data?.ddIdeas || []), ...(data?.governmentForms || [])].find(f => f.id === id || f.title === id);
+            return `<button type="button" class="activity-idea-link" data-activity-idea="${P.esc(id)}">${P.esc(P.title(face?.title || id))}</button>`;
+        };
+        const year = view?.opts?.startYear;
+        const geography = typeof EUGeography !== 'undefined' ? EUGeography : null;
+        const location = raw => {
+            if (typeof raw !== 'string' || !raw) return '';
+            const name = raw.replace(/^\d+:(?:v:\d+:|c:)?/, '').replace(/^occupied:/, '');
+            const city = geography?.provinceName?.(name, year);
+            if (city) {
+                const area = geography.province?.(city, year)?.area;
+                return linkCity(city) + (area ? ` · ${linkArea(area)}` : '');
+            }
+            const area = geography?.areaName?.(name, year);
+            if (area) return linkArea(area);
+            const sea = geography?.seaName?.(name);
+            return sea ? `<button type="button" class="eu-maplink" data-map-kind="sea" data-map-id="${P.esc(sea)}" data-map-label="${P.esc(P.sea(sea))}">${P.esc(P.sea(sea))}</button>` : '';
+        };
+        const eventTargets = steps => {
+            const verbs = { develop: 'Развит город', province: 'Провинция', unrest: 'Беспокойство', claim: 'Претензия',
+                influence: 'Влияние', faith: 'Религия', rebels: 'Мятежники', dnpr: 'Расширение державы', removeHoldings: 'Изменены владения',
+                moveCapital: 'Столица', blockade: 'Блокада', townToDnpr: 'Провинция', botDevelop: 'Развит город' };
+            const out = [];
+            for (const step of steps || []) {
+                if (!step || !verbs[step.op]) continue;
+                const ids = Array.isArray(step.targets) ? step.targets : [step.province || step.area || step.town].filter(Boolean);
+                const links = ids.map(location).filter(Boolean);
+                if (links.length) out.push(`${P.esc(verbs[step.op])}: ${links.join(', ')}`);
+            }
+            return out.join('<br>');
+        };
         if (peace) {
             detail = P.realm(d.realm)
                 + (d.exchange?.tax ? ` · обмен по ${d.exchange.tax} нал.: ${d.exchange.toBot.map(c => P.city(c)).join(', ')} ↔ ${d.exchange.toEnemy.map(c => P.city(c)).join(', ')}` : '')
@@ -663,6 +699,20 @@ const EUHud = {
             const opt = d.option ? ` (${ru ? 'вар.' : 'opt.'} ${d.option})` : '';
             const noFx = Array.isArray(d.steps) && d.steps.length === 1 && d.steps[0].op === 'botNoApplicableEffects';
             detail = `«${title}»${opt}${noFx ? (ru ? ' · без эффекта' : ' · no effect') : ''}`;
+            const chosen = card && d.option && (card.options || []).find(o => (o.key || o.choice) === d.option);
+            const localized = chosen && P.eventOption(card.id, chosen);
+            const rules = localized?.text || (!chosen && card ? P.eventText(card) : '');
+            const targets = eventTargets(d.steps);
+            const answers = (d.decisions || []).map(answer => {
+                const who = (seats || []).find(s => Number(s.seat) === Number(answer.seat));
+                const option = card?.options?.find(o => (o.key || o.choice) === answer.option || (o.key || o.choice) === String(answer.option).split('-')[0]);
+                const loc = option && P.eventOption(card.id, option);
+                return `${P.esc(who?.realm ? P.realm(who.realm) : who?.name || 'Игрок')}: ${P.esc(answer.option || '')}${loc?.title ? ' · ' + P.rich(loc.title) : ''}${loc?.text ? ' — ' + P.rich(loc.text) : ''}`;
+            }).join('<br>');
+            detailHtml = P.esc(detail) + (localized?.title ? ' · <b>' + P.rich(localized.title) + '</b>' : '')
+                + (rules ? '<div class="activity-event-text"><b>Текст события:</b> ' + P.rich(rules) + '</div>' : '')
+                + (answers ? '<div class="activity-event-text"><b>Решения игроков:</b><br>' + answers + '</div>' : '')
+                + (targets ? '<div class="activity-targets">' + targets + '</div>' : '');
         } else if (kind === 'eventPending') {
             const card = d.event && P.eventCard ? P.eventCard(d.event) : null;
             const title = P.title((card && card.title) || d.event || '');
@@ -673,7 +723,38 @@ const EUHud = {
         } else if (kind === 'bot') {
             const act = botActions[d.action] || d.action || '';
             headline = act ? `${ru ? 'Бот:' : 'Bot:'} ${act}` : headline;
-            detail = d.card ? `${ru ? 'карта' : 'card'} #${d.card}${d.paid ? ` · −${d.paid} ${ru ? 'очк.' : 'pt'}` : ''}` : (d.why || '');
+            const labels = { War:'Объявил войну', Siege:'Осада и захват', March:'Марш армии', Recruit:'Набор войск',
+                Research:'Изучил идею', Alliance:'Заключил союз', Marriage:'Заключил брак', Claim:'Получил претензию',
+                Influence:'Разместил влияние', Convert:'Обратил область', Focus:'Сменил фокус', Core:'Сделал область щитовой',
+                Covert:'Тайное действие', Spy:'Шпионаж', ExploreClaim:'Исследовал территорию', ExploreSail:'Поход флота',
+                ExploreRoll:'Бросок исследования', NavalTrade:'Морская торговля', Pass:'Пас', Defend:'Оборона',
+                ClearUnrest:'Подавил беспокойство', CLEANSE_HERESY:'Борьба с ересью' };
+            headline = labels[d.action] || (d.card ? `Бот: ${act || 'карта'}` : `Бот: ${act || 'действие'}`);
+            const bits = [];
+            if (d.card) {
+                bits.push(`${d.action === 'NavalTrade' ? 'Торговая карта' : 'Карта бота'} №${P.esc(d.card)}${typeof d.paid === 'number' ? ` · сила: ${P.esc(d.paid)}` : ''}`);
+                const card = d.action !== 'NavalTrade' && typeof EUBot !== 'undefined' && EUBot.deck().find(c => c.id === d.card);
+                if (card) {
+                    const words = { Event:'Событие', Military:'Военное', Diplomatic:'Дипломатия', Administrative:'Администрация', Naval:'Морское', Explore:'Исследование', Colonize:'Колонизация', Focus:'Фокус', War:'Война' };
+                    const name = x => words[x] || x;
+                    bits.push(`Направление: ${P.esc(name(card.first))}${card.second ? ' / ' + P.esc(name(card.second)) : ''} · сила ${P.esc(card.power)}${card.war ? ' · война: ' + P.esc(name(card.war)) : ''}${card.discard ? ' · сброс: ' + P.esc(name(card.discard)) : ''}`);
+                }
+            }
+            if (d.idea) bits.push(linkIdea(d.idea));
+            if (d.realm) bits.push(linkRealm(d.realm));
+            if (d.target && typeof d.target === 'string') bits.push(linkRealm(d.target));
+            if (d.from) bits.push((location(d.from) || P.esc(P.entity(d.from))) + (d.to ? ' → ' + (location(d.to) || P.esc(P.entity(d.to))) : ''));
+            else if (d.to) bits.push(location(d.to) || P.esc(P.entity(d.to)));
+            if (d.area || d.where) bits.push(location(d.area || d.where) || P.esc(P.entity(d.area || d.where)));
+            if (Array.isArray(d.provinces)) bits.push(d.provinces.map(p => location(p.name || p) || P.esc(p.name || p)).join(', '));
+            if (typeof d.units === 'number') bits.push(`${P.esc(d.units)} отрядов`);
+            if (d.battle === true) bits.push('начался бой');
+            if (d.focus) bits.push('Фокус: ' + P.esc(P.entity(d.focus)));
+            if (d.count != null) bits.push('Количество: ' + P.esc(d.count));
+            if (d.converted?.to) bits.push('Религия: ' + P.esc(P.religion(d.converted.to).label));
+            if (d.refused) bits.push('Не выполнено: ' + P.esc(d.refused));
+            detailHtml = bits.filter(Boolean).join(' · ');
+            detail = d.card ? `Карта бота №${d.card}` : (d.why || '');
         } else if (kind === 'influence') {
             const entries = d.lines && typeof d.lines === 'object' ? Object.entries(d.lines) : (d.area ? [[d.area, d.count || 1]] : []);
             detailHtml = entries.map(([a, n]) => `+${n} ${linkArea(a)}`).join(', ');
@@ -683,9 +764,52 @@ const EUHud = {
             if (foe) { detailHtml = linkRealm(foe); detail = P.realm(foe); }
         } else if (kind === 'recruit' && Array.isArray(d.lines)) {
             detail = d.lines.map(l => `+${l.count || 1} ${P.entity(l.type)} · ${P.area(l.where)}`).join(', ');
+            detailHtml = d.lines.map(l => `+${P.esc(l.count || 1)} ${P.esc(P.entity(l.type))} · ${location(l.where) || P.esc(P.entity(l.where))}`).join(', ');
         } else if (kind === 'move' && (d.from || d.to)) {
             detailHtml = `${d.from ? linkArea(d.from) + ' → ' : ''}${d.to ? linkArea(d.to) : ''}`;
             detail = `${d.from ? P.area(d.from) + ' → ' : ''}${d.to ? P.area(d.to) : ''}`;
+            if (d.battle) { headline = 'Марш: начался бой'; detailHtml += ' · начался бой'; }
+        } else if (kind === 'diplomacy') {
+            headline = 'Заключил соглашение';
+            const terms = (d.types || []).map(t => t === 'marriage' ? 'династический брак' : t === 'alliance' ? 'союз' : t);
+            const cities = (d.provinces || []).map(p => location(p.province) || P.esc(p.province || ''));
+            detailHtml = [d.target ? linkRealm(d.target) : '', P.esc(terms.join(', ')), cities.join(', ')].filter(Boolean).join(' · ');
+            detail = d.target ? P.realm(d.target) : '';
+        } else if (kind === 'playCard') {
+            const face = typeof EU_DATA !== 'undefined' ? EU_DATA.cards?.cards?.find(c => c.id === d.card) : null;
+            headline = 'Сыграл карту действия'; detail = P.title(d.title || face?.title || d.card || '');
+            const text = face ? P.cardText(face) : '';
+            detailHtml = P.esc(detail) + (text ? '<div class="activity-event-text">' + P.rich(text) + '</div>' : '')
+                + (eventTargets(d.steps) ? '<div class="activity-targets">' + eventTargets(d.steps) + '</div>' : '');
+        } else if (['claim', 'core', 'convert', 'naval'].includes(kind)) {
+            const raw = d.area || d.where || d.to;
+            detail = raw ? P.entity(raw) : ''; detailHtml = raw ? location(raw) || P.esc(detail) : '';
+        } else if (kind === 'swapIdea') {
+            headline = 'Сменил идею'; detail = P.title(d.to || '');
+            detailHtml = (d.from ? linkIdea(d.from) + ' → ' : '') + (d.to ? linkIdea(d.to) : '');
+        } else if (kind === 'research') {
+            headline = 'Изучил идею'; detail = P.title(d.idea || '');
+            detailHtml = d.idea ? linkIdea(d.idea) : '';
+        } else if (kind === 'siege') {
+            headline = d.failed ? 'Осада не удалась' : 'Осада и захват';
+            const names = (d.provinces || []).map(p => location(p.name || p) || P.esc(p.name || p));
+            detailHtml = (d.where ? (location(d.where) || P.esc(P.entity(d.where))) : '') + (names.length ? ' · ' + names.join(', ') : '');
+            detail = d.where || '';
+        } else if (kind === 'alliance' || kind === 'marriage' || kind === 'subjugate') {
+            headline = kind === 'alliance' ? 'Заключил союз' : kind === 'marriage' ? 'Заключил брак' : 'Подчинил державу';
+            if (d.realm) { detail = P.realm(d.realm); detailHtml = linkRealm(d.realm); }
+        } else if (kind === 'religion') {
+            headline = d.action === 'convertArea' ? 'Обратил область' : 'Изменил религию';
+            const place = d.area ? location(d.area) : '';
+            const faith = d.to ? P.religion(d.to).label : '';
+            detail = faith; detailHtml = [place, faith && P.esc(faith)].filter(Boolean).join(' · ');
+        } else if (kind === 'draw') {
+            headline = 'Взял карты действий'; detail = `${d.count || 0} карт${Array.isArray(d.cards) ? ': ' + d.cards.join(', ') : ''}`;
+        } else if (kind === 'keep') {
+            headline = 'Оставил карту'; detail = d.paid != null ? `Заплатил ${d.paid} дукатов` : '';
+        } else if (kind === 'fight') {
+            headline = 'Бой'; detail = d.where || '';
+            detailHtml = d.where ? location(d.where) || P.esc(P.entity(d.where)) : '';
         } else if (d.title) {
             detail = P.title(d.title);
         } else if (d.where) {
@@ -697,7 +821,16 @@ const EUHud = {
         } else if (d.phase) {
             detail = L('phase.' + d.phase) !== 'phase.' + d.phase ? L('phase.' + d.phase) : d.phase;
         }
-        return { realmId, realmName, headline, detail, detailHtml, peace, kind, isBot: !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
+        const publicSteps = new Set(['develop', 'province', 'unrest', 'claim', 'influence', 'faith', 'rebels', 'dnpr', 'removeHoldings', 'moveCapital', 'blockade', 'townToDnpr', 'botDevelop']);
+        const stepPlace = (d.steps || []).filter(step => publicSteps.has(step.op)).flatMap(step => Array.isArray(step.targets) ? step.targets : [step.province || step.area || step.town].filter(Boolean))[0];
+        const rawPlace = (d.provinces || [])[0]?.name || stepPlace || d.area || d.where || (kind !== 'religion' ? d.to : null);
+        const place = typeof rawPlace === 'string' ? rawPlace.replace(/^\d+:(?:v:\d+:|c:)?/, '').replace(/^occupied:/, '') : '';
+        const city = place && geography?.provinceName?.(place, year), area = place && geography?.areaName?.(place, year), sea = place && geography?.seaName?.(place);
+        const nav = (d.idea || (kind === 'swapIdea' && d.to)) ? { kind: 'idea', id: d.idea || d.to } : city ? { kind: 'city', id: city, label: P.city(city) }
+            : area ? { kind: 'area', id: area, label: P.area(area) } : sea ? { kind: 'sea', id: sea, label: P.sea(sea) }
+                : ['declareWar', 'warOnNpr', 'alliance', 'marriage', 'subjugate', 'diplomacy'].includes(kind) || kind === 'bot' && ['War', 'Alliance', 'Marriage'].includes(d.action)
+                    ? (d.target || d.realm || d.npr ? { kind: 'realm', id: d.target || d.realm || d.npr, label: P.realm(d.target || d.realm || d.npr) } : null) : null;
+        return { realmId, realmName, actorName: seat?.name || realmName, headline, detail, detailHtml, nav, peace, kind, isBot: !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
     },
 
     _renderLog(view, seats) {
@@ -726,17 +859,31 @@ const EUHud = {
         }).join('') || '<li class="muted">' + P.esc(L('log.empty')) + '</li>';
     },
 
+    /** Open a public Idea by id or printed title, even after it leaves the display. */
+    openActivityIdea(id) {
+        const P = EUPresentation, data = typeof EU_DATA !== 'undefined' ? EU_DATA.ideas : null;
+        const faces = [...(data?.ideas || []), ...(data?.ddIdeas || []), ...(data?.governmentForms || [])];
+        const face = faces.find(f => f.id === id || f.title === id);
+        if (!face) return this.toast('Описание идеи не найдено');
+        const loc = P.idea(face);
+        this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogKind = null;
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Идея · ${P.esc(face.id)}</span><h2 id="eu-dialog-title">${P.esc(loc.title)}</h2><div class="rules-text">${P.rich(loc.text)}</div></div>`;
+        if (!this._els.dialog.open) this._els.dialog.showModal();
+    },
     pushBotFeed(entry) {
         const el = this._els && this._els.botFeed;
         if (!el || !entry || this._lobbyVisible) return;
-        const P = EUPresentation;
-        const id = entry.seq || Date.now();
-        this._botFeedItems = (this._botFeedItems || []).filter(it => it.id !== id).slice(-2);
-        const timer = setTimeout(() => {
-            this._botFeedItems = (this._botFeedItems || []).filter(it => it.id !== id);
-            this._drawBotFeed();
-        }, 5500);
+        const id = String(this._activityCounter = (this._activityCounter || 0) + 1);
+        const timer = setTimeout(() => this._dismissActivity(id), 30000);
+        this._botFeedItems = this._botFeedItems || [];
         this._botFeedItems.push({ id, entry, timer });
+        while (this._botFeedItems.length > 8) clearTimeout(this._botFeedItems.shift().timer);
+        this._drawBotFeed();
+    },
+    _dismissActivity(id) {
+        const item = (this._botFeedItems || []).find(it => it.id === String(id));
+        if (item) clearTimeout(item.timer);
+        this._botFeedItems = (this._botFeedItems || []).filter(it => it.id !== String(id));
         this._drawBotFeed();
     },
     _drawBotFeed() {
@@ -745,7 +892,16 @@ const EUHud = {
         const list = this._botFeedItems || [];
         if (!list.length) { el.hidden = true; el.innerHTML = ''; return; }
         const P = EUPresentation;
-        el.innerHTML = list.map(({ entry: f }) => `<button type="button" class="bot-feed-item${f.kind === 'eventPending' ? ' is-urgent' : ''}" data-open-log-tab="1">${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<span><b>${P.esc(f.realmName)}</b> · ${P.esc(f.headline)}${f.detail ? `: <em>${P.esc(f.detail)}</em>` : ''}</span></button>`).join('');
+        el.innerHTML = list.slice().reverse().map(({ id, entry: f }) => {
+            const actor = f.isBot ? `Бот ${f.realmName || f.actorName || ''}`
+                : [f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · ');
+            const detail = f.detailHtml || P.esc(f.detail || '');
+            const nav = f.nav?.kind === 'idea' ? `data-activity-idea="${P.esc(f.nav.id)}"`
+                : f.nav ? `data-map-kind="${P.esc(f.nav.kind)}" data-map-id="${P.esc(f.nav.id)}" data-map-label="${P.esc(f.nav.label || f.nav.id)}"` : 'data-open-log-tab="1"';
+            return `<article class="bot-feed-item${f.kind === 'eventPending' ? ' is-urgent' : ''}">
+                ${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<div class="activity-copy"><button type="button" class="activity-head" ${nav}><b>${P.esc(actor)}</b> · ${P.esc(f.headline)}</button>${detail ? `<div class="activity-detail">${detail}</div>` : ''}</div>
+                <button type="button" class="activity-close" data-activity-dismiss="${P.esc(id)}" aria-label="Закрыть уведомление">×</button></article>`;
+        }).join('');
         el.hidden = false;
     },
 

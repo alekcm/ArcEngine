@@ -87,7 +87,7 @@ const EUGame3D = {
         this.selected = null; this.selectedArea = null; this.selectedArmy = null;
         this.selectedNavy = null; this.selectedTradeNode = null; this.selectedSea = null;
         this.moveMode = false; this.navalMode = false;
-        this._pendingStart = null; this._entered = false; this._stopAutoBot();
+        this._pendingStart = null; this._entered = false; this._feedSeen = null; this._lastLogSeq = 0; this._stopAutoBot();
         hud.onAction(action => this.action(action));
         if (hud.onViewAction) hud.onViewAction((action, payload) => {
             if (action === 'zoom-in') world.zoomBy(0.82);
@@ -654,30 +654,32 @@ const EUGame3D = {
 
     _emitBotFeed(view) {
         const log = view && view.log || [];
-        if (!this._lastLogSeq) {
-            this._lastLogSeq = log.length ? (log[log.length - 1].seq || log.length) : 0;
-            return;
+        const interesting = new Set(['bot', 'draw', 'keep', 'discard', 'event', 'eventPending', 'influence', 'move', 'recruit', 'naval', 'declareWar', 'warOnNpr', 'diplomacy', 'alliance', 'marriage', 'peace', 'playCard', 'trade', 'pass', 'research', 'swapIdea', 'claim', 'core', 'convert', 'religion', 'focus', 'siege', 'fight', 'subjugate', 'displayAction', 'surrender']);
+        // Entries created by a single command share a sequence number. Count
+        // each occurrence, not just seq, so an Event and the Bot card that
+        // triggered it both survive duplicate broadcasts and reconnects.
+        const counts = new Map();
+        const current = log.map(row => {
+            const seq = Number(row.seq) || 0;
+            const n = (counts.get(seq) || 0) + 1; counts.set(seq, n);
+            return { row, seq, n };
+        });
+        if (!this._feedSeen || (log.length && Math.max(...counts.keys()) < this._lastLogSeq)) {
+            this._feedSeen = counts; this._lastLogSeq = log.length ? Math.max(...counts.keys()) : 0; return;
         }
-        const interesting = new Set(['event', 'eventPending', 'influence', 'move', 'recruit', 'naval', 'declareWar', 'warOnNpr', 'diplomacy', 'peace', 'playCard', 'trade', 'pass', 'research', 'claim', 'core', 'convert', 'surrender']);
-        const seen = new Set();
-        let maxSeq = this._lastLogSeq;
-        for (const row of log) {
-            const seq = row.seq || 0;
-            if (seq <= this._lastLogSeq) continue;
-            if (seq > maxSeq) maxSeq = seq;
-            if (!interesting.has(row.kind)) continue;
+        for (const { row, seq, n } of current) {
+            if (n <= (this._feedSeen.get(seq) || 0) || !interesting.has(row.kind)) continue;
             const d = row.data || {};
-            const authorSeat = Number.isInteger(d.seat) && ['event', 'peace', 'diplomacy', 'playCard'].includes(row.kind) ? d.seat : row.seat;
-            const mat = view.mats && view.mats[authorSeat];
-            if (!mat || !mat.bot) continue;
-            const sig = `${row.kind}|${authorSeat}|${d.event || ''}|${d.option || ''}|${d.realm || ''}|${d.area || ''}`;
-            if (seen.has(sig)) continue;
-            seen.add(sig);
+            // botTurn wraps the actual logged command; it is not another action.
+            if (row.kind === 'bot' && d.cmd) continue;
+            const authorSeat = Number.isInteger(d.seat) && row.kind !== 'eventPending' ? d.seat : row.seat;
+            if (!view.mats?.[authorSeat] && row.kind !== 'eventPending') continue;
             if (this.hud && typeof this.hud.formatLogEntry === 'function' && typeof this.hud.pushBotFeed === 'function') {
                 this.hud.pushBotFeed(this.hud.formatLogEntry(row, view.seats || [], view));
             }
         }
-        this._lastLogSeq = maxSeq;
+        this._feedSeen = counts;
+        if (log.length) this._lastLogSeq = Math.max(...counts.keys());
     },
 
     _showMoveTargets(names, opts = {}) {
