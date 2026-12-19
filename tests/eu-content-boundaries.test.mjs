@@ -109,7 +109,8 @@ test('S2-07 France removes exactly 03/04/11/12 throughout Age I, then uses its o
     P.R.endRoundBots(P.s); assert.equal(m.botDeck.length, 20); assert.ok(ids.every(id => !m.botDeck.includes(id)));
     P.s.turn.age = 2;
     const next = P.get('scenarioBotDeck')(P.s, m), printed = P.get('EUBot').deckFor('france', 2);
-    assert.deepEqual(plain(next), plain(printed));
+    // Solo p. 5: the deck is shuffled at setup, so compare its composition, not its order.
+    assert.deepEqual({ ...plain(next), deck: [...next.deck].sort() }, { ...plain(printed), deck: [...printed.deck].sort() });
 });
 
 test('Bot Cleanup updates total Manpower, never refills three Available on top of a full Army', () => {

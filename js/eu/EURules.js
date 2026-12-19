@@ -2644,6 +2644,18 @@ function romaControllingPR(state) {
     const id = romaPlayerController(state), mat = matOf(state, id);
     return mat && EURulesData.CURIA.CATHOLIC.includes(String(mat.religion || '').toLowerCase()) ? id : null;
 }
+/** May this Realm receive one more Cardinal on the track? The same refusals the
+ *  `cardinal` command prints, read ahead so a bot's chart can take its printed
+ *  escape ("Perform second Action on card instead") rather than stop on a refusal. */
+EURules.canPlaceCardinal = function canPlaceCardinal(state, realmId) {
+    const target = matOf(state, realmId);
+    if (!target) return { ok: false, reason: 'нет такой державы' };
+    if (scenarioOf(state)?.id === 'S1-02' && target.id === 'papal-states') return { ok: false, reason: 'Папская область контролирует только Roma Cardinal в этом сценарии' };
+    if (romaControllingPR(state) === target.id) return { ok: false, reason: 'контролирующая Roma держава не может получать других кардиналов' };
+    const catholic = EURulesData.CURIA.CATHOLIC.includes(String(target.religion || '').toLowerCase());
+    if (!catholic && !scenarioOf(state)?.rules?.sejm) return { ok: false, reason: 'кардиналы бывают только у католических держав' };
+    return { ok: true, reason: '' };
+};
 function romaAlliance(state, id) {
     const mat = matOf(state, id), papal = matOf(state, 'papal-states');
     return !!mat && ((mat.alliances || []).includes('papal-states') || (papal?.alliances || []).includes(id));
@@ -4768,8 +4780,10 @@ EURules.add('research', {
         }
         if (face.title === 'Serfdom' && hasContentIdea(mat, 'Mass Conscription')) return { ok: false, reason: 'Mass Conscription: Serfdom исследовать нельзя' };
         const power = face.deck;                       // the Idea's own Monarch Power
-        const cost = researchCost(mat, face);
-        if ((mat.monarch[power] || 0) < cost) {
+        // Solo p. 1: "Instead of Monarch Power, Bots pay for their Actions with Bot
+        // Power" — the IDEA Bot Card (24) already cost its 3 cubes when drawn.
+        const cost = mat.bot ? 0 : researchCost(mat, face);
+        if (!mat.bot && (mat.monarch[power] || 0) < cost) {
             return { ok: false, reason: `нужно ${cost} власти (${power})` };
         }
         // §18.3 "PRs as Imperial Subjects": "They may not Research Government Ideas
@@ -4796,7 +4810,7 @@ EURules.add('research', {
             }
             if (mat.governmentForm) mat.governmentForm = null;
         }
-        mat.monarch[power] -= cost;
+        if (!mat.bot) mat.monarch[power] -= cost;
         mat.ideas = (mat.ideas || []).concat([face.id]);
         book.researched[face.id] = (book.researched[face.id] || []).concat([ctx.seat]);
         const prestige = researchPrestige(state, face.id, ctx.seat);
@@ -7529,13 +7543,17 @@ EURules.add('convertArea', {
         const power = Math.max(0, EURulesData.RELIGION.CONVERT_POWER - inquisition
             - (mat.religion === 'protestant' ? EURulesData.RELIGION.PROTESTANT_CONVERT_DISCOUNT : 0));
         const convertDucats = Math.max(0, EURulesData.RELIGION.CONVERT_DUCATS - inquisition);
-        if (mat.monarch.adm < power) return { ok: false, reason: 'нужно ' + power + ' админ. силы' };
-        if (mat.ducats < convertDucats) {
-            return { ok: false, reason: 'нужно ' + convertDucats + ' дукатов' };
+        // Solo p. 1: Bots have no Treasury and no Monarch Power — the CONVERT Bot
+        // Card is paid in Bot Power when drawn, and the chart's close is free.
+        if (!mat.bot) {
+            if (mat.monarch.adm < power) return { ok: false, reason: 'нужно ' + power + ' админ. силы' };
+            if (mat.ducats < convertDucats) {
+                return { ok: false, reason: 'нужно ' + convertDucats + ' дукатов' };
+            }
+            mat.monarch.adm -= power;
         }
-        mat.monarch.adm -= power;
         if (check.influence) applyTokenStep(state, mat, { field: 'influence', area, amount: -check.influence });
-        mat.ducats = round1(mat.ducats - convertDucats);
+        if (!mat.bot) mat.ducats = round1(mat.ducats - convertDucats);
         EURules.setFaith(state, area, mat.religion);
         // "add Unrest to 1 of your affected Towns, and roll Rebel Dice for all your
         // Unrest in the affected Area(s)."
@@ -13423,6 +13441,11 @@ EURules.add('botFocus', {
         const amount = Math.max(1, cmd.amount | 0 || EURulesData.BOT.FOCUS_MIN_POWER);
         const book = EUBotAdmin.focus(state, mat);
         book[focus].cubes += amount;
+        // Cleanup p. 3: "Set aside Bot Cards that were used for the FOCUS Action.
+        // These are not reshuffled" — the card stays out until the Age ends.
+        if (mat.botChartCard && mat.botChartCard.id) {
+            mat.botFocusAside = [...new Set([...(mat.botFocusAside || []), mat.botChartCard.id])];
+        }
         mat.botChart = null;
         mat.hasTakenTurn = true;
         if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
@@ -14311,24 +14334,42 @@ EURules.endRoundBots = function endRoundBots(state) {
         // The deck of the Realm, put together again: every card it started the Age
         // with, minus the ones not yet played. "Started the Age with" is its own
         // printed list, not the booklet's 24: the Age it enters may remove others.
+        const rules = scenarioOf(state)?.rules || {};
+        const endedAge = state.turn.round >= (rules.roundsPerAge || EURulesData.ROUND.ROUNDS_PER_AGE);
+        if (endedAge) {
+            // "End of Age Routine: all Bot Cards are reset (according to the deck
+            // composition listed for that Bot Realm) and shuffled." Cards set
+            // aside by Focus and cards removed for the Age all come back.
+            const dealt = scenarioBotDeck(state, mat, state.turn.age + 1);
+            mat.botDeck = dealt.deck; mat.botRemoved = dealt.removed; mat.botFocusAside = []; mat.botAgeOut = [];
+            out[key] = { power: mat.botPower, gained, spent, reshuffled: dealt.deck.length, setAside: 0, deck: dealt.deck.length, newAge: true };
+            continue;
+        }
         const dealt = scenarioBotDeck(state, mat);
         const full = dealt.deck;
         mat.botRemoved = dealt.removed;
         const inDeck = (mat.botDeck || []).slice();
-        const used = full.filter(id => !inDeck.includes(id));
+        // "Set aside Bot Cards that were used for the FOCUS Action. These are not
+        // reshuffled" — and a card not reshuffled is "removed for the remainder of
+        // the current Age", so it stays out of every later Cleanup of this Age.
+        const aside = new Set([...(mat.botFocusAside || []), ...(mat.botAgeOut || [])]);
+        const used = full.filter(id => !inDeck.includes(id) && !aside.has(id));
         const always = used.filter(id => {
             const card = EUBot.deck().find(c => c.id === id);
             const key = card ? EUBot.actionKey(card.first) : '';
             return key === 'Event' || key === 'Idea';
         });
-        const rest = used.filter(id => !always.includes(id));
+        // "Reshuffle half of the remaining used Bot Cards (round up)" — which half
+        // is the deck's own luck, not the lowest numbers.
+        const rest = EUState.shuffle(state, used.filter(id => !always.includes(id)));
         const half = rest.slice(0, Math.ceil(rest.length * EURulesData.BOT.RESHUFFLE_HALF));
         const back = always.concat(half);
-        mat.botDeck = full.filter(id => !used.includes(id) || back.includes(id));
+        mat.botAgeOut = [...new Set([...(mat.botAgeOut || []), ...rest.slice(half.length)])];
+        mat.botDeck = EUState.shuffle(state, full.filter(id => inDeck.includes(id) || back.includes(id)));
         // Phase 5 already updated the TOTAL Manpower. Do not refill Available
         // to three on top of a deployed Army: that would create extra Units.
         out[key] = { power: mat.botPower, gained, spent, reshuffled: back.length,
-            setAside: used.length - back.length, deck: mat.botDeck.length };
+            setAside: used.length - back.length + (mat.botFocusAside || []).length, deck: mat.botDeck.length };
     }
     return out;
 };
@@ -14339,11 +14380,16 @@ EURules.endRoundBots = function endRoundBots(state) {
  * @returns {number} how many bots were given their pieces
  */
 /** Book II S2-07 overrides (not adds to) France's Age-I removals. */
-function scenarioBotDeck(state, mat) {
-    const override = state.turn.age === 1 && scenarioOf(state)?.rules?.botRemove?.[mat.id];
-    if (!override) return EUBot.deckFor(mat.id, state.turn.age);
-    const removed = override.map(id => String(Number(id)).padStart(2, '0'));
-    return { deck: EUBot.deck().map(c => c.id).filter(id => !removed.includes(id)), removed, age: 'I' };
+/** The Bot Deck of a Realm for an Age, in its printed composition — and
+ *  shuffled: "compose a Bot Deck … Draw Bot Card" (p. 1, p. 7) is a draw from a
+ *  face-down deck, never the cards in the order the booklet numbers them. */
+function scenarioBotDeck(state, mat, age = state.turn.age) {
+    const override = age === 1 && scenarioOf(state)?.rules?.botRemove?.[mat.id];
+    const dealt = override
+        ? (() => { const removed = override.map(id => String(Number(id)).padStart(2, '0'));
+            return { deck: EUBot.deck().map(c => c.id).filter(id => !removed.includes(id)), removed, age: 'I' }; })()
+        : EUBot.deckFor(mat.id, age);
+    return { ...dealt, deck: EUState.shuffle(state, dealt.deck) };
 }
 function syncBotUnits(mat) {
     mat.armies = mat.armies.filter(a => a.units.some(u => u.count > 0));
@@ -20408,7 +20454,12 @@ function scriptRevolutionaryEffect(state, task) {
                 const A = matOf(state, a), B = matOf(state, b);
                 if (A?.alliances.includes(b)) { A.alliances = A.alliances.filter(id => id !== b); B.alliances = B.alliances.filter(id => id !== a); }
                 state.truces = state.truces.filter(t => !([a, b].includes(t.a) && [a, b].includes(t.b)));
-                if (!warBetween(state, a, b)) { applyFactWar(state, { who: a, target: b }); state.wars[state.wars.length - 1].coalition = p.id + ':' + state.turn.age + '.' + state.turn.round; }
+                if (!warBetween(state, a, b)) {
+                    const got = applyFactWar(state, { who: a, target: b });
+                    // A War the card could not declare (truce, closed theatre, no such Realm) leaves no War to mark.
+                    const war = got && !got.refused ? warBetween(state, a, b) : null;
+                    if (war) war.coalition = p.id + ':' + state.turn.age + '.' + state.turn.round;
+                }
             }
         } return true;
     }

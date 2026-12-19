@@ -219,11 +219,15 @@ const EUBotCuria = {
                 return at(N.EXCOMMUNICATE, { step: 'end',
                     why: 'узел 2: все кардиналы уже наши, отлучение невозможно — ход кончен' });
             }
+            const place = EURules.canPlaceCardinal ? EURules.canPlaceCardinal(state, mat.id) : { ok: true };
+            if (!place.ok) return second(N.EXCOMMUNICATE, 'узел 2: кардинала поставить нельзя (' + place.reason + ') — второе действие карты');
             return at(N.EXCOMMUNICATE, { step: 'cardinal',
                 why: 'узел 2: отлучение невозможно (' + can.why + ') — кардинал в слот 1' });
         }
         // 2 (No) with no Cardinal of the Bot anywhere: the same "No" of node 2 puts
         // a Cardinal in slot 1 — a Realm that controls no Curia still gets one.
+        const place = EURules.canPlaceCardinal ? EURules.canPlaceCardinal(state, mat.id) : { ok: true };
+        if (!place.ok) return second(N.SECOND, 'узел 2: кардинала поставить нельзя (' + place.reason + ') — второе действие карты');
         return at(N.SECOND, { step: 'cardinal',
             why: 'узел 2: не контролёр курии — кардинал в слот 1' });
     },
