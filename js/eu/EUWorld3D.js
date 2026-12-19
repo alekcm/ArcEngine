@@ -1479,11 +1479,14 @@ const EUWorld3D = {
     _buildPortToken(p, radius, island) {
         const info = this._portInfo(p.name);
         if (!info) return;
+        // The token faces the water: toward the nearest point of the coastline
+        // (EUMap.nearestCoast), not toward the Sea Zone's name far offshore.
         let dx = -.72, dz = -.7;
-        const seaPos = typeof this._map.seaPositionOf === 'function' && info.seas.length ? this._map.seaPositionOf(info.seas[0]) : null;
-        if (seaPos && Number.isFinite(seaPos.x)) {
-            const len = Math.hypot(seaPos.x - p.x, seaPos.z - p.z);
-            if (len > 1) { dx = (seaPos.x - p.x) / len; dz = (seaPos.z - p.z) / len; }
+        const coast = p.coast || (typeof EUMap !== 'undefined' && EUMap.nearestCoast && this._atlas ? EUMap.nearestCoast(this._atlas, p.x, p.z) : null);
+        const toward = coast && Number.isFinite(coast.x) ? coast : (typeof this._map.seaPositionOf === 'function' && info.seas.length ? this._map.seaPositionOf(info.seas[0]) : null);
+        if (toward && Number.isFinite(toward.x)) {
+            const len = Math.hypot(toward.x - p.x, toward.z - p.z);
+            if (len > .5) { dx = (toward.x - p.x) / len; dz = (toward.z - p.z) / len; }
         }
         const d = radius * .92, off = radius * .8;
         const faceUV = [new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, 1, 1)];

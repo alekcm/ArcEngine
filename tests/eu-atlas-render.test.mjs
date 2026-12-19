@@ -544,3 +544,34 @@ test('influence discs and claim shields stay on their own Area and never overlap
         spots.forEach((a, i) => spots.slice(i + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= d, 'overlap')));
     } finally { env.engine.dispose(); }
 });
+
+test('European port towns stand at the water and their harbour tokens face it', () => {
+    const env = scene(), map = prepareMap();
+    try {
+        const M = globalThis.EUMap, rings = map.atlas.land.flatMap(l => l.rings);
+        world._cityParts = []; world._portTokens = {}; world._buildCities();
+        const ports = map.provinces.filter(p => p.port && p.board === 'europe');
+        assert.ok(ports.length > 100);
+        let wet = 0;
+        for (const p of ports) {
+            assert.ok(p.coast && Number.isFinite(p.coast.x), p.name + ' knows its coast point');
+            assert.ok(M._insideRings(rings, p.x, p.z), p.name + ' stays on land');
+            const own = map.atlas.areas[p.area];
+            if (own) assert.ok(M._insideRings(own, p.x, p.z), p.name + ' stays inside its Area');
+            const token = world._portTokens[p.name];
+            const len = Math.hypot(p.coast.x - p.x, p.coast.z - p.z);
+            if (token && len > .5) {
+                const d = Math.hypot(token.position.x - p.x, token.position.z - p.z);
+                const dot = ((token.position.x - p.x) * (p.coast.x - p.x) + (token.position.z - p.z) * (p.coast.z - p.z)) / (d * len);
+                assert.ok(dot > .999, p.name + ' token faces the coast');
+                const r = world._cityRadii[p.name], tip = [p.x + (p.coast.x - p.x) / len * r * 1.3, p.z + (p.coast.z - p.z) / len * r * 1.3];
+                if (!M._insideRings(rings, tip[0], tip[1])) wet++;
+            }
+        }
+        assert.ok(wet > ports.length * .75, `most harbour tokens reach the water (${wet}/${ports.length})`);
+        // London's printed anchor sat two disc-widths inland; it now touches the Thames mouth.
+        const london = map.provinceByName.London;
+        assert.ok(london.printedX != null && M.nearestCoast(map.atlas, london.x, london.z).dist < world._cityRadii.London);
+        for (const name of ['Paris', 'Wien']) assert.equal(map.provinceByName[name].printedX, undefined, name + ' is not a port and never moves');
+    } finally { env.engine.dispose(); }
+});

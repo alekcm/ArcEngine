@@ -115,6 +115,78 @@ const EUMap = {
         }
         return (this._zoneRasters[w] = { w, h, zones, data, frame: [left, bottom, right, top] });
     },
+    /** Nearest point of the printed coastline (continent and island outlines) to (x, z). */
+    nearestCoast(atlas, x, z) {
+        const segs = this._coastSegments(atlas);
+        let best = Infinity, bx = x, bz = z;
+        for (let i = 0; i < segs.length; i += 4) {
+            const ax = segs[i], az = segs[i + 1], dx = segs[i + 2] - ax, dz = segs[i + 3] - az;
+            const len = dx * dx + dz * dz;
+            let t = len ? ((x - ax) * dx + (z - az) * dz) / len : 0;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const px = ax + dx * t, pz = az + dz * t, d = (px - x) * (px - x) + (pz - z) * (pz - z);
+            if (d < best) { best = d; bx = px; bz = pz; }
+        }
+        return { x: bx, z: bz, dist: Math.sqrt(best) };
+    },
+    _coastSegments(atlas) {
+        const cache = this._coastCache = this._coastCache || new WeakMap();
+        if (cache.has(atlas)) return cache.get(atlas);
+        const out = [];
+        for (const land of atlas.land || []) for (const ring of land.rings || []) {
+            for (let i = 0; i < ring.length; i++) {
+                const a = ring[i], b = ring[(i + 1) % ring.length];
+                out.push(a[0], a[1], b[0], b[1]);
+            }
+        }
+        const arr = Float64Array.from(out);
+        cache.set(atlas, arr);
+        return arr;
+    },
+    _insideRings(rings, x, z) {
+        let hit = false;
+        for (const ring of rings || []) {
+            for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+                const [xi, zi] = ring[i], [xj, zj] = ring[j];
+                if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) hit = !hit;
+            }
+        }
+        return hit;
+    },
+    /** A port town stands at the water: every European port whose printed
+     *  anchor sits inland is slid straight toward the nearest coast until its
+     *  disc touches it, staying inside its own Area and clear of its
+     *  neighbours. Each record remembers the coast point (`coast`) so the
+     *  harbour token can face the water. Distant-board towns are schematic
+     *  nodes and keep their printed spots. */
+    _pullPortsToCoast(provinceList, atlas) {
+        if (!atlas || !atlas.land) return;
+        const radiusOf = p => {
+            const nearest = Math.min(...provinceList.filter(o => o !== p).map(o => Math.hypot(p.x - o.x, p.z - o.z)));
+            return Math.max(6, Math.min(p.capital ? 23 : p.size ? 20 : 16, nearest * .43));
+        };
+        for (const p of provinceList) {
+            if (!p.port) continue;
+            let coast = this.nearestCoast(atlas, p.x, p.z);
+            p.coast = { x: coast.x, z: coast.z };
+            if (p.board !== 'europe') continue;
+            const radius = radiusOf(p), target = radius * .9;
+            if (coast.dist <= target + .5) continue;
+            const rings = atlas.areas && atlas.areas[p.area];
+            const ox = p.x, oz = p.z, ux = (coast.x - ox) / coast.dist, uz = (coast.z - oz) / coast.dist;
+            const minGap = Math.min(2.3 * radius, ...provinceList.filter(o => o !== p).map(o => Math.hypot(ox - o.x, oz - o.z)) ) * .98;
+            const ok = (x, z) => (!rings || this._insideRings(rings, x, z))
+                && provinceList.every(o => o === p || Math.hypot(x - o.x, z - o.z) >= minGap);
+            let shift = coast.dist - target;
+            // Back off along the same line when the full slide leaves the Area or crowds a neighbour.
+            for (let i = 0; i < 10 && shift > .5 && !ok(ox + ux * shift, oz + uz * shift); i++) shift *= .7;
+            if (shift <= .5 || !ok(ox + ux * shift, oz + uz * shift)) continue;
+            p.x = Math.round((ox + ux * shift) * 10) / 10; p.z = Math.round((oz + uz * shift) * 10) / 10;
+            p.printedX = ox; p.printedZ = oz;
+            coast = this.nearestCoast(atlas, p.x, p.z);
+            p.coast = { x: coast.x, z: coast.z };
+        }
+    },
     build(stateOrYear) {
         if (typeof EU_ATLAS === 'undefined') throw new Error('EUAtlasData.js must load before EUMap.js');
         const year = EUGeography.year(stateOrYear), snap = EUGeography.snapshot(year);
@@ -168,6 +240,13 @@ const EUMap = {
                 const p = list.find(item => item.capital) || list.find(item => item.size) || list[0];
                 areaPositionByName[a.name] = { x: p.x, z: p.z };
             }
+        }
+        this._pullPortsToCoast(provinceList, atlas);
+        for (const a of areas) {
+            const list = (a.provinces || []).map(n => provinceByName[n]).filter(Boolean);
+            if (!list.length) continue;
+            const p = list.find(item => item.capital) || list.find(item => item.size) || list[0];
+            areaPositionByName[a.name] = { x: p.x, z: p.z };
         }
         for (const region of new Set(provinceList.map(p => p.region))) {
             const list = provinceList.filter(p => p.region === region);

@@ -23,7 +23,13 @@ test('atlas has an explicit city anchor and pickable triangulated surface for ev
         assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z), p.name);
         assert.ok(Math.abs(p.x) <= 12600 && Math.abs(p.z) <= 8100, p.name);
         const tile = atlas.provinces[p.name];
-        assert.equal(p.x, tile.x); assert.equal(p.z, tile.z);
+        // A port town may slide from its printed anchor to the water (EUMap._pullPortsToCoast);
+        // every other town stands exactly on its printed anchor.
+        if (p.printedX != null) {
+            assert.ok(p.port && p.board === 'europe', p.name + ' only European ports move');
+            assert.equal(p.printedX, tile.x); assert.equal(p.printedZ, tile.z);
+            assert.ok(Math.hypot(p.x - tile.x, p.z - tile.z) <= 130, p.name + ' slides a short way');
+        } else { assert.equal(p.x, tile.x); assert.equal(p.z, tile.z); }
         assert.ok(tile.v.length >= 6 && tile.i.length >= 3, p.name);
         assert.equal(tile.i.length % 3, 0, p.name);
         assert.ok(tile.i.every(index => Number.isInteger(index) && index >= 0 && index * 2 < tile.v.length), p.name);
