@@ -168,6 +168,7 @@ const EUHud = {
             <section id="eu-trade-table" class="trade-table" hidden aria-label="Торговые карты"><div data-trade-table></div></section>
             <section id="eu-mission-pick" class="setup-stage mission-pick" hidden aria-label="${esc(L('missions.pickAria'))}">
                 <div class="setup-stage-head"><span data-mission-shield></span><div><span class="eyebrow" data-i18n="missions.pickKicker">${esc(L('missions.pickKicker'))}</span><h2 data-mission-title></h2><p data-i18n="missions.pickLede">${esc(L('missions.pickLede'))}</p></div></div>
+                <section class="lobby-missions" data-mission-power hidden aria-label="Дополнительная власть"></section>
                 <section class="lobby-missions" data-lobby-missions hidden aria-label="Стартовые миссии"></section>
                 <div class="setup-stage-actions"><button data-mission-confirm class="primary lobby-start"><span data-i18n="missions.confirm">${esc(L('missions.confirm'))}</span> ${icon('arrow')}</button></div>
                 <p class="solo-note" data-i18n="missions.pickNote">${esc(L('missions.pickNote'))}</p>
@@ -774,7 +775,8 @@ const EUHud = {
         // buttons below from being rendered.
         try { this._renderScenario(); } catch (e) { console.error('scenario card', e); }
         const needMissions = false; // chosen at the table, before the Realm's first Action
-        const needSetup = !!(hasRoom && supported && (view.provinceChoice?.picked === null || view.setupPower && !view.setupPower.chosen));
+        // Extra setup Power is placed at the table, with the starting Missions.
+        const needSetup = !!(hasRoom && supported && view.provinceChoice?.picked === null);
         this._renderSetup(view, busy);
         this._els.lobbyStatus.innerHTML = `<i class="${online ? 'online' : ''}"></i><span>${hasRoom ? L('lobby.room', { code: P.esc(EUNet.code) }) + ' · ' + (supported ? P.esc(this._scenarioChoice) + ' · ' + scenario.realms.length + ' ' + L('lobby.seats') : L('lobby.scenarioNotChosen')) : online ? L('lobby.serverReady') : L('lobby.waiting')}</span>`;
         this._els.lobbyScenario.value = this._scenarioChoice;
@@ -1028,14 +1030,13 @@ const EUHud = {
     },
     _renderSetup(view, busy) {
         const L = (key, vars) => t(key, vars);
-        const pair = view?.provinceChoice, power = view?.setupPower;
+        const pair = view?.provinceChoice;
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
-        const key = JSON.stringify([pair, power, busy, lang]);
+        const key = JSON.stringify([pair, busy, lang]);
         if (key === this._setupKey) return; this._setupKey = key;
         const P = EUPresentation, el = this._els.lobbySetup;
-        el.hidden = !pair && !power;
-        el.innerHTML = (pair ? `<div class="section-heading"><span>${L('setup.headingProvinces')}</span></div><div class="mission-choices">${pair.options.map((names, i) => `<button data-province-pick="${i}" aria-pressed="${pair.picked === i}" ${busy ? 'disabled' : ''}>${P.esc(names.map(n => P.city(n)).join(' + '))}</button>`).join('')}</div>` : '')
-            + (power ? this._powerMarkup(power, busy) : '');
+        el.hidden = !pair;
+        el.innerHTML = pair ? `<div class="section-heading"><span>${L('setup.headingProvinces')}</span></div><div class="mission-choices">${pair.options.map((names, i) => `<button data-province-pick="${i}" aria-pressed="${pair.picked === i}" ${busy ? 'disabled' : ''}>${P.esc(names.map(n => P.city(n)).join(' + '))}</button>`).join('')}</div>` : '';
     },
     /** Extra Monarch Power at setup: −/+ steppers within the printed cap, never a free number field. */
     _powerMarkup(power, busy) {
@@ -1066,7 +1067,7 @@ const EUHud = {
         this.root.querySelector('[data-setup-shield]').innerHTML = P.shield(mine.realm);
         this.root.querySelector('[data-setup-title]').textContent = this._lobbyRealmName(mine.realm) + ' · ' + (sc ? sc.id : '');
         this.root.querySelector('[data-setup-lede]').textContent = needMissions ? L('lobby.chooseMissions') : needSetup ? L('lobby.chooseSetup') : L('setup.allSet');
-        const nothing = !choice && !view.provinceChoice && !view.setupPower;
+        const nothing = !choice && !view.provinceChoice;
         if (nothing) this.root.querySelector('[data-setup-lede]').textContent = L('setup.nothing');
         els.setupStart.hidden = !host; els.setupReady.hidden = !!host;
         els.setupStart.disabled = busy || needMissions || needSetup;
@@ -1095,22 +1096,38 @@ const EUHud = {
     /** Starting Missions are chosen at the table, on the open map, before the Realm's first Action. */
     _renderMissionPick(view, connected, mine) {
         const el = this._els.missionPick; if (!el) return;
-        const choice = view && view.phase === 'play' && connected && mine && mine.realm ? view.missionChoice : null;
+        const atTable = view && view.phase === 'play' && connected && mine && mine.realm;
+        const choice = atTable ? view.missionChoice : null;
+        // The Scenario's extra setup Power is placed here too, in the same breath as the Missions.
+        const power = atTable && view.setupPower && view.setupPower.inGame ? view.setupPower : null;
         if (this._missionPending && view && view.phase === 'play') {
             // Our own pick is acknowledged by the snapshot that carries it; a confirm by the choice disappearing.
             if (!choice) this._missionPending = null;
             else if (!this._missionPending.confirm && JSON.stringify(this._missionPending.ids) === JSON.stringify(choice.chosen)) this._missionPending = null;
         }
-        const busy = !!this._missionPending;
-        el.hidden = !choice;
-        this.root.classList.toggle('in-mission-pick', !!choice);
-        if (!choice) { this._els.lobbyMissions.hidden = true; return; }
+        const busy = !!this._missionPending || !!this._lobbyBusy;
+        const open = !!(choice || power);
+        el.hidden = !open;
+        this.root.classList.toggle('in-mission-pick', open);
+        const powerEl = this.root.querySelector('[data-mission-power]');
+        if (!open) { this._els.lobbyMissions.hidden = true; if (powerEl) { powerEl.hidden = true; powerEl.innerHTML = ''; } return; }
         const L = (key, vars) => t(key, vars), P = EUPresentation;
         this.root.querySelector('[data-mission-shield]').innerHTML = P.shield(mine.realm);
         this.root.querySelector('[data-mission-title]').textContent = this._lobbyRealmName(mine.realm);
+        const kicker = this.root.querySelector('[data-i18n="missions.pickKicker"]'), lede = this.root.querySelector('[data-i18n="missions.pickLede"]');
+        if (kicker) kicker.textContent = L(choice ? 'missions.pickKicker' : 'setup.stageKicker');
+        if (lede) lede.textContent = power && !choice ? L('setup.powerLede') : power ? L('missions.pickLede') + ' ' + L('setup.powerLede') : L('missions.pickLede');
+        if (powerEl) {
+            powerEl.hidden = !power;
+            if (power) {
+                const key = JSON.stringify([power, busy, this._powerDraft, EUI18n.lang]);
+                if (key !== this._missionPowerKey) { this._missionPowerKey = key; powerEl.innerHTML = this._powerMarkup(power, busy); }
+            } else powerEl.innerHTML = '';
+        }
         this._renderMissions(choice, mine, busy);
-        this._els.missionConfirm.disabled = busy || choice.chosen.length !== choice.picks;
-        this._els.missionConfirm.title = choice.chosen.length !== choice.picks ? L('lobby.chooseMissions') : '';
+        this._els.missionConfirm.hidden = !choice;
+        this._els.missionConfirm.disabled = busy || !choice || choice.chosen.length !== choice.picks || !!power;
+        this._els.missionConfirm.title = !choice ? '' : power ? L('setup.powerFirst') : choice.chosen.length !== choice.picks ? L('lobby.chooseMissions') : '';
     },
     _renderMissions(choice, mine, busy) {
         const el = this._els.lobbyMissions;

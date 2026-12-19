@@ -907,7 +907,8 @@ test('обход: четыре раунда всеми командами, ка�
     const walked = P.State.clone(state), restore = P.env.get('restoreRuleState');
     restore(state, P.State.create({ seed: 37 }));
     state.seats = [{ seat: 0, name: 'Host', host: true, connected: true }];
-    act(0, { t: 'setScenario', id: 'S1-05' }); act(0, { t: 'pickRealm', realm: 'austria' });
+    act(0, { t: 'setScenario', id: 'S1-05' }); act(0, { t: 'pickRealm', realm: 'france' });
+    act(0, { t: 'dropRealm' }); act(0, { t: 'pickRealm', realm: 'austria' });
     act(0, { t: 'pickSetupPower', power: { adm: 1, dip: 1, mil: 1 } });
     restore(state, contentTable(['austria', 'france', 'castile']).s);
     const m = state.mats[0]; m.emperor = true; m.imperialAuthority = 3; m.stability = 2;

@@ -231,7 +231,7 @@ const EUGame3D = {
             this.client.send({ t: 'pickSetupPower', power: payload.power });
         } else if (action === 'ready') {
             if (!mine || !mine.realm) return this.hud.toast('Сначала выберите державу');
-            if (!mine.ready && (this.view.provinceChoice?.picked === null || this.view.setupPower && !this.view.setupPower.chosen)) {
+            if (!mine.ready && this.view.provinceChoice?.picked === null) {
                 if (this.view.opts?.scenario && this.hud.enterSetupStage) return this.hud.enterSetupStage();
                 return this.hud.toast('Сначала выберите миссии и параметры старта');
             }
@@ -494,7 +494,7 @@ const EUGame3D = {
         if (own.realm !== pending.realm) return send({ t: 'pickRealm', realm: pending.realm });
         // A scenario/realm change (start = false) ends here: the table is set.
         if (!pending.start) return this._cancelStart();
-        if (v.provinceChoice?.picked === null || v.setupPower && !v.setupPower.chosen) {
+        if (v.provinceChoice?.picked === null) {
             // The lobby is done: missions and the Realm's setup are chosen over
             // the open map, then the host starts from there.
             this._cancelStart();

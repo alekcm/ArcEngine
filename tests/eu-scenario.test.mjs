@@ -741,3 +741,40 @@ test('S2-01 лобби: DNPR, вариант Muscovy и раздача держ�
         assert.equal(st.mats[seat].bot, true);
     }
 });
+
+test('дополнительная стартовая власть распределяется за столом вместе с миссиями, а не в лобби', () => {
+    const P = page();
+    const rules = P.env.get('EURules');
+    const state = P.State.create({ seed: 5, scenario: 'S3-03' });
+    const extra = P.All.scenarios.scenarios.find(s => s.id === 'S3-03').rules.extraPower;
+    assert.ok(extra > 0);
+    state.seats.push({ seat: 0, name: 'austria', realm: 'austria', ready: true, host: true, connected: true });
+    state.seats.push({ seat: 1, name: 'russia', realm: 'russia', ready: true, host: false, connected: true });
+    // Seat 1 placed it in the lobby; seat 0 did not — the game starts anyway.
+    assert.equal(rules.apply(state, { t: 'pickSetupPower', power: { adm: 1, dip: 1, mil: extra - 2 } }, { seat: 1 }).ok, true);
+    state.seats[1].ready = true;
+    for (const [seat, realm] of [[2, 'brandenburg-prussia'], [3, 'polish-lithuania']]) {
+        assert.equal(rules.apply(state, { t: 'botSeat', seat, level: 'normal', realm }, { seat: 0 }).ok, true);
+    }
+    const start = rules.apply(state, { t: 'start' }, { seat: 0 });
+    assert.equal(start.ok, true, start.reason);
+    assert.equal(state.mats[0].powerPending, extra);
+    assert.equal(state.mats[1].powerPending, undefined);
+    const base = { ...state.mats[0].monarch };
+    const view = P.View.build(state, 0);
+    assert.equal(view.setupPower.inGame, true); assert.equal(view.setupPower.count, extra);
+    assert.equal(P.View.build(state, 1).setupPower, null);
+    // Our own Action Turn waits for it; a wrong split is refused; the right one lands on the mat at once.
+    const first = state.turn.seat;
+    if (first === 0 && state.turn.phase === 'action') {
+        const blocked = rules.apply(state, { t: 'pass' }, { seat: 0 });
+        assert.equal(blocked.ok, false); assert.match(blocked.reason, /дополнительную стартовую власть|стартовые миссии/);
+    }
+    assert.equal(rules.apply(state, { t: 'pickSetupPower', power: { adm: extra + 1, dip: 0, mil: 0 } }, { seat: 0 }).ok, false);
+    const ok = rules.apply(state, { t: 'pickSetupPower', power: { adm: 0, dip: 1, mil: extra - 1 } }, { seat: 0 });
+    assert.equal(ok.ok, true, ok.reason);
+    assert.equal(state.mats[0].powerPending, undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(state.mats[0].monarch)), { adm: base.adm, dip: base.dip + 1, mil: base.mil + extra - 1 });
+    assert.equal(P.View.build(state, 0).setupPower, null);
+    assert.equal(rules.apply(state, { t: 'pickSetupPower', power: { adm: 0, dip: 1, mil: extra - 1 } }, { seat: 0 }).ok, false, 'placed once');
+});

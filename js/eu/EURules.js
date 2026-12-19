@@ -348,8 +348,13 @@ const EURules = {
         // §17.2 at the table: a Realm's own first Action Turn waits for its
         // starting Missions; looking at the map and the other seats' turns do not.
         if (state.phase === 'play' && state.turn.phase === 'action' && state.turn.seat === seat && state.mats[seat]?.missionsPending
-            && !['pickMissions', 'confirmMissions', 'say', 'undo'].includes(name)) {
+            && !['pickMissions', 'confirmMissions', 'pickSetupPower', 'say', 'undo'].includes(name)) {
             return { ok: false, reason: 'сначала выберите стартовые миссии', changed: false };
+        }
+        // The extra setup Power of a Scenario is placed at the same moment, at the table.
+        if (state.phase === 'play' && state.turn.phase === 'action' && state.turn.seat === seat && state.mats[seat]?.powerPending
+            && !['pickMissions', 'confirmMissions', 'pickSetupPower', 'say', 'undo'].includes(name)) {
+            return { ok: false, reason: 'сначала распределите дополнительную стартовую власть', changed: false };
         }
         // The host is a player too: a command open to 'player' is open to the host.
         const roles = def.roles || ['player'];
@@ -870,6 +875,17 @@ EURules.add('pickSetupPower', {
     fields: { power: 'object' },
     apply(state, cmd, ctx) {
         const seat = EUState.seatOf(state, ctx.seat);
+        const pendingMat = state.phase === 'play' ? state.mats[ctx.seat] : null;
+        if (pendingMat && pendingMat.powerPending) {
+            // At the table (with the starting Missions): the choice lands on the mat at once.
+            const rule = scenarioOf(state)?.rules || {}, cap = rule.powerCap || EURulesData.MONARCH.CAP, choice = cmd.power;
+            if (!validSetupPower(state, choice) || ['adm', 'dip', 'mil'].some(k => pendingMat.monarch[k] + choice[k] > cap)) {
+                return { ok: false, reason: 'распределение не соответствует количеству или пределу власти сценария' };
+            }
+            for (const k of ['adm', 'dip', 'mil']) pendingMat.monarch[k] += choice[k];
+            delete pendingMat.powerPending;
+            return { ok: true, log: { kind: 'setupPower', data: { realm: pendingMat.id, ...choice } } };
+        }
         if (state.phase !== 'lobby' || !seat?.realm) return { ok: false, reason: 'сначала выберите державу в лобби' };
         if (!scenarioOf(state)?.rules?.extraPower || !validSetupPower(state, cmd.power)) {
             return { ok: false, reason: 'распределение не соответствует количеству или пределу власти сценария' };
@@ -883,7 +899,14 @@ EURules.add('pickSetupPower', {
 
 EURules.setupPowerOf = function setupPowerOf(state, seat) {
     const rule = scenarioOf(state)?.rules || {};
-    if (state.phase !== 'lobby' || !rule.extraPower || !EUState.seatOf(state, seat)?.realm) return null;
+    if (!rule.extraPower || !EUState.seatOf(state, seat)?.realm) return null;
+    if (state.phase === 'play') {
+        const mat = state.mats[seat];
+        if (!mat || !mat.powerPending) return null;
+        return { count: mat.powerPending, cap: rule.powerCap || EURulesData.MONARCH.CAP,
+            base: EURulesData.SETUP.MONARCH, chosen: null, inGame: true, current: { ...mat.monarch } };
+    }
+    if (state.phase !== 'lobby') return null;
     return { count: rule.extraPower, cap: rule.powerCap || EURulesData.MONARCH.CAP,
         base: EURulesData.SETUP.MONARCH, chosen: state.powerChoices?.[seat] || null };
 };
@@ -1141,8 +1164,10 @@ EURules.add('start', {
             // A person who has not chosen yet chooses at the table, on the open
             // map, before the first Action of their own: the game starts anyway.
         }
-        const powerMissing = seated.filter(s => !state.bots?.[s.seat] && !validSetupPower(state, state.powerChoices?.[s.seat]));
-        if (powerMissing.length) return { ok: false, reason: 'распределите стартовую власть: ' + powerMissing.map(s => realmTitle(s.realm)).join(', ') };
+        // Extra setup Power a person has not placed in the lobby is placed at the
+        // table, together with the starting Missions, before their first Action.
+        const powerPending = new Set(seated.filter(s => !state.bots?.[s.seat] && !validSetupPower(state, state.powerChoices?.[s.seat])).map(s => s.seat));
+        for (const seat of powerPending) if (state.powerChoices) delete state.powerChoices[seat];
         state.phase = 'play';
         state.turn.age = sc?.startAge || 1;
         // §20.2: the variant is a fact of this table once the game has begun.
@@ -1163,6 +1188,7 @@ EURules.add('start', {
                 pair ? { ...card, provinces: pair, provinceChoice: false } : card);
             const mat = state.mats[s.seat];
             if (!mat) continue;
+            if (powerPending.has(s.seat)) mat.powerPending = sc.rules.extraPower;
             if (picks) {
                 // The Missions this Realm chose from its green starting Missions;
                 // the other starting Missions are set aside for later Rounds.

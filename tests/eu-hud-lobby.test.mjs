@@ -69,13 +69,20 @@ test('the lobby starts without missions; the Realm chooses them at the table ove
     assert.equal(hud._missionPending, null);
 });
 
-test('extra Monarch Power is distributed with bounded −/+ steppers, never a free number field', () => {
+test('extra Monarch Power is distributed at the table, with the Missions, with bounded −/+ steppers, never a free number field', () => {
     const { hud, view, el, sent } = lobby();
-    view.missionChoice = null;
+    // In the lobby nothing asks for it any more: the lobby setup only knows province pairs.
     view.setupPower = { count: 4, cap: 6, base: 3, chosen: null };
-    hud.enterSetupStage();
-    const setup = el('[data-lobby-setup]');
+    hud.showLobby(view, true);
+    assert.equal(el('[data-lobby-setup]').hidden, true, 'no power steppers in the lobby');
+    // At the table, the mission panel carries the power block first; the mission confirm waits for it.
+    view.phase = 'play'; view.missionChoice.inGame = true; view.missionChoice.chosen = ['a', 'c'];
+    view.setupPower = { count: 4, cap: 6, base: 3, chosen: null, inGame: true };
+    hud.showLobby(view, true);
+    assert.equal(el('#eu-mission-pick').hidden, false);
+    const setup = el('[data-mission-power]');
     assert.equal(setup.hidden, false);
+    assert.equal(el('[data-mission-confirm]').disabled, true, 'missions are accepted after the power is placed');
     assert.doesNotMatch(setup.innerHTML, /type="number"/);
     assert.match(setup.innerHTML, /data-setup-power-step="adm" data-setup-power-delta="-1" aria-label="−" disabled/);
     assert.match(setup.innerHTML, /Осталось распределить: 4/);
@@ -91,6 +98,15 @@ test('extra Monarch Power is distributed with bounded −/+ steppers, never a fr
     assert.doesNotMatch(setup.innerHTML, /data-setup-power-apply class="primary" disabled/);
     hud._click({ target: { closest: sel => sel === 'button' ? { dataset: { setupPowerApply: '' }, disabled: false } : null } });
     assert.deepEqual(JSON.parse(JSON.stringify(sent.at(-1))), { action: 'power', power: { adm: 3, dip: 0, mil: 1 } });
+    // Placed: the block goes away and the missions can be confirmed.
+    view.setupPower = null; hud.showLobby(view, true);
+    assert.equal(setup.hidden, true);
+    assert.equal(el('[data-mission-confirm]').disabled, false);
+    // A Scenario with extra Power but no mission picks still opens the panel for the power alone.
+    view.missionChoice = null; view.setupPower = { count: 2, cap: 6, base: 3, chosen: null, inGame: true }; hud.showLobby(view, true);
+    assert.equal(el('#eu-mission-pick').hidden, false);
+    assert.equal(el('[data-mission-confirm]').hidden, true);
+    assert.match(setup.innerHTML, /Осталось распределить: 2/);
 });
 
 test('mission selection waits for its own snapshot and cannot drop a previous pick on a double click', () => {

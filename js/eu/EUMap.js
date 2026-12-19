@@ -44,6 +44,77 @@ const EUMap = {
         }
         return { x, z: bottom + (lat - south) / (north - south) * (top - bottom) };
     },
+    /**
+     * Which printed Sea Zone every point of the water belongs to, as a coarse
+     * raster over the atlas frame. The printed zone dividers and the coastlines
+     * are walls; each zone grows from its label position until it meets a wall
+     * or another zone. `data[y * w + x]` is 0 for land/unreached water, else
+     * `1 + index into zones`. Built once and cached per resolution.
+     */
+    seaZoneRaster(w = 1024) {
+        const atlas = typeof EU_ATLAS !== 'undefined' ? EU_ATLAS : null;
+        if (!atlas) return null;
+        this._zoneRasters = this._zoneRasters || {};
+        if (this._zoneRasters[w]) return this._zoneRasters[w];
+        const [left, bottom, right, top] = atlas.projection.frame;
+        const h = Math.round(w * (top - bottom) / (right - left));
+        const sx = w / (right - left), sz = h / (top - bottom);
+        const toX = x => Math.min(w - 1, Math.max(0, Math.floor((x - left) * sx)));
+        const toY = z => Math.min(h - 1, Math.max(0, Math.floor((top - z) * sz)));
+        const data = new Uint8Array(w * h);
+        const WALL = 255;
+        const line = (x0, y0, x1, y1) => {
+            const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), stepX = x0 < x1 ? 1 : -1, stepY = y0 < y1 ? 1 : -1;
+            let err = dx + dy, x = x0, y = y0;
+            for (;;) {
+                data[y * w + x] = WALL;
+                if (x === x1 && y === y1) break;
+                const e2 = 2 * err;
+                if (e2 >= dy) { err += dy; x += stepX; }
+                if (e2 <= dx) { err += dx; y += stepY; }
+            }
+        };
+        const polyline = (pts, closed) => {
+            for (let i = 0; i + 1 < pts.length; i++) line(toX(pts[i][0]), toY(pts[i][1]), toX(pts[i + 1][0]), toY(pts[i + 1][1]));
+            if (closed && pts.length > 2) line(toX(pts[pts.length - 1][0]), toY(pts[pts.length - 1][1]), toX(pts[0][0]), toY(pts[0][1]));
+        };
+        for (const b of atlas.seaBorders || []) if (b.pts && b.pts.length > 1) polyline(b.pts, false);
+        for (const land of atlas.land || []) for (const ring of land.rings || []) polyline(ring, true);
+        // Seeds: the European sea labels and the distant oceans.
+        const zones = [], queue = [];
+        const seed = (name, pos) => {
+            if (!pos) return;
+            const cx = toX(pos.x), cy = toY(pos.z);
+            // A label printed on a divider or coast: step to the nearest free water cell.
+            for (let r = 0; r <= 8; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+                const x = cx + dx, y = cy + dy;
+                if (x < 0 || y < 0 || x >= w || y >= h) continue;
+                const i = y * w + x;
+                if (data[i]) continue;
+                zones.push(name); data[i] = zones.length; queue.push(i);
+                return;
+            }
+        };
+        for (const key of Object.keys(this.SEA_COORDS)) seed(key.toUpperCase(), this.project(...this.SEA_COORDS[key]));
+        for (const [key, v] of Object.entries(this.DISTANT_SEAS)) seed(key.toUpperCase(), this.project(Number(v[1]), Number(v[2])));
+        // Breadth-first growth: the first zone to reach a cell keeps it.
+        let head = 0;
+        while (head < queue.length) {
+            const i = queue[head++], id = data[i], x = i % w;
+            if (x > 0 && !data[i - 1]) { data[i - 1] = id; queue.push(i - 1); }
+            if (x < w - 1 && !data[i + 1]) { data[i + 1] = id; queue.push(i + 1); }
+            if (i >= w && !data[i - w]) { data[i - w] = id; queue.push(i - w); }
+            if (i + w < data.length && !data[i + w]) { data[i + w] = id; queue.push(i + w); }
+        }
+        // Walls melt into whichever zone lies next to them so dividers leave no seam.
+        for (let i = 0; i < data.length; i++) if (data[i] === WALL) {
+            const x = i % w;
+            data[i] = (x > 0 && data[i - 1] !== WALL && data[i - 1]) || (x < w - 1 && data[i + 1] !== WALL && data[i + 1])
+                || (i >= w && data[i - w] !== WALL && data[i - w]) || (i + w < data.length && data[i + w] !== WALL && data[i + w]) || 0;
+        }
+        return (this._zoneRasters[w] = { w, h, zones, data, frame: [left, bottom, right, top] });
+    },
     build(stateOrYear) {
         if (typeof EU_ATLAS === 'undefined') throw new Error('EUAtlasData.js must load before EUMap.js');
         const year = EUGeography.year(stateOrYear), snap = EUGeography.snapshot(year);

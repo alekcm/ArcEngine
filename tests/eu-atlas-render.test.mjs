@@ -426,3 +426,53 @@ test('overseas Areas are land without subdivision borders', () => {
         env.engine.dispose();
     }
 });
+
+test('out-of-play water and land are hatched by zone/area shape, not by discs', () => {
+    const env = scene(), map = prepareMap();
+    const saved = globalThis.OffscreenCanvas;
+    const calls = { put: 0, fill: 0, clip: 0 };
+    const ctx = { fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1,
+        fillRect() {}, clearRect() {}, stroke() {}, fill() { calls.fill++; }, clip() { calls.clip++; }, beginPath() {}, arc() {},
+        moveTo() {}, lineTo() {}, closePath() {}, save() {}, restore() {},
+        createImageData(w, h) { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; },
+        getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h }; },
+        putImageData(img) { calls.put++; calls.img = img; } };
+    globalThis.OffscreenCanvas = class { constructor(w, h) { this.width = w; this.height = h; } getContext() { return ctx; } };
+    try {
+        // The zone raster: every printed zone has water, the Aegean is a small enclosed basin, no zone bleeds into another.
+        const raster = globalThis.EUMap.seaZoneRaster(1024);
+        assert.equal(raster.zones.length, 30);
+        const count = name => { const id = raster.zones.indexOf(name) + 1; let n = 0; for (const v of raster.data) if (v === id) n++; return n; };
+        assert.ok(count('AEGEAN SEA') > 100 && count('AEGEAN SEA') < count('EASTERN MEDITERRANEAN'), 'Aegean is a small enclosed basin');
+        assert.ok(count('BLACK SEA') > 300 && count('BLACK SEA') < 1200, 'Black Sea is bounded by its coast');
+        assert.ok(count('BALTIC SEA') > 200, 'Baltic reached');
+        const at = (lon, lat) => { const p = globalThis.EUMap.project(lon, lat); const [l, b, r, t] = raster.frame;
+            return raster.zones[raster.data[Math.floor((t - p.z) / (t - b) * raster.h) * raster.w + Math.floor((p.x - l) / (r - l) * raster.w)] - 1]; };
+        assert.equal(at(34.5, 43.1), 'BLACK SEA'); assert.equal(at(25, 38), 'AEGEAN SEA'); assert.equal(at(18.5, 42), 'ADRIATIC SEA');
+        assert.equal(at(5, 38.5), 'WESTERN MEDITERRANEAN'); assert.equal(at(-20, 25), 'CENTRAL ATLANTIC');
+        assert.equal(at(21, 63.5), 'GULF OF BOTHNIA'); assert.equal(at(0, 44), undefined, 'France is land');
+        assert.equal(at(14, 48), undefined, 'Central Europe is land');
+        // Closed seas paint the hatch texture over the frame; no disc meshes are created.
+        world._refreshClosedSeas(['Western Mediterranean', 'Black Sea']);
+        assert.ok(!env.scene.meshes.some(m => m.name.startsWith('seaClosed:')), 'no closed-sea discs');
+        const seaPlane = env.scene.meshes.find(m => m.name === 'closedSeaHatch');
+        assert.ok(seaPlane && seaPlane.isEnabled(), 'sea hatch plane shown');
+        assert.equal(calls.put, 1);
+        const px = calls.img.data; let painted = 0; for (let i = 3; i < px.length; i += 4) if (px[i]) painted++;
+        assert.ok(painted > 1000 && painted < px.length / 4 / 50, `only the two zones are painted (${painted})`);
+        world._refreshClosedSeas([]);
+        assert.equal(seaPlane.isEnabled(), false, 'no closed seas, no hatch');
+        // Closed land Areas — European and distant alike — use the same hatch on top of the land.
+        world._offLimits = new Set(['SEINE', 'MEXICO']); world._closedLandKey = undefined;
+        world._refreshClosedLand();
+        const landPlane = env.scene.meshes.find(m => m.name === 'closedLandHatch');
+        assert.ok(landPlane && landPlane.isEnabled(), 'land hatch plane shown');
+        assert.ok(landPlane.position.y === 0 && landPlane.getBoundingInfo().boundingBox.minimumWorld.y > 32, 'land hatch sits above the area tiles');
+        assert.equal(calls.fill, 1); assert.equal(calls.clip, 1);
+        world._offLimits = new Set(); world._refreshClosedLand();
+        assert.equal(landPlane.isEnabled(), false);
+    } finally {
+        if (saved === undefined) delete globalThis.OffscreenCanvas; else globalThis.OffscreenCanvas = saved;
+        env.engine.dispose();
+    }
+});

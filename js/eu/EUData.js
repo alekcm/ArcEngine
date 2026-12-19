@@ -134412,7 +134412,15 @@ const EU_DATA = {
             "VOLGA",
             "WEST SIBERIA"
           ],
-          "offLimitsSeas": [],
+          "offLimitsSeas": [
+            "NORWEGIAN SEA",
+            "NORTHEASTERN ATLANTIC",
+            "NORTH SEA",
+            "DOGGERBANK",
+            "SKAGERRAK",
+            "BALTIC SEA",
+            "GULF OF BOTHNIA"
+          ],
           "rules": {
             "objectives": [
               "Athína",
@@ -134465,6 +134473,15 @@ const EU_DATA = {
               "SARATOV",
               "WHITE RUTHENIA",
               "RED RUTHENIA"
+            ],
+            "closedSeas": [
+              "NORWEGIAN SEA",
+              "NORTHEASTERN ATLANTIC",
+              "NORTH SEA",
+              "DOGGERBANK",
+              "SKAGERRAK",
+              "BALTIC SEA",
+              "GULF OF BOTHNIA"
             ]
           },
           "opening": {

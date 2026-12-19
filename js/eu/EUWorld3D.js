@@ -1030,7 +1030,8 @@ const EUWorld3D = {
         this._tradeNodes = new Map(); this._tradeSlots = new Map(); this._tradeTokenKey = ''; this._tradeLabels = [];
         this._worldMode = false; this._schematic = false;
         this._tokens = []; this._moving = []; this._labels = []; this.clearHighlight();
-        this._closedSeasKey = ''; for (const m of this._closedSeaMarks || []) m.dispose(); this._closedSeaMarks = [];
+        this._closedSeasKey = ''; this._closedLandKey = '';
+        for (const p of Object.values(this._hatchPlanes || {})) { p.texture.dispose(); p.mesh.material.dispose(); p.mesh.dispose(); } this._hatchPlanes = {};
         this._ownerRows = new Map(); this._offLimits = new Set();
         this._labelRoot.replaceChildren(); this._lastPose = '';
         this.buildMap(map);
@@ -1121,25 +1122,89 @@ const EUWorld3D = {
         const key = [...want].sort().join('|');
         if (key === this._closedSeasKey) return;
         this._closedSeasKey = key;
-        for (const m of this._closedSeaMarks || []) m.dispose();
-        this._closedSeaMarks = [];
         for (const label of this._labels || []) {
             if (!label.seaLabel || !label.el || !label.el.classList) continue;
             const closed = want.has(String(label.seaName).toUpperCase());
             label.el.classList.toggle('closed', closed);
             label.el.title = closed ? (typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t('map.seaClosed') : 'Вне игры по сценарию') : '';
         }
-        if (!want.size || typeof BABYLON === 'undefined' || !this.scene || !this._map || typeof this._map.seaPositionOf !== 'function') return;
-        const mat = this._mat('seaClosedWash', '#2a3034', true); mat.alpha = .42;
-        for (const name of want) {
-            const pos = this._map.seaPositionOf(name);
-            if (!pos) continue;
-            const distant = !!(typeof EUMap !== 'undefined' && EUMap.DISTANT_SEAS && EUMap.DISTANT_SEAS[name.toLowerCase()]);
-            const disc = BABYLON.MeshBuilder.CreateDisc('seaClosed:' + name, { radius: distant ? 900 : 420, tessellation: 40 }, this.scene);
-            disc.rotation.x = Math.PI / 2; disc.position.set(pos.x, 1.6, pos.z);
-            disc.material = mat; disc.isPickable = false;
-            this._closedSeaMarks.push(disc);
+        this._paintClosedSeas(want);
+    },
+    /** Shared out-of-play hatch (dark tint + diagonal stripes), the board's own shaded-region idiom. */
+    _hatchPlane(name, y) {
+        if (typeof BABYLON === 'undefined' || !this.scene || typeof EU_ATLAS === 'undefined' || !BABYLON.DynamicTexture) return null;
+        this._hatchPlanes = this._hatchPlanes || {};
+        if (this._hatchPlanes[name]) return this._hatchPlanes[name];
+        const [left, bottom, right, top] = EU_ATLAS.projection.frame;
+        const w = 3072, h = Math.round(w * (top - bottom) / (right - left));
+        let texture;
+        try {
+            texture = new BABYLON.DynamicTexture(name + ':tex', { width: w, height: h }, this.scene, false, BABYLON.Texture.BILINEAR_SAMPLINGMODE, undefined, false);
+        } catch (e) { return null; }
+        texture.hasAlpha = true;
+        const mat = new BABYLON.StandardMaterial(name + ':mat', this.scene);
+        mat.diffuseTexture = texture; mat.emissiveTexture = texture; mat.useAlphaFromDiffuseTexture = true;
+        mat.disableLighting = true; mat.emissiveColor = BABYLON.Color3.White(); mat.specularColor = BABYLON.Color3.Black();
+        mat.backFaceCulling = false; mat.zOffset = -1;
+        const mesh = new BABYLON.Mesh(name, this.scene), vd = new BABYLON.VertexData();
+        // v grows with texture rows (top of the frame = row 0): invertY is off above.
+        vd.positions = [left, y, bottom, right, y, bottom, right, y, top, left, y, top];
+        vd.indices = [0, 1, 2, 0, 2, 3]; vd.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+        vd.uvs = [0, 1, 1, 1, 1, 0, 0, 0];
+        vd.applyToMesh(mesh); mesh.material = mat; mesh.isPickable = false; mesh.setEnabled(false);
+        return (this._hatchPlanes[name] = { mesh, texture, w, h, frame: [left, bottom, right, top] });
+    },
+    /** Closed Sea Zones: the zone's whole water (from the atlas zone raster) under the shade. */
+    _paintClosedSeas(want) {
+        const plane = this._hatchPlane('closedSeaHatch', 1.6);
+        if (!plane) return;
+        if (!want.size) { plane.mesh.setEnabled(false); return; }
+        const raster = typeof EUMap !== 'undefined' && EUMap.seaZoneRaster ? EUMap.seaZoneRaster(plane.w) : null;
+        if (!raster || raster.h !== plane.h) { plane.mesh.setEnabled(false); return; }
+        const ctx = plane.texture.getContext();
+        const img = ctx.createImageData(plane.w, plane.h), px = img.data, w = plane.w;
+        const closed = new Uint8Array(raster.zones.length + 1);
+        raster.zones.forEach((z, i) => { if (want.has(z)) closed[i + 1] = 1; });
+        for (let i = 0; i < raster.data.length; i++) {
+            if (!closed[raster.data[i]]) continue;
+            const x = i % w, y = (i - x) / w, stripe = ((x + y) % 14) < 5;
+            const o = i * 4;
+            px[o] = 18; px[o + 1] = 22; px[o + 2] = 26; px[o + 3] = stripe ? 168 : 96;
         }
+        ctx.putImageData(img, 0, 0); plane.texture.update(false);
+        plane.mesh.setEnabled(true);
+    },
+    /** Closed land Areas — in Europe and on the distant continents alike — get the same shade on top. */
+    _refreshClosedLand() {
+        const key = [...this._offLimits].sort().join('|');
+        if (key === this._closedLandKey) return;
+        this._closedLandKey = key;
+        const plane = this._hatchPlane('closedLandHatch', 32.7);
+        if (!plane) return;
+        if (!this._offLimits.size || !this._atlas || !this._atlas.areaTiles) { plane.mesh.setEnabled(false); return; }
+        const [left, bottom, right, top] = plane.frame, sx = plane.w / (right - left), sy = plane.h / (top - bottom);
+        const ctx = plane.texture.getContext();
+        ctx.clearRect(0, 0, plane.w, plane.h);
+        ctx.save();
+        ctx.beginPath();
+        for (const area of this._offLimits) {
+            const data = this._atlas.areaTiles[area];
+            if (!data || !data.rings) continue;
+            for (const ring of data.rings) {
+                if (ring.length < 3) continue;
+                ring.forEach(([x, z], i) => ctx[i ? 'lineTo' : 'moveTo']((x - left) * sx, (top - z) * sy));
+                ctx.closePath();
+            }
+        }
+        ctx.fillStyle = 'rgba(18,22,26,0.34)'; ctx.fill('evenodd');
+        ctx.clip('evenodd');
+        ctx.strokeStyle = 'rgba(18,22,26,0.42)'; ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        for (let d = -plane.h; d < plane.w; d += 14) { ctx.moveTo(d, 0); ctx.lineTo(d + plane.h, plane.h); }
+        ctx.stroke();
+        ctx.restore();
+        plane.texture.update(false);
+        plane.mesh.setEnabled(true);
     },
     _displayOwner(owner) {
         if (!owner || !this._lobby || !this._preview) return owner;
@@ -1998,6 +2063,7 @@ const EUWorld3D = {
         this._offLimits = new Set(view.scenarioLobby && view.scenarioLobby.offLimitsAreas || []);
         if (this._lobby && this._preview) for (const a of this._preview.offLimits) this._offLimits.add(a);
         this._refreshClosedSeas(this._lobby && this._preview ? [...this._preview.offLimitsSeas || []] : (view.scenarioLobby && view.scenarioLobby.offLimitsSeas || []));
+        this._refreshClosedLand();
         if (this._previewDirty || this._lobby !== this._previewWasLobby) {
             // A new preview (or leaving the lobby) re-tints every printed town.
             this._previewDirty = false; this._previewWasLobby = this._lobby;

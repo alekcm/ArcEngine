@@ -151,6 +151,7 @@ export const SCENARIO_CONTENT = {
             'ROYAL HUNGARY', 'HUNGARIAN PLAIN', 'TRANSYLVANIA',
             'KARELIA', 'NOVGOROD', 'POMORYE', 'VOLOGDA', 'PERM', 'MOSCOW & RYAZAN', 'CENTRAL RUSSIA',
             'KAZAN', 'SARATOV', 'WHITE RUTHENIA', 'RED RUTHENIA'],
+        closedSeas: ['NORWEGIAN SEA', 'NORTHEASTERN ATLANTIC', 'NORTH SEA', 'DOGGERBANK', 'SKAGERRAK', 'BALTIC SEA', 'GULF OF BOTHNIA'],
     },
     'S2-04': { startingPrestige: { 'brandenburg-prussia': 10 }, manpowerBonus: { 'brandenburg-prussia': 2 }, noMissions: true, extraPower: 4, powerCap: 5, eventDisplay: 6,
         closedRegions: ['Северная и Центральная Азия'],

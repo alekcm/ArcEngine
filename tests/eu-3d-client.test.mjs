@@ -71,9 +71,15 @@ test('a generic lobby must acknowledge S2-01 before any realms, bots or start ca
     assert.equal(c.sent.length, 3, 'no guessed missions: the start goes on, Missions are chosen at the table');
     assert.equal(c.sent.at(-1).t, 'botSeat');
     assert.equal(c.calls.setupStage, 0);
-    // A Realm with a printed setup choice (province pair / extra power) still stops at the setup stage.
+    // Extra setup Power is placed at the table with the Missions: it does not stop the start either.
     c.sent.length = 0; EUGame3D._pendingStart = null;
     EUGame3D.applyView({ ...lobbyView(undefined, []), setupPower: { count: 4, cap: 6, base: 3, chosen: null } });
+    EUGame3D._startCampaign('england');
+    assert.equal(c.calls.setupStage, 0, 'no setup stage for extra power');
+    assert.equal(c.sent.at(-1)?.t, 'botSeat', 'the start goes on');
+    // A printed province pair is the one lobby choice that still stops at the setup stage.
+    c.sent.length = 0; EUGame3D._pendingStart = null;
+    EUGame3D.applyView({ ...lobbyView(undefined, []), provinceChoice: { picked: null, options: [['A'], ['B']] } });
     EUGame3D._startCampaign('england');
     assert.equal(EUGame3D._pendingStart, null);
     assert.equal(c.sent.length, 0);
