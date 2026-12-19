@@ -108,6 +108,20 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 
 /* The right rail changes context, it never grows over the hand or commands. */
 #eu-drawer-toggle { display: none; }
+/* Quick realm tools: the strip under the top rail, right above the drawer. One
+   button per Realm-tab card (ideas, stability, treasury, court, reserve) with
+   a live figure and a green dot when something there is affordable now. */
+#eu-realm-tools { position: absolute; top: 92px; right: 22px; width: 332px; display: flex; gap: 4px; pointer-events: auto; }
+#eu-realm-tools button { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 5px; height: 44px; padding: 0 7px; background: #14292ddc; border: 1px solid #9ca88c29; border-radius: 2px; color: #d9dfcb; text-align: left; box-shadow: 0 5px 15px #06151925; }
+#eu-realm-tools button:hover { border-color: #d3b67988; color: #efe2be; }
+#eu-realm-tools button > .eu-icon { flex: 0 0 auto; width: 16px; height: 16px; color: #b5ab85; }
+#eu-realm-tools button > span { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+#eu-realm-tools button small { font-size: 8px; letter-spacing: .08em; text-transform: uppercase; color: #9eada7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#eu-realm-tools button b { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: #e5d6ac; }
+#eu-realm-tools button kbd { display: none; }
+#eu-realm-tools .tab-ready-dot { top: 4px; right: 4px; }
+.realm-card.flash-highlight { animation: realm-card-flash 1.6s ease-out; }
+@keyframes realm-card-flash { 0% { border-color: #ffe0a0; box-shadow: 0 0 0 2px #ffe0a080, 0 0 18px #ffe0a060; } 100% { border-color: #8f9e8338; box-shadow: none; } }
 #eu-drawer { position: absolute; top: 151px; right: 22px; bottom: 92px; width: 332px; display: flex; flex-direction: column; pointer-events: auto; }
 .drawer-tabs { display: flex; height: 38px; flex: 0 0 auto; background: #102329f5; border: 1px solid #8f9e8338; }
 .drawer-tabs button { flex: 1 1 0; min-width: 0; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding: 0 4px; background: none; border: 0; border-bottom: 2px solid transparent; color: #adbbb0; font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -536,6 +550,9 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
     #eu-left { width: 176px; left: 15px; }
     #eu-view-tools { width: 182px; left: 15px; }
     #eu-drawer { width: 296px; right: 15px; bottom: 90px; }
+    #eu-realm-tools { width: 296px; right: 15px; }
+    #eu-realm-tools button { padding: 0 5px; gap: 4px; }
+    #eu-realm-tools button > .eu-icon { display: none; }
     #eu-hand { left: 215px; right: 326px; }
     .power-pills { gap: 4px; padding-left: 10px; }
     .power-pill { padding: 3px 6px; min-width: 50px; }
@@ -548,6 +565,8 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 }
 @media (max-height: 780px) and (min-width: 761px) {
     #eu-left, #eu-drawer { top: 130px; }
+    #eu-realm-tools { top: 84px; }
+    #eu-realm-tools button { height: 40px; }
     #eu-drawer { bottom: 88px; }
     .realm-row { padding-top: 6px; padding-bottom: 6px; }
     #eu-objective { display: none; }
@@ -612,6 +631,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
     .lobby-caption { left: 5vw; }
 }
 @media (max-width: 760px) {
+    #eu-realm-tools { display: none; }
     #eu-top { height: 61px; padding: 0 10px; gap: 8px; }
     #eu-realm { min-width: 33px; }
     #eu-realm > span:last-child { display: none; }

@@ -65,3 +65,50 @@ test('income collection is one-shot and guests cannot advance the table clock', 
     hud.setControls({ phase: 'cleanup', isHost: false });
     assert.equal(actions.phase.hidden, true);
 });
+
+test('piece orders (march, voyage, siege) leave the bottom dock; realm-wide orders and phase steps stay', () => {
+    const actions = setup();
+    const wraps = {};
+    const base = hud.root.querySelector;
+    hud.root.querySelector = selector => {
+        const m = /\[data-wrap-for="(\w+)"\]/.exec(selector);
+        if (m) return (wraps[m[1]] = wraps[m[1]] || { hidden: false });
+        return base(selector);
+    };
+    hud.setControls({ phase: 'action', canAct: true, canMove: true, canBuild: true, canSiege: true, canTrade: true, hasNavy: true, canNaval: true });
+    // The buttons themselves stay live for the M/N keys and the catalog...
+    assert.equal(actions.move.hidden, false); assert.equal(actions.move.disabled, false);
+    // ...but their dock slots are folded away: the orders live on the selected piece.
+    for (const key of ['move', 'naval', 'siege']) assert.equal(wraps[key].hidden, true, key + ' is not docked');
+    for (const key of ['build', 'trade', 'end', 'pass']) assert.equal(wraps[key].hidden, false, key + ' stays docked');
+    assert.ok(hud.CONTEXT_ONLY_ACTIONS.has('move') && !hud.CONTEXT_ONLY_ACTIONS.has('build'));
+});
+
+test('realm quick tools show live figures and light up affordable ideas / stability', () => {
+    setup();
+    const nodes = {};
+    hud.root.querySelector = selector => {
+        if (selector === '#eu-realm-tools') return nodes.nav = nodes.nav || {
+            hidden: true,
+            querySelector(sel) { return nodes[sel] = nodes[sel] || { textContent: '', hidden: true }; },
+        };
+        return { textContent: '', innerHTML: '' };
+    };
+    const view = { phase: 'play', economy: { stabilityCost: 2, loanLimit: 5, loans: 1 },
+        ideas: { columns: { adm: [{ id: 'a1', cost: 3 }, { id: 'a2', cost: 9, done: false }], dip: [{ id: 'd1', cost: 2, done: true }], mil: [] } },
+        characters: { advisors: [{ name: 'X' }], hand: [] }, army: { reserve: { available: 4, exhausted: 2 }, recruitMP: 1 } };
+    const mat = { ducats: 12.4, stability: 1, monarch: { adm: 3, dip: 0, mil: 0 } };
+    hud._refreshRealmTools(view, mat, true);
+    assert.equal(nodes.nav.hidden, false);
+    assert.equal(nodes['[data-realm-tool="ideas"]'].textContent, '1/2');
+    assert.equal(nodes['[data-realm-tool-dot="ideas"]'].hidden, false, 'one idea is affordable');
+    assert.equal(nodes['[data-realm-tool="stability"]'].textContent, '+1 · 2 ADM');
+    assert.equal(nodes['[data-realm-tool-dot="stability"]'].hidden, false);
+    assert.equal(nodes['[data-realm-tool="treasury"]'].textContent, '12 · 1/5');
+    assert.equal(nodes['[data-realm-tool="reserve"]'].textContent, '4/2');
+    assert.equal(nodes['[data-realm-tool-dot="reserve"]'].hidden, true, 'no MIL to refresh');
+    hud._refreshRealmTools(view, mat, false);
+    assert.equal(nodes['[data-realm-tool-dot="ideas"]'].hidden, true, 'not my turn: no dots');
+    hud._refreshRealmTools({ phase: 'lobby' }, null, false);
+    assert.equal(nodes.nav.hidden, true);
+});
