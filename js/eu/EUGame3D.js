@@ -87,8 +87,9 @@ const EUGame3D = {
         this.selected = null; this.selectedArea = null; this.selectedArmy = null;
         this.selectedNavy = null; this.selectedTradeNode = null; this.selectedSea = null;
         this.moveMode = false; this.navalMode = false;
-        this._pendingStart = null; this._entered = false; this._feedSeen = null; this._lastLogSeq = 0; this._stopAutoBot();
+        this._pendingStart = null; this._entered = false; this._feedSeen = null; this._lastLogSeq = 0; this._plan = null; this._planOwner = null; this._planPrompted = false; this._planSent = null; this._planUncertain = false; this._stopAutoBot();
         hud.onAction(action => this.action(action));
+        if (hud.onPlan) hud.onPlan((action, draft) => this.planAction(action, draft));
         if (hud.onViewAction) hud.onViewAction((action, payload) => {
             if (action === 'zoom-in') world.zoomBy(0.82);
             else if (action === 'zoom-out') world.zoomBy(1.22);
@@ -184,10 +185,77 @@ const EUGame3D = {
         hud.setControls({ canAct: false, phase: 'подключение' });
         client.init({
             onView: view => this.applyView(view),
-            onReject: reject => { this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.toast(reject.message || 'Команда отклонена сервером'); },
+            onAck: ack => this._planAcknowledged(ack),
+            onReject: reject => { this._planRejected(reject); this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.toast(reject.message || 'Команда отклонена сервером'); },
             onConnect: () => { hud.showLobby(this.view, client.connected); if (hud.setConnection) hud.setConnection(true); },
-            onDisconnect: () => { this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast('Соединение с сервером потеряно'); },
+            onDisconnect: () => { const uncertain = !!this._planSent; if (uncertain) { this._planSent = null; this._planUncertain = true; this._planPrompted = true; if (hud.setPlanUncertain) hud.setPlanUncertain(true); if (hud.closePlanPrompt) hud.closePlanPrompt(); } this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast(uncertain ? 'Соединение прервано после отправки. Проверьте результат в журнале перед повтором.' : 'Соединение с сервером потеряно'); },
         });
+    },
+
+    // Draft and confirmation are strictly client-local. The only network write
+    // is the explicitly confirmed intent; normal server validation remains final.
+    planAction(action, draft) {
+        if (action === 'save') {
+            const v = this.view, seat = this.playerSeat;
+            if (!v || v.phase !== 'play' || !Number.isInteger(seat) || !this.player ||
+                v.turn?.phase === 'action' && Number(v.turn.seat) === seat || this._planSent) {
+                this.hud.toast('Заготовку можно менять только пока ход другого игрока'); return;
+            }
+            if (!draft?.command || typeof draft.command.t !== 'string') return;
+            this._plan = JSON.parse(JSON.stringify(draft));
+            this._planOwner = { code: typeof EUNet !== 'undefined' ? EUNet.code : null, seat, realm: this.player };
+            this._planPrompted = false; this._planUncertain = false;
+            if (this.hud.setPlan) this.hud.setPlan(this._plan);
+            if (this.hud.setPlanUncertain) this.hud.setPlanUncertain(false);
+            this.hud.toast('Действие заготовлено только для вас');
+        } else if (action === 'delete' || action === 'decline') {
+            if (this._planSent) return;
+            this._plan = null; this._planOwner = null; this._planPrompted = false; this._planUncertain = false;
+            if (this.hud.closePlanPrompt) this.hud.closePlanPrompt();
+            if (this.hud.setPlan) this.hud.setPlan(null);
+            if (this.hud.setPlanUncertain) this.hud.setPlanUncertain(false);
+        } else if (action === 'confirm') {
+            if (!this._plan || this._planSent || this._planUncertain || !this._isActive() || !this.client.connected) {
+                if (this.hud.closePlanPrompt) this.hud.closePlanPrompt();
+                this.hud.toast('Ход или соединение изменились; действие не отправлено'); return;
+            }
+            // Set a marker before sending; EUNet's monotonic number identifies
+            // the exact acknowledgement, not another unrelated command.
+            const command = JSON.parse(JSON.stringify(this._plan.command));
+            const expected = typeof EUNet !== 'undefined' && Number.isInteger(EUNet.n) ? EUNet.n + 1 : null;
+            this._planSent = { n: expected, command: command.t };
+            if (this.client.send(command) === false) { this._planSent = null; this.hud.toast('Нет соединения; действие не отправлено'); return; }
+            if (this.hud.closePlanPrompt) this.hud.closePlanPrompt();
+        }
+    },
+    _planAcknowledged(ack) {
+        if (!this._planSent || ack?.n !== this._planSent.n) return;
+        this._planSent = null; this._plan = null; this._planOwner = null; this._planPrompted = false; this._planUncertain = false;
+        if (this.hud.setPlan) this.hud.setPlan(null);
+        if (this.hud.setPlanUncertain) this.hud.setPlanUncertain(false);
+    },
+    _planRejected(reject) {
+        if (!this._planSent || reject?.n !== this._planSent.n) return;
+        this._planSent = null; this._planPrompted = true;
+        // Keep the failed draft visible for inspection; never silently retry it.
+        if (this.hud.setPlan) this.hud.setPlan(this._plan);
+    },
+    _syncPlan(view) {
+        if (!this._plan) return;
+        const owner = this._planOwner, code = typeof EUNet !== 'undefined' ? EUNet.code : null;
+        if (!owner || view.phase !== 'play' || owner.seat !== this.playerSeat || owner.realm !== this.player || owner.code !== code) {
+            this._plan = null; this._planOwner = null; this._planSent = null; this._planPrompted = false; this._planUncertain = false;
+            if (this.hud.closePlanPrompt) this.hud.closePlanPrompt();
+            if (this.hud.setPlan) this.hud.setPlan(null); return;
+        }
+        if (this._planSent || this._planUncertain) return;
+        const myTurn = view.turn?.phase === 'action' && Number(view.turn.seat) === Number(owner.seat);
+        if (!myTurn) { this._planPrompted = false; if (this.hud.closePlanPrompt) this.hud.closePlanPrompt(); return; }
+        if (!this._isActive() || !this.client.connected) {
+            if (this.hud._els?.planConfirm?.open) this._planPrompted = false;
+            if (this.hud.closePlanPrompt) this.hud.closePlanPrompt(); return;
+        }
+        if (!this._planPrompted && this.hud.showPlanPrompt) { this._planPrompted = true; this.hud.showPlanPrompt(this._plan); }
     },
 
     lobbyAction(action, payload = {}) {
@@ -546,6 +614,7 @@ const EUGame3D = {
         if (this.player && this.map.realms[this.player]) this.hud.setRealm(this.map.realms[this.player]);
 
         if (view.phase === 'lobby' || !this.player) {
+            this._syncPlan(view);
             this._stopAutoBot();
             this.hud.setStats({ ducats: '—', manpower: '—', stability: '—', prestige: '—', army: '—', provinces: '—', adm: '—', dip: '—', mil: '—' });
             this.hud.setHand([]);
@@ -638,6 +707,7 @@ const EUGame3D = {
         else if (this.selectedRealm) this._showRealm(this.selectedRealm, false);
         this._refreshGuide();
         this._emitBotFeed(view);
+        this._syncPlan(view);
         if (!this._entered) { this._entered = true; if (this.world.resetView) this.world.resetView(); }
         if (this.hud.setConnection) this.hud.setConnection(this.client.connected);
         clearTimeout(this._autoBotTimer); this._autoBotTimer = 0;

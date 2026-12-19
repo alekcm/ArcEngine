@@ -11,11 +11,11 @@ const EUClient = {
     view: null,
     live: false,
     scenario: 'S2-01',
-    _onView: null, _onReject: null, _onConnect: null, _onDisconnect: null,
+    _onView: null, _onReject: null, _onConnect: null, _onDisconnect: null, _onAck: null,
 
-    init({ onView, onReject, onConnect, onDisconnect }) {
+    init({ onView, onReject, onConnect, onDisconnect, onAck }) {
         this._onView = onView; this._onReject = onReject;
-        this._onConnect = onConnect; this._onDisconnect = onDisconnect;
+        this._onConnect = onConnect; this._onDisconnect = onDisconnect; this._onAck = onAck;
 
         const N = EUNet;
         N.on('view', v => {
@@ -25,6 +25,7 @@ const EUClient = {
             if (this._onView) this._onView(v);
         });
         N.on('rejected', r => { if (this._onReject) this._onReject(r); });
+        N.on('ack', a => { if (this._onAck) this._onAck(a); });
         N.on('open', () => { this.live = true; if (this._onConnect) this._onConnect(); });
         N.on('closed', () => { this.live = false; if (this._onDisconnect) this._onDisconnect(); });
         N.open();
