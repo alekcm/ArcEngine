@@ -932,13 +932,12 @@ const EUHud = {
         const ageLabel = this._scenarioAgeText(sc);
         const title = P.scenarioShortTitle ? P.scenarioShortTitle(sc.id, sc.title) : P.scenario(sc.id, sc.title);
         this.root.querySelector('.edition-label').textContent = String(sc.startYear);
-        this.root.querySelector('#eu-scenario-note').innerHTML = `
-            <div class="scenario-note-head"><b>${P.esc(sc.startYear)} <i>·</i> ${P.esc(ageLabel)} <i>·</i> ${P.esc(roundsLabel)} <i>·</i> ${P.esc(realmsLabel)}</b>${info ? `<em class="scenario-badge">${P.esc(info.badge)}</em>` : ''}</div>
-            ${info ? `<p class="scenario-summary">${P.rich(info.summary)}</p>` : ''}
-            ${info ? `<div class="scenario-diff"><span>${P.esc(L('scenario.diffLabel'))}:</span> ${P.esc(info.diff)}</div>` : ''}
-            <small>${L('scenario.first', { realm: P.esc(this._lobbyRealmName(sc.firstPlayer)) })} ${sc.rules.noMissions ? L('scenario.noMissions') : sc.rules.tierMissions ? L('scenario.tierMissions') : L('scenario.decks')}</small>`;
+        // The panel carries no essay: the facts line and the hook go to the
+        // "about the game" caption on the left; the long summary is gone.
+        const note = this.root.querySelector('#eu-scenario-note');
+        if (note) { note.innerHTML = ''; note.hidden = true; }
         this._els.lobbyScenarioApply.textContent = L('lobby.apply', { scenario: sc.id });
-        this.root.querySelector('.lobby-caption small').textContent = sc.id + ' · ' + title;
+        this.root.querySelector('.lobby-caption small').textContent = `${sc.id} · ${title} · ${sc.startYear} · ${ageLabel} · ${roundsLabel} · ${realmsLabel}`;
         const capBold = this.root.querySelector('.lobby-caption b');
         if (capBold && info) capBold.textContent = info.hook;
         const brief = P.scenarioBrief ? P.scenarioBrief(sc.id) : null;

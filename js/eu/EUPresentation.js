@@ -330,7 +330,7 @@ const EUPresentation = {
         'S1-00': {
             tags: ['short'],
             badge: ['Обучение', 'Tutorial'],
-            hook: ['Самая короткая партия — знакомство с базой', 'Shortest game — learn the core rules'],
+            hook: ['Учебная партия на 2 раунда: без СРИ, Курии, идей и колоний', 'Tutorial, 2 rounds: no HRE, Curia, ideas or colonies'],
             summary: [
                 'Учебный сценарий на 2 раунда для первой партии без сложных систем: отключены СРИ, Курия, идеи, вассалы, колонизация и дальние земли. Игра идёт только в Западной Европе с фиксированными миссиями — удобно спокойно освоить карты, найм, торговлю и базовый бой.',
                 'A 2-round introductory game with complex systems turned off: no HRE, Curia, ideas, vassals, colonization, or distant lands. Played strictly in Western Europe with fixed missions so you can focus on cards, recruiting, trade, and basic combat.',
@@ -340,7 +340,7 @@ const EUPresentation = {
         'S1-01': {
             tags: ['explore', 'faith'],
             badge: ['Классика', 'Classic'],
-            hook: ['Западная Европа: открытия, торговля и Реформация', 'Western Europe: discovery, trade & Reformation'],
+            hook: ['Западная Европа, эпохи I–II: открытия, торговля, Реформация', 'Western Europe, Ages I–II: discovery, trade, Reformation'],
             summary: [
                 'Сбалансированный сценарий вдвое короче Большой кампании. В игре только Западная и Центральная Европа (без Османов, Польши и Востока), зато работают все ключевые механики: гонка за Новым Светом, СРИ, Курия и бурная Реформация во II эпохе.',
                 'A balanced campaign half the length of the Grand Campaign. Only Western and Central Europe are open (no Ottomans, Poland, or the East), yet every core system is active: New World exploration, HRE, Curia, and the Age II Reformation.',
@@ -350,7 +350,7 @@ const EUPresentation = {
         'S1-02': {
             tags: ['long', 'faith', 'diplo'],
             badge: ['Интриги в СРИ', 'HRE Intrigue'],
-            hook: ['Тесная борьба за влияние, торговлю и веру в центре Европы', 'Tight race for influence, trade & faith in Central Europe'],
+            hook: ['Средние державы в центре Европы. Австрия-бот — вечный Император', 'Medium powers in Central Europe. Bot Austria is permanent Emperor'],
             summary: [
                 'Необычная кампания за средние державы — Папскую область, Нидерланды и Бранденбург — на сжатой карте без Британии, Иберии и Востока. Императором всегда остаётся бот-Австрия (выборы отключены), а Нидерланды при Генеральных штатах не могут объявлять войны и заключать браки — упор на дипломатию, влияние и религию.',
                 'An asymmetric campaign for medium powers — Papal States, Netherlands, and Brandenburg — on a tight map without Britain, Iberia, or the East. Bot Austria remains permanent Emperor (no elections), and the Netherlands under the Estates-General cannot declare war or marry — emphasizing diplomacy, influence, and faith.',
@@ -360,7 +360,7 @@ const EUPresentation = {
         'S1-03': {
             tags: ['explore'],
             badge: ['Колонизация', 'Colonization'],
-            hook: ['Гонка морских держав за далёкими землями и торговлей', 'Colonial race across distant seas and trade nodes'],
+            hook: ['Старт в 1492: гонка за колонии и морскую торговлю', '1492 start: a race for colonies and maritime trade'],
             summary: [
                 'Сценарий про заморские экспедиции, колонии и морскую торговлю со старта в 1492 году (середина I эпохи). Португалия начинает с идеей «Поиск Нового Света», но не может исследовать Америку, пока туда не заявит претензию соперник — главный акцент на пути в Африку и Индию и торговых узлах, а не на сухопутных войнах.',
                 'A scenario built around overseas exploration, colonies, and maritime trade starting in 1492 (mid-Age I). Portugal starts with Quest for the New World, yet cannot explore America until a rival places a claim there — putting the spotlight on Africa, India, and trade routes rather than land wars.',
@@ -370,7 +370,7 @@ const EUPresentation = {
         'S1-04': {
             tags: ['faith', 'war'],
             badge: ['Раскол веры', 'Religious Strife'],
-            hook: ['Старт сразу в эпоху Реформации с готовыми идеями', 'Jump straight into the Reformation with starter ideas'],
+            hook: ['Старт сразу в эпоху Реформации. Главный конфликт — битва за веру.', 'Starts straight in the Reformation. The main conflict is the battle for faith.'],
             summary: [
                 'Партия начинается сразу со II эпохи (1511) в разгар Реформации — минуя медленный ранний разгон. Державы стартуют с уже открытыми идеями (включая «Терпимость» и «Пушки») и +2 к стартовой власти, а главный конфликт строится вокруг обращения областей, смены веры и борьбы за авторитет.',
                 'Starts directly in Age II (1511) at the height of the Reformation, skipping the slow early buildup. Realms begin with several ideas already unlocked (including Tolerance and Cannons) and +2 starting power, centering on conversion, switching faith, and religious clashes.',
@@ -380,7 +380,7 @@ const EUPresentation = {
         'S1-05': {
             tags: ['short', 'war'],
             badge: ['Блиц-конфликт', 'Mid-Game Blitz'],
-            hook: ['Тридцатилетняя война 1618 года (название — о Бурбонах)', '1618 Thirty Years’ War (title is a pun on the Bourbons)'],
+            hook: ['Тридцатилетняя война (1618). Испания и Арагон едины', 'Thirty Years’ War (1618). Spain and Aragon united'],
             summary: [
                 'Динамичная 6-раундовая партия III эпохи (1618) о Тридцатилетней войне и росте могущества династии Бурбонов во Франции — это не сценарий про болезнь, а напряжённое военное противостояние. Открыто 9 идей, у Испании и Арагона постоянный союз, на старте +3 власти, а на витрине сразу 4 события.',
                 'A punchy 6-round Age III scenario (1618) covering the Thirty Years’ War and the rise of France’s Bourbon dynasty — not about a literal plague, but intense warfare. Opens with 9 ideas unlocked, a permanent Spain–Aragon alliance, +3 starting power, and 4 face-up events.',
@@ -410,7 +410,7 @@ const EUPresentation = {
         'S2-02': {
             tags: ['long', 'war'],
             badge: ['Восточный фронт', 'Eastern Front'],
-            hook: ['Сухопутное столкновение империй Востока и Османов', 'Land-war clash of Eastern empires and the Ottomans'],
+            hook: ['Восток против Османов: Запад закрыт, война на суше', 'The East against the Ottomans: West closed, war on land'],
             summary: [
                 'Жёсткий сухопутный сценарий на 12 раундов: Британия, Франция и Иберия закрыты, а в центре внимания — Балканы, Речь Посполитая, Степь и натиск Османов. Минимум колониальной суеты, зато постоянное давление на границах и 4 борьбы за власть (включая Северную войну и Священную лигу).',
                 'A gritty 12-round land-warfare scenario: Britain, France, and Iberia are closed, focusing on the Balkans, Poland, the steppe, and the Ottoman advance. Minimal colonial detour, constant border pressure, and 4 Power Struggles (including the Great Northern War and Holy League).',
@@ -420,7 +420,7 @@ const EUPresentation = {
         'S2-03': {
             tags: ['long', 'explore', 'war'],
             badge: ['Морская торговля', 'Maritime Control'],
-            hook: ['Борьба флотов и торговли за 10 ключевых портов', 'Fleets and trade vying for 10 key ports'],
+            hook: ['Флот и торговля: гонка за 10 ключевых портов Средиземноморья', 'Fleets and trade: a race for 10 key Mediterranean ports'],
             summary: [
                 'Южноевропейский и морской сценарий с Венецией и Мамлюками: Британия, Скандинавия, Германия и Венгрия закрыты. Главная особенность — 10 целевых портов и островов (Афины, Кипр, Родос, Генуя, Неаполь, Тунис, Танжер и др.): здесь решают галеры, контроль морских узлов и торговые пути.',
                 'A southern maritime scenario featuring Venice and the Mamluks, with Britain, Scandinavia, Germany, and Hungary closed. Its defining twist is 10 key objective ports and islands (Athens, Cyprus, Rhodes, Genoa, Naples, Tunis, Tangiers, and more) — rewarding galleys, sea control, and trade.',
@@ -430,7 +430,7 @@ const EUPresentation = {
         'S2-04': {
             tags: ['short', 'war'],
             badge: ['Сверхбыстрый блиц', '3-Round Blitz'],
-            hook: ['Всего 3 раунда тотальной войны в эпоху революций', 'Just 3 rounds of total war in the Age of Revolutions'],
+            hook: ['3 раунда тотальной войны в 1783 году. Без миссий', '3 rounds of total war in 1783. No missions'],
             summary: [
                 'Самая быстрая «взрослая» партия: всего 3 напряжённых раунда в IV эпохе (1783) без скрытых миссий. На старте уже открыто 9 идей, выдаётся +4 к власти монарха, а на витрине сразу 6 событий — можно с первого хода вести масштабные войны шести великих держав (союзы с Османами запрещены).',
                 'The fastest full-scale clash: just 3 intense rounds in Age IV (1783) with no private missions. Opens with 9 ideas unlocked, +4 starting monarch power, and 6 face-up events — launching straight into great-power wars across Europe (alliances with the Ottomans are forbidden).',
@@ -440,7 +440,7 @@ const EUPresentation = {
         'S2-05': {
             tags: ['short', 'faith', 'diplo'],
             badge: ['Асимметричная', 'Asymmetric'],
-            hook: ['Реформация в духе «Here I Stand»: 6 непохожих сторон', '“Here I Stand” homage: 6 distinct Reformation factions'],
+            hook: ['Реформация на шестерых: без миссий, особая механика веры', 'Reformation for six: no missions, special faith mechanics'],
             summary: [
                 'Быстрая 6-раундовая партия без миссий с оммажем классической дипломатической игре: объединённые Габсбурги (Испания и Австрия) противостоят Франции, Англии, Османам, Папству и Протестантской лиге. На Лигу нельзя нападать до события о Шмалькальденском союзе, а Папа и Лига перетягивают области в свою веру через влияние.',
                 'A brisk 6-round scenario with no missions, inspired by the classic diplomatic board game: united Habsburgs (Spain + Austria) face France, England, the Ottomans, the Papal States, and the Protestant League. The League is protected until the Schmalkaldic League event, while Pope and League convert rival areas using influence.',
@@ -450,7 +450,7 @@ const EUPresentation = {
         'S2-06': {
             tags: ['long', 'solo', 'war'],
             badge: ['Соло · хардкор', 'Solo · Hardcore'],
-            hook: ['Спасите Византию и возродите Римскую империю', 'Save Byzantium and restore the Roman Empire'],
+            hook: ['Спасите Византию: 12 миссий в 4 уровня против 2 ботов', 'Save Byzantium: 12 missions in 4 tiers against 2 bots'],
             summary: [
                 'Сюжетное соло-испытание с 12 многоуровневыми миссиями (от возвращения Греции и мести за IV крестовый поход до Пентархии и Западной империи). Вы стартуете с 20 дукатами против ботов Османов и Венеции; заморские идеи отключены — вся кампания про выживание и реванш на Средиземноморье.',
                 'A narrative solo challenge with 12 tiered missions (from recovering Greece and avenging the 4th Crusade to restoring the Pentarchy and Western Empire). You begin with 20 ducats against bot Ottomans and Venice; distant ideas are disabled — pure survival and Mediterranean reconquest.',
@@ -460,7 +460,7 @@ const EUPresentation = {
         'S2-07': {
             tags: ['long', 'solo', 'diplo'],
             badge: ['Соло · интриги', 'Solo · Underdog'],
-            hook: ['Превратите крошечный Ульм в «Римскую Ульмерию»', 'Turn tiny Ulm into the “Holy Roman Ulmpire”'],
+            hook: ['Крошечный Ульм против Австрии и Франции: 12 миссий в 4 уровня', 'Tiny Ulm against Austria and France: 12 missions in 4 tiers'],
             summary: [
                 'Ироничный и хитрый соло-сценарий за крошечный вольный город Ульм против гигантов-ботов Австрии и Франции (у Франции усиленный старт). Вместо лобовых атак — шпионские сети, стартовые дипломатические карты и 12 ступенчатых миссий вплоть до постройки «городского флота» и титула тайного Императора.',
                 'A tongue-in-cheek, tactical solo scenario as tiny free city Ulm against powerhouse bots Austria and France (France starts boosted). Instead of brute force, lean on spy networks, starter diplomatic cards, and 12 tiered missions culminating in a city fleet and becoming Emperor in the Shadows.',
@@ -470,7 +470,7 @@ const EUPresentation = {
         'S3-01': {
             tags: ['long', 'explore', 'diplo'],
             badge: ['Книга III · кампания', 'Book III · Campaign'],
-            hook: ['Четыре амбициозные державы в тени гигантов-DNPR', 'Four rising powers in the shadow of DNPR giants'],
+            hook: ['Четыре державы в тени трёх гигантов-DNPR на карте всего мира', 'Four powers in the shadow of three DNPR giants on the world map'],
             summary: [
                 'Полная 16-раундовая гранд-кампания с 1444 года на всей карте мира (Запад, Восток и дальние континенты) за Нидерланды, Швецию, Венецию и Португалию. Англия, Франция и Кастилия выступают неуправляемыми DNPR, с которыми нельзя заключать союзы, а Нидерланды и Швеция стартуют с советами-правителями вместо монархов.',
                 'A full 16-round grand campaign from 1444 across the entire world map (West, East, and Distant Continents) as the Netherlands, Sweden, Venice, and Portugal. England, France, and Castile act as rival DNPRs you can never ally, while the Netherlands and Sweden start ruled by councils instead of monarchs.',
@@ -480,7 +480,7 @@ const EUPresentation = {
         'S3-02': {
             tags: ['short', 'war', 'diplo'],
             badge: ['Книга III · дуэль', 'Book III · Duel'],
-            hook: ['Итальянские войны: 3 бурных раунда с 2 ботами-тяжеловесами', 'Italian Wars: 3 fierce rounds with 2 heavyweight bots'],
+            hook: ['Итальянские войны: 3 раунда, 2 игрока + 2 бота, двойной налог', 'Italian Wars: 3 rounds, 2 players + 2 bots, double tax'],
             summary: [
                 'Короткая, предельно напряжённая дуэль Папской области и Венеции в 1494 году на компактной карте вокруг Италии, где вторгаются обязательные боты Франции и Испании (+10 рекрутов). Налоговый доход удвоен, стартовых вассалов нет, на столе 1 купец и узкая торговая колода из 18 карт, а финал решается борьбой за Италию в 3-м раунде.',
                 'A crisp, intense 1494 duel between the Papal States and Venice on a tight Italian theater flanked by mandatory France and Spain bots (+10 manpower). Tax income is doubled, there are no starting vassals, one merchant each, an 18-card trade deck, and the Italian Wars power struggle settles the score in round 3.',
@@ -490,7 +490,7 @@ const EUPresentation = {
         'S3-03': {
             tags: ['long', 'diplo', 'war'],
             badge: ['Книга III · интриги', 'Book III · Intrigue'],
-            hook: ['Раздел Речи Посполитой: 3 игрока и польский Сейм', 'Partition of Poland-Lithuania: 3 players and the Sejm'],
+            hook: ['Раздел Речи Посполитой: престиж только за Сейм и 9 областей', 'Partition of Poland: Prestige only for the Sejm and 9 Areas'],
             summary: [
                 'Кампания 1618 года на 8 раундов за Австрию, Пруссию и Россию вокруг ослабленной Речи Посполитой (бот с 10 силой/раунд, не набирающий престиж). Без миссий, вех и СРИ: трек Курии превращается в польский Сейм, открытый любой вере, а победные очки приносят только Сейм и 9 спорных областей в 4-м и 8-м раундах.',
                 'An 8-round 1618 campaign as Austria, Prussia, and Russia orbiting Poland-Lithuania (a bot gaining 10 power/round that scores no prestige). With no missions, milestones, or HRE, the Curia becomes the Polish Sejm open to every faith, and victory points come solely from the Sejm and 9 battleground areas on rounds 4 and 8.',
@@ -500,7 +500,7 @@ const EUPresentation = {
         'S3-04': {
             tags: ['long', 'diplo', 'faith'],
             badge: ['Книга III · политика', 'Book III · Politics'],
-            hook: ['1490 год: 6 держав борются за благосклонность Австрии', '1490: 6 realms vie for Imperial Austrian favors'],
+            hook: ['1490 год: без миссий, престиж за 6 императорских милостей', '1490: no missions, Prestige from 6 Imperial favours'],
             summary: [
                 'Политическая 10-раундовая партия на шестерых (Англия, Дания, Польша, Османы, Франция, Португалия) без миссий и без России. Могучая Австрия-DNPR с 12 городами остаётся Императором СРИ, а игроки соревнуются за 6 жетонов императорской милости и три перемешанные карты борьбы за власть.',
                 'A 6-player, 10-round political scenario (England, Denmark, Poland, Ottomans, France, Portugal) with no missions and Russia closed. A towering 12-town Austria DNPR holds the Imperial throne while players compete over 6 Imperial Favors and three shuffled Power Struggles.',
@@ -510,7 +510,7 @@ const EUPresentation = {
         'S3-05': {
             tags: ['long', 'solo', 'explore'],
             badge: ['Книга III · экзотика', 'Book III · Asymmetric'],
-            hook: ['Пробудите империю Инков до прибытия европейцев', 'Awaken the Inca Empire before Europe arrives'],
+            hook: ['Инки против европейцев: 15 особых миссий, религия Инти', 'The Inca against Europe: 15 unique missions, the Inti faith'],
             summary: [
                 'Уникальный асимметричный сценарий (на 4 или в соло) на 12 раундов: Франция, Кастилия и Англия играют обычными колодами, а Куско/Инки развиваются по собственной ветке из 15 миссий (8 уровней), объединяют Анды против 3 племенных DNPR и постепенно снимают стартовые ограничения веры, управления и армии.',
                 'A standout 12-round asymmetric scenario (4 players or solo): France, Castile, and England use standard decks while Cusco/Inca climbs a bespoke 15-mission, 8-tier tree, uniting the Andes against 3 native DNPRs and lifting its starting religious, administrative, diplomatic, and military limits.',
@@ -520,7 +520,7 @@ const EUPresentation = {
         'S3-06': {
             tags: ['long', 'solo', 'war', 'explore'],
             badge: ['Книга III · север', 'Book III · Baltic'],
-            hook: ['Битва за Балтику: Швеция, Московия и Польша', 'Fight for the Baltic: Sweden, Muscovy, and Poland'],
+            hook: ['Битва за Балтику: престиж за порты и флот в конце каждой эпохи', 'Battle for the Baltic: Prestige for ports and fleet at the end of every Age'],
             summary: [
                 'Северная кампания 1444 года на 12 раундов (на троих или соло) с открытой Сибирью, без заморских идей и с DNPR Австрии, Османов и Дании. В конце каждой эпохи начисляется отдельный балтийский подсчёт за новые порты и господство флота в Балтийском море; в соло-режиме при ослаблении соперника его заменяет Австрия.',
                 'A 12-round 1444 northern campaign (3 players or solo) with Siberia open, distant ideas removed, and Austria, Ottoman, and Denmark DNPRs. Each end of age scores extra Baltic points for new ports and naval supremacy; in solo play, Austria steps in to replace a faltering rival bot.',
@@ -530,7 +530,7 @@ const EUPresentation = {
         'S3-07': {
             tags: ['long', 'war', 'diplo'],
             badge: ['Книга III · классика', 'Book III · Expanded'],
-            hook: ['Шестеро в Западной Европе: Бургундия и Арагон в деле', 'Six in Western Europe: Burgundy and Aragon join the fray'],
+            hook: ['Шестеро в Западной Европе (эпохи I–II): Бургундия и Арагон в деле', 'Six in Western Europe (Ages I–II): Burgundy and Aragon join in'],
             summary: [
                 'Плотная 8-раундовая партия на шестерых в Западной Европе 1444 года: к классической четвёрке (Португалия, Франция, Кастилия, Англия) добавляются играбельные Бургундия и Арагон со своими составными колодами миссий и +4 стартовыми картами. Открыто 6 событий на витрине, а миром можно захватывать столицы.',
                 'A packed 6-player, 8-round 1444 Western Europe campaign: Burgundy and Aragon join Portugal, France, Castile, and England with bespoke mission decks and +4 extra starting cards. Six events appear on display, and capitals may be captured in peace deals.',
@@ -540,7 +540,7 @@ const EUPresentation = {
         'S3-08': {
             tags: ['short', 'war', 'faith'],
             badge: ['Книга III · блиц', 'Book III · Blitz'],
-            hook: ['Тридцатилетняя война: 4 раунда тотальной схватки', 'Thirty Years’ War: 4 rounds of all-out conflict'],
+            hook: ['Тридцатилетняя война: 4 раунда, 12 стартовых идей', 'Thirty Years’ War: 4 rounds, 12 starting ideas'],
             summary: [
                 'Мощный 4-раундовый сценарий 1618 года на шестерых (Нидерланды, Дания, Швеция, Австрия, Испания II [Арагон], Франция) в самом сердце Европы без миссий и финального подсчёта. На столе сразу 12 идей, 3 фиксированных события, бонусный налоговый доход и три плановые борьбы за власть (2-й и 4-й раунды).',
                 'An explosive 6-player, 4-round 1618 clash (Netherlands, Denmark, Sweden, Austria, Spain II [Aragon], France) across central Europe with no missions or final scoring. Starts with 12 ideas on display, 3 pinned events, bonus tax income, and three scheduled Power Struggles scoring on rounds 2 and 4.',
@@ -550,7 +550,7 @@ const EUPresentation = {
         'S4-01': {
             tags: ['long', 'war', 'diplo'],
             badge: ['Книга IV · Defying Destiny', 'Book IV · Defying Destiny'],
-            hook: ['Большая кампания на шестерых за альтернативные державы 1444 года', 'Six-player grand campaign starring alternate 1444 powers'],
+            hook: ['Шесть альтернативных держав 1444 года: шиизм, республики, 16 раундов', 'Six alternative realms of 1444: Shia, republics, 16 rounds'],
             summary: [
                 'Полная 16-раундовая кампания (эпохи I–IV) за Новгород (республика), Персию (шиизм), Венгрию, Арагон, Бургундию и Литву. Старые гиганты — Франция, Дания, Кастилия, Австрия (император +5 ИА) и Османы — выступают как ДНПР с двойным расширением, а в колоде событий есть ветка перехода Новгорода в Россию.',
                 'A full 16-round (Ages I–IV) campaign for Novgorod (Republic), Persia (Shia), Hungary, Aragon, Burgundy, and Lithuania. Traditional giants act as DNPRs expanding twice at start, Austria rules the HRE at +5 IA, and Novgorod branches into Russian events if it forms Russia.',
@@ -560,7 +560,7 @@ const EUPresentation = {
         'S4-02': {
             tags: ['short', 'war', 'trade'],
             badge: ['Книга IV · дуэль', 'Book IV · Duel'],
-            hook: ['Шотландия против Норвегии: ускоренная дуэль на севере Европы', 'Scotland vs. Norway: accelerated duel on the northern rim'],
+            hook: ['Дуэль Шотландии и Норвегии: 2 раунда на эпоху, без Курии', 'Scotland vs Norway duel: 2 rounds per Age, no Curia'],
             summary: [
                 'Быстрый сценарий для двоих по правилу OR16 (2 раунда на эпоху, 2 события за раунд, витрина PR×2+1, смертность в фазе 5A). Шотландия и Норвегия стартуют в тени мощных ДНПР — Англии, Дании и Франции — на карте Западной Европы и Дальних континентов.',
                 'A brisk 2-player OR16 speed scenario (2 rounds/Age, 2 Event Actions/round, PR×2+1 display, Phase 5A mortality). Scotland and Norway rise beneath powerful DNPRs (England, Denmark, France) on Western Europe and Distant Continents.',
@@ -570,7 +570,7 @@ const EUPresentation = {
         'S4-03': {
             tags: ['medium', 'war', 'trade'],
             badge: ['Книга IV · Азия', 'Book IV · Asia'],
-            hook: ['Четыре исламские державы от Балкан до Азии', 'Four Muslim powers from the Balkans to Asia'],
+            hook: ['Четыре исламские державы от Балкан до Азии: орда и шиизм', 'Four Islamic realms from the Balkans to Asia: horde and Shia'],
             summary: [
                 'Кампания на 4 игроков (8 раундов, эпохи I–II): Большая Орда (степная орда), Персия (шиизм), Мамлюки и Османы на Восточной Европе и Азиатском континенте (без курии и СРИ). Сунниты против шиитов, 4 новые торговые карты DD, идея «Далеко идущая династия» и борьба за Шёлковый путь и Понтийские степи.',
                 'An 8-round (Ages I–II) 4-player campaign for Great Horde (Steppe Horde), Persia (Shia), Mamluks, and Ottomans across Eastern Europe and Asia (no Curia or HRE). Features Sunni vs. Shia, DD trade cards, Far-Reaching Dynasty, and Silk Route / Pontic Steppes Power Struggles.',
@@ -580,7 +580,7 @@ const EUPresentation = {
         'S4-04': {
             tags: ['short', 'diplo', 'trade'],
             badge: ['Книга IV · Италия', 'Book IV · Italy'],
-            hook: ['Флоренция, Милан, Папа и Савойя: ускоренные Итальянские войны', 'Florence, Milan, Papal States & Savoy: rapid Italian wars'],
+            hook: ['Итальянские войны на четверых: только Италия, без СРИ, 2 раунда на эпоху', 'Italian Wars for four: Italy only, no HRE, 2 rounds per Age'],
             summary: [
                 'Динамичный 6-раундовый сценарий по правилу OR16 (2 раунда на эпоху, эпохи I–III) на южной половине поля «СРИ и Италия». Идеально сбалансированная борьба за Италию с 4 внешними ДНПР (Франция, Австрия, Арагон, Османы), республиканской Флоренцией и теократической Папской областью.',
                 'A fast 6-round OR16 scenario (2 rounds/Age, Ages I–III) on the southern HRE & Italy board. Four Italian powers clash under the shadow of France, Austria, Aragon, and Ottoman DNPRs, featuring Republican Florence and Theocratic Papal States.',
@@ -590,7 +590,7 @@ const EUPresentation = {
         'S4-05': {
             tags: ['medium', 'diplo', 'war'],
             badge: ['Книга IV · СРИ', 'Book IV · HRE'],
-            hook: ['Шесть князей Империи: борьба за трон и выживание', 'Six Imperial princes vying for the crown and survival'],
+            hook: ['Шесть князей Империи на поле «СРИ и Италия». Австрия-император — ДНПР', 'Six Imperial princes on the HRE & Italy board. Emperor Austria is a DNPR'],
             summary: [
                 'Плотная партия 1444 года на поле «СРИ и Италия» для 6 игроков: Бавария, Саксония, Бранденбург, Богемия, Милан и Савойя (4 раунда, эпоха I; опционально II–III). Включает «Торговые привилегии», императора-ДНПР Австрию (+3 ИА), 3 боевых провинции Богемии и правила OR17–OR19.',
                 'A tight 6-player 1444 contest on the HRE & Italy board for Bavaria, Saxony, Brandenburg, Bohemia, Milan, and Savoy (4 rounds, Age I; II–III optional). Uses Trade Privileges, Austrian DNPR Emperor (+3 IA), Bohemian battlegrounds, and OR17–OR19.',
@@ -600,7 +600,7 @@ const EUPresentation = {
         'S4-06': {
             tags: ['medium', 'trade', 'war'],
             badge: ['Книга IV · торговля', 'Book IV · Trade'],
-            hook: ['Западное Средиземноморье: корсары, порты и торговый престиж', 'Western Mediterranean: corsairs, ports, and trade prestige'],
+            hook: ['Западное Средиземноморье: престиж за торговлю (3/2/1) и порты', 'Western Mediterranean: Prestige for trade (3/2/1) and ports'],
             summary: [
                 '8-раундовая партия (эпохи I–II) на пятерых: Тунис, Марокко, Португалия, Кастилия и Арагон на карте Западной Европы и Дальних континентов. В торговле можно брать престиж вместо дукатов (3/2/1), а в фазе 4E начисляется +1 престижа за каждый слот защиты торговли и каждый новый порт.',
                 'An 8-round (Ages I–II) 5-player clash: Tunis, Morocco, Portugal, Castile, and Aragon across Western Europe and Distant Continents. Trade may award 3/2/1 Prestige instead of ducats, and Phase 4E grants +1 Prestige per trade-protection slot and new main-map port.',
@@ -610,7 +610,7 @@ const EUPresentation = {
         'S4-07': {
             tags: ['medium', 'war', 'diplo'],
             badge: ['Книга IV · 2×2', 'Book IV · Teams 2v2'],
-            hook: ['Командное противостояние Габсбургов и Османов 1545 года', 'Team clash of Habsburgs vs. Ottomans in 1545'],
+            hook: ['Команды 2×2: Габсбурги против Османов, 1545 год', 'Teams 2×2: Habsburgs against Ottomans, 1545'],
             summary: [
                 'Командный 6-раундовый сценарий на стороне 1618 года (старт со 2-й половины эпохи II, без миссий и вех): Испания I (Кастилия) + Испания II (Арагон) против Османов I + Османов II (Мамлюки). Вечные союзы, 12 стартовых идей (4×3) и 4 исторических правителя (Карл I, Мария, Сулейман I, Хайреддин Барбаросса).',
                 'A 6-round team scenario on the 1618 board starting in the 2nd half of Age II (no missions or milestones): Spain I + Spain II vs. Ottomans I + Ottomans II. Permanent alliances, a 4×3 opening idea grid, and iconic rulers (Carlos I, Marie, Süleyman I, Hayreddin).',
@@ -620,7 +620,7 @@ const EUPresentation = {
         'S4-08': {
             tags: ['medium', 'war', 'bot'],
             badge: ['Книга IV · босс-бот', 'Book IV · Boss Bot'],
-            hook: ['Пятеро европейцев против усиленного Османского бота', 'Five Europeans against a super-charged OttomanBot'],
+            hook: ['Пятеро против босс-бота Османов: 12 силы в раунд, мгновенная победа бота', 'Five against an Ottoman boss bot: 12 Power per round, the bot can win instantly'],
             summary: [
                 'Асимметричный 8-раундовый сценарий 1453 года (эпохи I–II): Венгрия, Венеция, Арагон, Австрия и Литва против усиленного OttomanBot (Very Hard, 12 силы/раунд, столица — Константинополь). Бонусы престижа за победы (+3/+2/+8) и удержание Константинополя (+5); бот побеждает мгновенно при 2 оккупированных столицах, захвате Рима или всех своих городах на карте.',
                 'An asymmetric 8-round 1453 scenario (Ages I–II): Hungary, Venice, Aragon, Austria, and Lithuania face a super-charged OttomanBot (Very Hard, 12 Power/round, capital Constantinople). Earn +3/+2/+8 Prestige for victories and +5 for holding Constantinople; OttomanBot wins instantly on 2 occupied capitals, owning Roma, or placing all towns.',
@@ -630,7 +630,7 @@ const EUPresentation = {
         'S4-09': {
             tags: ['solo', 'long', 'bot'],
             badge: ['Книга IV · соло', 'Book IV · Solo'],
-            hook: ['Бургундия между Францией и Австрией: 12-раундовое соло', 'Burgundy between France and Austria: 12-round solo'],
+            hook: ['Соло за Бургундию между двумя ботами: 12 раундов', 'Solo Burgundy between two bots: 12 rounds'],
             summary: [
                 'Соло-кампания 1444 года (эпохи I–III, 12 раундов) за Бургундию против FranceBot и AustriaBot (Австрия — император +4 ИА). При затмении (OR8) боты заменяются на Англию, Данию или Испанию с подменой карт событий.',
                 'A 12-round 1444 solo campaign (Ages I–III) for Burgundy against FranceBot and AustriaBot (Emperor +4 IA). Eclipsed bots are replaced via OR8 by England, Denmark, or Spain with matching event swaps.',
@@ -640,7 +640,7 @@ const EUPresentation = {
         'S4-10': {
             tags: ['solo', 'long', 'bot'],
             badge: ['Книга IV · соло', 'Book IV · Solo'],
-            hook: ['Тевтонский орден: два пути против Польши и Литвы', 'Teutonic Order: two paths against Poland and Lithuania'],
+            hook: ['Соло за Тевтонский орден: духовный или светский путь', 'Solo Teutonic Order: the spiritual or the secular path'],
             summary: [
                 'Соло-кампания 1444 года (эпохи I–III, 12 раундов) за Тевтонский орден (теократия) против PolandBot и LithuaniaBot на полной карте мира. При затмении (OR8) их сменяют Швеция и Московия, а в конце эпохи II выбирается один из двух путей развития.',
                 'A 12-round 1444 solo campaign (Ages I–III) for the Teutonic Order (Theocracy) against PolandBot and LithuaniaBot on the full map. Eclipsed bots are replaced by Sweden and Muscovy (OR8), with the Two Paths fork at the end of Age II.',

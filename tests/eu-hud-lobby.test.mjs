@@ -170,16 +170,17 @@ test('lobby scenario filters and bilingual descriptions cover all 32 playable sc
 
     // Initial state: 32 / 32, S2-01 description shown.
     assert.equal(el('[data-scenario-count]').textContent, '32 / 32');
-    assert.match(el('#eu-scenario-note').innerHTML, /Флагман/);
-    assert.match(el('#eu-scenario-note').innerHTML, /16 раундов/);
-    assert.match(el('#eu-scenario-note').innerHTML, /Борьб за власть/);
+    // No essay in the panel: the facts line sits in the "about the game" caption.
+    assert.equal(el('#eu-scenario-note').hidden, true);
+    assert.match(el('.lobby-caption small').textContent, /S2-01 .*1444 .*16 раундов .*6 держав/);
+    assert.match(el('.lobby-caption b').textContent, /Вся Европа/);
 
     // Filter by "solo": 7 scenarios (with Book IV), auto-selects S1-06 and updates description + valid realm.
     hud._setScenarioFilter('solo');
     assert.equal(el('[data-scenario-count]').textContent, '7 / 32');
     assert.deepEqual(el('[data-lobby-scenario]').options.map(o => o.value), ['S1-06', 'S2-06', 'S2-07', 'S3-05', 'S3-06', 'S4-09', 'S4-10']);
     assert.equal(hud._scenarioChoice, 'S1-06');
-    assert.match(el('#eu-scenario-note').innerHTML, /Копенгаген/);
+    assert.match(el('[data-lobby-brief]').innerHTML, /Копенгаген/);
     assert.equal(sent.at(-1).action, 'scenario');
     assert.equal(sent.at(-1).scenario, 'S1-06');
     assert.equal(sent.at(-1).realm, 'brandenburg');
@@ -190,18 +191,17 @@ test('lobby scenario filters and bilingual descriptions cover all 32 playable sc
 
     // S1-05 explicitly clarifies the Bourbonic Plague pun (not a literal disease).
     hud._selectScenario('S1-05', true);
-    assert.match(el('#eu-scenario-note').innerHTML, /Бурбонов/);
-    assert.match(el('#eu-scenario-note').innerHTML, /не сценарий про болезнь/);
+    assert.match(el('.lobby-caption b').textContent, /Тридцатилетняя война/);
 
     // Filter by "short": 8 scenarios (with Book IV); switching to S2-04 updates pluralization & EN switch keeps selection.
     hud._setScenarioFilter('short');
     assert.deepEqual(el('[data-lobby-scenario]').options.map(o => o.value), ['S1-00', 'S1-05', 'S2-04', 'S2-05', 'S3-02', 'S3-08', 'S4-02', 'S4-04']);
     hud._selectScenario('S2-04', true);
-    assert.match(el('#eu-scenario-note').innerHTML, /3 раунда/);
-    assert.match(el('#eu-scenario-note').innerHTML, /Эпоха IV/);
+    assert.match(el('.lobby-caption small').textContent, /3 раунда/);
+    assert.match(el('.lobby-caption small').textContent, /Эпоха IV/);
     I.set('en');
     assert.equal(hud._scenarioChoice, 'S2-04');
-    assert.match(el('#eu-scenario-note').innerHTML, /3-Round Blitz/);
+    assert.match(el('.lobby-caption small').textContent, /3 rounds/);
     assert.match(el('[data-scenario-filters]').innerHTML, /Short/);
     I.set('ru');
 
