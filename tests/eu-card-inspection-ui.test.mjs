@@ -133,7 +133,6 @@ test('card heading and artwork share a compact header with a soft edge', () => {
     const rule=css.match(/\.detail-illustration img\s*\{([^}]*)\}/);
     assert.ok(rule);
     assert.match(rule[1], /linear-gradient\(to right, transparent 0%, #000 8%, #000 65%, transparent 100%\)/);
-    assert.match(rule[1], /linear-gradient\(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%\)/);
-    assert.match(rule[1], /(?:^|\s)mask-composite:\s*intersect/);
-    assert.match(rule[1], /-webkit-mask-composite:\s*source-in/);
+    assert.doesNotMatch(rule[1], /linear-gradient\(to bottom/);
+    assert.doesNotMatch(rule[1], /mask-composite/);
 });
