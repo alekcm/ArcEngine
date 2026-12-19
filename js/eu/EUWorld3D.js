@@ -724,7 +724,7 @@ const EUWorld3D = {
         for (const up of areas) {
             const p = labels[up]; if (!p) continue;
             const distant = !!(p.board && p.board !== 'europe');
-            const d = distant ? 60 : 30, h = distant ? 7 : 4, baseY = (distant ? 33 : 34.5);
+            const d = distant ? 60 : 30, h = distant ? 7 : 4, baseY = (distant ? 33.6 : 34.5);
             const name = this._atlasAreaName ? this._atlasAreaName(up) : up;
             // Row 1: influence discs, grouped by Realm, side by side.
             const discs = [];
@@ -752,11 +752,14 @@ const EUWorld3D = {
             // the influence discs: a solid shield-shaped body under the painted face.
             claims.forEach((c, idx) => {
                 const { x, z } = spots[discs.length + idx];
-                const body = this._shieldBody('claimBody:' + up + ':' + c.realm, d * 1.1, h * .8);
-                body.position.set(x, baseY + h * .4, z);
+                // The body is a step wider than the painted face, so from above a
+                // dark (or gold, for ours) rim shows around the arms the way the
+                // influence discs' rims do; the face sits on top of the body.
+                const body = this._shieldBody('claimBody:' + up + ':' + c.realm, d * 1.28, h);
+                body.position.set(x, baseY + h * .5, z);
                 body.material = c.mine ? gold : rim; body.parent = this._influenceRoot; body.isPickable = false;
                 const chit = BABYLON.MeshBuilder.CreateGround('claim:' + up + ':' + c.realm, { width: d * 1.1, height: d * 1.1 }, this.scene);
-                chit.position.set(x, baseY + h * .8 + .3, z);
+                chit.position.set(x, baseY + h + .3, z);
                 chit.material = this._claimMat(c.realm, c.mine); chit.parent = this._influenceRoot; chit.isPickable = true;
                 chit.metadata = { kind: 'area', name, claim: { realm: c.realm } };
             });
@@ -1915,7 +1918,10 @@ const EUWorld3D = {
         if (!area || !this._atlas.areas[area]) return;
         this._selectRing = this._lines('selectedArea', this._atlas.areas[area], 35.5, '#ffe5a1');
         const p = city && this._map.provinceByName[city];
-        if (p) {
+        // Distant cities are only a node on a pre-cut piece: the piece outline is
+        // the selection, no medallion circles the town.
+        const distantCity = p && (p.board ? p.board !== 'europe' : this._colonial.has(p.area));
+        if (p && !distantCity) {
             const ring = BABYLON.MeshBuilder.CreateTorus('selectionMedallion',
                 { diameter: (this._cityRadii[city] || 16) * 2 + 12, thickness: 2.5, tessellation: 40 }, this.scene);
             ring.position.set(p.x, 36, p.z); ring.material = this._mat('selectionGold', '#ffe0a0', true); ring.isPickable = false;
