@@ -202,8 +202,21 @@ const EUWorld3D = {
             const d = Math.hypot(pt[0] - target.x, pt[1] - target.z);
             if (d < bestD) { bestD = d; best = { x: pt[0], z: pt[1] }; }
         }
-        return best || (this._map && this._map.areaPositionByName && this._map.areaPositionByName[area])
-            || (this._atlas && this._atlas.areaLabels && this._atlas.areaLabels[area]);
+        if (!best) return null;
+        // Start the road visibly inside its European Area, rather than on a
+        // shared vertex where two neighbouring Areas appear to share one exit.
+        for (const radius of [120, 80, 50, 25, 10]) {
+            let inside = null, nearest = Infinity;
+            for (let i = 0; i < 64; i++) {
+                const angle = i * Math.PI * 2 / 64;
+                const x = best.x + Math.cos(angle) * radius, z = best.z + Math.sin(angle) * radius;
+                if (!this._insideArea(area, x, z, Math.min(15, radius / 4))) continue;
+                const distance = Math.hypot(x - target.x, z - target.z);
+                if (distance < nearest) { nearest = distance; inside = { x, z }; }
+            }
+            if (inside) return inside;
+        }
+        return null;
     },
 
     /** Position of any distant Area: province-bearing Areas use their city anchor;
@@ -1860,12 +1873,10 @@ const EUWorld3D = {
         };
     },
 
-    /** Distant Areas use their actual cut-piece perimeter, not the old circular node. */
+    /** Distant Areas have no selection or hover outline. */
     _areaOutline(area) {
         if (!area || !this._atlas) return null;
-        if (this._colonial && this._colonial.has(area)) {
-            return this._atlas.distantPieces?.[area]?.rings || null;
-        }
+        if (this._colonial && this._colonial.has(area)) return null;
         return this._atlas.areas?.[area] || null;
     },
 
@@ -1946,8 +1957,7 @@ const EUWorld3D = {
         if (!outline) return;
         this._selectRing = this._lines('selectedArea', outline, 35.5, '#ffe5a1');
         const p = city && this._map.provinceByName[city];
-        // Distant cities are only a node on a pre-cut piece: the piece outline is
-        // the selection, no medallion circles the town.
+        // Distant lands have no selection outline or city medallion.
         const distantCity = p && (this._colonial.has(p.area) || (p.board && p.board !== 'europe'));
         if (p && !distantCity) {
             const ring = BABYLON.MeshBuilder.CreateTorus('selectionMedallion',

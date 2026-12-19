@@ -161,28 +161,61 @@ test('selection and hover trace only Area borders; a selected town gets a small 
     } finally { env.engine.dispose(); }
 });
 
-test('distant area selection and hover follow the cut piece, never the legacy circle', () => {
+test('distant areas and towns have no selection or hover outline', () => {
     const env = scene(), map = prepareMap();
     try {
         world._colonial = new Set(Object.keys(atlas.areaLabels).filter(k => atlas.areaLabels[k].board && atlas.areaLabels[k].board !== 'europe'));
         const area = 'QUITO';
-        const expected = y => atlas.distantPieces[area].rings.flatMap(r => [...r, r[0]].flatMap(p => [p[0], y, p[1]]));
-        const check = (mesh, y) => {
-            const positions = mesh.getVerticesData(B.VertexBuffer.PositionKind), points = expected(y);
-            assert.equal(positions.length, points.length);
-            positions.forEach((v, i) => assert.ok(Math.abs(v - points[i]) < .001));
-        };
         world._hover({ kind: 'area', name: area });
-        check(world._hoverRing, 34.7);
+        assert.equal(world._hoverRing, null);
         world.selectArea(area);
-        assert.equal(world._hoverRing, null, 'selection clears any existing hover outline');
-        check(world._selectRing, 35.5);
-        assert.equal(world._selectRing.getChildMeshes().length, 0);
+        assert.equal(world._selectRing, null);
+        assert.equal(world._selectionArea, area);
         const city = map.areaByName[area].provinces[0];
         world.selectArea(area, city);
-        check(world._selectRing, 35.5);
-        assert.equal(world._selectRing.getChildMeshes().length, 0, 'distant city has no selection medallion');
+        assert.equal(world._selectRing, null);
+        assert.equal(world._selection, city);
+        world._hover({ kind: 'province', name: city });
+        assert.equal(world._hoverRing, null);
+        world._hover({ kind: 'token', token: { type: 'army', realm: 'x', area } });
+        assert.equal(world._hoverRing, null);
     } finally { env.engine.dispose(); }
+});
+
+test('each Europe-to-distant connection gets its own road starting inside the correct European area', () => {
+    const env = scene(); prepareMap();
+    const oldTube = world._tube;
+    try {
+        world._colonial = new Set(Object.keys(atlas.areaLabels).filter(k => atlas.areaLabels[k].board && atlas.areaLabels[k].board !== 'europe'));
+        const distant = new Set([...world._colonial, ...atlas.territories.map(t => t.name)]);
+        const roads = [];
+        world._tube = (name, path) => { roads.push(path); return null; };
+        world._buildColonialRoads();
+        const cross = globalThis.EUGeography.book().edges.filter(e => distant.has(e.from) !== distant.has(e.to));
+        assert.equal(cross.length, 12);
+        const ends = {};
+        for (const edge of cross) {
+            const remote = distant.has(edge.from) ? edge.from : edge.to;
+            const europe = remote === edge.from ? edge.to : edge.from;
+            const target = world._distantPosition(remote);
+            const point = world._borderPoint(europe, target);
+            assert.ok(point, `${europe} to ${remote} has an endpoint`);
+            assert.ok(world._insideArea(europe, point.x, point.z, 2), `${europe} road starts inside its area`);
+            assert.ok(roads.some(path => path.some(p => Math.hypot(p[0] - point.x, p[1] - point.z) < .01)
+                && path.some(p => Math.hypot(p[0] - target.x, p[1] - target.z) < .01)), `${europe} to ${remote} is drawn`);
+            // No European Area unrelated to this edge should be crossed en route.
+            for (let i = 1; i < 100; i++) {
+                const f = i / 100, x = point.x + (target.x - point.x) * f, z = point.z + (target.z - point.z) * f;
+                for (const other of Object.keys(atlas.areas)) {
+                    if (other !== europe && !distant.has(other))
+                        assert.ok(!world._insideArea(other, x, z), `${europe} to ${remote} crosses ${other}`);
+                }
+            }
+            ends[europe + '|' + remote] = point;
+        }
+        assert.ok(Math.hypot(ends['KAZAN|VOLGA'].x - ends['SARATOV|VOLGA'].x,
+            ends['KAZAN|VOLGA'].z - ends['SARATOV|VOLGA'].z) > 30, 'Volga has two clearly separate approaches');
+    } finally { world._tube = oldTube; env.engine.dispose(); }
 });
 
 test('mountain ranges are thick line graphics, not physical miniatures', () => {
