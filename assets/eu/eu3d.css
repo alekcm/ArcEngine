@@ -1502,6 +1502,10 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .trade-node { padding: 9px 12px 10px; border-top: 1px solid #c8b07933; }
 .trade-node.is-secondary { background: #0e1c2166; }
 .trade-node.is-blocked { opacity: .62; }
+.trade-node.is-compact { padding: 6px 12px 7px; }
+.trade-node.is-compact .trade-node-head .eu-maplink { font-size: 13px; }
+.trade-card > header h3 { display: flex; align-items: center; gap: 8px; }
+.trade-card > header h3 .good-ico { flex: 0 0 auto; filter: drop-shadow(0 1px 0 #ffffff66); }
 .trade-node-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .trade-node-head .eu-maplink { font: 600 15px/1.1 var(--serif); color: #efe4c9; }
 .trade-node-head small { display: block; margin-top: 2px; font-size: 9px; letter-spacing: .06em; color: #adb9aa; }

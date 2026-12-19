@@ -118,6 +118,10 @@ test('linked primary pays only connected human Merchants and eligible Bots, with
     P.s.mats[1].influence = []; P.s.mats[1].towns = [{ name: 'Paris', area: 'SEINE', size: 'large', capital: true }];
     P.s.mats[1].vassals = []; P.s.mats[1].armies = [];
     assert.equal(P.R.tradeEligible(P.s, P.s.mats[1], P.get('EUTrade').card('T02-3'), P.get('EUTrade').node(P.get('EUTrade').card('T02-3'), 'maghreb')), false);
+    // The refusal names the link where France's chain breaks, not a generic "no connection".
+    const why = P.R.tradeRefusal(P.s, P.s.mats[1], P.get('EUTrade').card('T02-3'), P.get('EUTrade').node(P.get('EUTrade').card('T02-3'), 'maghreb'));
+    assert.match(why, /цепочка обрывается в (области|море) .+: нужен ваш/);
+    assert.doesNotMatch(why, /Additional Requirements/);
     draw(P); pay(P);
     assert.deepEqual(coins(P).map((n, i) => n - before[i]), [5, 0, 8, 0]);
     assert.equal(b.botPower, 7); assert.equal(P.s.trade.merchants[3][0].node, 'Maghreb');

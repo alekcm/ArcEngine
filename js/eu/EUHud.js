@@ -469,8 +469,9 @@ const EUHud = {
             if (d.catalogAct === 'tab') this.setTab(d.target || 'events');
             else if (d.catalogAct === 'realm') this.openRealmCard(d.target || 'ideas');
             else if (d.catalogAct === 'act' && this._onAct) this._onAct(d.target);
+            else if (d.catalogAct === 'pick' && this._onViewAction) this._onViewAction('pickArea', d.target);
             else if (d.catalogAct === 'layer') { if (this.setMapLayer(d.target) && this._onViewAction) this._onViewAction('layer', d.target); }
-            else if (d.catalogAct === 'cmd' && this._onContent) this._onContent({ t: d.target });
+            else if (d.catalogAct === 'cmd' && this._onContent) this._onContent(d.count != null ? { t: d.target, count: Number(d.count) || 1 } : { t: d.target });
         }
     },
 
@@ -2010,6 +2011,25 @@ const EUHud = {
         const eventsNeeded = Number(v?.events?.perRound) || 1;
         const seat = this._mySeat(v);
         const eventsTaken = Number(seat != null && v?.action?.events?.[seat]) || 0;
+        const mat = seat != null && v?.mats?.[seat] || {};
+        const monarch = mat.monarch || { adm: 0, dip: 0, mil: 0 };
+        const loans = econ.loans ?? (mat.interest || []).length;
+        const res = v?.army?.reserve || {};
+        const refreshPer = v?.army?.refreshPerPower ?? 3;
+        const openBattle = (v?.battles || []).find(b => b.open);
+        const myAttack = !!openBattle && Number(openBattle.attacker) === Number(seat);
+        const inHand = (v?.characters?.hand || []).some(c => c.kind && c.name);
+        const distantAreas = !!(v?.exploration || v?.explore || econ.exploreDip != null || econ.colonizeCost != null);
+        const can = (key) => !!(this._actions[key] && !this._actions[key].disabled && !this._actions[key].hidden);
+        // Every button either performs the order at once ("Выполнить") or opens
+        // the one chooser the order cannot do without ("Открыть"); nothing lands
+        // on a panel where the same button must be pressed again.
+        const GO = L('catalog.go'), OPEN = L('catalog.open');
+        const act = key => `data-catalog-act="act" data-target="${key}"`;
+        const pick = key => `data-catalog-act="pick" data-target="${key}"`;
+        const cmd = key => `data-catalog-act="cmd" data-target="${key}"`;
+        const tab = key => `data-catalog-act="tab" data-target="${key}"`;
+        const card = key => `data-catalog-act="realm" data-target="${key}"`;
         const item = (iconName, title, desc, cost, kind, btnLabel, attrs, disabled = false, helpTerm = '') => `<div class="catalog-item ${disabled ? 'is-off' : ''}">
             <span class="catalog-icon">${P.icon(iconName)}</span>
             <div class="catalog-body">
@@ -2018,36 +2038,54 @@ const EUHud = {
             </div>
             <span class="act-pair"><button type="button" ${attrs} ${disabled ? 'disabled' : ''}>${P.esc(btnLabel)}</button>${helpTerm && P.helpBtn ? P.helpBtn(helpTerm, 'eu-help-inline') : ''}</span>
         </div>`;
+        const pickHint = L('catalog.pickHint');
         this._lastFocus = document.activeElement; this._dialogCard = null;
         this._els.dialogBody.innerHTML = `<div class="help-content catalog-dialog">
             <span class="eyebrow">${P.esc(L('catalog.kicker'))}</span>
             <h2 id="eu-dialog-title">${P.esc(L('catalog.title'))}</h2>
-            <p class="recruit-note">${P.esc(L('catalog.intro'))}</p>
+            <p class="recruit-note">${P.esc(L('catalog.intro'))} ${P.esc(L('catalog.intro2'))}</p>
             <div class="catalog-grid">
                 <section>
                     <h3>${P.esc(L('catalog.catRequired'))}</h3>
-                    ${item('book', 'Взять событие раунда', eventsTaken >= eventsNeeded ? 'Уже выполнено в этом раунде.' : 'Обязательно до того, как вы сможете спасовать. Открывает выбор во вкладке «События».', eventsTaken >= eventsNeeded ? 'Готово' : L('realm.tagRequired'), eventsTaken >= eventsNeeded ? 'minor' : 'req', L('catalog.open'), 'data-catalog-act="tab" data-target="events"', false, 'event')}
+                    ${item('book', 'Взять событие раунда', eventsTaken >= eventsNeeded ? 'Уже выполнено в этом раунде.' : 'Обязательно до того, как вы сможете спасовать. Выбор события открывается во вкладке «События».', eventsTaken >= eventsNeeded ? 'Готово' : L('realm.tagRequired'), eventsTaken >= eventsNeeded ? 'minor' : 'req', OPEN, tab('events'), false, 'event')}
+                    ${item('cards', 'Сыграть карту действия', 'Карты лежат в руке внизу экрана: «Сыграть» на подсвеченной карте, щелчок по карте — прочитать эффект.', 'По карте · ход', 'main', OPEN, 'data-dialog-close', false, 'actionCard')}
+                    ${item('flag', 'Спасовать', 'Закончить свои ходы в этом раунде. Доступно после взятого события раунда.', 'Конец раунда', 'minor', GO, act('pass'), !can('pass'), 'pass')}
+                    ${item('arrow', 'Завершить ход', 'Передать ход следующему игроку, оставшись в раунде.', 'Ход', 'minor', GO, act('end'), !can('end'))}
                 </section>
                 <section>
                     <h3>${P.esc(L('catalog.catMilitary'))}</h3>
-                    ${item('flag', 'Марш войска (M)', 'Переместите свою армию до 2 соседних областей. Выберите армию и подсвеченную цель.', `${v?.army?.recruitMP ?? 1} MIL · ход`, 'main', L('catalog.go'), 'data-catalog-act="act" data-target="move"', !ctx.canMove, 'act.move')}
-                    ${item('ship', 'Поход флота (N)', 'Направьте корабли к соседним морям, портам или ячейкам охраны торговли.', `${econ.navalMP ?? 1} MIL · ход`, 'main', L('catalog.go'), 'data-catalog-act="act" data-target="naval"', !ctx.canNaval, 'act.naval')}
-                    ${item('reserve', 'Набор войск и флота (R)', 'Наймите пехоту, кавалерию, артиллерию, наёмников или постройте корабли в порту.', `${v?.army?.recruitMP ?? 1} MIL + дук.`, 'main', L('catalog.open'), 'data-catalog-act="act" data-target="build"', !active, 'act.recruit')}
-                    ${item('swords', 'Объявить войну', 'Выберите чужую провинцию на карте или откройте «Дипломатия» для держав и малых держав.', `${v?.diplo?.warPower ?? 1} MIL · ход`, 'main', L('catalog.open'), 'data-catalog-act="tab" data-target="diplo"', false, 'act.declareWar')}
-                    ${item('reserve', 'Восстановить резерв', 'Верните до ' + (v?.army?.refreshPerPower ?? 3) + ' уставших отрядов в доступный резерв.', '1 MIL · малое', 'minor', L('catalog.open'), 'data-catalog-act="realm" data-target="reserve"', false, 'act.refreshMp')}
+                    ${item('flag', 'Марш войска (M)', 'Переместите свою армию до 2 соседних областей: выберите армию и подсвеченную цель.', `${v?.army?.recruitMP ?? 1} MIL · ход`, 'main', GO, act('move'), !ctx.canMove, 'act.move')}
+                    ${item('ship', 'Поход флота (N)', 'Направьте корабли к соседним морям, портам или ячейкам охраны торговли.', `${econ.navalMP ?? 1} MIL · ход`, 'main', GO, act('naval'), !ctx.canNaval, 'act.naval')}
+                    ${item('reserve', 'Набор войск и флота (R)', 'Наймите пехоту, кавалерию, артиллерию, наёмников или постройте корабли в порту.', `${v?.army?.recruitMP ?? 1} MIL + дук.`, 'main', OPEN, act('build'), !active, 'act.recruit')}
+                    ${item('castle', 'Осада', `Осадить чужие провинции в области, где стоит ваше войско. ${pickHint}`, 'Ход', 'main', GO, pick('siege'), !active || !ctx.canMove && !(v?.sieges?.armies || []).some(a => a.mine), 'act.siege')}
+                    ${item('swords', 'Объявить войну', `Война державе или малой державе по её провинции. ${pickHint} Список держав — во вкладке «Дипломатия».`, `${v?.diplo?.warPower ?? 1} MIL · ход`, 'main', GO, pick('declareWar'), !active, 'act.declareWar')}
+                    ${item('swords', 'Провести бой', openBattle ? (myAttack ? 'Бросить кубики в открытом сражении.' : 'Сейчас ждут бросок нападающего.') : 'Открытых сражений нет.', 'Бой', 'main', GO, act('fight'), !can('fight'), 'battle')}
+                    ${item('flag', 'Отступить', openBattle ? 'Вывести своё войско из открытого сражения.' : 'Открытых сражений нет.', 'Бой', 'minor', GO, act('retreat'), !can('retreat'), 'retreat')}
+                    ${item('reserve', 'Восстановить резерв', `Вернуть до ${refreshPer} уставших отрядов в доступный резерв${res.exhausted ? ` (устало: ${res.exhausted})` : ''}.`, '1 MIL · малое', 'minor', GO, `${cmd('refreshManpower')} data-count="${Math.min(res.exhausted || 0, refreshPer)}"`, !(res.exhausted > 0) || monarch.mil < (v?.army?.recruitMP ?? 1), 'act.refreshMp')}
                 </section>
                 <section>
                     <h3>${P.esc(L('catalog.catDiplo'))}</h3>
-                    ${item('coin', 'Торговля (T)', 'Откройте 3 торговые карты и получите доход от узла с вашими купцами и кораблями.', `${v?.trade?.numbers?.power ?? 1} DIP · ход`, 'main', L('catalog.go'), 'data-catalog-act="act" data-target="trade"', !v?.trade?.canStart, 'act.trade')}
-                    ${item('quill', 'Влияние, союзы, браки', 'Размещайте кубики влияния, заключайте браки и союзы с игроками и малыми державами.', 'DIP · ход', 'main', L('catalog.open'), 'data-catalog-act="tab" data-target="diplo"', false, 'act.diplo')}
-                    ${item('scroll', 'Заявить претензию', 'Щёлкните по соседней чужой области на карте и нажмите «Заявить претензию».', `${econ.fabricateDip ?? 2} DIP · ход`, 'main', L('catalog.open'), 'data-catalog-act="tab" data-target="info"', false, 'act.fabricate')}
+                    ${item('coin', 'Торговля (T)', 'Откройте 3 торговые карты и получите доход от узла с вашими купцами и кораблями.', `${v?.trade?.numbers?.power ?? 1} DIP · ход`, 'main', GO, act('trade'), !v?.trade?.canStart, 'act.trade')}
+                    ${item('cube', 'Разместить влияние', `+1 кубик влияния в достижимой области. ${pickHint} Несколько областей за одно действие — во вкладке «Дипломатия».`, '1 DIP · ход', 'main', GO, pick('influence'), !active || !(v?.diplo?.influenceAction?.areas || []).length, 'act.influence')}
+                    ${item('scroll', 'Заявить претензию', `Претензия на соседнюю чужую область. ${pickHint}`, `${econ.fabricateDip ?? 2} DIP · ход`, 'main', GO, pick('fabricate'), !active, 'act.fabricate')}
+                    ${item('quill', 'Браки и союзы', 'Королевский брак или союз с державой либо малой державой: партнёр выбирается в списке.', 'DIP · ход', 'main', OPEN, tab('diplo'), !active, 'act.diplo')}
+                    ${item('quill', 'Разорвать связи', 'Вернуть жетоны влияния и претензий или расторгнуть союз: отметьте их в списке.', 'Малое', 'minor', OPEN, tab('diplo'), !active, 'act.cutTies')}
+                    ${item('compass', 'Исследовать', `Открыть дальнюю область. ${pickHint}`, `${econ.exploreDip ?? 0} DIP / ${econ.exploreMil ?? 0} MIL · ход`, 'main', GO, pick('explore'), !active, 'act.explore')}
+                    ${item('castle', 'Колонизовать', `Основать колонию в дальней области. ${pickHint}`, `${econ.colonizeCost ?? 4} ADM · ход`, 'main', GO, pick('colonize'), !active, 'act.colonize')}
                 </section>
                 <section>
                     <h3>${P.esc(L('catalog.catRealm'))}</h3>
-                    ${item('cards', 'Сыграть карту действия', 'Нажмите «Сыграть» на подсвеченной карте в руке внизу или щёлкните по карте, чтобы прочитать эффект.', 'По карте · ход', 'main', L('catalog.open'), 'data-dialog-close', false, 'actionCard')}
-                    ${item('book', 'Изучить идею (I)', 'Купите идею за очки власти монарха своего цвета: списки идей открываются сразу.', 'ADM / DIP / MIL · ход', 'main', L('catalog.open'), 'data-catalog-act="realm" data-target="ideas"', false, 'act.ideas')}
-                    ${item('balance', 'Стабильность / займы', 'Повышайте стабильность, берите или возвращайте займы, назначайте советников.', 'ADM / малое', 'minor', L('catalog.open'), 'data-catalog-act="realm" data-target="stability"', false, 'act.stability')}
-                    ${item('globe', 'Слой торговли (4)', 'Показать на карте все торговые узлы, ваших купцов, пиратов и слоты охраны.', 'Обзор', 'minor', L('catalog.open'), 'data-catalog-act="layer" data-target="trade"', false)}
+                    ${item('book', 'Изучить идею (I)', 'Купите идею за очки власти монарха своего цвета: списки идей открываются сразу.', 'ADM / DIP / MIL · ход', 'main', OPEN, card('ideas'), !active, 'act.ideas')}
+                    ${item('balance', 'Повысить стабильность', `Стабильность ${Number(mat.stability) || 0} → ${(Number(mat.stability) || 0) + 1}.`, `${econ.stabilityCost ?? '?'} ADM · ход`, 'main', GO, cmd('increaseStability'), !active || (Number(mat.stability) || 0) >= 3 || !(econ.stabilityCost != null && monarch.adm >= econ.stabilityCost), 'act.stability')}
+                    ${item('coin', 'Взять заём', `+${econ.loanDucats ?? 5} дукатов, займов ${loans} / ${econ.loanLimit ?? 5}.`, 'Малое', 'minor', GO, cmd('takeLoan'), loans >= (econ.loanLimit ?? 5), 'act.loans')}
+                    ${item('coin', 'Вернуть заём', `−${econ.loanRepay ?? 6} дукатов за один заём.`, 'Малое', 'minor', GO, cmd('repayLoan'), loans <= 0 || (Number(mat.ducats) || 0) < (econ.loanRepay ?? 6), 'act.loans')}
+                    ${item('crown', 'Назначить советника / генерала', inHand ? 'Персонажи из руки ждут назначения: выберите карту во «Дворе».' : 'В руке нет персонажей для назначения.', 'MIL / дук. · малое', 'minor', OPEN, card('court'), !inHand, 'act.appoint')}
+                    ${item('cross', 'Обратить область', `Вернуть область к государственной вере. ${pickHint}`, `${v?.religion?.steps?.convert?.power ?? ''} ADM · ход`, 'main', GO, pick('convert'), !active || !v?.religion?.canConvert, 'act.convert')}
+                    ${item('cross', 'Сменить государственную религию', 'Выбор новой веры и её цена — в разделе «Религия» вкладки «Дипломатия».', 'Престиж / стабильность · ход', 'main', OPEN, tab('diplo'), !active, 'stateReligion')}
+                    ${item('seal', 'Сделать область щитовой', `Положить жетон ядра на полностью свою область. ${pickHint}`, 'ADM · ход', 'main', GO, pick('core'), !active, 'act.core')}
+                    ${v?.empire?.mine?.emperor ? item('crown', 'Поднять имперский авторитет', 'Действие императора: +1 авторитет Империи.', 'Ход', 'main', GO, cmd('raiseAuthority'), !active, 'imperialAuthority') : ''}
+                    ${item('scroll', 'Выполнить миссию', 'Проверить условия и забрать награду: миссии и их статус — во вкладке «Миссии».', 'Без траты хода', 'minor', OPEN, tab('missions'), false, 'mission')}
+                    ${item('globe', 'Слой торговли (4)', 'Показать на карте все торговые узлы, ваших купцов, пиратов и слоты охраны.', 'Обзор', 'minor', OPEN, 'data-catalog-act="layer" data-target="trade"', false)}
                 </section>
             </div>
             <button class="primary" data-dialog-close>${P.esc(L('help.button'))} ${P.icon('arrow')}</button>

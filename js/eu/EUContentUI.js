@@ -322,10 +322,18 @@ const EUContentUI = {
         return `<div class="trade-table-head"><span class="eyebrow">Торговля · ${esc(name(me))}</span><h2>Выберите торговый узел</h2>
             <p>Числа — доход каждой державы из этого узла прямо сейчас с учётом купцов, кораблей, провинций и пиратов. Вторичный узел платит вам нижнюю строку и запускает связанный основной узел для остальных.</p></div>
             <div class="trade-cards">${t.pending.map(face => `<article class="trade-card" data-trade-card="${esc(face.id)}">
-                <header><small>${esc(face.id)}</small><h3>${esc(this._good(face.good))}</h3>
+                <header><small>${esc(face.id)}</small><h3>${P && P.goodIcon ? P.goodIcon(face.good, 26) : ''}${esc(this._good(face.good))}</h3>
                     <p>Строки дохода: ${face.rows.map((r, i) => `<b>${i + 1}</b> ${esc(String(r.regular))}${r.expanded == null ? '' : '<i>/' + esc(String(r.expanded)) + '</i>'}`).join(' · ')}</p></header>
                 ${face.nodes.map(node => {
                     const sheet = t.sheets.find(s => s.card === face.id)?.nodes.find(n => n.id === node.id) || {};
+                    // A node you cannot take: a secondary one is not shown at all
+                    // (there is nothing to do with it); a primary one is a single
+                    // line that names the exact reason, without rivals or a button.
+                    if (!sheet.canChoose && node.secondary) return '';
+                    if (!sheet.canChoose) return `<section class="trade-node is-blocked is-compact" data-trade-node="${esc(node.id)}">
+                        <div class="trade-node-head"><div><span class="eu-maplink" role="button" tabindex="0" data-map-kind="tradeNode" data-map-id="${esc(node.id)}" data-map-label="${esc(this._node(node.name, node.id))}">${esc(this._node(node.name, node.id))}</span></div></div>
+                        ${sheet.refused ? `<p class="trade-refused">${this._rules(sheet.refused)}</p>` : ''}
+                    </section>`;
                     const mine = (sheet.table || []).find(row => row.seat === me);
                     const req = node.requirement ? (P && P.tradeRequirement ? P.tradeRequirement(node.requirement) : node.requirement) : '';
                     const gain = !mine ? null : mine.pending || sheet.tie ? '?' : mine.ducats;

@@ -57,6 +57,94 @@ const EUIcons = {
             { t: 'l', x1: 12, y1: 5.6, x2: 12, y2: 12, w: 1.8, line: 'gold' },
             { t: 'l', x1: 12, y1: 12, x2: 16.4, y2: 14.4, w: 1.8, line: 'gold' },
         ] }),
+
+        // --- trade goods: one glyph per printed good on the Trade Cards -------
+        // Tokens: P = polygon, C = circle, L = line. Palette per family: food
+        // gold/moss, textiles plum, metals steel/gold, luxuries sky/blood.
+        'good-grain': () => ({ color: 'gold', parts: [
+            L(12, 21, 12, 7, 1.6, 'moss'), L(7, 21, 9, 9, 1.4, 'moss'), L(17, 21, 15, 9, 1.4, 'moss'),
+            C(12, 5, 2.2, 'gold'), C(12, 9.4, 2.2, 'gold'), C(9, 7.6, 1.9, 'gold'), C(15, 7.6, 1.9, 'gold'), C(9, 12, 1.9, 'gold'), C(15, 12, 1.9, 'gold'),
+        ] }),
+        'good-cloth': () => ({ color: 'plum', parts: [
+            P([[3, 7], [17, 7], [21, 11], [7, 11]], 'plum'), P([[3, 7], [7, 11], [7, 19], [3, 15]], '#5a3f6a'), P([[7, 11], [21, 11], [21, 19], [7, 19]], '#9a7aaa'),
+        ] }),
+        'good-wool': () => ({ color: 'paper', parts: [
+            C(8, 13, 4.2, 'paper', 'ink'), C(16, 13, 4.2, 'paper', 'ink'), C(12, 9, 4.2, 'paper', 'ink'), C(12, 15.5, 4.2, 'paper', 'ink'), C(18.5, 9.5, 1.4, 'ink'),
+        ] }),
+        'good-livestock': () => ({ color: 'rust', parts: [
+            P([[6, 10], [18, 10], [19, 20], [5, 20]], 'rust'), P([[4, 4], [8, 10], [6, 11]], 'rust'), P([[20, 4], [16, 10], [18, 11]], 'rust'),
+            C(9.5, 14, 1.2, 'paper'), C(14.5, 14, 1.2, 'paper'), P([[9, 18], [15, 18], [14, 20.5], [10, 20.5]], 'paper'),
+        ] }),
+        'good-iron': () => ({ color: 'steel', parts: [
+            P([[3, 8], [21, 8], [19, 12], [14, 13], [14, 17], [17, 20], [7, 20], [10, 17], [10, 13], [5, 12]], 'steel'),
+        ] }),
+        'good-gold': () => ({ color: 'gold', parts: [
+            P([[6, 9], [18, 9], [21, 15], [3, 15]], 'gold', 'ink'), P([[9, 3], [15, 3], [17.5, 8.5], [6.5, 8.5]], 'gold', 'ink'), P([[6, 16], [18, 16], [20, 21], [4, 21]], 'gold', 'ink'),
+        ] }),
+        'good-fish': () => ({ color: 'sky', parts: [
+            P([[3, 12], [8, 7], [15, 7], [19, 12], [15, 17], [8, 17]], 'sky'), P([[18, 12], [22, 8], [22, 16]], 'sky'), C(7.5, 11, 1.2, 'paper'),
+        ] }),
+        'good-wine': () => ({ color: 'blood', parts: [
+            P([[6, 3], [18, 3], [17, 12], [13, 15], [11, 15], [7, 12]], 'paper', 'ink'), P([[7, 8], [17, 8], [16.4, 12], [13, 15], [11, 15], [7.6, 12]], 'blood'),
+            L(12, 15, 12, 20, 1.6, 'ink'), L(8, 21, 16, 21, 1.6, 'ink'),
+        ] }),
+        'good-spices': () => ({ color: 'rust', parts: [
+            P([[3, 20], [12, 6], [21, 20]], 'rust'), C(9, 16, 1.3, 'blood'), C(13, 13, 1.3, 'gold'), C(15, 18, 1.3, 'blood'), C(11, 19, 1.1, 'gold'),
+        ] }),
+        'good-silk': () => ({ color: 'plum', parts: [
+            P([[3, 6], [9, 9], [15, 5], [21, 8], [21, 12], [15, 9], [9, 13], [3, 10]], 'plum'), P([[3, 13], [9, 16], [15, 12], [21, 15], [21, 19], [15, 16], [9, 20], [3, 17]], '#9a7aaa'),
+        ] }),
+        'good-salt': () => ({ color: 'paper', parts: [
+            P([[12, 3], [19, 7], [19, 15], [12, 19], [5, 15], [5, 7]], 'paper', 'steel'), P([[12, 9], [16, 11], [16, 16], [12, 18], [8, 16], [8, 11]], '#d8dde0', 'steel'),
+        ] }),
+        'good-naval-supplies': () => ({ color: 'steel', parts: [
+            P([[6, 5], [18, 5], [19, 12], [18, 19], [6, 19], [5, 12]], 'rust'), L(5.4, 9, 18.6, 9, 1.4, 'ink'), L(5.2, 15, 18.8, 15, 1.4, 'ink'), L(12, 3, 12, 21, 1.6, 'steel'),
+        ] }),
+        'good-tobacco': () => ({ color: 'moss', parts: [
+            P([[12, 2], [20, 8], [18, 17], [12, 22], [6, 17], [4, 8]], 'moss'), L(12, 4, 12, 20, 1.2, 'paper'), L(12, 10, 8, 8, 1, 'paper'), L(12, 14, 16, 12, 1, 'paper'),
+        ] }),
+        'good-tea': () => ({ color: 'moss', parts: [
+            P([[4, 9], [17, 9], [16, 18], [5, 18]], 'paper', 'ink'), P([[17, 11], [21, 11], [21, 15], [16.5, 15]], 'paper', 'ink'), P([[5, 11], [16, 11], [15.5, 16], [5.5, 16]], 'moss'), L(4, 20, 18, 20, 1.4, 'ink'),
+        ] }),
+        'good-sugar': () => ({ color: 'paper', parts: [
+            P([[4, 12], [11, 12], [11, 19], [4, 19]], 'paper', 'ink'), P([[13, 12], [20, 12], [20, 19], [13, 19]], 'paper', 'ink'), P([[8.5, 5], [15.5, 5], [15.5, 11], [8.5, 11]], 'paper', 'ink'),
+        ] }),
+        'good-slaves': () => ({ color: 'ink', parts: [
+            C(7, 14, 4, 'none', 'ink'), C(17, 14, 4, 'none', 'ink'), L(7, 10, 7, 5, 2, 'ink'), L(17, 10, 17, 5, 2, 'ink'), L(7, 5, 17, 5, 2, 'ink'),
+        ] }),
+        'good-paper': () => ({ color: 'paper', parts: [
+            P([[5, 3], [16, 3], [19, 6], [19, 21], [5, 21]], 'paper', 'ink'), L(8, 9, 16, 9, 1.2, 'ink'), L(8, 13, 16, 13, 1.2, 'ink'), L(8, 17, 13, 17, 1.2, 'ink'),
+        ] }),
+        'good-ivory': () => ({ color: 'paper', parts: [
+            P([[4, 20], [5, 14], [8, 8], [13, 4], [18, 3], [20, 5], [15, 7], [11, 11], [9, 16], [8, 21]], 'paper', 'ink'),
+        ] }),
+        'good-glass': () => ({ color: 'sky', parts: [
+            P([[9, 3], [15, 3], [15, 8], [18, 12], [18, 21], [6, 21], [6, 12], [9, 8]], '#9fd0e4', 'sky'), L(9, 13, 9, 19, 1.2, 'paper'),
+        ] }),
+        'good-gems': () => ({ color: 'sky', parts: [
+            P([[7, 4], [17, 4], [22, 10], [12, 21], [2, 10]], 'sky', 'ink'), P([[7, 4], [12, 10], [2, 10]], '#9fd0e4'), P([[17, 4], [22, 10], [12, 10]], '#9fd0e4'),
+        ] }),
+        'good-chinaware': () => ({ color: 'sky', parts: [
+            P([[9, 3], [15, 3], [14, 7], [19, 11], [18, 19], [15, 21], [9, 21], [6, 19], [5, 11], [10, 7]], 'paper', 'sky'), L(7, 13, 17, 13, 1.4, 'sky'), C(12, 16.5, 1.4, 'sky'),
+        ] }),
+        'good-cocoa': () => ({ color: 'rust', parts: [
+            P([[12, 2], [17, 5], [19, 12], [16, 20], [12, 22], [8, 20], [5, 12], [7, 5]], 'rust'), L(12, 4, 12, 20, 1.2, 'gold'), L(8, 8, 8, 17, 1, 'gold'), L(16, 8, 16, 17, 1, 'gold'),
+        ] }),
+        'good-coffee': () => ({ color: 'rust', parts: [
+            P([[8, 5], [16, 5], [19, 12], [16, 19], [8, 19], [5, 12]], '#5a3a26'), P([[11, 7], [13, 7], [13.5, 12], [12, 17], [10.5, 12]], 'paper'),
+        ] }),
+        'good-copper': () => ({ color: 'rust', parts: [
+            P([[6, 9], [18, 9], [21, 15], [3, 15]], 'rust', 'ink'), P([[9, 3], [15, 3], [17.5, 8.5], [6.5, 8.5]], 'rust', 'ink'), P([[6, 16], [18, 16], [20, 21], [4, 21]], 'rust', 'ink'),
+        ] }),
+        'good-cotton': () => ({ color: 'paper', parts: [
+            L(12, 21, 12, 12, 1.6, 'moss'), C(8.5, 10, 3.4, 'paper', 'ink'), C(15.5, 10, 3.4, 'paper', 'ink'), C(12, 6, 3.4, 'paper', 'ink'), C(12, 12.5, 3, 'paper', 'ink'),
+        ] }),
+        'good-dyes': () => ({ color: 'plum', parts: [
+            P([[12, 2], [18, 11], [18, 16], [15, 21], [9, 21], [6, 16], [6, 11]], 'plum'), C(9.5, 15, 1.6, '#c9a8d8'),
+        ] }),
+        'good-fur': () => ({ color: 'rust', parts: [
+            P([[4, 5], [8, 3], [12, 7], [16, 3], [20, 5], [19, 14], [21, 21], [16, 18], [12, 21], [8, 18], [3, 21], [5, 14]], '#8a5a3a'), P([[9, 8], [15, 8], [14, 16], [10, 16]], 'rust'),
+        ] }),
         age: () => ({ color: 'steel', parts: [
             { t: 'c', x: 12, y: 13, r: 8, fill: 'paper' },
             { t: 'l', x1: 6.6, y1: 9.4, x2: 17.4, y2: 9.4, w: 1.6, line: 'ink' },
@@ -263,6 +351,9 @@ const EUIcons = {
         return this;
     },
 
+    /** Icon id of a printed Trade Good ("Naval Supplies" -> good-naval-supplies). */
+    goodId(name) { return 'good-' + String(name || '').trim().toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''); },
+
     /** The parts of one icon, or a readable fallback for an unknown id. */
     shape(id) {
         const make = this.SHAPES[id];
@@ -343,6 +434,12 @@ const EUIcons = {
             (num ? `<b>${num}</b>` : '') + '</span>';
     },
 };
+
+
+/** Trade-good glyph shorthands. */
+function P(pts, fill, line) { return line ? { t: 'p', pts, fill, line } : { t: 'p', pts, fill }; }
+function C(x, y, r, fill, line) { return line ? { t: 'c', x, y, r, fill, line } : { t: 'c', x, y, r, fill }; }
+function L(x1, y1, x2, y2, w, line) { return { t: 'l', x1, y1, x2, y2, w, line }; }
 
 /** A cube token in one of the three Monarch Power colors. */
 function cube(color) {

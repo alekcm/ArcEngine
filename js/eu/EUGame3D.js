@@ -56,6 +56,7 @@ const EUGame3D = {
         }
     },
     _exitModes(keepPreview = false) {
+        this.pendingAreaAct = null;
         if (this.moveMode) {
             this.moveMode = false;
             this.hud.setModeButton('move', false);
@@ -123,6 +124,8 @@ const EUGame3D = {
                 this._focusForce(payload.type, payload.where);
             } else if (action === 'infoAct' && payload) {
                 this._handleInfoAction(payload);
+            } else if (action === 'pickArea' && payload) {
+                this._startAreaPick(payload);
             } else if (action === 'realm') this._focusRealm(payload);
             else if (action === 'mapLink' && payload) {
                 const ok = world.highlightEntity && world.highlightEntity(payload);
@@ -137,7 +140,7 @@ const EUGame3D = {
                 }
             }
             else if (action === 'cancel') {
-                if (this.moveMode || this.navalMode) {
+                if (this.moveMode || this.navalMode || this.pendingAreaAct) {
                     this._exitModes();
                     this._refreshGuide();
                     if (this.view && this.hud.setControls && this.hud._lastControls) this.hud.setControls(this.hud._lastControls);
@@ -817,7 +820,7 @@ const EUGame3D = {
         if (!meta) return;
         if (this._lobbyPickFromBoard(meta)) return;
         if (meta.kind === 'empty') {
-            if (this.moveMode || this.navalMode) {
+            if (this.moveMode || this.navalMode || this.pendingAreaAct) {
                 this._exitModes();
                 this._refreshGuide();
                 if (this.hud._lastControls) this.hud.setControls(this.hud._lastControls);
@@ -876,6 +879,16 @@ const EUGame3D = {
         const name = meta.kind === 'province' ? meta.name : token && token.province;
         const province = areaOnly ? this.map.provinces.find(p => p.area === meta.name) : name && this.map.provinceByName[name];
         if (!province) return;
+
+        // An order picked in the catalog waits for its target: the first Area
+        // clicked on the map receives it and the pick ends.
+        if (this.pendingAreaAct) {
+            const act = this.pendingAreaAct;
+            this._exitModes();
+            this._refreshGuide();
+            this._runAreaAct(act, province.area);
+            return;
+        }
 
         if (this.navalMode && !token) this._exitModes();
         if (token && token.type === 'army' && token.realm === this.player) {
@@ -939,6 +952,62 @@ const EUGame3D = {
         this.hud.setActionEnabled('siege', !!hasArmy);
         this.hud.setActionEnabled('build', !!active && !!ownerRow && ownerRow.owner === this.player);
         this._refreshGuide();
+    },
+
+    /** Area-targeted orders the catalog can start: label and the Areas worth lighting up. */
+    _areaPickSpec(act) {
+        const v = this.view || {}, T = (k, x, d) => this._T(k, x, d);
+        const lower = s => String(s || '').toLowerCase();
+        const ownArmyAreas = (v.sieges?.armies || []).filter(a => a.mine).map(a => a.where);
+        const specs = {
+            siege: { label: T('pick.siege', null, 'Осада'), areas: ownArmyAreas },
+            influence: { label: T('pick.influence', null, 'Влияние'), areas: (v.diplo?.influenceAction?.areas || []).map(r => r.area) },
+            fabricate: { label: T('pick.fabricate', null, 'Претензия'), areas: [] },
+            convert: { label: T('pick.convert', null, 'Обращение области'), areas: (v.religion?.areas || []).map(a => a.area) },
+            core: { label: T('pick.core', null, 'Щитовая область'), areas: [] },
+            explore: { label: T('pick.explore', null, 'Исследование'), areas: [] },
+            colonize: { label: T('pick.colonize', null, 'Колонизация'), areas: [] },
+            declareWar: { label: T('pick.declareWar', null, 'Объявление войны'), areas: [] },
+        };
+        const spec = specs[act];
+        if (!spec) return null;
+        spec.areas = spec.areas.filter(Boolean).filter((a, i, arr) => arr.findIndex(b => lower(b) === lower(a)) === i);
+        return spec;
+    },
+
+    /** Start an Area-targeted order from the catalog: if an Area is already
+     *  selected the order goes out at once, otherwise the next Area clicked on
+     *  the map receives it. */
+    _startAreaPick(act) {
+        const spec = this._areaPickSpec(act);
+        if (!spec) return;
+        if (!this._isActive()) return this.hud.toast(this._T('action.notYourTurn', null, 'Сейчас действие недоступно: ход не ваш'));
+        const selectedArea = this.selectedArea || (this.selected && this.map.provinceByName[this.selected]?.area) || '';
+        if (selectedArea) return this._runAreaAct(act, selectedArea);
+        this._exitModes();
+        this.pendingAreaAct = act;
+        if (this.world.setTargetCursor) this.world.setTargetCursor('pick');
+        if (spec.areas.length) {
+            const names = spec.areas.map(a => this.map.provinces.find(p => String(p.area).toLowerCase() === String(a).toLowerCase())?.name).filter(Boolean);
+            this._showMoveTargets(names, { preview: false });
+        }
+        this.hud.toast(`${spec.label}: ${this._T('pick.clickArea', null, 'щёлкните по области на карте')}${spec.areas.length ? ' · ' + this._T('pick.lit', null, 'подходящие подсвечены') : ''} · Esc — ${this._T('pick.cancel', null, 'отмена')}`);
+        this._refreshGuide();
+    },
+
+    /** Send an Area-targeted order picked in the catalog to the chosen Area. */
+    _runAreaAct(act, area) {
+        if (act === 'declareWar') {
+            const v = this.view || {};
+            const row = (v.sieges?.provinces || []).find(p => String(p.area).toLowerCase() === String(area).toLowerCase() && p.owner && p.owner !== this.player);
+            if (!row) return this.hud.toast(this._T('pick.noEnemyHere', null, 'В этой области нет чужих провинций'));
+            const isNpr = row.owner === 'npr';
+            const owner = isNpr ? row.npr : row.owner;
+            if (!owner) return;
+            if (this.hud.openConfirmWar) this.hud.openConfirmWar(owner, EUPresentation.realm(owner), isNpr);
+            return;
+        }
+        this._handleInfoAction({ act, area });
     },
 
     _handleInfoAction(payload) {
@@ -1265,6 +1334,7 @@ const EUGame3D = {
         if (action === 'siege') {
             const area = this.selectedArea || this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;
             if (area) return this.client.send({ t: 'siege', where: area });
+            return this._startAreaPick('siege');
         }
         if (action === 'naval') {
             if (!active) return this.hud.toast('Поход флота доступен только в вашу фазу действий');

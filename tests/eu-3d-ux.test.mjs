@@ -619,3 +619,45 @@ test('EUWorld3D 3-tier city LOD, dimming, refreshLabels, and CSS defect fixes', 
     assert.match(css, /\.eu-tok-adm\s*\{/);
 });
 
+
+test('EUGame3D catalog picks: an area order goes out at once with a selected area, otherwise the next map click targets it', () => {
+    const c = makeController();
+    c.game.applyView(sampleActionView());
+    c.calls.length = 0; c.sent.length = 0;
+
+    // Nothing selected: the order waits, lights its candidates and the next area click sends it.
+    c.handlers.viewAct('pickArea', 'influence');
+    assert.equal(c.game.pendingAreaAct, 'influence');
+    assert.deepEqual(c.calls.findLast(x => x[0] === 'cursor'), ['cursor', 'pick']);
+    assert.deepEqual(plain(c.calls.findLast(x => x[0] === 'moveTargets')[1]), ['Wien']);
+    assert.match(c.toasts.at(-1), /щёлкните по области/);
+    c.game.select({ kind: 'province', name: 'Wien' });
+    assert.deepEqual(c.sent.at(-1), { t: 'influence', area: 'AUSTRIA', count: 1 });
+    assert.equal(c.game.pendingAreaAct, null);
+
+    // An empty click cancels a waiting order without sending anything.
+    c.sent.length = 0;
+    c.handlers.viewAct('pickArea', 'fabricate');
+    c.game.select({ kind: 'empty' });
+    assert.equal(c.game.pendingAreaAct, null);
+    assert.deepEqual(c.sent, []);
+
+    // With an area already selected the order is sent immediately.
+    c.game.select({ kind: 'province', name: 'Wien' });
+    c.handlers.viewAct('pickArea', 'fabricate');
+    assert.deepEqual(c.sent.at(-1), { t: 'fabricateClaims', area: 'AUSTRIA', count: 1 });
+    c.handlers.viewAct('pickArea', 'siege');
+    assert.deepEqual(c.sent.at(-1), { t: 'siege', where: 'AUSTRIA' });
+
+    // Declaring war through a pick opens the confirmation for the owner of the clicked area.
+    const wars = [];
+    c.hud.openConfirmWar = (realm, name, npr) => wars.push([realm, npr]);
+    c.handlers.viewAct('pickArea', 'declareWar');
+    assert.deepEqual(wars, [['austria', false]]);
+
+    // Outside your action phase nothing starts.
+    c.game.applyView(sampleActionView({ turn: { age: 1, round: 1, phase: 'action', seat: 1 } }));
+    c.game._clearSelection();
+    c.handlers.viewAct('pickArea', 'influence');
+    assert.equal(c.game.pendingAreaAct, null);
+});

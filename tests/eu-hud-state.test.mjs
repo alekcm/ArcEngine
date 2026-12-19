@@ -112,3 +112,41 @@ test('realm quick tools show live figures and light up affordable ideas / stabil
     hud._refreshRealmTools({ phase: 'lobby' }, null, false);
     assert.equal(nodes.nav.hidden, true);
 });
+
+test('the catalog lists every order and each button either executes at once or opens the one required chooser', () => {
+    setup();
+    hud._actions.naval = { hidden: false, disabled: false, classList: { toggle() {} } };
+    hud._actions.trade = { hidden: false, disabled: false, classList: { toggle() {} } };
+    hud._els.dialogBody = { innerHTML: '' }; hud._els.dialog = { open: true, showModal() {} };
+    globalThis.document = { activeElement: null };
+    const view = { phase: 'play', you: { seat: 0 }, seats: [{ realm: 'england' }], turn: { phase: 'action', seat: 0 },
+        mats: { 0: { id: 'england', stability: 1, ducats: 20, monarch: { adm: 5, dip: 5, mil: 5 }, interest: [1] } },
+        economy: { stabilityCost: 3, loanLimit: 5, loanDucats: 5, loanRepay: 6, fabricateDip: 2 },
+        army: { reserve: { exhausted: 4 }, refreshPerPower: 3, recruitMP: 1 },
+        diplo: { influenceAction: { areas: [{ area: 'HOLLAND' }] }, warPower: 1 },
+        religion: { canConvert: true, steps: { convert: { power: 2 } } }, empire: { mine: { emperor: true } },
+        trade: { canStart: true, numbers: { power: 1 } }, characters: { hand: [{ kind: 'advisor', name: 'X' }] }, events: { perRound: 1 }, action: { events: { 0: 1 } } };
+    hud._view = view;
+    hud.openCatalog(view, { canMove: true, canNaval: true });
+    const html = hud._els.dialogBody.innerHTML;
+    const targets = [...html.matchAll(/data-catalog-act="(\w+)" data-target="([\w-]+)"/g)].map(m => m[1] + ':' + m[2]);
+    for (const need of ['act:move', 'act:naval', 'act:build', 'act:trade', 'act:pass', 'act:end', 'act:fight', 'act:retreat',
+        'pick:siege', 'pick:declareWar', 'pick:influence', 'pick:fabricate', 'pick:explore', 'pick:colonize', 'pick:convert', 'pick:core',
+        'cmd:refreshManpower', 'cmd:increaseStability', 'cmd:takeLoan', 'cmd:repayLoan', 'cmd:raiseAuthority',
+        'realm:ideas', 'realm:court', 'tab:events', 'tab:diplo', 'tab:missions', 'layer:trade']) {
+        assert.ok(targets.includes(need), `catalog lacks ${need}: ${targets.join(' ')}`);
+    }
+    // Orders that execute at once are labelled so; none of them point at a panel.
+    assert.doesNotMatch(html, /data-catalog-act="realm" data-target="stability"/);
+    assert.doesNotMatch(html, /data-catalog-act="realm" data-target="reserve"/);
+    assert.doesNotMatch(html, /data-catalog-act="tab" data-target="info"/);
+    assert.match(html, /data-catalog-act="cmd" data-target="refreshManpower" data-count="3"/);
+    // The click handler turns a pick into a map order and a cmd into a command.
+    const sent = [], picks = [];
+    hud._onContent = c => sent.push(c); hud._onViewAction = (a, p) => picks.push([a, p]); hud.closeDialog = () => {};
+    const press = dataset => hud._click({ target: { closest: sel => sel === 'button' ? { dataset, disabled: false } : null } });
+    press({ catalogAct: 'pick', target: 'siege' });
+    press({ catalogAct: 'cmd', target: 'refreshManpower', count: '3' });
+    assert.deepEqual(picks, [['pickArea', 'siege']]);
+    assert.deepEqual(sent, [{ t: 'refreshManpower', count: 3 }]);
+});

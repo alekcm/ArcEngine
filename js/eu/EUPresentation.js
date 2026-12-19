@@ -291,6 +291,11 @@ const EUPresentation = {
         }
         return s;
     },
+    /** Inline glyph of a printed Trade Good (grain, silk, ivory...), one per good. */
+    goodIcon(name, size = 22, cls = 'good-ico') {
+        if (!name || typeof EUIcons === 'undefined' || !EUIcons.svg) return '';
+        return EUIcons.svg(EUIcons.goodId(name), size, cls);
+    },
     good(name) {
         if (!name) return '';
         if (!this._isRu()) return String(name);

@@ -177,6 +177,7 @@ const EUTrade = {
         const startArea = String(EUGeography.areaName(capital, state) || capital).toUpperCase();
         const seen = new Set(['A:' + startArea]);
         const queue = [{ kind: 'area', name: startArea }];
+        const frontier = new Map();
         while (queue.length) {
             const at = queue.shift();
             const landed = at.kind === 'area' ? nodeAreas.has(at.name) : nodeZones.has(at.name);
@@ -197,12 +198,52 @@ const EUTrade = {
                 // Every link of the chain must hold something of the Realm. An Area
                 // holds a Town, a Vassal or Influence; a Zone holds a Light Ship.
                 const held = step.kind === 'area' ? hold(step.name) || !node.maritime && nodeAreas.has(step.name) : holdZone(step.name);
-                if (!held) continue;
+                if (!held) { if (!frontier.has(id)) frontier.set(id, step); continue; }
                 seen.add(id);
                 queue.push(step);
             }
         }
-        return { ok: false, reason: 'нет непрерывной цепочки от столичной области: ' + capital };
+        return { ok: false, reason: this._breakReason(state, node, nodeAreas, nodeZones, frontier, capital) };
+    },
+
+    /** The most useful link to name when a chain fails: among the Areas/Zones
+     *  the Realm's reach touches but does not hold, the one closest (by printed
+     *  adjacency) to the node — the place to put a Town, Influence or a Light Ship. */
+    _breakReason(state, node, nodeAreas, nodeZones, frontier, capital) {
+        const label = step => step.kind === 'area'
+            ? (EUGeography.areaName ? (EUGeography.areaName(step.name, state) || step.name) : step.name)
+            : (EUGeography.seaName ? (EUGeography.seaName(step.name) || step.name) : step.name);
+        if (!frontier.size) return 'нет соединения: ' + label({ kind: 'area', name: String(capital).toUpperCase() }) + ' не граничит ни с чем, где вы держите город, вассала, влияние или лёгкий корабль';
+        // Unrestricted distance from the node outward.
+        const dist = new Map();
+        const queue = [];
+        for (const a of nodeAreas) { dist.set('A:' + a, 0); queue.push({ kind: 'area', name: a }); }
+        for (const z of nodeZones) { dist.set('Z:' + z, 0); queue.push({ kind: 'zone', name: z }); }
+        while (queue.length) {
+            const at = queue.shift(), d = dist.get((at.kind === 'area' ? 'A:' : 'Z:') + at.name);
+            const next = [];
+            if (at.kind === 'area') {
+                for (const near of this.areaNeighbours(state, at.name)) next.push({ kind: 'area', name: near });
+                for (const zone of this.areaZones(state, at.name)) next.push({ kind: 'zone', name: zone });
+            } else {
+                for (const near of (EUGeography.book().seas.adjacency[at.name] || [])) next.push({ kind: 'zone', name: String(near).toUpperCase() });
+                for (const area of this.zoneAreas(state, at.name)) next.push({ kind: 'area', name: area });
+            }
+            for (const step of next) {
+                const id = (step.kind === 'area' ? 'A:' : 'Z:') + step.name;
+                if (dist.has(id)) continue;
+                dist.set(id, d + 1); queue.push(step);
+            }
+        }
+        let best = null, bestD = Infinity;
+        for (const [id, step] of frontier) {
+            const d = dist.has(id) ? dist.get(id) : Infinity;
+            if (d < bestD) { bestD = d; best = step; }
+        }
+        if (!best) return 'нет непрерывной цепочки от столичной области ' + label({ kind: 'area', name: String(capital).toUpperCase() }) + ' до узла';
+        return best.kind === 'area'
+            ? 'цепочка обрывается в области ' + label(best) + ': нужен ваш город, вассал или влияние там'
+            : 'цепочка обрывается в море ' + label(best) + ': нужен ваш лёгкий корабль на охране торговли там';
     },
 
     /** Areas that share a land border with an Area, uppercase. */

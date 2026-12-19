@@ -22389,7 +22389,8 @@ EURules.add('tradePay', {
             if (shipMoved.error) return { ok: false, reason: shipMoved.error };
             moveTradeShip(state, mat, ctx.seat, shipMoved);
         }
-        if (!EURules.tradeEligible(state, mat, card, node)) return { ok: false, reason: 'нет соединения или не выполнены Additional Requirements торговой карты' };
+        const refusal = EURules.tradeRefusal(state, mat, card, node);
+        if (refusal) return { ok: false, reason: refusal };
         const mark = state.turn.age + '.' + state.turn.round, table = EURules.merchantTable(state), mine = table[ctx.seat] || [];
         const at = mine.find(m => m.node && tradeNodeId(state, m.node) === nodeId) || null;
         if (at?.usedRound === mark && !eventTrade.anyMerchant) return { ok: false, reason: 'купец в этом узле уже активирован в этом раунде' };
@@ -22712,15 +22713,29 @@ function tradeReachable(state, mat, nodeId) {
         && portsFacing(state, zone).concat(portsFacing(state, EUGeography.seaName(zone) || zone)).some(myPort);
     return EUTrade.reachable(state, mat, nodeId, undefined, zoneHeld);
 }
-EURules.tradeEligible = (state, mat, card, node) => {
-    if (!mat || !node || !tradeReachable(state, mat, node.id).ok) return false;
+/** Why a Realm may not take Trade Income from a node right now, as one plain
+ *  sentence (the connection that breaks, the Key Province it lacks, the Town
+ *  that does not exist yet), or null when the node is eligible. */
+EURules.tradeRefusal = (state, mat, card, node) => {
+    if (!mat || !node) return 'нет такого узла';
+    const reach = tradeReachable(state, mat, node.id);
+    if (!reach.ok) return reach.reason || 'нет соединения со столичной областью';
     const requirement = node.requirement || card?.requirement;
-    if (!requirement) return true;
-    if (requirement.includes('Own a Key Province')) return (node.provinces || []).some(p => ownsTradeKey(state, mat, p.name));
-    if (requirement.includes('must exist')) return (node.provinces || []).some(p => tradeKeyRows(state, p.name).length
-        || Object.keys(state.dnprLand || {}).some(n => (EUGeography.provinceName(n, state) || EUGeography.areaName(n, state)) === (EUGeography.provinceName(p.name, state) || EUGeography.areaName(p.name, state))));
-    return false;
+    if (!requirement) return null;
+    const keys = (node.provinces || []).map(p => p.name);
+    const list = keys.map(n => EUGeography.provinceName(n, state) || n).join(', ');
+    if (requirement.includes('Own a Key Province')) {
+        return keys.some(n => ownsTradeKey(state, mat, n)) ? null
+            : 'нужно владеть ключевой провинцией узла: ' + list;
+    }
+    if (requirement.includes('must exist')) {
+        const exists = keys.some(n => tradeKeyRows(state, n).length
+            || Object.keys(state.dnprLand || {}).some(d => (EUGeography.provinceName(d, state) || EUGeography.areaName(d, state)) === (EUGeography.provinceName(n, state) || EUGeography.areaName(n, state))));
+        return exists ? null : 'ключевая провинция узла ещё не основана: ' + list;
+    }
+    return 'не выполнено условие карты: ' + requirement;
 };
+EURules.tradeEligible = (state, mat, card, node) => EURules.tradeRefusal(state, mat, card, node) === null;
 
 EURules.tradeSheet = function tradeSheet(state, card, nodeId, opts) {
     const node = EUTrade.node(card, nodeId);
@@ -22774,8 +22789,7 @@ EURules.tradePreview = function (state, seat, card, nodeId, opts = {}) {
     const mark = state.turn.age + '.' + state.turn.round, at = merchants.find(m => tradeNodeId(state, m.node) === nodeId);
     const free = opts.anyMerchant ? merchants.length > 0 : at ? at.usedRound !== mark : merchants.some(m => m.usedRound !== mark);
     const sheet = EURules.tradeSheet(state, card, nodeId, { active: seat, placeMerchant: seat });
-    const refusal = !free ? 'нет свободного купца для этого узла' : !EURules.tradeEligible(state, mat, card, node)
-        ? 'нет соединения или не выполнены Additional Requirements' : sheet.refused || null;
+    const refusal = !free ? 'нет свободного купца для этого узла' : EURules.tradeRefusal(state, mat, card, node) || sheet.refused || null;
     const parent = EUTrade.parent(card, nodeId);
     const linked = parent ? EURules.tradeSheet(state, card, parent.id, { active: seat,
         seats: Object.keys(state.mats).map(Number).filter(s => s !== seat) }) : null;
