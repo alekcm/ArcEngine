@@ -1572,14 +1572,14 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .territory-label .territory-port { display: inline-flex; align-items: center; color: #173c4b; }
 .territory-label .territory-port svg { width: 13px; height: 13px; stroke-width: 2.2; }
 
-/* Card inspection keeps the entire original horizontal illustration. */
+/* These illustrations are small source crops: never enlarge or crop them in the dialog. */
 .card-detail { display: block; min-height: 0; }
-.detail-illustration { min-height: 0; height: auto; border: 0; background: var(--deck); }
-.detail-illustration img { display: block; width: 100%; height: auto; }
-.detail-illustration.engraved { display: flex; align-items: center; justify-content: center; min-height: 130px; }
+.detail-illustration { display: flex; align-items: center; gap: 16px; min-height: 0; height: auto; padding: 14px 22px; border: 0; background: #14272d; }
+.detail-illustration img { display: block; width: auto; height: auto; max-width: 48%; flex: 0 1 auto; min-width: 0; }
+.detail-illustration.engraved { display: flex; align-items: center; justify-content: flex-start; min-height: 0; }
+.detail-illustration.engraved > svg { width: 48px; height: 48px; flex: 0 0 auto; }
 .detail-illustration::after { display: none; }
-.detail-illustration > span { position: static; display: flex; align-items: center; gap: 8px; padding: 9px 22px; border: 0; font: 600 16px var(--serif); color: #f1e4c0; background: #14272d; }
-.detail-illustration.engraved > span { position: absolute; bottom: 0; left: 0; right: 0; }
+.detail-illustration > span, .detail-illustration.engraved > span { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; font: 600 16px var(--serif); color: #f1e4c0; background: transparent; }
 .detail-illustration > span svg { width: 19px; height: 19px; }
 .event-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .event-option > div { flex: 1; min-width: 0; }

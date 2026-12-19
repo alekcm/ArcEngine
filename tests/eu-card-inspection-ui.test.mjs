@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { loadScripts } from './browser-scripts.mjs';
 import { contentTable } from './eu-content-support.mjs';
 
@@ -93,4 +94,18 @@ test('button selection switches the active targets and submits the chosen action
     assert.equal(buttons[1]['aria-pressed'], 'true');
     listeners.submit({ preventDefault() {} });
     assert.equal(sent[0].reward, 'b'); assert.deepEqual(Array.from(sent[0].targets.pick), ['paris']);
+});
+
+
+test('card inspection artwork is displayed whole without enlarging its small source', () => {
+    const css = readFileSync(new URL('../assets/eu/eu3d.css', import.meta.url), 'utf8');
+    const rule = css.match(/\.detail-illustration img\s*\{([^}]*)\}/);
+    assert.ok(rule); assert.match(rule[1], /width:\s*auto/);
+    assert.match(rule[1], /height:\s*auto/); assert.match(rule[1], /max-width:\s*48%/);
+    assert.doesNotMatch(rule[1], /object-fit:\s*cover/);
+    const {hud,body,env}=ui();
+    const face=env.get('EU_DATA').cards.cards.find(c=>c.id==='ADM-03-3');
+    hud._hand=[{...face,instance:'harvest',paid:true}]; hud.openCard('harvest','hand');
+    assert.match(body.innerHTML, /<img src="assets\/eu\/art\/adm-03.jpg"/);
+    assert.match(body.innerHTML, /Урожайный год/);
 });
