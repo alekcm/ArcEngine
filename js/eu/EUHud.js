@@ -158,7 +158,7 @@ const EUHud = {
                     <button data-lobby-scenario-apply class="scenario-apply" hidden>Применить S2-01 к комнате</button>
                     <h2 data-i18n="lobby.chooseRealm">Выберите державу</h2><p class="lobby-intro" data-i18n="lobby.rosterIntro">Состав стола в порядке хода.</p>
                     <div class="realm-choices" role="group" aria-label="${esc(L('lobby.realmGroup'))}">${campaign.realms.map(id => `<button data-realm-pick="${id}" aria-pressed="${id === 'england'}">${P.shield(id)}<span>${esc(P.realm(id))}</span></button>`).join('')}</div>
-                    <label class="field-label" for="eu-player-name" data-i18n="lobby.nameLabel">Ваше имя</label><input id="eu-player-name" data-lobby-name value="Игрок" maxlength="24" autocomplete="nickname" placeholder="Игрок">
+                    <label class="field-label" for="eu-player-name" data-i18n="lobby.nameLabel">Ваше имя</label><input id="eu-player-name" data-lobby-name value="Игрок" maxlength="40" autocomplete="nickname" placeholder="Игрок">
                     <div class="lobby-table" data-lobby-seats></div>
                     <button data-lobby-ready class="lobby-ready" hidden>Готов</button>
                     <button data-lobby-start class="primary lobby-start"><span data-i18n="lobby.start">Начать кампанию</span> ${icon('arrow')}</button>
@@ -212,6 +212,10 @@ const EUHud = {
             codexTip: q('#eu-codex-tip'), returnCard: q('#eu-return-card'), botFeed: q('#eu-bot-feed'),
             realmRuler: q('[data-realm-ruler]'),
         };
+        // Share the existing per-browser name with the classic lobby. Store
+        // safely handles blocked storage; setting .value avoids HTML injection.
+        const savedName = typeof Store !== 'undefined' ? Store.get('euName') : null;
+        if (savedName && this._els.lobbyName) this._els.lobbyName.value = String(savedName).trim().slice(0, 40) || 'Игрок';
         const realms = campaign.realms.map(id => EU_DATA.realms.realms.find(r => r.id === id)).filter(Boolean);
         for (const realm of realms) {
             const option = document.createElement('option'); option.value = realm.id; option.textContent = P.realm(realm.id);
@@ -231,6 +235,7 @@ const EUHud = {
         this._els.lobbyScenario.addEventListener('change', () => this._selectScenario(this._els.lobbyScenario.value, true));
         this._els.search.addEventListener('input', () => this._search());
         if (this._els.lobbyName && typeof this._els.lobbyName.addEventListener === 'function') this._els.lobbyName.addEventListener('input', () => {
+            if (typeof Store !== 'undefined') Store.set('euName', this._els.lobbyName.value.trim());
             if (this._onLobby) this._onLobby('preview', this._lobbyPreview || null);
             clearTimeout(this._nameTimer);
             this._nameTimer = setTimeout(() => { if (this._onLobby) this._onLobby('name', { name: this._els.lobbyName.value.trim() }); }, 500);
