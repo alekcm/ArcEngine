@@ -1327,10 +1327,17 @@ const EUPresentation = {
         const aliases = { 'крест': 'cross', 'квадрат': 'square', 'круг': 'circle', 'звезда': 'star', 'треугольник': 'triangle', 'ромб': 'diamond', 'щит': 'shield', 'череп': 'skull' };
         const shape = aliases[low] || low;
         const label = (this._isRu() ? 'Смертность: ' : 'Mortality: ') + this.mortalityLabel(m);
-        // Both symbols share one accessible SVG, but are drawn side by side.
-        const skull = 'M12 2C6.5 2 3 5.7 3 10.5C3 13.3 4.6 15.2 6.5 16.2V21H17.5V16.2C19.4 15.2 21 13.3 21 10.5C21 5.7 17.5 2 12 2Z M7.8 9.5A2 2 0 1 0 11.8 9.5A2 2 0 1 0 7.8 9.5Z M12.2 9.5A2 2 0 1 0 16.2 9.5A2 2 0 1 0 12.2 9.5Z M10.5 17H13.5V19H10.5Z';
+        // Outline-only skull and mortality mark share one symbol. Scale the skull
+        // to the largest practical size within each silhouette.
+        const skull = 'M12 2C6.5 2 3 5.7 3 10.5C3 13.3 4.6 15.2 6.5 16.2V21H17.5V16.2C19.4 15.2 21 13.3 21 10.5C21 5.7 17.5 2 12 2Z M7 9.5A2 2 0 1 0 11 9.5A2 2 0 1 0 7 9.5Z M13 9.5A2 2 0 1 0 17 9.5A2 2 0 1 0 13 9.5Z M10 18H14 M12 16.5V19.5';
+        const skullTransforms = {
+            square: 'translate(2.4 2.4) scale(.8)', circle: 'translate(2.7 2.7) scale(.775)',
+            cross: 'translate(4.2 3.6) scale(.65 .7)', star: 'translate(5.1 5) scale(.575)',
+            triangle: 'translate(5.4 8.6) scale(.55)', diamond: 'translate(5.1 5) scale(.575)',
+            shield: 'translate(3.6 3) scale(.7 .75)', skull: '',
+        };
         const icon = paths[shape] || shape === 'skull'
-            ? `<svg class="mortality-shape mortality-shape-${shape}" viewBox="0 0 ${shape === 'skull' ? 24 : 52} 24" aria-hidden="true"><path class="mortality-skull" fill="currentColor" fill-rule="evenodd" d="${skull}"/>${paths[shape] ? `<path class="mortality-symbol" fill="currentColor" transform="translate(28 0)" d="${paths[shape]}"/>` : ''}</svg>` : this.esc(m);
+            ? `<svg class="mortality-shape mortality-shape-${shape}" viewBox="-1 -1 26 26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">${paths[shape] ? `<path class="mortality-symbol" d="${paths[shape]}"/>` : ''}<path class="mortality-skull"${skullTransforms[shape] ? ` transform="${skullTransforms[shape]}"` : ''} d="${skull}"/></svg>` : this.esc(m);
         return `<span class="mortality-icon eu-tok has-term" data-term="mortality" data-codex-title="${this.esc(label)}" tabindex="0" role="button" aria-label="${this.esc(label)}">${icon}</span>`;
     },
     /** Battle dice as icons: "2 Cavalry Dice" → ⚄⚄ with the cavalry symbol;

@@ -225,23 +225,29 @@ test('mortality for all character types uses an accessible shape icon with a too
         const html=P.characterCardHtml({name:'Test',kind,mortality:'квадрат'});
         assert.match(html, /class="mortality-icon[^\"]*" data-term="mortality"[^>]* tabindex="0"/);
         assert.match(html, /aria-label="Смертность: Квадрат ■"><svg class="mortality-shape mortality-shape-square"/);
-        assert.match(html, /fill-rule="evenodd"/);
+        assert.match(html, /fill="none" stroke="currentColor"/);
         assert.doesNotMatch(html, />Смертность:/);
     }
 });
 
 
-test('mortality shapes place a skull next to the symbol without colliding SVG ids', () => {
+test('mortality icons show an outlined skull inside an outlined symbol', () => {
     const {P} = ui();
     for (const [name, shape] of [['круг','circle'], ['квадрат','square'], ['крест','cross'], ['треугольник','triangle'], ['ромб','diamond'], ['звезда','star'], ['щит','shield']]) {
         const html = P.mortalityIcon(name);
         assert.match(html, new RegExp('mortality-shape-' + shape));
         assert.match(html, /class="mortality-skull"/);
-        assert.match(html, /class="mortality-symbol"[^>]*transform="translate\(28 0\)"/);
-        assert.match(html, /viewBox="0 0 52 24"/);
+        assert.match(html, /class="mortality-symbol"/);
+        assert.match(html, /viewBox="-1 -1 26 26"/);
+        assert.match(html, /fill="none" stroke="currentColor"/);
+        assert.doesNotMatch(html, /fill="currentColor"/);
         assert.match(html, /aria-hidden="true"/);
         assert.doesNotMatch(html, /<mask| id=/);
     }
+    const skull = P.mortalityIcon('череп');
+    assert.match(skull, /fill="none" stroke="currentColor"/);
+    assert.match(skull, /class="mortality-skull"/);
+    assert.doesNotMatch(skull, /class="mortality-symbol"|fill="currentColor"/);
 });
 
 test('Spy Network link opens its full read-only action card over the existing inspection', () => {
