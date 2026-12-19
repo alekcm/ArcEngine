@@ -270,7 +270,8 @@ export class Board {
         const lift = (node, dy = 0) => { if (node) node.position.y = this.relief.heightAt(node.position.x, node.position.z) + dy; };
         // Hover rings follow the relief so they remain visible just above the board surface.
         for (const n of Object.keys(this.rings)) lift(this.rings[n], 0.13);
-        // Picking surfaces intentionally stay on the flat printed-board plane.
+        // City picking ellipses sit on the levelled city-plate surface (relief base is 0.045).
+        // Keep them flat: sampling the relief across their area would tilt/distort the target.
         for (const w of Object.values(this.witchers)) if (w.root) lift(w.root);
         for (const m of Object.values(this.monsters)) if (m.root) lift(m.root);
         if (this.legend && this.legend.root) lift(this.legend.root);
@@ -303,7 +304,10 @@ export class Board {
         vertexData.normals = positions.map((_, i) => i % 3 === 1 ? 1 : 0);
         vertexData.applyToMesh(disc);
         const hitCenter = p.add(new BABYLON.Vector3(0, 0, 0.25));
-        disc.position.set(hitCenter.x, 0.006, hitCenter.z);
+        // The relief generator levels every city badge/name zone to base=0.045; putting the
+        // picker at the map's y=0 plane leaves it buried below that raised surface. Skellige's
+        // off-board locations have no relief and stay just above the printed board instead.
+        disc.position.set(hitCenter.x, n <= 21 ? 0.049 : 0.006, hitCenter.z);
         disc.visibility = 0.0001; disc.isPickable = true; disc.metadata = { loc: n };
         this.pins[n] = disc;
         const ring = BABYLON.MeshBuilder.CreateTorus('ring' + n, { diameter: 0.62, thickness: 0.05, tessellation: 40 }, scene);
