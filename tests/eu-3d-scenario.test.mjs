@@ -24,7 +24,9 @@ function table(scenario = 'S2-01', realm = 'england', guest = null) {
         setStats() {}, setHand() {}, setEvents() {}, setDrawTaken() {}, setYear() {}, setRealm() {},
         toast(message) { notices.push(message); } };
     const world = { onSelect() {}, applyView() {} };
-    game.init({ map: { year: 1444, realms: {}, provinces: [], provinceByName: {} }, world, hud, client });
+    const emptyMap = year => ({ year, realms: {}, provinces: [], provinceByName: {} });
+    globalThis.EUMap = { build: emptyMap };
+    game.init({ map: emptyMap(P.env.get('EUGeography').year(state)), world, hud, client });
     const refresh = () => game.applyView(P.View.build(state, 0));
     const command = (cmd, seat = 0) => {
         const res = R.apply(state, cmd, { seat });
@@ -88,6 +90,43 @@ test('real S2-01 startup preserves human mission picks, fills five bots and appl
     assert.equal(view.scenarioLobby.firstPlayer, 'ottomans');
     assert.equal(view.scenarioLobby.startYear, 1444);
     assert.equal(view.missionChoice, null, 'lobby choices are no longer exposed in play');
+});
+
+test('S1-06 starts with the selected three-bot variant', () => {
+    const t = table('S1-06', 'brandenburg');
+    game._startCampaign('brandenburg', 'S1-06', true, ['3-bots']); t.pump();
+    assert.equal(t.state.phase, 'play', t.notices.join('; '));
+    assert.deepEqual(plain(t.state.opts.variants), ['3-bots']);
+    assert.equal(t.state.seats[0].realm, 'brandenburg');
+    assert.deepEqual(plain(Object.values(t.state.bots).map(b => b.realm).sort()), ['austria', 'denmark', 'poland']);
+    assert.equal(t.sent.filter(c => c.t === 'setVariants').length, 1);
+    assert.equal(t.sent.filter(c => c.t === 'start').length, 1);
+});
+
+test('all scenario variants are acknowledged by the real view and startup controller', () => {
+    const P = page(), scenarios = P.env.get('EU_DATA').scenarios.scenarios;
+    let checked = 0;
+    for (const sc of scenarios.filter(s => /^S[1-4]-/.test(s.id))) {
+        for (const variant of sc.variants || []) {
+            const probe = P.State.create({ scenario: sc.id, seed: 1 });
+            probe.seats.push({ seat: 0, realm: null, host: true, ready: false, name: 'host', connected: true });
+            const result = P.env.get('EURules').apply(probe, { t: 'setVariants', ids: [variant.id] }, { seat: 0 });
+            assert.equal(result.ok, true, `${sc.id}/${variant.id}: ${result.reason}`);
+            const active = P.env.get('EURules').tableScenario(probe);
+            const realm = sc.realms.find(r => active.realms.includes(r)
+                && !(sc.requiredBots || []).includes(r) && !(active.requiredBots || []).includes(r));
+            if (!realm) continue; // variant replaces every human realm
+            const T = table(sc.id, realm);
+            T.refresh();
+            game._startCampaign(realm, sc.id, false, [variant.id]); T.pump();
+            assert.equal(game._pendingStart, null, `${sc.id}/${variant.id}: setup stalled`);
+            assert.deepEqual(plain(T.P.View.build(T.state, 0).opts.variants), [variant.id], `${sc.id}/${variant.id}`);
+            assert.equal(T.state.seats[0].realm, realm);
+            assert.ok(active.realms.includes(realm));
+            checked++;
+        }
+    }
+    assert.ok(checked > 20, `only ${checked} variants checked`);
 });
 
 test('real network startup retains the guest and fills only four genuinely empty places', () => {

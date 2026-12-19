@@ -75,7 +75,8 @@ const EUView = {
         return {
             seq: state.seq,
             phase: state.phase,
-            opts: { maxSeats: state.opts.maxSeats, scenario: state.opts.scenario || '', startYear: EUGeography.year(state) },
+            opts: { maxSeats: state.opts.maxSeats, scenario: state.opts.scenario || '', startYear: EUGeography.year(state),
+                variants: (state.opts.variants || []).slice() },
             // The starting Missions this seat chooses from before the start (S2-01):
             // only the owner sees the candidates and the picks made so far.
             missionChoice: own ? EURules.missionChoiceOf(state, seat) : null,
