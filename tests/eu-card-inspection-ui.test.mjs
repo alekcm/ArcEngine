@@ -315,3 +315,15 @@ test('Commercial Growth links are available in English too', () => {
     assert.match(body.innerHTML, /data-term="expandedTrade"/);
     assert.match(body.innerHTML, /data-term="developmentCard"/);
 });
+
+test('Tactical Retreat explains when the retreat decision happens instead of referencing an unexplained step', () => {
+    const {hud, body, env} = ui();
+    const face = env.get('EU_DATA').cards.cards.find(c => c.group === 'MIL-11');
+    hud._hand = [{...face, instance:'retreat', paid:true}]; hud.openCard('retreat','hand');
+    const text = body.innerHTML.replace(/<[^>]+>/g, '');
+    assert.match(text, /после броска кубиков и распределения потерь и ранений/i);
+    assert.match(text, /решают отступить или продолжить бой/);
+    assert.match(text, /верните один отряд, потерянный в этом раунде/);
+    assert.match(text, /без обычной дополнительной потери/);
+    assert.doesNotMatch(text, /шаге 6 боя/);
+});
