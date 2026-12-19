@@ -215,3 +215,23 @@ test('deck selector is in the bottom action bar and does not reopen a collapsed 
     assert.equal(nodes['[data-draw-selector]'].hidden, false);
     assert.match(nodes['[data-draw-selector]'].innerHTML, /data-draw-deck="ADM"/);
 });
+
+test('battle-only cards are labeled accurately while regular and MIL-10 cards are not', () => {
+    setup();
+    hud._els = {handCards:{innerHTML:''}, hand:{classList:{remove(){}}}};
+    hud._handOpen=true; hud._handKey=''; hud._keepCost=0;
+    hud._view={turn:{phase:'action'}};
+    const cards = [
+        {instance:'battle',id:'MIL-01-1',title:'Battle',deck:'MIL',type:'Battle Action',paid:true,canPlay:false},
+        {instance:'ordinary',id:'ADM-01-1',title:'Regular',deck:'ADM',type:'',paid:true,canPlay:false},
+        {instance:'special',id:'MIL-10-1',group:'MIL-10',title:'Special',deck:'MIL',type:'Battle Action',paid:true,canPlay:false},
+        {instance:'unpaid',id:'MIL-02-1',title:'Unpaid',deck:'MIL',type:'Battle Action',paid:false},
+    ];
+    hud.setHand(cards);
+    const html=hud._els.handCards.innerHTML;
+    assert.equal((html.match(/Используется только в бою/g)||[]).length,1);
+    assert.equal((html.match(/В руке/g)||[]).length,2);
+    assert.match(html,/data-card-keep="true"/);
+    hud._view.turn.phase='cleanup'; hud.setHand(cards);
+    assert.doesNotMatch(hud._els.handCards.innerHTML,/Используется только в бою/);
+});

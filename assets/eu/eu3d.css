@@ -1731,8 +1731,9 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .event-effect.is-unsupported { border-color: #bc705b; }
 .event-effect.is-unsupported > i:last-child { color: #ffbc9e; font-weight: bold; }
 .event-effects-disabled { color: #a8aca1; font-size: 11px; }
-.mortality-icon { width: 29px; border: 0; background: transparent; line-height: 1; }
-.mortality-shape { display: block; width: 24px; height: 24px; overflow: visible; }
+.mortality-icon { width: 50px; border: 0; background: transparent; line-height: 1; }
+.eu-tok .mortality-shape { display: block; width: 48px; height: 24px; overflow: visible; }
+.eu-tok .mortality-shape-skull { width: 24px; }
 
 .reference-card-note { color: #cfc7ab; font-size: 12px; margin: 0 0 12px; }
 .codex-reference { margin: 5px 0; }

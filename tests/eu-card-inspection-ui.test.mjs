@@ -231,12 +231,14 @@ test('mortality for all character types uses an accessible shape icon with a too
 });
 
 
-test('mortality shapes use skull cutouts without colliding SVG ids', () => {
+test('mortality shapes place a skull next to the symbol without colliding SVG ids', () => {
     const {P} = ui();
     for (const [name, shape] of [['круг','circle'], ['квадрат','square'], ['крест','cross'], ['треугольник','triangle'], ['ромб','diamond'], ['звезда','star'], ['щит','shield']]) {
         const html = P.mortalityIcon(name);
         assert.match(html, new RegExp('mortality-shape-' + shape));
-        assert.match(html, /fill-rule="evenodd"/);
+        assert.match(html, /class="mortality-skull"/);
+        assert.match(html, /class="mortality-symbol"[^>]*transform="translate\(28 0\)"/);
+        assert.match(html, /viewBox="0 0 52 24"/);
         assert.match(html, /aria-hidden="true"/);
         assert.doesNotMatch(html, /<mask| id=/);
     }

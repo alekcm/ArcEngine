@@ -1315,8 +1315,6 @@ const EUPresentation = {
     mortalityIcon(m) {
         if (!m) return '';
         const low = String(m).trim().toLowerCase();
-        // Even-odd fill punches the skull silhouette out of each shape without
-        // SVG IDs: several identical icons can safely appear on the same page.
         const paths = {
             cross: 'M7 1H17V7H23V17H17V23H7V17H1V7H7Z',
             square: 'M2 2H22V22H2Z',
@@ -1325,17 +1323,14 @@ const EUPresentation = {
             triangle: 'M12 1L24 22H0Z',
             diamond: 'M12 0L24 12L12 24L0 12Z',
             shield: 'M3 2H21V12C21 17 17 21 12 24C7 21 3 17 3 12Z',
-            skull: 'M12 1A11 11 0 1 0 12 23A11 11 0 1 0 12 1Z',
         };
         const aliases = { 'крест': 'cross', 'квадрат': 'square', 'круг': 'circle', 'звезда': 'star', 'треугольник': 'triangle', 'ромб': 'diamond', 'щит': 'shield', 'череп': 'skull' };
         const shape = aliases[low] || low;
         const label = (this._isRu() ? 'Смертность: ' : 'Mortality: ') + this.mortalityLabel(m);
-        // Shift the cutout slightly down for the narrower top of a triangle.
-        const skull = shape === 'triangle'
-            ? 'M12 9C9.5 9 8 10.6 8 12.7C8 14.2 8.7 15.2 9.6 15.8V18H14.4V15.8C15.3 15.2 16 14.2 16 12.7C16 10.6 14.5 9 12 9Z'
-            : 'M12 7C9.5 7 8 8.6 8 10.7C8 12.2 8.7 13.2 9.6 13.8V16H14.4V13.8C15.3 13.2 16 12.2 16 10.7C16 8.6 14.5 7 12 7Z';
-        const eyesY = shape === 'triangle' ? 12.5 : 10.5;
-        const icon = paths[shape] ? `<svg class="mortality-shape mortality-shape-${shape}" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${paths[shape]} ${skull}"/><circle fill="currentColor" cx="10.5" cy="${eyesY}" r=".65"/><circle fill="currentColor" cx="13.5" cy="${eyesY}" r=".65"/></svg>` : this.esc(m);
+        // Both symbols share one accessible SVG, but are drawn side by side.
+        const skull = 'M12 2C6.5 2 3 5.7 3 10.5C3 13.3 4.6 15.2 6.5 16.2V21H17.5V16.2C19.4 15.2 21 13.3 21 10.5C21 5.7 17.5 2 12 2Z M7.8 9.5A2 2 0 1 0 11.8 9.5A2 2 0 1 0 7.8 9.5Z M12.2 9.5A2 2 0 1 0 16.2 9.5A2 2 0 1 0 12.2 9.5Z M10.5 17H13.5V19H10.5Z';
+        const icon = paths[shape] || shape === 'skull'
+            ? `<svg class="mortality-shape mortality-shape-${shape}" viewBox="0 0 ${shape === 'skull' ? 24 : 52} 24" aria-hidden="true"><path class="mortality-skull" fill="currentColor" fill-rule="evenodd" d="${skull}"/>${paths[shape] ? `<path class="mortality-symbol" fill="currentColor" transform="translate(28 0)" d="${paths[shape]}"/>` : ''}</svg>` : this.esc(m);
         return `<span class="mortality-icon eu-tok has-term" data-term="mortality" data-codex-title="${this.esc(label)}" tabindex="0" role="button" aria-label="${this.esc(label)}">${icon}</span>`;
     },
     /** Battle dice as icons: "2 Cavalry Dice" → ⚄⚄ with the cavalry symbol;
