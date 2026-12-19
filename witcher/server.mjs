@@ -20,7 +20,7 @@ import { spawn } from 'node:child_process';
 import { createGame, apply, options, actingSeat } from './shared/engine/core.mjs';
 import { viewFor } from './shared/view.mjs';
 import { botCommand } from './shared/bots.mjs';
-import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeLobbyExp, normalizeTurnVariant, normalizeBalance } from './shared/data/rules-data.mjs';
+import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeLobbyExp, normalizeTurnVariant, normalizeBalance, normalizeMageName } from './shared/data/rules-data.mjs';
 import { MONSTERS, LEGENDS } from './shared/data/gen-data.mjs';
 import { objToMesh, objToTexturedMesh } from './tools/obj.mjs';
 import { writeScenarios, SCENARIO_NAMES } from './tools/scenarios.mjs';
@@ -349,7 +349,10 @@ function onMessage(sock, m) {
             if (idx < 0 || room.phase !== 'lobby') return;
             const s = room.seats[idx];
             if (typeof m.name === 'string') s.name = cleanName(m.name) || s.name;
-            if (typeof m.school === 'string' && schoolAllowed(m.school) && !room.seats.some((o, i) => i !== idx && o.school === m.school)) s.school = m.school;
+            if (typeof m.school === 'string' && schoolAllowed(m.school) && !room.seats.some((o, i) => i !== idx && o.school === m.school)) {
+                s.name = normalizeMageName(s.name, m.school);
+                s.school = m.school;
+            }
             if (isHost(sock)) {
                 if (m.settings) {
                     if (typeof m.settings.randomFirst === 'boolean') room.settings.randomFirst = m.settings.randomFirst;
