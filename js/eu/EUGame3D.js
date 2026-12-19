@@ -126,6 +126,11 @@ const EUGame3D = {
             } else if (action === 'realm') this._focusRealm(payload);
             else if (action === 'mapLink' && payload) {
                 const ok = world.highlightEntity && world.highlightEntity(payload);
+                // A Realm link is a request to look at that Realm: the camera
+                // flies there and its dossier opens in the inspector too.
+                if (payload.kind === 'realm' && payload.id && this.view && this.view.phase !== 'lobby') {
+                    try { this._showRealm(payload.id, true); } catch (e) { console.error('realm dossier', e); }
+                }
                 if (!ok && hud.toast) {
                     const isRu = typeof EUI18n === 'undefined' || EUI18n.lang !== 'en';
                     hud.toast(isRu ? `«${payload.label || payload.id}» сейчас нет на карте сценария.` : `${payload.label || payload.id} is not currently on this scenario's map.`);

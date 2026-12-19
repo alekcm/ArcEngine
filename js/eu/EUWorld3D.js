@@ -20,7 +20,7 @@ const EUWorld3D = {
     _map: null, _atlas: null, _tiles: {}, _areaTiles: {}, _cityRadii: {}, _cityTemplates: {}, _offLimits: new Set(), _tokens: [], _moving: [], _materials: {},
     _colonial: new Set(), _colonialMarkers: new Map(), _roads: [], _seaBoundaries: [], _seaBoundaryMat: null, _seaBoundaryLine: null, _seaTicks: null,
     _tradeRoot: null, _tradeMerchantsRoot: null, _tradeShipsRoot: null, _tradeNodes: new Map(), _tradeSlots: new Map(), _tradeTokenKey: '', _tradeLabels: [],
-    _worldMode: false, _schematic: false, _cityParts: [],
+    _worldMode: false, _schematic: false, _cityParts: [], _portTokens: {},
     _modelTemplates: {}, _modelLoads: {}, _ownerRows: new Map(),
     _selectCb: null, _hoverCb: null, _selectRing: null, _hoverRing: null, _highlight: null,
     _selection: null, _selectionArea: null, _hoverName: null, _moveMarks: [], _moveNames: new Set(), _movePreview: false,
@@ -624,6 +624,53 @@ const EUWorld3D = {
         } catch (e) { /* headless NullEngine without canvas keeps flat enamel */ }
         return mat;
     },
+    /** A claim token: a heraldic shield (flat top, pointed foot) in the Realm's
+     *  enamel with its arms, cut out of a transparent square so the token reads
+     *  as a shield on the map and not as a crest inside a box. */
+    _claimMat(realm, mine) {
+        const key = 'claim:' + (realm || 'neutral') + (mine ? ':mine' : '');
+        if (this._materials[key]) return this._materials[key];
+        const color = this.colorForRealm(realm);
+        const mat = this._mat(key, color);
+        mat.backFaceCulling = false;
+        if (typeof BABYLON === 'undefined' || !BABYLON.DynamicTexture) return mat;
+        try {
+            const size = 128;
+            const tex = new BABYLON.DynamicTexture(key + 'Tex', { width: size, height: size }, this.scene, true);
+            const ctx = tex.getContext && tex.getContext();
+            if (!ctx) return mat;
+            const shield = () => {
+                // Top edge, straight sides to mid-height, then two arcs to the point.
+                ctx.beginPath();
+                ctx.moveTo(18, 14); ctx.lineTo(110, 14); ctx.lineTo(110, 62);
+                ctx.bezierCurveTo(110, 92, 86, 110, 64, 120);
+                ctx.bezierCurveTo(42, 110, 18, 92, 18, 62);
+                ctx.closePath();
+            };
+            const paint = img => {
+                ctx.clearRect(0, 0, size, size);
+                shield(); ctx.fillStyle = color; ctx.fill();
+                shield(); ctx.strokeStyle = mine ? '#e2c15a' : '#141210'; ctx.lineWidth = 8; ctx.stroke();
+                shield(); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2; ctx.stroke();
+                ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(24, 14, 86, 12);
+                if (img) ctx.drawImage(img, size * .31, size * .25, size * .38, size * .46);
+                tex.update();
+            };
+            paint(null);
+            tex.hasAlpha = true;
+            const P = EUPresentation;
+            if (realm && typeof P.shield === 'function' && typeof Image !== 'undefined') {
+                const svg = P.shield(realm).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+                const img = new Image();
+                img.onload = () => { try { paint(img); } catch (e) { /* keep the enamel */ } };
+                img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+            }
+            mat.diffuseTexture = tex;
+            mat.useAlphaFromDiffuseTexture = true;
+            mat.emissiveColor = new BABYLON.Color3(.12, .1, .08);
+        } catch (e) { /* headless NullEngine without canvas keeps flat enamel */ }
+        return mat;
+    },
     /** The influence discs and the claim shields on the Area itself, laid side by
      *  side next to the printed Area name: one disc per token (grouped by Realm,
      *  never stacked), each with the owner's coat of arms and a dark rim. Shown on
@@ -655,8 +702,13 @@ const EUWorld3D = {
             const discs = [];
             for (const inf of infByArea.get(up) || []) for (let n = 0; n < Math.min(5, inf.value); n++) discs.push(inf);
             const gap = d * 1.12;
+            const claims = claimsByArea.get(up) || [];
+            // Every token stays on its own Area: the two rows are laid out
+            // around the printed name, then squeezed and finally pulled back
+            // inside the Area outline where the name sits near a border.
+            const spots = this._fitTokensInArea(up, p, d, discs.length, claims.length);
             discs.forEach((inf, idx) => {
-                const x = p.x + (idx - (discs.length - 1) / 2) * gap, z = p.z + d * 1.1;
+                const { x, z } = spots[idx];
                 const disc = BABYLON.MeshBuilder.CreateCylinder('influence:' + up + ':' + inf.realm + ':' + idx,
                     { diameter: d, height: h, tessellation: 24, faceUV }, this.scene);
                 disc.position.set(x, baseY + h * .5, z);
@@ -667,20 +719,81 @@ const EUWorld3D = {
                     { diameter: d * 1.14, height: h * .8, tessellation: 24 }, this.scene);
                 edge.position.set(x, baseY + h * .4, z); edge.material = inf.mine ? gold : rim; edge.parent = this._influenceRoot; edge.isPickable = false;
             });
-            // Row 2: claim shields — a square chit with the claimant's arms.
-            const claims = claimsByArea.get(up) || [];
+            // Row 2: claim shields — heraldic shield chits with the claimant's arms
+            // (the point of the shield toward the south of the map).
             claims.forEach((c, idx) => {
-                const x = p.x + (idx - (claims.length - 1) / 2) * gap, z = p.z - d * 1.1;
-                const chit = BABYLON.MeshBuilder.CreateBox('claim:' + up + ':' + c.realm,
-                    { width: d * .9, depth: d * .9, height: h, faceUV: [faceUV[0], faceUV[0], faceUV[0], faceUV[0], faceUV[2], faceUV[0]] }, this.scene);
-                chit.position.set(x, baseY + h * .5, z);
-                chit.material = this._crestMat(c.realm); chit.parent = this._influenceRoot; chit.isPickable = true;
+                const { x, z } = spots[discs.length + idx];
+                const chit = BABYLON.MeshBuilder.CreateGround('claim:' + up + ':' + c.realm, { width: d * 1.1, height: d * 1.1 }, this.scene);
+                chit.position.set(x, baseY + h * .6, z);
+                chit.material = this._claimMat(c.realm, c.mine); chit.parent = this._influenceRoot; chit.isPickable = true;
                 chit.metadata = { kind: 'area', name, claim: { realm: c.realm } };
-                const edge = BABYLON.MeshBuilder.CreateBox('claimRim:' + up + ':' + c.realm,
-                    { width: d * 1.02, depth: d * 1.02, height: h * .8 }, this.scene);
-                edge.position.set(x, baseY + h * .4, z); edge.material = c.mine ? gold : rim; edge.parent = this._influenceRoot; edge.isPickable = false;
             });
         }
+    },
+    /** Point-in-polygon against the printed outline rings of an Area (upper-cased key). */
+    _insideArea(up, x, z, margin = 0) {
+        const rings = this._atlas && this._atlas.areas && (this._atlas.areas[up] || this._atlas.areas[this._atlasAreaName ? this._atlasAreaName(up) : up]);
+        if (!rings || !rings.length) return true;
+        const inside = (px, pz) => {
+            let hit = false;
+            for (const ring of rings) {
+                for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+                    const [xi, zi] = ring[i], [xj, zj] = ring[j];
+                    if (((zi > pz) !== (zj > pz)) && (px < (xj - xi) * (pz - zi) / (zj - zi) + xi)) hit = !hit;
+                }
+            }
+            return hit;
+        };
+        if (!inside(x, z)) return false;
+        if (!margin) return true;
+        return inside(x + margin, z) && inside(x - margin, z) && inside(x, z + margin) && inside(x, z - margin);
+    },
+    /** Lay out the influence discs (above the Area name) and claim chits (below)
+     *  so that every token sits on that Area. Tokens never shrink or overlap:
+     *  rows wrap, then the whole cluster slides to the nearest spot inside the
+     *  outline; only an Area too small for any arrangement falls back to a
+     *  tight pull toward the name. */
+    _fitTokensInArea(up, p, d, nDiscs, nClaims) {
+        const gap = d * 1.12, margin = d * .42, total = nDiscs + nClaims;
+        const layout = (cx, cz, cols) => {
+            const rows = [], spots = [];
+            for (let i = 0; i < nDiscs; i += cols) rows.push({ kind: 'disc', items: Math.min(cols, nDiscs - i) });
+            for (let i = 0; i < nClaims; i += cols) rows.push({ kind: 'claim', items: Math.min(cols, nClaims - i) });
+            const discRows = rows.filter(r => r.kind === 'disc').length;
+            // Discs stack upward from the name, claims downward; with the rows
+            // centred on (cx, cz) the first disc row sits just above the name.
+            rows.forEach((r, ri) => {
+                const dz = r.kind === 'disc' ? d * 1.1 + (discRows - 1 - rows.indexOf(r)) * gap : -d * 1.1 - (ri - discRows) * gap;
+                for (let i = 0; i < r.items; i++) spots.push({ x: cx + (i - (r.items - 1) / 2) * gap, z: cz + dz });
+            });
+            return spots;
+        };
+        const fits = spots => spots.every(s => this._insideArea(up, s.x, s.z, margin));
+        if (!total) return [];
+        if (!this._insideArea(up, p.x, p.z, 0)) return layout(p.x, p.z, Math.max(nDiscs, nClaims, 1));
+        const colsOptions = [...new Set([Math.max(nDiscs, nClaims, 1), 3, 2].filter(c => c >= 1))];
+        // Candidate cluster centres: the printed name first, then a widening
+        // ring of spots around it (nearest first).
+        const centres = [[p.x, p.z]];
+        for (let r = 1; r <= 6; r++) for (let a = 0; a < 16; a++) {
+            const ang = a / 16 * Math.PI * 2 + (r % 2) * Math.PI / 16;
+            centres.push([p.x + Math.cos(ang) * r * d * .6, p.z + Math.sin(ang) * r * d * .6]);
+        }
+        for (const cols of colsOptions) for (const [cx, cz] of centres) {
+            const spots = layout(cx, cz, cols);
+            if (fits(spots)) return spots;
+        }
+        // Nothing fits whole: pull each token of the tightest layout back
+        // toward the name until it is on the Area.
+        return layout(p.x, p.z, colsOptions[colsOptions.length - 1]).map(s => {
+            if (this._insideArea(up, s.x, s.z, margin * .5)) return s;
+            let lo = 0, hi = 1;
+            for (let i = 0; i < 12; i++) {
+                const mid = (lo + hi) / 2, x = p.x + (s.x - p.x) * mid, z = p.z + (s.z - p.z) * mid;
+                if (this._insideArea(up, x, z, margin * .5)) lo = mid; else hi = mid;
+            }
+            return { x: p.x + (s.x - p.x) * lo, z: p.z + (s.z - p.z) * lo };
+        });
     },
     /** The Sea Zones a lettered passage badge leads to, by the printed edges. */
     _seaLinkDestinations(lk) {
@@ -1020,12 +1133,18 @@ const EUWorld3D = {
         for (const mesh of this.scene.meshes.slice()) mesh.dispose();
         for (const node of this.scene.transformNodes.slice()) node.dispose();
         for (const material of this.scene.materials.slice()) material.dispose();
-        for (const texture of this.scene.textures.slice()) texture.dispose();
+        // The sun's shadow map is a render target owned by the ShadowGenerator,
+        // not by the board. Disposing it with the atlas textures leaves every
+        // shadow-receiving material (all land, every Area tile) unready forever,
+        // so a 1618-side game rendered only sea, lines and towns.
+        for (const texture of this.scene.textures.slice()) if (!texture.isRenderTarget) texture.dispose();
+        const shadowMap = this.shadow && this.shadow.getShadowMap && this.shadow.getShadowMap();
+        if (shadowMap) shadowMap.renderList = [];
         this._materials = {}; this._tiles = {}; this._areaTiles = {}; this._cityRadii = {}; this._cityTemplates = {};
         this._hreFills = {}; this._hreRoot = null; this._occupationMarks = new Map();
         this._colonial = new Set(); this._colonialMarkers = new Map(); this._roads = []; this._seaBoundaries = [];
         this._seaBoundaryMat = null; this._seaBoundaryLine = null; this._seaTicks = null;
-        this._cityParts = [];
+        this._cityParts = []; this._portTokens = {};
         this._tradeRoot = null; this._tradeMerchantsRoot = null; this._tradeShipsRoot = null;
         this._tradeNodes = new Map(); this._tradeSlots = new Map(); this._tradeTokenKey = ''; this._tradeLabels = [];
         this._worldMode = false; this._schematic = false;
@@ -1253,6 +1372,7 @@ const EUWorld3D = {
                 { diameter: radius * 2, height: 3, tessellation: 24 }, this.scene);
             base.position.set(p.x, 34, p.z); base.material = rim; rims.push(base);
             this.setProvinceOwner(p.name, p.owner);
+            this._buildPortToken(p, radius, island);
             const size = radius * (p.capital ? .7 : p.size ? .67 : .62);
             const tower = BABYLON.MeshBuilder.CreateBox('cityTower', { width: size, depth: size * .8, height: size * 1.3 }, this.scene);
             tower.position.set(p.x, 37 + size * .65, p.z); tower.material = stone; walls.push(tower);
@@ -1268,6 +1388,59 @@ const EUWorld3D = {
             const merged = BABYLON.Mesh.MergeMeshes(list, true, true);
             if (merged) { merged.name = name; merged.isPickable = false; merged.receiveShadows = true; this._cityParts.push(merged); }
         }
+    },
+
+    /** The harbour of a port town: a small anchor token set into the edge of the
+     *  town's disc, on the side facing its Sea Zone and jutting out past the rim,
+     *  so it reads as that town's port rather than as an interface icon. */
+    _buildPortToken(p, radius, island) {
+        const info = this._portInfo(p.name);
+        if (!info) return;
+        let dx = -.72, dz = -.7;
+        const seaPos = typeof this._map.seaPositionOf === 'function' && info.seas.length ? this._map.seaPositionOf(info.seas[0]) : null;
+        if (seaPos && Number.isFinite(seaPos.x)) {
+            const len = Math.hypot(seaPos.x - p.x, seaPos.z - p.z);
+            if (len > 1) { dx = (seaPos.x - p.x) / len; dz = (seaPos.z - p.z) / len; }
+        }
+        const d = radius * .92, off = radius * .8;
+        const faceUV = [new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, 1, 1)];
+        const token = BABYLON.MeshBuilder.CreateCylinder('port:' + p.name, { diameter: d, height: 2.6, tessellation: 20, faceUV }, this.scene);
+        token.position.set(p.x + dx * off, 37.4, p.z + dz * off);
+        token.rotation.y = Math.atan2(dx, dz);
+        token.material = this._portMat(!!info.island);
+        token.isPickable = true; token.metadata = { kind: 'province', name: p.name };
+        token.receiveShadows = true;
+        this._cityParts.push(token);
+        this._portTokens[p.name] = token;
+        token.isVisible = this._tiles[p.name] ? this._tiles[p.name].isVisible : true;
+    },
+    /** Port token enamel: an anchor on a pale disc (sea-blue for an island harbour). */
+    _portMat(island) {
+        const key = island ? 'portIsland' : 'port';
+        if (this._materials[key]) return this._materials[key];
+        const bg = island ? '#3e7fb0' : '#f6f1e4', ink = island ? '#f3f6f8' : '#1d2b30';
+        const mat = this._mat(key, bg);
+        if (typeof BABYLON === 'undefined' || !BABYLON.DynamicTexture) return mat;
+        try {
+            const size = 96;
+            const tex = new BABYLON.DynamicTexture(key + 'Tex', { width: size, height: size }, this.scene, true);
+            const ctx = tex.getContext && tex.getContext();
+            if (!ctx) return mat;
+            ctx.fillStyle = bg; ctx.fillRect(0, 0, size, size);
+            ctx.strokeStyle = ink; ctx.lineWidth = 6; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.arc(48, 46, 39, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.stroke();
+            ctx.lineWidth = 7;
+            // Anchor: ring, shaft, stock and the two curved flukes.
+            ctx.beginPath(); ctx.arc(48, 22, 7, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(48, 29); ctx.lineTo(48, 76); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(32, 40); ctx.lineTo(64, 40); ctx.stroke();
+            ctx.beginPath(); ctx.arc(48, 56, 20, Math.PI * .15, Math.PI * .85); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(24, 64); ctx.lineTo(30, 56); ctx.moveTo(72, 64); ctx.lineTo(66, 56); ctx.stroke();
+            tex.update();
+            mat.diffuseTexture = tex;
+            mat.emissiveColor = new BABYLON.Color3(.1, .1, .1);
+        } catch (e) { /* headless engine keeps the plain disc */ }
+        return mat;
     },
 
     _buildMountains() {
@@ -1420,11 +1593,9 @@ const EUWorld3D = {
             if (status.ally) parts.push(`<i class="cb cb-ally${status.allyMine ? ' mine' : ''}" style="--bc:${P.esc(this.colorForRealm(status.ally))}" title="${P.esc(this._t('info.allies', 'Союзник'))}: ${P.esc(P.realm(status.ally))}">★</i>`);
         }
         const coat = owner && typeof P.shield === 'function' ? `<span class="city-coat">${P.shield(owner, 'city-shield')}</span>` : '';
-        // The printed harbour mark under a port town: an anchor in a white
-        // circle, blue when the town is an island (reached only by sea).
-        const portInfo = this._portInfo(label.province);
-        const port = portInfo ? `<span class="city-port${portInfo.island ? ' island' : ''}" title="${P.esc(this._t(portInfo.island ? 'info.islandPort' : 'info.port', portInfo.island ? 'Островной порт' : 'Порт'))}: ${P.esc((portInfo.seas || []).map(z => this.seaLabel ? this.seaLabel(z) : z).join(', '))}">${P.icon ? P.icon('anchor') : '⚓'}</span>` : '';
-        el.innerHTML = `${coat}<span class="city-name">${P.esc(name)}</span>${parts.length ? `<span class="city-badges">${parts.join('')}</span>` : ''}${port}`;
+        // The harbour is a token set into the town disc on the board (see
+        // _buildPortToken); the label carries no port icon.
+        el.innerHTML = `${coat}<span class="city-name">${P.esc(name)}</span>${parts.length ? `<span class="city-badges">${parts.join('')}</span>` : ''}`;
         const hasCoat = !!coat;
         if (label._hasCoat !== hasCoat && el.classList && typeof el.classList.toggle === 'function') {
             el.classList.toggle('has-coat', hasCoat);
@@ -2259,13 +2430,14 @@ const EUWorld3D = {
         // The lobby board draws only the towns of the Realms at the table.
         const visible = !(this._lobby && this._preview && (realm === 'inactive' || !realm));
         const old = this._tiles[name];
-        if (old && old.sourceMesh === template) { old.isVisible = visible; return; }
+        if (old && old.sourceMesh === template) { old.isVisible = visible; if (this._portTokens && this._portTokens[name]) this._portTokens[name].isVisible = visible; return; }
         if (old) old.dispose();
         const pad = template.createInstance('city:' + name);
         pad.position.set(p.x, 36, p.z); pad.scaling.set(radius * 1.72, 1, radius * 1.72);
         pad.isPickable = true; pad.metadata = { kind: 'province', name };
         pad.isVisible = visible;
         this._tiles[name] = pad;
+        if (this._portTokens && this._portTokens[name]) this._portTokens[name].isVisible = visible;
     },
     clearTokens() {
         for (const rec of this._tokens) { rec.root.dispose(); rec.label.remove(); }

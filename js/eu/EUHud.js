@@ -575,7 +575,9 @@ const EUHud = {
             // The Monarch Power the Realm holds right now (the ruler's income is
             // on the dossier card).
             const mp = mat.monarch;
-            const rStr = mp ? ` · ${mp.adm ?? 0}/${mp.dip ?? 0}/${mp.mil ?? 0}` : '';
+            // A Bot keeps one undivided pool of Power (Solo rules), never ADM/DIP/MIL.
+            const rStr = mat.bot ? (mat.botPower != null ? ` · ${P.esc(L('roster.botPower'))} ${Math.max(0, (mat.botPower || 0) - (mat.botSpent || 0))}` : '')
+                : mp ? ` · ${mp.adm ?? 0}/${mp.dip ?? 0}/${mp.mil ?? 0}` : '';
             const roleStr = s.you ? L('roster.you') : mat.bot ? L('roster.bot') : s.name;
             return `<button class="realm-row ${active ? 'current' : ''}" data-realm-go="${P.esc(s.realm)}" title="${P.esc(L('realm.dossier'))}: ${P.esc(P.realm(s.realm))}">${P.shield(s.realm)}<span><b>${P.esc(P.realm(s.realm))}</b><small>${P.esc(roleStr)}${P.esc(rStr)}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="${P.esc(L('stat.prestige'))}">${mat.prestige == null ? '—' : mat.prestige}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button>`;
         }).join('');
@@ -2027,7 +2029,7 @@ const EUHud = {
             ];
             if (data.cubes && data.cubes.max) facts.push([L('realm.cubes'), `${data.cubes.free}/${data.cubes.max}`, 'influence']);
             if (m.bot) facts.push([L('realm.botPower'), `${m.botPower ?? 0} (${ru ? 'потр.' : 'spent'} ${m.botSpent ?? 0})`, 'botPower']);
-            const mpHtml = m.monarch ? `<div class="dossier-powers">${P.mpChip('adm', m.monarch.adm ?? 0)}${P.mpChip('dip', m.monarch.dip ?? 0)}${P.mpChip('mil', m.monarch.mil ?? 0)}</div>` : '';
+            const mpHtml = m.bot ? '' : m.monarch ? `<div class="dossier-powers">${P.mpChip('adm', m.monarch.adm ?? 0)}${P.mpChip('dip', m.monarch.dip ?? 0)}${P.mpChip('mil', m.monarch.mil ?? 0)}</div>` : '';
             const resLine = `<div class="dossier-section"><h4>${P.icon('reserve')} ${P.esc(L('stat.manpower'))} ${P.helpBtn ? P.helpBtn('manpower', 'eu-help-inline') : ''}</h4><dl class="province-facts">
                 <div data-term="manpower"><dt>${ru ? 'Доступно' : 'Available'}</dt><dd>${m.manpowerAvailable ?? 0}</dd></div>
                 <div data-term="manpower"><dt>${ru ? 'Уставшие' : 'Exhausted'}</dt><dd>${m.manpowerExhausted ?? 0}</dd></div>

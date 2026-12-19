@@ -99,6 +99,18 @@ test('town medallions are separately pickable without moving anchors or overlapp
                 assert.ok(world._cityRadii[p.name] + world._cityRadii[other.name] < Math.hypot(p.x - other.x, p.z - other.z), `${p.name}/${other.name}`);
             }
         }
+        // A harbour is a token set into the rim of its town's disc: centred
+        // inside the disc, jutting past it, never a free-standing marker.
+        const ports = map.provinces.filter(p => globalThis.EUGeography.port(p.name, map.year));
+        assert.ok(ports.length > 50);
+        for (const p of ports) {
+            const token = world._portTokens[p.name];
+            assert.ok(token, 'port token for ' + p.name);
+            const r = world._cityRadii[p.name], dist = Math.hypot(token.position.x - p.x, token.position.z - p.z);
+            assert.ok(dist > r * .5 && dist + r * .46 > r && dist < r, `${p.name}: ${dist} vs ${r}`);
+            assert.equal(token.metadata.kind, 'province'); assert.equal(token.metadata.name, p.name);
+        }
+        assert.equal(world._portTokens.Paris, undefined);
         const surface = world._surface('area:SEINE', atlas.areaTiles.SEINE, 32, env.material);
         surface.metadata = { kind: 'area', name: 'SEINE' }; surface.isPickable = true;
         env.scene.meshes.forEach(m => m.computeWorldMatrix(true));
@@ -475,4 +487,51 @@ test('out-of-play water and land are hatched by zone/area shape, not by discs', 
         if (saved === undefined) delete globalThis.OffscreenCanvas; else globalThis.OffscreenCanvas = saved;
         env.engine.dispose();
     }
+});
+
+test('switching the board side keeps the sun shadow map alive so land materials stay renderable', () => {
+    const env = scene(), map = prepareMap();
+    try {
+        const sun = new B.DirectionalLight('atlasSun', new B.Vector3(-.55, -1, .35), env.scene);
+        world.shadow = new B.ShadowGenerator(256, sun);
+        world.camera = null; world._homeInitialized = true;
+        world._labelRoot = { classList: { toggle() {} }, replaceChildren() {}, appendChild() {} };
+        world._hatchPlanes = {}; world._closedSeasKey = ''; world._closedLandKey = '';
+        world._colonialMarkers = new Map(); world._roads = []; world._seaBoundaries = [];
+        world._surface('area:SEINE', atlas.areaTiles.SEINE, 32, env.material);
+        world.shadow.addShadowCaster(B.MeshBuilder.CreateBox('token', {}, env.scene));
+        // DynamicTexture needs a 2D canvas; a no-op one is enough without a GPU.
+        const ctx = new Proxy({ getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), measureText: () => ({ width: 1 }) },
+            { get: (t, k) => k in t ? t[k] : (() => {}), set: () => true });
+        globalThis.OffscreenCanvas = class { constructor(w, h) { this.width = w; this.height = h; } getContext() { return ctx; } };
+        try { world.setMap(globalThis.EUMap.build(1618)); } finally { delete globalThis.OffscreenCanvas; }
+        const shadowMap = world.shadow.getShadowMap();
+        assert.ok(shadowMap && shadowMap.isReady(), 'shadow map must survive the rebuild');
+        assert.equal((shadowMap.renderList || []).some(m => m.isDisposed()), false);
+        assert.equal(world._map.year, 1618);
+        const tile = world._areaTiles.NOVGOROD || world._areaTiles[Object.keys(world._areaTiles)[0]];
+        assert.ok(tile && tile.receiveShadows);
+        // Shader readiness is asynchronous in the NullEngine; the disposed-texture
+        // failure mode is that the light's shadow map itself is gone.
+        assert.ok(!tile.material.diffuseTexture || !tile.material.diffuseTexture.isDisposed?.());
+        assert.ok(new Set(Object.values(world._areaTiles).map(m => m.material.diffuseColor.toHexString())).size > 5, 'Areas keep distinct realm tints');
+    } finally { env.engine.dispose(); }
+});
+
+test('influence discs and claim shields stay on their own Area and never overlap where the Area has room', () => {
+    const env = scene(), map = prepareMap();
+    try {
+        const d = 30;
+        for (const [up, p] of Object.entries(atlas.areaLabels)) {
+            if (p.board && p.board !== 'europe') continue;
+            const spots = world._fitTokensInArea(up, p, d, 5, 2);
+            assert.equal(spots.length, 7);
+            for (const s of spots) assert.ok(world._insideArea(up, s.x, s.z, 0), up + ' token outside its Area');
+        }
+        // Burgundy's name sits by its western border: the naive row would hang
+        // over Champagne, the fitted one keeps full-size tokens apart.
+        const p = atlas.areaLabels.BURGUNDY, spots = world._fitTokensInArea('BURGUNDY', p, d, 5, 2);
+        assert.equal(world._insideArea('BURGUNDY', p.x - 2 * d * 1.12, p.z + d * 1.1, d * .42), false);
+        spots.forEach((a, i) => spots.slice(i + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= d, 'overlap')));
+    } finally { env.engine.dispose(); }
 });
