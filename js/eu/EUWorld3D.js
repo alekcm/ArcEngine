@@ -2190,7 +2190,7 @@ const EUWorld3D = {
      *  right, bottom} in CSS px) with the real camera projection: the lobby
      *  panels cover both sides of the screen, so the theatre is fitted into the
      *  window they leave open, not into the whole canvas. Returns the pose. */
-    fitPoints(points, rect, beta = .5) {
+    fitPoints(points, rect, beta = .5, anchor = { x: .5, y: .5 }) {
         const cam = this.camera;
         if (!cam || !points || !points.length) return null;
         const canvas = typeof this.engine?.getRenderingCanvas === 'function' ? this.engine.getRenderingCanvas() : null;
@@ -2198,17 +2198,22 @@ const EUWorld3D = {
         const ch = canvas && canvas.clientHeight || (typeof window !== 'undefined' && window.innerHeight) || 1080;
         const box = { left: Math.max(0, rect?.left ?? 0), top: Math.max(0, rect?.top ?? 0), right: Math.min(cw, rect?.right ?? cw), bottom: Math.min(ch, rect?.bottom ?? ch) };
         if (box.right - box.left < 80 || box.bottom - box.top < 80) return null;
+        // Where the theatre's centre lands inside the window (fractions of its
+        // width/height): the eye rests left of the window's middle, so the
+        // lobby puts the Realms there and leaves the rest of the map as context.
+        const ax = box.left + (box.right - box.left) * Math.min(.9, Math.max(.1, anchor && typeof anchor.x === 'number' ? anchor.x : .5));
+        const ay = box.top + (box.bottom - box.top) * Math.min(.9, Math.max(.1, anchor && typeof anchor.y === 'number' ? anchor.y : .5));
         const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
         let cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
         const canProject = typeof BABYLON !== 'undefined' && BABYLON.Vector3 && typeof cam.getViewMatrix === 'function' && typeof cam.getProjectionMatrix === 'function';
         const fovTan = Math.tan((cam.fov || .68) / 2);
         if (!canProject) {
             const needW = Math.max(...xs) - Math.min(...xs) + 700, needH = (Math.max(...zs) - Math.min(...zs)) * Math.max(.35, Math.cos(beta)) + 700;
-            const freeW = (box.right - box.left) / cw, freeH = (box.bottom - box.top) / ch;
+            const freeW = 2 * Math.min(ax - box.left, box.right - ax) / cw, freeH = 2 * Math.min(ay - box.top, box.bottom - ay) / ch;
             const aspect = cw / ch;
             const radius = Math.max(cam.lowerRadiusLimit || 700, Math.min(cam.upperRadiusLimit || 29000, Math.max(needW / (2 * fovTan * aspect * freeW), needH / (2 * fovTan * freeH))));
             const viewW = radius * 2 * fovTan * aspect, viewH = radius * 2 * fovTan / Math.max(.35, Math.cos(beta));
-            return { x: cx - viewW * ((box.left + box.right) / 2 / cw - .5), z: cz + viewH * ((box.top + box.bottom) / 2 / ch - .5), radius, beta };
+            return { x: cx - viewW * (ax / cw - .5), z: cz + viewH * (ay / ch - .5), radius, beta };
         }
         const saved = { target: cam.target.clone(), radius: cam.radius, beta: cam.beta };
         const w = this.engine.getRenderWidth(), h = this.engine.getRenderHeight();
@@ -2226,13 +2231,13 @@ const EUWorld3D = {
             }
             return { l, t, r, b, behind };
         };
-        const pad = 70;
-        const fits = (bb) => !bb.behind && bb.r - bb.l <= box.right - box.left - 2 * pad && bb.b - bb.t <= box.bottom - box.top - 2 * pad;
+        const pad = 50;
+        const fits = (bb) => !bb.behind && bb.l >= box.left + pad && bb.r <= box.right - pad && bb.t >= box.top + pad && bb.b <= box.bottom - pad;
         const centre = (radius) => {
-            // Move the target until the projected box sits in the middle of the window.
+            // Move the target until the projected box sits on the anchor point.
             for (let i = 0; i < 4; i++) {
                 const bb = projectAll(cx, cz, radius);
-                const dx = (box.left + box.right) / 2 - (bb.l + bb.r) / 2, dy = (box.top + box.bottom) / 2 - (bb.t + bb.b) / 2;
+                const dx = ax - (bb.l + bb.r) / 2, dy = ay - (bb.t + bb.b) / 2;
                 if (Math.abs(dx) < 1 && Math.abs(dy) < 1) break;
                 // Screen x grows with world x; screen y grows as world z falls
                 // (the camera looks up the map from the south).

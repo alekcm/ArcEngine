@@ -317,7 +317,10 @@ const EUGame3D = {
         if (!pts.length) return;
         const points = pts.map(p => [p.x, p.z]);
         const rect = this._lobbyFreeRect();
-        const pose = typeof this.world.fitPoints === 'function' ? this.world.fitPoints(points, rect, .5) : null;
+        // The theatre's centre sits in the left-centre of the open window (the
+        // eye's resting point between the title column and the panel), with the
+        // rest of the map to its right as context, and nothing under the panel.
+        const pose = typeof this.world.fitPoints === 'function' ? this.world.fitPoints(points, rect, .5, { x: .3, y: .46 }) : null;
         if (pose) return this.world.focus(pose.x, pose.z, pose.radius, pose.beta);
         const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
         const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
@@ -333,7 +336,7 @@ const EUGame3D = {
      *  so a narrower window or a taller caption narrows the window too. */
     _lobbyFreeRect() {
         const W = typeof window !== 'undefined' && window.innerWidth || 1920, H = typeof window !== 'undefined' && window.innerHeight || 1080;
-        let left = W * .31, right = W * .74, top = H * .06, bottom = H * .94;
+        let left = W * .29, right = W * .745, top = H * .06, bottom = H * .94;
         const root = this.hud && this.hud.root && typeof this.hud.root.querySelector === 'function' ? this.hud.root : (typeof document !== 'undefined' ? document : null);
         if (root && typeof root.querySelectorAll === 'function') {
             const measure = sel => Array.from(root.querySelectorAll(sel) || []).map(el => typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null).filter(r => r && r.width > 0 && r.height > 0);
