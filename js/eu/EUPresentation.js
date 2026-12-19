@@ -867,6 +867,12 @@ const EUPresentation = {
             text: (ru && ru.ideas && ru.ideas[item.id]) || item.text || '',
         };
     },
+    // Keep resource validation on the authority, but do not repeat shortage messages in the UI.
+    hideResourceShortage(reason) {
+        const text = String(reason || '');
+        return /недостаточ|не хватает|нужно|требуется|необходим|нельзя оплатить/i.test(text)
+            && /власт|ресурс|дукат|денег|средств|монарх|\b(?:adm|dip|mil|mp)\b|резерв/i.test(text);
+    },
     ideaSections(item) {
         const loc = this.idea(item);
         const lines = (Array.isArray(loc.text) ? loc.text : String(loc.text || '').split(/\n+/)).flatMap(line => String(line).split(/(?=\*\*(?:Требование|Мгновенный эффект):\*\*)|(?<=\.)\s+(?=Нельзя изучить)/));

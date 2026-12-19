@@ -11,8 +11,9 @@ function fixture() {
 }
 test('reserve and stability explain disabled controls and numerical effects',()=>{
     const {hud,panel,view}=fixture(); hud._renderRealmPanel(view); const html=panel.innerHTML;
-    assert.match(html,/Нет уставших отрядов для восстановления/); assert.match(html,/Недостаточно административной власти: требуется 7/);
-    assert.match(html,/−3…−1: −2 дуката/); assert.match(html,/\+2 или \+3: в фазу мира можно убрать 1 беспокойство/);
+    assert.match(html,/Нет уставших отрядов для восстановления/); assert.doesNotMatch(html,/Недостаточно административной власти/);
+    assert.match(html,/<b>−3<\/b> — −2 дуката и −1 власть/); assert.match(html,/<b>\+2<\/b> — \+2 дуката[^<]*можно убрать 1 беспокойство/);
+    assert.equal((html.match(/<li(?: class="current")?><b>[−+]?\d<\/b> —/g)||[]).length,7);
     assert.match(html,/Нет непогашенных займов/);
 });
 test('court describes appointment costs and uses power icons',()=>{
@@ -41,4 +42,33 @@ test('unaffordable idea keeps its cost on the disabled button without redundant 
     const {hud,panel,view}=fixture(); view.mats[0].monarch.adm=0; hud._renderRealmPanel(view);
     assert.doesNotMatch(panel.innerHTML,/Недостаточно власти этого типа/);
     assert.match(panel.innerHTML,/data-realm-cmd="research" data-idea="ADM-IDEA-09" disabled>[^<]*<span/);
+});
+
+
+test('resource shortages stay disabled without explanatory warnings',()=>{
+    const {hud,panel,view,e}=fixture();
+    view.mats[0].ducats=0; view.mats[0].monarch={adm:0,dip:0,mil:0};
+    view.economy.loans=1; view.army.reserve.exhausted=2; hud._renderRealmPanel(view);
+    const html=panel.innerHTML;
+    assert.match(html,/data-realm-cmd="increaseStability" disabled/);
+    assert.match(html,/data-realm-cmd="refreshManpower"[^>]*disabled/);
+    assert.match(html,/data-realm-cmd="repayLoan" disabled/);
+    assert.match(html,/data-appoint-as="advisor" disabled/);
+    assert.match(html,/data-appoint-as="general" disabled/);
+    assert.doesNotMatch(html, /недостаточно (?:административной|военной) власти|не хватает (?:дукатов|военной власти)/i);
+    const P=e.get('EUPresentation');
+    assert.equal(P.hideResourceShortage('нужно 2 военной власти'),true);
+    assert.equal(P.hideResourceShortage('не хватает дукатов'),true);
+    assert.equal(P.hideResourceShortage('сейчас не ваш ход'),false);
+});
+
+test('one stability row is highlighted at every value from minus three to plus three',()=>{
+    const {hud,panel,view}=fixture();
+    for(let n=-3;n<=3;n++) {
+        view.mats[0].stability=n; hud._renderRealmPanel(view);
+        const part=panel.innerHTML.split('class="stability-effects"')[1].split('</ul>')[0];
+        const label=n<0?'−'+Math.abs(n):n>0?'+'+n:'0';
+        assert.equal((part.match(/class="current"/g)||[]).length,1);
+        assert.ok(part.includes(`<li class="current"><b>${label}</b>`));
+    }
 });

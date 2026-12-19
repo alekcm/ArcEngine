@@ -323,3 +323,11 @@ test('missing creation response eventually releases the lobby and reports the pr
         assert.equal(EUGame3D._pendingStart,null); assert.match(c.calls.toasts.at(-1),/не подтвердил создание комнаты/);
     } finally {globalThis.setTimeout=original;}
 });
+
+test('resource shortage rejections are generic, other rejection reasons remain visible', () => {
+    const c=setup();
+    c.client.callbacks.onReject({message:'нужно 2 военной власти'});
+    assert.equal(c.calls.toasts.at(-1),'Действие недоступно');
+    c.client.callbacks.onReject({message:'сейчас не ваш ход'});
+    assert.equal(c.calls.toasts.at(-1),'сейчас не ваш ход');
+});

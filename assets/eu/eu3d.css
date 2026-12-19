@@ -1668,7 +1668,8 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .reserve-grid > div { gap: 5px; min-width: 0; }
 .action-disabled-reason { display: block; flex: 1 0 100%; color: #e3bd8a; font-size: 11px; line-height: 1.4; }
 .stability-effects { margin: 10px 0; color: #c5cfc5; font-size: 11px; line-height: 1.45; }
-.stability-effects ul { margin: 5px 0; padding-left: 18px; }
+.stability-effects ul { margin: 7px 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.stability-effects li { display: grid; grid-template-columns: 2.2em 1fr; gap: 8px; }
 .stability-effects .current { color: #f4d88f; font-weight: 700; }
 .idea-head { justify-content: flex-start; flex-wrap: wrap; }
 .idea-head > span { display: flex; gap: 8px; align-items: center; }

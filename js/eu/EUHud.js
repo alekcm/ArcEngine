@@ -1918,9 +1918,9 @@ const EUHud = {
         const serfdom = heldIdeas.has('MIL-IDEA-09');
         const refreshPer = heldIdeas.has('MIL-IDEA-05') ? 6 : (view.army?.refreshPerPower ?? 3);
         const turnReason = view.eventResolution ? 'Сначала завершите событие.' : (view.battles || []).some(b => b.open) ? 'Сначала завершите бой.' : view.trade?.pending?.length ? 'Сначала завершите торговлю.' : mat.hasPassed ? 'Вы уже спасовали в этом раунде.' : view.turn?.phase !== 'action' ? 'Доступно в фазе действий.' : 'Доступно в ваш ход.';
-        const reserveReason = !(res.exhausted > 0) ? 'Нет уставших отрядов для восстановления.' : serfdom ? 'Для «Крепостного права» нужно выбрать города для беспокойства; этот выбор здесь пока недоступен.' : monarch.mil < (view.army?.recruitMP ?? 1) ? `Недостаточно военной власти: требуется ${view.army?.recruitMP ?? 1}.` : '';
+        const reserveReason = !(res.exhausted > 0) ? 'Нет уставших отрядов для восстановления.' : serfdom ? 'Для «Крепостного права» нужно выбрать города для беспокойства; этот выбор здесь пока недоступен.' : '';
         const reasonHtml = reason => reason ? `<small class="action-disabled-reason">${P.esc(reason)}</small>` : '';
-        const raiseReason = !active ? turnReason : monarch.adm < stabCost ? `Недостаточно административной власти: требуется ${stabCost}.` : '';
+        const raiseReason = !active ? turnReason : '';
 
         const chars = view.characters || { advisors: [], general: null, hand: [] };
         const handChars = (chars.hand || []).filter(c => c.kind && c.name);
@@ -1945,20 +1945,20 @@ const EUHud = {
                 <div class="realm-kv" data-term="loan"><span>${P.esc(L('realm.loans'))}</span><b>${loans} / ${loanLimit}</b></div>
                 <div class="realm-btn-row">
                     <button type="button" data-realm-cmd="takeLoan" ${loans >= loanLimit ? 'disabled' : ''}>${P.costHtml(L('realm.takeLoan', { n: loanDucats }))}</button>${reasonHtml(loans >= loanLimit ? 'Достигнут предел займов.' : '')}
-                    <button type="button" data-realm-cmd="repayLoan" ${loans <= 0 || ducats < loanRepay ? 'disabled' : ''}>${P.costHtml(L('realm.repayLoan', { n: loanRepay }))}</button>${reasonHtml(loans <= 0 ? 'Нет непогашенных займов.' : ducats < loanRepay ? `Не хватает дукатов: требуется ${loanRepay}.` : '')}
+                    <button type="button" data-realm-cmd="repayLoan" ${loans <= 0 || ducats < loanRepay ? 'disabled' : ''}>${P.costHtml(L('realm.repayLoan', { n: loanRepay }))}</button>${reasonHtml(loans <= 0 ? 'Нет непогашенных займов.' : '')}
                 </div>
             </section>
             <section class="realm-card" data-realm-card="stability">
                 <div class="realm-card-head"><h4>${P.icon('balance')} ${P.esc(L('realm.stability'))} ${P.helpBtn ? P.helpBtn('act.stability', 'eu-help-inline') : ''}</h4><span class="cost-chip main">${P.esc(L('realm.tagMain'))}</span></div>
                 <div class="realm-kv"><span>${P.esc(L('stat.stability'))}</span><b>${stab > 0 ? '+' + stab : stab} / +${econ.stabilityMax ?? 3}</b></div>
                 <div class="stability-effects"><strong>Влияние стабильности</strong><ul>
-                    <li${stab <= -1 ? ' class="current"' : ''}>−3…−1: −2 дуката при сборе дохода.</li>
-                    <li${stab === 0 ? ' class="current"' : ''}>0: без изменения дохода и власти.</li>
-                    <li${stab >= 1 ? ' class="current"' : ''}>+1…+3: +2 дуката при сборе дохода.</li>
-                    <li${stab <= -2 ? ' class="current"' : ''}>−3 или −2: в фазу мира добавьте 1 беспокойство в городе.</li>
-                    <li${stab >= 2 ? ' class="current"' : ''}>+2 или +3: в фазу мира можно убрать 1 беспокойство.</li>
-                    <li${stab === -3 ? ' class="current"' : ''}>−3: при сборе дохода получите на 1 власть монарха меньше.</li>
-                    <li${stab === 3 ? ' class="current"' : ''}>+3: при сборе дохода получите 2 дополнительные власти монарха.</li>
+                    <li${stab === -3 ? ' class="current"' : ''}><b>−3</b> — −2 дуката и −1 власть монарха при сборе дохода; в фазу мира добавьте 1 беспокойство в городе.</li>
+                    <li${stab === -2 ? ' class="current"' : ''}><b>−2</b> — −2 дуката при сборе дохода; в фазу мира добавьте 1 беспокойство в городе.</li>
+                    <li${stab === -1 ? ' class="current"' : ''}><b>−1</b> — −2 дуката при сборе дохода.</li>
+                    <li${stab === 0 ? ' class="current"' : ''}><b>0</b> — без изменения дохода и власти.</li>
+                    <li${stab === 1 ? ' class="current"' : ''}><b>+1</b> — +2 дуката при сборе дохода.</li>
+                    <li${stab === 2 ? ' class="current"' : ''}><b>+2</b> — +2 дуката при сборе дохода; в фазу мира можно убрать 1 беспокойство.</li>
+                    <li${stab === 3 ? ' class="current"' : ''}><b>+3</b> — +2 дуката и +2 власти монарха при сборе дохода; в фазу мира можно убрать 1 беспокойство.</li>
                 </ul></div>
                 <div class="realm-btn-row">
                     ${stabCost == null ? `<span class="muted small-note">${P.esc(L('realm.maxStab'))}</span>`
@@ -1973,7 +1973,7 @@ const EUHud = {
                     <div data-term="army"><b>${res.deployed ?? 0}</b><small>${P.esc(L('realm.deployed'))}</small></div>
                 </div>
                 <div class="realm-btn-row">
-                    <button type="button" data-realm-cmd="refreshManpower" data-count="${Math.min(res.exhausted || 0, refreshPer)}" ${reserveReason ? 'disabled' : ''}>${P.costHtml(L('realm.refreshMp', { n: refreshPer }))}</button>${reasonHtml(reserveReason)}
+                    <button type="button" data-realm-cmd="refreshManpower" data-count="${Math.min(res.exhausted || 0, refreshPer)}" ${reserveReason || monarch.mil < (view.army?.recruitMP ?? 1) ? 'disabled' : ''}>${P.costHtml(L('realm.refreshMp', { n: refreshPer }))}</button>${reasonHtml(reserveReason)}
                 </div>
             </section>
             <section class="realm-card" data-realm-card="trade">
@@ -1999,8 +1999,9 @@ const EUHud = {
                     const costHtml = isAdv ? P.mpChip('ducats', '−' + (c.upkeep || 0)) : P.mpChip('mil', '−' + (c.appoint || 0));
                     const sk = c.skills || (typeof c.skill === 'object' ? c.skill : null) || c.abilities;
                     const stats = isAdv ? P.mpChip(String(c.type || '').toLowerCase(), '+' + (c.skill || 0)) : sk ? ['adm','dip','mil'].map(k => P.mpChip(k, sk[k] ?? 0)).join(' ') : '';
-                    const why = view.turn?.phase !== 'action' ? 'Назначение доступно в фазе действий.' : mat.hasPassed ? 'После паса назначение недоступно.' : (view.battles || []).some(b => b.open) ? 'Сначала завершите бой.' : isAdv && (chars.advisors || []).some(a => a.type === c.type) ? 'Советник этого типа уже назначен.' : !isAdv && chars.general ? 'Сначала снимите действующего полководца.' : !isAdv && c.appoint === null ? 'Этот персонаж не может быть назначен полководцем.' : isAdv && ducats < (c.upkeep || 0) ? `Не хватает дукатов для назначения: требуется ${c.upkeep}.` : !isAdv && monarch.mil < (c.appoint || 0) ? `Не хватает военной власти: требуется ${c.appoint}.` : '';
-                    return `<li><span><button type="button" data-card-open="${P.esc(c.instance)}" class="char-open-link">${P.esc(P.characterName(c.name))}</button><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))}${stats ? ' · ' + stats : ''}${c.dice ? ' · ' + P.diceHtml(c.dice) + ' ' + P.esc(P.diceLabel(c.dice)) : ''} · ${isAdv ? 'Назначение и содержание за раунд:' : 'Стоимость назначения:'} ${costHtml}</small>${reasonHtml(why)}</span><button type="button" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${why ? 'disabled' : ''}>Назначить</button></li>`;
+                    const why = view.turn?.phase !== 'action' ? 'Назначение доступно в фазе действий.' : mat.hasPassed ? 'После паса назначение недоступно.' : (view.battles || []).some(b => b.open) ? 'Сначала завершите бой.' : isAdv && (chars.advisors || []).some(a => a.type === c.type) ? 'Советник этого типа уже назначен.' : !isAdv && chars.general ? 'Сначала снимите действующего полководца.' : !isAdv && c.appoint === null ? 'Этот персонаж не может быть назначен полководцем.' : '';
+                    const insufficient = isAdv ? ducats < (c.upkeep || 0) : monarch.mil < (c.appoint || 0);
+                    return `<li><span><button type="button" data-card-open="${P.esc(c.instance)}" class="char-open-link">${P.esc(P.characterName(c.name))}</button><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))}${stats ? ' · ' + stats : ''}${c.dice ? ' · ' + P.diceHtml(c.dice) + ' ' + P.esc(P.diceLabel(c.dice)) : ''} · ${isAdv ? 'Назначение и содержание за раунд:' : 'Стоимость назначения:'} ${costHtml}</small>${reasonHtml(why)}</span><button type="button" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${why || insufficient ? 'disabled' : ''}>Назначить</button></li>`;
                 }).join('')}</ul></details>` : ''}
             </section>
             <section class="realm-card" data-realm-card="ideas">
@@ -2327,9 +2328,6 @@ const EUHud = {
             if (tot) tot.innerHTML = `${P.mpChip('ducats', cost)} ${P.mpChip('mil', mpCost)}`;
             const err = !active ? L('recruit.notActive')
                 : !lines.length ? L('recruit.noUnits')
-                : cost > ducats ? `Не хватает дукатов (${Math.round(ducats)}/${cost})`
-                : mil < mpCost ? `Нужно ${mpCost} ${L('stat.mil')}`
-                : regularMen > (res.available ?? 0) ? `Не хватает резерва (${res.available ?? 0}/${regularMen})`
                 : mercs > mercMax ? L('recruit.mercLimit', { n: mercMax }) : '';
             if (warn) warn.textContent = err;
             if (submit) submit.disabled = !active || !lines.length;
@@ -2613,7 +2611,8 @@ const EUHud = {
         const reason = String(rows[0].reason || '');
         if (/Military Access в этой нейтральной/.test(reason)) return t('hover.neutralArea');
         if (/вне сценария или уже содержит бой/.test(reason)) return t('hover.closedOrBattle');
-        if (/MIL, включая горную/.test(reason)) return t('hover.mountainMil', { cost: (reason.match(/\d+/) || [''])[0] });
+        if (/MIL, включая горную/.test(reason)) return '';
+        if (EUPresentation.hideResourceShortage(reason)) return '';
         if (/Hostile, Neutral или Distant/.test(reason)) return t('hover.stopsFirst');
         return reason;
     },
