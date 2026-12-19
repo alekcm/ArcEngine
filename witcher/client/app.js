@@ -125,8 +125,8 @@ function onState(m) {
     for (const e of events) if (e.k === 'fightEnd') S.ui.fightResult = e.vs != null ? { kind: 'duel', result: e.result, seat: e.seat, vs: e.vs, winner: e.winner } : { result: e.result, mon: e.mon, seat: e.seat };
     if (S.ui.pay && (!S.options || !S.options.moves.some(x => x.to === S.ui.pay.to))) S.ui.pay = null;
 
-    b.syncWitchers(v.players);
-    b.syncMonsters(v.slots);
+    b.syncWitchers(v.players, v.fight);
+    b.syncMonsters(v.slots, v.fight);
     const markers = [];
     for (const p of v.players) p.hunts.forEach((h, i) => markers.push({ key: `h${p.seat}-${h.loc}`, loc: h.loc, color: SCHOOLS[p.school].color, school: p.school, i }));
     for (const p of v.players) (p.quests || []).forEach((q, i) => { for (const loc of q.locs || [q.loc]) markers.push({ key: `q${p.seat}-${q.id}-${loc}`, loc, color: SCHOOLS[p.school].color, school: p.school, i: i + p.hunts.length, quest: true }); });
@@ -136,8 +136,8 @@ function onState(m) {
     for (const vt of v.vulnBoard || []) markers.push({ key: `v${vt.terrain}-${vt.loc}`, loc: vt.loc, color: '#8a2a22', terrain: vt.terrain, vuln: true });
     markers.push(...specialLocationMarkers(v));
     b.syncMarkers(markers);
-    b.syncLegend(v.legend);
-    b.syncSkellige(v.sk);
+    b.syncLegend(v.legend, v.fight);
+    b.syncSkellige(v.sk, v.fight);
     const myMoves = S.options && S.options.acting && !v.fight && !v.prompt ? S.options.moves.map(x => x.to) : [];
     b.setMoveTargets(myMoves, v.turn ? v.players[v.turn.seat].loc : null);
     const mapPrompt = v.prompt?.seat === S.you && v.prompt.kind === 'choice' && v.prompt.ui === 'map';

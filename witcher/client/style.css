@@ -851,3 +851,42 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .legend-details .legend-trophy { border-color: var(--gold); background: #4b351b; }
 .legend-details .legend-trophy p { color: #ffdf9a; font-weight: 700; }
 @media (max-height: 740px) and (min-width: 1051px) { #monsters { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(740px, 60vw); gap: 4px; } #monsters .mslot.legend { grid-column: 1 / -1; } }
+
+/* Battle table: keep the Continent visible and form a readable face-to-face layout. */
+#fight { background: linear-gradient(180deg, #100b08a8 0%, transparent 19%, transparent 76%, #100b08a8 100%); grid-template-columns: minmax(250px, 330px) minmax(0,1fr) minmax(250px,330px); grid-template-rows: auto minmax(0,1fr) auto; padding: 8px 14px 6px; }
+#fight .ftop { grid-column: 1 / 4; grid-row: 1; z-index: 2; width: fit-content; max-width: 96vw; justify-self: center; }
+#fight .center { grid-column: 1 / 4; grid-row: 2; justify-self: center; align-self: start; width: min(1000px, 76vw); max-width: none; max-height: 36vh; overflow: auto; margin-top: 8px; }
+#fight .crow { flex-wrap: wrap; justify-content: center; }
+#fight .me { grid-column: 1 !important; grid-row: 2 !important; align-self: end; justify-self: start; z-index: 2; max-height: 49vh; }
+#fight .mon, #fight .oturn { grid-column: 3 !important; grid-row: 2 !important; align-self: end; justify-self: end; z-index: 2; max-height: 46vh; overflow: auto; }
+#fight .fhand { grid-column: 1 / 4; grid-row: 3; min-height: 178px; padding: 2px 0 0; z-index: 3; }
+#fight .fhand .card.action.huge { --cw: 110px; --ch: 171px; --k: .1905; }
+#fight .fhand .hslot { transform: none; margin-left: 0; }
+#fight .fhand .hslot:first-child { margin-left: 0; }
+#fight .flog { left: 14px; top: 66px; width: min(370px, 32vw); max-height: 38vh; }
+#fight .life-note { font-size: 11px; color: var(--dim); text-align: center; line-height: 1.25; }
+#fight .fight-spec { display: flex; flex-direction: column; gap: 3px; border-top: 1px solid var(--line2); padding-top: 6px; font-size: 11px; line-height: 1.3; }
+#fight .fight-spec b { color: var(--gold2); }
+#fight .fight-spec span { color: #d6c7b2; }
+#fight .mage-fight-note { padding: 5px 7px; border-radius: 6px; background: #32294b; color: #d9d1ff; font-size: 11px; line-height: 1.3; }
+#fight .paytog { min-width: 155px; font-weight: 700; }
+#fight .next-draw-stat.draw-resolve { animation: drawResolve .8s ease-out; }
+@keyframes drawResolve { 25% { color: #b6ed9c; filter: drop-shadow(0 0 9px #91e475); transform: translateY(-7px) scale(1.15); } 100% { transform: none; } }
+#fight #fMonCard.hit-resolve .fight-monster-card { animation: monsterStrike .65s ease-out; }
+@keyframes monsterStrike { 25% { transform: translateX(15px) rotate(2deg); filter: brightness(1.8) drop-shadow(0 0 14px #ef6355); } 55% { transform: translateX(-5px); } 100% { transform: none; } }
+#fight .fhand .hslot { width: 110px; flex: 0 0 110px; }
+@media (max-width: 900px) {
+  #fight { grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0,1fr) auto auto; }
+  #fight .ftop { grid-column: 1 / 3; grid-row: 1; }
+  #fight .center { grid-column: 1 / 3; grid-row: 2; width: 96vw; }
+  #fight .me { grid-column: 1 !important; grid-row: 3 !important; }
+  #fight .mon, #fight .oturn { grid-column: 2 !important; grid-row: 3 !important; }
+  #fight .fhand { grid-column: 1 / 3; grid-row: 4; }
+  #fight .fhand .hslot { width: 82px; flex-basis: 82px; }
+  #fight .fhand .card.action.huge { --cw:82px; --ch:127px; --k:.142; }
+}
+/* Put the active player's combo into the space opened by the smaller hand; rival combos and
+   revealed monster attacks stay at the top so they can be watched as they resolve. */
+#fight.my-stage .center { align-self: end; margin-top: 0; margin-bottom: 8px; }
+#fight:not(.my-stage) .center { align-self: start; margin-top: 8px; }
+#fight .lastatk { position: fixed; top: 64px; left: 50%; z-index: 6; transform: translateX(-50%) scale(.72); transform-origin: top center; flex-direction: row; padding: 5px 10px; border-radius: 10px; background: #100b08df; }

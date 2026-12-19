@@ -35,7 +35,7 @@ function specRows(school, current = 0, balance = 'classic') {
         return `<tr class="${current === i + 1 ? 'current' : ''}"><th>${ROMAN[i]}</th><td>${esc(effect)}</td></tr>`;
     }).join('');
 }
-function schoolAbility(school, balance = 'classic') {
+export function schoolAbility(school, balance = 'classic') {
     const m = MAGES[school];
     if (m) {
         const forms = school === 'philippa' ? 'Формы: Кошка — взять 1 карту; с результата 3+ можно выбрать Волчицу (1 урон, энергия +1) или Медведицу (карта и барьер); с 5+ — Сову (любая карта из сброса).' : '';
