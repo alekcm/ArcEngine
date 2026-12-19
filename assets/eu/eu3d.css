@@ -475,7 +475,12 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .lobby-caption > span { color: #b7a275; letter-spacing: .15em; font-size: 7px; }
 .lobby-caption b { font: 600 19px var(--serif); font-weight: 600; color: #c4ceba; }
 .lobby-caption small { font-size: 8px; color: #94a79d; }
-#eu-hud.in-lobby > :not(#eu-lobby):not(#eu-card-dialog):not(#eu-toast):not(#eu-codex-tip):not(#eu-hover) { display: none !important; }
+#eu-hud.in-lobby > :not(#eu-lobby):not(#eu-card-dialog):not(#eu-toast):not(#eu-codex-tip):not(#eu-hover):not(#eu-fullscreen) { display: none !important; }
+#eu-fullscreen { position: absolute; top: 8px; right: 10px; z-index: 60; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #101e23e0; border: 1px solid #8e87614d; color: #e2d4a8; cursor: pointer; pointer-events: auto; }
+#eu-fullscreen:hover, #eu-fullscreen.active { background: #1b2f36; color: #f6e8bf; }
+#eu-hud:not(.in-lobby) #eu-fullscreen { top: 20px; }
+#eu-hud:not(.in-lobby) #eu-top { padding-right: 58px; }
+#eu-fullscreen svg { width: 20px; height: 20px; }
 #eu-hud.in-lobby #eu-toast { top: auto; bottom: 25px; }
 
 /* Native dialog gives keyboard focus containment and Escape for free. */

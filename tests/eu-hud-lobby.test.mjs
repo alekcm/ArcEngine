@@ -218,3 +218,16 @@ test('lobby scenario filters and bilingual descriptions cover all 32 playable sc
     assert.equal(hud._scenarioChoice, 'S1-03');
     assert.equal(hud._scenarioFilter, 'all');
 });
+
+test('a fullscreen button sits in the HUD (lobby included) and toggles the page in and out of fullscreen', () => {
+    const { hud, env } = lobby();
+    assert.match(hud.root.innerHTML, /id="eu-fullscreen"[^>]*data-fullscreen/);
+    const doc = env.get('document');
+    const calls = [];
+    doc.fullscreenElement = null;
+    doc.documentElement = { requestFullscreen() { calls.push('enter'); doc.fullscreenElement = this; return Promise.resolve(); } };
+    doc.exitFullscreen = () => { calls.push('exit'); doc.fullscreenElement = null; };
+    assert.equal(hud.toggleFullscreen(), true);
+    assert.equal(hud.toggleFullscreen(), true);
+    assert.deepEqual(calls, ['enter', 'exit']);
+});

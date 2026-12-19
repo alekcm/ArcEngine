@@ -649,14 +649,14 @@ const EUWorld3D = {
         for (const up of areas) {
             const p = labels[up]; if (!p) continue;
             const distant = !!(p.board && p.board !== 'europe');
-            const d = distant ? 30 : 15, h = distant ? 5 : 2.8, baseY = (distant ? 33 : 34.5);
+            const d = distant ? 60 : 30, h = distant ? 7 : 4, baseY = (distant ? 33 : 34.5);
             const name = this._atlasAreaName ? this._atlasAreaName(up) : up;
             // Row 1: influence discs, grouped by Realm, side by side.
             const discs = [];
             for (const inf of infByArea.get(up) || []) for (let n = 0; n < Math.min(5, inf.value); n++) discs.push(inf);
             const gap = d * 1.12;
             discs.forEach((inf, idx) => {
-                const x = p.x + (idx - (discs.length - 1) / 2) * gap, z = p.z + d * 1.5;
+                const x = p.x + (idx - (discs.length - 1) / 2) * gap, z = p.z + d * 1.1;
                 const disc = BABYLON.MeshBuilder.CreateCylinder('influence:' + up + ':' + inf.realm + ':' + idx,
                     { diameter: d, height: h, tessellation: 24, faceUV }, this.scene);
                 disc.position.set(x, baseY + h * .5, z);
@@ -670,7 +670,7 @@ const EUWorld3D = {
             // Row 2: claim shields — a square chit with the claimant's arms.
             const claims = claimsByArea.get(up) || [];
             claims.forEach((c, idx) => {
-                const x = p.x + (idx - (claims.length - 1) / 2) * gap, z = p.z - d * 1.5;
+                const x = p.x + (idx - (claims.length - 1) / 2) * gap, z = p.z - d * 1.1;
                 const chit = BABYLON.MeshBuilder.CreateBox('claim:' + up + ':' + c.realm,
                     { width: d * .9, depth: d * .9, height: h, faceUV: [faceUV[0], faceUV[0], faceUV[0], faceUV[0], faceUV[2], faceUV[0]] }, this.scene);
                 chit.position.set(x, baseY + h * .5, z);
@@ -2114,7 +2114,8 @@ const EUWorld3D = {
                     allyMine: !!(ally && ally === myId),
                 };
                 const shown = this._displayOwnerOf(label.province, owner);
-                if (this._lobby && this._preview && label.capital && shown !== 'inactive' && this._preview.seats[shown]) st.seat = this._preview.seats[shown];
+                const lobbyCapital = this._lobby && this._preview && (this._preview.capitals ? this._preview.capitals.has(label.province) : label.capital);
+                if (lobbyCapital && shown !== 'inactive' && this._preview.seats[shown]) st.seat = this._preview.seats[shown];
                 if (st.war || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally || st.seat) cityStatus.set(label.province, st);
                 label.el.style.setProperty('--city-owner', this.colorForRealm(shown));
                 if (label.el.classList && typeof label.el.classList.toggle === 'function') {

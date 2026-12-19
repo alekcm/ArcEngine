@@ -196,6 +196,7 @@ const EUGame3D = {
             // A preview problem must never block the lobby itself.
             try { this._applyScenarioPreview(this.view); } catch (e) { console.error('lobby preview', e); }
         } else if (action === 'name') {
+            try { this._applyScenarioPreview(this.view); } catch (e) { console.error('lobby preview', e); }
             if (this.client.connected && payload && payload.name && this.view && this.view.phase === 'lobby') this.client.send({ t: 'setName', name: payload.name });
         } else if (action === 'join') {
             if (!payload.code) return this.hud.toast('Введите код комнаты');
@@ -207,6 +208,9 @@ const EUGame3D = {
             this.client.scenario = scenario;
             if (this.client.connected) this._startCampaign(payload.realm, scenario, false, payload.variants);
         } else if (action === 'pick') {
+            // Your name goes to the capital of the Realm you pick at once, not
+            // only when the table confirms the seat.
+            try { this._applyScenarioPreview(this.view); } catch (e) { console.error('lobby preview', e); }
             if (!this.client.connected || this._pendingStart) return;
             if (this.view?.opts?.scenario !== scenario) {
                 if (mine && mine.host) this._startCampaign(payload.realm, scenario, false, payload.variants);

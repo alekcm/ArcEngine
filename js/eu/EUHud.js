@@ -60,6 +60,7 @@ const EUHud = {
                     <button data-lang="en" aria-pressed="false">EN</button>
                 </div>
             </header>
+            <button id="eu-fullscreen" class="icon-button" data-fullscreen data-i18n-title="hud.fullscreen" data-i18n-aria="hud.fullscreen" title="${esc(L('hud.fullscreen'))}" aria-label="${esc(L('hud.fullscreen'))}" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
             <nav id="eu-turn" aria-label="${esc(L('hud.phaseAria'))}" data-i18n-aria="hud.phaseAria"><div class="phase-track" data-phase-track>
                 ${[['draw','I','phase.draw','phase.drawTip','act.draw'],['action','II','phase.action','phase.actionTip','event'],['peace','III','phase.peace','phase.peaceTip','act.peace'],['income','IV','phase.income','phase.incomeTip','act.collect'],['cleanup','V','phase.cleanup','phase.cleanupTip','act.phase']].map(([key, num, label, tip, term]) => `<span data-phase="${key}" data-term="${term}" data-i18n-title="${tip}" title="${esc(L(tip))}"><i>${num}</i><b data-i18n="${label}">${esc(L(label))}</b></span>`).join('')}
             </div></nav>
@@ -241,6 +242,7 @@ const EUHud = {
             if (this._lastFocus && this._lastFocus.isConnected) this._lastFocus.focus();
         });
         this._els.dialog.addEventListener('click', event => { if (event.target === this._els.dialog) this.closeDialog(); });
+        for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => this._syncFullscreenButton());
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape' && this._els.codexTip && !this._els.codexTip.hidden) {
                 event.preventDefault(); event.stopPropagation(); this._hideCodex(true); return;
@@ -345,6 +347,7 @@ const EUHud = {
         }
         if (d.tab) { this.setTab(d.tab); return; }
         if (d.openTab) { this.setTab(d.openTab); return; }
+        if ('fullscreen' in d) { this.toggleFullscreen(); return; }
         if (d.lang && typeof EUI18n !== 'undefined' && EUI18n.set) { EUI18n.set(d.lang); this._repaintLanguage(); return; }
         if (d.language) { this._repaintLanguage(); return; }
         if (d.realmPick) this._chooseRealm(d.realmPick);
@@ -510,6 +513,26 @@ const EUHud = {
         const matches = out.slice(0, 10);
         this._els.results.innerHTML = matches.length ? matches.join('') : '<p>' + P.esc(L('search.notFound')) + '</p>';
         this._els.results.hidden = false;
+    },
+    /** The whole page in fullscreen (lobby and game alike); a second press leaves it. */
+    toggleFullscreen() {
+        const doc = typeof document !== 'undefined' ? document : null;
+        if (!doc) return false;
+        const root = doc.documentElement;
+        const active = !!(doc.fullscreenElement || doc.webkitFullscreenElement);
+        try {
+            if (active) { const out = doc.exitFullscreen || doc.webkitExitFullscreen; if (out) out.call(doc); }
+            else { const go = root.requestFullscreen || root.webkitRequestFullscreen; if (!go) return false; const r = go.call(root); if (r && typeof r.catch === 'function') r.catch(() => {}); }
+        } catch (e) { return false; }
+        return true;
+    },
+    _syncFullscreenButton() {
+        const doc = typeof document !== 'undefined' ? document : null;
+        const b = this.root && this.root.querySelector('[data-fullscreen]');
+        if (!b || !doc) return;
+        const active = !!(doc.fullscreenElement || doc.webkitFullscreenElement);
+        b.setAttribute('aria-pressed', String(active));
+        b.classList.toggle('active', active);
     },
     onAction(cb) { this._onAct = cb; }, onLobby(cb) { this._onLobby = cb; },
     onCard(cb) { this._onCard = cb; }, onEvent(cb) { this._onEvent = cb; }, onViewAction(cb) { this._onViewAction = cb; },
