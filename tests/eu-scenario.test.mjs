@@ -236,14 +236,17 @@ test('Миссии: старт без выбора миссий открывае
     }
     const choice = P.R.missionChoiceOf(state, 0);
     assert.equal(choice.inGame, true); assert.equal(choice.picks, 2); assert.equal(choice.options.length, 3);
-    // The Ottoman seat (0) opens Round 1: its own Action waits for the Missions, nothing else does.
-    while (!(state.turn.phase === 'action' && state.turn.seat === 0)) {
-        const r = P.R.apply(state, { t: 'nextPhase' }, { seat: 0 });
-        if (!r.ok && state.turn.phase === 'income') for (const seat of S2_REALMS.keys()) P.R.apply(state, { t: 'collect' }, { seat });
-        else assert.equal(r.ok, true, state.turn.phase + ': ' + r.reason);
+    // Cards are dealt in order and the table waits for every starting Mission.
+    while (state.turn.cardDraw.stage === 'choose') {
+        const f=state.turn.cardDraw;
+        const r=P.R.apply(state,{t:'drawCards',deck:['ADM','DIP','MIL'][3-f.remaining]},{seat:f.order[f.index]});
+        assert.equal(r.ok,true,r.reason);
     }
-    const refused = P.R.apply(state, { t: 'pass' }, { seat: 0 });
-    assert.equal(refused.ok, false); assert.match(refused.reason, /стартовые миссии/);
+    for (const seat of state.turn.cardDraw.order.slice()) for (const card of state.hands[seat].slice()) {
+        const r=P.R.apply(state,{t:'keepCard',instance:card.instance,keep:false},{seat}); assert.equal(r.ok,true,r.reason);
+    }
+    assert.equal(state.turn.cardDraw.stage,'missions');
+    assert.equal(P.R.apply(state,{t:'nextPhase'},{seat:0}).ok,false);
     assert.equal(P.R.apply(state, { t: 'confirmMissions' }, { seat: 0 }).ok, false, 'nothing chosen yet');
     const ids = choice.options.slice(1).map(m => m.id);
     assert.equal(P.R.apply(state, { t: 'pickMissions', ids: [ids[0]] }, { seat: 0 }).ok, true);
@@ -255,6 +258,13 @@ test('Миссии: старт без выбора миссий открывае
     assert.equal(state.mats[0].missionsPending, undefined);
     assert.equal(P.R.missionChoiceOf(state, 0), null);
     assert.equal(P.R.apply(state, { t: 'pickMissions', ids }, { seat: 0 }).ok, false, 'chosen for good');
+    assert.equal(state.turn.phase,'draw','ждём остальных игроков');
+    for (const seat of [1,2,3,4,5]) {
+        const pick=P.R.missionChoiceOf(state,seat), chosen=pick.options.slice(0,pick.picks).map(m=>m.id);
+        assert.equal(P.R.apply(state,{t:'pickMissions',ids:chosen},{seat}).ok,true);
+        assert.equal(P.R.apply(state,{t:'confirmMissions'},{seat}).ok,true);
+    }
+    assert.equal(state.turn.phase,'action');
     const again = P.R.apply(state, { t: 'pass' }, { seat: 0 });
     assert.doesNotMatch(again.reason || '', /стартовые миссии/);
 });

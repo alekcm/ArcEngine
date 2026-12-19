@@ -284,18 +284,23 @@ test('обход: четыре раунда всеми командами, ка�
     };
 
     for (let round = 1; round <= ROUNDS; round++) {
-        // Phase 1 (cards): draw, then decide each card. Round 1 keeps two of the
-        // three, so the hand really does grow past its limit and Phase 5 has
-        // something to cut.
-        for (const seat of seats) {
+        // Phase 1: each player chooses three decks in order; all then settle.
+        while (state.turn.cardDraw && ['choose', 'bonus'].includes(state.turn.cardDraw.stage)) {
+            const flow = state.turn.cardDraw, seat = flow.order[flow.index];
             state.mats[seat].ducats = Math.max(state.mats[seat].ducats, 20);
-            act(seat, { t: 'drawCards' });
+            act(seat, flow.stage === 'bonus' ? { t:'drawCards', skipBonus:true }
+                : { t:'drawCards', deck:['ADM','DIP','MIL'][3-flow.remaining] });
+        }
+        for (const seat of seats) {
             const fresh = (state.hands[seat] || []).filter(c => !c.paid);
             fresh.forEach((card, i) => act(seat, { t: 'keepCard', instance: card.instance, keep: i < 2 }));
         }
-        // Phase 1 -> Phase 2.
-        act(0, { t: 'nextPhase' });
-        assert.equal(state.turn.phase, 'action', 'раунд открылся фазой действий');
+        while (state.turn.cardDraw?.stage === 'missions') {
+            const flow = state.turn.cardDraw, seat = flow.order.find(n => !flow.ready.includes(n));
+            assert.notEqual(seat, undefined, 'нет незавершённых обязательных стартовых решений');
+            act(seat, {t:'finishMissionChoice'});
+        }
+        assert.equal(state.turn.phase, 'action', 'раунд открылся автоматически');
 
         // --- Round 1 is scripted: a War, a Battle, a Surrender, a Peace ------
         // A walk needs a Battle to exist, and a Battle needs two Armies in one

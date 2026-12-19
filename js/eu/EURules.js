@@ -427,6 +427,13 @@ const EURules = {
             return { ok: false, reason: result.reason || 'отклонено', changed: false };
         }
 
+        try {
+            if (state.turn?.phase === 'draw' && state.turn.cardDraw) progressCardDraw(state);
+        } catch (e) {
+            restoreRuleState(state, snapshot);
+            return { ok: false, reason: `${name}: ${e && e.message ? e.message : 'сбой'}`, changed: false };
+        }
+
         // The journal line is part of the command's effect and appears exactly once,
         // here — no screen writes its own "игрок сказал" line.
         // Report actual ruler transitions, including those caused by Events,
@@ -1318,6 +1325,7 @@ EURules.add('start', {
         }
         scenarioExtras(state, sc);
         state.pending = { kind: 'phase', seat: null, phase: 'draw' };
+        beginCardDraw(state, true);
         return { ok: true, log: { kind: 'start', data: { seats: seated.length, bots } } };
     },
 });
@@ -1627,6 +1635,7 @@ EURules.add('nextPhase', {
         }
         const seated = state.seats.filter(s => s.realm).map(s => s.seat);
         if (state.turn.phase === 'draw') {
+            if (state.turn.cardDraw) return { ok: false, reason: 'дождитесь завершения выбора карт всеми игроками' };
             const unpaid = seated.filter(seat => unpaidCards(state, seat) > 0);
             if (unpaid.length) {
                 return { ok: false, reason: 'есть непокрытые карты: за них надо заплатить или сбросить' };
@@ -1749,6 +1758,7 @@ EURules.add('nextPhase', {
         }
         state.pending = { kind: 'phase', seat: null, phase: 'draw' };
         beginScenarioDecisions(state, replacements);
+        beginCardDraw(state, false);
         return { ok: true, log: { kind: 'round', data: { age: state.turn.age, round: state.turn.round,
             retired: (state.retired || []).map(r => r.realm) } } };
     },
@@ -4355,6 +4365,82 @@ function cardInHand(state, seat, instance) {
     return hand.find(c => c.instance === instance) || null;
 }
 
+/** Server-owned Draw Phase: setup draws one per deck, then each human chooses
+ * three decks in turn order. Bots use their own Bot decks, not Action cards. */
+function beginCardDraw(state, initial) {
+    const order = playOrder(state).filter(seat => state.mats[seat] && !state.mats[seat].bot);
+    state.turn.cardDraw = { initial, order, index: 0, remaining: EURulesData.CARDS.DRAW, stage: 'waiting', ready: [] };
+    if (!state.contentEvent) startCardDrawSeat(state);
+}
+function drawableDeck(state, deck) {
+    const pile = state.decks[deck];
+    return !!pile && (pile.draw.length > 0 || pile.discard.length > EURulesData.CARDS.RESHUFFLE_KEEP);
+}
+function logAutomaticDraw(state, seat, cards) {
+    if (cards.length) EURules.log(state, { kind: 'draw', data: { seat, count: cards.length, cards } }, seat);
+}
+function startCardDrawSeat(state) {
+    const flow = state.turn.cardDraw;
+    if (!flow) return;
+    while (flow.index < flow.order.length) {
+        const seat = flow.order[flow.index], mat = state.mats[seat];
+        if (!mat || mat.bot) { flow.index++; continue; }
+        flow.remaining = EURulesData.CARDS.DRAW; flow.stage = 'choose';
+        if (flow.initial) {
+            const cards = EURulesData.CARDS.DECKS.map(deck => drawOne(state, deck, handOf(state, seat))).filter(Boolean);
+            logAutomaticDraw(state, seat, cards);
+        } else if (hasGovernmentForm(mat, 'Theocracy') && (mat.stability || 0) > 0) {
+            const card = drawOne(state, 'ADM', handOf(state, seat));
+            logAutomaticDraw(state, seat, card ? [card] : []);
+        }
+        if (EURulesData.CARDS.DECKS.some(deck => drawableDeck(state, deck))) return;
+        mat.drawnFor = state.turn.age + '.' + state.turn.round; flow.index++;
+    }
+    flow.stage = 'settle'; flow.remaining = 0;
+    progressCardDraw(state);
+}
+function progressCardDraw(state) {
+    const flow = state.turn.cardDraw;
+    if (!flow || state.contentEvent) return;
+    if (flow.stage === 'waiting') { startCardDrawSeat(state); return; }
+    if (flow.stage === 'settle') {
+        if (flow.order.some(seat => unpaidCards(state, seat))) return;
+        flow.stage = 'missions';
+        // Starting Missions and setup Power are mandatory; ordinary Mission
+        // replacements are optional, so each eligible player explicitly finishes.
+        flow.ready = flow.initial ? flow.order.slice() : flow.order.filter(seat => {
+            const mat = state.mats[seat], sc = scenarioOf(state);
+            return !mat || sc?.rules?.tierMissions || tableScenario(state)?.rules?.noMissions
+                || !missionCandidates(state, mat).length;
+        });
+    }
+    if (flow.stage !== 'missions' || flow.order.some(seat => !flow.ready.includes(seat)
+        || state.mats[seat]?.missionsPending || state.mats[seat]?.powerPending)) return;
+    delete state.turn.cardDraw;
+    state.turn.phase = 'action'; state.turn.step = '';
+    imperialSolidarityPhase2(state); beginActionPhase(state);
+    EURules.log(state, { kind: 'phase', data: { phase: 'action', seat: state.turn.seat } }, state.turn.seat);
+}
+EURules.add('finishMissionChoice', {
+    hint: 'завершить выбор миссий в фазе добора', fields: {},
+    apply(state, cmd, ctx) {
+        const flow = state.turn.cardDraw, gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!flow || flow.stage !== 'missions' || flow.initial || !flow.order.includes(ctx.seat) || flow.ready.includes(ctx.seat))
+            return { ok: false, reason: 'выбор миссий сейчас недоступен' };
+        if (gate.mat.missionsPending || gate.mat.powerPending) return { ok: false, reason: 'сначала завершите стартовые решения' };
+        flow.ready.push(ctx.seat);
+        return { ok: true };
+    },
+});
+function finishChoosingCards(state, seat) {
+    const flow = state.turn.cardDraw, mat = state.mats[seat];
+    if (!flow || flow.order[flow.index] !== seat) return;
+    if (!flow.initial && hasContentIdea(mat, 'Adaptability') && (mat.monarch?.adm || 0) >= 1
+        && EURulesData.CARDS.DECKS.some(deck => drawableDeck(state, deck))) { flow.stage = 'bonus'; return; }
+    mat.drawnFor = state.turn.age + '.' + state.turn.round;
+    flow.index++; startCardDrawSeat(state);
+}
 /**
  * Draw the cards of Phase 1 B for one Realm. The deck is chosen per card
  * (`kinds` is a list of deck ids), because the printed rule draws "in any
@@ -4362,13 +4448,36 @@ function cardInHand(state, seat, instance) {
  */
 EURules.add('drawCards', {
     hint: 'взять свои карты действий в фазе «Карты» (по 3 на державу; Adaptability — ещё одна за 1 АВ)',
-    fields: { extra: 'string?' },
+    fields: { extra: 'string?', deck: 'string?', skipBonus: 'bool?' },
     apply(state, cmd, ctx) {
         if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
         if (state.turn.phase !== 'draw') return { ok: false, reason: 'карты берут только в фазе «Карты»' };
         const seat = ctx.seat;
         const gate = myMat(state, seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
+        const flow = state.turn.cardDraw;
+        if (flow) {
+            if (flow.order[flow.index] !== seat || !['choose', 'bonus'].includes(flow.stage)) return { ok: false, reason: 'сейчас выбирает карты другой игрок' };
+            if (flow.stage === 'bonus' && cmd.skipBonus === true && !cmd.deck) {
+                gate.mat.drawnFor = state.turn.age + '.' + state.turn.round;
+                flow.index++; startCardDrawSeat(state);
+                return { ok: true };
+            }
+            const deck = String(cmd.deck || '').toUpperCase();
+            if (!EURulesData.CARDS.DECKS.includes(deck) || !drawableDeck(state, deck) || cmd.skipBonus || cmd.extra) return { ok: false, reason: 'выберите доступную колоду' };
+            const bonus = flow.stage === 'bonus';
+            if (bonus && (!hasContentIdea(gate.mat, 'Adaptability') || (gate.mat.monarch?.adm || 0) < 1)) return { ok: false, reason: 'дополнительная карта недоступна' };
+            const id = drawOne(state, deck, handOf(state, seat));
+            if (!id) return { ok: false, reason: 'в этой колоде не осталось карт' };
+            if (bonus) {
+                gate.mat.monarch.adm--; gate.mat.drawnFor = state.turn.age + '.' + state.turn.round;
+                flow.index++; startCardDrawSeat(state);
+            } else {
+                flow.remaining--;
+                if (!flow.remaining || !EURulesData.CARDS.DECKS.some(k => drawableDeck(state, k))) finishChoosingCards(state, seat);
+            }
+            return { ok: true, log: { kind: 'draw', data: { seat, count: 1, cards: [id] } } };
+        }
         // Phase 1 B happens once a Round: the mat remembers which Round it drew for.
         const mark = state.turn.age + '.' + state.turn.round;
         if (gate.mat.drawnFor === mark) return { ok: false, reason: 'карты этого раунда уже взяты' };
@@ -4416,17 +4525,21 @@ EURules.add('keepCard', {
         const card = cardInHand(state, ctx.seat, cmd.instance);
         if (!card) return { ok: false, reason: 'такой карты нет в руке' };
         if (card.paid) return { ok: false, reason: 'за эту карту уже заплачено' };
-        const mat = gate.mat;
+        const mat = gate.mat, flow = state.turn.cardDraw;
+        if (flow && flow.stage !== 'settle') return { ok: false, reason: 'сначала все игроки выбирают карты' };
+        if (flow?.initial && cmd.keep && (state.hands[ctx.seat] || []).filter(c => c.paid).length >= EURulesData.CARDS.INITIAL_KEEP) return { ok: false, reason: 'в начале можно оставить не более четырёх карт' };
         if (!cmd.keep) {
             const hand = state.hands[ctx.seat];
             hand.splice(hand.indexOf(card), 1);
             if (state.decks[deckOf(cardById(card.id))]) state.decks[deckOf(cardById(card.id))].discard.push(card.id);
+            if (flow) progressCardDraw(state);
             return { ok: true, log: { kind: 'discard', data: { seat: ctx.seat, card: card.id } } };
         }
-        const price = EUBudget.keepCost(1);
+        const price = flow?.initial ? 0 : EUBudget.keepCost(1);
         if (mat.ducats < price) return { ok: false, reason: `нужно ${price} дуката: в казне ${mat.ducats}` };
         mat.ducats = round1(mat.ducats - price);
         card.paid = true;
+        if (flow) progressCardDraw(state);
         return { ok: true, log: { kind: 'keep', data: { seat: ctx.seat, card: card.id, paid: price } } };
     },
 });
@@ -5882,6 +5995,8 @@ EURules.add('swapMission', {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
         if (state.turn.phase !== 'draw') return { ok: false, reason: 'миссии выбирают в фазе добора (§17.2)' };
+        const flow = state.turn.cardDraw;
+        if (flow && (flow.initial || flow.stage !== 'missions' || flow.ready.includes(ctx.seat))) return { ok: false, reason: 'выбор миссий сейчас недоступен' };
         const mat = gate.mat, hand = mat.missions || [];
         const sc = scenarioOf(state);
         if (sc && sc.missions && sc.missions.noReplace) return { ok: false, reason: 'сценарий запрещает замену миссий' };
@@ -5891,6 +6006,7 @@ EURules.add('swapMission', {
         const next = missionCandidates(state, mat).find(m => m.id === cmd.replacement);
         if (!next) return { ok: false, reason: 'миссия недоступна: проверьте колоду и предшественников' };
         mat.missions = hand.filter(m => m !== held).concat([{ id: next.id, scored: false }]);
+        if (held) mat.missionsAside = (mat.missionsAside || []).concat(held.id);
         // Neither the returned card nor the newly selected private card is public.
         return { ok: true, log: { kind: 'missionSwap', data: { seat: ctx.seat } } };
     },
@@ -5900,7 +6016,7 @@ function missionCandidates(state, mat) {
     const sc = scenarioOf(state);
     if (sc && sc.missions && sc.missions.noReplace) return [];
     const pool = missionPool(state, mat.id), done = mat.missionsDone || [];
-    return pool.filter(m => !done.includes(m.id) && !(mat.missions || []).some(h => h.id === m.id)
+    return pool.filter(m => !done.includes(m.id) && !(mat.missionsAside || []).includes(m.id) && !(mat.missions || []).some(h => h.id === m.id)
         && missionEligible(m, done, EU_DATA.ideas.missions));
 }
 
@@ -22902,7 +23018,8 @@ EURules.add('appoint', {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
         const battle=battleAt(state), reaction=battle?.window==='appoint'&&battle.windowSeat===ctx.seat;
-        if(state.turn.phase!=='action'&&!reaction)return {ok:false,reason:'назначают в фазе действий или при подготовке боя'};
+        const setup = state.turn.phase === 'draw' && state.turn.cardDraw?.initial && state.turn.cardDraw.stage === 'settle';
+        if(state.turn.phase!=='action'&&!reaction&&!setup)return {ok:false,reason:'назначают при подготовке, в фазе действий или при подготовке боя'};
         const mat=gate.mat;
         if (mat.hasPassed&&!reaction) return {ok:false,reason:'после паса малое действие — только реакцией'};
         if(battle&&!reaction)return {ok:false,reason:'полководца назначают только при подготовке этого боя'};
@@ -22946,6 +23063,7 @@ EURules.add('appoint', {
         const hand = state.hands[ctx.seat];
         const card = hand.find(c => c.instance === cmd.instance);
         hand.splice(hand.indexOf(card), 1);
+        if (setup) progressCardDraw(state);
         return { ok: true, log: { kind: 'appoint', data: {
             seat: ctx.seat, card: face.id, as, name: ch.name, where: as === 'general' || as === 'admiral' ? (cmd.where || null) : null,
             ducats: as === 'advisor' ? (ch.upkeep || 0) : 0,

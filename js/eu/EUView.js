@@ -29,7 +29,7 @@ const EUView = {
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
             'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'diplomacy', 'withdrawDiplomacy', 'forgeAlliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
             'research', 'swapIdea', 'changeFocus', 'increaseStability', 'cutTies',
-            'scoreMission', 'swapMission', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
+            'scoreMission', 'swapMission', 'finishMissionChoice', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
             'warOnNpr', 'defendNpr', 'defendNprSea', 'nprInvade',
@@ -48,7 +48,7 @@ const EUView = {
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
             'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'diplomacy', 'withdrawDiplomacy', 'forgeAlliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
             'research', 'swapIdea', 'changeFocus', 'increaseStability', 'cutTies',
-            'scoreMission', 'swapMission', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
+            'scoreMission', 'swapMission', 'finishMissionChoice', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
             'warOnNpr', 'defendNpr', 'defendNprSea', 'nprInvade',
@@ -716,7 +716,7 @@ const EUView = {
                         prestige: face ? face.prestige : 0, requirement: face ? face.requirement : '', met,
                         reward: state.mats[seat] ? EURules.missionRewards(state, state.mats[seat], face) : null };
                 }),
-                canReplace: state.phase === 'play' && state.turn.phase === 'draw' && !state.contentEvent && !EURules.scenarioOf(state)?.rules?.tierMissions && !EURules.tableScenario(state)?.rules?.noMissions
+                canReplace: state.phase === 'play' && state.turn.phase === 'draw' && !state.contentEvent && (!state.turn.cardDraw || !state.turn.cardDraw.initial && state.turn.cardDraw.stage === 'missions' && !state.turn.cardDraw.ready.includes(seat)) && !EURules.scenarioOf(state)?.rules?.tierMissions && !EURules.tableScenario(state)?.rules?.noMissions
                     && !((EURules.scenarioOf(state) || {}).missions || {}).noReplace,
                 candidates: state.turn.phase === 'draw' && state.mats[seat]
                     ? EURules.missionCandidates(state, state.mats[seat]).map(m => ({ id: m.id, title: m.title, requirement: m.requirement, prestige: m.prestige })) : [],
@@ -730,8 +730,18 @@ const EUView = {
             // panel prints. No screen counts a row itself.
             trade: this.tradeSheet(state, seat),
             // What the Draw Phase is waiting for, and what keeping a card costs.
-            draw: { phase: state.turn.phase === 'draw', cost: EUBudget.keepCost(1),
-                size: EURulesData.CARDS.DRAW },
+            draw: { phase: state.turn.phase === 'draw', cost: state.turn.cardDraw?.initial ? 0 : EUBudget.keepCost(1),
+                size: EURulesData.CARDS.DRAW,
+                flow: state.turn.cardDraw ? { initial: state.turn.cardDraw.initial, stage: state.turn.cardDraw.stage,
+                    seat: state.turn.cardDraw.order[state.turn.cardDraw.index] ?? null,
+                    remaining: state.turn.cardDraw.remaining,
+                    canChoose: state.turn.cardDraw.order[state.turn.cardDraw.index] === seat && ['choose', 'bonus'].includes(state.turn.cardDraw.stage) && !state.contentEvent,
+                    available: Object.fromEntries(EURulesData.CARDS.DECKS.map(k => [k, !!state.decks[k] && (state.decks[k].draw.length > 0 || state.decks[k].discard.length > EURulesData.CARDS.RESHUFFLE_KEEP)])),
+                    kept: own ? (state.hands[seat] || []).filter(c => c.paid).length : 0,
+                    maxKeep: EURulesData.CARDS.INITIAL_KEEP,
+                    missionReady: state.turn.cardDraw.ready.includes(seat),
+                    canFinishMissions: own && state.turn.cardDraw.stage === 'missions' && !state.turn.cardDraw.initial && state.turn.cardDraw.order.includes(seat) && !state.turn.cardDraw.ready.includes(seat) && !state.contentEvent,
+                } : null },
             log: state.log.slice(-400).map(entry => {
                 // Hiding the private reveal panel is insufficient if its cards
                 // still travel to every client in the shared journal payload.

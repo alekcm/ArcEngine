@@ -161,8 +161,10 @@ const EUGame3D = {
             }
         });
         hud.onLobby((action, payload) => this.lobbyAction(action, payload));
-        hud.onCard(card => this.client.send(card.discard
-            ? { t: 'discardCard', instance: card.instance }
+        hud.onCard(card => this.client.send(card.drawDeck ? { t: 'drawCards', deck: card.drawDeck }
+            : card.skipBonus ? { t: 'drawCards', skipBonus: true }
+            : card.finishMissions ? { t: 'finishMissionChoice' }
+            : card.discard ? { t: 'discardCard', instance: card.instance }
             : { t: 'keepCard', instance: card.instance, keep: card.keep }));
         hud.onEvent(event => this._order({ t: 'takeEvent', ...event, option: event.option || undefined }));
         if (hud.onContent) hud.onContent(command => this._order(command));
@@ -196,9 +198,9 @@ const EUGame3D = {
             onView: view => this.applyView(view),
             onAck: ack => this._planAcknowledged(ack),
             onIntentCheck: result => this._planCheckResult(result),
-            onReject: reject => { this._planRejected(reject); this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.toast(typeof EUPresentation !== 'undefined' && EUPresentation.hideResourceShortage?.(reject.message) ? 'Действие недоступно' : (reject.message || 'Команда отклонена сервером')); },
+            onReject: reject => { if (['drawCards', 'finishMissionChoice'].includes(reject.cmd) && hud.setHand) hud.setHand(this.view?.hand || []); this._planRejected(reject); this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.toast(typeof EUPresentation !== 'undefined' && EUPresentation.hideResourceShortage?.(reject.message) ? 'Действие недоступно' : (reject.message || 'Команда отклонена сервером')); },
             onConnect: () => { hud.showLobby(this.view, client.connected); if (hud.setConnection) hud.setConnection(true); },
-            onDisconnect: () => { this._planCheck = null; const uncertain = !!this._planSent; if (uncertain) { this._planSent = null; this._planUncertain = true; this._planPrompted = true; if (hud.setPlanUncertain) hud.setPlanUncertain(true); if (hud.closePlanPrompt) hud.closePlanPrompt(); } this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast(uncertain ? 'Соединение прервано после отправки. Проверьте результат в журнале перед повтором.' : 'Соединение с сервером потеряно'); },
+            onDisconnect: () => { if (hud.setHand) hud.setHand(this.view?.hand || []); this._planCheck = null; const uncertain = !!this._planSent; if (uncertain) { this._planSent = null; this._planUncertain = true; this._planPrompted = true; if (hud.setPlanUncertain) hud.setPlanUncertain(true); if (hud.closePlanPrompt) hud.closePlanPrompt(); } this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast(uncertain ? 'Соединение прервано после отправки. Проверьте результат в журнале перед повтором.' : 'Соединение с сервером потеряно'); },
         });
         this._joinInvitation();
     },
@@ -944,12 +946,22 @@ const EUGame3D = {
             banner = { tone: 'urgent', icon: 'coin', text: T('guide.tradePending'), buttons: [{ label: T('guide.openTrade'), openTab: 'events', primary: true }] };
         } else if (v.eventResolution?.canWithdraw) {
             banner = { tone: 'info', icon: 'quill', text: T('guide.eventOffer'), buttons: [{ label: T('guide.openEvents'), openTab: 'events' }] };
+        } else if (phase === 'draw' && v.draw?.flow) {
+            const f = v.draw.flow, chooser = (v.seats || []).find(s => Number(s.seat) === Number(f.seat));
+            const name = chooser?.realm ? EUPresentation.realm(chooser.realm) : chooser?.name || 'игрок';
+            banner = { tone: 'info', icon: 'cards', text: f.stage === 'waiting' ? 'Сначала завершите ожидающее решение.' : f.stage === 'missions' ? (f.canFinishMissions ? 'При желании выберите или замените миссии, затем подтвердите выбор.' : 'Ожидаем завершения выбора миссий и стартовых решений.') : f.stage === 'settle'
+                ? (unpaid ? (f.initial ? 'Оставьте бесплатно до четырёх карт, остальные сбросьте. Персонажей можно назначить до завершения выбора.' : 'Оставьте или сбросьте взятые карты.') : 'Ожидаем, пока остальные игроки решат, какие карты оставить.')
+                : f.canChoose ? (f.stage === 'bonus' ? 'Можно взять дополнительную карту за 1 административную власть или пропустить.' : `Выберите колоду для карты. Осталось: ${f.remaining}.`)
+                : `Колоду выбирает ${name}.` };
         } else if (phase === 'draw') {
             if (!drawTaken) banner = { tone: 'info', icon: 'cards', text: T('guide.draw1'), buttons: [{ label: T('action.draw', null, 'Взять карты'), act: 'draw', primary: true }] };
             else if (unpaid) banner = { tone: 'info', icon: 'cards', text: T('guide.draw2', { cost: v.draw?.cost ?? 0, n: unpaid }) };
             else banner = { tone: 'info', icon: 'check', text: T('guide.draw3') };
         }
-        if (phase === 'draw') {
+        if (phase === 'draw' && v.draw?.flow) {
+            steps.push({ text: v.draw.flow.stage === 'missions' ? 'Игроки завершают выбор миссий' : v.draw.flow.stage === 'settle' ? 'Игроки оставляют или сбрасывают карты' : 'Игроки выбирают колоды по очереди', active: true });
+            steps.push({ text: 'Переход к действиям — автоматически' });
+        } else if (phase === 'draw') {
             steps.push({ text: T('guide.stepDraw'), done: drawTaken, active: !drawTaken, act: !drawTaken ? 'draw' : '' });
             steps.push({ text: T('guide.stepKeep', { n: unpaid }), done: drawTaken && !unpaid, active: drawTaken && unpaid > 0 });
             steps.push({ text: T('guide.stepNextAction'), done: false, active: drawTaken && !unpaid, act: drawTaken && !unpaid ? 'phase' : '' });

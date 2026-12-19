@@ -114,6 +114,7 @@ const EUHud = {
             <section id="eu-layer-legend" aria-label="Легенда слоя карты" aria-live="polite" hidden></section>
             <section id="eu-hand" aria-label="Карты в руке">
                 <button class="hand-heading" data-hand-toggle aria-expanded="true" data-i18n-title="hand.collapseTip" title="${esc(L('hand.collapseTip'))}">${icon('cards')}<span data-i18n="hud.hand">${esc(L('hud.hand'))}</span><b data-hand-count>0</b><small data-hand-note></small><kbd>H</kbd>${icon('chevron')}</button>
+                <div class="draw-selector" data-draw-selector hidden></div>
                 <div data-hand-cards></div>
             </section>
             <footer id="eu-actions">
@@ -392,6 +393,10 @@ const EUHud = {
         if ('setupReady' in d && this._onLobby) this._onLobby('ready', {});
         if ('lobbyReady' in d && this._onLobby) this._onLobby('ready', {});
         if ('handToggle' in d) this._toggleHand();
+        if ((d.drawDeck || 'drawSkipBonus' in d || 'finishMissions' in d) && this._onCard) {
+            this.root.querySelectorAll('[data-draw-deck], [data-draw-skip-bonus], [data-finish-missions]').forEach(button => { button.disabled = true; });
+            this._onCard(d.drawDeck ? { drawDeck: d.drawDeck } : 'finishMissions' in d ? { finishMissions: true } : { skipBonus: true }); return;
+        }
         if ('planNoticeHide' in d) { this.hidePlanningNotice(); return; }
         if ('planOpen' in d) { this.openPlan(); return; }
         if ('planDelete' in d) { if (this._onPlan) this._onPlan('delete'); this.closeDialog(); return; }
@@ -2137,8 +2142,22 @@ const EUHud = {
         if (noteEl) noteEl.textContent = unpaid ? `${unpaid} ${L('hand.unpaid')}` : playable ? `${playable} доступно` : list.length ? 'Нажмите на карту, чтобы прочитать' : 'Три колоды действий';
         if (this.root.classList) this.root.classList.toggle('has-hand', list.length > 0);
         const phase = this._view && this._view.turn && this._view.turn.phase;
+        const flow = phase === 'draw' ? this._view?.draw?.flow : null;
+        const selector = this.root.querySelector('[data-draw-selector]');
+        if (selector) {
+            selector.hidden = !(flow?.canChoose || flow?.canFinishMissions);
+            if (flow?.canFinishMissions) {
+                selector.innerHTML = '<strong>Выбор миссий:</strong><button type="button" data-open-tab="missions">Открыть миссии</button><button type="button" data-finish-missions>Выбор миссий завершён</button>';
+                if (!this._handOpen) { this._handOpen = true; this._els.hand?.classList?.remove('collapsed'); this.root.querySelector('[data-hand-toggle]')?.setAttribute?.('aria-expanded', 'true'); }
+            } else if (flow?.canChoose) {
+                selector.innerHTML = `<strong>${flow.stage === 'bonus' ? 'Дополнительная карта за 1 административную власть:' : `Выберите колоду · осталось ${flow.remaining}`}</strong>`
+                    + ['ADM','DIP','MIL'].map(deck => `<button type="button" data-draw-deck="${deck}" ${flow.available?.[deck] ? '' : 'disabled'}>${EUPresentation.esc(EUPresentation.deckLabel(deck))}</button>`).join('')
+                    + (flow.stage === 'bonus' ? '<button type="button" data-draw-skip-bonus>Без дополнительной карты</button>' : '');
+                if (!this._handOpen) { this._handOpen = true; this._els.hand?.classList?.remove('collapsed'); this.root.querySelector('[data-hand-toggle]')?.setAttribute?.('aria-expanded', 'true'); }
+            }
+        }
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
-        const key = JSON.stringify([list, this._keepCost, phase, lang]);
+        const key = JSON.stringify([list, this._keepCost, phase, lang, flow]);
         if (key === this._handKey) return; this._handKey = key;
         const P = EUPresentation;
         const cleanup = phase === 'cleanup';
@@ -2164,7 +2183,7 @@ const EUHud = {
                     <strong class="card-name">${P.esc(P.title(card.title || card.id))}</strong><small class="card-character">${P.esc(subtitle)}</small>
                 </button>
                 <div class="hand-card-actions">${!card.paid
-                    ? `<button class="keep-btn" data-card-keep="true" data-instance="${P.esc(card.instance)}" ${phase && phase !== 'draw' ? 'disabled' : ''}>${P.esc(L('hand.keep'))} <b>${this._keepCost}</b>${P.icon('coin')}</button><button data-card-keep="false" data-instance="${P.esc(card.instance)}" title="${P.esc(L('hand.discard'))}" aria-label="${P.esc(L('hand.discard'))}: ${P.esc(P.title(card.title))}">${P.icon('close')}</button>`
+                    ? `<button class="keep-btn" data-card-keep="true" data-instance="${P.esc(card.instance)}" ${phase && phase !== 'draw' || flow && (flow.stage !== 'settle' || flow.initial && flow.kept >= flow.maxKeep) ? 'disabled' : ''}>${P.esc(L('hand.keep'))} <b>${this._keepCost}</b>${P.icon('coin')}</button><button data-card-keep="false" data-instance="${P.esc(card.instance)}" ${flow && flow.stage !== 'settle' ? 'disabled' : ''} title="${P.esc(L('hand.discard'))}" aria-label="${P.esc(L('hand.discard'))}: ${P.esc(P.title(card.title))}">${P.icon('close')}</button>`
                     : cleanup ? `<button data-card-discard="${P.esc(card.instance)}">${P.esc(L('hand.discard'))}</button>`
                     : isPlayable ? (card.play
                         ? `<button class="play-btn" data-card-open="${P.esc(card.instance)}">${P.icon('play')}${P.esc(L('hand.choosePlay'))}</button>`
@@ -2216,13 +2235,15 @@ const EUHud = {
         const mySeat = this._mySeat(this._view);
         const others = (this._view?.seats || []).filter(s => s.realm && s.seat !== mySeat);
         const otherPicker = card.collective && card.collective !== 'all' ? `<label>Участник события<select data-event-other>${others.map(s => `<option value="${s.seat}">${P.esc(s.name)} · ${P.esc(P.realm(s.realm))}</option>`).join('')}</select></label>` : '';
-        const canKeep = this._view && this._view.turn && this._view.turn.phase === 'draw';
+        const flow = this._view?.draw?.flow;
+        const canKeep = this._view && this._view.turn && this._view.turn.phase === 'draw' && (!flow || flow.stage === 'settle');
+        const keepAllowed = canKeep && !(flow?.initial && flow.kept >= flow.maxKeep);
         const cleanup = this._view && this._view.turn?.phase === 'cleanup';
         const ch = kind === 'hand' && card.character && card.character.name ? card.character : null;
         const rawEv = kind === 'event' && P.eventCard ? P.eventCard(card.id) : null;
         const evRuler = kind === 'event' && (card.ruler || (rawEv && rawEv.ruler)) ? (card.ruler || rawEv.ruler) : null;
         const myMat = mySeat != null && this._view?.mats ? this._view.mats[mySeat] : null;
-        const canAppoint = !!(ch && ch.kind && this._view?.turn?.phase === 'action' && Number(this._view.turn.seat) === Number(mySeat) && !(myMat && myMat.hasPassed));
+        const canAppoint = !!(ch && ch.kind && (this._view?.turn?.phase === 'action' && Number(this._view.turn.seat) === Number(mySeat) && !(myMat && myMat.hasPassed) || canKeep && flow?.initial));
         const appointBtn = canAppoint ? `<button type="button" data-card-appoint="${P.esc(id)}" data-appoint-as="${ch.kind === 'advisor' ? 'advisor' : 'general'}">${P.icon('crown')}${P.esc(L(ch.kind === 'advisor' ? 'hand.appointAdvisor' : 'hand.appointLeader'))} ${ch.kind === 'advisor' ? P.mpChip('ducats', ch.upkeep || 0) : P.mpChip('mil', ch.appoint || 0)}</button>` : '';
         const pwr = card.price && card.price.power || {};
         const cardCostHtml = kind === 'hand' ? P.costHtml({ adm: pwr.adm, dip: pwr.dip, mil: pwr.mil, ducats: card.price && card.price.ducats }) : '';
@@ -2254,7 +2275,7 @@ const EUHud = {
             ? `<div class="card-uses"><b>Использований: ${P.esc(card.uses)}</b><span>После розыгрыша карта остаётся на столе. Число перед названием действия — стоимость власти монарха указанного типа. Некоторые действия расходуют несколько использований; после последнего карта сбрасывается.</span></div>` : '';
         this._els.dialogBody.innerHTML = `<div class="card-detail" style="--deck:${deck[2]}"><div class="detail-illustration ${art ? '' : 'engraved'}">${art ? `<img src="${P.esc(art)}" alt="">` : P.icon(deck[1])}<div class="detail-heading"><span class="detail-deck">${P.icon(deck[1])}${P.esc(deckTitle)}${cardCostHtml ? ' · ' + cardCostHtml : ''}</span><span class="eyebrow">${P.esc(card.id)}${card.type ? ' · ' + P.esc(P.cardType(card.type)) : ''}</span><h2 id="eu-dialog-title">${P.esc(locTitle)}</h2>${card.title && locTitle !== card.title ? `<p class="original-title">${P.esc(card.title)}</p>` : ''}</div></div><div class="detail-copy"><div class="rules-text">${lines.map(line => '<p>' + rulesLine(line) + '</p>').join('')}${locOpts.map(({ opt, loc, hasCrown }) => `<div class="event-option"><div><b>${P.esc(opt.choice || opt.key)}${hasCrown ? ' ' + P.tokenHtml('корона') : ''} · ${P.rich(loc.title)}</b><p>${P.rich(loc.text)}</p></div>${kind === 'event' && !pendingReadOnly && !card.collective ? `<button type="button" class="event-outcome" data-event-pick="${P.esc(id)}" data-event-outcome="${P.esc(opt.key || opt.choice)}" ${this._eventAvailable ? '' : 'disabled'}>Выбрать этот исход</button>` : ''}</div>`).join('')}${!lines.length && !options.length ? '<p>Дополнительного текста в открытом состоянии карты нет.</p>' : ''}</div>
             ${usesHtml}${charBlockHtml}${secondaryHtml}
-            <div class="detail-actions">${kind === 'hand' ? !card.paid ? `<button class="primary" data-card-keep="true" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Оставить · ${P.mpChip('ducats', this._keepCost)}</button><button data-card-keep="false" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Сбросить</button>` : cleanup ? `<button data-card-discard="${P.esc(id)}">Сбросить карту</button>` : `${card.canPlay ? (card.play && typeof EUContentUI !== 'undefined' ? EUContentUI.form(card.play, 'playCard', card.instance) : `<button class="primary" data-card-play="${P.esc(id)}">Сыграть карту${cardCostHtml ? ' ' + cardCostHtml : ''}</button>`) : card.type === 'Battle Action' ? '<span class="muted">Боевое действие можно сыграть только в окне боя.</span>' : '<span class="muted">Карта оплачена. Сейчас её нельзя сыграть.</span>'}${appointBtn}` : evActionsHtml}</div><small class="source-note">${P._isRu && !P._isRu() ? 'Hold cursor for 0.5s on an icon or underlined term for rules help. Click a realm or area name to locate it on the map.' : 'Удерживайте курсор 0,5 сек. на значке или подчёркнутом термине для справки. Нажмите на название страны или области, чтобы показать на карте.'}</small></div></div>`;
+            <div class="detail-actions">${kind === 'hand' ? !card.paid ? `<button class="primary" data-card-keep="true" data-instance="${P.esc(id)}" ${keepAllowed ? '' : 'disabled'}>Оставить · ${P.mpChip('ducats', this._keepCost)}</button><button data-card-keep="false" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Сбросить</button>${appointBtn}` : cleanup ? `<button data-card-discard="${P.esc(id)}">Сбросить карту</button>` : `${card.canPlay ? (card.play && typeof EUContentUI !== 'undefined' ? EUContentUI.form(card.play, 'playCard', card.instance) : `<button class="primary" data-card-play="${P.esc(id)}">Сыграть карту${cardCostHtml ? ' ' + cardCostHtml : ''}</button>`) : card.type === 'Battle Action' ? '<span class="muted">Боевое действие можно сыграть только в окне боя.</span>' : '<span class="muted">Карта оплачена. Сейчас её нельзя сыграть.</span>'}${appointBtn}` : evActionsHtml}</div><small class="source-note">${P._isRu && !P._isRu() ? 'Hold cursor for 0.5s on an icon or underlined term for rules help. Click a realm or area name to locate it on the map.' : 'Удерживайте курсор 0,5 сек. на значке или подчёркнутом термине для справки. Нажмите на название страны или области, чтобы показать на карте.'}</small></div></div>`;
         if (typeof EUContentUI !== 'undefined') EUContentUI.bind(this._els.dialogBody, command => { if (this._onContent) this._onContent(command); });
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
@@ -2865,7 +2886,7 @@ const EUHud = {
             this._els.planButton.hidden = !this._view || this._view.phase !== 'play' || !Number.isInteger(this._mySeat(this._view)) || (Number.isInteger(this._view.turn?.seat) && Number(this._view.turn.seat) === this._mySeat(this._view));
             this._els.planButton.textContent = this._planDraft ? 'Заготовленный ход ✓' : 'Заготовленный ход';
         }
-        set('draw', phase === 'draw' && !this._drawTaken, canDraw);
+        set('draw', phase === 'draw' && !this._drawTaken && !this._view?.draw?.flow, canDraw);
         set('collect', phase === 'income' && !incomeCollected, canCollect);
         set('bot', canBot);
         const autoBtn = this.root.querySelector('[data-view-act="autobot"]');
@@ -2888,7 +2909,7 @@ const EUHud = {
         set('fight', canFight, canFight);
         set('retreat', canRetreat, canRetreat);
         const allPassed = this._view && this._view.action && (this._view.action.passed || []).length === (this._view.seats || []).filter(s => s.realm).length;
-        set('phase', isHost && (['draw','peace','income','cleanup'].includes(phase) || phase === 'action' && allPassed),
+        set('phase', isHost && !(phase === 'draw' && this._view?.draw?.flow) && (['draw','peace','income','cleanup'].includes(phase) || phase === 'action' && allPassed),
             isHost && (phase !== 'draw' || this._drawTaken && !unpaid) && (phase !== 'income' || incomeCollected) && (phase !== 'peace' || !!this._view?.peace?.canStep));
         const next = L('controls.next');
         this._actions.phase.innerHTML = (phase === 'peace' ? this._view?.peace?.stepLabel || L('peace.step') : next[phase] || L('controls.phase')) + EUPresentation.icon('arrow');
@@ -2908,6 +2929,11 @@ const EUHud = {
             peace: this._view?.eventResolution ? L('prompt.peaceFirst') : (this._view?.peace?.resolution?.why || L('prompt.peaceOk')),
             income: L('prompt.incomeNote'), cleanup: L('prompt.cleanupNote'),
         };
+        if (phase === 'draw' && this._view?.draw?.flow) {
+            const f = this._view.draw.flow;
+            title.draw = f.stage === 'missions' ? (f.canFinishMissions ? 'Выберите миссии' : 'Ожидание игроков') : f.stage === 'settle' ? (unpaid ? 'Выберите карты' : 'Ожидание игроков') : (f.canChoose ? 'Выберите колоду' : 'Ожидание выбора колоды');
+            note.draw = f.stage === 'missions' ? 'При желании замените миссии и подтвердите выбор.' : f.stage === 'settle' ? (f.initial ? 'До четырёх карт бесплатно; остальных назначьте или сбросьте.' : 'Оставьте или сбросьте карты; игра продолжится автоматически.') : 'Карты раздаются по очереди; выбор колоды находится над рукой.';
+        }
         const pt = this.root.querySelector('[data-prompt-title]'); if (pt) pt.textContent = title[phase] || 'Подготовка кампании';
         const pn = this.root.querySelector('[data-prompt-note]'); if (pn) pn.textContent = note[phase] || 'Соединяемся с игровым сервером.';
         const pi = this.root.querySelector('[data-prompt-icon]'); if (pi) pi.innerHTML = EUPresentation.icon(ownBattle ? 'swords' : phase === 'draw' ? 'cards' : phase === 'income' ? 'coin' : phase === 'action' ? 'crown' : 'book');

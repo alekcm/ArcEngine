@@ -397,6 +397,7 @@ const EURulesData = {
     CARDS: {
         // Phase 1 B: every player draws this many, in any mix of the three decks.
         DRAW: 3,
+        INITIAL_KEEP: 4, // setup: up to four Action Cards are kept free (§03)
         // Phase 1 C: a drawn card kept costs 2 Ducats; an unpaid card is discarded.
         KEEP_COST: 2,
         // Phase 1 D: Missions in hand, at most.

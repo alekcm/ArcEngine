@@ -194,6 +194,23 @@ test('лобби: два места, занятая держава отклон�
     a.send({t:'checkIntent', n:901, cmd:{t:'recruit', lines:[{where:'NOT_A_REAL_AREA',type:'infantry',count:1}]}});
     const invalid = await a.next('intentCheck');
     assert.equal(invalid.ok, false); assert.equal(invalid.seq, playView.seq);
+    assert.equal(playView.hand.length, 3, 'первая стартовая раздача автоматическая');
+    assert.equal((await b.act({t:'drawCards',deck:'ADM'})).ok, false, 'другой игрок не может выбрать вне очереди');
+    let view = playView;
+    for (const c of [a,b]) for (const deck of ['ADM','DIP','MIL']) {
+        const result = await c.act({t:'drawCards',deck}); assert.equal(result.ok,true,result.reason); view=result.view;
+    }
+    assert.equal(view.draw.flow.stage,'settle');
+    assert.equal(view.hand.length,6);
+    assert.ok(view.log.filter(e=>e.kind==='draw' && e.seat===0).every(e=>e.data.cards===undefined), 'чужие карты не попадают в журнал');
+    const firstView = (await a.act({t:'say',text:'готовлю карты'})).view;
+    assert.equal(firstView.hand.length,6);
+    for (const [c,hand] of [[a,firstView.hand],[b,view.hand]]) {
+        for (const card of hand) {
+            const r=await c.act({t:'keepCard',instance:card.instance,keep:false}); assert.equal(r.ok,true,r.reason); view=r.view;
+        }
+    }
+    assert.equal(view.turn.phase,'action','переход без команды хозяина');
     a.close();
     b.close();
 });

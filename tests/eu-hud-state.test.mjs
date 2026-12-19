@@ -178,3 +178,18 @@ test('a top-bar realm tool opens the live card in its own window and keeps it fr
     hud.closeDialog();
     assert.equal(hud._dialogRealmCard, null);
 });
+
+test('automatic draw exposes deck choices and never shows manual phase advance', () => {
+    const actions=setup(), nodes={};
+    hud.root.querySelector = key => nodes[key] ||= {textContent:'',innerHTML:'',hidden:false,setAttribute(){}};
+    hud._els={handCards:{innerHTML:''}, hand:{classList:{remove(){}}}};
+    hud._handOpen=true; hud._handKey=''; hud._keepCost=0;
+    hud._view={turn:{phase:'draw'},seats:[{seat:0,you:true}],action:{passed:[]},draw:{flow:{stage:'choose',initial:true,remaining:2,canChoose:true,available:{ADM:true,DIP:false,MIL:true},kept:0}}};
+    hud.setHand([]);
+    const selector=nodes['[data-draw-selector]'];
+    assert.equal(selector.hidden,false); assert.match(selector.innerHTML,/data-draw-deck="ADM"/); assert.match(selector.innerHTML,/data-draw-deck="DIP" disabled/);
+    hud.setControls({phase:'draw',isHost:true,canDraw:true});
+    assert.equal(actions.draw.hidden,true); assert.equal(actions.phase.hidden,true);
+    hud._view.draw.flow={stage:'missions',canFinishMissions:true,initial:false}; hud.setHand([]);
+    assert.match(selector.innerHTML,/data-open-tab="missions"/); assert.match(selector.innerHTML,/data-finish-missions/);
+});

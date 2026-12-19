@@ -13,6 +13,21 @@ import { settleContent } from './eu-content-support.mjs';
 // hand-written DOM would be the same bug written twice.
 import { FakeEl, page, texts } from './eu-page.mjs';
 
+function chooseCards(P, state) {
+    const R=P.env.get('EURules');
+    while (state.turn.cardDraw && ['choose','bonus'].includes(state.turn.cardDraw.stage)) {
+        const f=state.turn.cardDraw, seat=f.order[f.index];
+        const r=R.apply(state,f.stage==='bonus' ? {t:'drawCards',skipBonus:true} : {t:'drawCards',deck:['ADM','DIP','MIL'][3-f.remaining]},{seat});
+        assert.equal(r.ok,true,r.reason);
+    }
+}
+function discardCards(P,state) {
+    const R=P.env.get('EURules');
+    for (const seat of state.turn.cardDraw.order.slice()) for (const card of (state.hands[seat] || []).slice()) {
+        const r=R.apply(state,{t:'keepCard',instance:card.instance,keep:false},{seat}); assert.equal(r.ok,true,r.reason);
+    }
+}
+
 /** Two seats at a table in the lobby, seen by seat 0 (the host). */
 function lobbyView(P, { ready = [true, false] } = {}) {
     const state = P.State.create({ seed: 5 });
@@ -152,7 +167,7 @@ test('панель: полоса хода показывает очередь и
         P.env.get('EURules').apply(state, { t: 'setReady', ready: true }, { seat });
     }
     P.env.get('EURules').apply(state, { t: 'start' }, { seat: 0 });
-    P.env.get('EURules').apply(state, { t: 'nextPhase' }, { seat: 0 });
+    chooseCards(P,state); discardCards(P,state);
 
     P.App.view = P.View.build(state, 0);
     P.App.openPanel();
@@ -191,7 +206,7 @@ test('панель: в последней волне нет кнопки пас�
         P.env.get('EURules').apply(state, { t: 'setReady', ready: true }, { seat });
     }
     P.env.get('EURules').apply(state, { t: 'start' }, { seat: 0 });
-    P.env.get('EURules').apply(state, { t: 'nextPhase' }, { seat: 0 });
+    chooseCards(P,state); discardCards(P,state);
     // The Event Action takes the card lying open on the display (§16.2).
     const take = seat => {
         const slot = (state.eventDisplay || []).find(x => x.faceUp);
@@ -228,19 +243,18 @@ test('панель: вкладка «Рука» рисует карты из в�
         P.env.get('EURules').apply(state, { t: 'setReady', ready: true }, { seat });
     }
     P.env.get('EURules').apply(state, { t: 'start' }, { seat: 0 });
-    P.env.get('EURules').apply(state, { t: 'drawCards' }, { seat: 0 });
+    chooseCards(P,state);
 
     P.App.view = P.View.build(state, 0);
     P.App.show('hand');
     const faces = P.made.filter(e => /^eu-card( |$)/.test(String(e.className || '')));
-    assert.equal(faces.length, 3, 'три карты в руке');
+    assert.equal(faces.length, 6, 'шесть стартовых карт в руке');
     // The Draw Phase offers keeping (paid) or throwing away; nothing else.
-    assert.equal(texts(P.made, 'Сбросить').length, 3);
+    assert.equal(texts(P.made, 'Сбросить').length, 6);
     assert.ok(P.made.some(e => /^Оставить · −/.test(String(e.textContent))), 'кнопка «оставить» с ценой');
 
     // Play is offered only in the Action Phase, on the Turn, for a paid card.
     const phaseAction = P.State.clone(state);
-    P.env.get('EURules').apply(phaseAction, { t: 'drawCards' }, { seat: 1 });
     for (const c of (phaseAction.hands[1] || []).slice()) {
         P.env.get('EURules').apply(phaseAction, { t: 'keepCard', instance: c.instance, keep: false }, { seat: 1 });
     }
@@ -251,14 +265,13 @@ test('панель: вкладка «Рука» рисует карты из в�
     for (const c of mine.slice(1)) {
         P.env.get('EURules').apply(phaseAction, { t: 'keepCard', instance: c.instance, keep: false }, { seat: 0 });
     }
-    P.env.get('EURules').apply(phaseAction, { t: 'nextPhase' }, { seat: 0 });
     assert.equal(phaseAction.turn.phase, 'action', 'фаза действий открылась');
     P.made.length = 0;                       // count only what this render built
     P.App.view = P.View.build(phaseAction, 0);
     P.App.show('hand');
     // A card with printed options renders its decision form instead of the plain button.
     const plain = texts(P.made, 'Сыграть').length;
-    const forms = P.made.filter(e => /Подтвердить выбор/.test(String(e.innerHTML || ''))).length;
+    const forms = P.made.filter(e => /data-content-form="playCard"/.test(String(e.innerHTML || ''))).length;
     assert.equal(plain + (forms ? 1 : 0), 1, 'сыграть — ровно одну оплаченную карту');
 });
 

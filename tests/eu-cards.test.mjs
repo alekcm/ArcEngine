@@ -29,6 +29,19 @@ function party(P) {
 }
 
 const hand = (state, seat) => state.hands[seat] || [];
+function chooseAll(P, state, decks = ['ADM','DIP','MIL']) {
+    while (state.turn.cardDraw && ['choose','bonus'].includes(state.turn.cardDraw.stage)) {
+        const flow = state.turn.cardDraw, seat = flow.order[flow.index];
+        const cmd = flow.stage === 'bonus' ? {t:'drawCards',skipBonus:true} : {t:'drawCards',deck:decks[(3-flow.remaining)%decks.length]};
+        const r = P.Rules.apply(state,cmd,{seat}); assert.equal(r.ok,true,r.reason);
+    }
+}
+function settleAll(P, state, keep = () => false) {
+    for (const seat of state.turn.cardDraw.order.slice()) for (const [i,c] of hand(state,seat).slice().entries()) {
+        const r=P.Rules.apply(state,{t:'keepCard',instance:c.instance,keep:keep(seat,c,i)},{seat}); assert.equal(r.ok,true,r.reason);
+    }
+}
+
 
 test('карты: данные несут 108 карт трёх колод, по 36 на колоду', () => {
     const P = page();
@@ -51,23 +64,14 @@ function deckPower(deck) {
     return { ADM: 'adm', DIP: 'dip', MIL: 'mil' }[deck];
 }
 
-test('карты: в начале раунда берут 3 карты, по одной из каждой колоды', () => {
-    const P = page();
-    const state = party(P);
-    assert.equal(state.turn.phase, 'draw');
-    const res = P.Rules.apply(state, { t: 'drawCards' }, { seat: 0 });
-    assert.equal(res.ok, true);
-    assert.equal(hand(state, 0).length, P.Data.CARDS.DRAW);
-    assert.equal(res.result.log.data.cards.map(id => id.slice(0, 3)).sort().join(','), 'ADM,DIP,MIL',
-        'по одной карте из каждой колоды');
-
-    // The printed Draw Phase happens once a Round.
-    const again = P.Rules.apply(state, { t: 'drawCards' }, { seat: 0 });
-    assert.equal(again.ok, false);
-    assert.match(again.reason, /уже взяты/);
-    // And only in that phase.
-    state.turn.phase = 'action';
-    assert.equal(P.Rules.apply(state, { t: 'drawCards' }, { seat: 1 }).ok, false);
+test('карты: стартовые карты и три карты из выбранных колод по очереди', () => {
+    const P = page(), state = party(P), first = state.turn.cardDraw.order[0], other = state.turn.cardDraw.order[1];
+    assert.equal(hand(state,first).length,3);
+    assert.equal(hand(state,first).map(c=>c.id.slice(0,3)).sort().join(','),'ADM,DIP,MIL');
+    assert.equal(P.Rules.apply(state,{t:'drawCards',deck:'ADM'},{seat:other}).ok,false);
+    chooseAll(P,state,['ADM','ADM','MIL']);
+    assert.equal(hand(state,first).length,6); assert.equal(hand(state,other).length,6);
+    assert.equal(P.Rules.apply(state,{t:'drawCards',deck:'ADM'},{seat:first}).ok,false);
 });
 
 test('карты: колода тасуется детерминированно — повтор партии даёт те же карты', () => {
@@ -89,40 +93,25 @@ test('карты: колода тасуется детерминированно
     assert.notEqual(hand(c, 0).map(x => x.id).join(), hand(a, 0).map(x => x.id).join());
 });
 
-test('карты: оставить карту стоит 2 дуката, без денег нельзя, чужую — нельзя', () => {
-    const P = page();
-    const state = party(P);
-    P.Rules.apply(state, { t: 'drawCards' }, { seat: 0 });
-    const inst = hand(state, 0)[0].instance;
-    const mat = state.mats[0];
-    mat.ducats = 1;
-    const poor = P.Rules.apply(state, { t: 'keepCard', instance: inst, keep: true }, { seat: 0 });
-    assert.equal(poor.ok, false);
-    assert.match(poor.reason, /дуката/);
-
-    mat.ducats = 5;
-    const kept = P.Rules.apply(state, { t: 'keepCard', instance: inst, keep: true }, { seat: 0 });
-    assert.equal(kept.ok, true);
-    assert.equal(kept.result.log.data.paid, P.Data.CARDS.KEEP_COST);
-    assert.equal(mat.ducats, 5 - P.Data.CARDS.KEEP_COST);
-    assert.equal(hand(state, 0)[0].paid, true);
-    // Paying twice for the same card is not a thing.
-    assert.equal(P.Rules.apply(state, { t: 'keepCard', instance: inst, keep: true }, { seat: 0 }).ok, false);
-    // Seat 1 cannot touch the cards of seat 0.
-    assert.equal(P.Rules.apply(state, { t: 'keepCard', instance: inst, keep: true }, { seat: 1 }).ok, false);
+test('карты: в обычном раунде оставить карту стоит 2 дуката, чужую — нельзя', () => {
+    const P=page(), state=party(P); chooseAll(P,state); settleAll(P,state);
+    state.turn.phase='draw'; P.env.get('beginCardDraw')(state,false); chooseAll(P,state);
+    const inst=hand(state,0)[0].instance, mat=state.mats[0]; mat.ducats=1;
+    const poor=P.Rules.apply(state,{t:'keepCard',instance:inst,keep:true},{seat:0});
+    assert.equal(poor.ok,false); assert.match(poor.reason,/дуката/);
+    mat.ducats=5; const kept=P.Rules.apply(state,{t:'keepCard',instance:inst,keep:true},{seat:0});
+    assert.equal(kept.ok,true); assert.equal(kept.result.log.data.paid,2); assert.equal(mat.ducats,3);
+    assert.equal(P.Rules.apply(state,{t:'keepCard',instance:inst,keep:true},{seat:0}).ok,false);
+    assert.equal(P.Rules.apply(state,{t:'keepCard',instance:inst,keep:true},{seat:1}).ok,false);
 });
 
-test('карты: непокрытая карта обязательно сбрасывается, иначе фаза не закроется', () => {
-    const P = page();
-    const state = party(P);
-    P.Rules.apply(state, { t: 'drawCards' }, { seat: 0 });
-    const dm = state.decks.ADM.discard.length;
-    for (const c of hand(state, 0).slice()) {
-        assert.equal(P.Rules.apply(state, { t: 'keepCard', instance: c.instance, keep: false }, { seat: 0 }).ok, true);
-    }
-    assert.equal(hand(state, 0).length, 0);
-    assert.equal(state.decks.ADM.discard.length + state.decks.DIP.discard.length + state.decks.MIL.discard.length, dm + 3);
-    assert.equal(P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 }).ok, true, 'без непокрытых карт фаза закрывается');
+test('карты: пока остались неоплаченные карты, фаза не закрывается', () => {
+    const P=page(), state=party(P); chooseAll(P,state);
+    for (const c of hand(state,0).slice()) assert.equal(P.Rules.apply(state,{t:'keepCard',instance:c.instance,keep:false},{seat:0}).ok,true);
+    assert.equal(state.turn.phase,'draw');
+    assert.equal(P.Rules.apply(state,{t:'nextPhase'},{seat:0}).ok,false);
+    for (const c of hand(state,1).slice()) assert.equal(P.Rules.apply(state,{t:'keepCard',instance:c.instance,keep:false},{seat:1}).ok,true);
+    assert.equal(state.turn.phase,'action');
 });
 
 test('карты: цена карты — власть своей колоды плюс дукаты, ниже нуля не бывает', () => {
@@ -144,7 +133,7 @@ test('карты: сыграть карту можно только в свой 
     // Castile holds 3 of each power here: enough to pay any single card.
     state.mats[0].ducats = 20;
     state.mats[0].monarch = { adm: 3, dip: 3, mil: 3 };
-    P.Rules.apply(state, { t: 'drawCards' }, { seat: 0 });
+    chooseAll(P, state);
     const card = hand(state, 0)[0];
     P.Rules.apply(state, { t: 'keepCard', instance: card.instance, keep: true }, { seat: 0 });
     for (const c of hand(state, 0).filter(x => !x.paid).slice()) {
@@ -155,9 +144,7 @@ test('карты: сыграть карту можно только в свой 
     assert.equal(early.ok, false);
     assert.match(early.reason, /фаза|ход/);
 
-    // A Realm that has drawn nothing yet has nothing unpaid, so the phase closes;
-    // the printed obligation is about the cards actually drawn (rules §4.1 C).
-    assert.equal(P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 }).ok, true);
+    for (const c of hand(state, 1).slice()) P.Rules.apply(state, { t:'keepCard', instance:c.instance, keep:false }, {seat:1});
     assert.equal(state.turn.phase, 'action');
     // A seat cannot play a card it does not hold — the hand is the only path.
     assert.equal(P.Rules.apply(state, { t: 'playCard', instance: card.instance }, { seat: 1 }).ok, false);
@@ -190,20 +177,14 @@ test('карты: без власти карту не сыграть — отк�
     const state = party(P);
     state.mats[0].monarch = { adm: 3, dip: 3, mil: 3 };
     state.mats[0].ducats = 10;      // keeping a drawn card costs Ducats (§4.1 C)
-    P.Rules.apply(state, { t: 'drawCards' }, { seat: 0 });
+    chooseAll(P, state);
     const card = hand(state, 0)[0];
     assert.equal(P.Rules.apply(state, { t: 'keepCard', instance: card.instance, keep: true }, { seat: 0 }).ok, true);
     for (const c of hand(state, 0).filter(x => !x.paid).slice()) {
         P.Rules.apply(state, { t: 'keepCard', instance: c.instance, keep: false }, { seat: 0 });
     }
-    // The Realms must both finish the Draw Phase before the Action Phase opens,
-    // so seat 1 deals and throws its cards away (nothing owed, nothing kept).
-    P.Rules.apply(state, { t: 'drawCards' }, { seat: 1 });
-    for (const c of hand(state, 1).slice()) {
-        P.Rules.apply(state, { t: 'keepCard', instance: c.instance, keep: false }, { seat: 1 });
-    }
-    const opened = P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });
-    assert.equal(opened.ok, true, opened.reason);
+    for (const c of hand(state, 1).slice()) P.Rules.apply(state, { t:'keepCard', instance:c.instance, keep:false }, {seat:1});
+    assert.equal(state.turn.phase, 'action');
     const face = P.Players.card(card.id);
     const price = P.Budget.cardCost(face);
     // Strip the mat of everything the card needs, then try.
@@ -220,26 +201,14 @@ test('карты: без власти карту не сыграть — отк�
 });
 
 test('карты: вид отдаёт свою руку с лицом карты, а чужую — только числом', () => {
-    const P = page();
-    const state = party(P);
-    P.Rules.apply(state, { t: 'drawCards' }, { seat: 0 });
-    P.Rules.apply(state, { t: 'drawCards' }, { seat: 1 });
-    const v = P.View.build(state, 0);
-    // Two deals of three: one card of each deck per Realm.
-    assert.equal(v.piles.ADM.draw, 34);
-    assert.equal(v.hand.length, P.Data.CARDS.DRAW);
-    for (const c of v.hand) {
-        assert.ok(c.title, 'печатное название');
-        assert.ok(c.price && c.price.power, 'цена');
-        assert.ok(Array.isArray(c.text) && c.text.length, 'текст действия');
-    }
-    assert.equal(v.hands[0], P.Data.CARDS.DRAW);
-    assert.equal(v.hands[1], P.Data.CARDS.DRAW);
-    // The counter is a number, never the cards themselves.
-    assert.equal(typeof v.piles.ADM.draw, 'number');
-    assert.equal(P.View.build(state, -1).hand, null, 'наблюдатель руки не видит');
-    // No card identity leaks through the public counters.
+    const P=page(), state=party(P); chooseAll(P,state);
+    const v=P.View.build(state,0), other=P.View.build(state,1);
+    assert.equal(v.hand.length,6); assert.equal(v.hands[0],6); assert.equal(v.hands[1],6);
+    for (const c of v.hand) { assert.ok(c.title); assert.ok(c.price && c.price.power); assert.ok(c.text.length); }
+    assert.equal(P.View.build(state,-1).hand,null);
     assert.ok(!JSON.stringify(v.hands).includes('ADM-'));
+    for (const e of v.log.filter(e=>e.kind==='draw' && e.seat===1)) assert.equal(e.data.cards,undefined);
+    for (const e of other.log.filter(e=>e.kind==='draw' && e.seat===0)) assert.equal(e.data.cards,undefined);
 });
 
 test('карты: сброс в уборке — до лимита руки, и только там', () => {
@@ -268,7 +237,7 @@ test('карты: пустая колода перемешивает сброс,
     // Empty the ADM deck by hand and put 8 known cards in its discard pile.
     const ids = P.Data0.cards.cards.filter(c => c.deck === 'ADM').map(c => c.id);
     state.decks.ADM = { draw: [], discard: ids.slice(0, 8) };
-    P.Rules.apply(state, { t: 'drawCards' }, { seat: 0 });
+    P.Rules.apply(state, { t: 'drawCards', deck: 'ADM' }, { seat: state.turn.cardDraw.order[0] });
     const pile = state.decks.ADM;
     assert.equal(pile.discard.length, P.Data.CARDS.RESHUFFLE_KEEP, 'верхние 5 остались сбросом');
     assert.equal(pile.draw.length, 8 - P.Data.CARDS.RESHUFFLE_KEEP - 1, 'остальное вернулось в колоду минус одна взятая');

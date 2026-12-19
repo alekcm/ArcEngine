@@ -342,11 +342,11 @@ const EUApp = {
             `<span class="eu-phase${p === v.turn.phase ? ' on' : ''}">${esc(phaseName(p))}</span>`).join('');
         // The Draw Phase has no cards yet: say so instead of leaving a dead phase.
         const hint = v.turn.phase === 'draw'
-            ? 'Карты ещё не в игре — фазу можно пропустить, кнопка справа'
+            ? 'Раздача и решения игроков завершаются автоматически'
             : `Эпоха ${v.turn.age}, раунд ${v.turn.round}`;
         box.innerHTML = `<div class="eu-phases">${phases}</div>
             <span class="eu-hint">${esc(hint)}</span>`;
-        if (v.you.role === 'host') {
+        if (v.you.role === 'host' && !(v.turn.phase === 'draw' && v.draw?.flow)) {
             const next = document.createElement('button');
             next.type = 'button';
             next.className = 'eu-btn primary';
@@ -1323,7 +1323,7 @@ const EUApp = {
         const list = this.pick(wrap, '.eu-cards');
         if (!hand.length) {
             list.innerHTML = `<p class="eu-lede">${phase === 'draw'
-                ? 'Возьмите карты раунда: по ' + EURulesData.CARDS.DRAW + ' на державу.'
+                ? 'Карты раздаются автоматически; выберите колоды, когда придёт ваша очередь.'
                 : 'Карт нет. Новые придут в фазе «Карты».'}</p>`;
         }
         for (const card of hand) list.appendChild(this.cardFace(v, card, { phase, over }));
@@ -1333,18 +1333,20 @@ const EUApp = {
             hint.textContent = `Непокрытых карт: ${hand.length - paid}. Оставьте за ${v.draw.cost} дуката или сбросьте — без этого фаза не закроется.`;
             wrap.appendChild(hint);
         }
-        if (phase === 'draw' && !hand.length) {
-            const btn = this.matButton('Взять карты', () => this.cmd('drawCards'));
-            btn.className = 'eu-btn primary';
-            wrap.appendChild(btn);
-            // DD "Adaptability": one extra card of a named deck for 1 Administrative Power.
-            if ((v.ideas?.mine || []).some(i => i.title === 'Adaptability')) {
-                for (const deck of EURulesData.CARDS.DECKS) {
-                    const extra = this.matButton('Взять карты + ' + deck + ' (Adaptability · 1 АВ)', () => this.cmd('drawCards', { extra: deck }));
-                    extra.className = 'eu-btn';
-                    wrap.appendChild(extra);
-                }
+        const flow = v.draw?.flow;
+        if (phase === 'draw' && flow?.canChoose) {
+            const hint = document.createElement('p'); hint.textContent = flow.stage === 'bonus'
+                ? 'Дополнительная карта за 1 административную власть:' : `Выберите колоду. Осталось: ${flow.remaining}.`;
+            wrap.appendChild(hint);
+            for (const deck of EURulesData.CARDS.DECKS) {
+                const button = this.matButton(deck, () => this.cmd('drawCards', { deck }));
+                button.disabled = !flow.available[deck]; wrap.appendChild(button);
             }
+            if (flow.stage === 'bonus') wrap.appendChild(this.matButton('Без дополнительной карты', () => this.cmd('drawCards', { skipBonus: true })));
+        }
+        if (flow?.canFinishMissions) {
+            wrap.appendChild(this.matButton('Открыть миссии', () => this.show('missions')));
+            wrap.appendChild(this.matButton('Выбор миссий завершён', () => this.cmd('finishMissionChoice')));
         }
         this.body.appendChild(wrap);
     },
@@ -1372,8 +1374,8 @@ const EUApp = {
         const actions = this.pick(el, '.eu-card-actions');
         // §5.2: the same card may be Appointed instead of played — a Minor Action,
         // so it sits beside "Сыграть" and not in its place.
-        if (phase === 'action' && v.turn.seat === v.you.seat && card.character
-            && card.character.kind && !v.mats[v.you.seat].hasPassed) {
+        if ((phase === 'action' && v.turn.seat === v.you.seat && !v.mats[v.you.seat].hasPassed || phase === 'draw' && v.draw?.flow?.initial && v.draw.flow.stage === 'settle') && card.character
+            && card.character.kind) {
             const ch = card.character;
             const appoint = ch.kind === 'advisor'
                 ? this.matButton('Советник · −' + fmt(ch.upkeep || 0), () => this.cmd('appoint',
@@ -1386,9 +1388,10 @@ const EUApp = {
         if (phase === 'draw' && !card.paid) {
             const keep = this.matButton('Оставить · −' + fmt(v.draw.cost), () => this.cmd('keepCard', { instance: card.instance, keep: true }));
             keep.className = 'eu-btn primary';
-            keep.disabled = v.mats[v.you.seat].ducats < v.draw.cost;
+            keep.disabled = v.mats[v.you.seat].ducats < v.draw.cost || !!(v.draw?.flow && (v.draw.flow.stage !== 'settle' || v.draw.flow.initial && v.draw.flow.kept >= v.draw.flow.maxKeep));
             actions.appendChild(keep);
-            actions.appendChild(this.matButton('Сбросить', () => this.cmd('keepCard', { instance: card.instance, keep: false })));
+            const discard = this.matButton('Сбросить', () => this.cmd('keepCard', { instance: card.instance, keep: false }));
+            discard.disabled = !!(v.draw?.flow && v.draw.flow.stage !== 'settle'); actions.appendChild(discard);
         } else if (phase === 'action' && v.turn.seat === v.you.seat && card.paid) {
             if (card.play) {
                 const form = document.createElement('div');
