@@ -306,7 +306,9 @@ export class Board {
         // The visible pin remains independent of this invisible picking surface.
         // Build the oval directly in the XZ plane (rather than rotating a 2D disc, whose
         // transformed scale can introduce an unintended vertical extent).
-        const segments = 40, rx = 0.62, rz = 0.36;
+        // Sized to span the city, its printed action/name panel and the adjacent terrain badge,
+        // matching the broad area requested (rather than merely the building's own footprint).
+        const segments = 48, rx = 0.9, rz = 1.35;
         const disc = new BABYLON.Mesh('pin' + n, scene);
         const positions = [0, 0, 0], indices = [];
         for (let i = 0; i < segments; i++) {
