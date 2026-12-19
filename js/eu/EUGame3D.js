@@ -353,8 +353,11 @@ const EUGame3D = {
         // and the pose corrected until its centre sits on the eye point and it
         // fits. All of it before the first frame: the camera moves once.
         const settled = this._settleLobbyPose(points, pose, eye);
-        if (typeof this.world.jumpTo === 'function') this.world.jumpTo(settled.x, settled.z, settled.radius, settled.beta);
+        // The first lobby picture is simply there; a change of Scenario glides
+        // straight to its final pose (one flight, no corrections on the way).
+        if (!this._lobbyFramed && typeof this.world.jumpTo === 'function') this.world.jumpTo(settled.x, settled.z, settled.radius, settled.beta);
         else this.world.focus(settled.x, settled.z, settled.radius, settled.beta);
+        this._lobbyFramed = true;
     },
     _settleLobbyPose(points, pose, eye) {
         const w = this.world;

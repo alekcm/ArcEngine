@@ -112,3 +112,25 @@ test('the lobby camera fits the theatre into the window between the panels (proj
     assert.ok(pose.x < 0, 'target west of the theatre centre: ' + pose.x);
     assert.equal(w.fitPoints([], { left: 0, top: 0, right: 100, bottom: 100 }), null);
 });
+
+test('every Realm at the table gets a named town in the lobby, capital symbol or not, at any lobby zoom', () => {
+    const w = app();
+    w._map = { realms: { poland: { capitalArea: 'MAZOVIA & MALOPOLSKA' }, england: { capitalArea: 'WALES & WESSEX' } }, provinceByName: {}, provinces: [
+        { name: 'London', owner: 'england', area: 'WALES & WESSEX', board: 'europe', capital: true, size: 1 },
+        { name: 'Kraków', owner: 'poland', area: 'MAZOVIA & MALOPOLSKA', board: 'europe', capital: false, size: 1 },
+        { name: 'Lublin', owner: 'poland', area: 'MAZOVIA & MALOPOLSKA', board: 'europe', capital: false, size: 0 },
+        { name: 'Paris', owner: 'france', area: 'SEINE', board: 'europe', capital: true, size: 1 }] };
+    for (const p of w._map.provinces) w._map.provinceByName[p.name] = p;
+    w.setScenarioPreview({ realms: ['poland', 'england'], offLimits: [], seats: {} });
+    assert.deepEqual([...w._preview.capitals].sort(), ['Kraków', 'London']);
+    const mk = (name, capital) => ({ province: name, capital, x: 0, z: 0, y: 57, el: { hidden: false, textContent: name, style: {}, classList: { toggle() {}, has: () => false } } });
+    const krk = mk('Kraków', false), lon = mk('London', true), par = mk('Paris', true);
+    Object.assign(w, { engine: { getRenderWidth: () => 1600, getRenderHeight: () => 1000 }, camera: { alpha: 0, beta: .5, radius: 8300, fov: .68, target: { x: 0, y: 0, z: 0 } },
+        _labelRoot: { clientWidth: 1600, clientHeight: 1000 }, _labels: [krk, lon, par], _tokens: [], _moving: [], _moveNames: new Set(), _labelsOn: true,
+        _selection: null, _selectionArea: null, _hoverName: null, _schematic: true, _layer: 'political', _lastPose: '', _ownerRows: new Map() });
+    let i = 0; w.project = () => ({ x: 300 + 200 * (i++ % 3), y: 400, visible: true });
+    w._updateLabels();
+    assert.equal(krk.el.hidden, false, 'Kraków is named though Poland has no capital symbol and the camera is far out');
+    assert.equal(lon.el.hidden, false, 'London is named');
+    assert.equal(par.el.hidden, true, 'France is not at the table: Paris is not named');
+});

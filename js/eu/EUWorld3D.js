@@ -1090,7 +1090,29 @@ const EUWorld3D = {
         if (key === this._previewKey) return;
         this._previewKey = key;
         this._preview = preview ? { realms: new Set(preview.realms || []), offLimits: new Set(preview.offLimits || []), seats: preview.seats || {}, offLimitsSeas: new Set(preview.offLimitsSeas || []), holdings: preview.holdings || {} } : null;
+        if (this._preview) this._preview.capitals = this._previewCapitals(this._preview);
         this._previewDirty = true;
+    },
+    /** One named town per Realm at the table: the printed capital when the board
+     *  has one, else the large town of its capital Area, else any town of that
+     *  Area, else its largest holding. Realms without a capital symbol on the
+     *  board (Poland, Brandenburg, Netherlands…) are named all the same. */
+    _previewCapitals(preview) {
+        const out = new Set();
+        if (!this._map || !Array.isArray(this._map.provinces)) return out;
+        const hold = preview.holdings || {};
+        for (const id of preview.realms) {
+            const realm = this._map.realms && this._map.realms[id];
+            const capitalArea = realm && realm.capitalArea || null;
+            const own = this._map.provinces.filter(p => (hold[p.name] || p.owner) === id && p.board === 'europe' && !preview.offLimits.has(p.area));
+            const all = own.length ? own : this._map.provinces.filter(p => (hold[p.name] || p.owner) === id);
+            const pick = all.find(p => p.capital)
+                || all.find(p => capitalArea && p.area === capitalArea && p.size)
+                || all.find(p => capitalArea && p.area === capitalArea)
+                || all.find(p => p.size) || all[0];
+            if (pick) out.add(pick.name);
+        }
+        return out;
     },
     /** Sea Zones the Scenario closes: their names fade and a dark wash marks the
      *  water, so a fleet is never sent toward a sea that is out of the game. */
@@ -1980,11 +2002,9 @@ const EUWorld3D = {
             // A new preview (or leaving the lobby) re-tints every printed town.
             this._previewDirty = false; this._previewWasLobby = this._lobby;
             for (const p of this._map && this._map.provinces || []) if (!this._ownerRows.has(p.name)) this.setProvinceOwner(p.name, p.owner);
-            // Town miniatures (walls, roofs, rims, islands) are one merged mesh
-            // per kind: in the lobby they go away as a whole, and only the
-            // coloured pads of the Realms at the table remain on the board.
-            const miniatures = !(this._lobby && this._preview);
-            for (const m of this._cityParts || []) if (m && typeof m.setEnabled === 'function') m.setEnabled(miniatures);
+            // Town miniatures (walls, roofs, rims, islands) stay on the lobby
+            // board; only the coloured pads are limited to the Realms at the table.
+            for (const m of this._cityParts || []) if (m && typeof m.setEnabled === 'function') m.setEnabled(!this._schematic);
         }
         for (const [name, row] of this._ownerRows) {
             this.setProvinceOwner(name, EUPresentation.owner(row));
@@ -2289,6 +2309,9 @@ const EUWorld3D = {
             this.camera.beta = b1;
             return;
         }
+        // Same destination as the flight under way: keep flying, do not restart.
+        const cur = this._focusTween;
+        if (cur && cur.to && Math.abs(cur.to.x - to.x) < 1 && Math.abs(cur.to.z - to.z) < 1 && Math.abs(cur.r1 - (radius || cur.r1)) < 1 && Math.abs(cur.b1 - b1) < 1e-4) return;
         this._focusTween = {
             from: this.camera.target.clone(), to,
             r0: this.camera.radius, r1: radius || this.camera.radius,
@@ -2393,8 +2416,12 @@ const EUWorld3D = {
                 occupied.push([p.x - 30, p.y - 40, p.x + 30, p.y + 15]);
             }
         }
+        // Lobby: the capital of a Realm at the table is always named, above any
+        // zoom level, schema or collision with other labels.
+        const lobbyTown = (r) => !!(this._lobby && this._preview && r.province && this._preview.capitals && this._preview.capitals.has(r.province));
         const labels = this._labels.slice().sort((a, b) => {
-            const priority = r => r.province && (r.province === this._selection || r.province === this._hoverName) ? 6
+            const priority = r => r.province && lobbyTown(r) ? 7
+                : r.province && (r.province === this._selection || r.province === this._hoverName) ? 6
                 : this._moveNames.has(r.province) ? 5
                 : r.areaLabel && r.area === this._selectionArea ? 4
                 : r.tradeLabel && this._layer === 'trade' ? (r.hasMerchants || r.hasPirates ? 3.8 : r.distant ? 3.55 : 3.4)
@@ -2416,7 +2443,8 @@ const EUWorld3D = {
             const hovered = !!(label.province && label.province === this._hoverName);
             const inSelArea = !!(label.province && this._selectionArea && label.area === this._selectionArea);
             const flashed = !!(this._highlight && this._highlight.labelSet && this._highlight.labelSet.has(label));
-            const important = !!(flashed || label.province && label.province === this._selection || this._moveNames.has(label.province)
+            const pinned = lobbyTown(label);
+            const important = !!(pinned || flashed || label.province && label.province === this._selection || this._moveNames.has(label.province)
                 || hovered || label.areaLabel && label.area === this._selectionArea);
             const isTrade = this._layer === 'trade';
             const lod = label.tradeLabel ? (isTrade && (label.distant || label.hasMerchants || label.hasPirates || cam.radius < 15500))
@@ -2432,7 +2460,7 @@ const EUWorld3D = {
                 : label.major ? (inSelArea ? cam.radius < 5800 : cam.radius < 4200)
                 : (inSelArea ? cam.radius < 4600 : cam.radius < 2300);
             let show = this._labelsOn && !(label.realmLabel && ['religion', 'hre'].includes(this._layer))
-                && !(this._schematic && label.province) && p.visible && (lod || important) && p.x > 35 && p.x < width - 35 && p.y > 75 && p.y < height - 75;
+                && !(this._schematic && label.province && !pinned) && p.visible && (lod || important) && p.x > 35 && p.x < width - 35 && p.y > 75 && p.y < height - 75;
             // The lobby is a clean board: no Area, sea, continent, territory or
             // Realm names at all — only the towns of the Realms at the table,
             // whatever the label's cached state says.
@@ -2461,7 +2489,7 @@ const EUWorld3D = {
                 label.el.style.transform = `translate(${p.x}px,${p.y + 8}px) translateX(-50%)`;
             }
             label.el.hidden = !show;
-            label.el.classList.toggle('selected', important);
+            label.el.classList.toggle('selected', important && !(pinned && !flashed && !hovered && label.province !== this._selection));
             if (label.province) {
                 const dimmed = hasMove && !this._moveNames.has(label.province) && label.province !== this._selection;
                 if (!!label._hovered !== hovered) { label._hovered = hovered; label.el.classList.toggle('hovered', hovered); }
@@ -2532,7 +2560,8 @@ const EUWorld3D = {
         const radius = this._focusTween ? this._focusTween.r1 : this.camera.radius;
         // The lobby frames a whole theatre from a little further out and keeps
         // the drawn board (towns, coats of arms) rather than the schematic one.
-        const schematic = this._worldMode || radius >= (this._lobby && this._preview ? SCHEMATIC_RADIUS * 1.6 : SCHEMATIC_RADIUS);
+        // The lobby board keeps its town miniatures at any lobby zoom.
+        const schematic = this._worldMode || (!(this._lobby && this._preview) && radius >= SCHEMATIC_RADIUS);
         if (schematic !== this._schematic) { this._schematic = schematic; this._applySchematic(); }
     },
     renderFrame() {
