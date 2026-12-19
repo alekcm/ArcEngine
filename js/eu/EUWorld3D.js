@@ -2491,10 +2491,37 @@ const EUWorld3D = {
         const p = candidates.find(p => this._ownerRows.get(p.name)?.owner === realm && p.capital)
             || candidates.find(p => this._ownerRows.get(p.name)?.owner === realm) || candidates[0];
         const territory = !p && (this._atlas?.territories || []).find(t => String(t.name).toUpperCase() === area);
-        const point = p || territory;
+        const point = p ? this._armyProvinceAnchor(p) : territory;
         return point ? { x: point.x, z: point.z, province: p?.name || null } : null;
     },
-    _tokenOffset(t) { return { x: t.type === 'navy' ? -35 : 38, z: t.type === 'navy' ? -30 : -40 }; },
+    _armyProvinceAnchor(province) {
+        const atlas = this._atlas;
+        if (this._armyAnchorAtlas !== atlas) { this._armyAnchorAtlas = atlas; this._armyAnchors = new Map(); }
+        if (this._armyAnchors.has(province.name)) return this._armyAnchors.get(province.name);
+        const rings = atlas?.provinces?.[province.name]?.rings;
+        if (!rings?.length || typeof EUMap === 'undefined' || !EUMap._insideRings) return { x: province.x, z: province.z };
+        // Use the largest land polygon, not the city icon (often a coastal port).
+        // A grid-search pole of inaccessibility stays inside even concave tiles.
+        const area = ring => Math.abs(ring.reduce((sum, pt, i) => { const next = ring[(i + 1) % ring.length]; return sum + pt[0] * next[1] - next[0] * pt[1]; }, 0));
+        const ring = rings.reduce((best, r) => area(r) > area(best) ? r : best, rings[0]);
+        const xs = ring.map(pt => pt[0]), zs = ring.map(pt => pt[1]);
+        const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+        let point = null, best = -1;
+        for (let i = 0; i <= 24; i++) for (let j = 0; j <= 24; j++) {
+            const x = minX + (maxX - minX) * i / 24, z = minZ + (maxZ - minZ) * j / 24;
+            if (!EUMap._insideRings(rings, x, z)) continue;
+            let distance = Infinity;
+            for (const r of rings) for (let k = 0; k < r.length; k++) {
+                const a = r[k], b = r[(k + 1) % r.length], dx = b[0] - a[0], dz = b[1] - a[1];
+                const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+                distance = Math.min(distance, Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz));
+            }
+            if (distance > best) { best = distance; point = { x, z }; }
+        }
+        point ||= { x: province.x, z: province.z };
+        this._armyAnchors.set(province.name, point); return point;
+    },
+    _tokenOffset(t) { return t.type === 'navy' ? { x: -35, z: -30 } : { x: 0, z: 0 }; },
     _isDistantUnit(t) {
         const raw = String(t?.area || '').replace(/^port:/i, '').toUpperCase();
         const p = t?.province && this._map?.provinceByName?.[t.province];

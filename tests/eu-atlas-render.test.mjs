@@ -894,3 +894,17 @@ test('world-map pan speed uses Babylon movement and returns to normal for Europe
         camera.radius=5100; world._syncPanSpeed(); assert.equal(camera.movement.panSpeed,normal);
     } finally { env.engine.dispose(); }
 });
+
+test('army anchor stays inside its selected European province without a border-crossing offset', () => {
+    const env=scene();
+    try {
+        for (const year of [1444,1618]) {
+            const map=prepareMap(); world._map=globalThis.EUMap.build(year); world._atlas=world._map.atlas;
+            for (const p of world._map.provinces.filter(p => p.board === 'europe' && world._atlas.provinces[p.name]?.rings?.length)) {
+                const at=world._armyProvinceAnchor(p), rings=world._atlas.provinces[p.name].rings;
+                assert.ok(globalThis.EUMap._insideRings(rings,at.x,at.z), `${year} ${p.name} army anchor inside province`);
+                assert.deepEqual(world._tokenOffset({type:'army'}),{x:0,z:0});
+            }
+        }
+    } finally { env.engine.dispose(); }
+});
