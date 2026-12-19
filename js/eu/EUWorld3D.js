@@ -1021,6 +1021,7 @@ const EUWorld3D = {
     _applySchematic() {
         for (const [name, mesh] of Object.entries(this._tiles)) if (mesh) mesh.setEnabled(!this._schematic);
         for (const mesh of this._cityParts) mesh.setEnabled(!this._schematic);
+        this._refreshDistantPaint();
         for (const label of this._labels) {
             if (!label.province || !label.el) continue;
             label.el.classList.toggle('schematic', this._schematic);
@@ -1123,6 +1124,7 @@ const EUWorld3D = {
             this._areaTiles[area] = mesh;
             this._refreshArea(area);
         }
+        this._buildDistantPieces();
         this._buildColonialMarkers();
         this._buildColonialRoads();
         this._lines('areaBorders', Object.entries(this._atlas.areas || {})
@@ -1159,7 +1161,7 @@ const EUWorld3D = {
         this._tradeNodes = new Map(); this._tradeSlots = new Map(); this._tradeTokenKey = ''; this._tradeLabels = [];
         this._worldMode = false; this._schematic = false;
         this._tokens = []; this._moving = []; this._labels = []; this.clearHighlight();
-        this._closedSeasKey = ''; this._closedLandKey = ''; this._distantPaintKey = ''; this._distantGrid = null;
+        this._closedSeasKey = ''; this._closedLandKey = ''; this._distantPieces = {}; this._distantBoards = {};
         for (const p of Object.values(this._hatchPlanes || {})) { p.texture.dispose(); p.mesh.material.dispose(); p.mesh.dispose(); } this._hatchPlanes = {};
         this._ownerRows = new Map(); this._offLimits = new Set();
         this._labelRoot.replaceChildren(); this._lastPose = '';
@@ -1302,134 +1304,63 @@ const EUWorld3D = {
         ctx.putImageData(img, 0, 0); plane.texture.update(false);
         plane.mesh.setEnabled(true);
     },
-    /** The distant continents are cut once into pieces around their nodes
-     *  (province-bearing Areas and Territories): a nearest-node raster over the
-     *  frame, each piece limited to a radius that still reaches past the
-     *  midpoint of every road out of the node — so two settled neighbours join
-     *  without a gap, while a lone far-north node does not claim a continent.
-     *  Europe (its own outlined Areas) is excluded. */
-    _distantIndex() {
-        if (this._distantGrid && this._distantGrid.atlas === this._atlas) return this._distantGrid;
-        if (!this._atlas || !this._atlas.areaLabels || typeof EU_ATLAS === 'undefined') return null;
-        const [left, bottom, right, top] = EU_ATLAS.projection.frame;
-        const nodes = [], europe = [];
-        for (const [area, p] of Object.entries(this._atlas.areaLabels)) {
-            if (!p || !Number.isFinite(p.x)) continue;
-            if (!this._colonial.has(area)) { europe.push({ x: p.x, z: p.z }); continue; }
-            const pos = this._distantPosition(area) || p;
-            nodes.push({ key: area, area, kind: 'area', x: pos.x, z: pos.z, board: p.board || 'distant', r: 0 });
+    /** The distant continents come pre-cut from the atlas (tools/make-eu-distant-pieces.py):
+     *  one piece of land per node (province-bearing Area or Territory) and one
+     *  theatre per distant board (its land and waters). The pieces take a
+     *  settled node's enamel like Europe's Area tiles; a board a Scenario closes
+     *  whole is covered by one flat shade. No discs, no hatching. */
+    _buildDistantPieces() {
+        this._distantPieces = {}; this._distantBoards = {};
+        const pieces = this._atlas && this._atlas.distantPieces || {};
+        for (const [key, data] of Object.entries(pieces)) {
+            const mesh = this._surface('piece:' + key, data, 32, this._mat('piece:none', '#a3a58c'));
+            if (!mesh) continue;
+            mesh.isPickable = true; mesh.metadata = { kind: 'area', name: key };
+            mesh.setEnabled(false);
+            this._distantPieces[key] = mesh;
         }
-        for (const t of this._atlas.territories || []) nodes.push({ key: t.name, area: t.name, kind: 'territory', x: t.x, z: t.z, board: t.board || 'distant', r: 0 });
-        if (!nodes.length) return null;
-        // Piece radius from the printed road graph: past the midpoint of the
-        // longest road out of the node, never below a sensible minimum.
-        const byKey = new Map(nodes.map(n => [n.key, n]));
-        const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
-        const edges = G && typeof G.book === 'function' ? (G.book().edges || []) : [];
-        for (const e of edges) {
-            const a = byKey.get(e && e.from), b = byKey.get(e && e.to);
-            if (!a || !b) continue;
-            const d = Math.hypot(a.x - b.x, a.z - b.z) * .58;
-            a.r = Math.max(a.r, d); b.r = Math.max(b.r, d);
+        const shade = this._mat('distantBoardShade', '#141a1e', true);
+        shade.alpha = .5;
+        for (const [board, data] of Object.entries(this._atlas && this._atlas.distantBoards || {})) {
+            const mesh = this._surface('board:' + board, data, 32.75, shade);
+            if (!mesh) continue;
+            mesh.isPickable = false; mesh.setEnabled(false);
+            this._distantBoards[board] = mesh;
         }
-        for (const n of nodes) n.r = Math.min(Math.max(n.r, 260), 1100);
-        const w = 768, h = Math.round(w * (top - bottom) / (right - left));
-        const data = new Int16Array(w * h).fill(-1);
-        const all = nodes.map((n, i) => ({ x: n.x, z: n.z, i })).concat(europe.map(n => ({ x: n.x, z: n.z, i: -1 })));
-        for (let j = 0; j < h; j++) {
-            const z = top - (j + .5) * (top - bottom) / h;
-            for (let i = 0; i < w; i++) {
-                const x = left + (i + .5) * (right - left) / w;
-                let best = Infinity, hit = -1;
-                for (const n of all) {
-                    const dd = (n.x - x) * (n.x - x) + (n.z - z) * (n.z - z);
-                    if (dd < best) { best = dd; hit = n.i; }
-                }
-                if (hit >= 0) data[j * w + i] = hit;
-            }
-        }
-        return (this._distantGrid = { atlas: this._atlas, nodes, w, h, data, frame: [left, bottom, right, top] });
     },
     /** Owner of a distant node as the board shows it (colonies are rows keyed by their Area). */
-    _distantOwner(node) {
-        if (node.kind === 'territory') {
-            const row = this._ownerRows.get(node.key);
-            return row ? this._displayOwnerOf(node.key, EUPresentation.owner(row)) : null;
-        }
-        const towns = (this._map && this._map.provinces || []).filter(p => p.area === node.area);
+    _distantOwner(key) {
+        const row = this._ownerRows.get(key);
+        if (row) return this._displayOwnerOf(key, EUPresentation.owner(row));
+        const towns = (this._map && this._map.provinces || []).filter(p => p.area === key);
         for (const p of towns) {
             const owner = this._displayOwnerOf(p.name, this._ownerRows.has(p.name) ? EUPresentation.owner(this._ownerRows.get(p.name)) : p.owner);
             if (owner) return owner;
         }
         return null;
     },
-    /** Paint the distant pieces: a Realm's enamel where a node is settled by
-     *  it, the closed grey where the node is out of play, and — when a whole
-     *  distant board is closed by the Scenario — one flat shade over the
-     *  board and its waters. No hatching anywhere. */
     _refreshDistantPaint() {
-        const grid = this._distantIndex();
-        const plane = this._hatchPlane('distantPaint', 32.7);
-        if (!grid || !plane) return;
-        const owners = grid.nodes.map(n => this._offLimits.has(n.key) ? 'closed' : (this._layer === 'political' || this._layer === 'trade') && this._distantOwner(n) || '');
+        if (!this._distantPieces) return;
+        const labels = this._atlas && this._atlas.areaLabels || {};
+        const boardOf = key => (labels[key] && labels[key].board) || ((this._atlas.territories || []).find(t => t.name === key) || {}).board || 'distant';
         const boards = {};
-        for (const n of grid.nodes) { boards[n.board] = boards[n.board] || { total: 0, closed: 0 }; boards[n.board].total++; if (this._offLimits.has(n.key)) boards[n.board].closed++; }
-        const boardClosed = b => boards[b] && boards[b].closed === boards[b].total;
-        const key = owners.join(',') + '|' + Object.keys(boards).filter(boardClosed).join(',');
-        if (key === this._distantPaintKey) return;
-        this._distantPaintKey = key;
-        if (!owners.some(Boolean)) { plane.mesh.setEnabled(false); return; }
-        const make = () => {
-            if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(grid.w, grid.h);
-            if (typeof document !== 'undefined' && document.createElement) return Object.assign(document.createElement('canvas'), { width: grid.w, height: grid.h });
-            return null;
-        };
-        const pieces = make(), shade = make();
-        if (!pieces || !shade) return;
-        const pc = pieces.getContext('2d'), sc = shade.getContext('2d');
-        if (!pc || !sc) return;
-        const pImg = pc.createImageData(grid.w, grid.h), sImg = sc.createImageData(grid.w, grid.h);
-        const rgb = grid.nodes.map((n, i) => {
-            const o = owners[i];
-            if (!o) return null;
-            const hex = o === 'closed' ? '#58665e' : this.colorForRealm(o);
-            return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16), o === 'closed' ? 150 : 128];
-        });
-        const [left, bottom, right, top] = grid.frame, kx = (right - left) / grid.w, kz = (top - bottom) / grid.h;
-        let anyShade = false;
-        for (let j = 0; j < grid.h; j++) {
-            const z = top - (j + .5) * kz;
-            for (let i = 0; i < grid.w; i++) {
-                const idx = grid.data[j * grid.w + i];
-                if (idx < 0) continue;
-                const n = grid.nodes[idx], o = (j * grid.w + i) * 4;
-                if (boardClosed(n.board)) { sImg.data[o] = 22; sImg.data[o + 1] = 28; sImg.data[o + 2] = 32; sImg.data[o + 3] = 118; anyShade = true; continue; }
-                const c = rgb[idx];
-                if (!c) continue;
-                const x = left + (i + .5) * kx;
-                if ((n.x - x) * (n.x - x) + (n.z - z) * (n.z - z) > n.r * n.r) continue;
-                pImg.data[o] = c[0]; pImg.data[o + 1] = c[1]; pImg.data[o + 2] = c[2]; pImg.data[o + 3] = c[3];
-            }
+        for (const key of Object.keys(this._distantPieces)) {
+            const b = boardOf(key);
+            boards[b] = boards[b] || { total: 0, closed: 0 }; boards[b].total++;
+            if (this._offLimits.has(key)) boards[b].closed++;
         }
-        pc.putImageData(pImg, 0, 0); sc.putImageData(sImg, 0, 0);
-        const ctx = plane.texture.getContext();
-        const sx = plane.w / (right - left), sy = plane.h / (top - bottom);
-        ctx.clearRect(0, 0, plane.w, plane.h);
-        ctx.imageSmoothingEnabled = true;
-        // Pieces are land: clipped by the coastline. The closed-board shade also covers the water.
-        ctx.save();
-        ctx.beginPath();
-        for (const land of this._atlas.land || []) for (const ring of land.rings || []) {
-            if (ring.length < 3) continue;
-            ring.forEach(([x, z], i) => ctx[i ? 'lineTo' : 'moveTo']((x - left) * sx, (top - z) * sy));
-            ctx.closePath();
+        const closedBoard = b => !!boards[b] && boards[b].closed === boards[b].total;
+        const political = this._layer === 'political' || this._layer === 'trade';
+        for (const [key, mesh] of Object.entries(this._distantPieces)) {
+            const closed = this._offLimits.has(key);
+            const owner = !closed && political ? this._distantOwner(key) : null;
+            if (!closed && !owner) { mesh.setEnabled(false); continue; }
+            const mat = this._mat('piece:' + (closed ? 'closed' : owner), closed ? '#58665e' : this.colorForRealm(owner));
+            mat.diffuseTexture = this._landTexture;
+            mesh.material = mat; mesh.setEnabled(!this._schematic);
+            mesh.metadata.offLimits = closed;
         }
-        ctx.clip('evenodd');
-        ctx.drawImage(pieces, 0, 0, plane.w, plane.h);
-        ctx.restore();
-        if (anyShade) ctx.drawImage(shade, 0, 0, plane.w, plane.h);
-        plane.texture.update(false);
-        plane.mesh.setEnabled(true);
+        for (const [board, mesh] of Object.entries(this._distantBoards || {})) mesh.setEnabled(closedBoard(board));
     },
     /** Closed land: Europe's Areas take the grey wash in `_refreshArea`; the
      *  distant boards are handled by `_refreshDistantPaint`. */

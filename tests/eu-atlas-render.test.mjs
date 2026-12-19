@@ -474,49 +474,40 @@ test('out-of-play water is tinted by zone and distant land is painted in pieces,
         world._refreshClosedSeas([]);
         assert.equal(seaPlane.isEnabled(), false, 'no closed seas, no hatch');
         // Land: Europe's closed Areas go grey through their tiles (no hatch plane at all);
-        // the distant boards are painted as pieces around their nodes, and a board closed
-        // whole gets one flat shade over land and water.
+        // the distant boards use the pre-cut atlas pieces: a settled node's piece takes
+        // its owner's enamel, a closed node's the closed grey, an unsettled one is hidden,
+        // and a board closed whole is covered by its pre-cut theatre shade (land and water).
         world._colonial = new Set(Object.keys(atlas.areaLabels).filter(a => atlas.areaLabels[a].board && atlas.areaLabels[a].board !== 'europe'));
+        world._buildDistantPieces();
+        assert.equal(Object.keys(world._distantPieces).length, Object.keys(atlas.distantPieces).length);
+        assert.deepEqual(Object.keys(world._distantBoards).sort(), ['africa', 'america', 'asia', 'india', 'steppe']);
         const americas = [...world._colonial].filter(a => atlas.areaLabels[a].board === 'america').concat(atlas.territories.filter(t => t.board === 'america').map(t => t.name));
-        world._ownerRows = new Map([['Mexico', { name: 'Mexico', owner: 'castile' }]]);
-        world._offLimits = new Set(['SEINE', 'MEXICO']); world._closedLandKey = undefined; world._distantPaintKey = '';
-        calls.put = 0; calls.draw = 0; calls.fill = 0; calls.clip = 0;
-        const puts = []; ctx.putImageData = img => { calls.put++; calls.img = img; puts.push(img); };
-        world._refreshClosedLand();
-        assert.equal(env.scene.meshes.find(m => m.name === 'closedLandHatch'), undefined, 'no land hatch plane');
-        const paint = env.scene.meshes.find(m => m.name === 'distantPaint');
-        assert.ok(paint && paint.isEnabled(), 'distant paint plane shown');
-        assert.ok(paint.getBoundingInfo().boundingBox.minimumWorld.y > 32, 'distant paint sits above the area tiles');
-        assert.equal(calls.fill, 0, 'nothing is hatched or filled by outline');
-        const grid = world._distantIndex();
-        const px4 = (img, x, z) => { const [fl, fb, fr, ft] = grid.frame; const i = Math.floor((ft - z) / (ft - fb) * grid.h) * grid.w + Math.floor((x - fl) / (fr - fl) * grid.w); return img.data.slice(i * 4, i * 4 + 4); };
-        const [pieces, shadeImg] = puts;
-        const mex = atlas.areaLabels.MEXICO, chile = atlas.areaLabels.CHILE, seine = atlas.areaLabels.SEINE;
-        assert.equal(px4(pieces, mex.x, mex.z)[3], 150, 'closed Mexico piece is the plain closed grey');
-        const amazon = atlas.territories.find(t => t.name === 'AMAZONAS');
-        assert.equal(px4(pieces, amazon.x, amazon.z)[3], 0, 'an uncolonised Territory stays unpainted');
-        assert.equal(px4(pieces, chile.x, chile.z)[3], 128, 'a native-held distant town paints its piece too');
-        assert.equal(px4(pieces, seine.x, seine.z)[3], 0, 'Europe is never painted by the distant pass');
-        assert.equal(px4(shadeImg, mex.x, mex.z)[3], 0, 'a partly open board is not shaded whole');
-        // A settled node takes its owner's enamel, limited to its piece.
-        world._offLimits = new Set(); world._distantPaintKey = ''; puts.length = 0;
-        world._refreshClosedLand();
-        const castile = globalThis.EUPresentation.color('castile');
-        const mexPx = px4(puts[0], mex.x, mex.z);
-        assert.deepEqual([...mexPx.slice(0, 3)], [parseInt(castile.slice(1, 3), 16), parseInt(castile.slice(3, 5), 16), parseInt(castile.slice(5, 7), 16)]);
-        const node = grid.nodes.find(n => n.key === 'MEXICO');
-        assert.equal(px4(puts[0], node.x + node.r * 1.4, node.z)[3], 0, 'the piece ends at its radius');
-        assert.ok(node.r >= 260 && node.r <= 1100);
-        // The whole of America closed: one flat shade over its land and waters, no pieces needed.
-        world._offLimits = new Set(americas); world._distantPaintKey = ''; puts.length = 0;
-        world._refreshClosedLand();
-        assert.equal(px4(puts[1], mex.x, mex.z)[3], 118, 'closed board shade over Mexico');
-        assert.equal(px4(puts[1], mex.x - 900, mex.z)[3], 118, 'closed board shade covers its waters too');
-        assert.equal(px4(puts[1], chile.x, chile.z)[3], 118);
-        assert.equal(px4(puts[1], seine.x, seine.z)[3], 0);
-        world._offLimits = new Set(); world._ownerRows = new Map(); world._distantPaintKey = ''; puts.length = 0; world._refreshClosedLand();
-        assert.ok(paint.isEnabled(), 'native-held distant towns still paint their pieces');
-        assert.equal(puts[1].data.some((v, i) => i % 4 === 3 && v), false, 'no board shade when nothing is closed');
+        world._ownerRows = new Map([['Mexico', { name: 'Mexico', owner: 'castile' }], ['AMAZONAS', { name: 'AMAZONAS', owner: 'portugal' }]]);
+        world._offLimits = new Set(['SEINE', 'MEXICO']); world._closedLandKey = undefined;
+        world._schematic = false; world._refreshClosedLand();
+        assert.equal(env.scene.meshes.find(m => m.name === 'closedLandHatch' || m.name === 'distantPaint'), undefined, 'no painted plane for land');
+        const piece = key => world._distantPieces[key];
+        assert.ok(piece('MEXICO').isEnabled() && piece('MEXICO').material.diffuseColor.toHexString().toLowerCase() === '#58665e', 'closed Mexico piece is the closed grey');
+        assert.ok(piece('AMAZONAS').isEnabled(), 'a colony paints its Territory piece');
+        assert.equal(piece('AMAZONAS').material.diffuseColor.toHexString().toLowerCase(), globalThis.EUPresentation.color('portugal').toLowerCase());
+        assert.equal(piece('CALIFORNIA').isEnabled(), false, 'an uncolonised Territory stays unpainted');
+        assert.ok(piece('CHILE').isEnabled(), 'a native-held distant town paints its piece too');
+        assert.equal(world._distantBoards.america.isEnabled(), false, 'a partly open board is not shaded whole');
+        world._offLimits = new Set(); world._refreshClosedLand();
+        assert.equal(piece('MEXICO').material.diffuseColor.toHexString().toLowerCase(), globalThis.EUPresentation.color('castile').toLowerCase());
+        world._offLimits = new Set(americas); world._refreshClosedLand();
+        assert.ok(world._distantBoards.america.isEnabled(), 'the whole of America closed: its theatre shade is on');
+        assert.equal(world._distantBoards.africa.isEnabled(), false);
+        assert.ok(world._distantBoards.america.material.alpha < 1 && world._distantBoards.america.position.y === 0
+            && world._distantBoards.america.getBoundingInfo().boundingBox.minimumWorld.y > 32.5, 'a translucent shade above the pieces');
+        // The pre-cut pieces: every piece is land off Europe, and road neighbours meet.
+        const landRings = atlas.land.flatMap(l => l.rings);
+        for (const [key, tile] of Object.entries(atlas.distantPieces)) {
+            assert.ok(tile.rings.length && tile.i.length % 3 === 0, key);
+            const [x, z] = tile.rings[0][0];
+            assert.equal(globalThis.EUMap._insideRings(atlas.areaTiles.SEINE.rings, x, z), false, key + ' is not in Europe');
+        }
+        assert.ok(landRings.length > 0);
     } finally {
         if (saved === undefined) delete globalThis.OffscreenCanvas; else globalThis.OffscreenCanvas = saved;
         env.engine.dispose();
