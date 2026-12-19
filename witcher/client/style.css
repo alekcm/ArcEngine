@@ -848,10 +848,9 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 @keyframes resourceGain { 0% { transform: translateY(0) scale(1); color: inherit; } 36% { transform: translateY(-12px) scale(1.18); color: #a9e59a; text-shadow: 0 0 18px #8fdf7d; } 100% { transform: none; color: inherit; text-shadow: none; } }
 #fight .fhand .card.pick.can { box-shadow: 0 0 0 1px #82c78366; }
 #fight .fhand .card.no { opacity: .62; filter: grayscale(.7) brightness(.58); }
-/* Neutral mage cards share the clean pale frame treatment of Witcher neutral cards. */
-.card.action.mage-card .face .frame { filter: brightness(1.45) contrast(.86) saturate(.28); }
-.card.action.mage-card .extra-text { padding: 11px 16px; font-family: 'WEv', 'Fira Sans Condensed', sans-serif; font-size: 23px; line-height: 1.16; white-space: pre-line; }
-.card.action.mage-card .extra-text { overflow: auto; }
+/* Use the unaltered grey frame scan, matching the neutral Witcher cards exactly. */
+.card.action.mage-card .extra-text { padding: 8px; border-width: 12px; border-image-width: 12px; font-family: 'WEv', 'Fira Sans Condensed', sans-serif; font-size: 19px; line-height: 1.08; white-space: pre-line; overflow: hidden; }
+.card.action.mage-card[data-id^="M-CHAOS-CONTROL"] .extra-text { font-size: 17px; line-height: 1.02; }
 #monsters .terrain-glyph { display: inline-flex; vertical-align: middle; }
 #monsters .terrain-glyph .ic { width: 17px; height: 17px; vertical-align: middle; }
 .legend-details .legend-trophy { border-color: var(--gold); background: #4b351b; }

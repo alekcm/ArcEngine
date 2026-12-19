@@ -36,7 +36,11 @@ test('пять серых карт: цвет, особые тексты и св�
     assert.equal(linkIndex(ordinaryLink, CARDS['M-ULMA-AVALANCHE-01']), 0);
     assert.ok(existsSync(new URL('../client/assets/cards/frame-grey.webp', import.meta.url)));
     const cards = readFileSync(new URL('../client/cards.js', import.meta.url), 'utf8');
+    const styles = readFileSync(new URL('../client/style.css', import.meta.url), 'utf8');
     assert.match(cards, /c\.illustratedExtra \? `<div class="extra-text">\$\{esc\(c\.text\)\}/);
+    assert.match(styles, /\.card\.action\.mage-card \.extra-text \{[^}]*overflow: hidden;/);
+    assert.match(styles, /\.card\.action\.mage-card\[data-id\^="M-CHAOS-CONTROL"\] \.extra-text \{ font-size: 17px/);
+    assert.doesNotMatch(styles, /\.card\.action\.mage-card \.face \.frame \{\s*filter:/);
     assert.match(cards, /dice: c\.special === 'chaosControl'/);
     assert.match(cards, /GLYPH_SVG\.energy\(\)/);
 });
