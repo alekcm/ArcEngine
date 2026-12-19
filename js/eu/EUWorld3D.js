@@ -768,7 +768,11 @@ const EUWorld3D = {
             });
             return spots;
         };
-        const fits = spots => spots.every(s => this._insideArea(up, s.x, s.z, margin));
+        // Town discs (and their harbour tokens) are obstacles: a token must not cover a city.
+        const towns = (this._map && this._map.provinces || []).filter(t => Math.hypot(t.x - p.x, t.z - p.z) < 900)
+            .map(t => ({ x: t.x, z: t.z, r: (this._cityRadii[t.name] || 16) * 1.25 + d * .5 }));
+        const clear = s => towns.every(t => Math.hypot(t.x - s.x, t.z - s.z) >= t.r);
+        const fits = spots => spots.every(s => this._insideArea(up, s.x, s.z, margin) && clear(s));
         if (!total) return [];
         if (!this._insideArea(up, p.x, p.z, 0)) return layout(p.x, p.z, Math.max(nDiscs, nClaims, 1));
         const colsOptions = [...new Set([Math.max(nDiscs, nClaims, 1), 3, 2].filter(c => c >= 1))];
@@ -783,17 +787,24 @@ const EUWorld3D = {
             const spots = layout(cx, cz, cols);
             if (fits(spots)) return spots;
         }
-        // Nothing fits whole: pull each token of the tightest layout back
-        // toward the name until it is on the Area.
-        return layout(p.x, p.z, colsOptions[colsOptions.length - 1]).map(s => {
-            if (this._insideArea(up, s.x, s.z, margin * .5)) return s;
-            let lo = 0, hi = 1;
-            for (let i = 0; i < 12; i++) {
-                const mid = (lo + hi) / 2, x = p.x + (s.x - p.x) * mid, z = p.z + (s.z - p.z) * mid;
-                if (this._insideArea(up, x, z, margin * .5)) lo = mid; else hi = mid;
-            }
-            return { x: p.x + (s.x - p.x) * lo, z: p.z + (s.z - p.z) * lo };
-        });
+        // Nothing fits whole: place the tokens one by one on the nearest free
+        // spot around the name (on the Area, off the towns, apart from each
+        // other); only an Area with no room at all lets a token sit on a town.
+        const placed = [];
+        const candidates = [];
+        for (let r = 0; r <= 14; r++) for (let a = 0; a < Math.max(1, r * 6); a++) {
+            const ang = a / Math.max(1, r * 6) * Math.PI * 2;
+            candidates.push({ x: p.x + Math.cos(ang) * r * d * .55, z: p.z + Math.sin(ang) * r * d * .55 });
+        }
+        for (let i = 0; i < total; i++) {
+            const free = s => placed.every(q => Math.hypot(q.x - s.x, q.z - s.z) >= gap * .98);
+            const pick = candidates.find(s => this._insideArea(up, s.x, s.z, margin) && clear(s) && free(s))
+                || candidates.find(s => this._insideArea(up, s.x, s.z, margin * .5) && free(s))
+                || candidates.find(s => this._insideArea(up, s.x, s.z, 0) && free(s))
+                || { x: p.x, z: p.z };
+            placed.push(pick);
+        }
+        return placed;
     },
     /** The Sea Zones a lettered passage badge leads to, by the printed edges. */
     _seaLinkDestinations(lk) {
@@ -1103,12 +1114,11 @@ const EUWorld3D = {
         // A province is a town marker, not a bounded patch of land (§2).
         // One uninterrupted surface per printed Area, including mixed realms.
         for (const [area, data] of Object.entries(this._atlas.areaTiles)) {
-            const overseas = this._colonial.has(area);
-            const mesh = this._surface('area:' + area, data, 32, this._mat('area:' + area, overseas ? '#909a7f' : '#a3a58c'));
+            // Distant Areas are nodes, not outlined patches: their land is painted
+            // by `_refreshDistantPaint` (pieces around the nodes), never as discs.
+            if (this._colonial.has(area)) continue;
+            const mesh = this._surface('area:' + area, data, 32, this._mat('area:' + area, '#a3a58c'));
             if (!mesh) continue;
-            // Distant Areas sit seamlessly inside the continuous continents: no owner
-            // wash or enclosing walls; links are rendered as roads between their nodes.
-            if (overseas) { mesh.isPickable = false; mesh.material.diffuseTexture = this._landTexture; continue; }
             mesh.isPickable = true; mesh.metadata = { kind: 'area', name: area };
             this._areaTiles[area] = mesh;
             this._refreshArea(area);
@@ -1149,7 +1159,7 @@ const EUWorld3D = {
         this._tradeNodes = new Map(); this._tradeSlots = new Map(); this._tradeTokenKey = ''; this._tradeLabels = [];
         this._worldMode = false; this._schematic = false;
         this._tokens = []; this._moving = []; this._labels = []; this.clearHighlight();
-        this._closedSeasKey = ''; this._closedLandKey = '';
+        this._closedSeasKey = ''; this._closedLandKey = ''; this._distantPaintKey = ''; this._distantGrid = null;
         for (const p of Object.values(this._hatchPlanes || {})) { p.texture.dispose(); p.mesh.material.dispose(); p.mesh.dispose(); } this._hatchPlanes = {};
         this._ownerRows = new Map(); this._offLimits = new Set();
         this._labelRoot.replaceChildren(); this._lastPose = '';
@@ -1286,114 +1296,146 @@ const EUWorld3D = {
         raster.zones.forEach((z, i) => { if (want.has(z)) closed[i + 1] = 1; });
         for (let i = 0; i < raster.data.length; i++) {
             if (!closed[raster.data[i]]) continue;
-            const x = i % w, y = (i - x) / w, stripe = ((x + y) % 20) < 3;
-            const o = i * 4;
-            px[o] = 14; px[o + 1] = 18; px[o + 2] = 22; px[o + 3] = stripe ? 72 : 46;
+                        const o = i * 4;
+            px[o] = 14; px[o + 1] = 18; px[o + 2] = 22; px[o + 3] = 64;
         }
         ctx.putImageData(img, 0, 0); plane.texture.update(false);
         plane.mesh.setEnabled(true);
     },
-    /** Closed land Areas get a quiet shade on top: in Europe by the printed Area
-     *  outline; on the distant continents (whose Areas are nodes, not shapes) by
-     *  the land nearest to a closed node, so whole continents dim without any
-     *  disc shapes. The shade is a light tint with faint diagonal hatching —
-     *  readable as "not in play" without competing with the board. */
-    _refreshClosedLand() {
-        const key = [...this._offLimits].sort().join('|');
-        if (key === this._closedLandKey) return;
-        this._closedLandKey = key;
-        this._tintClosedMarkers();
-        const plane = this._hatchPlane('closedLandHatch', 32.7);
-        if (!plane) return;
-        if (!this._offLimits.size || !this._atlas || !this._atlas.areaTiles) { plane.mesh.setEnabled(false); return; }
-        const [left, bottom, right, top] = plane.frame, sx = plane.w / (right - left), sy = plane.h / (top - bottom);
-        const ctx = plane.texture.getContext();
-        ctx.clearRect(0, 0, plane.w, plane.h);
-        let any = false;
-        const stripes = () => {
-            ctx.strokeStyle = 'rgba(20,26,30,0.13)'; ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            for (let d = -plane.h; d < plane.w; d += 20) { ctx.moveTo(d, 0); ctx.lineTo(d + plane.h, plane.h); }
-            ctx.stroke();
-        };
-        const distant = this._closedDistantMask(plane);
-        if (distant) {
-            // Continent land clipped to the closed-node mask, then hatched only
-            // where that tint landed (source-atop keeps the open land clean).
-            ctx.save();
-            ctx.beginPath();
-            for (const land of this._atlas.land || []) for (const ring of land.rings || []) {
-                if (ring.length < 3) continue;
-                ring.forEach(([x, z], i) => ctx[i ? 'lineTo' : 'moveTo']((x - left) * sx, (top - z) * sy));
-                ctx.closePath();
-            }
-            ctx.clip('evenodd');
-            ctx.imageSmoothingEnabled = true;
-            ctx.drawImage(distant, 0, 0, plane.w, plane.h);
-            ctx.restore();
-            ctx.save(); ctx.globalCompositeOperation = 'source-atop'; stripes(); ctx.restore();
-            any = true;
-        }
-        ctx.save();
-        ctx.beginPath();
-        for (const area of this._offLimits) {
-            if (this._colonial.has(area)) continue;
-            const data = this._atlas.areaTiles[area];
-            if (!data || !data.rings) continue;
-            for (const ring of data.rings) {
-                if (ring.length < 3) continue;
-                ring.forEach(([x, z], i) => ctx[i ? 'lineTo' : 'moveTo']((x - left) * sx, (top - z) * sy));
-                ctx.closePath(); any = true;
-            }
-        }
-        if (!any) { ctx.restore(); plane.mesh.setEnabled(false); return; }
-        ctx.fillStyle = 'rgba(20,26,30,0.16)'; ctx.fill('evenodd');
-        ctx.clip('evenodd');
-        stripes();
-        ctx.restore();
-        plane.texture.update(false);
-        plane.mesh.setEnabled(true);
-    },
-    /** A coarse canvas (same frame as the hatch plane) with the shade painted
-     *  wherever the nearest distant node is closed; null when none is. Europe's
-     *  own land is excluded (its Areas are shaded by outline). */
-    _closedDistantMask(plane) {
-        const closed = [...this._offLimits].filter(a => this._colonial.has(a));
-        if (!closed.length || typeof OffscreenCanvas === 'undefined' && typeof document === 'undefined') return null;
-        const labels = this._atlas.areaLabels || {};
-        const nodes = [];
-        for (const [area, p] of Object.entries(labels)) {
+    /** The distant continents are cut once into pieces around their nodes
+     *  (province-bearing Areas and Territories): a nearest-node raster over the
+     *  frame, each piece limited to a radius that still reaches past the
+     *  midpoint of every road out of the node — so two settled neighbours join
+     *  without a gap, while a lone far-north node does not claim a continent.
+     *  Europe (its own outlined Areas) is excluded. */
+    _distantIndex() {
+        if (this._distantGrid && this._distantGrid.atlas === this._atlas) return this._distantGrid;
+        if (!this._atlas || !this._atlas.areaLabels || typeof EU_ATLAS === 'undefined') return null;
+        const [left, bottom, right, top] = EU_ATLAS.projection.frame;
+        const nodes = [], europe = [];
+        for (const [area, p] of Object.entries(this._atlas.areaLabels)) {
             if (!p || !Number.isFinite(p.x)) continue;
-            nodes.push({ x: p.x, z: p.z, closed: this._offLimits.has(area), europe: !this._colonial.has(area) });
+            if (!this._colonial.has(area)) { europe.push({ x: p.x, z: p.z }); continue; }
+            const pos = this._distantPosition(area) || p;
+            nodes.push({ key: area, area, kind: 'area', x: pos.x, z: pos.z, board: p.board || 'distant', r: 0 });
         }
-        for (const t of this._atlas.territories || []) nodes.push({ x: t.x, z: t.z, closed: this._offLimits.has(t.name), europe: false });
-        const [left, bottom, right, top] = plane.frame;
-        const w = 640, h = Math.round(w * (top - bottom) / (right - left));
-        const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return null;
-        const img = ctx.createImageData(w, h), px = img.data;
-        const [ex0, ez0, ex1, ez1] = this._atlas.europeFrame || [0, 0, 0, 0];
+        for (const t of this._atlas.territories || []) nodes.push({ key: t.name, area: t.name, kind: 'territory', x: t.x, z: t.z, board: t.board || 'distant', r: 0 });
+        if (!nodes.length) return null;
+        // Piece radius from the printed road graph: past the midpoint of the
+        // longest road out of the node, never below a sensible minimum.
+        const byKey = new Map(nodes.map(n => [n.key, n]));
+        const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
+        const edges = G && typeof G.book === 'function' ? (G.book().edges || []) : [];
+        for (const e of edges) {
+            const a = byKey.get(e && e.from), b = byKey.get(e && e.to);
+            if (!a || !b) continue;
+            const d = Math.hypot(a.x - b.x, a.z - b.z) * .58;
+            a.r = Math.max(a.r, d); b.r = Math.max(b.r, d);
+        }
+        for (const n of nodes) n.r = Math.min(Math.max(n.r, 260), 1100);
+        const w = 768, h = Math.round(w * (top - bottom) / (right - left));
+        const data = new Int16Array(w * h).fill(-1);
+        const all = nodes.map((n, i) => ({ x: n.x, z: n.z, i })).concat(europe.map(n => ({ x: n.x, z: n.z, i: -1 })));
         for (let j = 0; j < h; j++) {
             const z = top - (j + .5) * (top - bottom) / h;
             for (let i = 0; i < w; i++) {
                 const x = left + (i + .5) * (right - left) / w;
-                if (x >= ex0 && x <= ex1 && z >= ez0 && z <= ez1) continue;
-                let best = Infinity, hit = null;
-                for (const n of nodes) {
+                let best = Infinity, hit = -1;
+                for (const n of all) {
                     const dd = (n.x - x) * (n.x - x) + (n.z - z) * (n.z - z);
-                    if (dd < best) { best = dd; hit = n; }
+                    if (dd < best) { best = dd; hit = n.i; }
                 }
-                if (!hit || hit.europe || !hit.closed) continue;
-                const o = (j * w + i) * 4;
-                px[o] = 20; px[o + 1] = 26; px[o + 2] = 30; px[o + 3] = 255;
+                if (hit >= 0) data[j * w + i] = hit;
             }
         }
-        ctx.putImageData(img, 0, 0);
-        // Marks as the same tint the outline shade uses (alpha applied when drawn).
-        ctx.globalCompositeOperation = 'destination-in';
-        ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(0, 0, w, h);
-        return canvas;
+        return (this._distantGrid = { atlas: this._atlas, nodes, w, h, data, frame: [left, bottom, right, top] });
+    },
+    /** Owner of a distant node as the board shows it (colonies are rows keyed by their Area). */
+    _distantOwner(node) {
+        if (node.kind === 'territory') {
+            const row = this._ownerRows.get(node.key);
+            return row ? this._displayOwnerOf(node.key, EUPresentation.owner(row)) : null;
+        }
+        const towns = (this._map && this._map.provinces || []).filter(p => p.area === node.area);
+        for (const p of towns) {
+            const owner = this._displayOwnerOf(p.name, this._ownerRows.has(p.name) ? EUPresentation.owner(this._ownerRows.get(p.name)) : p.owner);
+            if (owner) return owner;
+        }
+        return null;
+    },
+    /** Paint the distant pieces: a Realm's enamel where a node is settled by
+     *  it, the closed grey where the node is out of play, and — when a whole
+     *  distant board is closed by the Scenario — one flat shade over the
+     *  board and its waters. No hatching anywhere. */
+    _refreshDistantPaint() {
+        const grid = this._distantIndex();
+        const plane = this._hatchPlane('distantPaint', 32.7);
+        if (!grid || !plane) return;
+        const owners = grid.nodes.map(n => this._offLimits.has(n.key) ? 'closed' : (this._layer === 'political' || this._layer === 'trade') && this._distantOwner(n) || '');
+        const boards = {};
+        for (const n of grid.nodes) { boards[n.board] = boards[n.board] || { total: 0, closed: 0 }; boards[n.board].total++; if (this._offLimits.has(n.key)) boards[n.board].closed++; }
+        const boardClosed = b => boards[b] && boards[b].closed === boards[b].total;
+        const key = owners.join(',') + '|' + Object.keys(boards).filter(boardClosed).join(',');
+        if (key === this._distantPaintKey) return;
+        this._distantPaintKey = key;
+        if (!owners.some(Boolean)) { plane.mesh.setEnabled(false); return; }
+        const make = () => {
+            if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(grid.w, grid.h);
+            if (typeof document !== 'undefined' && document.createElement) return Object.assign(document.createElement('canvas'), { width: grid.w, height: grid.h });
+            return null;
+        };
+        const pieces = make(), shade = make();
+        if (!pieces || !shade) return;
+        const pc = pieces.getContext('2d'), sc = shade.getContext('2d');
+        if (!pc || !sc) return;
+        const pImg = pc.createImageData(grid.w, grid.h), sImg = sc.createImageData(grid.w, grid.h);
+        const rgb = grid.nodes.map((n, i) => {
+            const o = owners[i];
+            if (!o) return null;
+            const hex = o === 'closed' ? '#58665e' : this.colorForRealm(o);
+            return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16), o === 'closed' ? 150 : 128];
+        });
+        const [left, bottom, right, top] = grid.frame, kx = (right - left) / grid.w, kz = (top - bottom) / grid.h;
+        let anyShade = false;
+        for (let j = 0; j < grid.h; j++) {
+            const z = top - (j + .5) * kz;
+            for (let i = 0; i < grid.w; i++) {
+                const idx = grid.data[j * grid.w + i];
+                if (idx < 0) continue;
+                const n = grid.nodes[idx], o = (j * grid.w + i) * 4;
+                if (boardClosed(n.board)) { sImg.data[o] = 22; sImg.data[o + 1] = 28; sImg.data[o + 2] = 32; sImg.data[o + 3] = 118; anyShade = true; continue; }
+                const c = rgb[idx];
+                if (!c) continue;
+                const x = left + (i + .5) * kx;
+                if ((n.x - x) * (n.x - x) + (n.z - z) * (n.z - z) > n.r * n.r) continue;
+                pImg.data[o] = c[0]; pImg.data[o + 1] = c[1]; pImg.data[o + 2] = c[2]; pImg.data[o + 3] = c[3];
+            }
+        }
+        pc.putImageData(pImg, 0, 0); sc.putImageData(sImg, 0, 0);
+        const ctx = plane.texture.getContext();
+        const sx = plane.w / (right - left), sy = plane.h / (top - bottom);
+        ctx.clearRect(0, 0, plane.w, plane.h);
+        ctx.imageSmoothingEnabled = true;
+        // Pieces are land: clipped by the coastline. The closed-board shade also covers the water.
+        ctx.save();
+        ctx.beginPath();
+        for (const land of this._atlas.land || []) for (const ring of land.rings || []) {
+            if (ring.length < 3) continue;
+            ring.forEach(([x, z], i) => ctx[i ? 'lineTo' : 'moveTo']((x - left) * sx, (top - z) * sy));
+            ctx.closePath();
+        }
+        ctx.clip('evenodd');
+        ctx.drawImage(pieces, 0, 0, plane.w, plane.h);
+        ctx.restore();
+        if (anyShade) ctx.drawImage(shade, 0, 0, plane.w, plane.h);
+        plane.texture.update(false);
+        plane.mesh.setEnabled(true);
+    },
+    /** Closed land: Europe's Areas take the grey wash in `_refreshArea`; the
+     *  distant boards are handled by `_refreshDistantPaint`. */
+    _refreshClosedLand() {
+        this._tintClosedMarkers();
+        this._refreshDistantPaint();
     },
     /** Station discs, Territory pads and their rings of closed distant Areas go quiet. */
     _tintClosedMarkers() {
@@ -1500,11 +1542,12 @@ const EUWorld3D = {
         this._portTokens[p.name] = token;
         token.isVisible = this._tiles[p.name] ? this._tiles[p.name].isVisible : true;
     },
-    /** Port token enamel: an anchor on a pale disc (sea-blue for an island harbour). */
+    /** Port token enamel: a black anchor on a pale disc (light blue for an island harbour). */
     _portMat(island) {
         const key = island ? 'portIsland' : 'port';
         if (this._materials[key]) return this._materials[key];
-        const bg = island ? '#3e7fb0' : '#f6f1e4', ink = island ? '#f3f6f8' : '#1d2b30';
+        // Both tokens carry the same black anchor; an island harbour sits on a light-blue disc.
+        const bg = island ? '#9fd0ea' : '#f6f1e4', ink = '#1d2b30';
         const mat = this._mat(key, bg);
         if (typeof BABYLON === 'undefined' || !BABYLON.DynamicTexture) return mat;
         try {
@@ -2665,6 +2708,7 @@ const EUWorld3D = {
         if (this._seaBoundaryMat) this._seaBoundaryMat.alpha = isTrade ? .84 : .55;
         if (this._seaBoundaryLine) this._seaBoundaryLine.alpha = isTrade ? .94 : SEA_BOUNDARY_WIDTH;
         for (const area of Object.keys(this._areaTiles)) this._refreshArea(area);
+        this._refreshDistantPaint();
         this._refreshHre();
         if (this._hreRoot) this._hreRoot.setEnabled(layer === 'hre');
         if (this._influenceRoot) this._influenceRoot.setEnabled(layer === 'political');

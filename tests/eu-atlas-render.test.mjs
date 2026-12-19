@@ -427,9 +427,8 @@ test('overseas Areas are land without subdivision borders', () => {
         const names = env.scene.meshes.map(mesh => mesh.name).filter(Boolean);
         assert.ok(names.includes('landRelief0') && names.includes('landRelief1'), 'continents and Antarctica are built');
         assert.ok(!names.some(name => name.startsWith('inset:')), 'no inset panel frames are drawn');
-        assert.ok(names.includes('area:MEXICO') && names.includes('area:BEIJING'), 'west and east overseas land is drawn');
-        assert.equal(env.scene.meshes.find(mesh => mesh.name === 'area:MEXICO').isPickable, false, 'overseas land is not a selectable subdivision');
-        assert.equal(env.scene.meshes.find(mesh => mesh.name === 'area:BEIJING').isPickable, false, 'eastern distant land is also non-pickable');
+        assert.ok(!names.includes('area:MEXICO') && !names.includes('area:BEIJING'), 'distant Areas are not drawn as disc tiles');
+        assert.ok(names.includes('area:SEINE'), 'European Areas keep their outlined tiles');
         assert.ok(names.some(name => name.startsWith('territory:')), 'empty distant territories have disc markers');
         assert.ok(names.includes('colonialRoads') || names.some(name => name.startsWith('road:')),
             'overseas Areas are linked by roads');
@@ -439,7 +438,7 @@ test('overseas Areas are land without subdivision borders', () => {
     }
 });
 
-test('out-of-play water and land are hatched by zone/area shape, not by discs', () => {
+test('out-of-play water is tinted by zone and distant land is painted in pieces, never as discs', () => {
     const env = scene(), map = prepareMap();
     const saved = globalThis.OffscreenCanvas;
     const calls = { put: 0, fill: 0, clip: 0 };
@@ -474,24 +473,50 @@ test('out-of-play water and land are hatched by zone/area shape, not by discs', 
         assert.ok(painted > 1000 && painted < px.length / 4 / 50, `only the two zones are painted (${painted})`);
         world._refreshClosedSeas([]);
         assert.equal(seaPlane.isEnabled(), false, 'no closed seas, no hatch');
-        // Closed land Areas — European and distant alike — use the same hatch on top of the land.
+        // Land: Europe's closed Areas go grey through their tiles (no hatch plane at all);
+        // the distant boards are painted as pieces around their nodes, and a board closed
+        // whole gets one flat shade over land and water.
         world._colonial = new Set(Object.keys(atlas.areaLabels).filter(a => atlas.areaLabels[a].board && atlas.areaLabels[a].board !== 'europe'));
-        world._offLimits = new Set(['SEINE', 'MEXICO']); world._closedLandKey = undefined;
-        calls.put = 0;
+        const americas = [...world._colonial].filter(a => atlas.areaLabels[a].board === 'america').concat(atlas.territories.filter(t => t.board === 'america').map(t => t.name));
+        world._ownerRows = new Map([['Mexico', { name: 'Mexico', owner: 'castile' }]]);
+        world._offLimits = new Set(['SEINE', 'MEXICO']); world._closedLandKey = undefined; world._distantPaintKey = '';
+        calls.put = 0; calls.draw = 0; calls.fill = 0; calls.clip = 0;
+        const puts = []; ctx.putImageData = img => { calls.put++; calls.img = img; puts.push(img); };
         world._refreshClosedLand();
-        const landPlane = env.scene.meshes.find(m => m.name === 'closedLandHatch');
-        assert.ok(landPlane && landPlane.isEnabled(), 'land hatch plane shown');
-        assert.ok(landPlane.position.y === 0 && landPlane.getBoundingInfo().boundingBox.minimumWorld.y > 32, 'land hatch sits above the area tiles');
-        // Europe: one outline fill + clip; distant: a nearest-node mask drawn through the coastline clip (no disc shapes).
-        assert.equal(calls.fill, 1); assert.equal(calls.clip, 2); assert.equal(calls.draw, 1); assert.equal(calls.put, 1);
-        const mask = calls.img, mw = mask.width, mh = mask.height, [fl, fb, fr, ft] = world._hatchPlanes.closedLandHatch.frame;
-        const maskAt = (x, z) => mask.data[(Math.floor((ft - z) / (ft - fb) * mh) * mw + Math.floor((x - fl) / (fr - fl) * mw)) * 4 + 3];
-        const mex = atlas.areaLabels.MEXICO, peru = atlas.areaLabels.CHILE, seine = atlas.areaLabels.SEINE;
-        assert.ok(maskAt(mex.x, mex.z) > 0, 'land around the closed Mexico node is shaded');
-        assert.equal(maskAt(peru.x, peru.z), 0, 'open Chile stays clear');
-        assert.equal(maskAt(seine.x, seine.z), 0, 'Europe is never in the distant mask');
-        world._offLimits = new Set(); world._refreshClosedLand();
-        assert.equal(landPlane.isEnabled(), false);
+        assert.equal(env.scene.meshes.find(m => m.name === 'closedLandHatch'), undefined, 'no land hatch plane');
+        const paint = env.scene.meshes.find(m => m.name === 'distantPaint');
+        assert.ok(paint && paint.isEnabled(), 'distant paint plane shown');
+        assert.ok(paint.getBoundingInfo().boundingBox.minimumWorld.y > 32, 'distant paint sits above the area tiles');
+        assert.equal(calls.fill, 0, 'nothing is hatched or filled by outline');
+        const grid = world._distantIndex();
+        const px4 = (img, x, z) => { const [fl, fb, fr, ft] = grid.frame; const i = Math.floor((ft - z) / (ft - fb) * grid.h) * grid.w + Math.floor((x - fl) / (fr - fl) * grid.w); return img.data.slice(i * 4, i * 4 + 4); };
+        const [pieces, shadeImg] = puts;
+        const mex = atlas.areaLabels.MEXICO, chile = atlas.areaLabels.CHILE, seine = atlas.areaLabels.SEINE;
+        assert.equal(px4(pieces, mex.x, mex.z)[3], 150, 'closed Mexico piece is the plain closed grey');
+        const amazon = atlas.territories.find(t => t.name === 'AMAZONAS');
+        assert.equal(px4(pieces, amazon.x, amazon.z)[3], 0, 'an uncolonised Territory stays unpainted');
+        assert.equal(px4(pieces, chile.x, chile.z)[3], 128, 'a native-held distant town paints its piece too');
+        assert.equal(px4(pieces, seine.x, seine.z)[3], 0, 'Europe is never painted by the distant pass');
+        assert.equal(px4(shadeImg, mex.x, mex.z)[3], 0, 'a partly open board is not shaded whole');
+        // A settled node takes its owner's enamel, limited to its piece.
+        world._offLimits = new Set(); world._distantPaintKey = ''; puts.length = 0;
+        world._refreshClosedLand();
+        const castile = globalThis.EUPresentation.color('castile');
+        const mexPx = px4(puts[0], mex.x, mex.z);
+        assert.deepEqual([...mexPx.slice(0, 3)], [parseInt(castile.slice(1, 3), 16), parseInt(castile.slice(3, 5), 16), parseInt(castile.slice(5, 7), 16)]);
+        const node = grid.nodes.find(n => n.key === 'MEXICO');
+        assert.equal(px4(puts[0], node.x + node.r * 1.4, node.z)[3], 0, 'the piece ends at its radius');
+        assert.ok(node.r >= 260 && node.r <= 1100);
+        // The whole of America closed: one flat shade over its land and waters, no pieces needed.
+        world._offLimits = new Set(americas); world._distantPaintKey = ''; puts.length = 0;
+        world._refreshClosedLand();
+        assert.equal(px4(puts[1], mex.x, mex.z)[3], 118, 'closed board shade over Mexico');
+        assert.equal(px4(puts[1], mex.x - 900, mex.z)[3], 118, 'closed board shade covers its waters too');
+        assert.equal(px4(puts[1], chile.x, chile.z)[3], 118);
+        assert.equal(px4(puts[1], seine.x, seine.z)[3], 0);
+        world._offLimits = new Set(); world._ownerRows = new Map(); world._distantPaintKey = ''; puts.length = 0; world._refreshClosedLand();
+        assert.ok(paint.isEnabled(), 'native-held distant towns still paint their pieces');
+        assert.equal(puts[1].data.some((v, i) => i % 4 === 3 && v), false, 'no board shade when nothing is closed');
     } finally {
         if (saved === undefined) delete globalThis.OffscreenCanvas; else globalThis.OffscreenCanvas = saved;
         env.engine.dispose();

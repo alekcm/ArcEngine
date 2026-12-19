@@ -437,6 +437,13 @@ test('EUHud init renders translated stat/phase labels, power pills, 6 tabs, and 
     const hud = env.get('EUHud');
     hud.init();
     const html = hud.root.innerHTML;
+    // The Mission tree draws the printed chains as arrows (left to right, tier by tier).
+    assert.equal(JSON.stringify(hud.missionTreeEdges([
+        { id: 'm1', mark: '1A', chain: { before: [], after: ['2A', '2B'] } },
+        { id: 'm2', mark: '2A', chain: { before: ['1A'], after: ['3A'] } },
+        { id: 'm3', mark: '2B', chain: { before: ['1A'], after: [] } },
+        { id: 'm4', mark: '3A', chain: { before: ['2A'], after: ['9Z'] } },
+    ]).map(e => e.join('>')).sort()), JSON.stringify(['1A>2A', '1A>2B', '2A>3A']));
     assert.doesNotMatch(html, />stat\.(ducats|manpower|stability|prestige|army|provinces)</);
     assert.doesNotMatch(html, />phase\.(draw|action|peace|income|cleanup)</);
     assert.match(html, /id="eu-powers"/);

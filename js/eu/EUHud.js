@@ -239,6 +239,8 @@ const EUHud = {
         });
         this._els.dialog.addEventListener('close', () => {
             this._hideCodex(true);
+            if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
+            this._missionEdges = null;
             this._dialogCard = null; this._dialogKind = null;
             if (this._lastFocus && this._lastFocus.isConnected) this._lastFocus.focus();
         });
@@ -1165,7 +1167,7 @@ const EUHud = {
             const loc = P.mission(m);
             const before = m.chain && m.chain.before && m.chain.before.length ? m.chain.before.join(' / ') : '';
             const after = m.chain && m.chain.after && m.chain.after.length ? m.chain.after.join(', ') : '';
-            return `<article class="mission-tree-card ${chosen.has(m.id) ? 'is-chosen' : ''} ${optionIds.has(m.id) ? 'is-option' : ''}">
+            return `<article class="mission-tree-card ${chosen.has(m.id) ? 'is-chosen' : ''} ${optionIds.has(m.id) ? 'is-option' : ''}" data-mission-node="${P.esc(String(m.mark || m.id).toUpperCase())}">
                 <header>${m.mark ? `<i class="mission-mark">${P.esc(m.mark)}</i>` : ''}<b>${P.esc(loc.title)}</b><em>${P.esc(m.prestige)} ${P.icon('laurel')}</em></header>
                 <p>${P.rich(loc.req)}</p>
                 ${loc.rew ? `<p class="mission-tree-reward">${P.rich(loc.rew)}</p>` : ''}
@@ -1173,10 +1175,57 @@ const EUHud = {
                 ${chosen.has(m.id) ? `<small class="mission-tree-tag">${P.esc(L('missions.treeChosen'))}</small>` : optionIds.has(m.id) ? `<small class="mission-tree-tag">${P.esc(L('missions.treeOption'))}</small>` : ''}
             </article>`;
         };
+        // Tiers run left to right; the arrows between cards are the printed
+        // chains (`1A → 2A, 2B`), drawn once the cards have a layout.
         this._els.dialogBody.innerHTML = `<div class="help-content mission-tree"><h2 id="eu-dialog-title">${P.esc(L('missions.treeTitle'))}${mine && mine.realm ? ' · ' + P.esc(this._lobbyRealmName(mine.realm)) : ''}</h2>
             <p class="mission-tree-lede">${P.esc(L('missions.treeLede'))}</p>
-            ${tiers.map(tier => `<section class="mission-tier"><h3>${P.esc(L('missions.treeTier', { n: tier }))}</h3><div class="mission-tier-cards">${list.filter(m => tierOf(m) === tier).map(card).join('')}</div></section>`).join('')}</div>`;
+            <div class="mission-tree-flow" data-mission-flow><svg class="mission-tree-links" aria-hidden="true"></svg>
+            ${tiers.map(tier => `<section class="mission-tier"><h3>${P.esc(L('missions.treeTier', { n: tier }))}</h3><div class="mission-tier-cards">${list.filter(m => tierOf(m) === tier).map(card).join('')}</div></section>`).join('')}</div></div>`;
+        if (this._els.dialog.classList && this._els.dialog.classList.add) this._els.dialog.classList.add('mission-tree-wide');
         if (!this._els.dialog.open) this._els.dialog.showModal();
+        const edges = this.missionTreeEdges(list);
+        const draw = () => this._drawMissionLinks(edges);
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(draw); else draw();
+        if (!this._missionLinkResize && typeof window !== 'undefined' && window.addEventListener) {
+            this._missionLinkResize = () => { if (this._els.dialog.open && this._missionEdges) this._drawMissionLinks(this._missionEdges); };
+            window.addEventListener('resize', this._missionLinkResize);
+        }
+        this._missionEdges = edges;
+    },
+    /** Directed links of a Mission deck from the printed chains: [fromMark, toMark]. */
+    missionTreeEdges(list) {
+        const markOf = m => String(m.mark || m.id || '').toUpperCase();
+        const marks = new Set(list.map(markOf));
+        const edges = new Set();
+        for (const m of list) {
+            const me = markOf(m), ch = m.chain || {};
+            for (const to of ch.after || []) if (marks.has(String(to).toUpperCase())) edges.add(me + '>' + String(to).toUpperCase());
+            for (const from of ch.before || []) if (marks.has(String(from).toUpperCase())) edges.add(String(from).toUpperCase() + '>' + me);
+        }
+        return [...edges].map(e => e.split('>'));
+    },
+    _drawMissionLinks(edges) {
+        const flow = this._els.dialogBody.querySelector && this._els.dialogBody.querySelector('[data-mission-flow]');
+        const svg = flow && flow.querySelector && flow.querySelector('svg.mission-tree-links');
+        if (!flow || !svg || typeof flow.getBoundingClientRect !== 'function') return;
+        const box = flow.getBoundingClientRect();
+        const w = flow.scrollWidth || box.width, h = flow.scrollHeight || box.height;
+        svg.setAttribute('width', String(w)); svg.setAttribute('height', String(h));
+        svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        const rectOf = mark => {
+            const el = flow.querySelector(`[data-mission-node="${mark.replace(/"/g, '')}"]`);
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.left - box.left + flow.scrollLeft, y: r.top - box.top + flow.scrollTop, w: r.width, h: r.height, chosen: el.classList.contains('is-chosen') };
+        };
+        const paths = [];
+        for (const [from, to] of edges) {
+            const a = rectOf(from), b = rectOf(to);
+            if (!a || !b) continue;
+            const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2, dx = Math.max(24, (x2 - x1) / 2);
+            paths.push(`<path d="M${x1} ${y1} C${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}" class="${a.chosen || b.chosen ? 'hot' : ''}"/>`);
+        }
+        svg.innerHTML = `<defs><marker id="mt-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>${paths.join('')}`;
     },
     _chooseMission(id) {
         if (this._lobbyBusy || this._missionPending || !this._lobbyConnected) return;
@@ -1655,6 +1704,7 @@ const EUHud = {
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
     openCard(id, kind) {
+        if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
         const P = EUPresentation, L = k => t(k);
         let card = (kind === 'hand' ? this._hand : this._events).find(c => (kind === 'hand' ? c.instance : c.id) === id);
         let pendingReadOnly = false;
@@ -1706,7 +1756,11 @@ const EUHud = {
         if (typeof EUContentUI !== 'undefined') EUContentUI.bind(this._els.dialogBody, command => { if (this._onContent) this._onContent(command); });
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
-    closeDialog() { if (this._els.dialog.open) this._els.dialog.close(); },
+    closeDialog() {
+        if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
+        this._missionEdges = null;
+        if (this._els.dialog.open) this._els.dialog.close();
+    },
     showHelp() {
         this._lastFocus = document.activeElement; this._dialogCard = null;
         const P = EUPresentation, L = key => t(key);

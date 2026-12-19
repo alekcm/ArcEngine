@@ -1515,9 +1515,17 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .mission-tree-open:hover { border-color: #f0d48d; background: #1f3238; }
 .mission-tree-open svg { width: 14px; height: 14px; }
 .mission-tree .mission-tree-lede { color: var(--muted); font-size: 11px; margin: 0 0 12px; }
-.mission-tier { margin-top: 12px; }
+/* The tree runs left to right: one column per tier, arrows between the cards. */
+#eu-card-dialog.mission-tree-wide { width: calc(100vw - 36px); max-width: none; max-height: calc(100vh - 36px); }
+.mission-tree-wide .help-content.mission-tree { max-width: none; padding: 28px 30px; }
+.mission-tree-flow { position: relative; display: flex; align-items: flex-start; gap: 54px; overflow-x: auto; padding: 4px 6px 14px; scrollbar-width: thin; scrollbar-color: #8a987566 transparent; }
+.mission-tree-links { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 0; }
+.mission-tree-links path { fill: none; stroke: #c8b07999; stroke-width: 1.6; marker-end: url(#mt-arrow); }
+.mission-tree-links path.hot { stroke: #f0d48d; stroke-width: 2.2; }
+.mission-tree-links marker path { fill: #c8b079; stroke: none; }
+.mission-tier { margin-top: 0; position: relative; z-index: 1; flex: 0 0 250px; }
 .mission-tier h3 { margin: 0 0 8px; font: 600 16px var(--serif); color: #c8b684; letter-spacing: .04em; }
-.mission-tier-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.mission-tier-cards { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .mission-tree-card { padding: 9px 11px; border: 1px solid #8c9f764d; background: #1a302f; border-radius: 2px; font-size: 10px; line-height: 1.45; color: #acbca9; }
 .mission-tree-card.is-option { border-color: #c8b07999; }
 .mission-tree-card.is-chosen { border-color: #f0d48d; background: #34443a; }
