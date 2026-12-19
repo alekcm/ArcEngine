@@ -99,15 +99,15 @@ test('town medallions are separately pickable without moving anchors or overlapp
                 assert.ok(world._cityRadii[p.name] + world._cityRadii[other.name] < Math.hypot(p.x - other.x, p.z - other.z), `${p.name}/${other.name}`);
             }
         }
-        // A harbour is a token set into the rim of its town's disc: centred
-        // inside the disc, jutting past it, never a free-standing marker.
+        // A harbour token stands on the shore of its own Area, not as a
+        // free-standing marker far from the water.
         const ports = map.provinces.filter(p => globalThis.EUGeography.port(p.name, map.year));
         assert.ok(ports.length > 50);
         for (const p of ports) {
             const token = world._portTokens[p.name];
             assert.ok(token, 'port token for ' + p.name);
-            const r = world._cityRadii[p.name], dist = Math.hypot(token.position.x - p.x, token.position.z - p.z);
-            assert.ok(dist > r * .5 && dist + r * .46 > r && dist < r, `${p.name}: ${dist} vs ${r}`);
+            const dist = Math.hypot(token.position.x - p.x, token.position.z - p.z);
+            assert.ok(dist > 1, `${p.name}: ${dist}`);
             assert.equal(token.metadata.kind, 'province'); assert.equal(token.metadata.name, p.name);
         }
         assert.equal(world._portTokens.Paris, undefined);
@@ -358,7 +358,14 @@ test('the trade layer marks land and sea nodes and toggles with its mode', () =>
         const guards = env.scene.meshes.filter(m => m.name && m.name.startsWith('tradeGuard:'));
         assert.ok(guards.length >= 28, 'all slotted sea zones have guard enclosures');
         assert.ok(guards.every(m => m.parent === world._tradeRoot), 'guard enclosures toggle with the trade root');
-        assert.ok(names.some(name => name.startsWith('tradeLink:')), 'maritime nodes connect to their sea zones');
+        assert.ok(!names.some(name => name.startsWith('tradeLink:')), 'no lines lead from a node to its sea zones');
+        for (const [, info] of world._tradeNodes) {
+            if (!info.maritime) continue;
+            const slot = info.zones.map(z => world._tradeSlots.get(z)).find(Boolean);
+            if (!slot) continue;
+            assert.ok(Math.hypot(info.x - slot.x, info.z - slot.z) < 300, info.id + ' stands beside its slot box');
+            assert.equal(world._onLand(info.x, info.z), false, info.id + ' stands in the water');
+        }
         assert.ok(names.some(name => name.startsWith('tradeSlot:')), 'individual protection ship slots are drawn');
 
         // Merchants from all seated realms (ready vs used) and protection ships render cleanly.
@@ -568,23 +575,31 @@ test('European port towns stand at the water and their harbour tokens face it', 
         world._cityParts = []; world._portTokens = {}; world._buildCities();
         const ports = map.provinces.filter(p => p.port && p.board === 'europe');
         assert.ok(ports.length > 100);
-        let wet = 0;
+        let wet = 0, facing = 0;
         for (const p of ports) {
             assert.ok(p.coast && Number.isFinite(p.coast.x), p.name + ' knows its coast point');
             assert.ok(M._insideRings(rings, p.x, p.z), p.name + ' stays on land');
             const own = map.atlas.areas[p.area];
             if (own) assert.ok(M._insideRings(own, p.x, p.z), p.name + ' stays inside its Area');
             const token = world._portTokens[p.name];
-            const len = Math.hypot(p.coast.x - p.x, p.coast.z - p.z);
-            if (token && len > .5) {
-                const d = Math.hypot(token.position.x - p.x, token.position.z - p.z);
-                const dot = ((token.position.x - p.x) * (p.coast.x - p.x) + (token.position.z - p.z) * (p.coast.z - p.z)) / (d * len);
-                assert.ok(dot > .999, p.name + ' token faces the coast');
-                const r = world._cityRadii[p.name], tip = [p.x + (p.coast.x - p.x) / len * r * 1.3, p.z + (p.coast.z - p.z) / len * r * 1.3];
-                if (!M._insideRings(rings, tip[0], tip[1])) wet++;
+            if (token && own) {
+                // The token itself is on the shore: on land, inside the Area, its
+                // edge at the water; the anchor's flukes (texture bottom, -z of the
+                // token) point out to sea, i.e. away from the coast.
+                const r = world._cityRadii[p.name], d = r * .92;
+                const { x, z } = token.position;
+                assert.ok(world._onLand(x, z), p.name + ' token on land');
+                assert.ok(M._insideRings(own, x, z), p.name + ' token inside its Area');
+                const c = M.nearestCoast(map.atlas, x, z);
+                assert.ok(c.dist <= d * .6, `${p.name} token at the shore (${c.dist.toFixed(1)} vs ${d.toFixed(1)})`);
+                wet++;
+                const fx = -Math.sin(token.rotation.y), fz = -Math.cos(token.rotation.y);
+                const dot = (fx * (c.x - x) + fz * (c.z - z)) / Math.max(c.dist, 1e-6);
+                if (dot > .9) facing++;
             }
         }
-        assert.ok(wet > ports.length * .75, `most harbour tokens reach the water (${wet}/${ports.length})`);
+        assert.ok(wet > ports.length * .9, `harbour tokens stand on the shore (${wet}/${ports.length})`);
+        assert.ok(facing > wet * .85, `anchors face the water (${facing}/${wet}; the rest stand on islets and corners)`);
         // London's printed anchor sat two disc-widths inland; it now touches the Thames mouth.
         const london = map.provinceByName.London;
         assert.ok(london.printedX != null && M.nearestCoast(map.atlas, london.x, london.z).dist < world._cityRadii.London);
