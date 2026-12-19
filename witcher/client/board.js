@@ -29,6 +29,19 @@ const MAP_W = 16, MAP_H = 16 * 2777 / 3375;
 // School crests, measured on continent.jpg in image pixels.
 const SCHOOL_CREST = { 0: [3712, 1578], 1: [1447, 345], 3: [3762, 141], 10: [2533, 1747], 15: [3944, 2312], 17: [3162, 2930] };
 const imageWorld = ([x, y]) => new BABYLON.Vector3((x / 4096 - 0.5) * MAP_W, 0, (0.5 - y / 3370) * MAP_H);
+// City hit areas must be anchored to the actual 3D city footprints, not the printed number pins.
+// The number pins can be 100s of pixels away (Glenmore is the clearest example).
+const CITY_BUILDING_BY_LOC = {
+    0: 'becheltNar', 1: 'kaerSeren', 2: 'hengfors', 3: 'kaerMorhen', 4: 'banArd',
+    5: 'cidaris', 6: 'novigrad', 7: 'vizima', 8: 'vengerberg', 9: 'cintra',
+    10: 'haernCaduch', 11: 'beauclair', 12: 'glenmore', 13: 'doldet', 14: 'lokIhor',
+    15: 'gorthurGvaed', 16: 'duvod', 17: 'stygga', 18: 'ardModron',
+};
+const CITY_BUILDINGS = new Map(REGIONS.flatMap(r => r.buildings.map(b => [b.kind, b])));
+function cityHitWorld(n) {
+    const building = CITY_BUILDINGS.get(CITY_BUILDING_BY_LOC[n]);
+    return building ? imageWorld([building.x, building.y]) : pinWorld(n);
+}
 const badgeWorld = n => {
     if (!PINS[n] || n > 21) return pinWorld(n);
     const [x, y] = pxImage(PINS[n]), [dx, dy] = markerOffset(n);
@@ -270,8 +283,9 @@ export class Board {
         const lift = (node, dy = 0) => { if (node) node.position.y = this.relief.heightAt(node.position.x, node.position.z) + dy; };
         // Hover rings follow the relief so they remain visible just above the board surface.
         for (const n of Object.keys(this.rings)) lift(this.rings[n], 0.13);
-        // City picking ellipses sit on the levelled city-plate surface (relief base is 0.045).
-        // Keep them flat: sampling the relief across their area would tilt/distort the target.
+        // Keep picking ellipses flat, but snap their centers to the city foundations after relief
+        // builds. This samples one point only, not the terrain across the ellipse.
+        for (const n of Object.keys(this.pins)) if (Number(n) <= 21) lift(this.pins[n], 0.006);
         for (const w of Object.values(this.witchers)) if (w.root) lift(w.root);
         for (const m of Object.values(this.monsters)) if (m.root) lift(m.root);
         if (this.legend && this.legend.root) lift(this.legend.root);
@@ -287,8 +301,9 @@ export class Board {
         const p = pinWorld(n);
         // A flat oval on the board: cover the city footprint and just a little of its adjacent
         // name/action/terrain area, without the oversized square corners of the old picking quad.
-        // Keep it on the relief surface so the hit target does not float over hills or sink into
-        // the map. The visible pin remains independent of this invisible picking surface.
+        // Anchor the hit area to the actual city footprint (not the printed number pin, which can
+        // be far away); its wide, shallow oval provides only a modest extension into nearby art.
+        // The visible pin remains independent of this invisible picking surface.
         // Build the oval directly in the XZ plane (rather than rotating a 2D disc, whose
         // transformed scale can introduce an unintended vertical extent).
         const segments = 40, rx = 0.62, rz = 0.36;
@@ -303,11 +318,10 @@ export class Board {
         vertexData.positions = positions; vertexData.indices = indices;
         vertexData.normals = positions.map((_, i) => i % 3 === 1 ? 1 : 0);
         vertexData.applyToMesh(disc);
-        const hitCenter = p.add(new BABYLON.Vector3(0, 0, 0.25));
-        // The relief generator levels every city badge/name zone to base=0.045; putting the
-        // picker at the map's y=0 plane leaves it buried below that raised surface. Skellige's
-        // off-board locations have no relief and stay just above the printed board instead.
-        disc.position.set(hitCenter.x, n <= 21 ? 0.049 : 0.006, hitCenter.z);
+        const hitCenter = cityHitWorld(n);
+        // Start just above the printed board. resnap() later places in-board hit areas at the
+        // actual foundation height under their city center; off-board Skellige pins stay here.
+        disc.position.set(hitCenter.x, 0.006, hitCenter.z);
         disc.visibility = 0.0001; disc.isPickable = true; disc.metadata = { loc: n };
         this.pins[n] = disc;
         const ring = BABYLON.MeshBuilder.CreateTorus('ring' + n, { diameter: 0.62, thickness: 0.05, tessellation: 40 }, scene);
