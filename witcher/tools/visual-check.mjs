@@ -67,17 +67,25 @@ try {
     });
     const dagonBase = dagonSize.position;
     if (dagonBase[0] < -7.89) throw new Error(`Dagon base hangs beyond the tabletop edge: x=${dagonBase[0]}`);
-    if (dagonSize.height < 0.75 || dagonSize.height > 0.95 || dagonSize.width > 0.78) {
+    if (dagonSize.height < 1.1 || dagonSize.height > 1.3 || dagonSize.width > 1.05) {
         throw new Error(`Dagon miniature does not match the reference scale: ${JSON.stringify(dagonSize)}`);
     }
-    const monsterCityDistances = await page.evaluate(() => Object.values(window.__visualBoard.monsters)
-        .filter(monster => Number(monster.loc) <= 21)
-        .map(monster => {
-            const city = window.__visualBoard.cityFocusTarget(monster.loc);
-            return Math.hypot(city.x - monster.root.position.x, city.z - monster.root.position.z);
-        }));
-    if (!monsterCityDistances.length || monsterCityDistances.some(distance => distance > 1.2)) {
-        throw new Error(`Monster figures are too far from their cities: ${JSON.stringify(monsterCityDistances)}`);
+    const monsterPlaquePlacement = await page.evaluate(async () => {
+        const board = window.__visualBoard;
+        const { figureSpot, pinWorld } = await import('./board.js');
+        const { MONSTER } = await import('/shared/engine/util.mjs');
+        return Object.values(board.monsters).filter(monster => Number(monster.loc) <= 21).map(monster => {
+            const expected = figureSpot(monster.loc, MONSTER[monster.mon].level);
+            const badge = pinWorld(monster.loc);
+            return {
+                id: monster.mon,
+                drift: Math.hypot(expected.x - monster.root.position.x, expected.z - monster.root.position.z),
+                plaqueGap: Math.hypot(expected.x - badge.x, expected.z - badge.z),
+            };
+        });
+    });
+    if (!monsterPlaquePlacement.length || monsterPlaquePlacement.some(item => item.drift > 0.03 || item.plaqueGap < 1.35)) {
+        throw new Error(`Monster bases must touch the outside edge of their city-name plaques: ${JSON.stringify(monsterPlaquePlacement)}`);
     }
     const orientations = await page.evaluate(() => [
         ...Object.values(window.__visualBoard.monsters).map(m => m.root.rotation.y),
@@ -111,6 +119,19 @@ try {
     const afterDagon = await page.evaluate(() => ({ target: window.__visualBoard.cam.target.asArray(), viewerOpen: !document.querySelector('#viewer').classList.contains('hidden') }));
     if (afterDagon.viewerOpen || afterDagon.target.some((value, index) => Math.abs(value - expectedDagon[index]) > 0.07)) {
         throw new Error(`Dagon track focus mismatch: actual=${JSON.stringify(afterDagon.target)} expected=${JSON.stringify(expectedDagon)} viewer=${afterDagon.viewerOpen}`);
+    }
+    // At track 4, Dagon must stand in the large printed location circle, not remain on the
+    // last small track marker. Force that presentation state and check the world-space anchor.
+    const finalDagonSpot = await page.evaluate(async () => {
+        const board = window.__visualBoard;
+        const { dagonSpot } = await import('./board.js');
+        const target = board.ground(dagonSpot(4));
+        board.sk.mini.root.position = target;
+        return { actual: board.sk.mini.root.position.asArray(), expected: target.asArray() };
+    });
+    const finalDagonExpected = [((2232 - 2050) / 3375 - 0.5) * 16, finalDagonSpot.expected[1], (0.5 - (430 - 270) / 2777) * (16 * 2777 / 3375)];
+    if (Math.abs(finalDagonSpot.actual[0] - finalDagonExpected[0]) > 0.07 || Math.abs(finalDagonSpot.actual[2] - finalDagonExpected[2]) > 0.07) {
+        throw new Error(`Dagon must be centered in the printed location circle at track 4: ${JSON.stringify({ finalDagonSpot, finalDagonExpected })}`);
     }
     const traceTokenLink = page.locator('[data-focus-trace-token]').first();
     if (!(await traceTokenLink.count())) throw new Error('No clickable location is shown for the next tracking token.');

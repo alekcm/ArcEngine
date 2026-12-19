@@ -22,14 +22,15 @@ const PINS = {
 /** Locations whose name banner is printed to the right of the badge (elsewhere it is to the left). */
 const BANNER_RIGHT = new Set([0, 1, 5, 6, 9, 12, 13]);
 /** «Скеллиге»: the divisions of the Dagon track under his location (index 0 = the bottom one). */
-const DAGON_TRACK = [[2035, 1300], [2035, 1100], [2035, 905], [2035, 715]];
-// Track anchors come from the original board scan; keep the miniature on the tabletop, not on an added strip.
-const dagonSpot = track => {
-    const [, y] = DAGON_TRACK[Math.min(track, DAGON_TRACK.length - 1)];
-    // Align to the center of the printed circle, 30 scan pixels below the legacy track anchor.
-    const spot = pxWorld([2035, y + 30]);
-    // Keep the whole base inside the wood/map tabletop instead of letting its rim hang over the slab edge.
-    spot.x = -MAP_W / 2 + 0.18;
+const DAGON_TRACK = [[2035, 1300], [2035, 1100], [2035, 905], [2035, 715], [2232, 430]];
+// The fifth track space is Dagon's printed location (the large circle above the track).
+export const dagonSpot = track => {
+    const index = Math.min(track, DAGON_TRACK.length - 1);
+    const [x, y] = DAGON_TRACK[index];
+    // Align to the center of each printed circle, 30 scan pixels below the legacy track anchors.
+    const spot = pxWorld([x, y + (index === 4 ? 0 : 30)]);
+    // The lower track circles lie just beyond the scan crop; keep those bases on the tabletop.
+    if (index < 4) spot.x = -MAP_W / 2 + 0.18;
     return spot;
 };
 const pxWorld = ([x, y]) => new BABYLON.Vector3(((x - 2050) / 3375 - 0.5) * MAP_W, 0, (0.5 - (y - 270) / 2777) * MAP_H);
@@ -62,12 +63,15 @@ const badgeWorld = n => {
 };
 /** Board pins are in the pixels of the original scan; continent.jpg is its crop (4096 × 3370). */
 const pxImage = ([x, y]) => [(x - 2050) * 4096 / 3375, (y - 270) * 3370 / 2777];
-function figureSpot(loc, size = 1) {
+export function figureSpot(loc, size = 1) {
     if (!PINS[loc] || +loc > 21) return pinWorld(loc).add(new BABYLON.Vector3(0.72, 0, 0.65));
     const [x, y] = pxImage(PINS[loc]), [dx, dy] = markerOffset(loc);
     // Larger bases stay farther beyond the nameplate; smaller monsters sit closer to the city.
     const side = BANNER_RIGHT.has(+loc) ? 1 : -1;
-    const fromBadge = 250 + Math.max(1, Math.min(4, size)) * 15;
+    // The base must sit just beyond the printed city-name plaque, not over the city itself.
+    // The plaque center is ~186 scan px from its number badge; reserve another ~75 px for
+    // the plaque half-width and ~110 px for the miniature base radius.
+    const fromBadge = 371 + Math.max(1, Math.min(4, size)) * 15;
     return imageWorld([x + dx + side * fromBadge, y + dy + 8]);
 }
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
@@ -561,7 +565,7 @@ export class Board {
         const target = track => this.ground(dagonSpot(track));
         if (!st.mini) {
             const m = st.mini = { mon: 'DAGON', loading: true, track: sk.track };
-            const made = await this.makeModel('DAGON', '#3a6a6a', 0.82, 'skmini');
+            const made = await this.makeModel('DAGON', '#3a6a6a', 1.2, 'skmini');
             if (st.mini !== m) { disposeOwned(made.root); return; }
             Object.assign(m, made, { loading: false });
             made.root.position = target(st.desiredTrack);
