@@ -282,7 +282,9 @@ export class Board {
     buildPin(n) {
         const scene = this.scene;
         const p = pinWorld(n);
-        const disc = BABYLON.MeshBuilder.CreateCylinder('pin' + n, { diameter: 0.95, height: 0.02, tessellation: 24 }, scene);
+        // A picking quad flat on the map plane under the badge (the 2D board itself): no raised
+        // volume, so a click resolves to exactly the map pixel beneath the cursor.
+        const disc = BABYLON.MeshBuilder.CreateGround('pin' + n, { width: 0.95, height: 0.95 }, scene);
         disc.position = p.add(new BABYLON.Vector3(0, 0.01, 0.25));
         disc.visibility = 0.0001; disc.isPickable = true; disc.metadata = { loc: n };
         this.pins[n] = disc;
