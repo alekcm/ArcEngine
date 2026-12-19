@@ -93,6 +93,7 @@ function prepareMap() {
     globalThis.EUMap = env.get('EUMap');
     world._atlas = map.atlas;
     world._map = map; world._materials = {}; world._tiles = {}; world._areaTiles = {}; world._cityRadii = {}; world._cityTemplates = {};
+    world._distantOverviewCities = {}; world._distantPieces = {}; world._areaInfluence = new Map(); world._areaClaims = new Map(); world._influenceKey = ''; world._schematic = false;
     world._ownerRows = new Map(); world._offLimits = new Set(); world._landTexture = null;
     world._selectRing = null; world._hoverRing = null; world._hoverName = null; world._hoverCb = null;
     world._selection = null; world._selectionArea = null; world._political = true; world._layer = 'political';
@@ -399,16 +400,31 @@ test('the world view drops city miniatures and keeps Areas and armies', () => {
         world.camera = camera;
         world._homeView = { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, target: camera.target.clone() };
         world._buildCities();
+        world._buildDistantOverviewCities();
         assert.equal(Object.keys(world._tiles).length, 377);
+        const remote = world._distantOverviewCities.Mexico;
+        const inland = world._distantOverviewCities.Samarkand;
+        assert.ok(remote && remote.port && inland && !inland.port, 'ports have an anchor marker, inland towns do not');
+        assert.ok(remote.radius >= world._cityRadii.Mexico * 5, 'overview cities are several times larger');
+        assert.deepEqual(remote.port.metadata, { kind: 'province', name: 'Mexico' });
+        assert.equal(remote.root.isEnabled(), false, 'overview marker is hidden close up');
         assert.ok(Object.values(world._tiles).every(mesh => mesh.isEnabled()));
         world.setWorldMode(true);
         assert.equal(world._worldMode, true);
         assert.equal(world._schematic, true);
         assert.ok(Object.values(world._tiles).every(mesh => !mesh.isEnabled()), 'individual cities drop out');
         assert.ok(world._cityParts.every(mesh => !mesh.isEnabled()), 'towers and roofs drop out too');
+        assert.ok(remote.root.isEnabled() && remote.port.isEnabled(), 'large city and port remain visible on the world view');
+        world.setProvinceOwner('Mexico', 'france');
+        assert.equal(remote.face.material.diffuseColor.toHexString().toLowerCase(), globalThis.EUPresentation.color('france').toLowerCase(), 'owner colours update');
+        assert.equal(world._tiles.Mexico.isEnabled(), false, 'a changed owner does not restore the small city on overview');
+        world._offLimits.add(map.provinceByName.Mexico.area); world._refreshClosedLand();
+        assert.equal(remote.face.material.diffuseColor.toHexString().toLowerCase(), '#69756a', 'closed city is muted');
+        world._offLimits.clear();
         world.setWorldMode(false);
         assert.equal(world._schematic, false);
         assert.ok(Object.values(world._tiles).every(mesh => mesh.isEnabled()), 'zooming back restores them');
+        assert.equal(remote.root.isEnabled(), false, 'zoom-in removes the large marker');
         assert.ok(world._cityParts.every(mesh => mesh.isEnabled()));
         world._focusTween = null;
         camera.radius = 6500;
@@ -683,6 +699,29 @@ test('influence discs and claim shields stay on their own Area and never overlap
         const p = atlas.areaLabels.BURGUNDY, spots = world._fitTokensInArea('BURGUNDY', p, d, 5, 2);
         assert.equal(world._insideArea('BURGUNDY', p.x - 2 * d * 1.12, p.z + d * 1.1, d * .42), false);
         spots.forEach((a, i) => spots.slice(i + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= d, 'overlap')));
+    } finally { env.engine.dispose(); }
+});
+
+test('distant influence and claim tokens enlarge for overview and shrink again on zoom-in', () => {
+    const env = scene(); prepareMap();
+    try {
+        world._schematic = false;
+        world._areaInfluence = new Map([['MEXICO', [{ realm: 'castile', value: 1 }]], ['SEINE', [{ realm: 'france', value: 1 }]]]);
+        world._areaClaims = new Map([['MEXICO', [{ realm: 'castile' }]]]);
+        world._refreshInfluenceTokens(world._areaInfluence, world._areaClaims);
+        const width = name => {
+            const mesh = env.scene.getMeshByName(name); assert.ok(mesh, name);
+            mesh.computeWorldMatrix(true); const b = mesh.getBoundingInfo().boundingBox;
+            return b.maximumWorld.x - b.minimumWorld.x;
+        };
+        const distant = 'influence:MEXICO:castile:0', european = 'influence:SEINE:france:0', claim = 'claimBody:MEXICO:castile';
+        const near = width(distant), nearClaim = width(claim), eu = width(european);
+        world._schematic = true; world._applySchematic();
+        assert.ok(width(distant) > near * 2.4, 'distant influence grows at map scale');
+        assert.ok(width(claim) > nearClaim * 2.4, 'distant claim grows at map scale');
+        assert.ok(Math.abs(width(european) - eu) < .01, 'European tokens keep their size');
+        world._schematic = false; world._applySchematic();
+        assert.ok(Math.abs(width(distant) - near) < .01, 'detailed view restores token size');
     } finally { env.engine.dispose(); }
 });
 
