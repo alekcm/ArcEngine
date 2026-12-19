@@ -346,7 +346,7 @@ const EUHud = {
         const inTip = !!(this._els.codexTip && termEl && typeof this._els.codexTip.contains === 'function' && this._els.codexTip.contains(termEl));
         const inInteractive = !!(termEl && typeof termEl.closest === 'function' && termEl.closest('button, a, summary') && !inTip);
         if (termEl && !inInteractive) {
-            if (termEl.dataset.term === 'spyNetwork') { stop(); this.openSpyNetworkReference(); return; }
+            if (termEl.dataset.term === 'spyNetwork' || termEl.dataset.term === 'developmentCard') { stop(); this.openCardReference(termEl.dataset.term === 'spyNetwork' ? 'DIP-05' : 'ADM-02'); return; }
             if (event.stopPropagation) event.stopPropagation();
             this._showCodexFor(termEl, true, inTip);
             return;
@@ -979,9 +979,11 @@ const EUHud = {
     },
 
     /** A read-only card reference, independent of the card currently being inspected. */
-    openSpyNetworkReference() {
+    openSpyNetworkReference() { return this.openCardReference('DIP-05'); },
+    openCardReference(group) {
         const P = EUPresentation;
-        const face = typeof EU_DATA !== 'undefined' && EU_DATA.cards?.cards?.find(c => c.group === 'DIP-05');
+        const face = typeof EU_DATA !== 'undefined' && EU_DATA.cards?.cards?.find(c => c.group === group);
+        const power = group === 'ADM-02' ? 'adm' : 'dip';
         const dialog = this._els.referenceCard, body = this._els.referenceBody;
         if (!face || !dialog || !body) return;
         this._hideCodex(true);
@@ -989,11 +991,11 @@ const EUHud = {
         const text = P.cardText(face);
         const lines = Array.isArray(text) ? text : String(text || '').split('\n');
         const rules = lines.map(line => {
-            const match = String(line).match(/^-\s*\*\*(\d+)\s*—\s*(.+?)\*\*(.*)$/);
+            const match = String(line).match(/^-\s*\*\*(\d+|X)\s*—\s*(.+?)\*\*(.*)$/);
             return `<p>${match ? P.mpChip('dip', match[1]) + ' ' + P.rich('**' + match[2] + '**' + match[3]) : P.rich(line)}</p>`;
         }).join('');
         const cost = face.cost || {};
-        body.innerHTML = `<div class="card-detail" style="--deck:${P.esc(deck[2])}"><div class="detail-illustration ${art ? '' : 'engraved'}">${art ? `<img src="${P.esc(art)}" alt="">` : P.icon(deck[1])}<div class="detail-heading"><span class="detail-deck">${P.icon(deck[1])}${P.esc(P.deckLabel(face.deck))} · ${P.mpChip('dip', cost.dip || 0)}</span><span class="eyebrow">${P.esc(face.group)} · ${P.esc(P.cardType(face.type))}</span><h2 id="eu-reference-card-title">${P.esc(P.title(face.title))}</h2><p class="original-title">${P.esc(face.title)}</p></div></div><div class="detail-copy"><p class="reference-card-note">${ru ? 'Справочная копия карты действия — не означает, что она есть у вас в руке или в игре.' : 'Reference copy of an action card; this does not mean you hold it or have it in play.'}</p><div class="rules-text">${rules}</div><div class="card-uses"><b>${ru ? 'Использований' : 'Uses'}: ${P.esc(face.uses)}</b><span>${ru ? 'Стоимость каждого действия указана в дипломатической власти; использование расходуется отдельно.' : 'Each action costs the indicated diplomatic power and consumes one use separately.'}</span></div></div></div>`;
+        body.innerHTML = `<div class="card-detail" style="--deck:${P.esc(deck[2])}"><div class="detail-illustration ${art ? '' : 'engraved'}">${art ? `<img src="${P.esc(art)}" alt="">` : P.icon(deck[1])}<div class="detail-heading"><span class="detail-deck">${P.icon(deck[1])}${P.esc(P.deckLabel(face.deck))} · ${P.mpChip(power, cost[power] || 0)}</span><span class="eyebrow">${P.esc(face.group)} · ${P.esc(P.cardType(face.type))}</span><h2 id="eu-reference-card-title">${P.esc(P.title(face.title))}</h2><p class="original-title">${P.esc(face.title)}</p></div></div><div class="detail-copy"><p class="reference-card-note">${ru ? 'Справочная копия карты действия — не означает, что она есть у вас в руке или в игре.' : 'Reference copy of an action card; this does not mean you hold it or have it in play.'}</p><div class="rules-text">${rules}</div><div class="card-uses"><b>${ru ? 'Использований' : 'Uses'}: ${P.esc(face.uses)}</b><span>${ru ? 'Стоимость каждого действия указана в очках власти; использование расходуется отдельно.' : 'Each action costs the indicated monarch power and consumes uses separately.'}</span></div></div></div>`;
         if (!dialog.open) dialog.showModal();
     },
 
@@ -2352,7 +2354,12 @@ const EUHud = {
                 const i = line.indexOf(':');
                 return P.rich('**' + line.slice(0, i + 1) + '**' + line.slice(i + 1));
             }
-            return P.rich(line);
+            const rendered = P.rich(card.title === 'Commercial Growth' ? line.replace(/^\\\*\s*/, '') : line);
+            if (card.title === 'Commercial Growth') {
+                return rendered.replace(P._isRu() ? /«Развитие»/ : /<em>Development<\/em>/,
+                    match => `<span class="eu-term" data-term="developmentCard" tabindex="0" role="button">${match}</span>`);
+            }
+            return rendered;
         };
         const usesHtml = kind === 'hand' && Number(card.uses) > 0
             ? `<div class="card-uses"><b>Использований: ${P.esc(card.uses)}</b><span>Число использований считается отдельно от стоимости власти монарха.</span></div>` : '';

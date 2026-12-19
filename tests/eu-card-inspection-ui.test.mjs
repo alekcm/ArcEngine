@@ -285,3 +285,31 @@ test('colonization window lets players choose how many colonists to spend', () =
     assert.match(body.innerHTML, /data-colonize-count="3"/);
     assert.doesNotMatch(body.innerHTML, /data-colonize-count="4"/);
 });
+
+test('Commercial Growth explains expanded trade and links to a read-only Development card', () => {
+    const {hud, body, dialog, env} = ui();
+    const face = env.get('EU_DATA').cards.cards.find(c => c.title === 'Commercial Growth' && c.group === 'ADM-04');
+    hud._hand = [{...face, instance:'growth', paid:true}]; hud.openCard('growth','hand');
+    assert.match(body.innerHTML, /data-term="expandedTrade"/);
+    assert.match(body.innerHTML, /data-term="developmentCard"/);
+    const original = body.innerHTML;
+    const referenceBody = {innerHTML:''};
+    const referenceCard = {open:false, showModal() { this.open=true; }, close() { this.open=false; }};
+    hud._els.referenceCard = referenceCard; hud._els.referenceBody = referenceBody;
+    const term = {dataset:{term:'developmentCard'}, closest: selector => selector === '[data-term]' ? term : null};
+    hud._click({target:term, preventDefault(){}, stopPropagation(){}});
+    assert.equal(referenceCard.open,true); assert.equal(dialog.open,true); assert.equal(body.innerHTML,original);
+    assert.match(referenceBody.innerHTML,/Развитие/);
+    for (const action of ['Развить провинцию', 'Интегрировать область', 'Миссионеры']) assert.match(referenceBody.innerHTML, new RegExp(action));
+    assert.match(referenceBody.innerHTML,/Использований: 4/);
+    assert.doesNotMatch(referenceBody.innerHTML,/data-card-play|data-card-keep/);
+});
+
+test('Commercial Growth links are available in English too', () => {
+    const {hud, body, env} = ui();
+    env.get('EUI18n').lang = 'en';
+    const face = env.get('EU_DATA').cards.cards.find(c => c.group === 'ADM-04');
+    hud._hand = [{...face, instance:'growth-en', paid:true}]; hud.openCard('growth-en','hand');
+    assert.match(body.innerHTML, /data-term="expandedTrade"/);
+    assert.match(body.innerHTML, /data-term="developmentCard"/);
+});

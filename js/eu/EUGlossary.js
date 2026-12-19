@@ -612,6 +612,24 @@ const EUGlossary = {
             ],
             related: ['ducats', 'stability', 'act.collect'],
         },
+        expandedTrade: {
+            icon: 'globe', tone: 'dip', cat: ['Торговля', 'Trade'],
+            title: ['Жетон расширенной торговли', 'Expanded Trade token'],
+            summary: ['Отмечает торговый узел, в котором торговля может принести больше дохода всем участвующим державам.', 'Marks a Trade Node where trade can pay higher income to all participating Realms.'],
+            rules: [
+                ['Положите жетон на выбранный узел. Он относится к узлу, а не к державе, и остаётся там для следующих действий торговли.', 'Place the token on the chosen node. It belongs to the node, not a Realm, and remains there for future Trade actions.'],
+                ['Когда в этом узле торгуют, все получающие доход державы читают красный столбец карты торговли вместо зелёного. Правила купцов, связи и торговой мощи не меняются.', 'When trading in that node, all Realms collecting income use the red column of the Trade Card instead of the green one. Merchant, connection and Trade Power rules still apply.'],
+                ['Например, если в вашей строке указано 5 / 8 дукатов, в обычном узле вы получите 5, а в расширенном — 8.', 'For example, if your income row shows 5 / 8 Ducats, you receive 5 in a regular node and 8 in an expanded one.'],
+            ],
+            related: ['tradeNode', 'tradePower', 'act.trade'],
+        },
+        developmentCard: {
+            icon: 'book', tone: 'adm', cat: ['Карты', 'Cards'],
+            title: ['Развитие', 'Development'],
+            summary: ['Карта действия из административной колоды. Нажмите, чтобы открыть полный текст карты.', 'An administrative action card. Click to open its full text.'],
+            rules: [['Для скидки «Роста торговли» карта должна быть выложена в игру, а не просто находиться в руке.', 'For the Commercial Growth discount, the card must be in play, not merely in your hand.']],
+            related: ['displayCard', 'adm'],
+        },
         tradeNode: {
             icon: 'globe', tone: 'dip', cat: ['Торговля', 'Trade'],
             title: ['Торговый узел', 'Trade Node'],
@@ -1250,6 +1268,7 @@ const EUGlossary = {
     /** Glossary phrase stems/forms for auto-underlining in prose (lowercased). */
     termPhrases: {
         ru: [
+            ['жетон расширенной торговли', 'expandedTrade'], ['жетона расширенной торговли', 'expandedTrade'], ['расширенной торговли', 'expandedTrade'],
             ['суммарный административный навык', 'administrativeSkill'], ['административный навык', 'administrativeSkill'], ['административного навыка', 'administrativeSkill'],
             ['династический брак', 'marriage'], ['династического брака', 'marriage'], ['династическому браку', 'marriage'],
             ['династическим браком', 'marriage'], ['династическом браке', 'marriage'], ['династические браки', 'marriage'],
@@ -1374,6 +1393,7 @@ const EUGlossary = {
             ['торговля', 'act.trade'], ['торговли', 'act.trade'], ['торговлю', 'act.trade'], ['торговле', 'act.trade'],
         ],
         en: [
+            ['expanded trade token', 'expandedTrade'], ['expanded trade tokens', 'expandedTrade'],
             ['administrative skill total', 'administrativeSkill'], ['administrative skill', 'administrativeSkill'],
             ['royal marriage', 'marriage'], ['royal marriages', 'marriage'],
             ['disputed succession', 'disputedSuccession'],
