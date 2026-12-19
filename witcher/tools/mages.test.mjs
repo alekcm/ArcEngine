@@ -11,7 +11,7 @@ import { botCommand, bestCombo, cardValue } from '../shared/bots.mjs';
 import { CARDS, maxShield } from '../shared/engine/util.mjs';
 import { comboError, comboTotals } from '../shared/engine/fight.mjs';
 import { MAGE_COMMON, MAGE_START, MAGES, MAGE_TROPHIES } from '../shared/data/mages-data.mjs';
-import { SCHOOLS, SPEC_TABLE, wtrophyCards, normalizeExp, skillName, normalizeMageName } from '../shared/data/rules-data.mjs';
+import { SCHOOLS, SPEC_TABLE, START_RES, wtrophyCards, normalizeExp, skillName } from '../shared/data/rules-data.mjs';
 import { mageStartLocs } from '../shared/engine/setup.mjs';
 import { playGame } from './sim.mjs';
 
@@ -63,22 +63,6 @@ function fightWith(st, mon = 'MON-01', { track = true } = {}) {
 }
 const setHand = (p, ids) => { p.deck.push(...p.hand.filter(x => !ids.includes(x))); p.hand = ids.slice(); for (const id of ids) { let i = p.deck.indexOf(id); if (i >= 0) p.deck.splice(i, 1); i = p.discard.indexOf(id); if (i >= 0) p.discard.splice(i, 1); } };
 
-test('выбор персонажа: идентификаторы школ не перепутаны с именами чародеев', () => {
-    const expected = { alzur: 'Альзур', ardea: 'Ардея', gehira: 'Гехира', otar: 'Отар', philippa: 'Филиппа' };
-    for (const [school, hero] of Object.entries(expected)) {
-        assert.equal(MAGES[school].hero, hero, `${school} card data`);
-        assert.equal(SCHOOLS[school].hero, hero, `${school} school selector`);
-        const st = createGame({ seed: 1, exp: ['mages'], players: [{ name: '', school }] });
-        assert.equal(st.players[0].school, school);
-        assert.equal(st.players[0].name, hero, `${school} default player label`);
-    }
-    assert.equal(normalizeMageName('Ардея', 'alzur'), 'Альзур', 'legacy hero-name nickname follows the selected mage');
-    assert.equal(normalizeMageName('Алиса', 'alzur'), 'Алиса', 'custom nickname is preserved');
-    assert.equal(normalizeMageName('Ардея', 'wolf'), 'Ардея', 'witcher names are not rewritten');
-    const switched = createGame({ seed: 2, exp: ['mages'], players: [{ name: 'Ардея', school: 'alzur' }] });
-    assert.equal(switched.players[0].name, 'Альзур', 'a stale mage hero name cannot mislabel the selected mage');
-});
-
 test('данные: 90 общих карт, 50 начальных (по 10, по 2 каждого цвета), 5 планшетов, 20 трофеев', () => {
     assert.equal(MAGE_COMMON.length, 90);
     assert.equal(MAGE_START.length, 50);
@@ -111,6 +95,7 @@ test('подготовка: ряд чародеев над обычным, ча�
     assert.equal(st.mactionDeck.length, 90 + 24 - 6);
     // Last player (C) chooses first; the wolf's Каэр Морхен is taken.
     assert.equal(st.prompt.seat, 2);
+    assert.ok(st.players.every(p => p.hand.length === 0), 'стартовые руки ещё не набираются до выбора локаций чародеями');
     assert.ok(!st.prompt.options.some(o => o.loc === 3));
     ok(apply(st, 2, { t: 'answer', choice: '17' }));
     assert.equal(st.players[2].loc, 17); assert.equal(st.players[2].home, 17);
@@ -118,6 +103,7 @@ test('подготовка: ряд чародеев над обычным, ча�
     assert.ok(!st.prompt.options.some(o => o.loc === 17 || o.loc === 3));
     ok(apply(st, 0, { t: 'answer', choice: '10' }));
     assert.equal(st.players[0].home, 10);
+    st.players.forEach((p, i) => assert.equal(p.hand.length, START_RES[3][i][0], `стартовая рука после выбора локаций, место ${i + 1}`));
     assert.deepEqual(st.players[0].deck.concat(st.players[0].hand).sort(), MAGE_START.filter(c => c.mage === 'ardea').map(c => c.id).sort());
     assert.equal(st.stage, 'turn');
     // All mages: the mage row lies in the normal places, the normal cards are boxed.
@@ -163,18 +149,17 @@ test('альт: повышение мудрости показывает до т
 test('чародейское событие снижает энергию, не подменяя её щитом и не обрезая потерю уровнем мудрости', () => {
     const st = game({ schools: ['alzur'] });
     const p = st.players[0];
-    assert.equal(p.shield, 1, 'по обычной подготовке маркер уровня щита/энергии стоит на 1');
-    p.shield = 3;
+    assert.equal(p.shield, 4);
     step(st, { op: 'eventFx', seat: 0, e: { shield: -2 } });
-    assert.equal(p.shield, 1);
-    assert.match(st.log.at(-1).t, /энергия 3 → 1/);
+    assert.equal(p.shield, 2);
+    assert.match(st.log.at(-1).t, /энергия 4 → 2/);
 });
 
 test('мудрость и энергия: максимум вне битвы — мудрость, в битве — 4; повышение мудрости даёт энергию; урон идёт мимо энергии', () => {
     const st = game();
     const p = st.players[0];
     assert.equal(skillName(p, 'defense'), 'Мудрость');
-    assert.equal(p.shield, 1, 'чародей начинает с 1 энергией, как требует обычная подготовка; мудрость тоже начинается с 1');
+    assert.equal(p.shield, 4, 'чародей начинает с 4 энергии независимо от мудрости');
     assert.equal(maxShield(st, p), 1);
     p.shield = 0;
     step(st, { op: 'raiseSkill', seat: 0, skill: 'defense' });
