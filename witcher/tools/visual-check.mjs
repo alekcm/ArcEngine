@@ -71,7 +71,7 @@ try {
         const root = board.sk.mini.root;
         if (showGuide) {
             // Temporary outline of the printed circle measured from the original strip artwork.
-            const guide = BABYLON.MeshBuilder.CreateTorus('dagon-spot-guide', { diameter: 0.54, thickness: 0.025, tessellation: 72 }, board.scene);
+            const guide = BABYLON.MeshBuilder.CreateTorus('dagon-spot-guide', { diameter: 0.68, thickness: 0.025, tessellation: 72 }, board.scene);
             guide.position.copyFrom(root.position);
             guide.position.y += 0.015;
             const material = new BABYLON.StandardMaterial('dagon-spot-guide-material', board.scene);
