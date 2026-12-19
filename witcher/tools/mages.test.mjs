@@ -11,7 +11,7 @@ import { botCommand, bestCombo, cardValue } from '../shared/bots.mjs';
 import { CARDS, maxShield } from '../shared/engine/util.mjs';
 import { comboError, comboTotals } from '../shared/engine/fight.mjs';
 import { MAGE_COMMON, MAGE_START, MAGES, MAGE_TROPHIES } from '../shared/data/mages-data.mjs';
-import { SCHOOLS, SPEC_TABLE, wtrophyCards, normalizeExp, skillName } from '../shared/data/rules-data.mjs';
+import { SCHOOLS, SPEC_TABLE, START_RES, wtrophyCards, normalizeExp, skillName } from '../shared/data/rules-data.mjs';
 import { mageStartLocs } from '../shared/engine/setup.mjs';
 import { playGame } from './sim.mjs';
 
@@ -95,6 +95,7 @@ test('подготовка: ряд чародеев над обычным, ча�
     assert.equal(st.mactionDeck.length, 90 + 24 - 6);
     // Last player (C) chooses first; the wolf's Каэр Морхен is taken.
     assert.equal(st.prompt.seat, 2);
+    assert.ok(st.players.every(p => p.hand.length === 0), 'стартовые руки ещё не набираются до выбора локаций чародеями');
     assert.ok(!st.prompt.options.some(o => o.loc === 3));
     ok(apply(st, 2, { t: 'answer', choice: '17' }));
     assert.equal(st.players[2].loc, 17); assert.equal(st.players[2].home, 17);
@@ -102,6 +103,7 @@ test('подготовка: ряд чародеев над обычным, ча�
     assert.ok(!st.prompt.options.some(o => o.loc === 17 || o.loc === 3));
     ok(apply(st, 0, { t: 'answer', choice: '10' }));
     assert.equal(st.players[0].home, 10);
+    st.players.forEach((p, i) => assert.equal(p.hand.length, START_RES[3][i][0], `стартовая рука после выбора локаций, место ${i + 1}`));
     assert.deepEqual(st.players[0].deck.concat(st.players[0].hand).sort(), MAGE_START.filter(c => c.mage === 'ardea').map(c => c.id).sort());
     assert.equal(st.stage, 'turn');
     // All mages: the mage row lies in the normal places, the normal cards are boxed.

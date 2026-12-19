@@ -112,7 +112,9 @@ export function createGame(opts) {
         else { state.mrow = row; state.mactionDeck = deck; }
     }
 
-    // 10. Players.
+    // 10. Players. In a game with mages, defer the starting draw until after their setup
+    // location choices (Чародеи p. 4, step 5; then continue the base setup).
+    const startingHandSteps = [];
     lobby.forEach((lp, seat) => {
         const school = SCHOOLS[lp.school] ? lp.school : 'wolf';
         const mage = !!SCHOOLS[school].mage;
@@ -131,7 +133,8 @@ export function createGame(opts) {
             ...(state.exp.includes('legendary') ? { ruins: [] } : {}),
         };
         state.players.push(p);
-        drawCards(state, p, cards);
+        if (mageSeats.length) startingHandSteps.push({ op: 'setupStartingHand', seat, cards });
+        else drawCards(state, p, cards);
     });
     log(state, 'Партия началась: ' + state.players.map(p => `${p.name} (${SCHOOLS[p.school].school})`).join(', '));
 
@@ -146,6 +149,7 @@ export function createGame(opts) {
     // «Чародеи» (p. 4, step 5): after the witchers, each mage — from the last player backwards —
     // picks a free school location and starts there.
     for (const seat of mageSeats.slice().reverse()) state.queue.push({ op: 'mageStartAsk', seat });
+    state.queue.push(...startingHandSteps);
     if (n >= 4) for (const p of state.players) state.queue.push({ op: 'setupSkillAsk', seat: p.seat });
     state.queue.push({ op: 'beginGame' });
     run(state);
@@ -184,6 +188,9 @@ STEPS.mageStartDo = (state, step) => {
     const n = Number(step.choice);
     p.loc = n; p.home = n;
     log(state, `${p.name} начинает игру в локации ${LOC[n].name} — она становится локацией школы чародея`);
+};
+STEPS.setupStartingHand = (state, step) => {
+    drawCards(state, state.players[step.seat], step.cards);
 };
 STEPS.setupSkillAsk = (state, step) => {
     const p = state.players[step.seat];
