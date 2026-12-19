@@ -293,10 +293,46 @@ const EUWorld3D = {
         this._roads = merged ? [] : tubes;
     },
 
+    /** The printed sea borders that actually divide waters. A branch with a
+     *  loose end out in open water — touching neither a coast nor another
+     *  border — divides nothing and is left off the water (the Trade Node that
+     *  stands at its tip stays where it is). */
+    _dividingSeaBorders() {
+        const borders = (this._atlas && this._atlas.seaBorders || []).filter(b => b.pts && b.pts.length >= 2);
+        const M = typeof EUMap !== 'undefined' ? EUMap : null;
+        if (!M || !M.nearestCoast || !this._atlas) return borders;
+        const SNAP = 30;
+        const segDist = (p, a, b) => {
+            const dx = b[0] - a[0], dz = b[1] - a[1], len = dx * dx + dz * dz;
+            let t = len ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / len : 0;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            return Math.hypot(p[0] - (a[0] + dx * t), p[1] - (a[1] + dz * t));
+        };
+        const [left, bottom, right, top] = this._atlas.projection && this._atlas.projection.frame || [-Infinity, -Infinity, Infinity, Infinity];
+        const attached = (p, self) => {
+            if (Math.min(p[0] - left, right - p[0], p[1] - bottom, top - p[1]) <= SNAP) return true;
+            if (M.nearestCoast(this._atlas, p[0], p[1]).dist <= SNAP) return true;
+            for (const other of borders) {
+                if (other === self) continue;
+                const pts = other.pts;
+                for (let i = 0; i + 1 < pts.length; i++) if (segDist(p, pts[i], pts[i + 1]) <= SNAP) return true;
+            }
+            return false;
+        };
+        return borders.filter(b => {
+            const pts = b.pts, head = attached(pts[0], b), tail = attached(pts[pts.length - 1], b);
+            // One end attached, the other loose, and short: a branch. A line loose at
+            // both ends is a fragment of a chain drawn through islands and stays.
+            if (head === tail) return true;
+            let len = 0;
+            for (let i = 0; i + 1 < pts.length; i++) len += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+            return len >= 1500;
+        });
+    },
     /** Engraved dividing lines between Sea Zones and oceans matching the printed board,
      *  plus blue dashed loops around island Areas and A–I cross-ocean sea-link badges. */
     _buildSeaBoundaries() {
-        const borders = this._atlas && this._atlas.seaBorders;
+        const borders = this._dividingSeaBorders();
         if (!borders || !borders.length) return;
         const segments = borders.map(b => b.pts).filter(pts => pts && pts.length >= 2);
         if (!segments.length) return;
@@ -490,10 +526,10 @@ const EUWorld3D = {
             const distant = !!(authored && authored.distant);
             const radius = maritime ? (distant ? TRADE_MARKER * 2.4 : TRADE_MARKER * 1.12) : TRADE_MARKER * .92;
             const baseY = maritime ? 5.2 : 34.4;
-            // A maritime node sits right beside the slot box of its first Sea Zone
-            // (the printed node medallion), never off on its own with lines leading away.
-            const anchor = (maritime && this._tradeNodeBySlots(zones, atlasSlots, radius))
-                || authored || (zones.length && this._map.seaPositionOf(zones[0])) || this._tradeAnchor(node.raw);
+            // A maritime node stands where the printed board puts it: at the
+            // meeting point of its Sea Zones (a strait, a cape), with no lines
+            // leading away to the zones' slot boxes.
+            const anchor = authored || (zones.length && this._map.seaPositionOf(zones[0])) || this._tradeAnchor(node.raw);
             if (!anchor) continue;
 
             const marker = BABYLON.MeshBuilder.CreateCylinder('trade:' + key,
@@ -1018,34 +1054,6 @@ const EUWorld3D = {
         const totalW = slots * cell + (slots - 1) * gap;
         return { scale, cell, gap, totalW, halfW: totalW / 2 + 8 * scale, halfH: cell / 2 + 7 * scale };
     },
-    /** Where a maritime Trade Node's medallion stands: flush against the slot box
-     *  of its first Sea Zone, on whichever side of the box is open water furthest
-     *  from the coast (so the merchants and pirates around it stay afloat too). */
-    _tradeNodeBySlots(zones, atlasSlots, radius) {
-        const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
-        for (const zoneName of zones) {
-            const slotPos = atlasSlots[zoneName];
-            const seaMeta = G && typeof G.sea === 'function' ? G.sea(zoneName) : null;
-            const slots = Number(seaMeta && seaMeta.slots) || 0;
-            if (!slotPos || slots <= 0) continue;
-            const { halfW, halfH } = this._slotBox(zoneName, slots);
-            const pad = radius + 10;
-            const spots = [
-                { x: slotPos.x, z: slotPos.z + halfH + pad }, { x: slotPos.x, z: slotPos.z - halfH - pad },
-                { x: slotPos.x - halfW - pad, z: slotPos.z }, { x: slotPos.x + halfW + pad, z: slotPos.z },
-            ];
-            const coast = typeof EUMap !== 'undefined' && EUMap.nearestCoast && this._atlas
-                ? p => EUMap.nearestCoast(this._atlas, p.x, p.z).dist : () => 0;
-            let best = null, bestDist = -1;
-            for (const spot of spots) {
-                if (this._onLand(spot.x, spot.z)) continue;
-                const d = coast(spot);
-                if (d > bestDist) { best = spot; bestDist = d; }
-            }
-            return best || spots[0];
-        }
-        return null;
-    },
     /** Even-odd test against the printed land outlines (holes included). */
     _onLand(x, z) {
         if (!this._atlas || typeof EUMap === 'undefined' || !EUMap._insideRings) return false;
@@ -1201,6 +1209,8 @@ const EUWorld3D = {
         this._buildColonialRoads();
         this._lines('areaBorders', Object.entries(this._atlas.areas || {})
             .filter(([area]) => !this._colonial.has(area)).flatMap(([, rings]) => rings), 33.2, '#f0e5bf', .75);
+        // The pre-cut distant pieces are outlined the same way as Europe's Areas.
+        this._lines('pieceBorders', Object.values(this._atlas.distantPieces || {}).flatMap(t => t.rings || []), 33.2, '#f0e5bf', .75);
         this._lines('coastline', this._atlas.land.flatMap(l => l.rings), 33, '#ddcf9f', .65);
         this._buildSeaBoundaries();
         this._buildTradeLayer();
@@ -1429,7 +1439,7 @@ const EUWorld3D = {
             if (!closed && !owner) { mesh.setEnabled(false); continue; }
             const mat = this._mat('piece:' + (closed ? 'closed' : owner), closed ? '#58665e' : this.colorForRealm(owner));
             mat.diffuseTexture = this._landTexture;
-            mesh.material = mat; mesh.setEnabled(!this._schematic);
+            mesh.material = mat; mesh.setEnabled(true);
             mesh.metadata.offLimits = closed;
         }
         for (const [board, mesh] of Object.entries(this._distantBoards || {})) mesh.setEnabled(closedBoard(board));
@@ -1519,23 +1529,23 @@ const EUWorld3D = {
     },
 
     /** The harbour of a port town: a small anchor token set into the edge of the
-     *  town's disc, on the side facing its Sea Zone and jutting out past the rim,
+     *  town's disc, on the side facing the water and jutting out past the rim,
      *  so it reads as that town's port rather than as an interface icon. */
     _buildPortToken(p, radius, island) {
         const info = this._portInfo(p.name);
         if (!info) return;
-        // The token stands on the shore itself: at the nearest piece of coastline
-        // that still lies inside the town's Area (sideways from the town if need
-        // be), pulled just far enough inland to sit wholly on land. The anchor's
-        // flukes point out to sea.
-        const d = radius * .92, off = radius * .8;
-        let dx = -.72, dz = -.7, x = p.x + dx * off, z = p.z + dz * off;
-        const shore = this._portShore(p, d * .55);
-        if (shore) {
-            const len = Math.hypot(shore.wx - shore.x, shore.wz - shore.z);
-            if (len > .01) { dx = (shore.wx - shore.x) / len; dz = (shore.wz - shore.z) / len; }
-            x = shore.x; z = shore.z;
+        // The token hangs on the town's disc by its ring (the top of the anchor)
+        // and juts out past the rim on the side facing the water, flukes to sea:
+        // toward the nearest point of the coastline (EUMap.nearestCoast), not
+        // toward the Sea Zone's name far offshore.
+        let dx = -.72, dz = -.7;
+        const coast = p.coast || (typeof EUMap !== 'undefined' && EUMap.nearestCoast && this._atlas ? EUMap.nearestCoast(this._atlas, p.x, p.z) : null);
+        const toward = coast && Number.isFinite(coast.x) ? coast : (typeof this._map.seaPositionOf === 'function' && info.seas.length ? this._map.seaPositionOf(info.seas[0]) : null);
+        if (toward && Number.isFinite(toward.x)) {
+            const len = Math.hypot(toward.x - p.x, toward.z - p.z);
+            if (len > .5) { dx = (toward.x - p.x) / len; dz = (toward.z - p.z) / len; }
         }
+        const d = radius * .92, off = radius * .8, x = p.x + dx * off, z = p.z + dz * off;
         const faceUV = [new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, 1, 1)];
         const token = BABYLON.MeshBuilder.CreateCylinder('port:' + p.name, { diameter: d, height: 2.6, tessellation: 20, faceUV }, this.scene);
         token.position.set(x, 37.4, z);
@@ -1546,44 +1556,6 @@ const EUWorld3D = {
         this._cityParts.push(token);
         this._portTokens[p.name] = token;
         token.isVisible = this._tiles[p.name] ? this._tiles[p.name].isVisible : true;
-    },
-    /** The shore point for a port token: the coastline vertex nearest the town
-     *  whose inland-shifted token spot (by `inset`) lies inside the town's Area
-     *  and on land. Returns {x, z} for the token and {wx, wz} the water it faces. */
-    _portShore(p, inset) {
-        if (typeof EUMap === 'undefined' || !EUMap._insideRings || !this._atlas) return null;
-        const rings = this._atlas.areas && this._atlas.areas[p.area];
-        if (!rings || !rings.length) return null;
-        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-        for (const ring of rings) for (const [x, z] of ring) {
-            if (x < minX) minX = x; if (x > maxX) maxX = x; if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
-        }
-        let best = null, bestD = Infinity;
-        for (const land of this._atlas.land || []) for (const ring of land.rings || []) {
-            for (let i = 0; i < ring.length; i++) {
-                const a = ring[i], b = ring[(i + 1) % ring.length];
-                for (const t of [0, .5]) {
-                    const cx = a[0] + (b[0] - a[0]) * t, cz = a[1] + (b[1] - a[1]) * t;
-                    if (cx < minX || cx > maxX || cz < minZ || cz > maxZ) continue;
-                    const dist = Math.hypot(cx - p.x, cz - p.z);
-                    if (dist >= bestD) continue;
-                    // The segment's normal that points onto land is the inland side;
-                    // a thin spit (water again two token-widths in) is the last resort.
-                    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-                    const nx = -(b[1] - a[1]) / len, nz = (b[0] - a[0]) / len;
-                    for (const sgn of [1, -1]) {
-                        const x = cx + nx * sgn * inset, z = cz + nz * sgn * inset;
-                        if (!EUMap._insideRings(rings, x, z) || !this._onLand(x, z)) continue;
-                        const thin = !this._onLand(cx + nx * sgn * inset * 3, cz + nz * sgn * inset * 3);
-                        const score = thin ? dist + inset * 6 : dist;
-                        if (score >= bestD) break;
-                        best = { x, z, wx: cx - nx * sgn * inset, wz: cz - nz * sgn * inset }; bestD = score;
-                        break;
-                    }
-                }
-            }
-        }
-        return best;
     },
     /** Port token enamel: a black anchor on a pale disc (light blue for an island harbour). */
     _portMat(island) {

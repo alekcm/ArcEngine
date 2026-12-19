@@ -112,13 +112,19 @@ def main():
         if not europe.is_valid:
             europe = europe.buffer(0)
         nodes = info['nodes']
-        by_key = {n['key']: n for n in nodes}
+        anchors = info.get('anchors', [])
+        by_key = {n['key']: n for n in nodes + anchors}
+        land_parts = list(land.geoms) if hasattr(land, 'geoms') else [land]
+        node_points = {n['key']: Point(n['x'], n['z']) for n in nodes}
+        # The landmass each node stands on (or the nearest one for a label just offshore).
+        home = {k: min(land_parts, key=lambda part: part.distance(pt)) for k, pt in node_points.items()}
+        taken = set(id(part) for part in home.values())
         # A node's generator is the node itself plus its half of every road out
         # of it (node -> road midpoint). The pieces are the Voronoi regions of
         # these star-shaped generators, approximated by dense sample points
         # along the segments, so two road neighbours always meet at the midpoint
         # whatever third node sits nearby.
-        generators = {n['key']: [LineString([(n['x'], n['z']), (n['x'] + 0.01, n['z'])])] for n in nodes}
+        generators = {n['key']: [LineString([(n['x'], n['z']), (n['x'] + 0.01, n['z'])])] for n in nodes + anchors}
         for a, b in info['roads']:
             na, nb = by_key[a], by_key[b]
             mid = ((na['x'] + nb['x']) / 2, (na['z'] + nb['z']) / 2)
@@ -144,8 +150,16 @@ def main():
             key = n['key']
             region = unary_union(regions.get(key, [])).intersection(frame)
             star = unary_union(generators[key])
-            reach = star.buffer(max(320.0, min(0.42 * n["r"] / 0.58, 760.0)), quad_segs=12)
+            # Reach: wide enough that road neighbours' pieces flow into each
+            # other (the half-road is part of the star, so the band along the
+            # road is always covered), capped so a lone node stays local.
+            reach = star.buffer(max(360.0, min(0.5 * n["r"] / 0.58, 900.0)), quad_segs=12)
             piece = region.intersection(reach).intersection(land).difference(europe)
+            # A piece never straddles a strait onto a landmass that is another
+            # node's and not its own (Hormuz keeps to the southern shore).
+            for part in land_parts:
+                if part is not home[key] and id(part) in taken:
+                    piece = piece.difference(part)
             piece = piece.simplify(2.0, preserve_topology=True)
             if piece.is_empty or piece.area < 50:
                 piece = Point(n['x'], n['z']).buffer(60, quad_segs=10).intersection(land)

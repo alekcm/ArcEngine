@@ -189,7 +189,7 @@ this refinement.
 | `js/eu/EUView.js` | Public scenario metadata and existing private mission options |
 | `js/eu/EUAtlasData.js`, `js/eu/EUCardArt.js` | Generated presentation data |
 | `tools/make-eu-atlas.py`, `tools/eu-atlas-coordinates.json` | Offline atlas/art generation and reviewed anchors/guides |
-| `tools/eu-distant-nodes.mjs`, `tools/make-eu-distant-pieces.py` | Pre-cut distant-land pieces (`distantPieces`, one land polygon per distant town/Territory, Voronoi of the node-and-road stars clipped to land and off Europe) and whole-board theatre shades (`distantBoards`), written into the atlas for both sides: `node tools/eu-distant-nodes.mjs /tmp/eu-distant-nodes.json && python tools/make-eu-distant-pieces.py /tmp/eu-distant-nodes.json` (needs shapely + numpy) |
+| `tools/eu-distant-nodes.mjs`, `tools/make-eu-distant-pieces.py` | Pre-cut distant-land pieces (`distantPieces`, one land polygon per distant town/Territory, Voronoi of the node-and-road stars clipped to land and off Europe) and whole-board theatre shades (`distantBoards`), written into the atlas for both sides: `python tools/make-eu-atlas.py --skip-art && node tools/eu-distant-nodes.mjs /tmp/eu-distant-nodes.json && python tools/make-eu-distant-pieces.py /tmp/eu-distant-nodes.json` (needs shapely + numpy + pillow; the pieces step must follow every atlas rebuild) |
 | `assets/eu/CREDITS.md` | Asset provenance, font licenses and regeneration |
 
 No runtime npm dependencies, remote fonts or CDN requests were added. Optional
