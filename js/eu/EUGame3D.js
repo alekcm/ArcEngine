@@ -954,17 +954,17 @@ const EUGame3D = {
         } else if (phase === 'draw' && v.draw?.flow) {
             const f = v.draw.flow, chooser = (v.seats || []).find(s => Number(s.seat) === Number(f.seat));
             const name = chooser?.realm ? EUPresentation.realm(chooser.realm) : chooser?.name || 'игрок';
-            banner = { tone: 'info', icon: 'cards', text: f.stage === 'waiting' ? 'Сначала завершите ожидающее решение.' : f.stage === 'missions' ? (f.canFinishMissions ? 'При желании выберите или замените миссии, затем подтвердите выбор.' : 'Ожидаем завершения выбора миссий и стартовых решений.') : f.stage === 'settle'
+            banner = { tone: 'info', icon: 'cards', text: f.stage === 'waiting' ? 'Сначала завершите ожидающее решение.' : f.stage === 'missions' ? (f.canFinishMissions ? 'При желании выберите или замените миссии, затем подтвердите выбор.' : 'Ожидаем завершения выбора миссий и стартовых решений.') : (f.stage === 'settle' || f.canKeep)
                 ? (unpaid ? (f.initial ? 'Оставьте бесплатно до четырёх карт, остальные сбросьте. Персонажей можно назначить до завершения выбора.' : 'Оставьте или сбросьте взятые карты.') : 'Ожидаем, пока остальные игроки решат, какие карты оставить.')
                 : f.canChoose ? (f.stage === 'bonus' ? 'Можно взять дополнительную карту за 1 административную власть или пропустить.' : `Выберите колоду для карты. Осталось: ${f.remaining}.`)
-                : `Колоду выбирает ${name}.` };
+                : f.parallel ? 'Ожидаем, пока остальные игроки закончат выбирать карты.' : `Колоду выбирает ${name}.` };
         } else if (phase === 'draw') {
             if (!drawTaken) banner = { tone: 'info', icon: 'cards', text: T('guide.draw1'), buttons: [{ label: T('action.draw', null, 'Взять карты'), act: 'draw', primary: true }] };
             else if (unpaid) banner = { tone: 'info', icon: 'cards', text: T('guide.draw2', { cost: v.draw?.cost ?? 0, n: unpaid }) };
             else banner = { tone: 'info', icon: 'check', text: T('guide.draw3') };
         }
         if (phase === 'draw' && v.draw?.flow) {
-            steps.push({ text: v.draw.flow.stage === 'missions' ? 'Игроки завершают выбор миссий' : v.draw.flow.stage === 'settle' ? 'Игроки оставляют или сбрасывают карты' : 'Игроки выбирают колоды по очереди', active: true });
+            steps.push({ text: v.draw.flow.stage === 'missions' ? 'Игроки завершают выбор миссий' : v.draw.flow.stage === 'settle' ? 'Игроки оставляют или сбрасывают карты' : v.draw.flow.parallel ? 'Игроки одновременно выбирают колоды' : 'Игроки выбирают колоды по очереди', active: true });
             steps.push({ text: 'Переход к действиям — автоматически' });
         } else if (phase === 'draw') {
             steps.push({ text: T('guide.stepDraw'), done: drawTaken, active: !drawTaken, act: !drawTaken ? 'draw' : '' });

@@ -84,11 +84,17 @@ const EUContentUI = {
     },
     form(decision, command, id, disabled = false, eventId = null, optKey = null) {
         const esc = value => this.escape(value), variants = decision && decision.variants || [];
-        const fmt = s => this._eventRules(eventId, s, optKey);
-        const fmtPlain = s => this._eventPlain(eventId, s, optKey);
+        const missionLabel = s => {
+            if (command !== 'scoreMission') return s;
+            const ru = !this._P() || !this._P()._isRu || this._P()._isRu();
+            const tokens = { 'претензия': '[Claim]', 'влияние': '[Influence]', 'союз': '[Alliance]', 'снять беспокойство': ru ? 'снять [Unrest]' : 'remove [Unrest]', 'военного дела': '[Military Power]', 'Core': '[Core token]', 'смена религии': ru ? 'смена [Religion token]' : 'change [Religion token]', 'researchReward': ru ? 'изучить идею' : 'research an idea' };
+            return String(s || '').replace(/снять беспокойство|военного дела|смена религии|researchReward|претензия|влияние|союз|Core/g, x => tokens[x]);
+        };
+        const fmt = s => this._eventRules(eventId, missionLabel(s), optKey);
+        const fmtPlain = s => this._eventPlain(eventId, missionLabel(s), optKey);
         return `<form class="content-choice" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}>
             ${decision.text ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
-            ${variants.length > 1 ? `<div class="content-variant-list" role="group" aria-label="Выберите действие">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${esc(fmtPlain(v.label) || 'Без дополнительного действия')}</strong></button>`).join('')}</div>` : ''}
+            ${variants.length > 1 ? `<div class="content-variant-list" role="group" aria-label="Выберите действие">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${fmt(v.label || 'Без дополнительного действия')}</strong></button>`).join('')}</div>` : ''}
             ${variants.map((v, index) => `<fieldset data-content-variant="${esc(v.id)}" ${index ? 'hidden' : ''}>
                 ${variants.length === 1 ? `<legend>${fmt(v.label || 'Без дополнительного действия')}</legend>` : ''}
                 ${(v.choices || []).map(c => `<div class="content-targets" ${c.when ? `data-content-when="${esc(c.when.key)}" data-content-when-value="${esc(c.when.value)}"` : ''}><span>${fmt(c.label)}</span>${Array.from({ length: c.count }, (_, n) =>

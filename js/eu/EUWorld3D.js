@@ -3041,8 +3041,7 @@ const EUWorld3D = {
         // Lobby: the capital of a Realm at the table is always named, above any
         // zoom level, schema or collision with other labels.
         const lobbyTown = (r) => !!(this._lobby && this._preview && r.province && this._preview.capitals && this._preview.capitals.has(r.province));
-        const labels = this._labels.slice().sort((a, b) => {
-            const priority = r => r.province && lobbyTown(r) ? 7
+        const priority = r => r.province && lobbyTown(r) ? 7
                 : r.province && (r.province === this._selection || r.province === this._hoverName) ? 6
                 : this._moveNames.has(r.province) ? 5
                 : r.areaLabel && r.area === this._selectionArea ? 4
@@ -3056,12 +3055,19 @@ const EUWorld3D = {
                 : r.major ? 1.65
                 : r.territoryLabel ? 1.55
                 : r.far ? 1 : 0;
-            return priority(b) - priority(a);
-        });
+        // Priorities depend on interaction, not camera pose. Avoid sorting on
+        // every camera frame while still detecting all membership/priority changes.
+        const priorities = this._labels.map(priority);
+        const previous = this._labelSortCache;
+        let labels;
+        if (previous && previous.source.length === this._labels.length && this._labels.every((r, i) => r === previous.source[i] && priorities[i] === previous.priorities[i])) labels = previous.labels;
+        else {
+            labels = this._labels.map((label, i) => ({ label, priority: priorities[i], i })).sort((a, b) => b.priority - a.priority || a.i - b.i).map(x => x.label);
+            this._labelSortCache = { source: this._labels.slice(), priorities, labels };
+        }
         const hasMove = this._moveNames.size > 0;
         for (const label of labels) {
             if (!label.el) continue;
-            const p = this.project(label.x, label.z, label.y);
             const hovered = !!(label.province && label.province === this._hoverName);
             const inSelArea = !!(label.province && this._selectionArea && label.area === this._selectionArea);
             const flashed = !!(this._highlight && this._highlight.labelSet && this._highlight.labelSet.has(label));
@@ -3081,8 +3087,12 @@ const EUWorld3D = {
                 : label.capital ? cam.radius < (this._lobby ? 7400 : 5600)
                 : label.major ? (inSelArea ? cam.radius < 5800 : cam.radius < 4200)
                 : (inSelArea ? cam.radius < 4600 : cam.radius < 2300);
-            let show = this._labelsOn && !(label.realmLabel && ['religion', 'hre'].includes(this._layer))
-                && !(this._schematic && label.province && !pinned) && p.visible && (lod || important) && p.x > 35 && p.x < width - 35 && p.y > 75 && p.y < height - 75;
+            // Labels excluded by zoom/layer cannot participate in collisions.
+            // Do not project them; keep all later state/class updates intact.
+            const eligible = this._labelsOn && !(label.realmLabel && ['religion', 'hre'].includes(this._layer))
+                && !(this._schematic && label.province && !pinned) && (lod || important) && !(this._lobby && !label.province);
+            const p = eligible ? this.project(label.x, label.z, label.y) : { visible: false, x: 0, y: 0 };
+            let show = eligible && p.visible && p.x > 35 && p.x < width - 35 && p.y > 75 && p.y < height - 75;
             // The lobby is a clean board: no Area, sea, continent, territory or
             // Realm names at all — only the towns of the Realms at the table,
             // whatever the label's cached state says.

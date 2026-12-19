@@ -700,3 +700,15 @@ test('gold Province and uncolonized gold Territory expose the rules term in thei
     c.game._showArea('WALLACHIA & BULGARIA');
     assert.equal(c.calls.findLast(x => x[0] === 'area')[4].gold,true);
 });
+
+test('tutorial mission reward choices use localized terms and interactive glossary tokens', () => {
+    const env = loadScripts(['js/eu/EUData.js','js/eu/EUI18n.js','js/eu/EULocaleRu.js',
+        'js/eu/EULocaleRuEvents.js','js/eu/EUGlossary.js','js/eu/EUPresentation.js','js/eu/EUContentUI.js']);
+    env.get('EUI18n').set('ru');
+    const ui = env.get('EUContentUI');
+    const html = ui.form({variants:[{id:'0',label:'1 претензия; 2 влияние',choices:[{key:'0',label:'1 претензия',options:['SEINE'],count:1}]},{id:'1',label:'1 союз',choices:[]}]}, 'scoreMission', 'test');
+    assert.match(html, /data-term="claim"/i);
+    assert.match(html, /data-term="influence"/i);
+    assert.match(html, /data-term="alliance"/i);
+    assert.doesNotMatch(html, /\[Claim\]|\[Influence\]/);
+});

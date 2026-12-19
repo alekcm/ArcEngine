@@ -2270,7 +2270,7 @@ const EUHud = {
                     <strong class="card-name">${P.esc(P.title(card.title || card.id))}</strong><small class="card-character">${subtitleHtml}</small>
                 </button>
                 <div class="hand-card-actions">${!card.paid
-                    ? `<button class="keep-btn" data-card-keep="true" data-instance="${P.esc(card.instance)}" ${phase && phase !== 'draw' || flow && (flow.stage !== 'settle' || flow.initial && flow.kept >= flow.maxKeep) ? 'disabled' : ''}>${P.esc(L('hand.keep'))} <b>${this._keepCost}</b>${P.icon('coin')}</button><button data-card-keep="false" data-instance="${P.esc(card.instance)}" ${flow && flow.stage !== 'settle' ? 'disabled' : ''} title="${P.esc(L('hand.discard'))}" aria-label="${P.esc(L('hand.discard'))}: ${P.esc(P.title(card.title))}">${P.icon('close')}</button>`
+                    ? `<button class="keep-btn" data-card-keep="true" data-instance="${P.esc(card.instance)}" ${phase && phase !== 'draw' || flow && (!(flow.canKeep ?? (flow.stage === 'settle')) || flow.initial && flow.kept >= flow.maxKeep) ? 'disabled' : ''}>${P.esc(L('hand.keep'))} <b>${this._keepCost}</b>${P.icon('coin')}</button><button data-card-keep="false" data-instance="${P.esc(card.instance)}" ${flow && !(flow.canKeep ?? (flow.stage === 'settle')) ? 'disabled' : ''} title="${P.esc(L('hand.discard'))}" aria-label="${P.esc(L('hand.discard'))}: ${P.esc(P.title(card.title))}">${P.icon('close')}</button>`
                     : cleanup ? `<button data-card-discard="${P.esc(card.instance)}">${P.esc(L('hand.discard'))}</button>`
                     : isPlayable ? (card.play || card.id?.startsWith('MIL-10-')
                         ? `<button class="play-btn" data-card-open="${P.esc(card.instance)}">${P.icon('play')}${P.esc(L('hand.choosePlay'))}</button>`
@@ -2323,7 +2323,7 @@ const EUHud = {
         const others = (this._view?.seats || []).filter(s => s.realm && s.seat !== mySeat);
         const otherPicker = card.collective && card.collective !== 'all' ? `<label>Участник события<select data-event-other>${others.map(s => `<option value="${s.seat}">${P.esc(s.name)} · ${P.esc(P.realm(s.realm))}</option>`).join('')}</select></label>` : '';
         const flow = this._view?.draw?.flow;
-        const canKeep = this._view && this._view.turn && this._view.turn.phase === 'draw' && (!flow || flow.stage === 'settle');
+        const canKeep = this._view && this._view.turn && this._view.turn.phase === 'draw' && (!flow || (flow.canKeep ?? (flow.stage === 'settle')));
         const keepAllowed = canKeep && !(flow?.initial && flow.kept >= flow.maxKeep);
         const cleanup = this._view && this._view.turn?.phase === 'cleanup';
         const ch = kind === 'hand' && card.character && card.character.name ? card.character : null;

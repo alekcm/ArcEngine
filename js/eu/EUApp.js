@@ -1374,7 +1374,7 @@ const EUApp = {
         const actions = this.pick(el, '.eu-card-actions');
         // §5.2: the same card may be Appointed instead of played — a Minor Action,
         // so it sits beside "Сыграть" and not in its place.
-        if ((phase === 'action' && v.turn.seat === v.you.seat && !v.mats[v.you.seat].hasPassed || phase === 'draw' && v.draw?.flow?.initial && v.draw.flow.stage === 'settle') && card.character
+        if ((phase === 'action' && v.turn.seat === v.you.seat && !v.mats[v.you.seat].hasPassed || phase === 'draw' && v.draw?.flow?.initial && (v.draw.flow.canKeep ?? (v.draw.flow.stage === 'settle'))) && card.character
             && card.character.kind) {
             const ch = card.character;
             const appoint = ch.kind === 'advisor'
@@ -1388,10 +1388,10 @@ const EUApp = {
         if (phase === 'draw' && !card.paid) {
             const keep = this.matButton('Оставить · −' + fmt(v.draw.cost), () => this.cmd('keepCard', { instance: card.instance, keep: true }));
             keep.className = 'eu-btn primary';
-            keep.disabled = v.mats[v.you.seat].ducats < v.draw.cost || !!(v.draw?.flow && (v.draw.flow.stage !== 'settle' || v.draw.flow.initial && v.draw.flow.kept >= v.draw.flow.maxKeep));
+            keep.disabled = v.mats[v.you.seat].ducats < v.draw.cost || !!(v.draw?.flow && (!(v.draw.flow.canKeep ?? (v.draw.flow.stage === 'settle')) || v.draw.flow.initial && v.draw.flow.kept >= v.draw.flow.maxKeep));
             actions.appendChild(keep);
             const discard = this.matButton('Сбросить', () => this.cmd('keepCard', { instance: card.instance, keep: false }));
-            discard.disabled = !!(v.draw?.flow && v.draw.flow.stage !== 'settle'); actions.appendChild(discard);
+            discard.disabled = !!(v.draw?.flow && !(v.draw.flow.canKeep ?? (v.draw.flow.stage === 'settle'))); actions.appendChild(discard);
         } else if (phase === 'action' && v.turn.seat === v.you.seat && card.paid) {
             if (card.play) {
                 const form = document.createElement('div');

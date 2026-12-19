@@ -14,15 +14,21 @@ test('initial draw choices, privacy and free settlement', () => {
     const {s,R,View}=setup(), act=(seat,cmd)=>R.apply(s,cmd,{seat});
     const first=s.turn.cardDraw.order[0], second=s.turn.cardDraw.order[1];
     assert.equal(s.hands[first].length,3);
-    assert.equal(act(second,{t:'drawCards',deck:'ADM'}).ok,false);
+    assert.equal(s.hands[second].length,3);
+    assert.equal(View.build(s,second).draw.flow.canChoose,true);
+    assert.equal(act(second,{t:'drawCards',deck:'DIP'}).ok,true);
     for (const deck of ['ADM','ADM','MIL']) assert.equal(act(first,{t:'drawCards',deck}).ok,true);
     assert.equal(s.hands[first].length,6);
-    assert.equal(s.hands[second].length,3);
-    for (const deck of ['DIP','MIL','DIP']) assert.equal(act(second,{t:'drawCards',deck}).ok,true);
+    assert.equal(s.hands[second].length,4);
+    assert.equal(View.build(s,first).draw.flow.canKeep,true);
+    assert.equal(act(first,{t:'keepCard',instance:s.hands[first][0].instance,keep:true}).ok,true);
+    assert.equal(act(first,{t:'drawCards',deck:'ADM'}).ok,false);
+    assert.equal(s.turn.cardDraw.stage,'choose');
+    for (const deck of ['MIL','DIP']) assert.equal(act(second,{t:'drawCards',deck}).ok,true);
     assert.equal(s.turn.cardDraw.stage,'settle');
     assert.equal(act(0,{t:'nextPhase'}).ok,false);
     const before=s.mats[first].ducats;
-    for (const c of s.hands[first].slice(0,4)) assert.equal(act(first,{t:'keepCard',instance:c.instance,keep:true}).ok,true);
+    for (const c of s.hands[first].slice(1,4)) assert.equal(act(first,{t:'keepCard',instance:c.instance,keep:true}).ok,true);
     assert.equal(s.mats[first].ducats,before);
     assert.equal(act(first,{t:'keepCard',instance:s.hands[first][4].instance,keep:true}).ok,false);
     for (const seat of [first,second]) for (const c of s.hands[seat].slice().filter(c=>!c.paid)) assert.equal(act(seat,{t:'keepCard',instance:c.instance,keep:false}).ok,true);
@@ -114,7 +120,7 @@ test('draw waits for unresolved decisions and survives a JSON save without deali
     assert.equal(R.apply(s,{t:'drawCards',deck:'ADM'},{seat:0}).ok,true);
     const restored=JSON.parse(JSON.stringify(s)); assert.equal(restored.hands[0].length,4);
     assert.equal(R.apply(restored,{t:'drawCards',deck:'DIP'},{seat:0}).ok,true);
-    assert.equal(restored.hands[0].length,5); assert.equal(restored.turn.cardDraw.remaining,1);
+    assert.equal(restored.hands[0].length,5); assert.equal(restored.turn.cardDraw.remainingBySeat[0],1);
 });
 
 test('returned missions cannot be immediately redrawn; a finished player cannot change them', () => {
@@ -127,4 +133,22 @@ test('returned missions cannot be immediately redrawn; a finished player cannot 
     assert.ok(!View.build(s,seat).missions.candidates.some(m=>m.id===old.id));
     res=R.apply(s,{t:'finishMissionChoice'},{seat}); assert.equal(res.ok,true,res.reason);
     res=R.apply(s,{t:'swapMission',id:replacement.id,replacement:old.id},{seat}); assert.equal(res.ok,false);
+});
+
+test('parallel setup preserves private hands, supports reload and exhausted piles', () => {
+    const {s,R,View}=setup(), other=1;
+    const seen=View.build(s,0);
+    assert.ok(!JSON.stringify(seen.log).includes(s.hands[other][0].id));
+    assert.equal(R.apply(s,{t:'drawCards',deck:'ADM'},{seat:other}).ok,true);
+    const restored=JSON.parse(JSON.stringify(s));
+    assert.equal(View.build(restored,other).draw.flow.remaining,2);
+    assert.equal(View.build(restored,0).draw.flow.remaining,3);
+    for (const k of ['ADM','DIP','MIL']) restored.decks[k]={draw:[],discard:[]};
+    // The normal phase progress path observes depletion on the last available draw;
+    // explicitly simulate it here through the same synchronization helper.
+    loadScripts(files).get('syncParallelCardDraw')(restored);
+    assert.equal(restored.turn.cardDraw.stage,'settle');
+    for (const seat of [0,1]) for (const c of restored.hands[seat].slice())
+        assert.equal(R.apply(restored,{t:'keepCard',instance:c.instance,keep:false},{seat}).ok,true);
+    assert.equal(restored.turn.phase,'action');
 });

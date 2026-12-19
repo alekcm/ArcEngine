@@ -80,3 +80,19 @@ test('labels project after the scene has updated and rendered the current camera
     const p = app.project();
     assert.equal(label.el.style.transform, `translate(${p.x}px,${p.y + 8}px) translateX(-50%)`);
 });
+
+test('off-zoom labels are not projected and sort cache responds to priority changes', () => {
+    const { app, label, projections } = labels();
+    const other = { x: 0, y: 1, z: 0, province: 'Other', area: 'OTHER',
+        el: { textContent: 'Other', style: {}, classList: { toggle() {} } } };
+    app._labels.push(other); app.camera.radius = 5000;
+    app._updateLabels();
+    assert.equal(projections(), 1); assert.equal(other.el.hidden, true);
+    const sorted = app._labelSortCache.labels;
+    app.camera.alpha += .001; app._updateLabels();
+    assert.equal(app._labelSortCache.labels, sorted);
+    app._selection = 'Other'; app._lastPose = ''; app._updateLabels();
+    assert.notEqual(app._labelSortCache.labels, sorted);
+    assert.equal(other.el.hidden, false);
+    assert.equal(label.el.hidden, true);
+});
