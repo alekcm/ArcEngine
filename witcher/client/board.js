@@ -215,17 +215,9 @@ export class Board {
         const sm = new BABYLON.StandardMaterial('sm', scene);
         sm.diffuseColor = new BABYLON.Color3(0.13, 0.11, 0.09); sm.specularColor = new BABYLON.Color3(0, 0, 0);
         slab.material = sm; slab.receiveShadows = true; slab.isPickable = false;
-        // The printed lower Dagon spaces are outside the map crop, on the wooden margin. Restore
-        // that strip from the scan instead of placing his miniature over the danger text.
-        const trackW = MAP_W * 130 / 3375;
-        const trackBase = BABYLON.MeshBuilder.CreateBox('trackBase', { width: trackW, depth: MAP_H, height: 0.12 }, scene);
-        trackBase.position.set(-MAP_W / 2 - trackW / 2, -0.065, 0);
-        trackBase.material = sm; trackBase.isPickable = false;
-        const track = BABYLON.MeshBuilder.CreateGround('dagonTrack', { width: trackW, height: MAP_H }, scene);
-        track.position.set(-MAP_W / 2 - trackW / 2, 0.001, 0);
-        const trackMat = toonMaterial(scene, 'dagonTrackMat', '#ffffff', BOARD_TOON);
-        trackMat.diffuseTexture = new BABYLON.Texture('assets/dagon-track.jpg', scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
-        trackMat.specularColor = new BABYLON.Color3(0, 0, 0); track.material = trackMat; track.receiveShadows = true; track.isPickable = false;
+        // The separately scanned Dagon strip is no longer part of the board; the asset was
+        // removed from the Witcher branch. Leave the wooden table visible instead of drawing a
+        // missing-texture placeholder along the entire west edge.
         const map = this.map = BABYLON.MeshBuilder.CreateGround('map', { width: MAP_W, height: MAP_H }, scene);
         map.position.y = 0.0;
         // the same toon lighting as the relief regions (relief.js), so they meet the flat board without a seam
