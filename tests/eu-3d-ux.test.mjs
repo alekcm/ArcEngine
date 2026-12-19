@@ -661,3 +661,18 @@ test('EUGame3D catalog picks: an area order goes out at once with a selected are
     c.handlers.viewAct('pickArea', 'influence');
     assert.equal(c.game.pendingAreaAct, null);
 });
+
+test('claim body matches the face orientation and has a front-facing top', () => {
+    const engine = new B.NullEngine();
+    const scene = new B.Scene(engine);
+    const env = loadScripts(['js/eu/EUWorld3D.js'], { BABYLON: B });
+    const world = env.get('EUWorld3D'); world.scene = scene;
+    const mesh = world._shieldBody('claim', 128, 4);
+    const p = mesh.getVerticesData(B.VertexBuffer.PositionKind), ix = mesh.getIndices();
+    assert.equal(p[2], 50); // flat edge: canvas y=14
+    assert.ok(Array.from(p).some((v, i) => i % 3 === 2 && v === -56)); // point: canvas y=120
+    const a = ix[0] * 3, b = ix[1] * 3, c = ix[2] * 3;
+    const crossY = (p[b+2]-p[a+2])*(p[c]-p[a]) - (p[b]-p[a])*(p[c+2]-p[a+2]);
+    assert.ok(crossY < 0, 'top winding matches Babylon ground');
+    engine.dispose();
+});

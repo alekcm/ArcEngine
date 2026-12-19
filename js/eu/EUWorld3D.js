@@ -632,7 +632,7 @@ const EUWorld3D = {
             const paint = img => {
                 ctx.clearRect(0, 0, size, size);
                 ctx.fillStyle = color; ctx.fillRect(0, 0, size, size);
-                ctx.strokeStyle = '#141210'; ctx.lineWidth = 9;
+                ctx.strokeStyle = '#302c27'; ctx.lineWidth = 6;
                 ctx.beginPath(); ctx.arc(size / 2, size / 2, size / 2 - 5, 0, Math.PI * 2); ctx.stroke();
                 ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 2;
                 ctx.beginPath(); ctx.arc(size / 2, size / 2, size / 2 - 11, 0, Math.PI * 2); ctx.stroke();
@@ -678,7 +678,7 @@ const EUWorld3D = {
             const paint = img => {
                 ctx.clearRect(0, 0, size, size);
                 shield(); ctx.fillStyle = color; ctx.fill();
-                shield(); ctx.strokeStyle = mine ? '#e2c15a' : '#141210'; ctx.lineWidth = 8; ctx.stroke();
+                shield(); ctx.strokeStyle = mine ? '#e2c15a' : '#302c27'; ctx.lineWidth = 6; ctx.stroke();
                 shield(); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2; ctx.stroke();
                 ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(24, 14, 86, 12);
                 if (img) ctx.drawImage(img, size * .31, size * .25, size * .38, size * .46);
@@ -715,7 +715,7 @@ const EUWorld3D = {
         if (!infByArea.size && !claimsByArea.size) return;
         const labels = {};
         for (const [area, p] of Object.entries(this._atlas.areaLabels)) labels[String(area).toUpperCase()] = p;
-        const rim = this._mat('influenceRim', '#141210');
+        const rim = this._mat('influenceRim', '#302c27');
         const gold = this._mat('influenceMine', '#e2c15a');
         // Cylinder faces: bottom, side, top — the crest texture goes on the top
         // cap only; the side reads a plain-enamel corner of the same canvas.
@@ -744,18 +744,18 @@ const EUWorld3D = {
                 disc.isPickable = true;
                 disc.metadata = { kind: 'area', name, influence: { realm: inf.realm, value: inf.value } };
                 const edge = BABYLON.MeshBuilder.CreateCylinder('influenceRim:' + up + ':' + idx,
-                    { diameter: d * 1.14, height: h * .8, tessellation: 24 }, this.scene);
+                    { diameter: d * 1.08, height: h * .8, tessellation: 24 }, this.scene);
                 edge.position.set(x, baseY + h * .4, z); edge.material = inf.mine ? gold : rim; edge.parent = this._influenceRoot; edge.isPickable = false;
             });
             // Row 2: claim shields — heraldic shield chits with the claimant's arms
-            // (the point of the shield toward the south of the map), as thick as
+            // aligned with the painted face, as thick as
             // the influence discs: a solid shield-shaped body under the painted face.
             claims.forEach((c, idx) => {
                 const { x, z } = spots[discs.length + idx];
                 // The body is a step wider than the painted face, so from above a
                 // dark (or gold, for ours) rim shows around the arms the way the
                 // influence discs' rims do; the face sits on top of the body.
-                const body = this._shieldBody('claimBody:' + up + ':' + c.realm, d * 1.28, h);
+                const body = this._shieldBody('claimBody:' + up + ':' + c.realm, d * 1.18, h);
                 body.position.set(x, baseY + h * .5, z);
                 body.material = c.mine ? gold : rim; body.parent = this._influenceRoot; body.isPickable = false;
                 const chit = BABYLON.MeshBuilder.CreateGround('claim:' + up + ':' + c.realm, { width: d * 1.1, height: d * 1.1 }, this.scene);
@@ -769,7 +769,7 @@ const EUWorld3D = {
      *  `size` across, `height` thick), centred on the origin, top at +height/2. */
     _shieldBody(name, size, height) {
         // Outline in texture space (128 px), matching `_claimMat`; the chit face
-        // maps u -> +x and v -> -z, so the point of the shield sits at +z (south).
+        // maps canvas y to -z; mirror the body to match the painted face.
         const pts = [[18, 14], [110, 14], [110, 62]];
         const bez = (p0, p1, p2, p3, n) => { for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t;
             pts.push([u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
@@ -778,13 +778,13 @@ const EUWorld3D = {
         bez([64, 120], [42, 110], [18, 92], [18, 62], 8);
         pts.pop();
         const k = size / 128, h2 = height / 2;
-        const ring = pts.map(([u, v]) => [(u - 64) * k, (v - 64) * k]);
+        const ring = pts.map(([u, v]) => [(u - 64) * k, (64 - v) * k]);
         const n = ring.length, positions = [], normals = [], indices = [];
         // Top cap: its own vertices with straight-up normals. Babylon's front
         // face is the one whose (b−a)×(c−a) points against the normal
-        // (the same winding CreateGround uses), so the fan runs 0, i, i+1.
+        // (the same winding CreateGround uses), so the mirrored fan runs 0, i+1, i.
         for (const [x, z] of ring) { positions.push(x, h2, z); normals.push(0, 1, 0); }
-        for (let i = 1; i < n - 1; i++) indices.push(0, i, i + 1);
+        for (let i = 1; i < n - 1; i++) indices.push(0, i + 1, i);
         // Side wall: one quad per edge with its own flat outward normal.
         for (let i = 0; i < n; i++) {
             const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % n];

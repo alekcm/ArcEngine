@@ -184,8 +184,9 @@ const EUIcons = {
             { t: 'l', x1: 4, y1: 19.4, x2: 20, y2: 4.6, w: 1.6, line: 'ink' },
         ] }),
         influence: () => ({ color: 'plum', parts: [
-            { t: 'p', pts: [[12, 2.6], [21.4, 12], [12, 21.4], [2.6, 12]], fill: 'plum' },
-            { t: 'c', x: 12, y: 12, r: 2.6, fill: 'paper' },
+            { t: 'c', x: 12, y: 12, r: 9, fill: 'plum' },
+            { t: 'c', x: 12, y: 12, r: 6.5, fill: 'none', line: 'paper' },
+            { t: 'p', pts: [[9, 8], [15, 8], [15, 13], [12, 16], [9, 13]], fill: 'paper' },
         ] }),
         claim: () => ({ color: 'blood', parts: [
             { t: 'p', pts: [[7, 3], [19, 3], [19, 14], [13, 10.4], [7, 14]], fill: 'blood' },

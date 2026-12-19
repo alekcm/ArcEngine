@@ -80,7 +80,7 @@ test('piece orders (march, voyage, siege) leave the bottom dock; realm-wide orde
     assert.equal(actions.move.hidden, false); assert.equal(actions.move.disabled, false);
     // ...but their dock slots are folded away: the orders live on the selected piece.
     for (const key of ['move', 'naval', 'siege']) assert.equal(wraps[key].hidden, true, key + ' is not docked');
-    for (const key of ['build', 'trade', 'end', 'pass']) assert.equal(wraps[key].hidden, false, key + ' stays docked');
+    for (const key of ['trade', 'end', 'pass']) assert.equal(wraps[key].hidden, false, key + ' stays docked');
     assert.ok(hud.CONTEXT_ONLY_ACTIONS.has('move') && !hud.CONTEXT_ONLY_ACTIONS.has('build'));
 });
 
@@ -130,12 +130,13 @@ test('the catalog lists every order and each button either executes at once or o
     hud.openCatalog(view, { canMove: true, canNaval: true });
     const html = hud._els.dialogBody.innerHTML;
     const targets = [...html.matchAll(/data-catalog-act="(\w+)" data-target="([\w-]+)"/g)].map(m => m[1] + ':' + m[2]);
-    for (const need of ['act:move', 'act:naval', 'act:build', 'act:trade', 'act:pass', 'act:end', 'act:fight', 'act:retreat',
+    for (const need of ['act:move', 'act:naval', 'act:trade', 'act:pass', 'act:end', 'act:fight', 'act:retreat',
         'pick:siege', 'pick:declareWar', 'pick:influence', 'pick:fabricate', 'pick:explore', 'pick:colonize', 'pick:convert', 'pick:core',
         'cmd:refreshManpower', 'cmd:increaseStability', 'cmd:takeLoan', 'cmd:repayLoan', 'cmd:raiseAuthority',
         'realm:ideas', 'realm:court', 'tab:events', 'tab:diplo', 'tab:missions', 'layer:trade']) {
         assert.ok(targets.includes(need), `catalog lacks ${need}: ${targets.join(' ')}`);
     }
+    assert.ok(!targets.includes('act:build'), 'recruitment requires an area selection');
     // Orders that execute at once are labelled so; none of them point at a panel.
     assert.doesNotMatch(html, /data-catalog-act="realm" data-target="stability"/);
     assert.doesNotMatch(html, /data-catalog-act="realm" data-target="reserve"/);

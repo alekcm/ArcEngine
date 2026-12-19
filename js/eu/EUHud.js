@@ -121,7 +121,6 @@ const EUHud = {
                     ${[
                         ['move', 'act.move', `<button data-act="move">${icon('flag')}<span data-i18n="action.move">${esc(L('action.move'))}</span><kbd>M</kbd></button>`],
                         ['naval', 'act.naval', `<button data-act="naval">${icon('ship')}<span data-i18n="action.naval">${esc(L('action.naval'))}</span><kbd>N</kbd></button>`],
-                        ['build', 'act.recruit', `<button data-act="build">${icon('reserve')}<span data-i18n="action.recruit">${esc(L('action.recruit'))}</span><kbd>R</kbd></button>`],
                         ['siege', 'act.siege', `<button data-act="siege">${icon('castle')}<span data-i18n="action.siege">${esc(L('action.siege'))}</span></button>`],
                         ['trade', 'act.trade', `<button data-act="trade">${icon('coin')}<span data-i18n="action.trade">${esc(L('action.trade'))}</span><kbd>T</kbd></button>`],
                         ['catalog', 'act.catalog', `<button data-act="catalog" class="catalog-btn">${icon('list')}<span data-i18n="action.catalog">${esc(L('action.catalog'))}</span><kbd>A</kbd></button>`],
@@ -265,7 +264,6 @@ const EUHud = {
             const act = key => this._actions[key] && !this._actions[key].disabled && !this._actions[key].hidden && this._onAct && this._onAct(key);
             if (event.code === 'KeyM') act('move');
             else if (event.code === 'KeyN') act('naval');
-            else if (event.code === 'KeyR') act('build');
             else if (event.code === 'KeyT') act('trade');
             else if (event.code === 'KeyA') act('catalog');
             else if (event.code === 'KeyI') { const tools = this.root.querySelector('#eu-realm-tools'); if (tools && !tools.hidden) this.openRealmCard('ideas'); }
@@ -459,9 +457,6 @@ const EUHud = {
             };
             const cmd = map[d.realmCmd];
             if (cmd) { this._onContent(cmd); if (d.closeDialog === '1' && this._els.dialog.open) this.closeDialog(); }
-        }
-        if (d.openRecruit && this._onViewAction) {
-            this._onViewAction('infoAct', { act: 'recruit', area: d.area || '', province: d.province || '' });
         }
         if (d.realmOpen) { this.openRealmCard(d.realmOpen); return; }
         if (d.catalogAct) {
@@ -1662,7 +1657,6 @@ const EUHud = {
                     <div data-term="army"><b>${res.deployed ?? 0}</b><small>${P.esc(L('realm.deployed'))}</small></div>
                 </div>
                 <div class="realm-btn-row">
-                    <button type="button" data-open-recruit="1" ${active ? '' : 'disabled'}>${P.esc(L('info.recruitHere'))}</button>
                     <button type="button" data-realm-cmd="refreshManpower" data-count="${Math.min(res.exhausted || 0, refreshPer)}" ${(res.exhausted || 0) > 0 && monarch.mil >= (view.army?.recruitMP ?? 1) ? '' : 'disabled'}>${P.costHtml(L('realm.refreshMp', { n: refreshPer }))}</button>
                 </div>
             </section>
@@ -2082,7 +2076,6 @@ const EUHud = {
                     <h3>${P.esc(L('catalog.catMilitary'))}</h3>
                     ${item('flag', 'Марш войска (M)', 'Переместите свою армию до 2 соседних областей: выберите армию и подсвеченную цель.', `${v?.army?.recruitMP ?? 1} MIL · ход`, 'main', GO, act('move'), !ctx.canMove, 'act.move')}
                     ${item('ship', 'Поход флота (N)', 'Направьте корабли к соседним морям, портам или ячейкам охраны торговли.', `${econ.navalMP ?? 1} MIL · ход`, 'main', GO, act('naval'), !ctx.canNaval, 'act.naval')}
-                    ${item('reserve', 'Набор войск и флота (R)', 'Наймите пехоту, кавалерию, артиллерию, наёмников или постройте корабли в порту.', `${v?.army?.recruitMP ?? 1} MIL + дук.`, 'main', OPEN, act('build'), !active, 'act.recruit')}
                     ${item('castle', 'Осада', `Осадить чужие провинции в области, где стоит ваше войско. ${pickHint}`, 'Ход', 'main', GO, pick('siege'), !active || !ctx.canMove && !(v?.sieges?.armies || []).some(a => a.mine), 'act.siege')}
                     ${item('swords', 'Объявить войну', `Война державе или малой державе по её провинции. ${pickHint} Список держав — во вкладке «Дипломатия».`, `${v?.diplo?.warPower ?? 1} MIL · ход`, 'main', GO, pick('declareWar'), !active, 'act.declareWar')}
                     ${item('swords', 'Провести бой', openBattle ? (myAttack ? 'Бросить кубики в открытом сражении.' : 'Сейчас ждут бросок нападающего.') : 'Открытых сражений нет.', 'Бой', 'main', GO, act('fight'), !can('fight'), 'battle')}
@@ -2092,7 +2085,7 @@ const EUHud = {
                 <section>
                     <h3>${P.esc(L('catalog.catDiplo'))}</h3>
                     ${item('coin', 'Торговля (T)', 'Откройте 3 торговые карты и получите доход от узла с вашими купцами и кораблями.', `${v?.trade?.numbers?.power ?? 1} DIP · ход`, 'main', GO, act('trade'), !v?.trade?.canStart, 'act.trade')}
-                    ${item('cube', 'Разместить влияние', `+1 кубик влияния в достижимой области. ${pickHint} Несколько областей за одно действие — во вкладке «Дипломатия».`, '1 DIP · ход', 'main', GO, pick('influence'), !active || !(v?.diplo?.influenceAction?.areas || []).length, 'act.influence')}
+                    ${item('influenceToken', 'Разместить влияние', `+1 жетон влияния в достижимой области. ${pickHint} Несколько областей за одно действие — во вкладке «Дипломатия».`, '1 DIP · ход', 'main', GO, pick('influence'), !active || !(v?.diplo?.influenceAction?.areas || []).length, 'act.influence')}
                     ${item('scroll', 'Заявить претензию', `Претензия на соседнюю чужую область. ${pickHint}`, `${econ.fabricateDip ?? 2} DIP · ход`, 'main', GO, pick('fabricate'), !active, 'act.fabricate')}
                     ${item('quill', 'Браки и союзы', 'Королевский брак или союз с державой либо малой державой: партнёр выбирается в списке.', 'DIP · ход', 'main', OPEN, tab('diplo'), !active, 'act.diplo')}
                     ${item('quill', 'Разорвать связи', 'Вернуть жетоны влияния и претензий или расторгнуть союз: отметьте их в списке.', 'Малое', 'minor', OPEN, tab('diplo'), !active, 'act.cutTies')}
@@ -2428,8 +2421,8 @@ const EUHud = {
     setControls(ctrl = {}) {
         this._lastControls = ctrl;
         const { canAct = false, phase = '', isHost = false, canDraw = false, canCollect = false, canPass = false,
-            canFight = false, canRetreat = false, canSiege = false, canMove = false, canBuild = false,
-            canNaval = false, canTrade = false, canRecruitAny = false, canBot = false, incomeCollected = false,
+            canFight = false, canRetreat = false, canSiege = false, canMove = false,
+            canNaval = false, canTrade = false, canBot = false, incomeCollected = false,
             hasArmy = false, hasNavy = false } = ctrl;
         const L = (key, vars) => t(key, vars);
         const syncWrap = (key, hidden) => {
@@ -2460,8 +2453,6 @@ const EUHud = {
         // so players always discover what exists, while keeping them hidden on other turns.
         set('move', inMyAction, canMove, canMove ? `${L('action.move')} (M)` : L('action.noArmy'));
         set('naval', inMyAction && hasNavy, canNaval, canNaval ? `${L('action.naval')} (N)` : L('action.noNavy'));
-        const buildEnabled = canBuild || canRecruitAny;
-        set('build', inMyAction, buildEnabled, buildEnabled ? `${L('action.recruit')} (R)` : L('action.needOwn'));
         set('siege', inMyAction, canSiege, canSiege ? L('action.siege') : L('action.needSiege'));
         set('trade', inMyAction, canTrade, canTrade ? `${L('action.trade')} (T)` : L('action.noTrade'));
         set('catalog', phase === 'action' && !this._lobbyVisible && (inMyAction || !!this._view?.phase), true, `${L('action.catalog')} (A)`);
