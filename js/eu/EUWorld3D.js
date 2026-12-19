@@ -40,7 +40,10 @@ const EUWorld3D = {
         try {
             this.engine = new BABYLON.Engine(canvas, true, { stencil: true, antialias: true,
                 preserveDrawingBuffer: false, powerPreference: 'high-performance' });
-            this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.5));
+            const baseScale = 1 / Math.min(window.devicePixelRatio || 1, 1.5);
+            this.engine.setHardwareScalingLevel(baseScale);
+            this._quality = { level: 0, baseScale, started: null, lastNow: null, lastPose: null,
+                lastMotion: 0, sampleMs: 0, frames: 0, slow: 0, lastChange: 0, lastLabels: 0 };
         } catch (e) { console.error('EUWorld3D: WebGL недоступен', e); return false; }
         this._reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const scene = this.scene = new BABYLON.Scene(this.engine);
@@ -3185,9 +3188,49 @@ const EUWorld3D = {
         const schematic = this._worldMode || (!(this._lobby && this._preview) && radius >= SCHEMATIC_RADIUS);
         if (schematic !== this._schematic) { this._schematic = schematic; this._applySchematic(); }
     },
-    renderFrame() {
+    /** Observe actual frame intervals only while the local camera moves. */
+    observePerformance(now, visible = true) {
+        const q = this._quality, cam = this.camera;
+        if (!q || !cam || !cam.target || !Number.isFinite(now)) return;
+        const pose = [cam.alpha, cam.beta, cam.radius, cam.target.x, cam.target.y, cam.target.z].join(':');
+        if (!visible) {
+            q.lastNow = null; q.lastPose = null; q.started = now;
+            q.sampleMs = q.frames = q.slow = 0;
+            return;
+        }
+        if (q.started == null) q.started = now;
+        const elapsed = q.lastNow == null ? 0 : now - q.lastNow;
+        const moving = q.lastPose != null && pose !== q.lastPose;
+        q.lastNow = now; q.lastPose = pose;
+        // Background tabs, page startup and long stalls are not GPU benchmarks.
+        if (elapsed <= 0 || elapsed > 1000) { q.sampleMs = q.frames = q.slow = 0; return; }
+        if (!moving) {
+            if (now - q.lastMotion > 10000) q.sampleMs = q.frames = q.slow = 0;
+            return;
+        }
+        q.lastMotion = now;
+        if (now - q.started < 5000 || (q.lastChange && now - q.lastChange < 8000) || q.level >= 2) return;
+        q.sampleMs += elapsed; q.frames++; if (elapsed > 35) q.slow++;
+        if (q.sampleMs < 2200 || q.frames < 20) return;
+        const slow = q.sampleMs / q.frames > 38 && q.slow / q.frames >= .7;
+        q.sampleMs = q.frames = q.slow = 0;
+        if (!slow) return;
+        q.level++; q.lastChange = now;
+        if (this.scene) this.scene.shadowsEnabled = false;
+        if (this.engine?.setHardwareScalingLevel) this.engine.setHardwareScalingLevel(Math.max(q.baseScale, q.level === 1 ? 1 : 1.5));
+        this._lastPose = '';
+        if (typeof this._onQualityChange === 'function') this._onQualityChange(q.level);
+    },
+    renderFrame(now) {
         if (!this.scene) return;
-        this.scene.render(); this._updateLabels();
+        this.scene.render();
+        const q = this._quality;
+        // Limit expensive DOM-label projection only on slow devices. The next
+        // frame after the interval still projects the latest camera position.
+        if (!q?.level || !Number.isFinite(now) || now - q.lastLabels >= (q.level === 1 ? 40 : 65)) {
+            this._updateLabels();
+            if (q && Number.isFinite(now)) q.lastLabels = now;
+        }
     },
 };
 if (typeof window !== 'undefined') window.EUWorld3D = EUWorld3D;

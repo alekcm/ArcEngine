@@ -37,6 +37,11 @@
         setProgress(88);
         EUHud.init();
         EUGame3D.init({ map, world: EUWorld3D, hud: EUHud, client: EUClient });
+        EUWorld3D._onQualityChange = level => {
+            if (level === 1) EUHud.toast(EUI18n.lang === 'en'
+                ? 'Graphics were automatically simplified on this device to improve camera movement.'
+                : 'Для плавного движения камеры графика на этом устройстве автоматически облегчена.');
+        };
 
         setProgress(100);
         let last = performance.now();
@@ -45,7 +50,8 @@
             const dt = Math.min(0.05, (now - last) / 1000);
             last = now;
             EUWorld3D.update(dt);
-            EUWorld3D.renderFrame();
+            EUWorld3D.renderFrame(now);
+            EUWorld3D.observePerformance(now, !document.hidden);
         });
         window.addEventListener('resize', () => EUWorld3D.resize());
         hideLoader();
