@@ -1575,7 +1575,14 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 /* These illustrations are small source crops: never enlarge or crop them in the dialog. */
 .card-detail { display: block; min-height: 0; }
 .detail-illustration { display: flex; align-items: center; gap: 16px; min-height: 0; height: auto; padding: 14px 22px; border: 0; background: #14272d; }
-.detail-illustration img { display: block; width: auto; height: auto; max-width: 48%; flex: 0 1 auto; min-width: 0; }
+.detail-illustration img { display: block; width: auto; height: auto; max-width: 40%; flex: 0 1 auto; min-width: 0; -webkit-mask-image: linear-gradient(to right, #000 65%, transparent 100%); mask-image: linear-gradient(to right, #000 65%, transparent 100%); }
+.detail-heading { flex: 1; min-width: 0; padding: 4px 40px 4px 0; }
+.detail-heading .detail-deck { display: flex; align-items: center; gap: 8px; color: #f1e4c0; font: 600 14px var(--serif); margin-bottom: 8px; }
+.detail-heading .detail-deck svg { width: 19px; height: 19px; }
+.detail-heading h2 { font: 600 30px/1.05 var(--serif); color: #efdfbb; margin: 6px 0; }
+.detail-heading .original-title { margin: 4px 0 0; font-size: 14px; }
+.card-detail .detail-copy { padding-top: 12px; }
+@media (max-width: 480px) { .detail-illustration { gap: 8px; padding-inline: 12px; } .detail-heading { padding-right: 28px; } .detail-heading h2 { font-size: 22px; } }
 .detail-illustration.engraved { display: flex; align-items: center; justify-content: flex-start; min-height: 0; }
 .detail-illustration.engraved > svg { width: 48px; height: 48px; flex: 0 0 auto; }
 .detail-illustration::after { display: none; }
@@ -1602,7 +1609,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
     .detail-illustration { height: auto; min-height: 0; }
     .detail-illustration.engraved { min-height: 110px; }
     .detail-illustration > span { position: static; padding: 8px 16px; }
-    .detail-illustration.engraved > span { position: absolute; }
+    .detail-illustration.engraved .detail-heading { position: static; }
     .event-option { align-items: flex-start; flex-direction: column; gap: 4px; }
 }
 .display-use-marks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
@@ -1658,7 +1665,10 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .bot-feed-item .mini-shield { width: 8px; height: 10px; flex: 0 0 8px; }
 .activity-copy { white-space: nowrap; overflow-x: auto; scrollbar-width: thin; }
 .activity-detail { margin: 0; }
-.activity-term { display: inline-block; padding: 0 4px; color: #dfca8a; cursor: help; border: 1px solid currentColor; border-radius: 50%; line-height: 1.2; }
+.activity-word { color: #e5cf8f; border-bottom: 1px dotted currentColor; cursor: help; }
+.bot-feed-item { transition: opacity 350ms ease, transform 350ms ease; }
+.bot-feed-item.is-fading { opacity: 0; transform: translateY(-5px); }
+@media (prefers-reduced-motion: reduce) { .bot-feed-item { transition-duration: 1ms; } }
 @media (max-width: 1100px) { #eu-top { gap: 7px; padding-inline: 8px; } #eu-realm-tools button { padding-inline: 4px; } #eu-realm-tools button > span, #eu-realm-tools button kbd { display: none; } }
 
 @media (max-width: 760px) { #eu-top { overflow-x: auto; } #eu-top > * { flex-shrink: 0; } #eu-realm-tools:not([hidden]) { display: flex; } #eu-stats { flex: 0 0 auto; } }

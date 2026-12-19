@@ -1114,10 +1114,11 @@ const EUGlossary = {
         administrativeSkill: {
             icon: 'crown', tone: 'adm', cat: ['Двор', 'Court'],
             title: ['Суммарный административный навык', 'Administrative Skill Total'],
-            summary: ['Сумма административного навыка правителя и навыка назначенного административного советника.', 'The ruler’s Administrative skill plus the appointed Administrative advisor’s skill.'],
+            summary: ['Для этой проверки сложите число управления у правителя и число навыка у административного советника.', 'For this check, add the ruler’s Administrative skill and the Administrative advisor’s skill.'],
             rules: [
-                ['Если административного советника нет, его вклад равен 0. Например, навык правителя 2 и советника 1 дают сумму 3.', 'If there is no Administrative advisor, their contribution is 0. For example, ruler skill 2 and advisor skill 1 total 3.'],
-                ['Навыки указаны у правителя и советника во вкладке «Держава». Это не запас административной власти: тратить его для проверки не нужно.', 'Find the skills on the ruler and advisor in the Realm tab. This is not your stored Administrative Power and is not spent on the check.'],
+                ['Пример: правитель 2 + советник 1 = 3. Требование карты «не менее 3» выполнено.', 'Example: ruler 2 + advisor 1 = 3, meeting the card’s requirement of at least 3.'],
+                ['Если советника этого типа нет, считайте только число правителя (советник = 0). Посмотреть оба числа можно в окнах правителя и советников в верхней панели.', 'Without an Administrative advisor, count only the ruler’s number (advisor = 0). Find both numbers in the ruler and advisor windows in the top bar.'],
+                ['Не путайте с текущим запасом административной власти: проверка ничего не тратит.', 'This is not the current Administrative Power balance; the check spends nothing.'],
             ],
             related: ['ruler', 'advisor', 'adm'],
         },

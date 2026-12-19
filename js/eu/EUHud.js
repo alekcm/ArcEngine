@@ -229,14 +229,14 @@ const EUHud = {
         this._els.lobbyRealm.value = 'england';
         hud.querySelectorAll('[data-act]').forEach(el => { const button = /** @type {HTMLButtonElement} */ (el); this._actions[button.dataset.act] = button; });
         hud.addEventListener('click', event => this._click(event));
-        hud.addEventListener('mouseover', event => this._codexOver(event));
-        hud.addEventListener('mouseout', event => this._codexOut(event));
+        hud.addEventListener('mouseover', event => { this._activityPointer(event, true); this._codexOver(event); });
+        hud.addEventListener('mouseout', event => { this._activityPointer(event, false); this._codexOut(event); });
         if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => this._positionActivityFeed());
         if (typeof ResizeObserver !== 'undefined' && this._els.guide) { this._activityResize = new ResizeObserver(() => this._positionActivityFeed()); this._activityResize.observe(this._els.guide); }
         hud.addEventListener('keydown', event => {
             if (event.key !== 'Enter' && event.key !== ' ') return;
             const tEl = /** @type {any} */ (event.target);
-            const el = tEl && typeof tEl.closest === 'function' ? tEl.closest('.eu-term, .eu-maplink, .eu-tok[data-term], .activity-term') : null;
+            const el = tEl && typeof tEl.closest === 'function' ? tEl.closest('.eu-term, .eu-maplink, .eu-tok[data-term], .activity-word') : null;
             if (el && !el.closest('button, a, input, select, textarea')) { event.preventDefault(); el.click(); }
         });
         this._els.lobbyScenario.addEventListener('change', () => this._selectScenario(this._els.lobbyScenario.value, true));
@@ -975,11 +975,51 @@ const EUHud = {
         if (!el || !entry || this._lobbyVisible) return;
         const id = String(this._activityCounter = (this._activityCounter || 0) + 1);
         this._botFeedItems = this._botFeedItems || [];
-        const timer = setTimeout(() => this._dismissActivity(id), 10000);
-        if (timer && typeof timer.unref === 'function') timer.unref();
-        this._botFeedItems.push({ id, entry, timer });
+        const item = { id, entry, remaining: 10000, timer: null, paused: false, fading: false };
+        this._botFeedItems.push(item);
+        this._scheduleActivity(item);
         if (this._botFeedItems.length > 100) clearTimeout(this._botFeedItems.shift().timer);
         this._drawBotFeed();
+    },
+    _scheduleActivity(item) {
+        clearTimeout(item.timer);
+        item.deadline = Date.now() + item.remaining;
+        item.timer = setTimeout(() => this._fadeActivity(item.id), item.remaining);
+        if (item.timer && typeof item.timer.unref === 'function') item.timer.unref();
+    },
+    _fadeActivity(id) {
+        const item = (this._botFeedItems || []).find(it => it.id === String(id));
+        if (!item || item.paused) return;
+        item.fading = true; item.remaining = 0;
+        const el = this._els?.botFeed?.querySelector?.(`[data-activity-item="${item.id}"]`);
+        if (el?.classList) el.classList.add('is-fading');
+        item.timer = setTimeout(() => this._dismissActivity(id), 350);
+        if (item.timer && typeof item.timer.unref === 'function') item.timer.unref();
+    },
+    _pauseActivity(id) {
+        const item = (this._botFeedItems || []).find(it => it.id === String(id));
+        if (!item || item.paused) return;
+        clearTimeout(item.timer); item.paused = true;
+        item.remaining = item.fading ? 1000 : Math.max(0, item.deadline - Date.now());
+        item.fading = false;
+        this._els?.botFeed?.querySelector?.(`[data-activity-item="${item.id}"]`)?.classList?.remove('is-fading');
+    },
+    _resumeActivity(id) {
+        const item = (this._botFeedItems || []).find(it => it.id === String(id));
+        if (!item || !item.paused) return;
+        item.paused = false; this._scheduleActivity(item);
+    },
+    _activityPointer(event, entering) {
+        const itemOf = node => {
+            if (!node || typeof node.closest !== 'function') return null;
+            const item = node.closest('[data-activity-item]');
+            if (item) return item.dataset.activityItem;
+            const tip = this._els?.codexTip;
+            if (tip && (node === tip || tip.contains?.(node))) return this._tipAnchor?.closest?.('[data-activity-item]')?.dataset.activityItem || null;
+            return null;
+        };
+        const from = itemOf(event.target), to = itemOf(event.relatedTarget);
+        if (from && from !== to) entering ? this._pauseActivity(from) : this._resumeActivity(from);
     },
     _dismissActivity(id) {
         this._botFeedItems = (this._botFeedItems || []).filter(it => { if (it.id !== String(id)) return true; clearTimeout(it.timer); return false; });
@@ -991,17 +1031,24 @@ const EUHud = {
         const list = this._botFeedItems || [];
         if (!list.length) { el.hidden = true; el.innerHTML = ''; return; }
         const P = EUPresentation;
+        // Keep hovered elements (and their tooltip anchors) alive across incoming notices.
+        const retained = this._activityCollapsed ? [] : list.filter(it => it.paused).map(it => [it.id, el.querySelector?.(`[data-activity-item="${it.id}"]`)]).filter(([, node]) => node);
+        if (this._activityCollapsed) for (const item of list) if (item.paused) this._resumeActivity(item.id);
         const toolbar = `<div class="activity-toolbar"><button type="button" data-activity-toggle="1">${this._activityCollapsed ? 'Показать' : 'Свернуть'} уведомления (${list.length})</button><button type="button" data-open-log-tab="1">Журнал</button><button type="button" data-activity-clear="1" title="Очистить только уведомления; записи останутся в журнале">Очистить</button></div>`;
         el.innerHTML = toolbar + (this._activityCollapsed ? '' : list.slice().reverse().map(({ id, entry: f }) => {
             const actor = f.isBot ? `Бот ${f.realmName || f.actorName || ''}`
                 : [f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · ') || 'Игра';
-            const detail = (f.detailHtml || P.esc(f.detail || '')).replace(/<div class="activity-event-text">[\s\S]*?<\/div>/g, '').replace(/<div class="activity-targets">/g, ' · ').replace(/<\/div>/g, '').replace(/<br\s*\/?\s*>/gi, ' · ');
+            let detail = (f.detailHtml || P.esc(f.detail || '')).replace(/<div class="activity-event-text">[\s\S]*?<\/div>/g, '').replace(/<div class="activity-targets">/g, ' · ').replace(/<\/div>/g, '').replace(/<br\s*\/?\s*>/gi, ' · ');
             const nav = f.nav?.kind === 'idea' ? `data-activity-idea="${P.esc(f.nav.id)}"`
                 : f.nav ? `data-map-kind="${P.esc(f.nav.kind)}" data-map-id="${P.esc(f.nav.id)}" data-map-label="${P.esc(f.nav.label || f.nav.id)}"` : 'data-open-log-tab="1"';
-            return `<article class="bot-feed-item${f.kind === 'eventPending' || f.kind === 'rulerChange' && /МЕЖДУЦАРСТВИЕ/.test(f.headline) || f.kind === 'characterDeath' ? ' is-urgent' : ''}">
-                ${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<div class="activity-copy"><button type="button" class="activity-head" ${nav}><b>${P.esc(actor)}</b> ${P.esc(f.headline.charAt(0).toLocaleLowerCase() + f.headline.slice(1))}</button>${detail ? `<span class="activity-detail"> ${detail}</span>` : ''} <span class="activity-term" data-term="${P.esc(f.term || 'activity')}" tabindex="0" role="button" aria-label="Объяснение действия">?</span></div>
+            const coreWord = f.term === 'core' && /щитовой/.test(detail);
+            if (coreWord) detail = detail.replace(/щитовой/, `<span class="activity-word" data-term="core" tabindex="0">щитовой</span>`);
+            const headline = P.esc(f.headline.charAt(0).toLocaleLowerCase() + f.headline.slice(1));
+            return `<article data-activity-item="${P.esc(id)}" class="bot-feed-item${(this._botFeedItems.find(it => it.id === id)?.fading ? ' is-fading' : '')}${f.kind === 'eventPending' || f.kind === 'rulerChange' && /МЕЖДУЦАРСТВИЕ/.test(f.headline) || f.kind === 'characterDeath' ? ' is-urgent' : ''}">
+                ${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<div class="activity-copy"><button type="button" class="activity-head" ${nav}><b>${P.esc(actor)}</b></button> ${coreWord ? headline : `<span class="activity-word" data-term="${P.esc(f.term || 'activity')}" tabindex="0">${headline}</span>`}${detail ? `<span class="activity-detail"> ${detail}</span>` : ''}</div>
                 <button type="button" class="activity-close" data-activity-dismiss="${P.esc(id)}" aria-label="Закрыть уведомление">×</button></article>`;
         }).join(''));
+        for (const [id, node] of retained) el.querySelector?.(`[data-activity-item="${id}"]`)?.replaceWith(node);
         el.hidden = false; this._positionActivityFeed();
     },
     _positionActivityFeed() {
@@ -2205,7 +2252,7 @@ const EUHud = {
         };
         const usesHtml = kind === 'hand' && Number(card.uses) > 0
             ? `<div class="card-uses"><b>Использований: ${P.esc(card.uses)}</b><span>После розыгрыша карта остаётся на столе. Число перед названием действия — стоимость власти монарха указанного типа. Некоторые действия расходуют несколько использований; после последнего карта сбрасывается.</span></div>` : '';
-        this._els.dialogBody.innerHTML = `<div class="card-detail" style="--deck:${deck[2]}"><div class="detail-illustration ${art ? '' : 'engraved'}" >${art ? `<img src="${P.esc(art)}" alt="">` : P.icon(deck[1])}<span>${P.icon(deck[1])}${P.esc(deckTitle)}${cardCostHtml ? ' · ' + cardCostHtml : ''}</span></div><div class="detail-copy"><span class="eyebrow">${P.esc(card.id)}${card.type ? ' · ' + P.esc(P.cardType(card.type)) : ''}</span><h2 id="eu-dialog-title">${P.esc(locTitle)}</h2>${card.title && locTitle !== card.title ? `<p class="original-title">${P.esc(card.title)}</p>` : ''}<div class="rules-text">${lines.map(line => '<p>' + rulesLine(line) + '</p>').join('')}${locOpts.map(({ opt, loc, hasCrown }) => `<div class="event-option"><div><b>${P.esc(opt.choice || opt.key)}${hasCrown ? ' ' + P.tokenHtml('корона') : ''} · ${P.rich(loc.title)}</b><p>${P.rich(loc.text)}</p></div>${kind === 'event' && !pendingReadOnly && !card.collective ? `<button type="button" class="event-outcome" data-event-pick="${P.esc(id)}" data-event-outcome="${P.esc(opt.key || opt.choice)}" ${this._eventAvailable ? '' : 'disabled'}>Выбрать этот исход</button>` : ''}</div>`).join('')}${!lines.length && !options.length ? '<p>Дополнительного текста в открытом состоянии карты нет.</p>' : ''}</div>
+        this._els.dialogBody.innerHTML = `<div class="card-detail" style="--deck:${deck[2]}"><div class="detail-illustration ${art ? '' : 'engraved'}">${art ? `<img src="${P.esc(art)}" alt="">` : P.icon(deck[1])}<div class="detail-heading"><span class="detail-deck">${P.icon(deck[1])}${P.esc(deckTitle)}${cardCostHtml ? ' · ' + cardCostHtml : ''}</span><span class="eyebrow">${P.esc(card.id)}${card.type ? ' · ' + P.esc(P.cardType(card.type)) : ''}</span><h2 id="eu-dialog-title">${P.esc(locTitle)}</h2>${card.title && locTitle !== card.title ? `<p class="original-title">${P.esc(card.title)}</p>` : ''}</div></div><div class="detail-copy"><div class="rules-text">${lines.map(line => '<p>' + rulesLine(line) + '</p>').join('')}${locOpts.map(({ opt, loc, hasCrown }) => `<div class="event-option"><div><b>${P.esc(opt.choice || opt.key)}${hasCrown ? ' ' + P.tokenHtml('корона') : ''} · ${P.rich(loc.title)}</b><p>${P.rich(loc.text)}</p></div>${kind === 'event' && !pendingReadOnly && !card.collective ? `<button type="button" class="event-outcome" data-event-pick="${P.esc(id)}" data-event-outcome="${P.esc(opt.key || opt.choice)}" ${this._eventAvailable ? '' : 'disabled'}>Выбрать этот исход</button>` : ''}</div>`).join('')}${!lines.length && !options.length ? '<p>Дополнительного текста в открытом состоянии карты нет.</p>' : ''}</div>
             ${usesHtml}${charBlockHtml}${secondaryHtml}
             <div class="detail-actions">${kind === 'hand' ? !card.paid ? `<button class="primary" data-card-keep="true" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Оставить · ${P.mpChip('ducats', this._keepCost)}</button><button data-card-keep="false" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Сбросить</button>` : cleanup ? `<button data-card-discard="${P.esc(id)}">Сбросить карту</button>` : `${card.canPlay ? (card.play && typeof EUContentUI !== 'undefined' ? EUContentUI.form(card.play, 'playCard', card.instance) : `<button class="primary" data-card-play="${P.esc(id)}">Сыграть карту${cardCostHtml ? ' ' + cardCostHtml : ''}</button>`) : card.type === 'Battle Action' ? '<span class="muted">Боевое действие можно сыграть только в окне боя.</span>' : '<span class="muted">Карта оплачена. Сейчас её нельзя сыграть.</span>'}${appointBtn}` : evActionsHtml}</div><small class="source-note">${P._isRu && !P._isRu() ? 'Hold cursor for 0.5s on an icon or underlined term for rules help. Click a realm or area name to locate it on the map.' : 'Удерживайте курсор 0,5 сек. на значке или подчёркнутом термине для справки. Нажмите на название страны или области, чтобы показать на карте.'}</small></div></div>`;
         if (typeof EUContentUI !== 'undefined') EUContentUI.bind(this._els.dialogBody, command => { if (this._onContent) this._onContent(command); });

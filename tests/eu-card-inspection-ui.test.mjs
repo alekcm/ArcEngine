@@ -101,7 +101,7 @@ test('card inspection artwork is displayed whole without enlarging its small sou
     const css = readFileSync(new URL('../assets/eu/eu3d.css', import.meta.url), 'utf8');
     const rule = css.match(/\.detail-illustration img\s*\{([^}]*)\}/);
     assert.ok(rule); assert.match(rule[1], /width:\s*auto/);
-    assert.match(rule[1], /height:\s*auto/); assert.match(rule[1], /max-width:\s*48%/);
+    assert.match(rule[1], /height:\s*auto/); assert.match(rule[1], /max-width:\s*40%/);
     assert.doesNotMatch(rule[1], /object-fit:\s*cover/);
     const {hud,body,env}=ui();
     const face=env.get('EU_DATA').cards.cards.find(c=>c.id==='ADM-03-3');
@@ -118,8 +118,17 @@ test('Exceptional Year explains administrative skill in its interactive tooltip'
     assert.match(body.innerHTML, /data-term="administrativeSkill">суммарный административный навык<\/span>/i);
     const entry=env.get('EUGlossary').get('administrativeSkill');
     assert.match(entry.summary[0], /правителя.*советника/);
-    assert.match(entry.rules[0][0], /нет.*0/);
-    assert.match(entry.rules[1][0], /не запас административной власти/);
+    assert.match(entry.rules[0][0], /2.*1.*3/);
+    assert.match(entry.rules[1][0], /советник = 0/); assert.match(entry.rules[2][0], /не тратит/);
     env.get('EUI18n').lang='en'; hud.openCard('harvest','hand');
     assert.match(body.innerHTML, /data-term="administrativeSkill">Administrative Skill Total<\/span>/);
+});
+
+
+test('card heading and artwork share a compact header with a soft edge', () => {
+    const {hud,body,env}=ui(), face=env.get('EU_DATA').cards.cards.find(c=>c.id==='DIP-06-4');
+    hud._hand=[{...face,instance:'study',paid:true}]; hud.openCard('study','hand');
+    assert.match(body.innerHTML, /detail-illustration[\s\S]*?<img[\s\S]*?detail-heading[\s\S]*?Изучение технологий[\s\S]*?<\/div><\/div><div class="detail-copy"/);
+    const css=readFileSync(new URL('../assets/eu/eu3d.css', import.meta.url), 'utf8');
+    assert.match(css,/mask-image:\s*linear-gradient\(to right/);
 });

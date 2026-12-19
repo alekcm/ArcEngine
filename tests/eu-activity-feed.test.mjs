@@ -162,18 +162,31 @@ test('core notification has a location link and a glossary term on one visual li
     const {hud,view}=hudFixture();
     const f=hud.formatLogEntry({seat:1,kind:'bot',data:{action:'Core',area:'JUTLAND'}},view.seats,view);
     assert.equal(f.term,'core'); assert.match(f.detailHtml,/щитовой/); assert.match(f.detailHtml,/data-map-kind=/);
-    hud.pushBotFeed(f); assert.match(hud._els.botFeed.innerHTML,/data-term="core"/); assert.doesNotMatch(hud._els.botFeed.innerHTML,/<div class="activity-detail"/);
+    hud.pushBotFeed(f); assert.match(hud._els.botFeed.innerHTML,/data-term="core"[^>]*>щитовой/); assert.doesNotMatch(hud._els.botFeed.innerHTML, /class="activity-term"/); assert.doesNotMatch(hud._els.botFeed.innerHTML,/<div class="activity-detail"/);
 });
 
 
-test('notifications expire after ten seconds without touching the journal', () => {
-    const {hud,view,env}=hudFixture(), scheduled=[];
-    env.ctx.setTimeout=(fn,ms)=>{ const timer={fn,ms}; scheduled.push(timer); return timer; };
-    env.ctx.clearTimeout=timer=>{ timer.cancelled=true; };
+test('notifications pause on hover, fade after ten seconds and keep the journal', () => {
+    const {hud,view,env}=hudFixture(), scheduled=[]; let now=0;
+    env.ctx.Date={now:()=>now};
+    env.ctx.setTimeout=(fn,ms)=>{ const timer={fn,ms,at:now+ms}; scheduled.push(timer); return timer; };
+    env.ctx.clearTimeout=timer=>{ if(timer) timer.cancelled=true; };
+    const advance=ms=>{ const until=now+ms; for (;;) { const timer=scheduled.filter(t=>!t.cancelled && t.at<=until).sort((a,b)=>a.at-b.at)[0]; if(!timer) break; now=timer.at; timer.cancelled=true; timer.fn(); } now=until; };
     view.log=[{seq:1,seat:1,kind:'move',data:{}}];
     hud.pushBotFeed(hud.formatLogEntry(view.log[0],view.seats,view));
-    assert.equal(scheduled[0].ms,10000); assert.equal(hud._botFeedItems.length,1);
-    scheduled[0].fn(); assert.equal(hud._botFeedItems.length,0); assert.equal(view.log.length,1);
+    assert.equal(scheduled[0].ms,10000); advance(4000);
+    const article={dataset:{activityItem:'1'},closest:()=>article};
+    const outside={closest:()=>null};
+    hud._activityPointer({target:article,relatedTarget:outside},true);
+    advance(20000); assert.equal(hud._botFeedItems.length,1);
+    const tip={contains:node=>node===tipNode}, tipNode={closest:()=>null}; hud._els.codexTip=tip; hud._tipAnchor=article;
+    hud._activityPointer({target:article,relatedTarget:tipNode},false);
+    advance(2000); assert.equal(hud._botFeedItems.length,1);
+    hud._activityPointer({target:tipNode,relatedTarget:outside},false);
+    advance(5999); assert.equal(hud._botFeedItems[0].fading,false);
+    advance(1); assert.equal(hud._botFeedItems[0].fading,true); assert.equal(hud._botFeedItems.length,1);
+    advance(349); assert.equal(hud._botFeedItems.length,1);
+    advance(1); assert.equal(hud._botFeedItems.length,0); assert.equal(view.log.length,1);
 });
 
 test('pending event links open its full card and repeated waiting entries notify once', () => {
