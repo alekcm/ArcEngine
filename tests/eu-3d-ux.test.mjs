@@ -583,9 +583,14 @@ test('EUWorld3D 3-tier city LOD, dimming, refreshLabels, and CSS defect fixes', 
     assert.equal(cap.el.hidden, true); assert.equal(maj.el.hidden, true); assert.equal(min.el.hidden, true);
     world._preview = { realms: new Set(['england']), holdings: {} }; world._lastPose = ''; world._updateLabels();
     assert.equal(cap.el.hidden, false);
+    // ...and no Area name at all, whatever the zoom.
+    world.camera.radius = 2000; world._lastPose = ''; world._updateLabels();
+    assert.equal(area.el.hidden, true, 'lobby: Area names stay off');
     world._preview = { realms: new Set(['france']), holdings: {} }; world._lastPose = ''; world._updateLabels();
     assert.equal(cap.el.hidden, true);
     world._lobby = false;
+    world._lastPose = ''; world._updateLabels();
+    assert.equal(area.el.hidden, false, 'in play the Area name is back at this zoom');
 
     // Move targets dim non-target cities.
     world._moveNames = new Set(['London']); world._lastPose = ''; world._updateLabels();

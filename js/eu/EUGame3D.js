@@ -348,13 +348,52 @@ const EUGame3D = {
             const viewW = radius * 2 * fovTan * aspect;
             return this.world.focus((minX + maxX) / 2 - viewW * .05, (minZ + maxZ) / 2, radius);
         }
-        this.world.focus(pose.x, pose.z, pose.radius, pose.beta);
-        // Then check against the picture that is really drawn: once the camera
-        // has settled, the theatre's projected box is measured on screen and the
-        // camera nudged until its centre sits on the eye point and it fits.
-        const token = this._lobbyFrameKey;
-        clearTimeout(this._lobbySettleTimer);
-        this._lobbySettleTimer = setTimeout(() => this._settleLobbyFrame(points, token, 0), 650);
+        // Then check against the picture that will really be drawn: the
+        // theatre's box is measured on screen for that pose (without drawing)
+        // and the pose corrected until its centre sits on the eye point and it
+        // fits. All of it before the first frame: the camera moves once.
+        const settled = this._settleLobbyPose(points, pose, eye);
+        if (typeof this.world.jumpTo === 'function') this.world.jumpTo(settled.x, settled.z, settled.radius, settled.beta);
+        else this.world.focus(settled.x, settled.z, settled.radius, settled.beta);
+    },
+    _settleLobbyPose(points, pose, eye) {
+        const w = this.world;
+        let cur = { x: pose.x, z: pose.z, radius: pose.radius, beta: typeof pose.beta === 'number' ? pose.beta : .5 };
+        if (!w || typeof w.projectAt !== 'function' || !w.camera) return cur;
+        const rect = eye.rect;
+        const availW = rect.right - rect.left - 2 * eye.pad, availH = rect.bottom - rect.top - 2 * eye.pad;
+        for (let tries = 0; tries < 8; tries++) {
+            let proj;
+            try { proj = w.projectAt(cur, points.concat([[cur.x, cur.z], [cur.x + 100, cur.z], [cur.x, cur.z + 100]])); } catch (e) { return cur; }
+            if (!proj) return cur;
+            const pz = proj.pop(), px = proj.pop(), p0 = proj.pop();
+            let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+            for (const p of proj) {
+                if (!p || !p.visible || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return cur;
+                l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y);
+            }
+            const f = Math.max((r - l) / Math.max(40, availW), (b - t) / Math.max(40, availH));
+            // After the zoom the box is (r-l)/f wide: it sits on the eye point when
+            // it can, otherwise as close to it as the window allows.
+            const hw = (r - l) / Math.max(f, 1) / 2, hh = (b - t) / Math.max(f, 1) / 2;
+            const gx = Math.min(Math.max(eye.x, rect.left + eye.pad + hw), rect.right - eye.pad - hw);
+            const gy = Math.min(Math.max(eye.y, rect.top + eye.pad + hh), rect.bottom - eye.pad - hh);
+            const dx = gx - (l + r) / 2, dy = gy - (t + b) / 2;
+            const zoom = f > 1.02 || f < .92;
+            if (Math.abs(dx) < 2 && Math.abs(dy) < 2 && !zoom) return cur;
+            if (!p0 || !px || !pz) return cur;
+            // Screen offset of a world step, inverted: how far the target must move
+            // for the picture to shift by (dx, dy) — the picture moves against the target.
+            const a = (px.x - p0.x) / 100, c = (pz.x - p0.x) / 100, bb = (px.y - p0.y) / 100, d = (pz.y - p0.y) / 100;
+            const det = a * d - bb * c;
+            if (!Number.isFinite(det) || Math.abs(det) < 1e-9) return cur;
+            const scale = zoom ? f : 1;
+            const wx = (d * dx - c * dy) / det, wz = (-bb * dx + a * dy) / det;
+            const cam = w.camera;
+            const radius = Math.max(cam.lowerRadiusLimit || 700, Math.min(cam.upperRadiusLimit || 29000, cur.radius * scale));
+            cur = { x: cur.x - wx * scale, z: cur.z - wz * scale, radius, beta: cur.beta };
+        }
+        return cur;
     },
     /** The eye point of the lobby: where a person looks between the title column
      *  and the panel, and the window the theatre must stay inside. Fractions of
@@ -371,44 +410,6 @@ const EUGame3D = {
         return { rect, x: Math.min(rect.right - 60, W * .40), y: H * .52, pad: 24 };
     },
     _lobbyFreeRect() { return this._lobbyEye().rect; },
-    _settleLobbyFrame(points, token, tries) {
-        try { this._settleLobbyFrameUnsafe(points, token, tries); } catch (e) { console.error('lobby frame', e); }
-    },
-    _settleLobbyFrameUnsafe(points, token, tries) {
-        const w = this.world;
-        if (!w || token !== this._lobbyFrameKey || (this.view && this.view.phase !== 'lobby') || typeof w.project !== 'function' || !w.camera) return;
-        if (w._focusTween) { this._lobbySettleTimer = setTimeout(() => this._settleLobbyFrame(points, token, tries), 200); return; }
-        let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
-        for (const [x, z] of points) {
-            const p = w.project(x, z, 38);
-            if (!p || !p.visible || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
-            l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y);
-        }
-        const eye = this._lobbyEye(), rect = eye.rect;
-        const availW = rect.right - rect.left - 2 * eye.pad, availH = rect.bottom - rect.top - 2 * eye.pad;
-        const f = Math.max((r - l) / Math.max(40, availW), (b - t) / Math.max(40, availH));
-        // After the zoom the box is (r-l)/f wide: it sits on the eye point when it
-        // can, otherwise as close to it as the window allows.
-        const hw = (r - l) / Math.max(f, 1) / 2, hh = (b - t) / Math.max(f, 1) / 2;
-        const gx = Math.min(Math.max(eye.x, rect.left + eye.pad + hw), rect.right - eye.pad - hw);
-        const gy = Math.min(Math.max(eye.y, rect.top + eye.pad + hh), rect.bottom - eye.pad - hh);
-        const dx = gx - (l + r) / 2, dy = gy - (t + b) / 2;
-        const zoom = f > 1.02 || f < .92;
-        if ((Math.abs(dx) < 4 && Math.abs(dy) < 4 && !zoom) || tries >= 4) return;
-        const cam = w.camera, tx = cam.target.x, tz = cam.target.z;
-        const p0 = w.project(tx, tz, 38), px = w.project(tx + 100, tz, 38), pz = w.project(tx, tz + 100, 38);
-        if (!p0 || !px || !pz) return;
-        // Screen offset of a world step, inverted: how far the target must move
-        // for the picture to shift by (dx, dy) — the picture moves against the target.
-        const a = (px.x - p0.x) / 100, c = (pz.x - p0.x) / 100, bb = (px.y - p0.y) / 100, d = (pz.y - p0.y) / 100;
-        const det = a * d - bb * c;
-        if (!Number.isFinite(det) || Math.abs(det) < 1e-9) return;
-        const scale = zoom ? f : 1;
-        const wx = (d * dx - c * dy) / det, wz = (-bb * dx + a * dy) / det;
-        const radius = Math.max(cam.lowerRadiusLimit || 700, Math.min(cam.upperRadiusLimit || 29000, cam.radius * scale));
-        w.focus(tx - wx * scale, tz - wz * scale, radius, .5);
-        this._lobbySettleTimer = setTimeout(() => this._settleLobbyFrame(points, token, tries + 1), 650);
-    },
     _cancelStart(message) {
         this._pendingStart = null;
         if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(false);

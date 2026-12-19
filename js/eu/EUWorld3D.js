@@ -2343,6 +2343,28 @@ const EUWorld3D = {
     setLabels(on) { this._labelsOn = on; this._lastPose = ''; },
     resize() { if (this.engine) { this.engine.resize(); this._lastPose = ''; } if (typeof this._onResize === 'function') this._onResize(); },
     onResize(fn) { this._onResize = fn; },
+    /** Put the camera straight on a pose: no tween, the next frame is the final one. */
+    jumpTo(x, z, radius, beta) {
+        if (!this.camera) return;
+        this._focusTween = null; this._stopInertia();
+        this.camera.target.set(x, 25, z);
+        if (radius) this.camera.radius = Math.max(this.camera.lowerRadiusLimit || 700, Math.min(this.camera.upperRadiusLimit || 29000, radius));
+        if (typeof beta === 'number') this.camera.beta = beta;
+        if (this.scene && typeof this.scene.updateTransformMatrix === 'function') { this.camera.getViewMatrix(true); this.camera.getProjectionMatrix(true); this.scene.updateTransformMatrix(true); }
+    },
+    /** Project with the camera at `pose` ({x, z, radius, beta}) without drawing
+     *  a frame: the pose is tried, measured and the camera put back. */
+    projectAt(pose, points, y = 38) {
+        const cam = this.camera;
+        if (!cam || !this.scene || typeof this.scene.updateTransformMatrix !== 'function') return null;
+        const keep = { x: cam.target.x, z: cam.target.z, radius: cam.radius, beta: cam.beta };
+        const tween = this._focusTween;
+        this.jumpTo(pose.x, pose.z, pose.radius, pose.beta);
+        const out = points.map(([x, z]) => this.project(x, z, y));
+        this.jumpTo(keep.x, keep.z, keep.radius, keep.beta);
+        this._focusTween = tween;
+        return out;
+    },
     project(x, z, y = 38) {
         const w = this.engine.getRenderWidth(), h = this.engine.getRenderHeight();
         const p = BABYLON.Vector3.Project(new BABYLON.Vector3(x, y, z), BABYLON.Matrix.Identity(),
@@ -2411,8 +2433,10 @@ const EUWorld3D = {
                 : (inSelArea ? cam.radius < 4600 : cam.radius < 2300);
             let show = this._labelsOn && !(label.realmLabel && ['religion', 'hre'].includes(this._layer))
                 && !(this._schematic && label.province) && p.visible && (lod || important) && p.x > 35 && p.x < width - 35 && p.y > 75 && p.y < height - 75;
-            // The lobby names only the towns of the Realms at the table, whatever
-            // the label's cached state says.
+            // The lobby is a clean board: no Area, sea, continent, territory or
+            // Realm names at all — only the towns of the Realms at the table,
+            // whatever the label's cached state says.
+            if (show && this._lobby && !label.province) show = false;
             if (show && label.province && this._lobby) {
                 const row = this._ownerRows && this._ownerRows.get(label.province);
                 const owner = row ? EUPresentation.owner(row) : (this._map && this._map.provinceByName[label.province] || {}).owner;

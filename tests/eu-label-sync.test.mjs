@@ -17,7 +17,7 @@ function labels() {
         engine: { getRenderWidth: () => 1600, getRenderHeight: () => 1000 },
         _labelRoot: { clientWidth: 1600, clientHeight: 1000 },
         _labels: [label], _tokens: [], _moving: [], _moveNames: new Set(),
-        _selection: 'Paris', _selectionArea: 'SEINE', _labelsOn: true, _lastPose: '',
+        _selection: 'Paris', _selectionArea: 'SEINE', _labelsOn: true, _lastPose: '', _lobby: false,
         project() {
             projections++;
             const c = this.camera;
