@@ -977,11 +977,12 @@ const EUGlossary = {
         colonist: {
             icon: 'colonist', tone: 'adm', cat: ['Экспансия', 'Expansion'],
             title: ['Колонист', 'Colonist'],
-            summary: ['Ресурс для основания и развития заморских колоний.', 'Specialist used to found and expand overseas colonies.'],
+            summary: ['Колонисты заменяют административную власть при колонизации и помогают взаимодействовать с дальними малыми державами.', 'Colonists replace Administrative Power when colonizing and help interact with Distant Non-Player Realms.'],
             rules: [
-                ['Получается по событиям, идеям и условиям сценариев эпох открытий.', 'Gained from events, ideas, and discovery-era scenarios.'],
+                ['Колонизация обычно стоит 4: каждый потраченный колонист заменяет 1 административную власть. Можно оплатить любым сочетанием; действие превращает ваш колониальный щит в малый город.', 'Colonization normally costs 4: each Colonist spent replaces 1 Administrative Power. Pay with any combination; the action replaces your Colonial Claim with a Small Town.'],
+                ['Для заключения союза с дальней малой державой колонисты в запасе считаются влиянием, но не тратятся. Для призыва такого союзника в войну колонисты тратятся вместо влияния.', 'When forging an alliance with a Distant Non-Player Realm, Colonists in the pool count as Influence but are not spent. Calling such an ally to war spends Colonists instead of Influence.'],
             ],
-            related: ['act.colonize', 'act.explore'],
+            related: ['act.colonize', 'adm', 'npr', 'influence'],
         },
         revolution: {
             icon: 'torch', tone: 'unrest', cat: ['Эпоха IV', 'Age IV'],

@@ -441,46 +441,9 @@ def make_atlas(game, spec, world_land, europe_mask, project_pt, year):
 
 
 def extract_art(game):
-    art_dir = OUT / 'art'
-    art_dir.mkdir(parents=True, exist_ok=True)
-    sheets = {
-        'ADM': next((ROOT / 'EU4').glob('*Action-Administrative.png')),
-        'DIP': next((ROOT / 'EU4').glob('*Diplomatic_Deck-front*.png')),
-        'MIL': next((ROOT / 'EU4').glob('*Military_Deck-front*.png')),
-    }
-    loaded = {k: Image.open(p) for k, p in sheets.items()}
-    catalog = {}
-    for card in game['cards']:
-        position = re.fullmatch(r'r(\d+)c(\d+)', card.get('position', ''))
-        if not position or card['deck'] not in loaded or card['title'] in catalog:
-            continue
-        im = loaded[card['deck']]
-        row, col = map(int, position.groups())
-        x, y = (col - 1) * im.width / 10, (row - 1) * im.height / 7
-        crop = im.crop((round(x + 100), round(y + 113), round(x + 306), round(y + 214)))
-        filename = card['group'].lower() + '.jpg'
-        crop.save(art_dir / filename, quality=92)
-        catalog[card['title']] = 'assets/eu/art/' + filename
-    event_titles = [
-        'Comet Sighted', 'Black Army of Hungary', 'Imperial Intervention', 'Revolts', 'Disputed Succession', 'Plague', 'The Peasants’ War', 'Border Friction', 'Burgundian Succession Crisis', 'Disloyal Allies',
-        'Nobles Demand Privileges', 'Unhappy Artisans', 'Unhappy Peasants', 'Heretics', 'The Renaissance!', 'Religious Zeal', 'Death of Charles the Bold', 'The Neapolitan Succession', 'The Printing Press', 'Tatar Raids I',
-        'Struggle for Novgorod', 'Fate of the Crimean Khanate', 'The Hungarian Throne', 'The Italian Wars I', 'Council of Florence', 'Rise of the Purple Phoenix', 'Iberian Wedding', 'Christopher Columbus', 'Death of Adolf VIII', 'Fate of the Kalmar Union',
-        'Wars of the Roses', 'The Lollard Heresy', "End of Hundred Years' War", 'Claim to Throne of Naples', 'Anatolian Relations', 'A Common Enemy', 'Russian Orthodox Church', 'The Pomjestija Reform', 'Land Reclamation', 'Dutch Renaissance',
-        'Veneto-Turkish Conflict', 'Rise of Safavid Persia', 'The Pazzi Conspiracy', 'Nepotism of the Borgias', 'Successor of Władysław III', 'Polish Golden Age', 'The Duke of Coimbra', 'Casa da Índia', 'The Fate of Neumark', 'Succession of Stettin',
-        'A Swedish Pretender', 'The Kalmar Recess', 'Tallest Church in the World', '99% Trade Efficiency', 'The Ambrosian Republic', 'Aegean Tension',
-    ]
-    im = Image.open(ROOT / 'EU4/События первой эпохи.png')
-    for i, title in enumerate(event_titles):
-        x, y = (i % 10) * im.width / 10, (i // 10) * im.height / 7
-        crop = im.crop((round(x + 30), round(y + 87), round(x + 345), round(y + 224)))
-        filename = f'event-{i + 1:02d}.jpg'
-        crop.save(art_dir / filename, quality=92)
-        catalog[title] = 'assets/eu/art/' + filename
-    (ROOT / 'js/eu/EUCardArt.js').write_text(
-        '// Original artwork cropped from the supplied EU4 sheets; never substitutes another card face.\n'
-        'const EU_CARD_ART = ' + json.dumps(catalog, ensure_ascii=False, indent=2) + ';\n'
-    )
-    print(f'Artwork: {len(catalog)} original illustrations.')
+    # Keep the full existing art catalogue (all four ages), and use the same
+    # frame-free, original-sheet extraction as the standalone maintenance tool.
+    subprocess.run([sys.executable, str(ROOT / 'tools/extract-eu-card-art.py')], check=True)
 
 
 def main():

@@ -620,3 +620,15 @@ test('every printed faith has its own hint and the area label points at it', () 
     assert.equal(EUGlossary.faithTerm('inti'), null);
     assert.match(EUGlossary.entries.orthodox.rules[0][0], /−1 до 0/);
 });
+
+test('colonist help explains spending, colonization and distant alliances rather than acquisition', () => {
+    const {get} = loadGlossaryEnv();
+    const entry = get('EUGlossary').get('colonist');
+    const text = [entry.summary[0], ...entry.rules.map(row => row[0])].join(' ');
+    assert.match(text, /обычно стоит 4/);
+    assert.match(text, /заменяет 1 административную власть/);
+    assert.match(text, /колониальный щит в малый город/);
+    assert.match(text, /считаются влиянием, но не тратятся/);
+    assert.match(text, /призыва такого союзника в войну колонисты тратятся/);
+    assert.doesNotMatch(text, /получается по событиям/i);
+});
