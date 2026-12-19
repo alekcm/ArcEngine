@@ -805,6 +805,13 @@ const EUHud = {
         } else if (kind === 'declareWar' || kind === 'warOnNpr' || kind === 'war') {
             const foe = d.target || d.realm || d.npr;
             if (foe) { detailHtml = linkRealm(foe); detail = P.realm(foe); }
+            if (d.casusReason) {
+                const r = d.casusReason;
+                const labels = { token: 'жетон повода к войне', succession: 'спорное наследование', deusVult: 'Deus Vult', claim: 'претензия', core: 'щитовая область', other: 'повод к войне' };
+                const label = labels[r.type] || 'повод к войне';
+                detail += ' · ' + label + (r.area ? ': ' + P.area(r.area) : '');
+                detailHtml += ' · ' + P.esc(label) + (r.area ? ': ' + linkArea(r.area) : '');
+            } else if (d.casus === false) { detail += ' · без повода'; detailHtml += ' · без повода'; }
         } else if (kind === 'recruit' && Array.isArray(d.lines)) {
             detail = d.lines.map(l => `+${l.count || 1} ${P.entity(l.type)} · ${P.area(l.where)}`).join(', ');
             detailHtml = d.lines.map(l => `+${P.esc(l.count || 1)} ${P.esc(P.entity(l.type))} · ${location(l.where) || P.esc(P.entity(l.where))}`).join(', ');

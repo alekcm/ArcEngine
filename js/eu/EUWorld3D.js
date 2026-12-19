@@ -748,16 +748,17 @@ const EUWorld3D = {
      *  side next to the printed Area name: one disc per token (grouped by Realm,
      *  never stacked), each with the owner's coat of arms and a dark rim. Shown on
      *  the Realms layer only. */
-    _refreshInfluenceTokens(infByArea, claimsByArea = new Map()) {
+    _refreshInfluenceTokens(infByArea, claimsByArea = new Map(), coresByArea = this._areaCores || new Map()) {
         if (!this._atlas || !this._atlas.areaLabels || typeof BABYLON === 'undefined' || !BABYLON.MeshBuilder) return;
         const key = JSON.stringify([!!this._schematic, [...infByArea].map(([a, arr]) => [a, arr.map(i => i.realm + ':' + i.value + (i.mine ? '*' : ''))]),
-            [...claimsByArea].map(([a, arr]) => [a, arr.map(c => c.realm + (c.mine ? '*' : ''))])]);
+            [...claimsByArea].map(([a, arr]) => [a, arr.map(c => c.realm + (c.mine ? '*' : ''))]),
+            [...coresByArea].map(([a, arr]) => [a, arr.map(c => c.realm + (c.mine ? '*' : ''))])]);
         if (key === this._influenceKey) return;
         this._influenceKey = key;
         if (this._influenceRoot) this._influenceRoot.dispose();
         this._influenceRoot = new BABYLON.TransformNode('influenceTokens', this.scene);
         this._influenceRoot.setEnabled(this._layer === 'political');
-        if (!infByArea.size && !claimsByArea.size) return;
+        if (!infByArea.size && !claimsByArea.size && !coresByArea.size) return;
         const labels = {};
         for (const [area, p] of Object.entries(this._atlas.areaLabels)) labels[String(area).toUpperCase()] = p;
         const rim = this._mat('influenceRim', '#302c27');
@@ -765,7 +766,7 @@ const EUWorld3D = {
         // Cylinder faces: bottom, side, top — the crest texture goes on the top
         // cap only; the side reads a plain-enamel corner of the same canvas.
         const faceUV = [new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, 1, 1)];
-        const areas = new Set([...infByArea.keys(), ...claimsByArea.keys()]);
+        const areas = new Set([...infByArea.keys(), ...claimsByArea.keys(), ...coresByArea.keys()]);
         for (const up of areas) {
             const p = labels[up]; if (!p) continue;
             const distant = !!(p.board && p.board !== 'europe');
@@ -776,10 +777,11 @@ const EUWorld3D = {
             for (const inf of infByArea.get(up) || []) for (let n = 0; n < Math.min(5, inf.value); n++) discs.push(inf);
             const gap = d * 1.12;
             const claims = claimsByArea.get(up) || [];
+            const cores = coresByArea.get(up) || [];
             // Every token stays on its own Area: the two rows are laid out
             // around the printed name, then squeezed and finally pulled back
             // inside the Area outline where the name sits near a border.
-            const spots = this._fitTokensInArea(up, p, d, discs.length, claims.length);
+            const spots = this._fitTokensInArea(up, p, d, discs.length, claims.length + cores.length);
             discs.forEach((inf, idx) => {
                 const { x, z } = spots[idx];
                 const disc = BABYLON.MeshBuilder.CreateCylinder('influence:' + up + ':' + inf.realm + ':' + idx,
@@ -791,6 +793,16 @@ const EUWorld3D = {
                 const edge = BABYLON.MeshBuilder.CreateCylinder('influenceRim:' + up + ':' + idx,
                     { diameter: d * 1.08, height: h * .8, tessellation: 24 }, this.scene);
                 edge.position.set(x, baseY + h * .4, z); edge.material = inf.mine ? gold : rim; edge.parent = this._influenceRoot; edge.isPickable = false;
+            });
+            cores.forEach((c, idx) => {
+                const { x, z } = spots[discs.length + claims.length + idx];
+                const base = BABYLON.MeshBuilder.CreateCylinder('coreRim:' + up + ':' + c.realm,
+                    { diameter: d * 1.15, height: h, tessellation: 6 }, this.scene);
+                base.position.set(x, baseY + h * .5, z); base.material = gold; base.parent = this._influenceRoot; base.isPickable = false;
+                const face = BABYLON.MeshBuilder.CreateCylinder('core:' + up + ':' + c.realm,
+                    { diameter: d * .94, height: h * .5, tessellation: 6, faceUV }, this.scene);
+                face.position.set(x, baseY + h, z); face.material = this._crestMat(c.realm); face.parent = this._influenceRoot; face.isPickable = true;
+                face.metadata = { kind: 'area', name, core: { realm: c.realm } };
             });
             // Row 2: claim shields — heraldic shield chits with the claimant's arms
             // aligned with the painted face, as thick as
@@ -1309,7 +1321,7 @@ const EUWorld3D = {
         this._colonial = new Set(); this._colonialMarkers = new Map(); this._roads = []; this._seaBoundaries = [];
         this._seaBoundaryMat = null; this._seaBoundaryLine = null; this._seaTicks = null;
         this._cityParts = []; this._portTokens = {}; this._distantOverviewCities = {};
-        this._areaInfluence = new Map(); this._areaClaims = new Map(); this._influenceKey = '';
+        this._areaInfluence = new Map(); this._areaClaims = new Map(); this._areaCores = new Map(); this._influenceKey = '';
         this._tradeRoot = null; this._tradeMerchantsRoot = null; this._tradeShipsRoot = null;
         this._tradeNodes = new Map(); this._tradeSlots = new Map(); this._tradeTokenKey = ''; this._tradeLabels = [];
         this._worldMode = false; this._schematic = false;
@@ -2669,6 +2681,16 @@ const EUWorld3D = {
                 claimsByArea.get(up).push({ realm: mat.id, mine: mat.id === myId });
             }
         }
+        const coresByArea = new Map();
+        for (const mat of Object.values(view.mats || {})) {
+            if (!mat || !mat.id) continue;
+            for (const area of mat.cores || []) {
+                const up = String(area).toUpperCase();
+                if (!coresByArea.has(up)) coresByArea.set(up, []);
+                coresByArea.get(up).push({ realm: mat.id, mine: mat.id === myId });
+            }
+        }
+        this._areaCores = coresByArea;
         this._areaClaims = claimsByArea;
         this._refreshInfluenceTokens(infByArea, claimsByArea);
         this._cityStatus = cityStatus;

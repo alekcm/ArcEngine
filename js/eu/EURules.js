@@ -1831,6 +1831,7 @@ EURules.add('warOnNpr', {
         const noWar = dowRestriction(state, mat, cmd.realm);
         if (noWar) return { ok: false, reason: noWar };
         if (mat.monarch.mil < EURulesData.DIPLO.WAR_POWER) return { ok: false, reason: 'нужна 1 военная власть' };
+        const casusReason = casusSource(state, mat, cmd.realm, cmd.casus);
         mat.monarch.mil -= EURulesData.DIPLO.WAR_POWER;
         if (!cmd.casus && deusVultCasus(state, mat, cmd.realm)) cmd = { ...cmd, casus: true, deusVult: true };
         // §11.2: a Claim or Core in the enemy's Areas, a Casus Belli token or a
@@ -1850,7 +1851,7 @@ EURules.add('warOnNpr', {
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'war', data: { seat: ctx.seat, realm: cmd.realm, npr: true,
-            casus: !!cmd.casus, stability, next: turned.data.seat, ...(solidarity.length ? { solidarity } : {}) } } };
+            casus: !!cmd.casus, casusReason, stability, next: turned.data.seat, ...(solidarity.length ? { solidarity } : {}) } } };
     },
 });
 
@@ -8440,6 +8441,7 @@ EURules.add('declareWar', {
         if (noWar) return { ok: false, reason: noWar };
         if (mat.monarch.mil < EURulesData.DIPLO.WAR_POWER) return { ok: false, reason: 'нужна 1 военная власть' };
 
+        const casusReason = casusSource(state, mat, cmd.realm, cmd.casus);
         mat.monarch.mil -= EURulesData.DIPLO.WAR_POWER;
         if (!cmd.casus && deusVultCasus(state, mat, cmd.realm)) cmd = { ...cmd, casus: true, deusVult: true };
         // §11.2: a Claim or Core in the enemy's Areas, a Casus Belli token or a
@@ -8494,7 +8496,7 @@ EURules.add('declareWar', {
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'war', data: {
-            seat: ctx.seat, realm: cmd.realm, casus: !!cmd.casus, stability,
+            seat: ctx.seat, realm: cmd.realm, casus: !!cmd.casus, casusReason, stability,
             defendHre: defend, internal, marcherLords: marcher, next: turned.data.seat } } };
     },
 });
@@ -19651,6 +19653,18 @@ function spreadAuto(state, rows, progress) {
 /** Does `mat` hold a lawful Casus Belli against `target` (§11.2): a Casus Belli
  *  token, a Disputed Succession marriage, a Claim or a Core in any Area where the
  *  target owns a Province? */
+function casusSource(state, mat, target, declared) {
+    if (!mat || !target) return null;
+    if ((mat.casusBelli || []).includes(target)) return { type: 'token' };
+    if (marriageIsDisputed(state, mat.id, target)) return { type: 'succession' };
+    if (deusVultCasus(state, mat, target)) return { type: 'deusVult' };
+    const areas = new Set(scriptAreas(state, target));
+    const claim = (mat.claims || []).find(a => areas.has(a));
+    if (claim) return { type: 'claim', area: claim };
+    const core = (mat.cores || []).find(a => areas.has(a));
+    if (core) return { type: 'core', area: core };
+    return declared ? { type: 'other' } : null;
+}
 function lawfulCasus(state, mat, target) {
     if (!mat || !target) return false;
     if ((mat.casusBelli || []).includes(target) || marriageIsDisputed(state, mat.id, target)) return true;

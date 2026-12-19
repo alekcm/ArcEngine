@@ -908,3 +908,19 @@ test('army anchor stays inside its selected European province without a border-c
         }
     } finally { env.engine.dispose(); }
 });
+
+test('core chits are visible, separate from claims, and removed when cores change', () => {
+    const env = scene(); prepareMap();
+    try {
+        world._influenceKey = '';
+        const claims = new Map([['SEINE', [{ realm: 'france', mine: true }]]]);
+        const cores = new Map([['SEINE', [{ realm: 'france', mine: true }]]]);
+        world._refreshInfluenceTokens(new Map(), claims, cores);
+        const core = env.scene.getMeshByName('core:SEINE:france');
+        const claim = env.scene.getMeshByName('claim:SEINE:france');
+        assert.ok(core && claim); assert.equal(core.metadata.core.realm, 'france');
+        assert.ok(Math.hypot(core.position.x - claim.position.x, core.position.z - claim.position.z) > 0);
+        world._refreshInfluenceTokens(new Map(), claims, new Map());
+        assert.equal(env.scene.getMeshByName('core:SEINE:france'), null);
+    } finally { env.engine.dispose(); }
+});

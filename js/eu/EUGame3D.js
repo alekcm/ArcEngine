@@ -107,7 +107,7 @@ const EUGame3D = {
             else if (action === 'center') this._center();
             else if (action === 'tilt' && world.toggleTilt) world.toggleTilt();
             else if (action === 'layer' && world.setLayer) world.setLayer(payload);
-            else if (action === 'undo') { this._stopAutoBot(); this.client.send({ t: 'undo', steps: 1 }); }
+            else if (action === 'undo') { clearTimeout(this._autoBotTimer); this._autoBotTimer = 0; this.client.send({ t: 'undo', steps: 1 }); }
             else if (action === 'autobot') {
                 if (this._autoBot) this._stopAutoBot();
                 else if (this.view?.bots?.canStep) {
@@ -832,6 +832,8 @@ const EUGame3D = {
                 if (this._feedPendingEvent === key) continue;
                 this._feedPendingEvent = key;
             }
+            // The nested research command already recorded this exact action.
+            if (row.kind === 'bot' && d.action === 'Research' && d.researched && current.some(item => item.row.kind === 'research' && item.row.seat === row.seat && item.row.data?.idea === d.researched.idea && item.seq <= seq && item.seq >= seq - 2)) continue;
             // botTurn wraps the actual logged command; it is not another action.
             if (row.kind === 'bot' && d.action === 'Event' && current.some(item => item.seq === seq && item.row.kind === 'eventPending')) continue;
             if (row.kind === 'keep' || row.kind === 'draw' || row.kind === 'bot' && (d.cmd || d.card && d.action !== 'NavalTrade' || ['EndChart','End Turn','END TURN','EndTurn','Unrest'].includes(d.action))) continue;

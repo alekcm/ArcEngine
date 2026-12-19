@@ -279,6 +279,10 @@ test('вид: каждое место видит свой стол; откат �
     assert.ok(!JSON.stringify(after.log).includes('третье'), 'откаченная строка исчезла');
     assert.match(JSON.stringify(after.log), /второе/, 'остальное на месте');
     assert.equal(after.log.at(-1).kind, 'undo');
+    assert.ok(after.seq > before.seq, 'откат создаёт новую ревизию, а не повторяет прежнюю');
+    const continued = await a.act({ t: 'say', text: 'после отката' });
+    assert.equal(continued.ok, true);
+    assert.ok((await fresh(a, continued)).seq > after.seq);
 
     const notHost = await b.act({ t: 'undo', steps: 1 });
     assert.equal(notHost.ok, false);

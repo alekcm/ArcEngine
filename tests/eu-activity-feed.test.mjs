@@ -224,3 +224,46 @@ test('invitation joins the room in the URL and ignores malformed codes', () => {
         assert.equal(joins.length,1);
     } finally { globalThis.location=previousLocation; globalThis.EUNet=previousNet; }
 });
+
+test('nested bot research produces only one notice without hiding later research', () => {
+    const shown = []; Game.hud = { formatLogEntry: row => row, pushBotFeed: row => shown.push(row) }; Game._feedSeen = null; Game._lastLogSeq = 0;
+    const v = { mats: { 0: { id: 'france' }, 1: { id: 'england', bot: true } }, you: { seat: 0 }, log: [], seats: [] };
+    Game._emitBotFeed(v);
+    v.log.push({ seq: 10, seat: 1, kind: 'research', data: { idea: 'Exploration' } },
+        { seq: 11, seat: 1, kind: 'bot', data: { action: 'Research', researched: { idea: 'Exploration' } } });
+    Game._emitBotFeed(v); Game._emitBotFeed(v);
+    assert.deepEqual(shown.map(r => r.kind), ['research']);
+    v.log.push({ seq: 20, seat: 1, kind: 'research', data: { idea: 'Exploration' } });
+    Game._emitBotFeed(v); assert.equal(shown.length, 2);
+});
+
+test('war notice identifies the recorded claim and its area', () => {
+    const { hud, view } = hudFixture();
+    const e = hud.formatLogEntry({ seat: 1, kind: 'war', data: { realm: 'france', casus: true, casusReason: { type: 'claim', area: 'SEINE' } } }, view.seats, view);
+    assert.match(e.detail, /претензия/); assert.match(e.detailHtml, /data-map-kind="area"/);
+});
+
+test('real bot research is emitted once', () => {
+    const T = contentTable(['france', 'england']);
+    T.s.mats[0].bot = true; T.s.mats[0].botChart = 'idea';
+    const book = T.R.displayOf(T.s);
+    const idea = ['adm', 'dip', 'mil'].flatMap(d => book.display[d] || []).find(id => !(book.researched[id] || []).includes(0));
+    assert.ok(idea);
+    const shown = []; Game.hud = { formatLogEntry: row => row, pushBotFeed: row => shown.push(row) }; Game._feedSeen = null; Game._lastLogSeq = 0;
+    Game._emitBotFeed(T.View.build(T.s, 1));
+    const result = T.run({ t: 'botResearch', idea }); assert.equal(result.ok, true, result.reason);
+    Game._emitBotFeed(T.View.build(T.s, 1));
+    assert.equal(shown.filter(r => r.kind === 'research' || r.kind === 'bot' && r.data.action === 'Research').length, 1);
+});
+
+test('actual war log preserves the area that justified the claim', () => {
+    const T = contentTable(['france', 'england']);
+    const mat = T.s.mats[0], target = T.s.mats[1];
+    const area = target.towns[0].area;
+    mat.claims = [area]; mat.casusBelli = []; mat.cores = []; mat.marriages = []; mat.ideas = [];
+    mat.monarch.mil = 10; mat.interregnum = false;
+    const result = T.run({ t: 'declareWar', realm: target.id });
+    assert.equal(result.ok, true, result.reason);
+    const row = T.s.log.findLast(r => r.kind === 'war');
+    assert.deepEqual(plain(row.data.casusReason), { type: 'claim', area });
+});

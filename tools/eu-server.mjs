@@ -251,7 +251,10 @@ function rollback(room, steps, seat, ackN) {
     let snapshot = null;
     for (let i = 0; i < howMany; i++) snapshot = room.history.pop();
     if (!snapshot) return;
+    const previousSeq = room.state.seq;
     room.state = snapshot;
+    // Revisions identify broadcasts, not the restored snapshot. Never reuse one.
+    room.state.seq = previousSeq;
     // The rollback itself is a fact of the party: it stays in the journal.
     Rules.log(room.state, { kind: 'undo', data: { steps: howMany, by: seat } }, seat);
     room.state.seq++;
