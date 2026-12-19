@@ -26,9 +26,11 @@ test('atlas has an explicit city anchor and pickable triangulated surface for ev
         // A port town may slide from its printed anchor to the water (EUMap._pullPortsToCoast);
         // every other town stands exactly on its printed anchor.
         if (p.printedX != null) {
-            assert.ok(p.port && p.board === 'europe', p.name + ' only European ports move');
+            assert.ok(p.port, p.name + ' only ports move');
             assert.equal(p.printedX, tile.x); assert.equal(p.printedZ, tile.z);
-            assert.ok(Math.hypot(p.x - tile.x, p.z - tile.z) <= 130, p.name + ' slides a short way');
+            // A European port slides a short way (a two-sea port as far as the
+            // border end); a distant one walks its pre-cut piece to the right ocean.
+            assert.ok(Math.hypot(p.x - tile.x, p.z - tile.z) <= (p.board === 'europe' ? 200 : 700), p.name + ' slides a short way');
         } else { assert.equal(p.x, tile.x); assert.equal(p.z, tile.z); }
         assert.ok(tile.v.length >= 6 && tile.i.length >= 3, p.name);
         assert.equal(tile.i.length % 3, 0, p.name);
@@ -92,5 +94,29 @@ test('atlas geometry never supplies rules adjacency or invents an army in the lo
     assert.equal(map.ownerOf.Praha, 'bohemia', 'NPR ownership is included in the setup preview');
     for (const [area, point] of Object.entries(map.areaPositionByName)) {
         assert.ok(map.provinces.some(p => p.area === area && p.x === point.x && p.z === point.z), area);
+    }
+});
+
+test('port towns stand at the coast of their own Sea Zone; two-sea ports where the dividing border meets the coast', () => {
+    const { map, atlas, get } = build();
+    const key = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '');
+    const nearestZone = (x, z) => get(`(() => { const M = EUMap, A = EU_ATLAS, segs = M._coastSegments(A), zones = M._coastSegmentZones(A);
+        let bi = -1, bd = Infinity; for (let i = 0; i < segs.length; i += 4) { const ax = segs[i], az = segs[i + 1], dx = segs[i + 2] - ax, dz = segs[i + 3] - az, l = dx * dx + dz * dz;
+        let t = l ? ((${x} - ax) * dx + (${z} - az) * dz) / l : 0; t = Math.max(0, Math.min(1, t)); const d = Math.hypot(${x} - (ax + dx * t), ${z} - (az + dz * t)); if (d < bd) { bd = d; bi = i >> 2; } }
+        return zones[bi]; })()`);
+    // Jutland: Slesvig and Vestjylland open on the North Sea (west coast), Østjylland and Holstein on the Skagerrak side.
+    for (const [name, zone] of [['Slesvig', 'NORTH SEA'], ['Vestjylland', 'NORTH SEA'], ['Østjylland', 'SKAGERRAK'], ['Holstein', 'SKAGERRAK'], ['Mexico', 'CARIBBEAN SEA']]) {
+        const p = map.provinceByName[name];
+        assert.equal(JSON.stringify(p.ports), JSON.stringify([zone]));
+        assert.equal(key(nearestZone(p.x, p.z)), key(zone), `${name} stands on the ${zone} coast`);
+    }
+    // Two-sea ports: the town disc touches the coastal end of the border between its two zones.
+    for (const p of map.provinces.filter(p => p.ports && p.ports.length >= 2 && p.board === 'europe')) {
+        let best = Infinity;
+        for (const b of atlas.seaBorders) {
+            if (!b.pair || !b.pair.map(key).every(z => p.ports.map(key).includes(z))) continue;
+            for (const e of [b.pts[0], b.pts[b.pts.length - 1]]) best = Math.min(best, Math.hypot(e[0] - p.x, e[1] - p.z));
+        }
+        assert.ok(best < 25, `${p.name} (${p.ports.join('/')}) is ${best | 0} from its border end`);
     }
 });

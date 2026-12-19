@@ -149,10 +149,11 @@ const EUMap = {
         return (this._zoneRasters[w] = { w, h, zones, data, frame: [left, bottom, right, top] });
     },
     /** Nearest point of the printed coastline (continent and island outlines) to (x, z). */
-    nearestCoast(atlas, x, z) {
+    nearestCoast(atlas, x, z, accept = null) {
         const segs = this._coastSegments(atlas);
         let best = Infinity, bx = x, bz = z;
         for (let i = 0; i < segs.length; i += 4) {
+            if (accept && !accept(i >> 2)) continue;
             const ax = segs[i], az = segs[i + 1], dx = segs[i + 2] - ax, dz = segs[i + 3] - az;
             const len = dx * dx + dz * dz;
             let t = len ? ((x - ax) * dx + (z - az) * dz) / len : 0;
@@ -176,6 +177,40 @@ const EUMap = {
         cache.set(atlas, arr);
         return arr;
     },
+    /** Water zone (upper-case Sea Zone / ocean name) next to each coast segment,
+     *  read off the sea-zone raster just off the segment's water side; '' when
+     *  unknown. Indexed like `_coastSegments` (one entry per segment). */
+    _coastSegmentZones(atlas) {
+        const cache = this._coastZoneCache = this._coastZoneCache || new WeakMap();
+        if (cache.has(atlas)) return cache.get(atlas);
+        const segs = this._coastSegments(atlas), out = new Array(segs.length / 4).fill('');
+        const raster = this.seaZoneRaster(2048);
+        if (raster) {
+            const [left, , , top] = raster.frame, sx = raster.w / (raster.frame[2] - left), sz = raster.h / (top - raster.frame[1]);
+            const zoneAt = (x, z) => {
+                const px = Math.floor((x - left) * sx), py = Math.floor((top - z) * sz);
+                if (px < 0 || py < 0 || px >= raster.w || py >= raster.h) return '';
+                const v = raster.data[py * raster.w + px];
+                return v ? raster.zones[v - 1] : '';
+            };
+            const step = (raster.frame[2] - left) / raster.w;
+            for (let i = 0; i < segs.length; i += 4) {
+                const ax = segs[i], az = segs[i + 1], bx = segs[i + 2], bz = segs[i + 3];
+                const mx = (ax + bx) / 2, mz = (az + bz) / 2, len = Math.hypot(bx - ax, bz - az) || 1;
+                const nx = -(bz - az) / len, nz = (bx - ax) / len;
+                let zone = '';
+                for (const k of [1.5, 3, 6]) {
+                    zone = zoneAt(mx + nx * step * k, mz + nz * step * k) || zoneAt(mx - nx * step * k, mz - nz * step * k);
+                    if (zone) break;
+                }
+                out[i >> 2] = zone;
+            }
+        }
+        cache.set(atlas, out);
+        return out;
+    },
+    /** Sea Zone names as the Province data spells them, without spacing/case noise. */
+    _zoneKey(name) { return String(name || '').toUpperCase().replace(/[^A-Z]/g, ''); },
     _insideRings(rings, x, z) {
         let hit = false;
         for (const ring of rings || []) {
@@ -186,13 +221,15 @@ const EUMap = {
         }
         return hit;
     },
-    /** A port town stands at the water: every port whose printed anchor sits
-     *  inland moves to the nearest stretch of coast inside its own Area — straight
-     *  toward the water when it can, sideways along the shore when the straight
-     *  slide would leave the Area or crowd a neighbour — until its disc touches
-     *  the water. Each record remembers the coast point (`coast`) so the harbour
-     *  token can face the water. Distant-board towns use their pre-cut piece as
-     *  their Area. */
+    /** A port town stands at the water of the Sea Zone(s) it opens on. Every
+     *  port moves to the nearest stretch of coast washed by one of its zones,
+     *  inside its own Area — straight toward the water when it can, sideways
+     *  along the shore when the straight slide would leave the Area or crowd a
+     *  neighbour — until its disc touches the water. A port that opens on two
+     *  zones stands exactly where the printed sea border between them meets
+     *  the coast. Each record remembers the coast point (`coast`) so the
+     *  harbour token can face the water. Distant-board towns use their pre-cut
+     *  piece as their Area. */
     _pullPortsToCoast(provinceList, atlas) {
         const radiusOf = p => {
             const nearest = Math.min(...provinceList.filter(o => o !== p).map(o => Math.hypot(p.x - o.x, p.z - o.z)));
@@ -201,59 +238,109 @@ const EUMap = {
         const landRings = (atlas.land || []).flatMap(l => l.rings || []);
         const onLand = (x, z) => this._insideRings(landRings, x, z);
         const pieces = atlas.distantPieces || {};
+        const segZones = this._coastSegmentZones(atlas);
+        const segs = this._coastSegments(atlas);
+        const borders = (atlas.seaBorders || []).filter(b => b.pair && b.pair.length === 2 && b.pts && b.pts.length >= 2);
         for (const p of provinceList) {
             if (!p.port) continue;
-            let coast = this.nearestCoast(atlas, p.x, p.z);
-            p.coast = { x: coast.x, z: coast.z };
+            const zones = (p.ports || []).map(z => this._zoneKey(z));
+            const known = zones.some(z => segZones.some(sz => this._zoneKey(sz) === z));
+            // Coast segments this port may stand on: those washed by one of its zones.
+            const accept = known ? i => zones.includes(this._zoneKey(segZones[i])) : null;
             const radius = radiusOf(p), target = radius * .9;
-            if (coast.dist <= target + .5) continue;
             const rings = p.board === 'europe' ? atlas.areas && atlas.areas[p.area]
                 : (pieces[p.area] && pieces[p.area].rings) || (atlas.areas && atlas.areas[p.area]);
             const ox = p.x, oz = p.z;
             const minGap = Math.min(2.3 * radius, ...provinceList.filter(o => o !== p).map(o => Math.hypot(ox - o.x, oz - o.z))) * .98;
             // A European town also stays on its own printed province tile.
             const tile = p.board === 'europe' && atlas.provinces && atlas.provinces[p.name] && atlas.provinces[p.name].rings;
-            const ok = (x, z) => (!rings || this._insideRings(rings, x, z)) && (!tile || this._insideRings(tile, x, z)) && onLand(x, z)
+            const okArea = (x, z) => (!rings || this._insideRings(rings, x, z)) && onLand(x, z)
                 && provinceList.every(o => o === p || Math.hypot(x - o.x, z - o.z) >= minGap);
-            let spot = null;
-            // First the straight slide toward the nearest water.
-            const ux = (coast.x - ox) / coast.dist, uz = (coast.z - oz) / coast.dist;
-            let shift = coast.dist - target;
-            for (let i = 0; i < 10 && shift > .5 && !ok(ox + ux * shift, oz + uz * shift); i++) shift *= .7;
-            if (shift > .5 && ok(ox + ux * shift, oz + uz * shift)
-                && this.nearestCoast(atlas, ox + ux * shift, oz + uz * shift).dist <= target + .5) spot = [ox + ux * shift, oz + uz * shift];
-            // Else the nearest shore spot inside the Area: a coast vertex pulled
-            // one disc inland, the closest to the printed anchor that fits.
-            if (!spot && rings) {
-                let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-                for (const ring of rings) for (const [x, z] of ring) {
-                    if (x < minX) minX = x; if (x > maxX) maxX = x; if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+            const ok = (x, z) => okArea(x, z) && (!tile || this._insideRings(tile, x, z));
+            let spot = null, coast = null;
+            // A two-sea port: the end of the border dividing its two zones that
+            // reaches the coast nearest the printed anchor. The town stands one
+            // disc inland of that point (the province tile may give way, the
+            // Area and the land may not).
+            if (zones.length >= 2) {
+                let best = null, bestD = 700;
+                for (const b of borders) {
+                    const pair = b.pair.map(z => this._zoneKey(z));
+                    if (!pair.every(z => zones.includes(z))) continue;
+                    for (const [end, prev] of [[b.pts[0], b.pts[1]], [b.pts[b.pts.length - 1], b.pts[b.pts.length - 2]]]) {
+                        const d = Math.hypot(end[0] - ox, end[1] - oz);
+                        if (d < bestD) { bestD = d; best = { end, prev }; }
+                    }
                 }
-                let bestD = Infinity;
-                for (const ring of landRings) for (let i = 0; i < ring.length; i++) {
-                    const a = ring[i], b = ring[(i + 1) % ring.length];
-                    for (const t of [0, .5]) {
-                        const cx = a[0] + (b[0] - a[0]) * t, cz = a[1] + (b[1] - a[1]) * t;
-                        if (cx < minX || cx > maxX || cz < minZ || cz > maxZ) continue;
-                        const d = Math.hypot(cx - ox, cz - oz);
-                        if (d >= bestD) continue;
-                        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-                        const nx = -(b[1] - a[1]) / len, nz = (b[0] - a[0]) / len;
-                        for (const sgn of [1, -1]) {
-                            const x = cx + nx * sgn * target, z = cz + nz * sgn * target;
-                            if (!ok(x, z)) continue;
-                            // Prefer solid ground over a thin spit (water again two discs in).
-                            const score = onLand(cx + nx * sgn * target * 3, cz + nz * sgn * target * 3) ? d : d + target * 6;
-                            if (score < bestD) { bestD = score; spot = [x, z]; }
-                            break;
+                if (best) {
+                    const c = this.nearestCoast(atlas, best.end[0], best.end[1]);
+                    const cx = c.dist <= 60 ? c.x : best.end[0], cz = c.dist <= 60 ? c.z : best.end[1];
+                    // Candidate directions inland: along the border, then both coast normals.
+                    const dirs = [];
+                    const bl = Math.hypot(best.end[0] - best.prev[0], best.end[1] - best.prev[1]) || 1;
+                    dirs.push([(best.end[0] - best.prev[0]) / bl, (best.end[1] - best.prev[1]) / bl]);
+                    for (let i = 0; i < segs.length; i += 4) {
+                        const ax = segs[i], az = segs[i + 1], bx = segs[i + 2], bz = segs[i + 3];
+                        if (Math.hypot((ax + bx) / 2 - cx, (az + bz) / 2 - cz) > 80) continue;
+                        const len = Math.hypot(bx - ax, bz - az) || 1;
+                        dirs.push([-(bz - az) / len, (bx - ax) / len], [(bz - az) / len, -(bx - ax) / len]);
+                    }
+                    for (const [ux, uz] of dirs) {
+                        for (const k of [1, 1.3, .8, 1.6, 2]) {
+                            const x = cx + ux * target * k, z = cz + uz * target * k;
+                            if (ok(x, z) || okArea(x, z)) { spot = [x, z]; break; }
+                        }
+                        if (spot) break;
+                    }
+                    if (spot) coast = { x: cx, z: cz };
+                }
+            }
+            if (!spot) {
+                coast = this.nearestCoast(atlas, ox, oz, accept);
+                if (!Number.isFinite(coast.dist)) coast = this.nearestCoast(atlas, ox, oz);
+                p.coast = { x: coast.x, z: coast.z };
+                if (coast.dist <= target + .5) continue;
+                // First the straight slide toward the nearest water of the right zone.
+                const ux = (coast.x - ox) / coast.dist, uz = (coast.z - oz) / coast.dist;
+                let shift = coast.dist - target;
+                for (let i = 0; i < 10 && shift > .5 && !ok(ox + ux * shift, oz + uz * shift); i++) shift *= .7;
+                if (shift > .5 && ok(ox + ux * shift, oz + uz * shift)
+                    && this.nearestCoast(atlas, ox + ux * shift, oz + uz * shift, accept).dist <= target + .5) spot = [ox + ux * shift, oz + uz * shift];
+                // Else the nearest shore spot inside the Area: a coast vertex pulled
+                // one disc inland, the closest to the printed anchor that fits.
+                if (!spot && rings) {
+                    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+                    for (const ring of rings) for (const [x, z] of ring) {
+                        if (x < minX) minX = x; if (x > maxX) maxX = x; if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+                    }
+                    let bestD = Infinity;
+                    for (let i = 0; i < segs.length; i += 4) {
+                        if (accept && !accept(i >> 2)) continue;
+                        const a = [segs[i], segs[i + 1]], b = [segs[i + 2], segs[i + 3]];
+                        for (const t of [0, .5]) {
+                            const cx = a[0] + (b[0] - a[0]) * t, cz = a[1] + (b[1] - a[1]) * t;
+                            if (cx < minX || cx > maxX || cz < minZ || cz > maxZ) continue;
+                            const d = Math.hypot(cx - ox, cz - oz);
+                            if (d >= bestD) continue;
+                            const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+                            const nx = -(b[1] - a[1]) / len, nz = (b[0] - a[0]) / len;
+                            for (const sgn of [1, -1]) {
+                                const x = cx + nx * sgn * target, z = cz + nz * sgn * target;
+                                if (!ok(x, z)) continue;
+                                // Prefer solid ground over a thin spit (water again two discs in).
+                                const score = onLand(cx + nx * sgn * target * 3, cz + nz * sgn * target * 3) ? d : d + target * 6;
+                                if (score < bestD) { bestD = score; spot = [x, z]; }
+                                break;
+                            }
                         }
                     }
                 }
+                if (spot) coast = null;
             }
             if (!spot) continue;
             p.x = Math.round(spot[0] * 10) / 10; p.z = Math.round(spot[1] * 10) / 10;
             p.printedX = ox; p.printedZ = oz;
-            coast = this.nearestCoast(atlas, p.x, p.z);
+            if (!coast) coast = this.nearestCoast(atlas, p.x, p.z, accept);
             p.coast = { x: coast.x, z: coast.z };
         }
     },
