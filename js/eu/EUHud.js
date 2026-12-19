@@ -2252,8 +2252,14 @@ const EUHud = {
             const costHtml = P.costHtml({ adm: pwr.adm, dip: pwr.dip, mil: pwr.mil, ducats: price.ducats }) || '—';
             const costTip = [pwr.adm ? `${pwr.adm} ${L('stat.adm')}` : '', pwr.dip ? `${pwr.dip} ${L('stat.dip')}` : '', pwr.mil ? `${pwr.mil} ${L('stat.mil')}` : '', price.ducats ? `${price.ducats} дук.` : ''].filter(Boolean).join(' + ') || 'Бесплатно';
             const chKind = card.character && card.character.kind ? L(card.character.kind === 'leader' ? 'hand.leader' : 'hand.advisor') : '';
-            const chStat = card.character && P.characterSummary ? P.characterSummary(card.character) : '';
-            const subtitle = card.character && card.character.name ? `${P.characterName(card.character.name)}${chStat ? ' · ' + chStat : chKind ? ' · ' + chKind : ''}` : (P.cardType(card.type) || 'Действие');
+            const ch = card.character;
+            const chStat = ch && P.characterSummary ? P.characterSummary(ch) : '';
+            const advisorType = String(ch?.type || '').toLowerCase();
+            const advisorIcons = ch?.kind === 'advisor' && ['adm', 'dip', 'mil'].includes(advisorType) && (ch.skill == null || typeof ch.skill !== 'object');
+            const chStatHtml = advisorIcons
+                ? P.mpChip(advisorType, ch.skill != null ? '+' + ch.skill : '') + (ch.upkeep != null ? ' · ' + P.mpChip('ducats', ch.upkeep) : '')
+                : P.esc(chStat || chKind);
+            const subtitleHtml = ch?.name ? P.esc(P.characterName(ch.name)) + (chStatHtml ? ' · ' + chStatHtml : '') : P.esc(P.cardType(card.type) || 'Действие');
             const isPlayable = !!(card.paid && card.canPlay && !cleanup);
             const battleOnly = card.type === 'Battle Action' && card.group !== 'MIL-10' && !card.id?.startsWith('MIL-10-');
             const cls = !card.paid ? 'unpaid' : isPlayable ? 'playable' : '';
@@ -2261,7 +2267,7 @@ const EUHud = {
                 <button class="card-face" data-card-open="${P.esc(card.instance)}" aria-label="Осмотреть: ${P.esc(P.title(card.title || card.id))}">
                     <span class="card-band">${P.icon(deck[1])}<small>${P.esc(P.deckLabel(card.deck))}</small><b class="card-cost" title="${P.esc(costTip)}">${costHtml}</b></span>
                     <span class="card-art ${art ? '' : 'engraved'}" ${art ? `style="background-image:url('${art}')"` : ''}>${art ? '' : P.icon(deck[1])}</span>
-                    <strong class="card-name">${P.esc(P.title(card.title || card.id))}</strong><small class="card-character">${P.esc(subtitle)}</small>
+                    <strong class="card-name">${P.esc(P.title(card.title || card.id))}</strong><small class="card-character">${subtitleHtml}</small>
                 </button>
                 <div class="hand-card-actions">${!card.paid
                     ? `<button class="keep-btn" data-card-keep="true" data-instance="${P.esc(card.instance)}" ${phase && phase !== 'draw' || flow && (flow.stage !== 'settle' || flow.initial && flow.kept >= flow.maxKeep) ? 'disabled' : ''}>${P.esc(L('hand.keep'))} <b>${this._keepCost}</b>${P.icon('coin')}</button><button data-card-keep="false" data-instance="${P.esc(card.instance)}" ${flow && flow.stage !== 'settle' ? 'disabled' : ''} title="${P.esc(L('hand.discard'))}" aria-label="${P.esc(L('hand.discard'))}: ${P.esc(P.title(card.title))}">${P.icon('close')}</button>`

@@ -334,6 +334,9 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .card-art > svg { width: 33px; height: 33px; color: #ddce9d; }
 .card-name { display: flex; align-items: center; font: 600 18px/.98 var(--serif); padding: 7px 4px 2px; min-height: 41px; max-height: 49px; overflow: hidden; }
 .card-character { padding: 2px 4px; color: #586151; font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.card-character .eu-tok { height: 13px; padding: 0 2px; vertical-align: -3px; }
+.card-character .eu-tok svg { width: 10px; height: 10px; }
+.card-character .eu-tok b { font-size: 8px; }
 .hand-card-actions { display: flex; align-items: center; justify-content: space-between; gap: 4px; height: 26px; border-top: 1px solid #7b7d613d; padding-top: 4px; }
 .hand-card-actions button { display: flex; align-items: center; justify-content: center; gap: 4px; background: #283f37; border: 1px solid #25372b; border-radius: 1px; font-size: 8px; color: #e7e1c5; height: 24px; flex: 1; }
 .hand-card-actions button:last-child:not(:only-child) { flex: 0 0 25px; background: transparent; border-color: #8c91767a; color: #626651; }

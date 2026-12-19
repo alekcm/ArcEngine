@@ -235,3 +235,26 @@ test('battle-only cards are labeled accurately while regular and MIL-10 cards ar
     hud._view.turn.phase='cleanup'; hud.setHand(cards);
     assert.doesNotMatch(hud._els.handCards.innerHTML,/Используется только в бою/);
 });
+
+test('hand card advisor summaries show resource icons instead of power abbreviations', () => {
+    setup();
+    hud._els = {handCards:{innerHTML:''}, hand:{classList:{remove(){}}}};
+    hud._handOpen = true; hud._handKey = ''; hud._keepCost = 0;
+    hud._view = {turn:{phase:'action'}};
+    const cards = ['adm','dip','mil'].map((type, i) => ({
+        instance:'advisor' + i, id:'test' + i, title:'Card', deck:'ADM', paid:true, canPlay:false,
+        character:{kind:'advisor', name:'Advisor ' + i, type, skill:i + 1, upkeep:i + 1},
+    }));
+    cards.push({instance:'leader',id:'leader',title:'Leader',deck:'MIL',paid:true,character:{kind:'leader', name:'Leader',skills:{adm:1,dip:2,mil:3}}});
+    hud.setHand(cards);
+    const subtitles = [...hud._els.handCards.innerHTML.matchAll(/<small class="card-character">([\s\S]*?)<\/small>/g)].map(m => m[1]);
+    assert.equal(subtitles.length,4);
+    for (const [i, type] of ['adm','dip','mil'].entries()) {
+        assert.match(subtitles[i], new RegExp('eu-tok-' + type));
+        assert.match(subtitles[i], /eu-tok-ducat/);
+        assert.match(subtitles[i], new RegExp('<b>\\+' + (i+1) + '<\\/b>'));
+        assert.match(subtitles[i], /<svg/);
+        assert.doesNotMatch(subtitles[i], /УПР|ДИП|ВОЕН|\dд\./);
+    }
+    assert.match(subtitles[3], /1\/2\/3/);
+});
