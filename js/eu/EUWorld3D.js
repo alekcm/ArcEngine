@@ -319,7 +319,7 @@ const EUWorld3D = {
             }
             return false;
         };
-        return borders.filter(b => {
+        return this._endBordersAtTwoSeaPorts(borders.filter(b => {
             const pts = b.pts, head = attached(pts[0], b), tail = attached(pts[pts.length - 1], b);
             // One end attached, the other loose, and short: a branch. A line loose at
             // both ends is a fragment of a chain drawn through islands and stays.
@@ -327,6 +327,30 @@ const EUWorld3D = {
             let len = 0;
             for (let i = 0; i + 1 < pts.length; i++) len += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
             return len >= 1500;
+        }));
+    },
+    /** A port that opens on both Sea Zones a border divides (Essex: Dogger Bank
+     *  and the Channel) stands exactly where that border meets the coast: the
+     *  nearby end of the border is run on to the city anchor. Returns copies;
+     *  the atlas data stays untouched. */
+    _endBordersAtTwoSeaPorts(borders, reach = 300) {
+        const provinces = this._map && this._map.provinces || [];
+        const twoSea = provinces.filter(p => Array.isArray(p.ports) && p.ports.length >= 2 && Number.isFinite(p.x) && Number.isFinite(p.z));
+        if (!twoSea.length) return borders;
+        return borders.map(b => {
+            if (!b.pair || b.pair.length !== 2) return b;
+            const pair = b.pair.map(z => String(z).toUpperCase());
+            const cities = twoSea.filter(p => { const ports = p.ports.map(z => String(z).toUpperCase()); return pair.every(z => ports.includes(z)); });
+            if (!cities.length) return b;
+            const pts = b.pts.slice();
+            const snap = (end, push) => {
+                let best = null, bestD = reach;
+                for (const c of cities) { const d = Math.hypot(c.x - end[0], c.z - end[1]); if (d < bestD) { bestD = d; best = c; } }
+                if (best && bestD > .5) push([best.x, best.z]);
+            };
+            snap(pts[0], pt => pts.unshift(pt));
+            snap(pts[pts.length - 1], pt => pts.push(pt));
+            return pts.length === b.pts.length ? b : Object.assign({}, b, { pts });
         });
     },
     /** Engraved dividing lines between Sea Zones and oceans matching the printed board,

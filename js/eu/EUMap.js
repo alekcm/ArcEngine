@@ -302,7 +302,7 @@ const EUMap = {
                     x: anchor.x, z: anchor.z, board: anchor.board,
                     owner: ownerOf[name] || null, tax: Number(p.tax) || 0,
                     size: p.size === 'large' ? 1 : 0, capital: !!p.capital,
-                    port: !!(p.ports && p.ports.length), religion: p.religion || a.religion || '', hre: !!p.hre,
+                    port: !!(p.ports && p.ports.length), ports: (p.ports || []).map(String), religion: p.religion || a.religion || '', hre: !!p.hre,
                 };
                 provinceList.push(rec); provinceByName[name] = rec; list.push(rec);
             }

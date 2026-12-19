@@ -415,6 +415,16 @@ test('sea boundaries draw curated ocean dividers, island borders and A-I sea lin
         const stub = (x, z) => atlas.seaBorders.find(b => Math.hypot(b.pts[0][0] - x, b.pts[0][1] - z) < 2);
         for (const [x, z] of [[-532, 2425.2], [420, -2759.3]]) assert.ok(stub(x, z) && !drawn.includes(stub(x, z)));
         assert.ok(drawn.some(b => b.pair.join('|') === 'EASTERN ATLANTIC|CENTRAL ATLANTIC'), 'the real dividers stay');
+        // A two-sea port stands where its divider meets the coast: the divider's
+        // near end runs on to the city anchor (Essex: Dogger Bank / the Channel).
+        for (const city of ['Essex', 'Stockholm', 'Gibraltar']) {
+            const p = map.provinceByName[city];
+            const line = drawn.find(b => b.pair.every(z => p.ports.includes(z)));
+            assert.ok(line, city + ' has its divider');
+            const ends = [line.pts[0], line.pts[line.pts.length - 1]];
+            assert.ok(ends.some(e => Math.hypot(e[0] - p.x, e[1] - p.z) < .01), city + ' sits on the divider end');
+        }
+        assert.ok(atlas.seaBorders.every(b => !b.pts.some(pt => map.provinceByName.Essex.x === pt[0] && map.provinceByName.Essex.z === pt[1])), 'atlas data untouched');
 
         assert.ok(names.some(n => n.startsWith('seaLink:A:')), 'Atlantic link A exists');
         assert.ok(names.some(n => n.startsWith('seaLink:G:')), 'Pacific wrap link G exists');
