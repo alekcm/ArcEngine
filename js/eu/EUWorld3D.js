@@ -1980,6 +1980,11 @@ const EUWorld3D = {
             // A new preview (or leaving the lobby) re-tints every printed town.
             this._previewDirty = false; this._previewWasLobby = this._lobby;
             for (const p of this._map && this._map.provinces || []) if (!this._ownerRows.has(p.name)) this.setProvinceOwner(p.name, p.owner);
+            // Town miniatures (walls, roofs, rims, islands) are one merged mesh
+            // per kind: in the lobby they go away as a whole, and only the
+            // coloured pads of the Realms at the table remain on the board.
+            const miniatures = !(this._lobby && this._preview);
+            for (const m of this._cityParts || []) if (m && typeof m.setEnabled === 'function') m.setEnabled(miniatures);
         }
         for (const [name, row] of this._ownerRows) {
             this.setProvinceOwner(name, EUPresentation.owner(row));
@@ -2164,12 +2169,15 @@ const EUWorld3D = {
         }
         // Instance by enamel: hundreds of towns remain individually pickable
         // without hundreds of separate copies of the same cylinder geometry.
+        // The lobby board draws only the towns of the Realms at the table.
+        const visible = !(this._lobby && this._preview && (realm === 'inactive' || !realm));
         const old = this._tiles[name];
-        if (old && old.sourceMesh === template) return;
+        if (old && old.sourceMesh === template) { old.isVisible = visible; return; }
         if (old) old.dispose();
         const pad = template.createInstance('city:' + name);
         pad.position.set(p.x, 36, p.z); pad.scaling.set(radius * 1.72, 1, radius * 1.72);
         pad.isPickable = true; pad.metadata = { kind: 'province', name };
+        pad.isVisible = visible;
         this._tiles[name] = pad;
     },
     clearTokens() {
@@ -2489,7 +2497,9 @@ const EUWorld3D = {
         // Past the schematic threshold the town miniatures give way to Areas and
         // armies; zooming back in restores them without a mode switch.
         const radius = this._focusTween ? this._focusTween.r1 : this.camera.radius;
-        const schematic = this._worldMode || radius >= SCHEMATIC_RADIUS;
+        // The lobby frames a whole theatre from a little further out and keeps
+        // the drawn board (towns, coats of arms) rather than the schematic one.
+        const schematic = this._worldMode || radius >= (this._lobby && this._preview ? SCHEMATIC_RADIUS * 1.6 : SCHEMATIC_RADIUS);
         if (schematic !== this._schematic) { this._schematic = schematic; this._applySchematic(); }
     },
     renderFrame() {
