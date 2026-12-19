@@ -96,7 +96,7 @@ const EUGame3D = {
         this.selected = null; this.selectedArea = null; this.selectedArmy = null;
         this.selectedNavy = null; this.selectedTradeNode = null; this.selectedSea = null;
         this.moveMode = false; this.navalMode = false;
-        this._pendingStart = null; this._entered = false; this._feedSeen = null; this._lastLogSeq = 0; this._plan = null; this._planOwner = null; this._planPrompted = false; this._planSent = null; this._planUncertain = false; this._stopAutoBot();
+        clearTimeout(this._startTimer); this._startTimer = 0; this._pendingStart = null; this._entered = false; this._feedSeen = null; this._lastLogSeq = 0; this._plan = null; this._planOwner = null; this._planPrompted = false; this._planSent = null; this._planUncertain = false; this._planCheck = null; this._planCheckedSeq = null; this._stopAutoBot();
         hud.onAction(action => this.action(action));
         if (hud.onPlan) hud.onPlan((action, draft) => this.planAction(action, draft));
         if (hud.onViewAction) hud.onViewAction((action, payload) => {
@@ -195,9 +195,10 @@ const EUGame3D = {
         client.init({
             onView: view => this.applyView(view),
             onAck: ack => this._planAcknowledged(ack),
+            onIntentCheck: result => this._planCheckResult(result),
             onReject: reject => { this._planRejected(reject); this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.toast(reject.message || 'Команда отклонена сервером'); },
             onConnect: () => { hud.showLobby(this.view, client.connected); if (hud.setConnection) hud.setConnection(true); },
-            onDisconnect: () => { const uncertain = !!this._planSent; if (uncertain) { this._planSent = null; this._planUncertain = true; this._planPrompted = true; if (hud.setPlanUncertain) hud.setPlanUncertain(true); if (hud.closePlanPrompt) hud.closePlanPrompt(); } this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast(uncertain ? 'Соединение прервано после отправки. Проверьте результат в журнале перед повтором.' : 'Соединение с сервером потеряно'); },
+            onDisconnect: () => { this._planCheck = null; const uncertain = !!this._planSent; if (uncertain) { this._planSent = null; this._planUncertain = true; this._planPrompted = true; if (hud.setPlanUncertain) hud.setPlanUncertain(true); if (hud.closePlanPrompt) hud.closePlanPrompt(); } this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast(uncertain ? 'Соединение прервано после отправки. Проверьте результат в журнале перед повтором.' : 'Соединение с сервером потеряно'); },
         });
     },
 
@@ -213,7 +214,7 @@ const EUGame3D = {
             if (!draft?.command || typeof draft.command.t !== 'string') return;
             this._plan = JSON.parse(JSON.stringify(draft));
             this._planOwner = { code: typeof EUNet !== 'undefined' ? EUNet.code : null, seat, realm: this.player };
-            this._planPrompted = false; this._planUncertain = false;
+            this._planPrompted = false; this._planUncertain = false; this._planCheck = null; this._planCheckedSeq = null;
             if (this.hud.setPlan) this.hud.setPlan(this._plan);
             if (this.hud.setPlanUncertain) this.hud.setPlanUncertain(false);
             this.hud.toast('Действие заготовлено только для вас');
@@ -221,10 +222,18 @@ const EUGame3D = {
             if (this._planSent) return;
             this._plan = null; this._planOwner = null; this._planPrompted = false; this._planUncertain = false;
             if (this.hud.closePlanPrompt) this.hud.closePlanPrompt();
+            if (this.hud.setPlanRestore) this.hud.setPlanRestore(false);
+            this._planCheck = null; this._planCheckedSeq = null;
             if (this.hud.setPlan) this.hud.setPlan(null);
             if (this.hud.setPlanUncertain) this.hud.setPlanUncertain(false);
+        } else if (action === 'minimize') {
+            if (this.hud.closePlanPrompt) this.hud.closePlanPrompt();
+            if (this.hud.setPlanRestore) this.hud.setPlanRestore(true);
+        } else if (action === 'restore') {
+            if (!this._plan || !this._isActive()) return;
+            this._planPrompted = false; if (this.hud.setPlanRestore) this.hud.setPlanRestore(false); this._syncPlan(this.view);
         } else if (action === 'confirm') {
-            if (!this._plan || this._planSent || this._planUncertain || !this._isActive() || !this.client.connected) {
+            if (!this._plan || this._planSent || this._planUncertain || this._planCheckedSeq !== this.view?.seq || !this._isActive() || !this.client.connected) {
                 if (this.hud.closePlanPrompt) this.hud.closePlanPrompt();
                 this.hud.toast('Ход или соединение изменились; действие не отправлено'); return;
             }
@@ -241,6 +250,8 @@ const EUGame3D = {
         if (!this._planSent || ack?.n !== this._planSent.n) return;
         this._planSent = null; this._plan = null; this._planOwner = null; this._planPrompted = false; this._planUncertain = false;
         if (this.hud.setPlan) this.hud.setPlan(null);
+        if (this.hud.setPlanRestore) this.hud.setPlanRestore(false);
+        this._planCheck = null; this._planCheckedSeq = null;
         if (this.hud.setPlanUncertain) this.hud.setPlanUncertain(false);
     },
     _planRejected(reject) {
@@ -259,12 +270,31 @@ const EUGame3D = {
         }
         if (this._planSent || this._planUncertain) return;
         const myTurn = view.turn?.phase === 'action' && Number(view.turn.seat) === Number(owner.seat);
-        if (!myTurn) { this._planPrompted = false; if (this.hud.closePlanPrompt) this.hud.closePlanPrompt(); return; }
+        if (!myTurn) { this._planPrompted = false; this._planCheck = null; this._planCheckedSeq = null; if (this.hud.setPlanRestore) this.hud.setPlanRestore(false); if (this.hud.closePlanPrompt) this.hud.closePlanPrompt(); return; }
         if (!this._isActive() || !this.client.connected) {
             if (this.hud._els?.planConfirm?.open) this._planPrompted = false;
             if (this.hud.closePlanPrompt) this.hud.closePlanPrompt(); return;
         }
-        if (!this._planPrompted && this.hud.showPlanPrompt) { this._planPrompted = true; this.hud.showPlanPrompt(this._plan); }
+        if (this._planCheckedSeq === view.seq) {
+            if (!this._planPrompted && this.hud.showPlanPrompt) { this._planPrompted = true; this.hud.showPlanPrompt(this._plan); }
+            return;
+        }
+        if (this._planCheck?.seq === view.seq) return;
+        if (this._planPrompted && this._planCheckedSeq !== view.seq) { this._planPrompted = false; if (this.hud.closePlanPrompt) this.hud.closePlanPrompt(); }
+        if (typeof this.client.checkIntent !== 'function') return;
+        const n = this.client.checkIntent(this._plan.command);
+        if (n != null) this._planCheck = { n, seq:view.seq };
+    },
+    _planCheckResult(result) {
+        if (!this._plan || !this._planCheck || result?.n !== this._planCheck.n) return;
+        this._planCheck = null;
+        if (!this._isActive() || result.seq !== this.view?.seq) { this._syncPlan(this.view); return; }
+        if (!result.ok) {
+            this.planAction('delete');
+            this.hud.toast('Ваше заготовленное действие более недоступно'); return;
+        }
+        this._planCheckedSeq = result.seq;
+        this._syncPlan(this.view);
     },
 
     lobbyAction(action, payload = {}) {
@@ -275,7 +305,13 @@ const EUGame3D = {
             if (!/^S[1-4]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II, III или IV');
             this._pendingStart = { realm: payload.realm || 'england', scenario, variants: payload.variants || [], start: action === 'start', waiting: { t: 'room' } };
             if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
-            if (this.client.createRoom(payload.name || 'Игрок', scenario) === false) return this._cancelStart('Не удалось создать сценарий');
+            this._watchStart();
+            try {
+                if (this.client.createRoom(payload.name || 'Игрок', scenario) === false) return this._cancelStart('Не удалось создать комнату: проверьте соединение и сценарий.');
+            } catch (error) {
+                console.error('create room', error);
+                return this._cancelStart('Не удалось отправить запрос на создание комнаты. Проверьте соединение.');
+            }
             this.hud.toast('Готовим ' + scenario + '…');
         } else if (action === 'preview') {
             // A preview problem must never block the lobby itself.
@@ -533,7 +569,22 @@ const EUGame3D = {
         else this.hud._chooseRealm(owner);
         return true;
     },
+    _watchStart() {
+        clearTimeout(this._startTimer);
+        const pending = this._pendingStart;
+        this._startTimer = setTimeout(() => {
+            if (this._pendingStart !== pending) return;
+            this._cancelStart(this.client.connected
+                ? 'Сервер не подтвердил настройку комнаты. Проверьте состояние лобби и попробуйте снова.'
+                : 'Сервер не подтвердил создание комнаты. Проверьте соединение и попробуйте снова.');
+        }, 20000);
+        if (this._startTimer && typeof this._startTimer.unref === 'function') this._startTimer.unref();
+    },
     _cancelStart(message) {
+        clearTimeout(this._startTimer); this._startTimer = 0;
+        if (this._pendingStart?.waiting?.t === 'room' && typeof EUNet !== 'undefined' && Array.isArray(EUNet.queue)) {
+            EUNet.queue = EUNet.queue.filter(message => message.t !== 'create');
+        }
         this._pendingStart = null;
         if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(false);
         if (message) this.hud.toast(message);
@@ -546,6 +597,7 @@ const EUGame3D = {
         if (!own || !own.host) return this.hud.toast('Запустить партию может создатель комнаты');
         this._pendingStart = { realm: realm || own.realm || 'england', scenario, variants: Array.isArray(variants) ? variants : null, start, waiting: null };
         if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
+        this._watchStart();
         this._advanceStart();
     },
     _advanceStart() {
@@ -569,6 +621,7 @@ const EUGame3D = {
         }
         const send = cmd => {
             pending.waiting = cmd;
+            this._watchStart();
             if (this.client.send(cmd) === false) this._cancelStart('Соединение потеряно. Попробуйте снова после подключения.');
         };
         if (v.opts?.scenario !== pending.scenario) return send({ t: 'setScenario', id: pending.scenario });
@@ -614,12 +667,17 @@ const EUGame3D = {
             if (this.hud.setMapLayer) this.hud.setMapLayer(this.world._layer || 'political', this.map);
         }
         try { this._applyScenarioPreview(view, false); } catch (e) { console.error('lobby preview', e); }
-        this.world.applyView(view);
+        // A map-rendering problem in the lobby must not strand a confirmed
+        // room forever in the busy state: the network setup can still proceed.
+        if (view.phase === 'lobby') {
+            try { this.world.applyView(view); } catch (error) { console.error('lobby map', error); }
+        } else this.world.applyView(view);
         this.playerSeat = EUNet.seat;
         const seat = (view.seats || []).find(s => s.you) || (view.seats || []).find(s => s.seat === this.playerSeat);
         this.player = seat && seat.realm || null;
         if (view.planning && this.player) { view = { ...view, ...view.planning, planningMode: true }; this.view = view; }
         if (this.hud.setPlanningMode) this.hud.setPlanningMode(!!view.planningMode);
+        if (view.phase === 'lobby' && this._pendingStart) this._advanceStart();
         this.hud.showLobby(view, this.client.connected);
         if (this.hud.setTurn) this.hud.setTurn(view);
         if (this.player && this.map.realms[this.player]) this.hud.setRealm(this.map.realms[this.player]);
@@ -634,7 +692,6 @@ const EUGame3D = {
             if (this.hud.setGuide) this.hud.setGuide(null, []);
             if (this.hud.setForces) this.hud.setForces([]);
             this._entered = false;
-            if (this._pendingStart) this._advanceStart();
             return;
         }
         const mat = view.mats && view.mats[String(this.playerSeat)] || {};
@@ -753,8 +810,10 @@ const EUGame3D = {
             if (n <= (this._feedSeen.get(seq) || 0) || !interesting.has(row.kind)) continue;
             const d = row.data || {};
             // botTurn wraps the actual logged command; it is not another action.
-            if (row.kind === 'bot' && d.cmd) continue;
+            if (row.kind === 'keep' || row.kind === 'draw' || row.kind === 'bot' && (d.cmd || d.card && d.action !== 'NavalTrade' || ['EndChart','End Turn','END TURN','EndTurn','Unrest'].includes(d.action))) continue;
             const authorSeat = Number.isInteger(d.seat) && row.kind !== 'eventPending' ? d.seat : row.seat;
+            const mine = Number.isInteger(view.you?.seat) ? view.you.seat : this.playerSeat;
+            if (authorSeat === mine) continue;
             const systemKinds = new Set(['election', 'nprEmperor', 'scenarioResolution', 'peaceAftermath', 'ruleProcedure', 'alliedReturn', 'phase', 'round', 'income', 'prestige', 'refresh', 'refreshManpower', 'peaceStep', 'peacePass', 'over']);
             if (!view.mats?.[authorSeat] && row.kind !== 'eventPending' && !systemKinds.has(row.kind)) continue;
             if (this.hud && typeof this.hud.formatLogEntry === 'function' && typeof this.hud.pushBotFeed === 'function') {

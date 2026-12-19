@@ -1647,3 +1647,36 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .plan-notice-content strong { font-size: 14px; color: #ffdb82; }
 .plan-notice-content button { justify-self: start; border: 0; padding: 2px 0; background: transparent; color: #f4d994; text-decoration: underline; cursor: pointer; font: inherit; }
 .recruit-dialog > .plan-notice-content { margin-bottom: 18px; }
+
+/* Draft confirmation stays non-modal so map and glossary remain usable. */
+#eu-plan-confirm[open] { position: fixed; inset: auto 20px 25px auto; margin: 0; width: min(480px, calc(100vw - 40px)); z-index: 45; }
+#eu-plan-restore { position: fixed; right: 20px; bottom: 25px; z-index: 45; pointer-events: auto; padding: 9px 14px; background: #c8ac70; color: #14262a; border: 1px solid #e2c789; }
+#eu-plan-restore[hidden] { display: none; }
+.recruit-footer-btns button.primary:not(:disabled), .realm-btn-row button.primary:not(:disabled) { background: #c8ac70; color: #14262a; border-color: #e2c789; font-weight: 700; }
+.recruit-footer-btns button.primary:not(:disabled):hover, .realm-btn-row button.primary:not(:disabled):hover { background: #e1c68c; }
+.bot-feed-item { align-items: center; }
+.bot-feed-item .mini-shield { width: 8px; height: 10px; flex: 0 0 8px; }
+.activity-copy { white-space: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.activity-detail { margin: 0; }
+.activity-term { display: inline-block; padding: 0 4px; color: #dfca8a; cursor: help; border: 1px solid currentColor; border-radius: 50%; line-height: 1.2; }
+@media (max-width: 1100px) { #eu-top { gap: 7px; padding-inline: 8px; } #eu-realm-tools button { padding-inline: 4px; } #eu-realm-tools button > span, #eu-realm-tools button kbd { display: none; } }
+
+@media (max-width: 760px) { #eu-top { overflow-x: auto; } #eu-top > * { flex-shrink: 0; } #eu-realm-tools:not([hidden]) { display: flex; } #eu-stats { flex: 0 0 auto; } }
+
+/* Compact realm tools: explanations remain visible even for disabled controls. */
+.reserve-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.reserve-grid > div { gap: 5px; min-width: 0; }
+.action-disabled-reason { display: block; flex: 1 0 100%; color: #e3bd8a; font-size: 11px; line-height: 1.4; }
+.stability-effects { margin: 10px 0; color: #c5cfc5; font-size: 11px; line-height: 1.45; }
+.stability-effects ul { margin: 5px 0; padding-left: 18px; }
+.stability-effects .current { color: #f4d88f; font-weight: 700; }
+.idea-head { justify-content: flex-start; flex-wrap: wrap; }
+.idea-head > span { display: flex; gap: 8px; align-items: center; }
+.idea-basic { color: #d9c28e; border-bottom: 1px dotted; cursor: help; }
+.idea-description { font-size: 11px; line-height: 1.45; color: #d4ddcf; }
+.idea-description p { margin: 5px 0; }
+.idea-requirement { color: #e4c68c; }
+.idea-immediate { color: #c6dfc1; }
+.idea-action { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: end; }
+.idea-action .action-disabled-reason { text-align: right; }
+@media (max-width: 460px) { .reserve-grid > div { flex-direction: column; } }

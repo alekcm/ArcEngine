@@ -35,8 +35,8 @@ test('feed processes humans and bots including multiple entries of one sequence 
     Game._emitBotFeed(v);
     v.log.push({ seq: 1, seat: 0, kind: 'research', data: { idea: 'x' } }, { seq: 1, seat: 1, kind: 'bot', data: { card: '01' } }, { seq: 1, seat: 1, kind: 'bot', data: { cmd: {} } });
     Game._emitBotFeed(v); Game._emitBotFeed(v);
-    assert.equal(shown.length, 2); assert.equal(shown[0].kind, 'research'); assert.equal(shown[1].data.card, '01');
-    v.log.push({ seq: 1, seat: 0, kind: 'event', data: {} }); Game._emitBotFeed(v); assert.equal(shown.length, 3);
+    assert.equal(shown.length, 1); assert.equal(shown[0].kind, 'research');
+    v.log.push({ seq: 1, seat: 0, kind: 'event', data: {} }); Game._emitBotFeed(v); assert.equal(shown.length, 2);
 });
 
 test('event option and applied city are shown as independent clickable controls', () => {
@@ -61,10 +61,10 @@ test('research link opens the real localized idea text', () => {
     assert.ok(hud._els.dialogBody.innerHTML.length > 100);
 });
 
-test('public bot card details work without loading the bot engine in the browser', () => {
+test('bot cards do not expose machine details in a notice', () => {
     const { hud, view } = hudFixture();
     const entry = hud.formatLogEntry({ seat: 1, kind: 'bot', data: { action: 'Military', card: '02', paid: 1 } }, view.seats, view);
-    assert.match(entry.detailHtml, /Карта бота №02/); assert.match(entry.detailHtml, /Направление:/); assert.match(entry.detailHtml, /сила/);
+    assert.doesNotMatch(entry.detailHtml, /Карта бота|Направление|сила/); assert.doesNotMatch(entry.headline, /Military/);
 });
 
 test('live recruit, movement, colonization and appointments enter the feed', () => {
@@ -147,4 +147,20 @@ test('journal retains separate identical actions rather than collapsing repeated
     hud.root = { querySelector: selector => selector === '[data-log]' ? logEl : null };
     view.log = Array.from({ length: 2 }, (_, i) => ({ seq: i + 1, at: '1.1', seat: 1, kind: 'bot', data: { action: 'Recruit', where: 'ILE DE FRANCE', units: 1 } }));
     hud._renderLog(view, view.seats); assert.equal((logEl.innerHTML.match(/Набор войск/g) || []).length, 2);
+});
+
+
+test('own actions, retained cards, bot draws and end turns do not notify', () => {
+    const shown=[]; Game.hud={formatLogEntry:r=>r,pushBotFeed:r=>shown.push(r)}; Game._feedSeen=null; Game._lastLogSeq=0; Game.playerSeat=0;
+    const v={you:{seat:0}, mats:{0:{id:'france'},1:{id:'england',bot:true}},seats:[],log:[]}; Game._emitBotFeed(v);
+    v.log.push({seq:1,seat:0,kind:'move',data:{}},{seq:2,seat:1,kind:'keep',data:{}},{seq:3,seat:1,kind:'draw',data:{}},{seq:4,seat:1,kind:'bot',data:{card:'01'}},{seq:5,seat:1,kind:'bot',data:{action:'EndChart'}},{seq:6,seat:1,kind:'core',data:{area:'JUTLAND'}});
+    Game._emitBotFeed(v); assert.deepEqual(shown.map(r=>r.kind),['core']);
+});
+
+
+test('core notification has a location link and a glossary term on one visual line', () => {
+    const {hud,view}=hudFixture();
+    const f=hud.formatLogEntry({seat:1,kind:'bot',data:{action:'Core',area:'JUTLAND'}},view.seats,view);
+    assert.equal(f.term,'core'); assert.match(f.detailHtml,/щитовой/); assert.match(f.detailHtml,/data-map-kind=/);
+    hud.pushBotFeed(f); assert.match(hud._els.botFeed.innerHTML,/data-term="core"/); assert.doesNotMatch(hud._els.botFeed.innerHTML,/<div class="activity-detail"/);
 });

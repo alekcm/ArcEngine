@@ -299,3 +299,27 @@ test('map layer controls route explicit modes to the renderer without sending ga
     assert.deepEqual(c.calls.layers, ['religion', 'hre', 'trade', 'political']);
     assert.deepEqual(c.sent, []);
 });
+
+test('a lobby map rendering error cannot prevent an existing room from finishing setup', () => {
+    const c=setup(); c.client.connected=false; EUGame3D.view=null;
+    EUGame3D.lobbyAction('create',{realm:'england',scenario:'S2-01',name:'Alice'});
+    c.client.connected=true; c.world.applyView=()=>{throw new Error('test map failure');};
+    const old=console.error; console.error=()=>{};
+    try {
+        EUGame3D.applyView(lobbyView([{seat:0,you:true,host:true,realm:null}],[]));
+        assert.equal(c.sent.at(-1).t,'pickRealm');
+        EUGame3D.applyView(lobbyView());
+        assert.equal(EUGame3D._pendingStart,null);
+    } finally {console.error=old;}
+});
+
+test('missing creation response eventually releases the lobby and reports the problem', () => {
+    const c=setup(); c.client.connected=false; EUGame3D.view=null;
+    let fire; const original=globalThis.setTimeout;
+    globalThis.setTimeout=fn=>{fire=fn;return 1;};
+    try {
+        EUGame3D.lobbyAction('create',{realm:'england',scenario:'S2-01'});
+        assert.ok(EUGame3D._pendingStart); fire();
+        assert.equal(EUGame3D._pendingStart,null); assert.match(c.calls.toasts.at(-1),/не подтвердил создание комнаты/);
+    } finally {globalThis.setTimeout=original;}
+});

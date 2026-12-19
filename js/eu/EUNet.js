@@ -21,7 +21,7 @@ const EUNet = {
     n: 0,                  // counter of the last sent command
     retries: 0,
     queue: [],             // commands sent while the socket was opening
-    handlers: { view: [], rejected: [], open: [], closed: [], ack: [] },
+    handlers: { view: [], rejected: [], open: [], closed: [], ack: [], intentCheck: [] },
 
     /** Address of the game server. Same origin by default: the server serves the page. */
     url() {
@@ -57,7 +57,7 @@ const EUNet = {
             this.retries = 0;
             // A reconnect returns to the same seat with the private token.
             if (this.code && this.token) this.raw({ t: 'join', code: this.code, token: this.token });
-            for (const cmd of this.queue.splice(0)) this.send(cmd);
+            for (const message of this.queue.splice(0)) this.raw(message);
             this.emit('open', {});
         });
         ws.addEventListener('message', e => {
@@ -81,6 +81,7 @@ const EUNet = {
         this.retries = this.MAX_RETRY;   // no auto-reconnect after a deliberate close
         this.code = null;
         this.token = null;
+        this.queue = [];
         if (this.ws) this.ws.close();
         this.ws = null;
         this.state = 'off';
@@ -125,6 +126,11 @@ const EUNet = {
         return this;
     },
 
+    checkIntent(cmd) {
+        if (!this.code || this.state !== 'on') return null;
+        const n = ++this.n; this.raw({ t:'checkIntent', n, cmd }); return n;
+    },
+
     /** Route one server message to the callbacks. */
     receive(msg) {
         if (msg.t === 'joined') {
@@ -136,6 +142,8 @@ const EUNet = {
             this.emit('view', msg.view);
         } else if (msg.t === 'rejected') {
             this.emit('rejected', { cmd: msg.cmd, message: msg.message, n: msg.n });
+        } else if (msg.t === 'intentCheck') {
+            this.emit('intentCheck', { n:msg.n, seq:msg.seq, ok:!!msg.ok });
         } else if (msg.t === 'ack') {
             // The server's own confirmation of a command, with the counter the
             // client sent, so a panel can say "loaded" without guessing.

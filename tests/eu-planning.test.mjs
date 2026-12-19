@@ -8,14 +8,16 @@ globalThis.EUNet = { code: 'ROOM', n: 0, seat: 0 };
 
 function setup() {
     const calls = { sent: [], prompts: [], notices: [], drafts: [] };
-    Game.player = 'france'; Game.playerSeat = 0; Game._plan = null; Game._planOwner = null; Game._planSent = null; Game._planPrompted = false; Game._planUncertain = false;
-    Game.view = { phase:'play', turn: { phase:'action', seat: 1 }, mats:{ 0:{ id:'france' }, 1:{ id:'england' } }, battles:[] };
-    Game.client = { connected:true, send(cmd) { calls.sent.push(cmd); EUNet.n++; return true; } };
+    Game.player = 'france'; Game.playerSeat = 0; Game._plan = null; Game._planOwner = null; Game._planSent = null; Game._planPrompted = false; Game._planUncertain = false; Game._planCheck = null; Game._planCheckedSeq = null;
+    Game.view = { seq:1, phase:'play', turn: { phase:'action', seat: 1 }, mats:{ 0:{ id:'france' }, 1:{ id:'england' } }, battles:[] };
+    Game.client = { connected:true, checkIntent() { return 100; }, send(cmd) { calls.sent.push(cmd); EUNet.n++; return true; } };
     Game.hud = { toast: m => calls.notices.push(m), setPlan: d => calls.drafts.push(d), showPlanPrompt: d => calls.prompts.push(d), closePlanPrompt() {} };
     EUNet.code='ROOM'; EUNet.n=0;
     const draft = (type, f) => Planning.describe(type, f, Planning.build(type, f));
     return { calls, draft };
 }
+
+function sync() { Game._syncPlan(Game.view); if (Game._planCheck) Game._planCheckResult({ n:Game._planCheck.n, seq:Game.view.seq, ok:true }); }
 
 test('planning makes properly shaped one-command orders, including event and card selections', () => {
     assert.deepEqual(Planning.build('recruit', {where:'FRANCE',type:'infantry',count:'3'}), {t:'recruit',lines:[{where:'FRANCE',type:'infantry',count:3}]});
@@ -36,25 +38,25 @@ test('draft can be replaced and cancelled while waiting without sending anything
 
 test('own turn prompts once, decline sends nothing, and blocking decisions defer prompt', () => {
     const {calls,draft} = setup(); Game.planAction('save',draft('trade',{}));
-    Game._syncPlan(Game.view); assert.equal(calls.prompts.length,0);
-    Game.view.turn.seat=0; Game.view.eventResolution={id:'event'}; Game._syncPlan(Game.view); assert.equal(calls.prompts.length,0);
-    Game.view.eventResolution=null; Game._syncPlan(Game.view); Game._syncPlan(Game.view); assert.equal(calls.prompts.length,1);
+    sync(); assert.equal(calls.prompts.length,0);
+    Game.view.turn.seat=0; Game.view.eventResolution={id:'event'}; sync(); assert.equal(calls.prompts.length,0);
+    Game.view.eventResolution=null; sync(); sync(); assert.equal(calls.prompts.length,1);
     Game.planAction('decline'); assert.equal(Game._plan,null); assert.deepEqual(calls.sent,[]);
 });
 
 test('confirmation sends exactly once only on a live current turn and clears only on matching ack', () => {
     const {calls,draft} = setup(); Game.planAction('save',draft('colonize',{area:'NEW ENGLAND',colonists:'2'}));
     Game.planAction('confirm'); assert.equal(calls.sent.length,0);
-    Game.view.turn.seat=0; Game._syncPlan(Game.view); Game.planAction('confirm'); Game.planAction('confirm');
+    Game.view.turn.seat=0; sync(); Game.planAction('confirm'); Game.planAction('confirm');
     assert.deepEqual(calls.sent,[{t:'colonize',area:'NEW ENGLAND',colonists:2}]); assert.ok(Game._plan);
     Game._planAcknowledged({n:999}); assert.ok(Game._plan); Game._planAcknowledged({n:1}); assert.equal(Game._plan,null);
 });
 
 test('rejection retains draft without retry; room, seat or realm change removes it', () => {
-    const {calls,draft} = setup(); Game.planAction('save',draft('trade',{})); Game.view.turn.seat=0; Game._syncPlan(Game.view); Game.planAction('confirm');
-    Game._planRejected({n:1,message:'условия изменились'}); assert.ok(Game._plan); Game._syncPlan(Game.view);
+    const {calls,draft} = setup(); Game.planAction('save',draft('trade',{})); Game.view.turn.seat=0; sync(); Game.planAction('confirm');
+    Game._planRejected({n:1,message:'условия изменились'}); assert.ok(Game._plan); sync();
     assert.equal(calls.sent.length,1); assert.equal(calls.prompts.length,1);
-    EUNet.code='OTHER'; Game._syncPlan(Game.view); assert.equal(Game._plan,null);
+    EUNet.code='OTHER'; sync(); assert.equal(Game._plan,null);
 });
 
 test('authoritative state and another player view do not change until confirmed intent is applied', async () => {
@@ -68,7 +70,7 @@ test('authoritative state and another player view do not change until confirmed 
     Game.planAction('save', draft('takeLoan', {}));
     T.s.turn.seat = 0; Game.view.turn.seat = 0;
     Game.client.send = cmd => { const r = T.run(cmd); assert.equal(r.ok,true,r.reason); EUNet.n++; return true; };
-    const coins = T.s.mats[0].ducats; Game._syncPlan(Game.view); Game.planAction('confirm');
+    const coins = T.s.mats[0].ducats; sync(); Game.planAction('confirm');
     assert.ok(T.s.mats[0].ducats > coins); assert.ok(T.s.log.some(row => row.kind === 'loan'));
     Game._planAcknowledged({n:EUNet.n}); assert.equal(Game._plan,null);
 });
@@ -80,7 +82,7 @@ test('display card draft carries the exact selected reusable effect and targets'
 
 test('stale turn or disconnected socket never sends a confirmed draft', () => {
     const {calls,draft} = setup(); Game.planAction('save',draft('trade',{}));
-    Game.view.turn.seat = 0; Game._syncPlan(Game.view); Game.client.connected = false; Game.planAction('confirm');
+    Game.view.turn.seat = 0; sync(); Game.client.connected = false; Game.planAction('confirm');
     assert.equal(calls.sent.length,0); assert.ok(Game._plan);
     Game.client.connected = true; Game.view.turn.seat = 1; Game.planAction('confirm');
     assert.equal(calls.sent.length,0); assert.ok(Game._plan);
@@ -111,12 +113,12 @@ test('draft button shows instructions and allows cancellation instead of a separ
 
 test('uncertain send outcome never retries on later turns without replacing the draft', () => {
     const {calls,draft}=setup(); Game.planAction('save',draft('trade',{}));
-    Game._planUncertain=true; Game.view.turn.seat=0; Game._syncPlan(Game.view); Game.planAction('confirm');
+    Game._planUncertain=true; Game.view.turn.seat=0; sync(); Game.planAction('confirm');
     assert.equal(calls.sent.length,0); assert.equal(calls.prompts.length,0);
-    Game.view.turn.seat=1; Game._syncPlan(Game.view); Game.view.turn.seat=0; Game._syncPlan(Game.view);
+    Game.view.turn.seat=1; sync(); Game.view.turn.seat=0; sync();
     assert.equal(calls.prompts.length,0);
     Game.view.turn.seat=1; Game.planAction('save',draft('increaseStability',{})); assert.equal(Game._planUncertain,false);
-    Game.view.turn.seat=0; Game._syncPlan(Game.view); assert.equal(calls.prompts.length,1);
+    Game.view.turn.seat=0; sync(); assert.equal(calls.prompts.length,1);
 });
 
 test('normal commands while another player acts replace the private draft without a send', () => {
@@ -151,4 +153,21 @@ test('planning notice can be dismissed persistently and describes no game effect
     assert.equal(notice.hidden,false); assert.match(notice.innerHTML,/заготавливаете ход/); assert.match(notice.innerHTML,/не изменит игру/);
     hud.hidePlanningNotice(); assert.equal(notice.hidden,true); assert.equal(storage.v,'1');
     hud._planNoticeHidden=undefined; hud.setPlanningMode(true); assert.equal(notice.hidden,true);
+});
+
+
+test('draft check is private, stale results ignored and invalid drafts are not offered', () => {
+    const { calls, draft } = setup(); Game.planAction('save', draft('trade', {})); Game.view.turn.seat = 0;
+    Game._syncPlan(Game.view); assert.equal(calls.prompts.length, 0); assert.deepEqual(calls.sent, []);
+    Game.planAction('confirm'); assert.deepEqual(calls.sent, []);
+    Game._planCheckResult({ n:999, seq:1, ok:true }); assert.equal(calls.prompts.length, 0);
+    Game._planCheckResult({ n:100, seq:1, ok:false });
+    assert.equal(Game._plan, null); assert.equal(calls.prompts.length, 0);
+    assert.ok(calls.notices.includes('Ваше заготовленное действие более недоступно'));
+});
+
+test('minimizing a checked draft preserves it without sending', () => {
+    const { calls, draft } = setup(); Game.planAction('save', draft('trade', {})); Game.view.turn.seat=0; sync();
+    Game.planAction('minimize'); assert.ok(Game._plan); assert.deepEqual(calls.sent, []);
+    Game.planAction('restore'); assert.equal(calls.prompts.length, 2);
 });

@@ -88,6 +88,18 @@ const EUGlossary = {
      * eu-guard compatibility; numbers match EURulesData.js and board rules.
      */
     entries: {
+        basicIdea: {
+            icon: 'book', tone: 'neutral', cat: ['Идея', 'Idea'],
+            title: ['Базовая идея', 'Basic Idea'],
+            summary: ['Одна из начальных идей на общем столе. В начале игры обычно доступна одна базовая идея каждого типа; остальные идеи не базовые.', 'One of the starting ideas on the shared display. Normally one basic idea of each type is available at the start.'],
+            rules: [], related: ['idea', 'act.ideas'],
+        },
+        activity: {
+            icon: 'book', tone: 'neutral', cat: ['Журнал', 'Journal'],
+            title: ['Игровое действие', 'Game action'],
+            summary: ['Запись сообщает о действии или изменении на столе. Подробности доступны в журнале.', 'This notice reports an action or a change on the table. Details are available in the journal.'],
+            rules: [], related: ['event', 'act.catalog'],
+        },
         // ── Resources & monarch power ────────────────────────────────────────
         adm: {
             icon: 'crown', tone: 'adm', cat: ['Ресурс', 'Resource'],

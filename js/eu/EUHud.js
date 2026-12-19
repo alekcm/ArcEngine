@@ -50,18 +50,18 @@ const EUHud = {
                 <button id="eu-realm" data-view-act="center" data-i18n-title="hud.centerTitle" title="${esc(L('hud.centerTitle'))}">
                     <span data-swatch>${P.shield('england')}</span><span><small data-i18n="hud.realmLabel">${esc(L('hud.realmLabel'))}</small><strong data-realm>Англия</strong><em class="top-ruler" data-realm-ruler></em></span>
                 </button>
-                <nav id="eu-realm-tools" aria-label="${esc(L('hud.realmTools'))}" data-i18n-aria="hud.realmTools" hidden>
-                    ${[['ideas','book','realm.ideas','act.ideas','I'],['stability','balance','stat.stability','act.stability',''],['treasury','coin','realm.treasuryShort','act.loans',''],['court','crown','realm.courtShort','act.court',''],['reserve','reserve','realm.reserve','manpower','']].map(([id, glyph, label, term, key]) => `<button type="button" data-realm-open="${id}" data-term="${term}" data-i18n-title="${label}" title="${esc(L(label))}">${icon(glyph)}<span><small data-i18n="${label}">${esc(L(label))}</small><b data-realm-tool="${id}">—</b></span>${key ? `<kbd>${key}</kbd>` : ''}<i class="tab-ready-dot" data-realm-tool-dot="${id}" hidden></i></button>`).join('')}
-                </nav>
+                <button type="button" class="plan-button" data-plan-open hidden title="Личная заготовка следующего хода">Заготовленный ход</button>
+                <div id="eu-date"><strong data-turn-year>1444</strong><span><small data-turn-age>ЭПОХА I</small><b data-turn-round>Раунд 1</b></span></div>
                 <div id="eu-stats" aria-label="${esc(L('hud.stats'))}" data-i18n-aria="hud.stats">
                     ${[['ducats','coin','stat.ducats','stat.ducatsTip','ducats'],['manpower','reserve','stat.manpower','stat.manpowerTip','manpower'],['stability','balance','stat.stability','stat.stabilityTip','stability'],['prestige','laurel','stat.prestige','stat.prestigeTip','prestige'],['army','swords','stat.army','stat.armyTip','army'],['provinces','castle','stat.provinces','stat.provincesTip','town']].map(([key, glyph, label, tip, term]) => `<div class="stat" data-term="${term}" data-i18n-title="${tip}" title="${esc(L(tip))}">${icon(glyph)}<span><b data-s="${key}">—</b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
                 </div>
                 <div id="eu-powers" class="power-pills" aria-label="Власть монарха">
                     ${[['adm','crown','stat.adm','stat.admTip','#4e745d'],['dip','quill','stat.dip','stat.dipTip','#4b7187'],['mil','swords','stat.mil','stat.milTip','#995c51']].map(([key, glyph, label, tip, color]) => `<div class="power-pill" data-term="${key}" style="--mp:${color}" data-i18n-title="${tip}" title="${esc(L(tip))}">${icon(glyph)}<span><b data-s="${key}">—</b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
                 </div>
-                <div id="eu-date"><strong data-turn-year>1444</strong><span><small data-turn-age>ЭПОХА I</small><b data-turn-round>Раунд 1</b></span></div>
+                <nav id="eu-realm-tools" aria-label="${esc(L('hud.realmTools'))}" data-i18n-aria="hud.realmTools" hidden>
+                    ${[['ideas','book','realm.ideas','act.ideas','I'],['stability','balance','stat.stability','act.stability',''],['treasury','coin','realm.treasuryShort','act.loans',''],['court','crown','realm.courtShort','act.court',''],['reserve','reserve','realm.reserve','manpower','']].map(([id, glyph, label, term, key]) => `<button type="button" data-realm-open="${id}" data-term="${term}" data-i18n-title="${label}" title="${esc(L(label))}">${icon(glyph)}<span><small data-i18n="${label}">${esc(L(label))}</small><b data-realm-tool="${id}">—</b></span>${key ? `<kbd>${key}</kbd>` : ''}<i class="tab-ready-dot" data-realm-tool-dot="${id}" hidden></i></button>`).join('')}
+                </nav>
                 <button class="icon-button top-undo" data-view-act="undo" data-i18n-title="hud.undoTitle" title="${esc(L('hud.undoTitle'))}" aria-label="${esc(L('hud.undo'))}" hidden>${icon('undo')}</button>
-                <button type="button" class="plan-button" data-plan-open hidden title="Личная заготовка следующего хода">Заготовленный ход</button>
                 <button class="icon-button" data-view-act="help" data-i18n-title="hud.help" data-i18n-aria="hud.helpAria" title="${esc(L('hud.help'))}" aria-label="${esc(L('hud.helpAria'))}">${icon('help')}</button>
                 <div class="lang-switch" role="group" aria-label="${esc(L('hud.language'))}" data-i18n-aria="hud.language">
                     <button data-lang="ru" aria-pressed="true">RU</button>
@@ -194,6 +194,7 @@ const EUHud = {
             <aside id="eu-bot-feed" class="eu-bot-feed" aria-live="polite" hidden></aside>
             <aside id="eu-codex-tip" class="eu-codex-tip" role="tooltip" hidden></aside>
             <div id="eu-return-card" class="eu-return-card" hidden></div>
+            <button type="button" id="eu-plan-restore" data-plan-restore hidden>Показать заготовленный ход</button>
             <dialog id="eu-plan-confirm" aria-labelledby="eu-plan-confirm-title"><div data-plan-confirm-body></div></dialog>
             <dialog id="eu-card-dialog" aria-labelledby="eu-dialog-title"><button class="dialog-close icon-button" data-dialog-close aria-label="Закрыть">${icon('close')}</button><div data-dialog-body></div></dialog>
         `;
@@ -211,7 +212,7 @@ const EUHud = {
             setupStage: q('#eu-setup'), missionPick: q('#eu-mission-pick'), missionConfirm: q('[data-mission-confirm]'), setupStart: q('[data-setup-start]'), setupReady: q('[data-setup-ready]'), setupBack: q('[data-setup-back]'), lobbyBrief: q('[data-lobby-brief]'),
             lobbyStart: q('[data-lobby-start]'), lobbyReady: q('[data-lobby-ready]'), lobbyCreate: q('[data-lobby-create]'),
             toast: q('#eu-toast'), roster: q('[data-roster]'), search: q('[data-search]'), results: q('[data-search-results]'),
-            planNotice: q('#eu-plan-notice'), planConfirm: q('#eu-plan-confirm'), planConfirmBody: q('[data-plan-confirm-body]'), planButton: q('[data-plan-open]'), dialog: q('#eu-card-dialog'), dialogBody: q('[data-dialog-body]'), hover: q('#eu-hover'),
+            planRestore: q('#eu-plan-restore'), planNotice: q('#eu-plan-notice'), planConfirm: q('#eu-plan-confirm'), planConfirmBody: q('[data-plan-confirm-body]'), planButton: q('[data-plan-open]'), dialog: q('#eu-card-dialog'), dialogBody: q('[data-dialog-body]'), hover: q('#eu-hover'),
             codexTip: q('#eu-codex-tip'), returnCard: q('#eu-return-card'), botFeed: q('#eu-bot-feed'),
             realmRuler: q('[data-realm-ruler]'),
         };
@@ -232,7 +233,7 @@ const EUHud = {
         hud.addEventListener('keydown', event => {
             if (event.key !== 'Enter' && event.key !== ' ') return;
             const tEl = /** @type {any} */ (event.target);
-            const el = tEl && typeof tEl.closest === 'function' ? tEl.closest('.eu-term, .eu-maplink, .eu-tok[data-term]') : null;
+            const el = tEl && typeof tEl.closest === 'function' ? tEl.closest('.eu-term, .eu-maplink, .eu-tok[data-term], .activity-term') : null;
             if (el && !el.closest('button, a, input, select, textarea')) { event.preventDefault(); el.click(); }
         });
         this._els.lobbyScenario.addEventListener('change', () => this._selectScenario(this._els.lobbyScenario.value, true));
@@ -390,6 +391,8 @@ const EUHud = {
         if ('planNoticeHide' in d) { this.hidePlanningNotice(); return; }
         if ('planOpen' in d) { this.openPlan(); return; }
         if ('planDelete' in d) { if (this._onPlan) this._onPlan('delete'); this.closeDialog(); return; }
+        if ('planMinimize' in d) { if (this._onPlan) this._onPlan('minimize'); return; }
+        if ('planRestore' in d) { if (this._onPlan) this._onPlan('restore'); return; }
         if ('planConfirm' in d) { if (this._onPlan) this._onPlan('confirm'); return; }
         if ('planDecline' in d) { if (this._onPlan) this._onPlan('decline'); return; }
         if (d.cardOpen) this.openCard(d.cardOpen, 'hand');
@@ -689,7 +692,7 @@ const EUHud = {
         const cardFace = id => typeof EU_DATA !== 'undefined' ? EU_DATA.cards?.cards?.find(c => c.id === id) : null;
         const cardLink = id => {
             const face = cardFace(id);
-            if (!face) return P.esc(id || '');
+            if (!face) return 'карта действия';
             const title = P.title(face.title || id), text = P.cardText(face);
             return `<button type="button" class="activity-card-link" data-activity-card="${P.esc(id)}" title="${P.esc(String(text || ''))}">${P.esc(title)}</button>`;
         };
@@ -756,7 +759,7 @@ const EUHud = {
             const isYou = view && view.you && Number(d.seat) === Number(view.you.seat);
             detail = `«${title}»${targetName ? ` → ${ru ? 'ждёт' : 'awaits'}: ${targetName}${isYou ? (ru ? ' (вы!)' : ' (you!)') : ''}` : ''}`;
         } else if (kind === 'bot') {
-            const act = botActions[d.action] || d.action || '';
+            const act = botActions[d.action] || '';
             headline = act ? `${ru ? 'Бот:' : 'Bot:'} ${act}` : headline;
             const labels = { War:'Объявил войну', Siege:'Осада и захват', March:'Марш армии', Recruit:'Набор войск',
                 Research:'Изучил идею', Alliance:'Заключил союз', Marriage:'Заключил брак', Claim:'Получил претензию',
@@ -764,17 +767,8 @@ const EUHud = {
                 Covert:'Тайное действие', Spy:'Шпионаж', ExploreClaim:'Исследовал территорию', ExploreSail:'Поход флота',
                 ExploreRoll:'Бросок исследования', NavalTrade:'Морская торговля', Pass:'Пас', Defend:'Оборона',
                 ClearUnrest:'Подавил беспокойство', CLEANSE_HERESY:'Борьба с ересью' };
-            headline = labels[d.action] || (d.card ? `Бот: ${act || 'карта'}` : `Бот: ${act || 'действие'}`);
+            headline = labels[d.action] || (act ? `Выполнил действие: ${act}` : 'Выполнил действие');
             const bits = [];
-            if (d.card) {
-                bits.push(`${d.action === 'NavalTrade' ? 'Торговая карта' : 'Карта бота'} №${P.esc(d.card)}${typeof d.paid === 'number' ? ` · сила: ${P.esc(d.paid)}` : ''}`);
-                const card = d.action !== 'NavalTrade' && typeof EU_DATA !== 'undefined' && EU_DATA.bots?.deck?.find(c => c.id === d.card);
-                if (card) {
-                    const words = { Event:'Событие', Military:'Военное', Diplomatic:'Дипломатия', Administrative:'Администрация', Naval:'Морское', Explore:'Исследование', Colonize:'Колонизация', Focus:'Фокус', War:'Война' };
-                    const name = x => words[x] || x;
-                    bits.push(`Направление: ${P.esc(name(card.first))}${card.second ? ' / ' + P.esc(name(card.second)) : ''} · сила ${P.esc(card.power)}${card.war ? ' · война: ' + P.esc(name(card.war)) : ''}${card.discard ? ' · сброс: ' + P.esc(name(card.discard)) : ''}`);
-                }
-            }
             if (d.idea) bits.push(linkIdea(d.idea));
             if (d.realm) bits.push(linkRealm(d.realm));
             if (d.target && typeof d.target === 'string') bits.push(linkRealm(d.target));
@@ -788,9 +782,10 @@ const EUHud = {
             if (d.focus) bits.push('Фокус: ' + P.esc(P.entity(d.focus)));
             if (d.count != null) bits.push('Количество: ' + P.esc(d.count));
             if (d.converted?.to) bits.push('Религия: ' + P.esc(P.religion(d.converted.to).label));
-            if (d.refused) bits.push('Не выполнено: ' + P.esc(d.refused));
+            if (d.refused) bits.push('Действие не выполнено');
             detailHtml = bits.filter(Boolean).join(' · ');
-            detail = d.card ? `Карта бота №${d.card}` : (d.why || '');
+            if (d.action === 'Core' && d.area) { headline = 'Сделал область'; detailHtml = (location(d.area) || P.esc(P.area(d.area))) + ' щитовой'; }
+            detail = '';
         } else if (kind === 'influence') {
             const entries = d.lines && typeof d.lines === 'object' ? Object.entries(d.lines) : (d.area ? [[d.area, d.count || 1]] : []);
             detailHtml = entries.map(([a, n]) => `+${n} ${linkArea(a)}`).join(', ');
@@ -819,13 +814,14 @@ const EUHud = {
                 war:'Война', influence:'Влияние', trade:'Торговля', develop:'Развитие', place:'Размещение' };
             const targetValues = (d.targetDetails || Object.values(d.targets || {}).flatMap(x => Array.isArray(x) ? x : [x])).filter(x => typeof x === 'string');
             const targets = targetValues.map(x => { const ideas = typeof EU_DATA !== 'undefined' ? [...(EU_DATA.ideas?.ideas || []), ...(EU_DATA.ideas?.ddIdeas || []), ...(EU_DATA.ideas?.governmentForms || [])] : []; return ideas.some(i => i.id === x || i.title === x) ? linkIdea(x) : location(x) || P.esc(P.entity(x)); }).join(', ');
-            detailHtml = cardLink(d.card) + (d.action ? ' · действие: ' + P.esc(actions[d.action] || actions[String(d.action).split(':')[0]] || d.action) : '')
+            detailHtml = cardLink(d.card) + (d.action ? ' · действие: ' + P.esc(actions[d.action] || actions[String(d.action).split(':')[0]] || 'выбранное действие') : '')
                 + (d.uses ? ' · использований: ' + P.esc(d.uses) : '') + (targets ? '<div class="activity-targets">Цели: ' + targets + '</div>' : '')
                 + (text ? '<div class="activity-event-text">' + P.rich(text) + '</div>' : '')
                 + (eventTargets(d.steps) ? '<div class="activity-targets">' + eventTargets(d.steps) + '</div>' : '');
         } else if (['claim', 'core', 'convert', 'naval'].includes(kind)) {
             const raw = d.area || d.where || d.to;
             detail = raw ? P.entity(raw) : ''; detailHtml = raw ? location(raw) || P.esc(detail) : '';
+            if (kind === 'core' && raw) { headline = 'Сделал область'; detailHtml += ' щитовой'; }
         } else if (kind === 'rulerChange') {
             headline = d.interregnum ? 'МЕЖДУЦАРСТВИЕ · нет правителя' : 'Сменился правитель';
             detail = d.interregnum ? ((d.previous ? P.characterName(d.previous) + ' · ' : '') + 'нет правителя; действует жетон 1/1/1')
@@ -916,7 +912,12 @@ const EUHud = {
             : area ? { kind: 'area', id: area, label: P.area(area) } : sea ? { kind: 'sea', id: sea, label: P.sea(sea) }
                 : ['declareWar', 'warOnNpr', 'war', 'alliance', 'marriage', 'subjugate', 'diplomacy'].includes(kind) || kind === 'bot' && ['War', 'Alliance', 'Marriage'].includes(d.action)
                     ? (d.target || d.realm || d.npr ? { kind: 'realm', id: d.target || d.realm || d.npr, label: P.realm(d.target || d.realm || d.npr) } : null) : null;
-        return { realmId, realmName, actorName: seat?.name || realmName, headline, detail, detailHtml, nav, peace, kind, isBot: !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
+        const terms = { event:'event', eventPending:'event', move:'act.move', recruit:'act.recruit', naval:'act.naval', siege:'act.siege', war:'act.declareWar', declareWar:'act.declareWar', warOnNpr:'act.declareWar', research:'idea', swapIdea:'idea', core:'core', claim:'claim', influence:'influence', fabricateClaims:'claim', religion:'stateReligion', convert:'act.convert', colonize:'act.colonize', explore:'act.explore', diplomacy:'diplomacy', marriage:'marriage', alliance:'alliance', trade:'act.trade', tradePay:'act.trade', playCard:'actionCard', displayAction:'actionCard', pass:'act.pass', fight:'act.fight', battleEnd:'act.fight', loan:'loan', repay:'loan', stability:'stability', rebels:'rebels', unrest:'unrest', appoint:'advisor', leaderChange:'army', characterDeath:'illHealth', rulerChange:'ruler', mission:'mission', milestone:'milestone', peace:'act.peace'};
+        const botTerms = { War:'act.declareWar', Siege:'act.siege', March:'act.move', Recruit:'act.recruit', Research:'idea', Alliance:'alliance', Marriage:'marriage', Claim:'claim', Influence:'influence', Convert:'act.convert', Core:'core', Focus:'monarchPower', ExploreClaim:'act.explore', ExploreSail:'act.naval', NavalTrade:'act.trade', Pass:'act.pass', Covert:'covertAction', Spy:'covertAction' };
+        const candidate = kind === 'bot' ? botTerms[d.action] : terms[kind];
+        const glossary = typeof EUGlossary !== 'undefined' ? EUGlossary : null;
+        const term = candidate && (!glossary || glossary.resolveId(candidate)) ? candidate : 'activity';
+        return { realmId, realmName, actorName: seat?.name || realmName, headline, detail, detailHtml, nav, term, peace, kind, isBot: !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
     },
 
     _renderLog(view, seats) {
@@ -951,7 +952,7 @@ const EUHud = {
         if (!face) return this.toast('Описание идеи не найдено');
         const loc = P.idea(face);
         this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogKind = null;
-        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Идея · ${P.esc(face.id)}</span><h2 id="eu-dialog-title">${P.esc(loc.title)}</h2><div class="rules-text">${P.rich(loc.text)}</div></div>`;
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Идея · ${P.esc(face.id)}</span><h2 id="eu-dialog-title">${P.esc(loc.title)} ${face.basic ? '<span class="idea-basic" data-term="basicIdea" tabindex="0">Базовая идея ⓘ</span>' : ''}</h2><div class="rules-text">${P.ideaSectionsHtml(face)}</div></div>`;
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
     pushBotFeed(entry) {
@@ -979,11 +980,11 @@ const EUHud = {
         el.innerHTML = toolbar + (this._activityCollapsed ? '' : list.slice().reverse().map(({ id, entry: f }) => {
             const actor = f.isBot ? `Бот ${f.realmName || f.actorName || ''}`
                 : [f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · ') || 'Игра';
-            const detail = f.detailHtml || P.esc(f.detail || '');
+            const detail = (f.detailHtml || P.esc(f.detail || '')).replace(/<div class="activity-event-text">[\s\S]*?<\/div>/g, '').replace(/<div class="activity-targets">/g, ' · ').replace(/<\/div>/g, '').replace(/<br\s*\/?\s*>/gi, ' · ');
             const nav = f.nav?.kind === 'idea' ? `data-activity-idea="${P.esc(f.nav.id)}"`
                 : f.nav ? `data-map-kind="${P.esc(f.nav.kind)}" data-map-id="${P.esc(f.nav.id)}" data-map-label="${P.esc(f.nav.label || f.nav.id)}"` : 'data-open-log-tab="1"';
             return `<article class="bot-feed-item${f.kind === 'eventPending' || f.kind === 'rulerChange' && /МЕЖДУЦАРСТВИЕ/.test(f.headline) || f.kind === 'characterDeath' ? ' is-urgent' : ''}">
-                ${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<div class="activity-copy"><button type="button" class="activity-head" ${nav}><b>${P.esc(actor)}</b> · ${P.esc(f.headline)}</button>${detail ? `<div class="activity-detail">${detail}</div>` : ''}</div>
+                ${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<div class="activity-copy"><button type="button" class="activity-head" ${nav}><b>${P.esc(actor)}</b> ${P.esc(f.headline.charAt(0).toLocaleLowerCase() + f.headline.slice(1))}</button>${detail ? `<span class="activity-detail"> ${detail}</span>` : ''} <span class="activity-term" data-term="${P.esc(f.term || 'activity')}" tabindex="0" role="button" aria-label="Объяснение действия">?</span></div>
                 <button type="button" class="activity-close" data-activity-dismiss="${P.esc(id)}" aria-label="Закрыть уведомление">×</button></article>`;
         }).join(''));
         el.hidden = false;
@@ -1652,7 +1653,6 @@ const EUHud = {
             <span class="eyebrow">${P.esc(t('hud.tabs.realm'))}</span>
             <h2 id="eu-dialog-title" class="visually-hidden">${P.esc(title)}</h2>
             ${copy.outerHTML}
-            <button class="primary" data-dialog-close>${P.esc(t('help.button'))} ${P.icon('arrow')}</button>
         </div>`;
     },
     /** While a realm card window is open, each new view redraws it in place. */
@@ -1733,15 +1733,27 @@ const EUHud = {
     setPlanUncertain(value) { this._planUncertain = !!value; },
     _planDetails(draft) {
         const P = EUPresentation;
-        return `<h3>${P.esc(draft.title)}</h3><dl class="plan-details">${(draft.lines || []).map(line => `<div><dt>${P.esc(line.label)}</dt><dd>${P.esc(line.value)}</dd></div>`).join('')}</dl>`;
+        const cmd = draft.command || {}, G = typeof EUGeography !== 'undefined' ? EUGeography : null;
+        const raw = [cmd.area,cmd.where,cmd.from,cmd.to,...(cmd.lines || []).flatMap(line => [line.where,line.from,line.to])].filter(x => typeof x === 'string');
+        const links = [...new Set(raw)].map(value => {
+            const city = /^port:/i.test(value) ? value.slice(5) : G?.provinceName(value, this._view?.opts?.startYear || 1444);
+            const area = !city && G?.areaName(value, this._view?.opts?.startYear || 1444);
+            const sea = !city && !area && G?.seaName(value);
+            const id = city || area || sea, kind = city ? 'city' : area ? 'area' : 'sea';
+            return id ? `<button type="button" class="eu-maplink" data-map-kind="${kind}" data-map-id="${P.esc(id)}" data-map-label="${P.esc(P.entity(id))}">${P.esc(P.entity(id))}</button>` : '';
+        }).filter(Boolean);
+        const terms = {recruit:'act.recruit',move:'act.move',naval:'act.naval',siege:'act.siege',coreToken:'core',research:'idea',colonize:'act.colonize',explore:'act.explore',takeEvent:'event',playCard:'actionCard',influence:'influence',declareWar:'act.declareWar',trade:'act.trade'};
+        const term = terms[cmd.t];
+        return `<h3>${P.esc(draft.title)} ${term ? `<span class="activity-term" data-term="${P.esc(term)}" tabindex="0" role="button" aria-label="Что это?">?</span>` : ''}</h3><dl class="plan-details">${(draft.lines || []).map(line => `<div><dt>${P.esc(line.label)}</dt><dd>${P.esc(line.value)}</dd></div>`).join('')}</dl>${links.length ? `<p>Посмотреть на карте: ${links.join(' · ')}</p>` : ''}`;
     },
+    setPlanRestore(show) { if (this._els.planRestore) this._els.planRestore.hidden = !show; },
     closePlanPrompt() { const d = this._els.planConfirm; if (d?.open) d.close(); },
     showPlanPrompt(draft) {
         const d = this._els.planConfirm, body = this._els.planConfirmBody;
         if (!d || !body || d.open) return;
-        body.innerHTML = `<div class="help-content"><h2 id="eu-plan-confirm-title">Вы хотите разыграть заготовленное действие?</h2>${this._planDetails(draft)}<p>Ситуация на столе могла измениться. Правила проверят действие заново.</p><div class="plan-buttons"><button type="button" class="primary" data-plan-confirm>Разыграть</button><button type="button" data-plan-decline>Нет, я передумал</button></div></div>`;
-        if (!d._planCancelBound) { d.addEventListener('cancel', e => e.preventDefault()); d._planCancelBound = true; }
-        d.showModal();
+        body.innerHTML = `<div class="help-content"><h2 id="eu-plan-confirm-title">Вы хотите разыграть заготовленное действие?</h2>${this._planDetails(draft)}<div class="plan-buttons"><button type="button" data-plan-minimize>Свернуть и посмотреть карту</button><button type="button" class="primary" data-plan-confirm>Разыграть</button><button type="button" data-plan-decline>Нет, я передумал</button></div></div>`;
+        if (!d._planCancelBound) { d.addEventListener('cancel', e => { e.preventDefault(); if (this._onPlan) this._onPlan('minimize'); }); d._planCancelBound = true; }
+        if (typeof d.show === 'function') d.show(); else d.showModal();
     },
     _planningNoticeHtml() {
         if (!this._planningMode || this._planNoticeHidden) return '';
@@ -1902,7 +1914,14 @@ const EUHud = {
         const stab = Number(mat.stability) || 0;
         const stabCost = econ.stabilityCost;
         const res = view.army?.reserve || {};
-        const refreshPer = view.army?.refreshPerPower ?? 3;
+        const heldIdeas = new Set((view.ideas?.mine || []).map(i => i.id));
+        const serfdom = heldIdeas.has('MIL-IDEA-09');
+        const refreshPer = heldIdeas.has('MIL-IDEA-05') ? 6 : (view.army?.refreshPerPower ?? 3);
+        const turnReason = view.eventResolution ? 'Сначала завершите событие.' : (view.battles || []).some(b => b.open) ? 'Сначала завершите бой.' : view.trade?.pending?.length ? 'Сначала завершите торговлю.' : mat.hasPassed ? 'Вы уже спасовали в этом раунде.' : view.turn?.phase !== 'action' ? 'Доступно в фазе действий.' : 'Доступно в ваш ход.';
+        const reserveReason = !(res.exhausted > 0) ? 'Нет уставших отрядов для восстановления.' : serfdom ? 'Для «Крепостного права» нужно выбрать города для беспокойства; этот выбор здесь пока недоступен.' : monarch.mil < (view.army?.recruitMP ?? 1) ? `Недостаточно военной власти: требуется ${view.army?.recruitMP ?? 1}.` : '';
+        const reasonHtml = reason => reason ? `<small class="action-disabled-reason">${P.esc(reason)}</small>` : '';
+        const raiseReason = !active ? turnReason : monarch.adm < stabCost ? `Недостаточно административной власти: требуется ${stabCost}.` : '';
+
         const chars = view.characters || { advisors: [], general: null, hand: [] };
         const handChars = (chars.hand || []).filter(c => c.kind && c.name);
         const merchants = view.trade?.merchants || [];
@@ -1925,16 +1944,25 @@ const EUHud = {
                 ${view.diplo && view.diplo.cubes && view.diplo.cubes.max ? `<div class="realm-kv${view.diplo.cubes.free <= 5 ? ' is-low' : ''}" data-term="influence"><span>${P.esc(L('realm.cubes'))}</span><b>${view.diplo.cubes.free} / ${view.diplo.cubes.max}</b></div>` : ''}
                 <div class="realm-kv" data-term="loan"><span>${P.esc(L('realm.loans'))}</span><b>${loans} / ${loanLimit}</b></div>
                 <div class="realm-btn-row">
-                    <button type="button" data-realm-cmd="takeLoan" ${loans >= loanLimit ? 'disabled' : ''}>${P.costHtml(L('realm.takeLoan', { n: loanDucats }))}</button>
-                    <button type="button" data-realm-cmd="repayLoan" ${loans <= 0 || ducats < loanRepay ? 'disabled' : ''}>${P.costHtml(L('realm.repayLoan', { n: loanRepay }))}</button>
+                    <button type="button" data-realm-cmd="takeLoan" ${loans >= loanLimit ? 'disabled' : ''}>${P.costHtml(L('realm.takeLoan', { n: loanDucats }))}</button>${reasonHtml(loans >= loanLimit ? 'Достигнут предел займов.' : '')}
+                    <button type="button" data-realm-cmd="repayLoan" ${loans <= 0 || ducats < loanRepay ? 'disabled' : ''}>${P.costHtml(L('realm.repayLoan', { n: loanRepay }))}</button>${reasonHtml(loans <= 0 ? 'Нет непогашенных займов.' : ducats < loanRepay ? `Не хватает дукатов: требуется ${loanRepay}.` : '')}
                 </div>
             </section>
             <section class="realm-card" data-realm-card="stability">
                 <div class="realm-card-head"><h4>${P.icon('balance')} ${P.esc(L('realm.stability'))} ${P.helpBtn ? P.helpBtn('act.stability', 'eu-help-inline') : ''}</h4><span class="cost-chip main">${P.esc(L('realm.tagMain'))}</span></div>
                 <div class="realm-kv"><span>${P.esc(L('stat.stability'))}</span><b>${stab > 0 ? '+' + stab : stab} / +${econ.stabilityMax ?? 3}</b></div>
+                <div class="stability-effects"><strong>Влияние стабильности</strong><ul>
+                    <li${stab <= -1 ? ' class="current"' : ''}>−3…−1: −2 дуката при сборе дохода.</li>
+                    <li${stab === 0 ? ' class="current"' : ''}>0: без изменения дохода и власти.</li>
+                    <li${stab >= 1 ? ' class="current"' : ''}>+1…+3: +2 дуката при сборе дохода.</li>
+                    <li${stab <= -2 ? ' class="current"' : ''}>−3 или −2: в фазу мира добавьте 1 беспокойство в городе.</li>
+                    <li${stab >= 2 ? ' class="current"' : ''}>+2 или +3: в фазу мира можно убрать 1 беспокойство.</li>
+                    <li${stab === -3 ? ' class="current"' : ''}>−3: при сборе дохода получите на 1 власть монарха меньше.</li>
+                    <li${stab === 3 ? ' class="current"' : ''}>+3: при сборе дохода получите 2 дополнительные власти монарха.</li>
+                </ul></div>
                 <div class="realm-btn-row">
                     ${stabCost == null ? `<span class="muted small-note">${P.esc(L('realm.maxStab'))}</span>`
-                        : `<button type="button" data-realm-cmd="increaseStability" ${active && monarch.adm >= stabCost ? '' : 'disabled'}>${P.costHtml(L('realm.raiseStab', { cost: stabCost }))}</button>`}
+                        : `<button type="button" data-realm-cmd="increaseStability" ${active && monarch.adm >= stabCost ? '' : 'disabled'}>${P.costHtml(L('realm.raiseStab', { cost: stabCost }))}</button>${reasonHtml(raiseReason)}`}
                 </div>
             </section>
             <section class="realm-card" data-realm-card="reserve">
@@ -1945,13 +1973,13 @@ const EUHud = {
                     <div data-term="army"><b>${res.deployed ?? 0}</b><small>${P.esc(L('realm.deployed'))}</small></div>
                 </div>
                 <div class="realm-btn-row">
-                    <button type="button" data-realm-cmd="refreshManpower" data-count="${Math.min(res.exhausted || 0, refreshPer)}" ${(res.exhausted || 0) > 0 && monarch.mil >= (view.army?.recruitMP ?? 1) ? '' : 'disabled'}>${P.costHtml(L('realm.refreshMp', { n: refreshPer }))}</button>
+                    <button type="button" data-realm-cmd="refreshManpower" data-count="${Math.min(res.exhausted || 0, refreshPer)}" ${reserveReason ? 'disabled' : ''}>${P.costHtml(L('realm.refreshMp', { n: refreshPer }))}</button>${reasonHtml(reserveReason)}
                 </div>
             </section>
             <section class="realm-card" data-realm-card="trade">
                 <div class="realm-card-head"><h4>${P.icon('globe')} ${P.esc(L('realm.trade'))} ${P.helpBtn ? P.helpBtn('act.trade', 'eu-help-inline') : ''}</h4><span class="cost-chip main">${P.mpChip('dip', view.trade?.numbers?.power ?? 1)}</span></div>
                 <div class="realm-btn-row">
-                    <button type="button" class="primary" data-realm-cmd="trade" ${view.trade?.canStart ? '' : 'disabled'}>${P.esc(L('info.startTrade'))}</button>
+                    <button type="button" class="primary" data-realm-cmd="trade" ${view.trade?.canStart ? '' : 'disabled'}>${P.esc(L('info.startTrade'))}</button>${reasonHtml(!view.trade?.canStart ? (!active ? turnReason : 'Для торговли нет доступного купца или не выполнены её условия.') : '')}
                     <button type="button" data-layer="trade">${P.esc(L('info.openTradeLayer'))}</button>
                 </div>
                 ${merchants.length ? `<ul class="mini-link-list">${merchants.map(m => {
@@ -1969,8 +1997,10 @@ const EUHud = {
                 ${handChars.length ? `<details class="compact-details"><summary>${P.esc(L('realm.fromHand'))} (${handChars.length})</summary><ul class="char-list">${handChars.map(c => {
                     const isAdv = c.kind === 'advisor';
                     const costHtml = isAdv ? P.mpChip('ducats', '−' + (c.upkeep || 0)) : P.mpChip('mil', '−' + (c.appoint || 0));
-                    const stat = P.characterSummary ? P.characterSummary(c) : '';
-                    return `<li><span><button type="button" data-card-open="${P.esc(c.instance)}" class="char-open-link">${P.esc(P.characterName(c.name))}</button><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))}${stat ? ' · ' + P.esc(stat) : ''}${c.dice ? ' · ' + P.diceHtml(c.dice) + ' ' + P.esc(P.diceLabel(c.dice)) : ''} · ${costHtml}</small></span><button type="button" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${view.turn?.phase === 'action' && !mat.hasPassed ? '' : 'disabled'}>${P.esc(L('catalog.go'))}</button></li>`;
+                    const sk = c.skills || (typeof c.skill === 'object' ? c.skill : null) || c.abilities;
+                    const stats = isAdv ? P.mpChip(String(c.type || '').toLowerCase(), '+' + (c.skill || 0)) : sk ? ['adm','dip','mil'].map(k => P.mpChip(k, sk[k] ?? 0)).join(' ') : '';
+                    const why = view.turn?.phase !== 'action' ? 'Назначение доступно в фазе действий.' : mat.hasPassed ? 'После паса назначение недоступно.' : (view.battles || []).some(b => b.open) ? 'Сначала завершите бой.' : isAdv && (chars.advisors || []).some(a => a.type === c.type) ? 'Советник этого типа уже назначен.' : !isAdv && chars.general ? 'Сначала снимите действующего полководца.' : !isAdv && c.appoint === null ? 'Этот персонаж не может быть назначен полководцем.' : isAdv && ducats < (c.upkeep || 0) ? `Не хватает дукатов для назначения: требуется ${c.upkeep}.` : !isAdv && monarch.mil < (c.appoint || 0) ? `Не хватает военной власти: требуется ${c.appoint}.` : '';
+                    return `<li><span><button type="button" data-card-open="${P.esc(c.instance)}" class="char-open-link">${P.esc(P.characterName(c.name))}</button><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))}${stats ? ' · ' + stats : ''}${c.dice ? ' · ' + P.diceHtml(c.dice) + ' ' + P.esc(P.diceLabel(c.dice)) : ''} · ${isAdv ? 'Назначение и содержание за раунд:' : 'Стоимость назначения:'} ${costHtml}</small>${reasonHtml(why)}</span><button type="button" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${why ? 'disabled' : ''}>Назначить</button></li>`;
                 }).join('')}</ul></details>` : ''}
             </section>
             <section class="realm-card" data-realm-card="ideas">
@@ -1982,9 +2012,9 @@ const EUHud = {
                     return `<details class="compact-details"><summary>${P.mpChip(deck, '')} ${P.esc(label)} (${list.length})</summary><div class="idea-list">${list.map(it => {
                         const loc = P.idea(it);
                         return `<article class="idea-item ${it.done ? 'done' : ''}">
-                        <div class="idea-head"><b>${P.esc(loc.title)}</b><span>${it.done ? P.esc(L('realm.researched')) : P.mpChip(deck, it.cost)}</span></div>
-                        <small>${P.rich(loc.text)}</small>
-                        ${it.done ? '' : `<button type="button" data-realm-cmd="research" data-idea="${P.esc(it.id)}" ${active && pool >= Number(it.cost || 0) ? '' : 'disabled'}>${P.esc(L('realm.research'))}</button>`}
+                        <div class="idea-head"><b>${P.esc(loc.title)}</b><span>${it.basic ? `<span class="idea-basic" data-term="basicIdea" tabindex="0">Базовая идея ⓘ</span>` : ''}${it.done ? P.esc(L('realm.researched')) : ''}</span></div>
+                        ${P.ideaSectionsHtml(it)}
+                        ${it.done ? '' : `<div class="idea-action">${reasonHtml(!active ? turnReason : pool < Number(it.cost || 0) ? `Недостаточно власти этого типа: требуется ${it.cost}.` : '')}<button type="button" data-realm-cmd="research" data-idea="${P.esc(it.id)}" ${active && pool >= Number(it.cost || 0) ? '' : 'disabled'}>${P.esc(L('realm.research'))} ${P.mpChip(deck, it.cost)}</button></div>`}
                     </article>`;
                     }).join('')}</div></details>`;
                 }).join('')}
@@ -1994,9 +2024,9 @@ const EUHud = {
                 <div class="realm-kv" data-term="stateReligion"><span>${P.esc(L('realm.stateFaith'))}</span><b${this._faithTermAttr(view.religion?.religion)}>${P.esc(view.religion?.religion ? P.religion(view.religion.religion).label : '—')}</b></div>
                 <div class="realm-kv" data-term="hre"><span>${P.esc(L('realm.emperor'))}</span><b>${emp.emperor?.realm ? P.esc(P.realm(emp.emperor.realm)) : '—'}</b></div>
                 ${emp.emperor ? `<div class="realm-kv" data-term="imperialAuthority"><span>${P.esc(L('realm.authority'))}</span><b>${emp.emperor.authority ?? 0} / ${emp.cap ?? 0}</b></div>` : ''}
-                ${emp.mine?.emperor ? `<div class="realm-btn-row"><button type="button" data-realm-cmd="raiseAuthority" ${active ? '' : 'disabled'}>${P.esc(L('realm.raiseAuth'))}</button></div>` : ''}
+                ${emp.mine?.emperor ? `<div class="realm-btn-row"><button type="button" data-realm-cmd="raiseAuthority" ${active ? '' : 'disabled'}>${P.esc(L('realm.raiseAuth'))}</button>${reasonHtml(!active ? turnReason : '')}</div>` : ''}
                 <div class="realm-kv" data-term="cardinal"><span>${P.esc(L('realm.curia'))}</span><b>${curia.controller ? P.esc(P.realm(curia.controller)) : '—'}</b></div>
-                ${dissent.length ? `<details class="compact-details"><summary>${P.esc(L('realm.dissent'))} (${dissent.length})</summary><ul class="char-list">${dissent.slice(0, 12).map(d => `<li><span><b>${P.esc(P.area(d.area))}</b><small>${P.esc(P.religion(d.faith).label)}</small></span><button type="button" data-realm-cmd="convertArea" data-area="${P.esc(d.area)}" ${canConvert ? '' : 'disabled'}>${P.esc(L('info.convert'))}</button></li>`).join('')}</ul></details>` : ''}
+                ${dissent.length ? `<details class="compact-details"><summary>${P.esc(L('realm.dissent'))} (${dissent.length})</summary><ul class="char-list">${dissent.slice(0, 12).map(d => `<li><span><b>${P.esc(P.area(d.area))}</b><small>${P.esc(P.religion(d.faith).label)}</small></span><button type="button" data-realm-cmd="convertArea" data-area="${P.esc(d.area)}" ${canConvert ? '' : 'disabled'}>${P.esc(L('info.convert'))}</button>${reasonHtml(!canConvert ? (!active ? turnReason : 'Обращение области сейчас недоступно по условиям религии.') : '')}</li>`).join('')}</ul></details>` : ''}
             </section>
         `;
         if (html !== this._realmKey) { this._realmKey = html; el.innerHTML = html; this._refreshRealmDialog(); }
@@ -2738,7 +2768,7 @@ const EUHud = {
         const unpaid = this._hand.some(card => !card.paid);
         const inMyAction = canAct && phase === 'action';
         if (this._els.planButton) {
-            this._els.planButton.hidden = !this._view || this._view.phase !== 'play' || !Number.isInteger(this._mySeat(this._view));
+            this._els.planButton.hidden = !this._view || this._view.phase !== 'play' || !Number.isInteger(this._mySeat(this._view)) || (Number.isInteger(this._view.turn?.seat) && Number(this._view.turn.seat) === this._mySeat(this._view));
             this._els.planButton.textContent = this._planDraft ? 'Заготовленный ход ✓' : 'Заготовленный ход';
         }
         set('draw', phase === 'draw' && !this._drawTaken, canDraw);
@@ -2848,8 +2878,7 @@ const EUHud = {
         const tip = this._els.codexTip;
         const inTip = !!(tip && target.closest('#eu-codex-tip'));
         if (inTip) { clearTimeout(this._tipCloseTimer); this._tipCloseTimer = 0; }
-        if (target.closest('[data-help-term]')) { this._cancelCodexHover(); return; }
-        const el = target.closest('[data-term], [data-map-kind]');
+        const el = target.closest('[data-help-term], [data-term], [data-map-kind]');
         if (!el) return;
         if (el === this._tipHoverTarget) return;
         if (this._tipAnchor === el && tip && !tip.hidden) { clearTimeout(this._tipCloseTimer); return; }
@@ -2881,6 +2910,7 @@ const EUHud = {
     },
     _showCodexFor(el, pinned, pushHistory = false) {
         if (!el || !el.dataset) return;
+        if (el.dataset.helpTerm) return this._showCodexTerm(el.dataset.helpTerm, el, pinned, pushHistory);
         if (el.dataset.term) return this._showCodexTerm(el.dataset.term, el, pinned, pushHistory);
         if (el.dataset.mapKind) return this._showCodexMap(el, pinned, pushHistory);
     },

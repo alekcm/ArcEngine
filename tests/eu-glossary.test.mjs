@@ -310,6 +310,12 @@ test('EUHud codex enforces 500ms hover hold, opens on disabled action ?, reparen
     assert.match(tip.innerHTML, /Осада/);
     assert.deepEqual(viewActions, [], 'clicking ? must not trigger action');
 
+    // Help buttons show the same glossary on hover as on click.
+    H._hideCodex(true);
+    siegeQ.dispatch('mouseover'); clock.advance(500);
+    assert.equal(tip.hidden, false); assert.match(tip.innerHTML, /Осада/);
+    H._hideCodex(true); siegeQ.click();
+
     // 4. Related navigation & back button inside tooltip
     const relChip = new MockEl('span', { classes: ['codex-rel'], dataset: { term: 'artillery' } });
     tip.appendChild(relChip);

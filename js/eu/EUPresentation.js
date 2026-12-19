@@ -867,6 +867,22 @@ const EUPresentation = {
             text: (ru && ru.ideas && ru.ideas[item.id]) || item.text || '',
         };
     },
+    ideaSections(item) {
+        const loc = this.idea(item);
+        const lines = (Array.isArray(loc.text) ? loc.text : String(loc.text || '').split(/\n+/)).flatMap(line => String(line).split(/(?=\*\*(?:Требование|Мгновенный эффект):\*\*)|(?<=\.)\s+(?=Нельзя изучить)/));
+        const effects = [], requirements = [], immediate = [];
+        for (let line of lines.map(x => x.trim()).filter(Boolean)) {
+            if (/^(Базовая идея\.|Basic Idea\.)$/i.test(line)) continue;
+            if (/^\*\*(Требование|Requirement):\*\*/i.test(line) || /^Эпоха [IVX]+[.·]/.test(line) || /^Нельзя изучить/.test(line)) requirements.push(line);
+            else if (/^\*\*(Мгновенный эффект|Immediate effect):\*\*/i.test(line)) immediate.push(line);
+            else effects.push(line);
+        }
+        return { title:loc.title, basic:!!item.basic, requirements, effects, immediate };
+    },
+    ideaSectionsHtml(item) {
+        const parts = this.ideaSections(item);
+        return `<div class="idea-description">${parts.requirements.map(x => `<p class="idea-requirement">${this.rich(x)}</p>`).join('')}${parts.effects.map(x => `<p>${this.rich(x)}</p>`).join('')}${parts.immediate.map(x => `<p class="idea-immediate">${this.rich(x)}</p>`).join('')}</div>`;
+    },
     milestone(item) {
         if (!item) return { title: '', req: '', rew: '' };
         const rawReq = item.requirement || item.req || '';

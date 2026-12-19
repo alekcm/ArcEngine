@@ -187,6 +187,13 @@ test('лобби: два места, занятая держава отклон�
     assert.equal(started.ok, true);
     const playView = await fresh(a, started);
     assert.equal(playView.phase, 'play');
+    // Checking a private draft returns only a verdict, without changing seq.
+    a.send({t:'checkIntent', n:900, cmd:{t:'undo', steps:1}});
+    const denied = await a.next('intentCheck');
+    assert.equal(denied.ok, false); assert.equal(denied.seq, playView.seq);
+    a.send({t:'checkIntent', n:901, cmd:{t:'recruit', lines:[{where:'NOT_A_REAL_AREA',type:'infantry',count:1}]}});
+    const invalid = await a.next('intentCheck');
+    assert.equal(invalid.ok, false); assert.equal(invalid.seq, playView.seq);
     a.close();
     b.close();
 });
@@ -272,4 +279,31 @@ test('вид не отдаёт секреты состояния: ни сида,
     const text = JSON.stringify(m.view);
     for (const secret of ['seed', 'rng', 'decks']) assert.ok(!text.includes('"' + secret + '"'), 'утёк ' + secret);
     a.close();
+});
+
+test('сетевое лобби: реальные HUD и клиент создают комнату и освобождают кнопку ожидания', async () => {
+    const {loadScripts} = await import('./browser-scripts.mjs');
+    const registry = new Map();
+    class El {
+        constructor() { this.children=[]; this.value=''; this.dataset={}; this.style={setProperty(){}}; this.innerHTML=''; this.textContent=''; this.hidden=false; this.disabled=false; this.classList={toggle(){},add(){},remove(){},contains(){return false;}}; }
+        get options(){return this.children;} appendChild(el){this.children.push(el);return el;}
+        querySelector(sel){if(!registry.has(sel))registry.set(sel,new El());return registry.get(sel);} querySelectorAll(){return [];}
+        addEventListener(){} setAttribute(){} focus(){} scrollIntoView(){} closest(){return null;} replaceChildren(){} getBoundingClientRect(){return {left:0,right:0,top:0,bottom:0,width:0,height:0};}
+    }
+    const document={body:new El(),activeElement:null,createElement:()=>new El(),addEventListener(){},getElementById:()=>new El()};
+    const env=loadScripts(['js/eu/EUData.js','js/eu/EUI18n.js','js/eu/EUGeography.js','js/eu/EUAtlasData.js','js/eu/EUCardArt.js','js/eu/EUPresentation.js','js/eu/EUMap.js','js/eu/EUNet.js','js/eu/EUClient.js','js/eu/EUHud.js','js/eu/EUGame3D.js'], {document,WebSocket,location:{protocol:'http:',host:'127.0.0.1:'+PORT},requestAnimationFrame:fn=>fn()});
+    const H=env.get('EUHud'), G=env.get('EUGame3D'), N=env.get('EUNet'), C=env.get('EUClient');
+    const world={camera:{fov:.68,target:{x:0,z:0},radius:5000},applyView(){},setLayer(){return true;},onSelect(){},onHover(){},onCancel(){},onResize(){},select(){},selectArea(){},focus(){},setScenarioPreview(){},setMap(){}};
+    H.setControls=()=>{}; H.setMapLayer=()=>{}; H.init();
+    G.init({map:env.get('EUMap').build(1444),world,hud:H,client:C});
+    const until=async predicate=>{const end=Date.now()+6000;while(!predicate()){if(Date.now()>end)throw Error('тайм-аут: '+JSON.stringify({state:N.state,code:N.code,pending:G._pendingStart,busy:H._lobbyBusy,view:G.view?.seats})); await new Promise(r=>setTimeout(r,20));}};
+    try {
+        await until(()=>N.state==='on');
+        H._selectScenario('S2-01', false); H._chooseRealm('england', false); H._els.lobbyName.value='Анна';
+        const button={dataset:{lobbyCreate:''},disabled:false,closest(sel){return sel==='button' ? this : null;}};
+        H._click({target:button,stopPropagation(){},preventDefault(){}});
+        await until(()=>N.code && !G._pendingStart);
+        assert.equal(G.view.phase,'lobby'); assert.equal(G.view.seats.find(s=>s.you).realm,'england');
+        assert.equal(H._lobbyBusy,false); assert.match(H._els.lobbyStatus.innerHTML,new RegExp(N.code));
+    } finally { N.close(); }
 });

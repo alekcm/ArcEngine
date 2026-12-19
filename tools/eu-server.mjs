@@ -166,6 +166,20 @@ function handle(clientId, socket, intent) {
         join(clientId, socket, room, intent.name);
         return;
     }
+    if (t === 'checkIntent') {
+        const link = seatOf(clientId);
+        if (!link) { send(socket, { t: 'error', message: 'вы не за столом' }); return; }
+        const state = link.room.state, cmd = intent.cmd;
+        // Evaluate only an ordinary action on a detached clone; do not journal,
+        // broadcast, consume RNG or reveal the private draft to anyone else.
+        const allowed = new Set(['move','recruit','siege','naval','influence','fabricateClaims','convertArea','coreToken','explore','colonize','research','takeEvent','playCard','appoint','fireCharacter','declareWar','warOnNpr','trade','increaseStability','takeLoan','repayLoan','pass','useDisplay','swapIdea','subjugate','diplomacy','royalMarriage','alliance','forgeAlliance','stateReligion','changeFocus','cutTies','leaveHre','rejoinHre','papalAction','cardinal','disband','retire','shiaDevelop','activatePowerStruggle','refreshManpower','scoreMission','scoreMilestone','raiseAuthority','seatCuria']);
+        let result = { ok:false };
+        if (cmd && allowed.has(cmd.t) && state.phase === 'play' && state.turn?.phase === 'action' && Number(state.turn.seat) === Number(link.seat) && !state.eventResolution && !state.trade?.pending?.length && !state.mats?.[link.seat]?.hasPassed && !(state.battles || []).some(b => b.open)) {
+            try { result = Rules.apply(State.clone(state), cmd, { seat: link.seat, now: Date.now() }); } catch { result = {ok:false}; }
+        }
+        send(socket, {t:'intentCheck', n:intent.n, seq:state.seq, ok:!!result.ok});
+        return;
+    }
     if (t === 'intent') {
         const link = seatOf(clientId);
         if (!link) { send(socket, { t: 'error', message: 'вы не за столом' }); return; }
