@@ -491,7 +491,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .lobby-caption > span { color: #b7a275; letter-spacing: .15em; font-size: 7px; }
 .lobby-caption b { font: 600 19px var(--serif); font-weight: 600; color: #c4ceba; }
 .lobby-caption small { font-size: 8px; color: #94a79d; }
-#eu-hud.in-lobby > :not(#eu-lobby):not(#eu-card-dialog):not(#eu-toast):not(#eu-codex-tip):not(#eu-hover):not(#eu-fullscreen) { display: none !important; }
+#eu-hud.in-lobby > :not(#eu-lobby):not(#eu-card-dialog):not(#eu-reference-card):not(#eu-toast):not(#eu-codex-tip):not(#eu-hover):not(#eu-fullscreen) { display: none !important; }
 #eu-fullscreen { position: absolute; top: 8px; right: 10px; z-index: 60; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #101e23e0; border: 1px solid #8e87614d; color: #e2d4a8; cursor: pointer; pointer-events: auto; }
 #eu-fullscreen:hover, #eu-fullscreen.active { background: #1b2f36; color: #f6e8bf; }
 #eu-hud:not(.in-lobby) #eu-fullscreen { top: 20px; }
@@ -500,8 +500,8 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 #eu-hud.in-lobby #eu-toast { top: auto; bottom: 25px; }
 
 /* Native dialog gives keyboard focus containment and Escape for free. */
-#eu-card-dialog { pointer-events: auto; padding: 0; width: min(790px, calc(100vw - 36px)); max-height: min(85vh, 800px); background: #15272d; color: #e5e0cd; border: 1px solid #c6ad77; border-radius: 3px; box-shadow: 0 30px 100px #000a; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a987566 transparent; user-select: text; }
-#eu-card-dialog::backdrop { background: #061218ba; backdrop-filter: blur(4px); }
+#eu-card-dialog, #eu-reference-card { pointer-events: auto; padding: 0; width: min(790px, calc(100vw - 36px)); max-height: min(85vh, 800px); background: #15272d; color: #e5e0cd; border: 1px solid #c6ad77; border-radius: 3px; box-shadow: 0 30px 100px #000a; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a987566 transparent; user-select: text; }
+#eu-card-dialog::backdrop, #eu-reference-card::backdrop { background: #061218ba; backdrop-filter: blur(4px); }
 .dialog-close { position: absolute; z-index: 3; top: 12px; right: 12px; background: #0e2028e6; border-color: #8c9b7959; color: #d5dbbe; }
 .card-detail { display: grid; grid-template-columns: 235px 1fr; min-height: 425px; }
 .detail-illustration { position: relative; min-height: 230px; background-color: var(--deck); background-size: auto 260px; background-position: center top; background-repeat: no-repeat; border-right: 1px solid #8ca18333; }
@@ -1426,7 +1426,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .variant-body .variant-facts { display: block; font-size: 9.5px; line-height: 1.4; color: #b7c3ad; }
 .variant-body .variant-req { display: block; font-size: 8.5px; color: #cbb685; font-style: italic; }
 /* Realm setup over the open map, once the lobby is done. */
-#eu-hud.in-setup > :not(#eu-setup):not(#eu-view-tools):not(#eu-layer-legend):not(#eu-card-dialog):not(#eu-toast):not(#eu-codex-tip) { display: none !important; }
+#eu-hud.in-setup > :not(#eu-setup):not(#eu-view-tools):not(#eu-layer-legend):not(#eu-card-dialog):not(#eu-reference-card):not(#eu-toast):not(#eu-codex-tip) { display: none !important; }
 /* Starting Missions take the left column's place; the column returns once they are confirmed. */
 #eu-mission-pick { position: absolute; left: 22px; top: 151px; bottom: 96px; width: 330px; max-height: none; padding: 20px 22px; background: #102127f5; border: 1px solid #c8b07966; box-shadow: 0 20px 60px #06141766, inset 0 0 0 5px #0e1b2033; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8c9c7633 transparent; pointer-events: auto; z-index: 6; animation: mission-glow 2.2s ease-in-out infinite; }
 #eu-mission-pick .lobby-missions { margin-top: 12px; }
@@ -1733,3 +1733,6 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .event-effects-disabled { color: #a8aca1; font-size: 11px; }
 .mortality-icon { width: 29px; border: 0; background: transparent; line-height: 1; }
 .mortality-shape { display: block; width: 24px; height: 24px; overflow: visible; }
+
+.reference-card-note { color: #cfc7ab; font-size: 12px; margin: 0 0 12px; }
+.codex-reference { margin: 5px 0; }

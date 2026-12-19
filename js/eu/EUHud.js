@@ -198,6 +198,7 @@ const EUHud = {
             <div id="eu-return-card" class="eu-return-card" hidden></div>
             <button type="button" id="eu-plan-restore" data-plan-restore hidden>Показать заготовленный ход</button>
             <dialog id="eu-plan-confirm" aria-labelledby="eu-plan-confirm-title"><div data-plan-confirm-body></div></dialog>
+            <dialog id="eu-reference-card" aria-labelledby="eu-reference-card-title"><button type="button" class="dialog-close icon-button" data-reference-close aria-label="Закрыть">${icon('close')}</button><div data-reference-body></div></dialog>
             <dialog id="eu-card-dialog" aria-labelledby="eu-dialog-title"><button class="dialog-close icon-button" data-dialog-close aria-label="Закрыть">${icon('close')}</button><div data-dialog-body></div></dialog>
         `;
         document.body.appendChild(hud); this.root = hud;
@@ -214,7 +215,7 @@ const EUHud = {
             setupStage: q('#eu-setup'), missionPick: q('#eu-mission-pick'), missionConfirm: q('[data-mission-confirm]'), setupStart: q('[data-setup-start]'), setupReady: q('[data-setup-ready]'), setupBack: q('[data-setup-back]'), lobbyBrief: q('[data-lobby-brief]'),
             lobbyStart: q('[data-lobby-start]'), lobbyReady: q('[data-lobby-ready]'), lobbyCreate: q('[data-lobby-create]'),
             toast: q('#eu-toast'), roster: q('[data-roster]'), search: q('[data-search]'), results: q('[data-search-results]'),
-            planRestore: q('#eu-plan-restore'), planNotice: q('#eu-plan-notice'), planConfirm: q('#eu-plan-confirm'), planConfirmBody: q('[data-plan-confirm-body]'), planButton: q('[data-plan-open]'), dialog: q('#eu-card-dialog'), dialogBody: q('[data-dialog-body]'), hover: q('#eu-hover'),
+            planRestore: q('#eu-plan-restore'), planNotice: q('#eu-plan-notice'), planConfirm: q('#eu-plan-confirm'), planConfirmBody: q('[data-plan-confirm-body]'), planButton: q('[data-plan-open]'), dialog: q('#eu-card-dialog'), dialogBody: q('[data-dialog-body]'), referenceCard: q('#eu-reference-card'), referenceBody: q('[data-reference-body]'), hover: q('#eu-hover'),
             codexTip: q('#eu-codex-tip'), returnCard: q('#eu-return-card'), botFeed: q('#eu-bot-feed'),
             realmRuler: q('[data-realm-ruler]'),
         };
@@ -256,6 +257,8 @@ const EUHud = {
             const select = /** @type {HTMLSelectElement} */ (/** @type {Element} */ (event.target).closest('[data-event-option]'));
             if (select) this._eventChoices[select.dataset.eventOption] = select.value;
         });
+        this._els.referenceCard.addEventListener('close', () => this._hideCodex(true));
+        this._els.referenceCard.addEventListener('click', event => { if (event.target === this._els.referenceCard) this._els.referenceCard.close(); });
         this._els.dialog.addEventListener('close', () => {
             this._hideCodex(true);
             if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
@@ -300,6 +303,8 @@ const EUHud = {
         if (!target) return;
         const hit = (sel, key) => { const el = target.closest(sel); return el && el.dataset && (key in el.dataset) ? el : null; };
         const stop = () => { if (event.stopPropagation) event.stopPropagation(); if (event.preventDefault) event.preventDefault(); };
+        if (hit('[data-reference-close]', 'referenceClose')) { stop(); this._els.referenceCard?.close(); return; }
+        if (hit('[data-reference-spy]', 'referenceSpy')) { stop(); this.openSpyNetworkReference(); return; }
         if (hit('[data-tip-close]', 'tipClose')) { stop(); this._hideCodex(true); return; }
         if (hit('[data-tip-back]', 'tipBack')) { stop(); this._codexBack(); return; }
         if (hit('[data-return-open]', 'returnOpen')) {
@@ -341,6 +346,7 @@ const EUHud = {
         const inTip = !!(this._els.codexTip && termEl && typeof this._els.codexTip.contains === 'function' && this._els.codexTip.contains(termEl));
         const inInteractive = !!(termEl && typeof termEl.closest === 'function' && termEl.closest('button, a, summary') && !inTip);
         if (termEl && !inInteractive) {
+            if (termEl.dataset.term === 'spyNetwork') { stop(); this.openSpyNetworkReference(); return; }
             if (event.stopPropagation) event.stopPropagation();
             this._showCodexFor(termEl, true, inTip);
             return;
@@ -965,6 +971,25 @@ const EUHud = {
             const body = f.detailHtml || P.esc(f.detail);
             return `<li class="${f.kind === 'eventPending' || f.kind === 'rulerChange' && /МЕЖДУЦАРСТВИЕ/.test(f.headline) ? 'is-pending' : ''}${f.kind === 'bot' ? ' is-bot-meta' : ''}"><span>${P.esc(f.at)}</span>${shield}<div><b>${P.esc(f.headline)}</b><small>${P.esc([f.isBot ? 'Бот' : f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · '))}${body ? (f.peace ? ' ↔ ' : ' · ') + body : ''}</small></div></li>`;
         }).join('') || '<li class="muted">' + P.esc(L('log.empty')) + '</li>';
+    },
+
+    /** A read-only card reference, independent of the card currently being inspected. */
+    openSpyNetworkReference() {
+        const P = EUPresentation;
+        const face = typeof EU_DATA !== 'undefined' && EU_DATA.cards?.cards?.find(c => c.group === 'DIP-05');
+        const dialog = this._els.referenceCard, body = this._els.referenceBody;
+        if (!face || !dialog || !body) return;
+        this._hideCodex(true);
+        const ru = P._isRu(), art = P.art(face), deck = P.decks[face.deck] || ['Diplomatic', 'quill', '#548795'];
+        const text = P.cardText(face);
+        const lines = Array.isArray(text) ? text : String(text || '').split('\n');
+        const rules = lines.map(line => {
+            const match = String(line).match(/^-\s*\*\*(\d+)\s*—\s*(.+?)\*\*(.*)$/);
+            return `<p>${match ? P.mpChip('dip', match[1]) + ' ' + P.rich('**' + match[2] + '**' + match[3]) : P.rich(line)}</p>`;
+        }).join('');
+        const cost = face.cost || {};
+        body.innerHTML = `<div class="card-detail" style="--deck:${P.esc(deck[2])}"><div class="detail-illustration ${art ? '' : 'engraved'}">${art ? `<img src="${P.esc(art)}" alt="">` : P.icon(deck[1])}<div class="detail-heading"><span class="detail-deck">${P.icon(deck[1])}${P.esc(P.deckLabel(face.deck))} · ${P.mpChip('dip', cost.dip || 0)}</span><span class="eyebrow">${P.esc(face.group)} · ${P.esc(P.cardType(face.type))}</span><h2 id="eu-reference-card-title">${P.esc(P.title(face.title))}</h2><p class="original-title">${P.esc(face.title)}</p></div></div><div class="detail-copy"><p class="reference-card-note">${ru ? 'Справочная копия карты действия — не означает, что она есть у вас в руке или в игре.' : 'Reference copy of an action card; this does not mean you hold it or have it in play.'}</p><div class="rules-text">${rules}</div><div class="card-uses"><b>${ru ? 'Использований' : 'Uses'}: ${P.esc(face.uses)}</b><span>${ru ? 'Стоимость каждого действия указана в дипломатической власти; использование расходуется отдельно.' : 'Each action costs the indicated diplomatic power and consumes one use separately.'}</span></div></div></div>`;
+        if (!dialog.open) dialog.showModal();
     },
 
     /** Public cards can be inspected even after leaving another player's display. */
@@ -3159,6 +3184,7 @@ const EUHud = {
             tip.innerHTML = `<div class="codex-head"><span class="codex-icon eu-tok-${P.esc(entry.tone || 'gold')}">${P.icon(entry.icon || 'book')}</span><div class="codex-titles"><small>${P.esc(cat)}</small><strong>${P.esc(title)}</strong>${costHtml}</div><div class="codex-btns">${backBtn}${closeBtn}</div></div>
                 <p class="codex-summary">${P.rich(summary, { excludeTerm: item.id, map: false })}</p>
                 ${rules.length ? `<ul class="codex-rules">${rules.map(r => `<li>${P.rich(r, { excludeTerm: item.id, map: false })}</li>`).join('')}</ul>` : ''}
+                ${item.id === 'spyNetwork' ? `<button type="button" class="codex-reference" data-reference-spy>${isRu ? 'Открыть карту действия' : 'Open action card'}</button>` : ''}
                 ${note ? `<p class="codex-tip-note">${P.icon('star')}<span>${P.rich(note, { excludeTerm: item.id, map: false })}</span></p>` : ''}
                 ${related ? `<div class="codex-related"><small>${isRu ? 'Связано:' : 'See also:'}</small><div>${related}</div></div>` : ''}`;
         }

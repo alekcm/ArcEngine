@@ -297,7 +297,7 @@ const EUGlossary = {
         spyNetwork: {
             icon: 'dagger', tone: 'dip', cat: ['Карты', 'Cards'],
             title: ['Шпионская сеть', 'Spy Network'],
-            summary: ['Постоянная карта действий с ограниченным числом использований; она открывает тайные действия.', 'A Display Card with limited uses that enables Covert Actions.'],
+            summary: ['Карта действия из дипломатической колоды. Нажмите, чтобы открыть её полный текст в отдельном окне.', 'An action card from the diplomatic deck. Click to open its full text in a separate window.'],
             rules: [['Её действия могут поддерживать мятежников, сеять смуту или подрывать репутацию; карта сбрасывается после последнего использования.', 'Its actions can support rebels, sow discontent or undermine reputation; the card is discarded after its last use.']],
             related: ['covertAction', 'reaction', 'displayCard'],
         },

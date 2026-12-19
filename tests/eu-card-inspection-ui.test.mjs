@@ -241,3 +241,27 @@ test('mortality shapes use skull cutouts without colliding SVG ids', () => {
         assert.doesNotMatch(html, /<mask| id=/);
     }
 });
+
+test('Spy Network link opens its full read-only action card over the existing inspection', () => {
+    const {hud, body, dialog, env} = ui();
+    const face = env.get('EU_DATA').cards.cards.find(c => c.title === 'Counterespionage');
+    hud._hand = [{...face, instance:'counter', paid:true}]; hud.openCard('counter','hand');
+    const original = body.innerHTML;
+    const referenceBody = {innerHTML:''};
+    const referenceCard = {open:false, showModal() { this.open=true; }, close() { this.open=false; }};
+    hud._els.referenceCard = referenceCard; hud._els.referenceBody = referenceBody;
+    const term = {dataset:{term:'spyNetwork'}, closest: selector => selector === '[data-term]' ? term : null};
+    hud._click({target:term, preventDefault(){}, stopPropagation(){}});
+    assert.equal(referenceCard.open, true);
+    assert.equal(dialog.open, true);
+    assert.equal(body.innerHTML, original);
+    assert.match(referenceBody.innerHTML, /Шпионская сеть/);
+    assert.match(referenceBody.innerHTML, /Справочная копия карты действия/);
+    assert.match(referenceBody.innerHTML, /Использований: 4/);
+    for (const action of ['Поддержать мятежников','Посеять смуту','Подорвать репутацию']) assert.match(referenceBody.innerHTML.replace(/<[^>]+>/g, ''), new RegExp(action));
+    assert.match(referenceBody.innerHTML, /data-term="dip"/);
+    assert.doesNotMatch(referenceBody.innerHTML, /data-card-play|data-card-keep|data-card-appoint/);
+    const close = {dataset:{referenceClose:''}};
+    hud._click({target:{closest: sel => sel === '[data-reference-close]' ? close : null}, preventDefault(){}, stopPropagation(){}});
+    assert.equal(referenceCard.open,false); assert.equal(dialog.open,true);
+});
