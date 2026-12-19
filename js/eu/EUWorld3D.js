@@ -2096,7 +2096,7 @@ const EUWorld3D = {
                     label.el.classList.toggle('inactive', shown === 'inactive');
                     // The lobby board names only the towns of the Realms at the
                     // table: every town of a Realm that is not playing stays unnamed.
-                    label.el.classList.toggle('lobby-hidden', !!(this._lobby && this._preview && shown === 'inactive'));
+                    label.el.classList.toggle('lobby-hidden', !!(this._lobby && (!this._preview || shown === 'inactive' || !this._preview.realms.has(shown))));
                 }
                 this._syncCityLabel(label, shown === 'inactive' ? null : shown, cityStatus.get(label.province) || null);
             }
@@ -2396,10 +2396,12 @@ const EUWorld3D = {
                 && !(this._schematic && label.province) && p.visible && (lod || important) && p.x > 35 && p.x < width - 35 && p.y > 75 && p.y < height - 75;
             // The lobby names only the towns of the Realms at the table, whatever
             // the label's cached state says.
-            if (show && label.province && this._lobby && this._preview) {
+            if (show && label.province && this._lobby) {
                 const row = this._ownerRows && this._ownerRows.get(label.province);
                 const owner = row ? EUPresentation.owner(row) : (this._map && this._map.provinceByName[label.province] || {}).owner;
-                if (this._displayOwnerOf(label.province, owner) === 'inactive') show = false;
+                const shown = this._preview ? this._displayOwnerOf(label.province, owner) : null;
+                // No Scenario preview yet, or a town of a Realm not at the table: no name.
+                if (!this._preview || !shown || shown === 'inactive' || !this._preview.realms.has(shown)) show = false;
             }
             if (show) {
                 const textLen = (label.el.textContent || '').length;

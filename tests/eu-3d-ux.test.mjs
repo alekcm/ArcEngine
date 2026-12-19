@@ -564,7 +564,7 @@ test('EUWorld3D 3-tier city LOD, dimming, refreshLabels, and CSS defect fixes', 
         _labelRoot: { clientWidth: 1600, clientHeight: 1000 },
         project: (_, __, y) => ({ x: 400 + y, y: 300, visible: true }),
         _labels: [cap, maj, min, area], _tokens: [], _moving: [], _moveNames: new Set(), _labelsOn: true,
-        _selection: null, _selectionArea: null, _hoverName: null, _schematic: false, _layer: 'political', _lastPose: '',
+        _selection: null, _selectionArea: null, _hoverName: null, _schematic: false, _layer: 'political', _lastPose: '', _lobby: false,
     });
     // Distinct screen positions so collision culling does not confound LOD checks.
     const pos = new Map([[0, [300, 300]], [1, [500, 300]], [2, [700, 300]], [3, [900, 300]]]);
@@ -577,6 +577,15 @@ test('EUWorld3D 3-tier city LOD, dimming, refreshLabels, and CSS defect fixes', 
     assert.equal(cap.el.hidden, false); assert.equal(maj.el.hidden, false); assert.equal(min.el.hidden, true);
     world.camera.radius = 2000; world._lastPose = ''; world._updateLabels();
     assert.equal(cap.el.hidden, false); assert.equal(maj.el.hidden, false); assert.equal(min.el.hidden, false);
+    // In the lobby no town is named unless its Realm sits at the table.
+    world._lobby = true; world._preview = null; world._ownerRows = new Map(); world._map = { provinceByName: { London: { owner: 'england' }, York: { owner: 'england' }, Oxford: { owner: 'england' } } };
+    world._lastPose = ''; world._updateLabels();
+    assert.equal(cap.el.hidden, true); assert.equal(maj.el.hidden, true); assert.equal(min.el.hidden, true);
+    world._preview = { realms: new Set(['england']), holdings: {} }; world._lastPose = ''; world._updateLabels();
+    assert.equal(cap.el.hidden, false);
+    world._preview = { realms: new Set(['france']), holdings: {} }; world._lastPose = ''; world._updateLabels();
+    assert.equal(cap.el.hidden, true);
+    world._lobby = false;
 
     // Move targets dim non-target cities.
     world._moveNames = new Set(['London']); world._lastPose = ''; world._updateLabels();
