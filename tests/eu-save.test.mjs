@@ -103,13 +103,11 @@ test('кнопки сохранения на столе: адрес файла �
     P.App.view = P.View.build(state, 0);
     P.App.init();
     P.App.show('table');
-    assert.equal(P.Net.saveUrl(), '/eu/save?code=ABCD');
     const bars = P.made.filter(e => e.className === 'eu-savebar');
     assert.equal(bars.length > 0, true, 'на столе есть полоса сохранения');
     const box = bars[bars.length - 1];
     const save = box.children.find(c => c.textContent === 'Сохранить');
-    assert.equal(save.getAttribute('href'), '/eu/save?code=ABCD');
-    assert.equal(save.getAttribute('download'), '');
+    assert.equal(save.disabled, false);
     const load = box.children.find(c => c.textContent === 'Загрузить');
     // The party is running: a save may not be put over it.
     assert.equal(load.disabled, true);

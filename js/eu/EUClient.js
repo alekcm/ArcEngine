@@ -13,7 +13,7 @@ const EUClient = {
     scenario: 'S2-01',
     _onView: null, _onReject: null, _onConnect: null, _onDisconnect: null, _onAck: null, _onIntentCheck: null,
 
-    init({ onView, onReject, onConnect, onDisconnect, onAck, onIntentCheck }) {
+    init({ onView, onReject, onConnect, onDisconnect, onAck, onIntentCheck, onSave }) {
         this._onView = onView; this._onReject = onReject;
         this._onConnect = onConnect; this._onDisconnect = onDisconnect; this._onAck = onAck; this._onIntentCheck = onIntentCheck;
 
@@ -27,6 +27,7 @@ const EUClient = {
         N.on('rejected', r => { if (this._onReject) this._onReject(r); });
         N.on('intentCheck', a => { if (this._onIntentCheck) this._onIntentCheck(a); });
         N.on('ack', a => { if (this._onAck) this._onAck(a); });
+        N.on('save', data => { if (onSave) onSave(data); });
         N.on('open', () => { this.live = true; if (this._onConnect) this._onConnect(); });
         N.on('closed', () => { this.live = false; if (this._onDisconnect) this._onDisconnect(); });
         N.open();
@@ -43,6 +44,9 @@ const EUClient = {
         EUNet.create(name || 'Игрок', scenario);
         return true;
     },
+
+    save() { if (!this.connected) return false; EUNet.save(); return true; },
+    load(text) { if (!this.connected) return false; EUNet.load(text); return true; },
 
     checkIntent(cmd) { return this.connected ? EUNet.checkIntent(cmd) : null; },
 

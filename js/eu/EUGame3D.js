@@ -108,6 +108,7 @@ const EUGame3D = {
             else if (action === 'center') this._center();
             else if (action === 'tilt' && world.toggleTilt) world.toggleTilt();
             else if (action === 'layer' && world.setLayer) world.setLayer(payload);
+            else if (action === 'save-game') { if (!this.client.save?.()) hud.toast('Нет соединения с комнатой.'); }
             else if (action === 'undo') { clearTimeout(this._autoBotTimer); this._autoBotTimer = 0; this.client.send({ t: 'undo', steps: 1 }); }
             else if (action === 'autobot') {
                 if (this._autoBot) this._stopAutoBot();
@@ -197,7 +198,17 @@ const EUGame3D = {
         hud.setControls({ canAct: false, phase: 'подключение' });
         client.init({
             onView: view => this.applyView(view),
-            onAck: ack => this._planAcknowledged(ack),
+            onAck: ack => { this._planAcknowledged(ack); if (ack.cmd === 'load') hud.toast('Партия загружена.'); },
+            onSave: data => {
+                if (!data || typeof data.save !== 'string') { hud.toast('Не удалось получить сохранение.'); return; }
+                try {
+                    const link = document.createElement('a'), url = URL.createObjectURL(new Blob([data.save], { type: 'application/json' }));
+                    link.href = url; link.download = String(data.name || 'eu4-save.json').replace(/[^a-zA-Z0-9._-]/g, '_');
+                    document.body.appendChild(link); link.click(); link.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    hud.toast('Сохранение скачано. Не передавайте его другим игрокам: в нём скрытые карты.');
+                } catch { hud.toast('Не удалось скачать сохранение.'); }
+            },
             onIntentCheck: result => this._planCheckResult(result),
             onReject: reject => { if (['drawCards', 'finishMissionChoice'].includes(reject.cmd) && hud.setHand) hud.setHand(this.view?.hand || []); this._planRejected(reject); this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.toast(typeof EUPresentation !== 'undefined' && EUPresentation.hideResourceShortage?.(reject.message) ? 'Действие недоступно' : (reject.message || 'Команда отклонена сервером')); },
             onConnect: () => { hud.showLobby(this.view, client.connected); if (hud.setConnection) hud.setConnection(true); },
@@ -315,6 +326,7 @@ const EUGame3D = {
 
     lobbyAction(action, payload = {}) {
         const scenario = payload.scenario || this.client.scenario || 'S2-01';
+        if (action === 'load-save') { if (!this.client.load?.(payload.text)) this.hud.toast('Нет соединения с комнатой.'); return; }
         const mine = this.view && (this.view.seats || []).find(s => s.you);
         if (action === 'create' || action === 'start' && !this.client.connected) {
             if (this._pendingStart) return;
@@ -697,6 +709,8 @@ const EUGame3D = {
         if (this.hud.setPlanningMode) this.hud.setPlanningMode(!!view.planningMode);
         if (view.phase === 'lobby' && this._pendingStart) this._advanceStart();
         this.hud.showLobby(view, this.client.connected);
+        const saveButton = this.hud.root?.querySelector('[data-view-act="save-game"]');
+        if (saveButton) saveButton.hidden = !(this.client.connected && view.phase !== 'lobby' && seat?.host);
         if (this.hud.setTurn) this.hud.setTurn(view);
         if (this.player && this.map.realms[this.player]) this.hud.setRealm(this.map.realms[this.player]);
 

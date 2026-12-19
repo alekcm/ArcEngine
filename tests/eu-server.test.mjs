@@ -195,9 +195,9 @@ test('лобби: два места, занятая держава отклон�
     const invalid = await a.next('intentCheck');
     assert.equal(invalid.ok, false); assert.equal(invalid.seq, playView.seq);
     assert.equal(playView.hand.length, 3, 'первая стартовая раздача автоматическая');
-    assert.equal((await b.act({t:'drawCards',deck:'ADM'})).ok, false, 'другой игрок не может выбрать вне очереди');
+    assert.equal((await b.act({t:'drawCards',deck:'ADM'})).ok, true, 'игроки выбирают колоды независимо');
     let view = playView;
-    for (const c of [a,b]) for (const deck of ['ADM','DIP','MIL']) {
+    for (const [c,decks] of [[a,['ADM','DIP','MIL']],[b,['DIP','MIL']]]) for (const deck of decks) {
         const result = await c.act({t:'drawCards',deck}); assert.equal(result.ok,true,result.reason); view=result.view;
     }
     assert.equal(view.draw.flow.stage,'settle');
@@ -336,7 +336,8 @@ test('сервер: откат реально возвращает сыгран�
     P.s.decks.ADM.draw = P.s.decks.ADM.draw.filter(id => id !== 'ADM-03-3');
     P.s.mats[0].monarch.adm = 10; P.s.mats[0].ducats = 20;
     const a = client(); await a.open(); a.send({t:'create',name:'Аня'});
-    await a.next('joined'); await a.next('view');
+    const joined = await a.next('joined'); await a.next('view');
+    const b = client(); await b.open(); b.send({t:'join',code:joined.code,name:'Борис'}); await b.next('joined');
     try {
         a.send({t:'load',save:P.State.toSave(P.s)});
         let ack; do { ack=await a.next('ack'); } while (ack.cmd !== 'load');
@@ -354,5 +355,55 @@ test('сервер: откат реально возвращает сыгран�
         assert.ok(restored.hand.some(c=>c.instance==='undo-card' && c.paid));
         assert.equal(restored.mats[0].monarch.adm,10); assert.equal(restored.mats[0].ducats,20);
         assert.equal(restored.turn.seat,0); assert.equal(restored.undoAvailable,0);
-    } finally { a.close(); }
+    } finally { a.close(); b.close(); }
+});
+
+test('host snapshot restores a multiplayer game only with all original seats present', async () => {
+    const { contentTable } = await import('./eu-content-support.mjs');
+    const P = contentTable(['france', 'england']);
+    P.s.hands[0] = [{ id:'ADM-03-3', instance:'secret-host', paid:true }];
+    P.s.hands[1] = [{ id:'DIP-03-1', instance:'secret-guest', paid:true }];
+    const a=client(), b=client(), c=client(), d=client();
+    try {
+        await Promise.all([a.open(),b.open(),c.open(),d.open()]);
+        a.send({t:'create',name:'Host'}); const room=await a.next('joined');
+        b.send({t:'join',code:room.code,name:'Guest'}); await b.next('joined');
+        b.send({t:'load',save:P.State.toSave(P.s)}); assert.match((await b.next('rejected')).message,/организатор/);
+        b.send({t:'save'}); assert.match((await b.next('rejected')).message,/организатор/);
+        a.send({t:'load',save:P.State.toSave(P.s)}); { let ack; do { ack=await a.next('ack'); } while (ack.cmd!=='load'); }
+        a.send({t:'save'}); const save=await a.next('save');
+        assert.match(save.name,/\.json$/); const saved=JSON.parse(save.save);
+        assert.equal(saved.state.hands[0][0].instance,'secret-host');
+        assert.equal(saved.state.hands[1][0].instance,'secret-guest');
+        assert.equal((await fetch(URL_HTTP() + '/eu/save?code=' + room.code)).status,403);
+        c.send({t:'create',name:'Host'}); const newRoom=await c.next('joined');
+        c.send({t:'load',save:save.save}); assert.match((await c.next('rejected')).message,/все игроки/);
+        d.send({t:'join',code:newRoom.code,name:'Guest'}); await d.next('joined');
+        c.send({t:'load',save:'bad'}); assert.match((await c.next('rejected')).message,/JSON/);
+        c.send({t:'load',save:save.save}); { let ack; do { ack=await c.next('ack'); } while (ack.cmd!=='load'); }
+        const host=await c.act({t:'say',text:'restored'}); assert.ok(host.ok);
+        const guest=await d.act({t:'say',text:'restored'}); assert.ok(guest.ok);
+        assert.equal(host.view.hand[0].instance,'secret-host');
+        assert.equal(guest.view.hand[0].instance,'secret-guest');
+        assert.ok(!JSON.stringify(guest.view).includes('secret-host'));
+        c.send({t:'load',save:save.save}); assert.match((await c.next('rejected')).message,/партия уже идёт/);
+    } finally { a.close(); b.close(); c.close(); d.close(); }
+});
+
+test('restoring maps joining order to saved human seats around bots', async () => {
+    const { contentTable } = await import('./eu-content-support.mjs');
+    const P=contentTable(['france','england']);
+    P.s.seats[1].seat=2; P.s.mats[2]=P.s.mats[1]; delete P.s.mats[1];
+    P.s.hands[2]=[{id:'DIP-03-1',instance:'seat-two',paid:true}]; delete P.s.hands[1];
+    P.s.turn.seating=[0,2];
+    const a=client(), b=client();
+    try {
+        await Promise.all([a.open(),b.open()]);
+        a.send({t:'create',name:'Host'}); const room=await a.next('joined');
+        b.send({t:'join',code:room.code,name:'Guest'}); assert.equal((await b.next('joined')).seat,1);
+        a.send({t:'load',save:P.State.toSave(P.s)});
+        assert.equal((await b.next('joined')).seat,2);
+        const result=await b.act({t:'say',text:'ready'}); assert.equal(result.ok,true);
+        assert.equal(result.view.you.seat,2); assert.equal(result.view.hand[0].instance,'seat-two');
+    } finally { a.close(); b.close(); }
 });

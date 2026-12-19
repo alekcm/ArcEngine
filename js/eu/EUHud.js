@@ -61,6 +61,7 @@ const EUHud = {
                 <nav id="eu-realm-tools" aria-label="${esc(L('hud.realmTools'))}" data-i18n-aria="hud.realmTools" hidden>
                     ${[['ideas','book','realm.ideas','act.ideas','I'],['stability','balance','stat.stability','act.stability',''],['treasury','coin','realm.treasuryShort','act.loans',''],['court','crown','realm.courtShort','act.court',''],['reserve','reserve','realm.reserve','manpower','']].map(([id, glyph, label, term, key]) => `<button type="button" data-realm-open="${id}" data-term="${term}" data-i18n-title="${label}" title="${esc(L(label))}">${icon(glyph)}<span><small data-i18n="${label}">${esc(L(label))}</small><b data-realm-tool="${id}">—</b></span>${key ? `<kbd>${key}</kbd>` : ''}<i class="tab-ready-dot" data-realm-tool-dot="${id}" hidden></i></button>`).join('')}
                 </nav>
+                <button type="button" class="save-game-button" data-view-act="save-game" hidden>Сохранить</button>
                 <button class="icon-button top-undo" data-view-act="undo" data-i18n-title="hud.undoTitle" title="${esc(L('hud.undoTitle'))}" aria-label="${esc(L('hud.undo'))}" hidden>${icon('undo')}</button>
                 <button class="icon-button" data-view-act="help" data-i18n-title="hud.help" data-i18n-aria="hud.helpAria" title="${esc(L('hud.help'))}" aria-label="${esc(L('hud.helpAria'))}">${icon('help')}</button>
                 <div class="lang-switch" role="group" aria-label="${esc(L('hud.language'))}" data-i18n-aria="hud.language">
@@ -164,6 +165,7 @@ const EUHud = {
                     <div class="lobby-table" data-lobby-seats></div>
                     <button data-lobby-ready class="lobby-ready" hidden>Готов</button>
                     <button data-lobby-start class="primary lobby-start"><span data-i18n="lobby.start">Начать кампанию</span> ${icon('arrow')}</button>
+                    <div class="lobby-save"><button type="button" data-load-game>Загрузить сохранение</button><input type="file" accept="application/json,.json" data-save-file hidden><small>Организатор создаёт комнату. До загрузки все участники входят в прежнем порядке. Файл содержит скрытые карты.</small></div>
                     <p class="solo-note" data-solo-note data-i18n="lobby.soloNote">Свободные места займут боты.</p>
                     <details class="network-options"><summary><span data-i18n="lobby.network">Сетевая партия</span> <span>+</span></summary>
                         <div class="network-row"><input data-lobby-code data-i18n-placeholder="lobby.codePlaceholder" placeholder="${esc(L('lobby.codePlaceholder'))}" aria-label="${esc(L('lobby.codeAria'))}" maxlength="8"><button data-lobby-join data-i18n="lobby.join">${esc(L('lobby.join'))}</button></div>
@@ -231,6 +233,15 @@ const EUHud = {
         this._els.lobbyRealm.value = 'england';
         hud.querySelectorAll('[data-act]').forEach(el => { const button = /** @type {HTMLButtonElement} */ (el); this._actions[button.dataset.act] = button; });
         hud.addEventListener('click', event => this._click(event));
+        hud.addEventListener('change', async event => {
+            const input = event.target;
+            if (!input?.matches?.('[data-save-file]')) return;
+            const file = input.files?.[0]; input.value = '';
+            if (!file) return;
+            if (file.size > 16 * 1024 * 1024) { this.toast('Файл сохранения слишком велик.'); return; }
+            try { const text = await file.text(); if (this._onLobby) this._onLobby('load-save', { text }); }
+            catch { this.toast('Не удалось прочитать файл сохранения.'); }
+        });
         hud.addEventListener('mouseover', event => { this._activityPointer(event, true); this._codexOver(event); });
         hud.addEventListener('mouseout', event => { this._activityPointer(event, false); this._codexOut(event); });
         if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => this._positionActivityFeed());
@@ -383,6 +394,11 @@ const EUHud = {
         if (d.scenarioFilter) { this._setScenarioFilter(d.scenarioFilter); return; }
         if (d.scenarioPick) { this._selectScenario(d.scenarioPick, true); return; }
         if (d.variantPick) { this._toggleVariant(d.variantPick); return; }
+        if ('loadGame' in d) {
+            if (!this._lobbyConnected || !this._lobbyView || !this._lobbyView.seats?.some(s => s.you && s.host)) this.toast('Сначала создайте комнату как организатор.');
+            else this.root.querySelector('[data-save-file]').click();
+            return;
+        }
         if ('inviteCopy' in d) { this.copyInvite(); return; }
         if ('lobbyCreate' in d && this._onLobby) this._onLobby('create', { name: this._els.lobbyName.value.trim() || 'Игрок', realm: this._realmChoice, scenario: this._scenarioChoice, variants: this._variantChoice || [] });
         if ('lobbyJoin' in d && this._onLobby) this._onLobby('join', { name: this._els.lobbyName.value.trim() || 'Игрок', code: this._els.lobbyCode.value.trim().toUpperCase() });

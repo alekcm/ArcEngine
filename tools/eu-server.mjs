@@ -190,22 +190,57 @@ function handle(clientId, socket, intent) {
         applyIntent(clientId, link.room, intent.cmd, intent.n);
         return;
     }
-    if (t === 'load') {
-        // §4: put a save back on the table. Only the lobby can be replaced — a game
-        // in progress is not overwritten behind the players' backs.
+    if (t === 'save') {
         const link = seatOf(clientId);
-        if (!link) { send(socket, { t: 'error', message: 'вы не за столом' }); return; }
-        const read = State.fromSave(typeof intent.save === 'string' ? intent.save : '');
+        if (!link || !link.room.state.seats.find(s => s.seat === link.seat && s.host)) {
+            send(socket, { t: 'rejected', cmd: 'save', message: 'сохранить партию может только организатор' }); return;
+        }
+        const state = link.room.state;
+        send(socket, { t: 'save', save: State.toSave(state, Date.now()), name: 'eu4-' + link.room.code + '-a' + state.turn.age + 'r' + state.turn.round + '.json' });
+        return;
+    }
+    if (t === 'load') {
+        // A save contains all private hands. Only the host can replace a lobby,
+        // and everyone must already occupy their original seat before restoring.
+        const link = seatOf(clientId);
+        if (!link || !link.room.state.seats.find(s => s.seat === link.seat && s.host)) {
+            send(socket, { t: 'rejected', cmd: 'load', message: 'загрузить партию может только организатор' }); return;
+        }
+        if (typeof intent.save !== 'string' || intent.save.length > 16 * 1024 * 1024) {
+            send(socket, { t: 'rejected', cmd: 'load', message: 'файл сохранения отсутствует или слишком велик' }); return;
+        }
+        const read = State.fromSave(intent.save);
         if (!read.ok) { send(socket, { t: 'rejected', cmd: 'load', message: read.why }); return; }
         const room = link.room;
         if (room.state.phase !== 'lobby' && room.state.phase !== 'over') {
             send(socket, { t: 'rejected', cmd: 'load', message: 'партия уже идёт: сохранение кладут в лобби' });
             return;
         }
+        const savedSeats = read.state.seats.filter(s => !read.state.bots?.[s.seat] && !read.state.mats?.[s.seat]?.bot).map(s => s.seat).sort((a, b) => a - b);
+        const players = room.players.filter(p => p.connected).sort((a, b) => a.seat - b.seat);
+        const links = players.map(p => [...clients.values()].find(c => c.room === room.code && c.seat === p.seat));
+        if (savedSeats.length !== players.length || room.players.some(p => !p.connected) || links.some(c => !c)) {
+            send(socket, { t: 'rejected', cmd: 'load', message: 'до загрузки все игроки должны войти в комнату в прежнем порядке; состав должен совпадать с сохранением' }); return;
+        }
+        const validSeats = read.state.seats.every(s => Number.isInteger(s.seat) && s.seat >= 0 && s.seat < read.state.opts.maxSeats)
+            && new Set(read.state.seats.map(s => s.seat)).size === read.state.seats.length;
+        if (!validSeats) { send(socket, { t: 'rejected', cmd: 'load', message: 'некорректные места игроков в сохранении' }); return; }
+        const hostIndex = players.findIndex(p => p.seat === link.seat);
+        if (hostIndex < 0 || !read.state.seats.some(s => s.seat === savedSeats[hostIndex] && s.host)) {
+            send(socket, { t: 'rejected', cmd: 'load', message: 'место организатора не совпадает с сохранением' }); return;
+        }
+        try { for (const seat of savedSeats) View.build(read.state, seat); }
+        catch { send(socket, { t: 'rejected', cmd: 'load', message: 'состояние сохранения повреждено или несовместимо' }); return; }
+        read.state.seq = Math.max(Number(room.state.seq) || 0, Number(read.state.seq) || 0) + 1;
+        for (const s of read.state.seats) s.connected = savedSeats.includes(s.seat);
         room.state = read.state;
         room.history.length = 0;
-        // The seats of the save are not the seats of this room: each player takes
-        // back the seat they already hold, and the rest stays empty for the table.
+        // Bot seats may be interleaved with human seats in the saved table.
+        // Rebind each connection by join order before sending any private view.
+        players.forEach((p, i) => {
+            p.seat = savedSeats[i]; links[i].seat = p.seat;
+            send(p.socket, { t: 'joined', code: room.code, seat: p.seat, token: room.code + '.' + p.seat + '.' + room.id });
+        });
         broadcast(room);
         send(socket, { t: 'ack', cmd: 'load', accepted: true, seq: room.state.seq, changed: true });
         return;
@@ -364,25 +399,8 @@ const STARTED = Date.now();
 const server = http.createServer(async (req, res) => {
     let pathname;
     try { pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end('bad url'); return; }
-    // §4: a save is the state itself, so the server can hand it over as a file.
-    // `/eu/save?code=ABCD` answers with the room's own save, named by its code and
-    // the Round it was written in; a room that is not there is a 404, not an empty
-    // file, so a browser never downloads a save of nothing.
-    if (pathname === '/eu/save') {
-        let code = '';
-        try { code = (new URL(req.url, 'http://x').searchParams.get('code') || '').toUpperCase(); } catch { /* bad query */ }
-        const room = rooms.get(code);
-        if (!room) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('нет партии с кодом ' + code); return; }
-        const body = State.toSave(room.state, Date.now());
-        const name = 'eu4-' + code + '-a' + room.state.turn.age + 'r' + room.state.turn.round + '.json';
-        res.writeHead(200, {
-            'content-type': 'application/json; charset=utf-8',
-            'content-disposition': 'attachment; filename="' + name + '"',
-            'cache-control': 'no-store',
-        });
-        res.end(body);
-        return;
-    }
+    // A room code alone must not disclose all players' private hands.
+    if (pathname === '/eu/save') { res.writeHead(403).end('use the host connection'); return; }
     if (pathname === '/eu/status') {
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         res.end(JSON.stringify({

@@ -21,7 +21,7 @@ const EUNet = {
     n: 0,                  // counter of the last sent command
     retries: 0,
     queue: [],             // commands sent while the socket was opening
-    handlers: { view: [], rejected: [], open: [], closed: [], ack: [], intentCheck: [] },
+    handlers: { view: [], rejected: [], open: [], closed: [], ack: [], intentCheck: [], save: [] },
 
     /** Address of the game server. Same origin by default: the server serves the page. */
     url() {
@@ -98,15 +98,8 @@ const EUNet = {
     join(code, name) { this.raw({ t: 'join', code: String(code || '').toUpperCase(), name }); return this; },
     leave() { this.raw({ t: 'leave' }); this.code = null; this.seat = null; this.token = null; return this; },
 
-    /**
-     * §4: the table as a file. The server hands the state over at `/eu/save`, so a
-     * browser downloads it with its own download (no socket, no parsing here).
-     * @returns {string|null} the address, or null when there is no party yet
-     */
-    saveUrl() {
-        if (!this.code) return null;
-        return '/eu/save?code=' + encodeURIComponent(this.code);
-    },
+    /** Ask the server for a full snapshot over the host's connection. */
+    save() { if (this.code && this.state === 'on') this.raw({ t: 'save' }); return this; },
 
     /**
      * §4: put a save back into the lobby. The text of the file is read by the
@@ -142,6 +135,8 @@ const EUNet = {
             this.emit('view', msg.view);
         } else if (msg.t === 'rejected') {
             this.emit('rejected', { cmd: msg.cmd, message: msg.message, n: msg.n });
+        } else if (msg.t === 'save') {
+            this.emit('save', { save: msg.save, name: msg.name });
         } else if (msg.t === 'intentCheck') {
             this.emit('intentCheck', { n:msg.n, seq:msg.seq, ok:!!msg.ok });
         } else if (msg.t === 'ack') {

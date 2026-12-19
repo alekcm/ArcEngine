@@ -61,6 +61,12 @@ const EUApp = {
             const line = this.all(document, '.eu-restored')[0];
             if (line) line.textContent = 'Стол восстановлен из сохранения';
         });
+        EUNet.on('save', data => {
+            if (!data || typeof data.save !== 'string') return;
+            const a = document.createElement('a'), url = URL.createObjectURL(new Blob([data.save], { type: 'application/json' }));
+            a.href = url; a.download = data.name || 'eu4-save.json'; document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
         EUNet.on('closed', () => { if (this.open) this.render(); });
         EUNet.on('open', () => { /* the view that follows is what matters */ });
 
@@ -296,21 +302,20 @@ const EUApp = {
     saveBar(v) {
         const box = document.createElement('div');
         box.className = 'eu-savebar';
-        const url = typeof EUNet !== 'undefined' && EUNet.saveUrl ? EUNet.saveUrl() : null;
         box.innerHTML = '<span class="eu-hint">Партия как файл: сохранение — состояние стола, '
             + 'загрузка — только в лобби</span>';
-        const save = document.createElement('a');
+        const save = document.createElement('button');
         save.className = 'eu-btn';
         save.textContent = 'Сохранить';
-        if (url) save.setAttribute('href', url);
-        else save.setAttribute('aria-disabled', 'true');
-        save.setAttribute('download', '');
+        save.type = 'button';
+        save.disabled = !EUNet.code || v.you.role !== 'host';
+        save.addEventListener('click', () => EUNet.save());
         box.appendChild(save);
         const load = document.createElement('button');
         load.type = 'button';
         load.className = 'eu-btn eu-load';
         load.textContent = 'Загрузить';
-        load.disabled = !(v.phase === 'lobby' || v.phase === 'over');
+        load.disabled = v.you.role !== 'host' || !(v.phase === 'lobby' || v.phase === 'over');
         box.appendChild(load);
         // A file picker, not a text box: the browser reads the file and hands the
         // server its text, and the server's own reader says what is wrong with it.
