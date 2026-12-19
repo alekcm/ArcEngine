@@ -1209,8 +1209,6 @@ const EUWorld3D = {
         this._buildColonialRoads();
         this._lines('areaBorders', Object.entries(this._atlas.areas || {})
             .filter(([area]) => !this._colonial.has(area)).flatMap(([, rings]) => rings), 33.2, '#f0e5bf', .75);
-        // The pre-cut distant pieces are outlined the same way as Europe's Areas.
-        this._lines('pieceBorders', Object.values(this._atlas.distantPieces || {}).flatMap(t => t.rings || []), 33.2, '#f0e5bf', .75);
         this._lines('coastline', this._atlas.land.flatMap(l => l.rings), 33, '#ddcf9f', .65);
         this._buildSeaBoundaries();
         this._buildTradeLayer();
@@ -1399,6 +1397,10 @@ const EUWorld3D = {
             if (!mesh) continue;
             mesh.isPickable = true; mesh.metadata = { kind: 'area', name: key };
             mesh.setEnabled(false);
+            // A settled piece is outlined in black, so the outline never reads
+            // as one of the pale roads; an unsettled one draws no outline.
+            const border = this._lines('pieceBorder:' + key, data.rings || [], 33.25, '#101416', .85);
+            if (border) { border.setEnabled(false); mesh.onEnabledStateChangedObservable.add(() => border.setEnabled(mesh.isEnabled(false))); }
             this._distantPieces[key] = mesh;
         }
         const shade = this._mat('distantBoardShade', '#141a1e', true);

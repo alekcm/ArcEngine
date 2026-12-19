@@ -442,7 +442,7 @@ test('overseas Areas are land without subdivision borders', () => {
         assert.ok(!names.some(name => name.startsWith('inset:')), 'no inset panel frames are drawn');
         assert.ok(!names.includes('area:MEXICO') && !names.includes('area:BEIJING'), 'distant Areas are not drawn as disc tiles');
         assert.ok(names.includes('area:SEINE'), 'European Areas keep their outlined tiles');
-        assert.ok(names.includes('pieceBorders'), 'the distant pieces are outlined like Areas');
+        assert.ok(!names.includes('pieceBorders') && names.some(n => n.startsWith('pieceBorder:')), 'each distant piece carries its own outline');
         assert.ok(names.some(name => name.startsWith('territory:')), 'empty distant territories have disc markers');
         assert.ok(names.includes('colonialRoads') || names.some(name => name.startsWith('road:')),
             'overseas Areas are linked by roads');
@@ -505,6 +505,9 @@ test('out-of-play water is tinted by zone and distant land is painted in pieces,
         assert.ok(piece('AMAZONAS').isEnabled(), 'a colony paints its Territory piece');
         assert.equal(piece('AMAZONAS').material.diffuseColor.toHexString().toLowerCase(), globalThis.EUPresentation.color('portugal').toLowerCase());
         assert.equal(piece('CALIFORNIA').isEnabled(), false, 'an uncolonised Territory stays unpainted');
+        const outline = key => env.scene.getMeshByName('pieceBorder:' + key);
+        assert.ok(outline('AMAZONAS').isEnabled() && !outline('CALIFORNIA').isEnabled(), 'only a settled piece is outlined');
+        assert.equal(outline('AMAZONAS').color.toHexString().toLowerCase(), '#101416', 'the outline is black, unlike the pale roads');
         assert.ok(piece('CHILE').isEnabled(), 'a native-held distant town paints its piece too');
         assert.equal(world._distantBoards.america.isEnabled(), false, 'a partly open board is not shaded whole');
         world._schematic = true; world._refreshDistantPaint();
