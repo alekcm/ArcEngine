@@ -778,7 +778,25 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .monster-details .md-rules { grid-area: rules; }
 .monster-details .md-vulns { grid-area: vulns; }
 .monster-details .md-vulns article { opacity: .48; }
+.monster-details .md-vulns article.no-vulnerabilities { opacity: 1; }
+/* Consistent reference-section headings and clear body text across regular and legendary monsters. */
+.monster-details h3, .monster-details .md-passive > b, .monster-details .md-trophy > b { color: #efc780; font: 700 19px var(--serif); }
+.monster-details .md-passive > b, .monster-details .md-trophy > b { display: block; margin: 0 0 5px; }
+.monster-details .md-passive p { color: #e4cc8a; }
+.monster-details .md-trophy p { color: #eee4d3; text-align: left; }
+#monsters .monster-description { color: #f4ead7; text-shadow: 0 1px 2px #000; }
 .monster-details .md-vulns article.have { opacity: 1; box-shadow: 0 0 0 1px #c9a34a; background: #fff4c822; }
+.md-dagon-trophies { margin-top: 14px; padding-top: 13px; border-top: 1px solid #6d5040; }
+.md-dagon-trophies h3 { font-size: 19px; }
+.md-dagon-trophies > p { color: #d4c7b5; font-size: 12px; }
+.md-dagon-trophies ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.md-dagon-trophies li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: baseline; padding: 5px 7px; border-radius: 5px; background: #31402b; color: #f3ead7; font-size: 11.5px; }
+.md-dagon-trophies li > span { min-width: 0; }
+.md-dagon-trophies li small { text-align: right; white-space: nowrap; color: #c8e0a8; }
+.md-dagon-trophies li.taken { background: #30302e; color: #97948d; }
+.md-dagon-trophies li.taken small { color: #b4b0a8; }
+.md-dagon-trophies li.mine { background: #49391d; color: #f4d995; }
+@media (max-width: 600px) { .md-dagon-trophies ul { grid-template-columns: 1fr; } }
 .monster-details .md-vulns article span { display: flex; align-items: flex-start; gap: 6px; }
 .monster-details .md-vulns .ic { width: 16px; height: 16px; flex: 0 0 16px; color: var(--gold2); }
 .monster-details .md-vulns strong { color: #a9d58b; margin-left: auto; }
@@ -848,10 +866,9 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 @keyframes resourceGain { 0% { transform: translateY(0) scale(1); color: inherit; } 36% { transform: translateY(-12px) scale(1.18); color: #a9e59a; text-shadow: 0 0 18px #8fdf7d; } 100% { transform: none; color: inherit; text-shadow: none; } }
 #fight .fhand .card.pick.can { box-shadow: 0 0 0 1px #82c78366; }
 #fight .fhand .card.no { opacity: .62; filter: grayscale(.7) brightness(.58); }
-/* Neutral mage cards share the clean pale frame treatment of Witcher neutral cards. */
-.card.action.mage-card .face .frame { filter: brightness(1.45) contrast(.86) saturate(.28); }
-.card.action.mage-card .extra-text { padding: 11px 16px; font-family: 'WEv', 'Fira Sans Condensed', sans-serif; font-size: 23px; line-height: 1.16; white-space: pre-line; }
-.card.action.mage-card .extra-text { overflow: auto; }
+/* Use the unaltered grey frame scan, matching the neutral Witcher cards exactly. */
+.card.action.mage-card .extra-text { padding: 8px; border-width: 12px; border-image-width: 12px; font-family: 'WEv', 'Fira Sans Condensed', sans-serif; font-size: 19px; line-height: 1.08; white-space: pre-line; overflow: hidden; }
+.card.action.mage-card[data-id^="M-CHAOS-CONTROL"] .extra-text { font-size: 17px; line-height: 1.02; }
 #monsters .terrain-glyph { display: inline-flex; vertical-align: middle; }
 #monsters .terrain-glyph .ic { width: 17px; height: 17px; vertical-align: middle; }
 .legend-details .legend-trophy { border-color: var(--gold); background: #4b351b; }
@@ -913,6 +930,8 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #monsters .monster-traces { display: inline-flex; align-items: center; gap: 3px; color: var(--gold2); font-size: 11px; white-space: nowrap; }
 #monsters .monster-city { border: 0; border-bottom: 1px dotted #b9a16f; background: none; color: #d5c18b; padding: 0; font: 600 11px var(--font); cursor: pointer; }
 #monsters .monster-city:hover, #monsters .monster-city:focus-visible { color: #fff0b5; border-bottom-style: solid; outline: none; }
+#monsters .monster-trace-location { border: 0; border-bottom: 1px dotted #b9a16f; background: none; color: #d5c18b; padding: 0; font: inherit; cursor: pointer; }
+#monsters .monster-trace-location:hover, #monsters .monster-trace-location:focus-visible { color: #fff0b5; border-bottom-style: solid; outline: none; }
 #monsters .monster-description { display: block !important; margin-top: 3px; white-space: normal; line-height: 1.3 !important; max-height: none !important; overflow: visible !important; }
 #monsters .monster-panel.legend .monster-description { -webkit-line-clamp: unset; }
 #monsters .monster-panel .monster-description { -webkit-line-clamp: unset !important; -webkit-box-orient: initial; }

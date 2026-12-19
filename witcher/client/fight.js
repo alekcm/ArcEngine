@@ -217,7 +217,7 @@ export function renderFight() {
         ${f.noAbility ? '<span class="turnbadge">Чёртов гриб: способность монстра не действует</span>' : ''}${f.moonDust ? '<span class="turnbadge">Лунная пыль: тип следующей атаки можно сменить</span>' : ''}<button class="turnbadge log-toggle" type="button" data-fight-log="1">${logOpen ? 'Скрыть журнал' : 'Журнал боя'}</button></div>
     ${duel ? oppPanel(v, f, opp, monCol) : `<div class="mon" style="grid-column:${monCol};grid-row:2">
         <div id="fMonCard" role="button" tabindex="0" aria-label="Открыть подробную карту монстра">${fightMonsterPortrait(f.mon)}</div>
-        <div class="pool"><div class="stack" id="fPool">${f.lifeCount}</div><div>Запас жизни монстра<div class="lifebar"><i style="width:${lifePct}%"></i></div><small style="color:var(--dim)">здоровье противника</small></div></div>
+        <div class="pool"><div class="stack" id="fPool">${f.lifeCount}</div><div>Здоровье монстра<div class="lifebar"><i style="width:${lifePct}%"></i></div><small style="color:var(--dim)">здоровье противника</small></div></div>
     </div>`}
     <div class="center">
         <div class="crow">${last}<div class="combo" id="fCombo">${comboHtml}</div></div>

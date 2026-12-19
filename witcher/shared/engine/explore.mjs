@@ -230,8 +230,8 @@ STEPS.eventFx = (state, step) => {
     if (e.shield) {
         const before = p.shield;
         p.shield = Math.max(0, p.shield + e.shield);
-        // A loss is applied to the current armor/energy as-is. In particular, a mage starts
-        // with 4 energy even when current Wisdom is lower; do not truncate that loss to Wisdom.
+        // Apply a loss to the current shield/energy value as-is; do not clamp a reduction to
+        // the current Wisdom value (only increases are subject to the outside-combat maximum).
         if (e.shield > 0) clampShield(state, p);
         log(state, `${p.name}: ${isMage(p) ? 'энергия' : 'щит'} ${before} → ${p.shield}`);
     }

@@ -3,7 +3,7 @@
 import { S, $, cmd, send, me, btn, toast, askText, askConfirm } from './ctx.js';
 import { bombOf } from '/shared/data/bombs-data.mjs';
 import { icon, TERRAIN_COLOR, SKILL_ICON } from './icons.js';
-import { actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, bigMonsterCard, bigMonsterBack, monsterDetails, legendCard, legendDetails } from './cards.js';
+import { actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, monsterText, bigMonsterCard, bigMonsterBack, monsterDetails, legendCard, legendDetails } from './cards.js';
 import { BIG, ROMAN as VROMAN, vulnText } from '/shared/data/vuln-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { ARMOR, LEG_MOVE } from '/shared/data/legend-data.mjs';
@@ -145,7 +145,7 @@ function renderMonsters(v) {
         const move = L.lastMove && LEG_MOVE[L.lastMove];
         const note = `${icon('shield')} Броня ${armor == null ? '—' : armor} · ${move ? `маршрут: ${esc(LOC[move.main]?.name || '')} → ${esc(LOC[move.second]?.name || '')}` : `до перемещения: ${L.moveDeck} карт`}${ruins ? ` · руин: ${ruins}` : ''}`;
         return monsterPanel({ kind: 'legend', id: L.mon, name: mon?.name || 'Легендарный монстр', level: 'Легенда', side: L.side, loc: L.loc, terrain: LOC[L.loc]?.terrain,
-            description: `${note}<br>${esc(mon?.ability || '')}` });
+            description: `${note}<br>${esc(monsterText(mon?.ability || '', isMage(p)))}` });
     })() : '';
     const sk = v.sk;
     const dagon = sk ? monsterPanel({ kind: 'dagon', id: 'DAGON', name: 'Дагон', level: `${Math.min(sk.track + 1, 4)}/4`, loc: 30, terrain: LOC[30]?.terrain,
@@ -157,9 +157,9 @@ function renderMonsters(v) {
         const mon = MONSTER[slot.mon];
         const hunters = (v.players || []).reduce((n, player) => n + (player.trackTokens?.[slot.terrain] || 0), 0);
         const vuln = (v.vulnBoard || []).find(x => x.terrain === slot.terrain);
-        const vulnNote = vuln ? ` · уязвимость: ${esc(LOC[vuln.loc]?.name || '')}` : '';
+        const vulnNote = vuln ? ` · <button class="monster-trace-location" type="button" data-focus-trace-token="${vuln.loc}" title="Показать локацию жетона выслеживания">Жетон выслеживания — ${esc(LOC[vuln.loc]?.name || '')}</button>` : '';
         return monsterPanel({ kind: 'regular', id: slot.mon, name: mon.name, level: ['', 'I', 'II', 'III'][mon.level], loc: slot.token, terrain: slot.terrain,
-            traceCount: hunters, slotIndex: i, description: `${esc(mon.ability)}${vulnNote}` });
+            traceCount: hunters, slotIndex: i, description: `${esc(monsterText(mon.ability, isMage(p)))}${vulnNote}` });
     }).join('');
     $('monsters').innerHTML = legend + dagon + regular;
 
@@ -170,6 +170,12 @@ function renderMonsters(v) {
         if (city) {
             event.stopPropagation();
             S.board?.focusCity(Number(city.dataset.focusCity), 7.5);
+            return;
+        }
+        const traceToken = event.target.closest('[data-focus-trace-token]');
+        if (traceToken) {
+            event.stopPropagation();
+            S.board?.focusCity(Number(traceToken.dataset.focusTraceToken), 7.5);
             return;
         }
         const dagonTrack = event.target.closest('[data-focus-dagon]');
@@ -191,21 +197,21 @@ function renderMonsters(v) {
             const myArmor = p ? armor[Math.max(0, Math.min(4, p.track))] : null;
             const ruins = p ? (p.ruins || []) : [];
             title = `${MONSTER[monster.mon]?.name || 'Легендарный монстр'} — подробная карта`;
-            html = legendDetails(monster.mon, { side: monster.side, loc: monster.loc, armor: myArmor, move: monster.lastMove, life: Math.max(0, 20 - (v.solo ? Math.floor(ruins.length / 2) : ruins.length)) })
+            html = legendDetails(monster.mon, { side: monster.side, loc: monster.loc, armor: myArmor, move: monster.lastMove, life: Math.max(0, 20 - (v.solo ? Math.floor(ruins.length / 2) : ruins.length)), owner: p })
                 || `<div class="legview">${legendCard(monster.mon, { big: true })}<p>Победив этого монстра, вы побеждаете в игре.</p></div>`;
         } else if (kind === 'dagon') {
             title = 'Дагон — подробная карта';
-            html = monsterDetails('DAGON');
+            html = monsterDetails('DAGON', { owner: p, players: v.players, exp: v.exp });
         } else {
             const slot = v.slots[Number(card.dataset.slot)];
             if (!slot?.mon) return;
             title = `${MONSTER[slot.mon].name} — подробная карта`;
-            html = BIG[slot.mon] ? monsterDetails(slot.mon, { have: myVulns(v, slot.terrain) }) : monsterCard(slot.mon, { big: true, trophy: true });
+            html = BIG[slot.mon] ? monsterDetails(slot.mon, { have: myVulns(v, slot.terrain), owner: p }) : monsterCard(slot.mon, { big: true, trophy: true, owner: p });
         }
         openViewer(title, html, viewClass);
     };
     panel.onkeydown = (event) => {
-        if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('[data-focus-city]') && event.target.closest('[data-monster-card]')) {
+        if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('[data-focus-city], [data-focus-trace-token]') && event.target.closest('[data-monster-card]')) {
             event.preventDefault();
             event.target.closest('[data-monster-card]').click();
         }
@@ -404,7 +410,7 @@ function renderMine(v) {
     $('zDiscard').onclick = () => openViewer('Ваш сброс — сверху первая', p.discard.slice().reverse().map(id => actionCard(id, { small: true })).join('') || 'Пусто');
     $('zRemoved').onclick = () => openViewer('Убраны из игры', p.removed.map(id => actionCard(id, { small: true })).join('') || 'Пусто');
     $('zTroph').onclick = () => openPlayer(p.seat);
-    for (const g of el.querySelectorAll('[data-vterrain]')) g.onclick = () => { const sl = v.slots.find(s2 => s2.terrain === g.dataset.vterrain && s2.mon); if (sl && BIG[sl.mon]) openViewer(`${MONSTER[sl.mon].name} — уязвимости`, monsterDetails(sl.mon, { have: myVulns(v, sl.terrain) })); };
+    for (const g of el.querySelectorAll('[data-vterrain]')) g.onclick = () => { const sl = v.slots.find(s2 => s2.terrain === g.dataset.vterrain && s2.mon); if (sl && BIG[sl.mon]) openViewer(`${MONSTER[sl.mon].name} — уязвимости`, monsterDetails(sl.mon, { have: myVulns(v, sl.terrain), owner: p })); };
     for (const g of el.querySelectorAll('[data-secret]')) g.onclick = () => openViewer(`Событие ${EVENTS[g.dataset.secret].num} — зачитаете другому игроку`, `<div style="display:flex;gap:14px;justify-content:center">${eventCard(g.dataset.secret, { stage: 'full' })}</div>`);
     for (const g of el.querySelectorAll('[data-mutcard]')) g.onclick = () => openViewer(mutagenCategory(S.view, p), `<div style="display:flex;gap:14px;justify-content:center">${mutagenCard(g.dataset.mutcard, { cls: 'big', owner: p })}</div>`);
     for (const g of el.querySelectorAll('[data-bombcard]')) g.onclick = () => openViewer('Бомба', `<div style="display:flex;gap:14px;justify-content:center">${bombCard(g.dataset.bombcard, { cls: 'big' })}</div>`);
