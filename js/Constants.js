@@ -93,7 +93,7 @@ const CAMERA_ORBIT_DEG_PER_PX = 0.3;    // degrees of rotation per screen px of 
 const CAMERA_ORBIT_PITCH_MIN_DEG = 35;  // with limits: won't go lower toward the ground (the limit also rises on its own — ground edge stays out of the frame)
 const CAMERA_ORBIT_PITCH_MAX_DEG = 88;  // with limits: higher — almost straight from above
 const CAMERA_WORLD_RADIUS = 24000;      // px: the full-world framing (entire globe, Antarctica and all distant lands at once)
-const CAMERA_SCHEMATIC_RADIUS = 6000;   // px: above this radius individual cities drop out; Areas and armies stay
+const CAMERA_SCHEMATIC_RADIUS = 5400;   // camera radius: switch to the overview and enlarged distant markers
 
 // --- RENDER (World3D.js): light, shadows, sky, materials, toon and ink edges. Read by
 // World3D.cfg(); the editor applies edits to the live scene. ---

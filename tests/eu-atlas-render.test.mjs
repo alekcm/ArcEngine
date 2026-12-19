@@ -406,6 +406,8 @@ test('the world view drops city miniatures and keeps Areas and armies', () => {
             const printed = globalThis.EUGeography.port(city.name, map.year);
             const marker = world._distantOverviewCities[city.name];
             assert.ok(marker, city.name + ' has an overview marker');
+            assert.equal(marker.buildings.length, city.capital ? 3 : 2, city.name + ' has enlarged 3D buildings');
+            assert.ok(marker.buildings.every(mesh => mesh.parent === marker.root && mesh.metadata.name === city.name));
             assert.equal(!!marker.port, !!printed, city.name + ' harbour matches the printed port table');
         }
         const remote = world._distantOverviewCities.Mexico;
@@ -433,9 +435,14 @@ test('the world view drops city miniatures and keeps Areas and armies', () => {
         assert.equal(remote.root.isEnabled(), false, 'zoom-in removes the large marker');
         assert.ok(world._cityParts.every(mesh => mesh.isEnabled()));
         world._focusTween = null;
-        camera.radius = 6500;
+        camera.radius = 5500;
         world.update(1);
-        assert.equal(world._schematic, true, 'far zoom alone reaches the schematic view');
+        assert.equal(world._schematic, true, 'overview appears before the former 6000 threshold');
+        assert.ok(remote.buildings.every(mesh => mesh.isEnabled()), 'enlarged 3D town is visible');
+        camera.radius = 5300;
+        world.update(1);
+        assert.equal(world._schematic, false, 'close-up view still uses normal town models');
+        assert.ok(remote.buildings.every(mesh => !mesh.isEnabled()));
     } finally { env.engine.dispose(); }
 });
 
