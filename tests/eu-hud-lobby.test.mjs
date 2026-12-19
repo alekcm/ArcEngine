@@ -247,3 +247,13 @@ test('a fullscreen button sits in the HUD (lobby included) and toggles the page 
     assert.equal(hud.toggleFullscreen(), true);
     assert.deepEqual(calls, ['enter', 'exit']);
 });
+
+
+test('room invite shows a complete link and hides without a room', () => {
+    const {hud,env}=lobby(); env.ctx.URL=URL; env.ctx.location={href:'https://example.test/game?old=1#part',hostname:'example.test'};
+    hud._renderInvite('AB23'); assert.equal(hud._els.invite.hidden,false);
+    assert.equal(hud._els.inviteUrl.value,'https://example.test/game?room=AB23');
+    hud._renderInvite(null); assert.equal(hud._els.invite.hidden,true);
+    env.ctx.location={href:'http://localhost:3000/game',hostname:'localhost'};
+    hud._renderInvite('AB23'); assert.match(hud._els.inviteNote.textContent,/только на вашем устройстве/);
+});

@@ -85,7 +85,7 @@ test('card links expose hover text and a readable dialog for played and reusable
     hud.openActivityCard('MIL-05-1'); assert.equal(hud._els.dialog.open, true); assert.match(hud._els.dialogBody.innerHTML, /MIL-05-1/);
 });
 
-test('notices persist until dismissed and journal projects 400 entries to reconnecting players', () => {
+test('notices are collapsible and journal projects 400 entries to reconnecting players', () => {
     const { hud, view } = hudFixture();
     for (let i = 0; i < 12; i++) hud.pushBotFeed(hud.formatLogEntry({ seat: 0, kind: 'colonize', data: { area: 'NEW ENGLAND' } }, view.seats, view));
     assert.equal(hud._botFeedItems.length, 12); assert.match(hud._els.botFeed.innerHTML, /data-activity-toggle/);
@@ -163,4 +163,51 @@ test('core notification has a location link and a glossary term on one visual li
     const f=hud.formatLogEntry({seat:1,kind:'bot',data:{action:'Core',area:'JUTLAND'}},view.seats,view);
     assert.equal(f.term,'core'); assert.match(f.detailHtml,/щитовой/); assert.match(f.detailHtml,/data-map-kind=/);
     hud.pushBotFeed(f); assert.match(hud._els.botFeed.innerHTML,/data-term="core"/); assert.doesNotMatch(hud._els.botFeed.innerHTML,/<div class="activity-detail"/);
+});
+
+
+test('notifications expire after ten seconds without touching the journal', () => {
+    const {hud,view,env}=hudFixture(), scheduled=[];
+    env.ctx.setTimeout=(fn,ms)=>{ const timer={fn,ms}; scheduled.push(timer); return timer; };
+    env.ctx.clearTimeout=timer=>{ timer.cancelled=true; };
+    view.log=[{seq:1,seat:1,kind:'move',data:{}}];
+    hud.pushBotFeed(hud.formatLogEntry(view.log[0],view.seats,view));
+    assert.equal(scheduled[0].ms,10000); assert.equal(hud._botFeedItems.length,1);
+    scheduled[0].fn(); assert.equal(hud._botFeedItems.length,0); assert.equal(view.log.length,1);
+});
+
+test('pending event links open its full card and repeated waiting entries notify once', () => {
+    const {hud,view}=hudFixture();
+    const row={seq:1,seat:1,kind:'eventPending',data:{event:'404-2',seat:0}};
+    const entry=hud.formatLogEntry(row,view.seats,view);
+    assert.match(entry.detailHtml,/data-activity-event="404-2"/);
+    hud.openActivityEvent('404-2'); assert.equal(hud._els.dialog.open,true);
+    assert.ok(hud._els.dialogBody.innerHTML.length>100);
+    const shown=[]; Game.hud={formatLogEntry:r=>r,pushBotFeed:r=>shown.push(r)}; Game._feedSeen=null; Game._lastLogSeq=0; Game.playerSeat=0;
+    const v={you:{seat:0},mats:view.mats,seats:view.seats,log:[]}; Game._emitBotFeed(v);
+    v.log.push(row,{...row,seq:2}); Game._emitBotFeed(v);
+    assert.equal(shown.length,1);
+    v.log.push({seq:3,seat:1,kind:'event',data:{}},{...row,seq:4}); Game._emitBotFeed(v);
+    assert.equal(shown.filter(x=>x.kind==='eventPending').length,2);
+});
+
+test('activity feed moves below the measured banner and adapts when it is hidden', () => {
+    const {hud}=hudFixture(); hud._els.botFeed.style={}; hud._els.guide={hidden:false,getBoundingClientRect:()=>({bottom:220})};
+    hud._positionActivityFeed(); assert.equal(hud._els.botFeed.style.top,'228px');
+    hud._els.guide.hidden=true; hud._positionActivityFeed(); assert.equal(hud._els.botFeed.style.top,'96px');
+});
+
+test('invitation joins the room in the URL and ignores malformed codes', () => {
+    const previousLocation=globalThis.location, previousNet=globalThis.EUNet;
+    const joins=[];
+    try {
+        globalThis.EUNet={join:(code,name)=>joins.push({code,name})};
+        globalThis.location={href:'https://example.test/game?room=ab23'};
+        Game.hud={_els:{lobbyCode:{value:''}},lobbyName:()=> 'Анна',toast:()=>{}};
+        Game.client={}; Game.view=null; Game._joinInvitation();
+        assert.deepEqual(joins,[{code:'AB23',name:'Анна'}]);
+        assert.equal(Game.hud._els.lobbyCode.value,'AB23');
+        globalThis.location.href='https://example.test/game?room=wrong'; Game._joinInvitation();
+        assert.equal(joins.length,1);
+    } finally { globalThis.location=previousLocation; globalThis.EUNet=previousNet; }
 });

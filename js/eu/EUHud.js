@@ -168,6 +168,7 @@ const EUHud = {
                         <div class="network-row"><input data-lobby-code data-i18n-placeholder="lobby.codePlaceholder" placeholder="${esc(L('lobby.codePlaceholder'))}" aria-label="${esc(L('lobby.codeAria'))}" maxlength="8"><button data-lobby-join data-i18n="lobby.join">${esc(L('lobby.join'))}</button></div>
                         <div class="network-row"><button data-lobby-create data-i18n="lobby.create">Создать комнату</button></div>
                     </details>
+                    <div class="lobby-invite" data-lobby-invite hidden><label for="eu-invite-url">Ссылка для приглашения игроков</label><div><input id="eu-invite-url" data-invite-url readonly aria-label="Ссылка для приглашения игроков"><button type="button" data-invite-copy>Скопировать</button></div><small data-invite-note></small></div>
                     <div class="lobby-status" data-lobby-status><i></i><span data-i18n="lobby.waiting">Соединение с сервером…</span></div>
                 </div>
                 <div class="lobby-caption"><span data-i18n="lobby.briefKicker">${esc(L('lobby.briefKicker'))}</span><b>Начало эпохи открытий</b><small data-lobby-caption-small>S2-01 · Большая кампания · 6 держав</small><div class="lobby-brief" data-lobby-brief></div></div>
@@ -208,7 +209,7 @@ const EUHud = {
             lobby: q('#eu-lobby'), lobbyStatus: q('[data-lobby-status]'), lobbySeats: q('[data-lobby-seats]'),
             lobbyScenario: q('[data-lobby-scenario]'), lobbyScenarioApply: q('[data-lobby-scenario-apply]'),
             scenarioFilters: q('[data-scenario-filters]'), scenarioList: q('[data-scenario-list]'), scenarioCount: q('[data-scenario-count]'),
-            lobbySetup: q('[data-lobby-setup]'), lobbyMissions: q('[data-lobby-missions]'), lobbyRealm: document.createElement('select'), lobbyName: q('[data-lobby-name]'), lobbyCode: q('[data-lobby-code]'),
+            invite: q('[data-lobby-invite]'), inviteUrl: q('[data-invite-url]'), inviteNote: q('[data-invite-note]'), lobbySetup: q('[data-lobby-setup]'), lobbyMissions: q('[data-lobby-missions]'), lobbyRealm: document.createElement('select'), lobbyName: q('[data-lobby-name]'), lobbyCode: q('[data-lobby-code]'),
             setupStage: q('#eu-setup'), missionPick: q('#eu-mission-pick'), missionConfirm: q('[data-mission-confirm]'), setupStart: q('[data-setup-start]'), setupReady: q('[data-setup-ready]'), setupBack: q('[data-setup-back]'), lobbyBrief: q('[data-lobby-brief]'),
             lobbyStart: q('[data-lobby-start]'), lobbyReady: q('[data-lobby-ready]'), lobbyCreate: q('[data-lobby-create]'),
             toast: q('#eu-toast'), roster: q('[data-roster]'), search: q('[data-search]'), results: q('[data-search-results]'),
@@ -230,6 +231,8 @@ const EUHud = {
         hud.addEventListener('click', event => this._click(event));
         hud.addEventListener('mouseover', event => this._codexOver(event));
         hud.addEventListener('mouseout', event => this._codexOut(event));
+        if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => this._positionActivityFeed());
+        if (typeof ResizeObserver !== 'undefined' && this._els.guide) { this._activityResize = new ResizeObserver(() => this._positionActivityFeed()); this._activityResize.observe(this._els.guide); }
         hud.addEventListener('keydown', event => {
             if (event.key !== 'Enter' && event.key !== ' ') return;
             const tEl = /** @type {any} */ (event.target);
@@ -373,6 +376,7 @@ const EUHud = {
         if (d.scenarioFilter) { this._setScenarioFilter(d.scenarioFilter); return; }
         if (d.scenarioPick) { this._selectScenario(d.scenarioPick, true); return; }
         if (d.variantPick) { this._toggleVariant(d.variantPick); return; }
+        if ('inviteCopy' in d) { this.copyInvite(); return; }
         if ('lobbyCreate' in d && this._onLobby) this._onLobby('create', { name: this._els.lobbyName.value.trim() || 'Игрок', realm: this._realmChoice, scenario: this._scenarioChoice, variants: this._variantChoice || [] });
         if ('lobbyJoin' in d && this._onLobby) this._onLobby('join', { name: this._els.lobbyName.value.trim() || 'Игрок', code: this._els.lobbyCode.value.trim().toUpperCase() });
         if ('lobbyStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок', variants: this._variantChoice || [] });
@@ -410,8 +414,9 @@ const EUHud = {
         if ('openLogTab' in d) { this.setTab('log'); }
         if (d.activityIdea) { this.openActivityIdea(d.activityIdea); return; }
         if (d.activityCard) { this.openActivityCard(d.activityCard); return; }
+        if (d.activityEvent) { this.openActivityEvent(d.activityEvent); return; }
         if (d.activityToggle) { this._activityCollapsed = !this._activityCollapsed; this._drawBotFeed(); return; }
-        if (d.activityClear) { this._botFeedItems = []; this._drawBotFeed(); return; }
+        if (d.activityClear) { for (const item of this._botFeedItems || []) clearTimeout(item.timer); this._botFeedItems = []; this._drawBotFeed(); return; }
         if (d.activityDismiss) { this._dismissActivity(d.activityDismiss); return; }
         if (d.highlightRealm && this._onViewAction) {
             this._onViewAction('mapLink', { kind: 'realm', id: d.highlightRealm, label: EUPresentation.realm(d.highlightRealm) });
@@ -758,6 +763,7 @@ const EUHud = {
             const targetName = targetSeat ? (targetSeat.realm ? P.realm(targetSeat.realm) : targetSeat.name) : '';
             const isYou = view && view.you && Number(d.seat) === Number(view.you.seat);
             detail = `«${title}»${targetName ? ` → ${ru ? 'ждёт' : 'awaits'}: ${targetName}${isYou ? (ru ? ' (вы!)' : ' (you!)') : ''}` : ''}`;
+            detailHtml = card ? `<button type="button" class="activity-card-link" data-activity-event="${P.esc(d.event)}">«${P.esc(title)}»</button>${targetName ? ` → ждёт: ${P.esc(targetName)}${isYou ? ' (вы!)' : ''}` : ''}` : P.esc(detail);
         } else if (kind === 'bot') {
             const act = botActions[d.action] || '';
             headline = act ? `${ru ? 'Бот:' : 'Bot:'} ${act}` : headline;
@@ -944,6 +950,15 @@ const EUHud = {
         this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Карта действия · ${P.esc(face.id)}</span><h2 id="eu-dialog-title">${P.esc(P.title(face.title))}</h2><div class="rules-text">${P.rich(P.cardText(face))}</div></div>`;
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
+    openActivityEvent(id) {
+        const P = EUPresentation, card = P.eventCard && P.eventCard(id);
+        if (!card) return this.toast('Описание события не найдено');
+        const lines = P.eventText(card), options = (card.options || []).map(opt => P.eventOption(card.id, opt));
+        this._lastFocus = typeof document !== 'undefined' ? document.activeElement : null;
+        this._dialogCard = null; this._dialogKind = null;
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Событие</span><h2 id="eu-dialog-title">${P.esc(P.title(card.title || card.id))}</h2><div class="rules-text">${P.rich(lines)}${options.map(opt => `<p><b>${P.rich(opt.title || '')}</b> ${P.rich(opt.text || '')}</p>`).join('')}</div></div>`;
+        if (!this._els.dialog.open) this._els.dialog.showModal();
+    },
     /** Open a public Idea by id or printed title, even after it leaves the display. */
     openActivityIdea(id) {
         const P = EUPresentation, data = typeof EU_DATA !== 'undefined' ? EU_DATA.ideas : null;
@@ -960,14 +975,14 @@ const EUHud = {
         if (!el || !entry || this._lobbyVisible) return;
         const id = String(this._activityCounter = (this._activityCounter || 0) + 1);
         this._botFeedItems = this._botFeedItems || [];
-        this._botFeedItems.push({ id, entry });
-        // The full bounded journal remains available after older notices leave
-        // this short, scrollable overlay. No notice disappears on a timer.
-        if (this._botFeedItems.length > 100) this._botFeedItems.shift();
+        const timer = setTimeout(() => this._dismissActivity(id), 10000);
+        if (timer && typeof timer.unref === 'function') timer.unref();
+        this._botFeedItems.push({ id, entry, timer });
+        if (this._botFeedItems.length > 100) clearTimeout(this._botFeedItems.shift().timer);
         this._drawBotFeed();
     },
     _dismissActivity(id) {
-        this._botFeedItems = (this._botFeedItems || []).filter(it => it.id !== String(id));
+        this._botFeedItems = (this._botFeedItems || []).filter(it => { if (it.id !== String(id)) return true; clearTimeout(it.timer); return false; });
         this._drawBotFeed();
     },
     _drawBotFeed() {
@@ -987,13 +1002,44 @@ const EUHud = {
                 ${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<div class="activity-copy"><button type="button" class="activity-head" ${nav}><b>${P.esc(actor)}</b> ${P.esc(f.headline.charAt(0).toLocaleLowerCase() + f.headline.slice(1))}</button>${detail ? `<span class="activity-detail"> ${detail}</span>` : ''} <span class="activity-term" data-term="${P.esc(f.term || 'activity')}" tabindex="0" role="button" aria-label="Объяснение действия">?</span></div>
                 <button type="button" class="activity-close" data-activity-dismiss="${P.esc(id)}" aria-label="Закрыть уведомление">×</button></article>`;
         }).join(''));
-        el.hidden = false;
+        el.hidden = false; this._positionActivityFeed();
+    },
+    _positionActivityFeed() {
+        const feed = this._els?.botFeed, guide = this._els?.guide;
+        if (!feed || !feed.style) return;
+        const bottom = guide && !guide.hidden && typeof guide.getBoundingClientRect === 'function' ? guide.getBoundingClientRect().bottom : 0;
+        feed.style.top = Math.max(96, Math.ceil(bottom + 8)) + 'px';
+        feed.style.maxHeight = `min(44vh, calc(100vh - ${Math.max(96, Math.ceil(bottom + 8)) + 12}px))`;
     },
 
     showLobby(view, connected) {
         if (this._inShowLobby) return;
         this._inShowLobby = true;
         try { this._showLobby(view, connected); } finally { this._inShowLobby = false; }
+    },
+    _inviteLink(code) {
+        if (!/^[A-Z0-9]{4}$/.test(String(code || '')) || typeof location === 'undefined') return '';
+        try {
+            const url = new URL(location.href); url.search = ''; url.hash = '';
+            url.searchParams.set('room', code); return url.href;
+        } catch { return ''; }
+    },
+    _renderInvite(code) {
+        const els = this._els || {}; if (!els.invite || !els.inviteUrl) return;
+        const link = this._inviteLink(code); els.invite.hidden = !link; els.inviteUrl.value = link;
+        if (els.inviteNote) els.inviteNote.textContent = link && typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname)
+            ? 'Этот адрес доступен только на вашем устройстве. Откройте игру по сетевому адресу, доступному другим игрокам.' : '';
+    },
+    async copyInvite() {
+        const input = this._els?.inviteUrl, text = input?.value; if (!text) return;
+        try {
+            if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) throw Error('clipboard unavailable');
+            await navigator.clipboard.writeText(text); this.toast('Ссылка скопирована');
+        } catch {
+            if (typeof input.focus === 'function') input.focus();
+            if (typeof input.select === 'function') input.select();
+            this.toast('Выделите и скопируйте ссылку');
+        }
     },
     _showLobby(view, connected) {
         const L = (key, vars) => t(key, vars);
@@ -1035,6 +1081,7 @@ const EUHud = {
         const needSetup = !!(hasRoom && supported && view.provinceChoice?.picked === null);
         this._renderSetup(view, busy);
         this._els.lobbyStatus.innerHTML = `<i class="${online ? 'online' : ''}"></i><span>${hasRoom ? L('lobby.room', { code: P.esc(EUNet.code) }) + ' · ' + (supported ? P.esc(this._scenarioChoice) + ' · ' + scenario.realms.length + ' ' + L('lobby.seats') : L('lobby.scenarioNotChosen')) : online ? L('lobby.serverReady') : L('lobby.waiting')}</span>`;
+        this._renderInvite(hasRoom ? EUNet.code : null);
         this._els.lobbyScenario.value = this._scenarioChoice;
         this._els.lobbyScenario.disabled = this._scenarioLocked;
         this._els.lobbyScenarioApply.hidden = !hasRoom || supported || !host;
@@ -2724,6 +2771,7 @@ const EUHud = {
                 el.hidden = false;
                 if (this.root.classList) this.root.classList.toggle('has-guide', true);
             }
+            this._positionActivityFeed();
         }
         const sEl = this._els.guideSteps;
         if (sEl && Array.isArray(steps)) {

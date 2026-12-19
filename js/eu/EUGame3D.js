@@ -200,6 +200,19 @@ const EUGame3D = {
             onConnect: () => { hud.showLobby(this.view, client.connected); if (hud.setConnection) hud.setConnection(true); },
             onDisconnect: () => { this._planCheck = null; const uncertain = !!this._planSent; if (uncertain) { this._planSent = null; this._planUncertain = true; this._planPrompted = true; if (hud.setPlanUncertain) hud.setPlanUncertain(true); if (hud.closePlanPrompt) hud.closePlanPrompt(); } this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast(uncertain ? 'Соединение прервано после отправки. Проверьте результат в журнале перед повтором.' : 'Соединение с сервером потеряно'); },
         });
+        this._joinInvitation();
+    },
+
+    _joinInvitation() {
+        const hud = this.hud;
+        // An invitation joins this exact room, using the name from the lobby.
+        try {
+            const code = new URL(location.href).searchParams.get('room');
+            if (/^[A-Z0-9]{4}$/i.test(code || '')) {
+                if (hud._els?.lobbyCode) hud._els.lobbyCode.value = code.toUpperCase();
+                this.lobbyAction('join', { code: code.toUpperCase(), name: hud.lobbyName?.() || 'Игрок' });
+            }
+        } catch { /* no valid invitation */ }
     },
 
     // Draft and confirmation are strictly client-local. The only network write
@@ -804,12 +817,19 @@ const EUGame3D = {
             return { row, seq, n };
         });
         if (!this._feedSeen || (log.length && Math.max(...counts.keys()) < this._lastLogSeq)) {
-            this._feedSeen = counts; this._lastLogSeq = log.length ? Math.max(...counts.keys()) : 0; return;
+            this._feedPendingEvent = null; this._feedSeen = counts; this._lastLogSeq = log.length ? Math.max(...counts.keys()) : 0; return;
         }
         for (const { row, seq, n } of current) {
             if (n <= (this._feedSeen.get(seq) || 0) || !interesting.has(row.kind)) continue;
             const d = row.data || {};
+            if (row.kind === 'event') this._feedPendingEvent = null;
+            if (row.kind === 'eventPending') {
+                const key = JSON.stringify([d.event, d.seat]);
+                if (this._feedPendingEvent === key) continue;
+                this._feedPendingEvent = key;
+            }
             // botTurn wraps the actual logged command; it is not another action.
+            if (row.kind === 'bot' && d.action === 'Event' && current.some(item => item.seq === seq && item.row.kind === 'eventPending')) continue;
             if (row.kind === 'keep' || row.kind === 'draw' || row.kind === 'bot' && (d.cmd || d.card && d.action !== 'NavalTrade' || ['EndChart','End Turn','END TURN','EndTurn','Unrest'].includes(d.action))) continue;
             const authorSeat = Number.isInteger(d.seat) && row.kind !== 'eventPending' ? d.seat : row.seat;
             const mine = Number.isInteger(view.you?.seat) ? view.you.seat : this.playerSeat;

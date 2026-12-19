@@ -1681,3 +1681,9 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .idea-action { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: end; }
 .idea-action .action-disabled-reason { text-align: right; }
 @media (max-width: 460px) { .reserve-grid > div { flex-direction: column; } }
+
+.lobby-invite { display: grid; gap: 4px; margin: 8px 0; color: #e8dfc5; font-size: 10px; }
+.lobby-invite[hidden] { display: none; }
+.lobby-invite > div { display: flex; gap: 5px; min-width: 0; }
+.lobby-invite input { flex: 1; min-width: 0; }
+.lobby-invite small { color: #e4bf7d; }
