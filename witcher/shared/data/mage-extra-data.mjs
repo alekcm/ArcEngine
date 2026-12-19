@@ -23,7 +23,7 @@ const illustrated = [
     })),
     ...batch('M-CHAOS-CONTROL', 5, (id) => illustrate(id, 'Контроль хаоса', 0, { barrier: 2 }, {
         special: 'chaosControl',
-        text: 'Бросьте кубик: 1–2 — увеличьте уровень энергии на 2; 3–4 — на 3; 5–6 — на 4.',
+        text: 'Бросьте кубик:\n1–2 — увеличьте уровень энергии на 2.\n3–4 — увеличьте уровень энергии на 3.\n5–6 — увеличьте уровень энергии на 4.',
     })),
     ...batch('M-COUNTER-ATTACK', 5, (id) => illustrate(id, 'Контратака', 0, { draw: 2, energy: 2 }, {
         onDiscard: { dmg: 2, duelOnly: true },
