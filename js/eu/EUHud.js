@@ -397,6 +397,7 @@ const EUHud = {
             this.root.querySelectorAll('[data-draw-deck], [data-draw-skip-bonus], [data-finish-missions]').forEach(button => { button.disabled = true; });
             this._onCard(d.drawDeck ? { drawDeck: d.drawDeck } : 'finishMissions' in d ? { finishMissions: true } : { skipBonus: true }); return;
         }
+        if ('planNoticeClose' in d) { this.dismissPlanningNotice(); return; }
         if ('planNoticeHide' in d) { this.hidePlanningNotice(); return; }
         if ('planOpen' in d) { this.openPlan(); return; }
         if ('planDelete' in d) { if (this._onPlan) this._onPlan('delete'); this.closeDialog(); return; }
@@ -1828,6 +1829,7 @@ const EUHud = {
     setPlan(draft) {
         this._planDraft = draft || null;
         if (this._els.planButton) this._els.planButton.textContent = draft ? 'Заготовленный ход ✓' : 'Заготовленный ход';
+        this._refreshPlanningNotice();
     },
     setPlanUncertain(value) { this._planUncertain = !!value; },
     _planDetails(draft) {
@@ -1855,21 +1857,50 @@ const EUHud = {
         if (typeof d.show === 'function') d.show(); else d.showModal();
     },
     _planningNoticeHtml() {
-        if (!this._planningMode || this._planNoticeHidden) return '';
-        return `<div class="plan-notice-content"><strong>Сейчас вы заготавливаете ход</strong><span>Выбранное действие сохранится только у вас. Оно не изменит игру и будет предложено для подтверждения в ваш ход.</span><button type="button" data-plan-notice-hide>Понятно, больше не показывать</button></div>`;
+        if (!this._planningMode || this._planNoticeHidden || this._planNoticeSessionHidden) return '';
+        const title = this._planDraft ? 'Ход заготовлен' : 'Сейчас вы можете заготовить ход';
+        const description = this._planDraft
+            ? 'Действие сохранено только у вас. Оно не изменит игру и будет предложено для подтверждения в ваш ход.'
+            : 'Выбранное действие сохранится только у вас. Оно не изменит игру и будет предложено для подтверждения в ваш ход.';
+        return `<div class="plan-notice-content"><button type="button" class="plan-notice-close" data-plan-notice-close aria-label="Закрыть подсказку на эту партию" title="Закрыть подсказку на эту партию">×</button><strong>${title}</strong><span>${description}</span><button type="button" data-plan-notice-hide>Понятно, больше не показывать</button></div>`;
+    },
+    // The temporary dismissal belongs to this room in this browser tab. A lobby
+    // starts a new party; reconnecting to an ongoing one does not reset it.
+    setPlanningNoticeContext(room, phase) {
+        const key = room ? 'euPlanNoticeSession:' + room : null;
+        if (key !== this._planNoticeSessionKey) {
+            this._planNoticeSessionKey = key;
+            try { this._planNoticeSessionHidden = !!key && sessionStorage.getItem(key) === '1'; }
+            catch { this._planNoticeSessionHidden = false; }
+        }
+        if (phase === 'lobby') {
+            this._planNoticeSessionHidden = false;
+            try { if (key) sessionStorage.removeItem(key); } catch { /* storage is optional */ }
+        }
+    },
+    _refreshPlanningNotice() {
+        const html = this._planningNoticeHtml();
+        if (this._els.planNotice) { this._els.planNotice.innerHTML = html; this._els.planNotice.hidden = !html; }
+        this._els.dialogBody?.querySelectorAll('.plan-notice-content').forEach(el => {
+            if (html) el.outerHTML = html; else el.remove();
+        });
     },
     setPlanningMode(active) {
         this._planningMode = !!active;
         if (this._planNoticeHidden === undefined) {
             try { this._planNoticeHidden = localStorage.getItem('euPlanNoticeHidden') === '1'; } catch { this._planNoticeHidden = false; }
         }
-        if (this._els.planNotice) { this._els.planNotice.innerHTML = this._planningNoticeHtml(); this._els.planNotice.hidden = !active || this._planNoticeHidden; }
+        this._refreshPlanningNotice();
+    },
+    dismissPlanningNotice() {
+        this._planNoticeSessionHidden = true;
+        try { if (this._planNoticeSessionKey) sessionStorage.setItem(this._planNoticeSessionKey, '1'); } catch { /* storage is optional */ }
+        this._refreshPlanningNotice();
     },
     hidePlanningNotice() {
         this._planNoticeHidden = true;
         try { localStorage.setItem('euPlanNoticeHidden', '1'); } catch { /* storage is optional */ }
-        if (this._els.planNotice) this._els.planNotice.hidden = true;
-        this._els.dialogBody?.querySelectorAll('.plan-notice-content').forEach(el => el.remove());
+        this._refreshPlanningNotice();
     },
     openPlan() {
         if (!this._view || this._view.phase !== 'play') return;

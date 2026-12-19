@@ -691,6 +691,8 @@ const EUGame3D = {
         const seat = (view.seats || []).find(s => s.you) || (view.seats || []).find(s => s.seat === this.playerSeat);
         this.player = seat && seat.realm || null;
         if (view.planning && this.player) { view = { ...view, ...view.planning, planningMode: true }; this.view = view; }
+        const noticeRoom = EUNet.code && (EUNet.token ? EUNet.code + ':' + EUNet.token.split('.').pop() : EUNet.code);
+        if (this.hud.setPlanningNoticeContext) this.hud.setPlanningNoticeContext(noticeRoom, view.phase);
         if (this.hud.setPlanningMode) this.hud.setPlanningMode(!!view.planningMode);
         if (view.phase === 'lobby' && this._pendingStart) this._advanceStart();
         this.hud.showLobby(view, this.client.connected);

@@ -144,15 +144,40 @@ test('speculative private action sheet never mutates the authority or reveals ot
     assert.doesNotMatch(JSON.stringify(view.planning),/SECRET/); assert.equal(T.View.build(T.s,1).planning,undefined);
 });
 
-test('planning notice can be dismissed persistently and describes no game effect', async () => {
+test('planning notice distinguishes temporary and permanent dismissal and follows draft state', async () => {
     const {loadScripts}=await import('./browser-scripts.mjs');
-    const storage={v:null,getItem(){return this.v;},setItem(k,v){this.v=v;}};
-    const env=loadScripts(['js/eu/EUData.js','js/eu/EUI18n.js','js/eu/EUPresentation.js','js/eu/EUHud.js'],{document:{activeElement:null},localStorage:storage});
-    const hud=env.get('EUHud'), notice={hidden:true,innerHTML:''};
-    hud._els={planNotice:notice,dialogBody:{querySelectorAll(){return [];}}}; hud.setPlanningMode(true);
-    assert.equal(notice.hidden,false); assert.match(notice.innerHTML,/заготавливаете ход/); assert.match(notice.innerHTML,/не изменит игру/);
-    hud.hidePlanningNotice(); assert.equal(notice.hidden,true); assert.equal(storage.v,'1');
-    hud._planNoticeHidden=undefined; hud.setPlanningMode(true); assert.equal(notice.hidden,true);
+    const storage=()=>({data:new Map(), getItem(k){return this.data.get(k) ?? null;}, setItem(k,v){this.data.set(k,v);}, removeItem(k){this.data.delete(k);}});
+    const persistent=storage(), session=storage();
+    const makeHud=()=>loadScripts(['js/eu/EUData.js','js/eu/EUI18n.js','js/eu/EUPresentation.js','js/eu/EUHud.js'],{document:{activeElement:null},localStorage:persistent,sessionStorage:session}).get('EUHud');
+    const hud=makeHud(), notice={hidden:true,innerHTML:''};
+    const inline={outerHTML:'',removed:false,remove(){this.removed=true;}};
+    hud._els={planNotice:notice,dialogBody:{querySelectorAll(){return [inline];}}};
+    hud.setPlanningNoticeContext('room-1','play'); hud.setPlanningMode(true);
+    assert.equal(notice.hidden,false); assert.match(notice.innerHTML,/Сейчас вы можете заготовить ход/);
+    assert.match(notice.innerHTML,/не изменит игру/); assert.match(notice.innerHTML,/data-plan-notice-close/);
+    assert.match(notice.innerHTML,/больше не показывать/);
+    hud.setPlan({title:'Марш'}); assert.match(notice.innerHTML,/Ход заготовлен/); assert.match(inline.outerHTML,/Ход заготовлен/);
+    hud.setPlan(null); assert.match(notice.innerHTML,/можете заготовить ход/);
+    const close={dataset:{planNoticeClose:''},disabled:false};
+    hud._click({target:{closest:sel=>sel==='button'?close:null}});
+    assert.equal(notice.hidden,true); assert.equal(inline.removed,true);
+    assert.equal(persistent.getItem('euPlanNoticeHidden'),null);
+    assert.equal(session.getItem('euPlanNoticeSession:room-1'),'1');
+    hud.setPlan({title:'Марш'}); hud.setPlanningMode(false); hud.setPlanningMode(true);
+    assert.equal(notice.hidden,true, 'не показывать повторно в той же партии');
+    const reloaded=makeHud(), second={hidden:true,innerHTML:''};
+    reloaded._els={planNotice:second,dialogBody:{querySelectorAll(){return [];}}};
+    reloaded.setPlanningNoticeContext('room-1','play'); reloaded.setPlanningMode(true);
+    assert.equal(second.hidden,true, 'восстановление вкладки не сбрасывает закрытие');
+    reloaded.setPlanningNoticeContext('room-2','play'); reloaded.setPlanningMode(true);
+    assert.equal(second.hidden,false, 'в новой комнате подсказка снова доступна');
+    reloaded.dismissPlanningNotice(); reloaded.setPlanningNoticeContext('room-2','lobby');
+    reloaded.setPlanningNoticeContext('room-2','play'); reloaded.setPlanningMode(true);
+    assert.equal(second.hidden,false, 'новая партия в той же комнате');
+    reloaded.hidePlanningNotice(); assert.equal(second.hidden,true); assert.equal(persistent.getItem('euPlanNoticeHidden'),'1');
+    const next=makeHud(), third={hidden:true,innerHTML:''}; next._els={planNotice:third};
+    next.setPlanningNoticeContext('room-3','play'); next.setPlanningMode(true);
+    assert.equal(third.hidden,true, 'постоянное отключение сохраняется в следующей партии');
 });
 
 
