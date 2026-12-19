@@ -2201,8 +2201,11 @@ const EUWorld3D = {
         // Where the theatre's centre lands inside the window (fractions of its
         // width/height): the eye rests left of the window's middle, so the
         // lobby puts the Realms there and leaves the rest of the map as context.
-        const ax = box.left + (box.right - box.left) * Math.min(.9, Math.max(.1, anchor && typeof anchor.x === 'number' ? anchor.x : .5));
-        const ay = box.top + (box.bottom - box.top) * Math.min(.9, Math.max(.1, anchor && typeof anchor.y === 'number' ? anchor.y : .5));
+        // `anchor.px`/`anchor.py` name the point in CSS pixels; `anchor.x`/`.y`
+        // are fractions of the window. Either way it stays inside the window.
+        const clampX = v => Math.min(box.right - 40, Math.max(box.left + 40, v)), clampY = v => Math.min(box.bottom - 40, Math.max(box.top + 40, v));
+        const ax = clampX(anchor && typeof anchor.px === 'number' ? anchor.px : box.left + (box.right - box.left) * (anchor && typeof anchor.x === 'number' ? anchor.x : .5));
+        const ay = clampY(anchor && typeof anchor.py === 'number' ? anchor.py : box.top + (box.bottom - box.top) * (anchor && typeof anchor.y === 'number' ? anchor.y : .5));
         const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
         let cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
         const canProject = typeof BABYLON !== 'undefined' && BABYLON.Vector3 && typeof cam.getViewMatrix === 'function' && typeof cam.getProjectionMatrix === 'function';
@@ -2216,6 +2219,8 @@ const EUWorld3D = {
             return { x: cx - viewW * (ax / cw - .5), z: cz + viewH * (ay / ch - .5), radius, beta };
         }
         const saved = { target: cam.target.clone(), radius: cam.radius, beta: cam.beta };
+        // A stale render size (before the first layout) would skew the aspect.
+        if (typeof this.engine.resize === 'function' && (Math.abs(this.engine.getRenderWidth() / this.engine.getRenderHeight() - cw / ch) > .01)) this.engine.resize();
         const w = this.engine.getRenderWidth(), h = this.engine.getRenderHeight();
         const sx = cw / w, sy = ch / h;
         const projectAll = (tx, tz, radius) => {
@@ -2231,7 +2236,7 @@ const EUWorld3D = {
             }
             return { l, t, r, b, behind };
         };
-        const pad = 50;
+        const pad = 36;
         const fits = (bb) => !bb.behind && bb.l >= box.left + pad && bb.r <= box.right - pad && bb.t >= box.top + pad && bb.b <= box.bottom - pad;
         const centre = (radius) => {
             // Move the target until the projected box sits on the anchor point.
@@ -2319,7 +2324,8 @@ const EUWorld3D = {
     },
     toggleTilt() { this.camera.beta = this.camera.beta < .2 ? .52 : .08; },
     setLabels(on) { this._labelsOn = on; this._lastPose = ''; },
-    resize() { if (this.engine) { this.engine.resize(); this._lastPose = ''; } },
+    resize() { if (this.engine) { this.engine.resize(); this._lastPose = ''; } if (typeof this._onResize === 'function') this._onResize(); },
+    onResize(fn) { this._onResize = fn; },
     project(x, z, y = 38) {
         const w = this.engine.getRenderWidth(), h = this.engine.getRenderHeight();
         const p = BABYLON.Vector3.Project(new BABYLON.Vector3(x, y, z), BABYLON.Matrix.Identity(),
@@ -2383,7 +2389,7 @@ const EUWorld3D = {
                 : label.areaLabel ? (label.distant ? cam.radius < 13500 : (this._schematic ? cam.radius < 8600 : cam.radius < 4800))
                 : label.realmLabel ? (cam.radius > 4300 && cam.radius < 11800)
                 : label.far ? cam.radius > (label.farMin || 4300)
-                : label.capital ? cam.radius < 5600
+                : label.capital ? cam.radius < (this._lobby ? 7400 : 5600)
                 : label.major ? (inSelArea ? cam.radius < 5800 : cam.radius < 4200)
                 : (inSelArea ? cam.radius < 4600 : cam.radius < 2300);
             let show = this._labelsOn && !(label.realmLabel && ['religion', 'hre'].includes(this._layer))

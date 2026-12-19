@@ -151,6 +151,13 @@ const EUGame3D = {
         world.onSelect(meta => this.select(meta));
         if (world.onHover && hud.showHover) world.onHover((p, point, row) => hud.showHover(p, point, row));
         if (world.onCancel) world.onCancel(() => { if (hud._onViewAction) hud._onViewAction('cancel'); });
+        // The lobby frame depends on the window: a resize (or the first real
+        // layout after load) frames the Scenario's theatre again.
+        if (world.onResize) world.onResize(() => {
+            if (this.view && this.view.phase !== 'lobby') return;
+            clearTimeout(this._reframeTimer);
+            this._reframeTimer = setTimeout(() => { this._lobbyFrameKey = ''; this._applyScenarioPreview(this.view, false); }, 120);
+        });
         if (typeof EUI18n !== 'undefined' && typeof EUI18n.onChange === 'function') {
             EUI18n.onChange(() => {
                 if (this.world && typeof this.world.refreshLabels === 'function') this.world.refreshLabels();
@@ -269,7 +276,12 @@ const EUGame3D = {
         this.world.setScenarioPreview({ realms, offLimits, seats, holdings, offLimitsSeas: sc && sc.offLimitsSeas || pv.offLimitsSeas || [] });
         if (repaint) this.world.applyView(board);
         const frameKey = pv.scenario + '|' + side;
-        if (frameKey !== this._lobbyFrameKey) { this._lobbyFrameKey = frameKey; this._frameLobbyScenario(realms, offLimits, holdings); }
+        if (frameKey !== this._lobbyFrameKey) {
+            this._lobbyFrameKey = frameKey;
+            this._frameLobbyScenario(realms, offLimits, holdings);
+            // Once more after layout: panels measured at their final size.
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { if (this._lobbyFrameKey === frameKey) this._frameLobbyScenario(realms, offLimits, holdings); });
+        }
     },
     /** Province → Realm from the printed setup cards of the Realms at the table
      *  (the Scenario's own setups row first, then the card of the board side), so
@@ -320,7 +332,8 @@ const EUGame3D = {
         // The theatre's centre sits in the left-centre of the open window (the
         // eye's resting point between the title column and the panel), with the
         // rest of the map to its right as context, and nothing under the panel.
-        const pose = typeof this.world.fitPoints === 'function' ? this.world.fitPoints(points, rect, .5, { x: .3, y: .46 }) : null;
+        const W = typeof window !== 'undefined' && window.innerWidth || 1920, H = typeof window !== 'undefined' && window.innerHeight || 1080;
+        const pose = typeof this.world.fitPoints === 'function' ? this.world.fitPoints(points, rect, .5, { px: W * .42, py: H * .47 }) : null;
         if (pose) return this.world.focus(pose.x, pose.z, pose.radius, pose.beta);
         const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
         const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
