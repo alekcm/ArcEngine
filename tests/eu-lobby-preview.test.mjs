@@ -32,7 +32,7 @@ test('a scenario preview greys Realms off the table and keeps the ones playing',
     assert.equal(w._displayOwner('sweden'), 'sweden');
 });
 
-test('the lobby board hides the capitals of Realms that are not at the table instead of dimming them', () => {
+test('the lobby board hides the towns of Realms that are not at the table instead of dimming them', () => {
     const w = app();
     w.setScenarioPreview({ realms: ['france', 'england'], offLimits: [], seats: { france: { name: 'Вы', bot: false }, england: { name: 'Бот', bot: true } } });
     const classes = new Map();
@@ -46,7 +46,7 @@ test('the lobby board hides the capitals of Realms that are not at the table ins
     w.applyView({ phase: 'lobby', seats: [], mats: {} });
     assert.equal(classes.get('Paris:lobby-hidden'), false);
     assert.equal(classes.get('Stockholm:lobby-hidden'), true, 'an absent Realm shows no capital');
-    assert.equal(classes.get('Uppsala:lobby-hidden'), false, 'ordinary towns stay as they were');
+    assert.equal(classes.get('Uppsala:lobby-hidden'), true, 'towns of an absent Realm are unnamed too');
 });
 
 test('capital labels name the player or the bot sitting on that Realm', () => {
@@ -90,4 +90,25 @@ test('the HUD publishes the chosen scenario roster, bots and closed Areas as the
     assert.equal(nap.realms.length, 6);
     hud._selectScenario('S1-06', false);
     assert.ok(hud.lobbyPreview().bots.length >= 1, 'S1-06 seats printed bots');
+});
+
+test('a Realm whose card deals it another owner\u2019s atlas lands is shown on those lands (Persia on 1444, Netherlands options)', () => {
+    const w = app();
+    w.setScenarioPreview({ realms: ['persia', 'netherlands'], offLimits: [], seats: {}, holdings: { Tabriz: 'persia', Amsterdam: 'netherlands' } });
+    assert.equal(w._displayOwnerOf('Tabriz', 'qara-qoyunlu'), 'persia', 'the setup card wins over the atlas owner');
+    assert.equal(w._displayOwnerOf('Baghdad', 'qara-qoyunlu'), 'inactive', 'lands outside the card stay inactive');
+    assert.equal(w._displayOwnerOf('Amsterdam', 'holland'), 'netherlands');
+    w._lobby = false;
+    assert.equal(w._displayOwnerOf('Tabriz', 'qara-qoyunlu'), 'qara-qoyunlu', 'the game board shows the real owner');
+});
+
+test('the lobby camera fits the theatre into the window between the panels (projection-free fallback)', () => {
+    const w = app();
+    w.camera = { fov: .68, lowerRadiusLimit: 700, upperRadiusLimit: 29000 };
+    w.engine = { getRenderingCanvas: () => ({ clientWidth: 1920, clientHeight: 920 }), getRenderWidth: () => 1920, getRenderHeight: () => 920 };
+    const pose = w.fitPoints([[-1500, 2000], [1500, 4000]], { left: 600, top: 46, right: 1418, bottom: 874 }, .5);
+    assert.ok(pose && pose.radius > 700 && pose.radius < 29000);
+    // The free window sits right of the screen centre, so the target moves left of the theatre's centre.
+    assert.ok(pose.x < 0, 'target west of the theatre centre: ' + pose.x);
+    assert.equal(w.fitPoints([], { left: 0, top: 0, right: 100, bottom: 100 }), null);
 });

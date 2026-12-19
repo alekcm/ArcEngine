@@ -265,30 +265,86 @@ const EUGame3D = {
             }
         }
         for (const id of realms) if (!seats[id]) seats[id] = { name: botTag, bot: true };
-        this.world.setScenarioPreview({ realms, offLimits, seats, offLimitsSeas: sc && sc.offLimitsSeas || pv.offLimitsSeas || [] });
+        const holdings = this._previewHoldings(pv.scenario, realms, side || (this.map && this.map.year) || 1444);
+        this.world.setScenarioPreview({ realms, offLimits, seats, holdings, offLimitsSeas: sc && sc.offLimitsSeas || pv.offLimitsSeas || [] });
         if (repaint) this.world.applyView(board);
         const frameKey = pv.scenario + '|' + side;
-        if (frameKey !== this._lobbyFrameKey) { this._lobbyFrameKey = frameKey; this._frameLobbyScenario(realms, offLimits); }
+        if (frameKey !== this._lobbyFrameKey) { this._lobbyFrameKey = frameKey; this._frameLobbyScenario(realms, offLimits, holdings); }
+    },
+    /** Province → Realm from the printed setup cards of the Realms at the table
+     *  (the Scenario's own setups row first, then the card of the board side), so
+     *  Persia on the 1444 side or Castile on the 1618 side are shown on the lands
+     *  their card deals them, not left grey because the atlas prints another owner. */
+    _previewHoldings(scenarioId, realms, year) {
+        const out = {};
+        if (typeof EU_DATA === 'undefined' || !EU_DATA.realms || !Array.isArray(EU_DATA.realms.realms)) return out;
+        const sc = (EU_DATA.scenarios && EU_DATA.scenarios.scenarios || []).find(x => x.id === scenarioId) || null;
+        const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
+        const nameOf = raw => { try { return (G && typeof G.provinceName === 'function' && G.provinceName(raw, year)) || null; } catch (e) { return null; } };
+        for (const id of realms || []) {
+            const realm = EU_DATA.realms.realms.find(r => r.id === id);
+            if (!realm) continue;
+            const card = (sc && sc.setups && sc.setups[id]) || (year === 1618 ? realm.setup1618 : realm.setup) || null;
+            if (!card) continue;
+            // A card with a Province choice (Netherlands) lists its options: the
+            // lobby shows every option, the pick is made at the table.
+            const options = Array.isArray(card.provinceOptions) ? card.provinceOptions.flat() : [];
+            const listed = (card.provinces || []).concat(card.distantProvinces || [], options, card.capital ? [{ name: card.capital }] : []);
+            for (const p of listed) {
+                const raw = p && (p.name || p);
+                if (!raw) continue;
+                const name = nameOf(raw) || String(raw);
+                if (this.map && this.map.provinceByName && !this.map.provinceByName[name]) continue;
+                out[name] = id;
+            }
+            for (const area of card.areas || []) {
+                let members = [];
+                try { members = (G && typeof G.area === 'function' && G.area(area, year) || {}).provinces || []; } catch (e) { members = []; }
+                for (const name of members) if (!this.map || !this.map.provinceByName || this.map.provinceByName[name]) out[name] = id;
+            }
+        }
+        return out;
     },
     /** Point the lobby camera at the Scenario's theatre: the lands of its Realms
      *  framed in the part of the screen the lobby panels leave open. */
-    _frameLobbyScenario(realms, offLimits) {
+    _frameLobbyScenario(realms, offLimits, holdings = null) {
         if (!this.map || !this.world || typeof this.world.focus !== 'function') return;
         const closed = new Set(offLimits || []);
         const set = new Set(realms || []);
-        let pts = this.map.provinces.filter(p => set.has(p.owner) && !closed.has(p.area) && p.board === 'europe');
+        const ownerOf = p => (holdings && holdings[p.name]) || p.owner;
+        let pts = this.map.provinces.filter(p => set.has(ownerOf(p)) && !closed.has(p.area) && p.board === 'europe');
         if (!pts.length) pts = this.map.provinces.filter(p => !closed.has(p.area) && p.board === 'europe');
         if (!pts.length) return;
-        const xs = pts.map(p => p.x), zs = pts.map(p => p.z);
+        const points = pts.map(p => [p.x, p.z]);
+        const rect = this._lobbyFreeRect();
+        const pose = typeof this.world.fitPoints === 'function' ? this.world.fitPoints(points, rect, .5) : null;
+        if (pose) return this.world.focus(pose.x, pose.z, pose.radius, pose.beta);
+        const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
         const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
         const aspect = typeof window !== 'undefined' && window.innerHeight ? window.innerWidth / window.innerHeight : 1.7;
         const fovTan = Math.tan((this.world.camera && this.world.camera.fov || .68) / 2);
         const needW = (maxX - minX) * 1.35 + 900, needH = (maxZ - minZ) * 1.35 + 900;
-        // Only the middle ~45% of the width is free of lobby panels.
         const radius = Math.max(1400, Math.min(26000, Math.max(needW / (2 * fovTan * aspect * .45), needH / (2 * fovTan * .78))));
         const viewW = radius * 2 * fovTan * aspect;
-        const cx = (minX + maxX) / 2 - viewW * .05, cz = (minZ + maxZ) / 2;
-        this.world.focus(cx, cz, radius);
+        this.world.focus((minX + maxX) / 2 - viewW * .05, (minZ + maxZ) / 2, radius);
+    },
+    /** The part of the screen the lobby leaves open: right of the title column
+     *  and the Realm caption, left of the scenario panel. Measured from the DOM,
+     *  so a narrower window or a taller caption narrows the window too. */
+    _lobbyFreeRect() {
+        const W = typeof window !== 'undefined' && window.innerWidth || 1920, H = typeof window !== 'undefined' && window.innerHeight || 1080;
+        let left = W * .31, right = W * .74, top = H * .06, bottom = H * .94;
+        const root = this.hud && this.hud.root && typeof this.hud.root.querySelector === 'function' ? this.hud.root : (typeof document !== 'undefined' ? document : null);
+        if (root && typeof root.querySelectorAll === 'function') {
+            const measure = sel => Array.from(root.querySelectorAll(sel) || []).map(el => typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null).filter(r => r && r.width > 0 && r.height > 0);
+            const lefts = measure('#eu-lobby .lobby-heading, #eu-lobby .realm-introduction, #eu-lobby .lobby-caption');
+            const panels = measure('#eu-lobby .lobby-panel');
+            if (lefts.length) left = Math.max(...lefts.map(r => r.right));
+            if (panels.length) right = Math.min(...panels.map(r => r.left));
+            if (lefts.length || panels.length) { top = H * .05; bottom = H * .95; }
+        }
+        if (right - left < W * .25) { left = W * .31; right = W * .74; }
+        return { left, top, right, bottom };
     },
     _cancelStart(message) {
         this._pendingStart = null;

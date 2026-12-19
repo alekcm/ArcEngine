@@ -701,6 +701,11 @@ const EUHud = {
     },
 
     showLobby(view, connected) {
+        if (this._inShowLobby) return;
+        this._inShowLobby = true;
+        try { this._showLobby(view, connected); } finally { this._inShowLobby = false; }
+    },
+    _showLobby(view, connected) {
         const L = (key, vars) => t(key, vars);
         if (!this._els.lobby) return;
         this._lobbyView = view; this._lobbyConnected = connected;
@@ -811,6 +816,8 @@ const EUHud = {
         this._scenarioListKey = '';
         this._renderScenario();
         this._renderScenarioList();
+        // The start button and the status line name the chosen Scenario.
+        if (changed && this._lobbyVisible && !this._inShowLobby) this.showLobby(this._lobbyView, this._lobbyConnected);
         if (changed && notify && this._onLobby) {
             this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [] });
         }

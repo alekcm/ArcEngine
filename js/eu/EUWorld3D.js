@@ -1044,7 +1044,7 @@ const EUWorld3D = {
         // inspector show the actual owner, even in a shared Area.
         let color = BABYLON.Color3.Black(), weight = 0;
         for (const p of members) {
-            const owner = this._displayOwner(this._ownerRows.has(p.name) ? EUPresentation.owner(this._ownerRows.get(p.name)) : p.owner);
+            const owner = this._displayOwnerOf(p.name, this._ownerRows.has(p.name) ? EUPresentation.owner(this._ownerRows.get(p.name)) : p.owner);
             const n = p.size ? 2 : 1;
             color.addInPlace(BABYLON.Color3.FromHexString(this.colorForRealm(owner)).scale(n)); weight += n;
         }
@@ -1086,10 +1086,10 @@ const EUWorld3D = {
      *  inactive (grey), their towns are plain, and the preview's closed Areas
      *  join the server's. `null` clears it. */
     setScenarioPreview(preview) {
-        const key = preview ? JSON.stringify([[...preview.realms || []], preview.offLimits || [], preview.seats || {}, preview.offLimitsSeas || []]) : '';
+        const key = preview ? JSON.stringify([[...preview.realms || []], preview.offLimits || [], preview.seats || {}, preview.offLimitsSeas || [], preview.holdings || {}]) : '';
         if (key === this._previewKey) return;
         this._previewKey = key;
-        this._preview = preview ? { realms: new Set(preview.realms || []), offLimits: new Set(preview.offLimits || []), seats: preview.seats || {}, offLimitsSeas: new Set(preview.offLimitsSeas || []) } : null;
+        this._preview = preview ? { realms: new Set(preview.realms || []), offLimits: new Set(preview.offLimits || []), seats: preview.seats || {}, offLimitsSeas: new Set(preview.offLimitsSeas || []), holdings: preview.holdings || {} } : null;
         this._previewDirty = true;
     },
     /** Sea Zones the Scenario closes: their names fade and a dark wash marks the
@@ -1122,6 +1122,13 @@ const EUWorld3D = {
     _displayOwner(owner) {
         if (!owner || !this._lobby || !this._preview) return owner;
         return this._preview.realms.has(owner) ? owner : 'inactive';
+    },
+    /** The owner of a named Province as the lobby board shows it: the setup card
+     *  of a Realm at the table wins over the atlas owner (Persia's Tabriz, 1618
+     *  Castile's Madrid), the rest follows `_displayOwner`. */
+    _displayOwnerOf(name, owner) {
+        if (this._lobby && this._preview && this._preview.holdings && this._preview.holdings[name]) return this._preview.holdings[name];
+        return this._displayOwner(owner);
     },
 
     _buildCities() {
@@ -2081,16 +2088,17 @@ const EUWorld3D = {
                     ally,
                     allyMine: !!(ally && ally === myId),
                 };
-                const shown = this._displayOwner(owner);
-                if (this._lobby && this._preview && label.capital && owner && shown !== 'inactive' && this._preview.seats[owner]) st.seat = this._preview.seats[owner];
+                const shown = this._displayOwnerOf(label.province, owner);
+                if (this._lobby && this._preview && label.capital && shown !== 'inactive' && this._preview.seats[shown]) st.seat = this._preview.seats[shown];
                 if (st.war || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally || st.seat) cityStatus.set(label.province, st);
                 label.el.style.setProperty('--city-owner', this.colorForRealm(shown));
                 if (label.el.classList && typeof label.el.classList.toggle === 'function') {
                     label.el.classList.toggle('inactive', shown === 'inactive');
-                    // The lobby board names only the capitals of the Realms at the table.
-                    label.el.classList.toggle('lobby-hidden', !!(this._lobby && this._preview && label.capital && shown === 'inactive'));
+                    // The lobby board names only the towns of the Realms at the
+                    // table: every town of a Realm that is not playing stays unnamed.
+                    label.el.classList.toggle('lobby-hidden', !!(this._lobby && this._preview && shown === 'inactive'));
                 }
-                this._syncCityLabel(label, shown === 'inactive' ? null : owner, cityStatus.get(label.province) || null);
+                this._syncCityLabel(label, shown === 'inactive' ? null : shown, cityStatus.get(label.province) || null);
             }
         }
         const tokens = [];
@@ -2144,7 +2152,7 @@ const EUWorld3D = {
     setProvinceOwner(name, realm) {
         const p = this._map.provinceByName[name], radius = this._cityRadii[name];
         if (!p || !radius) return;
-        realm = this._displayOwner(realm);
+        realm = this._displayOwnerOf(name, realm);
         const closed = this._offLimits.has(p.area), key = closed ? 'closed' : realm || 'neutral';
         let template = this._cityTemplates[key];
         if (!template) {
@@ -2178,6 +2186,71 @@ const EUWorld3D = {
     moveToken(token, province) { const p = this._map.provinceByName[province]; if (p && token._rec) this.moveTokenTo(token._rec, p.x, p.z); },
 
     onCancel(fn) { this._cancelCb = fn; },
+    /** Frame `points` ([x, z]) inside a screen rectangle `rect` ({left, top,
+     *  right, bottom} in CSS px) with the real camera projection: the lobby
+     *  panels cover both sides of the screen, so the theatre is fitted into the
+     *  window they leave open, not into the whole canvas. Returns the pose. */
+    fitPoints(points, rect, beta = .5) {
+        const cam = this.camera;
+        if (!cam || !points || !points.length) return null;
+        const canvas = typeof this.engine?.getRenderingCanvas === 'function' ? this.engine.getRenderingCanvas() : null;
+        const cw = canvas && canvas.clientWidth || (typeof window !== 'undefined' && window.innerWidth) || 1920;
+        const ch = canvas && canvas.clientHeight || (typeof window !== 'undefined' && window.innerHeight) || 1080;
+        const box = { left: Math.max(0, rect?.left ?? 0), top: Math.max(0, rect?.top ?? 0), right: Math.min(cw, rect?.right ?? cw), bottom: Math.min(ch, rect?.bottom ?? ch) };
+        if (box.right - box.left < 80 || box.bottom - box.top < 80) return null;
+        const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
+        let cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+        const canProject = typeof BABYLON !== 'undefined' && BABYLON.Vector3 && typeof cam.getViewMatrix === 'function' && typeof cam.getProjectionMatrix === 'function';
+        const fovTan = Math.tan((cam.fov || .68) / 2);
+        if (!canProject) {
+            const needW = Math.max(...xs) - Math.min(...xs) + 700, needH = (Math.max(...zs) - Math.min(...zs)) * Math.max(.35, Math.cos(beta)) + 700;
+            const freeW = (box.right - box.left) / cw, freeH = (box.bottom - box.top) / ch;
+            const aspect = cw / ch;
+            const radius = Math.max(cam.lowerRadiusLimit || 700, Math.min(cam.upperRadiusLimit || 29000, Math.max(needW / (2 * fovTan * aspect * freeW), needH / (2 * fovTan * freeH))));
+            const viewW = radius * 2 * fovTan * aspect, viewH = radius * 2 * fovTan / Math.max(.35, Math.cos(beta));
+            return { x: cx - viewW * ((box.left + box.right) / 2 / cw - .5), z: cz + viewH * ((box.top + box.bottom) / 2 / ch - .5), radius, beta };
+        }
+        const saved = { target: cam.target.clone(), radius: cam.radius, beta: cam.beta };
+        const w = this.engine.getRenderWidth(), h = this.engine.getRenderHeight();
+        const sx = cw / w, sy = ch / h;
+        const projectAll = (tx, tz, radius) => {
+            cam.target.set(tx, 25, tz); cam.radius = radius; cam.beta = beta;
+            const view = cam.getViewMatrix(true), proj = cam.getProjectionMatrix(true);
+            const m = view.multiply(proj), vp = cam.viewport.toGlobal(w, h);
+            let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity, behind = false;
+            for (const [x, z] of points) {
+                const q = BABYLON.Vector3.Project(new BABYLON.Vector3(x, 38, z), BABYLON.Matrix.Identity(), m, vp);
+                if (!(q.z > 0 && q.z < 1)) behind = true;
+                const px = q.x * sx, py = q.y * sy;
+                l = Math.min(l, px); r = Math.max(r, px); t = Math.min(t, py); b = Math.max(b, py);
+            }
+            return { l, t, r, b, behind };
+        };
+        const pad = 70;
+        const fits = (bb) => !bb.behind && bb.r - bb.l <= box.right - box.left - 2 * pad && bb.b - bb.t <= box.bottom - box.top - 2 * pad;
+        const centre = (radius) => {
+            // Move the target until the projected box sits in the middle of the window.
+            for (let i = 0; i < 4; i++) {
+                const bb = projectAll(cx, cz, radius);
+                const dx = (box.left + box.right) / 2 - (bb.l + bb.r) / 2, dy = (box.top + box.bottom) / 2 - (bb.t + bb.b) / 2;
+                if (Math.abs(dx) < 1 && Math.abs(dy) < 1) break;
+                // Screen x grows with world x; screen y grows as world z falls
+                // (the camera looks up the map from the south).
+                const perPxX = radius * 2 * fovTan * (cw / ch) / cw, perPxY = perPxX / Math.max(.35, Math.cos(beta));
+                cx -= dx * perPxX; cz += dy * perPxY;
+            }
+            return projectAll(cx, cz, radius);
+        };
+        let lo = cam.lowerRadiusLimit || 700, hi = cam.upperRadiusLimit || 29000;
+        if (!fits(centre(hi))) lo = hi;
+        for (let i = 0; i < 18 && hi - lo > 25; i++) {
+            const mid = (lo + hi) / 2;
+            if (fits(centre(mid))) hi = mid; else lo = mid;
+        }
+        centre(hi);
+        cam.target.copyFrom(saved.target); cam.radius = saved.radius; cam.beta = saved.beta;
+        return { x: cx, z: cz, radius: hi, beta };
+    },
     focus(x, z, radius, beta) {
         if (!this.camera) return;
         this._stopInertia();
