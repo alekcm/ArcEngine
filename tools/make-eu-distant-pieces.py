@@ -7,18 +7,20 @@ then writes two display layers back into the atlas (both sides):
   distantPieces[name]  — the land a settled node colours: the Voronoi region
                          of the node together with its half of every road out
                          of it, clipped to the coastline and away from Europe's
-                         Areas. All playable non-European land is assigned;
-                         road neighbours meet at their shared route.
+                         Areas. All playable non-European land is assigned,
+                         with inhabited landmasses partitioned by local nodes.
+                         Greenland is decorative and has no playable area.
   distantBoards[board] — the whole theatre of a distant board (its land AND
                          waters): the union of its nodes' Voronoi cells inside
-                         the frame, minus Europe. Shaded when a Scenario closes
-                         the board entirely.
+                         the frame, minus Europe. Retained as atlas metadata;
+                         the renderer shades closed sea zones independently.
 
 Run:  node tools/eu-distant-nodes.mjs /tmp/eu-distant-nodes.json
       python tools/make-eu-distant-pieces.py /tmp/eu-distant-nodes.json
 Requires Shapely >= 2, NumPy and mapbox-earcut (build-time only).
 """
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -105,6 +107,16 @@ def main():
     land = rings_to_geometry(atlas['land'][0]['rings'])
     if not land.is_valid:
         land = land.buffer(0)
+    land_parts = list(land.geoms) if hasattr(land, 'geoms') else [land]
+    # Greenland is decorative on this board: neither Canada nor Hudson Bay
+    # has a printed land connection to it. Keep it unassigned on both sides.
+    west, east, south, north = atlas['projection']['bounds']
+    miller = lambda lat: 1.25 * math.log(math.tan(math.pi / 4 + .4 * math.radians(lat)))
+    greenland_point = Point(left + (-42 - west) / (east - west) * (right - left),
+                            bottom + (miller(72) - miller(south)) / (miller(north) - miller(south)) * (top - bottom))
+    greenland = next((part for part in land_parts if part.covers(greenland_point)), None)
+    if greenland is None:
+        raise ValueError('Could not locate Greenland in the atlas land geometry')
 
     for side, side_atlas in [('1444', atlas), ('1618', atlas['sides']['1618'])]:
         info = dump[side]
@@ -127,33 +139,52 @@ def main():
             mid = ((na['x'] + nb['x']) / 2, (na['z'] + nb['z']) / 2)
             generators[a].append(LineString([(na['x'], na['z']), mid]))
             generators[b].append(LineString([(nb['x'], nb['z']), mid]))
-        samples, owners, seen = [], [], set()
-        # European anchors shape the road ends but must not compete for land:
-        # their Voronoi cells outside Europe used to leave unassigned strips.
-        for key in node_points:
-            segs = generators[key]
-            for seg in segs:
-                steps = max(1, int(seg.length // 30))
-                for k in range(steps + 1):
-                    p = seg.interpolate(k / steps, normalized=True)
-                    q = (round(p.x, 1), round(p.y, 1))
-                    if q in seen:
-                        continue
-                    seen.add(q)
-                    samples.append(Point(q)); owners.append(key)
-        cells = voronoi_polygons(MultiPoint(samples), extend_to=frame.buffer(500), ordered=True)
-        regions = {}
-        for key, cell in zip(owners, cells.geoms):
-            regions.setdefault(key, []).append(cell)
+        def partition(keys):
+            samples, owners, seen = [], [], set()
+            for key in keys:
+                for seg in generators[key]:
+                    steps = max(1, int(seg.length // 30))
+                    for k in range(steps + 1):
+                        p = seg.interpolate(k / steps, normalized=True)
+                        q = (round(p.x, 1), round(p.y, 1))
+                        if q in seen:
+                            continue
+                        seen.add(q)
+                        samples.append(Point(q)); owners.append(key)
+            if len(samples) == 1:
+                return {owners[0]: frame}
+            cells = voronoi_polygons(MultiPoint(samples), extend_to=frame.buffer(500), ordered=True)
+            regions = {}
+            for key, cell in zip(owners, cells.geoms):
+                regions.setdefault(key, []).append(cell)
+            return {key: unary_union(cells).intersection(frame) for key, cells in regions.items()}
+
+        # The global cells cover small islands without a local node. Large land
+        # masses with nodes are partitioned again using *only* their own nodes:
+        # this prevents Timor or Papua from acquiring a slice of Australia.
+        global_regions = partition(node_points)
+        home = {key: min(range(len(land_parts)), key=lambda i: land_parts[i].distance(pt))
+                for key, pt in node_points.items()}
+        local_keys = {}
+        for key, index in home.items():
+            local_keys.setdefault(index, []).append(key)
+        local_land = unary_union([land_parts[i] for i in local_keys])
+        free_land = land.difference(local_land).difference(greenland).difference(europe)
+        local_pieces = {}
+        for index, keys in local_keys.items():
+            region_by_key = partition(keys)
+            playable = land_parts[index].difference(europe)
+            for key in keys:
+                local_pieces[key] = region_by_key[key].intersection(playable)
+
         pieces, boards = {}, {}
         for n in nodes:
             key = n['key']
-            region = unary_union(regions.get(key, [])).intersection(frame)
-            # The full partition covers all land outside the European tiles.
-            # Do not independently simplify neighbours: that opens thin seams.
-            piece = region.intersection(land).difference(europe)
+            region = global_regions[key]
+            # Preserve matching borders; independent simplification opens seams.
+            piece = local_pieces[key].union(region.intersection(free_land))
             if piece.is_empty or piece.area < 50:
-                piece = Point(n['x'], n['z']).buffer(60, quad_segs=10).intersection(land)
+                piece = Point(n['x'], n['z']).buffer(60, quad_segs=10).intersection(land).difference(greenland)
             pieces[key] = geometry_data(piece)
             boards.setdefault(n['board'], []).append(region)
         side_atlas['distantPieces'] = pieces

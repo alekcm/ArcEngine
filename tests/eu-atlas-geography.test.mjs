@@ -156,6 +156,9 @@ test('dissolved imperial outline has no internal city or Area edges; ribbons fol
 
 test('both map sides partition the whole playable world land into European or distant areas', () => {
     const land = atlas.land[0].rings; // Antarctica is decorative, not a playable area.
+    // Greenland is decorative as well; it has no printed playable Area.
+    const greenland = land.find(r => inside(project(-42, 72), [r]));
+    assert.ok(greenland, 'Greenland coastline exists');
     const makeShapes = tiles => Object.entries(tiles).map(([key, t]) => {
         const points = t.rings.flat();
         return { key, rings: t.rings, minX: Math.min(...points.map(p => p[0])), maxX: Math.max(...points.map(p => p[0])),
@@ -169,11 +172,40 @@ test('both map sides partition the whole playable world land into European or di
         let checked = 0;
         for (let x = -12457; x < 12600; x += 337) for (let z = -7941; z < 8100; z += 337) {
             const p = { x, z };
-            if (!inside(p, land) || european.some(s => contains(p, s))) continue;
+            if (!inside(p, land) || inside(p, [greenland]) || european.some(s => contains(p, s))) continue;
             const owners = distant.filter(s => contains(p, s));
             assert.equal(owners.length, 1, `${year}: unassigned or overlapping land at ${x}, ${z}: ${owners.map(s => s.key)}`);
             checked++;
         }
         assert.ok(checked > 200, `${year}: sampled distant continents`);
+    }
+});
+
+function project(lon, lat) {
+    const { bounds: [west, east, south, north], frame: [left, bottom, right, top] } = atlas.projection;
+    const miller = deg => 1.25 * Math.log(Math.tan(Math.PI / 4 + .4 * deg * Math.PI / 180));
+    return { x: left + (lon - west) / (east - west) * (right - left),
+        z: bottom + (miller(lat) - miller(south)) / (miller(north) - miller(south)) * (top - bottom) };
+}
+
+test('Australia is split only among its own territories and Greenland remains unassigned', () => {
+    const land = atlas.land[0].rings;
+    const australia = land.find(r => inside(project(134, -25), [r]));
+    const greenland = land.find(r => inside(project(-42, 72), [r]));
+    assert.ok(australia && greenland);
+    for (const [year, side] of [['1444', atlas], ['1618', atlas.sides['1618']]]) {
+        const pieces = Object.entries(side.distantPieces);
+        for (let lon = 112; lon <= 154; lon += 2) for (let lat = -44; lat <= -11; lat += 2) {
+            const p = project(lon, lat);
+            if (!inside(p, [australia])) continue;
+            const owners = pieces.filter(([, tile]) => inside(p, tile.rings)).map(([key]) => key);
+            assert.equal(owners.length, 1, `${year}: Australia ${lon}, ${lat}`);
+            assert.ok(['WESTERN AUSTRALIA', 'SOUTHERN AUSTRALIA', 'EASTERN AUSTRALIA'].includes(owners[0]), `${year}: ${owners} on Australia`);
+        }
+        for (let lon = -60; lon <= -20; lon += 3) for (let lat = 60; lat <= 82; lat += 2) {
+            const p = project(lon, lat);
+            if (!inside(p, [greenland])) continue;
+            assert.equal(pieces.some(([, tile]) => inside(p, tile.rings)), false, `${year}: Greenland ${lon}, ${lat}`);
+        }
     }
 });

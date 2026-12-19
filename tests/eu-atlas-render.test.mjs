@@ -605,7 +605,13 @@ test('out-of-play water is tinted by zone and distant land is painted in pieces,
         assert.equal(piece('CALIFORNIA').isEnabled(), true, 'an uncolonised Territory remains visible in neutral colour');
         assert.equal(piece('CALIFORNIA').material.diffuseColor.toHexString().toLowerCase(), '#a3a58c');
         const outline = key => env.scene.getMeshByName('pieceBorder:' + key);
-        assert.ok(outline('AMAZONAS').isEnabled() && outline('CALIFORNIA').isEnabled(), 'settled and unclaimed pieces both have boundaries');
+        assert.ok(outline('AMAZONAS').isEnabled() && !outline('CALIFORNIA').isEnabled(), 'unclaimed areas have no border');
+        world._ownerRows.set('CALIFORNIA', { name: 'CALIFORNIA', owner: 'castile' });
+        world._refreshDistantPaint();
+        assert.ok(outline('CALIFORNIA').isEnabled(), 'claiming a territory reveals its border');
+        world._ownerRows.delete('CALIFORNIA');
+        world._refreshDistantPaint();
+        assert.ok(!outline('CALIFORNIA').isEnabled(), 'removing the colony hides the border again');
         assert.equal(outline('AMAZONAS').color.toHexString().toLowerCase(), '#101416', 'the outline is black, unlike the pale roads');
         assert.ok(piece('CHILE').isEnabled(), 'a native-held distant town paints its piece too');
         world._schematic = true; world._refreshDistantPaint();

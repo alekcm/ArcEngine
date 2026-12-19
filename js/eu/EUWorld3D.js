@@ -1430,10 +1430,10 @@ const EUWorld3D = {
             if (!mesh) continue;
             mesh.isPickable = true; mesh.metadata = { kind: 'area', name: key };
             mesh.setEnabled(false);
-            // Every piece, including an unclaimed one, has a subdued boundary
-            // so that no land reads as an anonymous gap between Areas.
+            // Neutral territory is pickable but has no visible political boundary.
             const border = this._lines('pieceBorder:' + key, data.rings || [], 33.25, '#101416', .85);
-            if (border) { border.setEnabled(false); mesh.onEnabledStateChangedObservable.add(() => border.setEnabled(mesh.isEnabled(false))); }
+            if (border) border.setEnabled(false);
+            mesh._areaBorder = border;
             this._distantPieces[key] = mesh;
         }
     },
@@ -1453,11 +1453,13 @@ const EUWorld3D = {
         const political = this._layer === 'political' || this._layer === 'trade';
         for (const [key, mesh] of Object.entries(this._distantPieces)) {
             const closed = this._offLimits.has(key);
-            const owner = !closed && political ? this._distantOwner(key) : null;
+            const actualOwner = this._distantOwner(key);
+            const owner = !closed && political ? actualOwner : null;
             const mat = this._mat('piece:' + (closed ? 'closed' : owner || 'neutral'),
                 closed ? CLOSED_LAND_COLOR : owner ? this.colorForRealm(owner) : '#a3a58c');
             mat.diffuseTexture = this._landTexture;
             mesh.material = mat; mesh.setEnabled(true);
+            if (mesh._areaBorder) mesh._areaBorder.setEnabled(!!actualOwner);
             mesh.metadata.offLimits = closed;
             mesh.position.y = closed ? CLOSED_LAND_LIFT : 0;
         }
