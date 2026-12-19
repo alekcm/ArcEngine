@@ -23,6 +23,14 @@ const PINS = {
 const BANNER_RIGHT = new Set([0, 1, 5, 6, 9, 12, 13]);
 /** «Скеллиге»: the divisions of the Dagon track under his location (index 0 = the bottom one). */
 const DAGON_TRACK = [[2035, 1300], [2035, 1100], [2035, 905], [2035, 715]];
+// Dagon's printed circles sit on the table just outside the map crop. Keep those original
+// world-space centers even though the temporary board-extension mesh has been removed.
+const dagonSpot = track => {
+    const [, y] = DAGON_TRACK[Math.min(track, DAGON_TRACK.length - 1)];
+    const onTrack = pxWorld([2035, y]);
+    onTrack.x = -MAP_W / 2 - MAP_W * 65 / 3375;
+    return onTrack;
+};
 const pxWorld = ([x, y]) => new BABYLON.Vector3(((x - 2050) / 3375 - 0.5) * MAP_W, 0, (0.5 - (y - 270) / 2777) * MAP_H);
 const MAP_W = 16, MAP_H = 16 * 2777 / 3375;
 // School crests, measured on continent.jpg in image pixels.
@@ -197,17 +205,6 @@ export class Board {
         const sm = new BABYLON.StandardMaterial('sm', scene);
         sm.diffuseColor = new BABYLON.Color3(0.13, 0.11, 0.09); sm.specularColor = new BABYLON.Color3(0, 0, 0);
         slab.material = sm; slab.receiveShadows = true; slab.isPickable = false;
-        // The printed lower Dagon spaces are outside the map crop, on the wooden margin. Restore
-        // that strip from the scan instead of placing his miniature over the danger text.
-        const trackW = MAP_W * 130 / 3375;
-        const trackBase = BABYLON.MeshBuilder.CreateBox('trackBase', { width: trackW, depth: MAP_H, height: 0.12 }, scene);
-        trackBase.position.set(-MAP_W / 2 - trackW / 2, -0.065, 0);
-        trackBase.material = sm; trackBase.isPickable = false;
-        const track = BABYLON.MeshBuilder.CreateGround('dagonTrack', { width: trackW, height: MAP_H }, scene);
-        track.position.set(-MAP_W / 2 - trackW / 2, 0.001, 0);
-        const trackMat = toonMaterial(scene, 'dagonTrackMat', '#ffffff', BOARD_TOON);
-        trackMat.diffuseTexture = new BABYLON.Texture('assets/dagon-track.jpg', scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
-        trackMat.specularColor = new BABYLON.Color3(0, 0, 0); track.material = trackMat; track.receiveShadows = true; track.isPickable = false;
         const map = this.map = BABYLON.MeshBuilder.CreateGround('map', { width: MAP_W, height: MAP_H }, scene);
         map.position.y = 0.0;
         // the same toon lighting as the relief regions (relief.js), so they meet the flat board without a seam
@@ -539,10 +536,10 @@ export class Board {
         for (const n of sk.islands) if (!st.tiles[n]) { st.tiles[n] = this.makeIslandTile(n); this.appear(st.tiles[n]); }
         // Dagon's miniature advances on the track, then stands in his printed location.
         const fightingDagon = !!(fight && fight.kind === 'monster' && fight.mon === 'DAGON');
-        const target = track => fightingDagon ? this.combatSpot(30, 1) : track >= DAGON_TRACK.length ? this.ground(pinWorld(30)) : this.ground(pxWorld(DAGON_TRACK[track]));
+        const target = track => this.ground(dagonSpot(track));
         if (!st.mini) {
             const m = st.mini = { mon: 'DAGON', loading: true, track: sk.track };
-            const made = await this.makeModel('DAGON', '#3a6a6a', 0.8, 'skmini');
+            const made = await this.makeModel('DAGON', '#3a6a6a', 1.15, 'skmini');
             if (st.mini !== m) { disposeOwned(made.root); return; }
             Object.assign(m, made, { loading: false });
             made.root.position = target(st.desiredTrack);
