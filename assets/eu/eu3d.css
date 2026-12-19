@@ -1698,7 +1698,16 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .lobby-invite input { flex: 1; min-width: 0; }
 .lobby-invite small { color: #e4bf7d; }
 
-.draw-selector { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: #10282feF; border: 1px solid #c9b07488; color: #f2ead2; pointer-events: auto; font-size: 11px; }
+.turn-prompt:has(+ .draw-selector:not([hidden])) { margin-right: 0; }
+.draw-selector { display: flex; align-items: center; gap: 6px; min-width: 0; margin-right: auto; overflow-x: auto; color: #f2ead2; font-size: 11px; scrollbar-width: thin; }
 .draw-selector[hidden] { display: none; }
-.draw-selector button { padding: 6px 9px; border: 1px solid #bda972; background: #2c4439; color: #f2ead2; cursor: pointer; }
+.draw-selector strong, .draw-selector button { flex: 0 0 auto; white-space: nowrap; }
+.draw-selector button { min-height: 38px; padding: 8px 12px; border: 1px solid #bda972; background: #2c4439; color: #f2ead2; cursor: pointer; }
+.draw-selector button:hover:not(:disabled) { background: #39493a; border-color: #e2c789; }
 .draw-selector button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 760px) {
+    .turn-prompt:has(+ .draw-selector:not([hidden])) { flex: 0 0 auto; min-width: 0; }
+    .draw-selector { flex: 1 1 180px; }
+    .draw-selector strong { display: none; }
+    .draw-selector button { min-height: 34px; padding: 7px 9px; font-size: 9px; }
+}

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 globalThis.EUPresentation = require('../js/eu/EUPresentation.js');
 globalThis.EUI18n = require('../js/eu/EUI18n.js');
@@ -192,4 +193,25 @@ test('automatic draw exposes deck choices and never shows manual phase advance',
     assert.equal(actions.draw.hidden,true); assert.equal(actions.phase.hidden,true);
     hud._view.draw.flow={stage:'missions',canFinishMissions:true,initial:false}; hud.setHand([]);
     assert.match(selector.innerHTML,/data-open-tab="missions"/); assert.match(selector.innerHTML,/data-finish-missions/);
+});
+
+
+test('deck selector is in the bottom action bar and does not reopen a collapsed hand', () => {
+    const source = readFileSync(new URL('../js/eu/EUHud.js', import.meta.url), 'utf8');
+    const hand = source.indexOf('<section id="eu-hand"');
+    const footer = source.indexOf('<footer id="eu-actions">', hand);
+    const selector = source.indexOf('data-draw-selector hidden', hand);
+    const footerEnd = source.indexOf('</footer>', footer);
+    assert.ok(hand < footer && footer < selector && selector < footerEnd);
+    assert.doesNotMatch(source, /выбор колоды находится над рукой/);
+    setup();
+    const nodes = {};
+    hud.root.querySelector = key => nodes[key] ||= { textContent:'', innerHTML:'', hidden:false, setAttribute() {} };
+    hud._els = { handCards:{ innerHTML:'' }, hand:{ classList:{ remove() { throw Error('hand was reopened'); } } } };
+    hud._handOpen = false; hud._handKey = ''; hud._keepCost = 0;
+    hud._view = { turn:{ phase:'draw' }, draw:{ flow:{ stage:'choose', initial:true, remaining:3, canChoose:true, available:{ ADM:true,DIP:true,MIL:true } } } };
+    hud.setHand([]);
+    assert.equal(hud._handOpen, false);
+    assert.equal(nodes['[data-draw-selector]'].hidden, false);
+    assert.match(nodes['[data-draw-selector]'].innerHTML, /data-draw-deck="ADM"/);
 });

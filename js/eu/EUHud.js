@@ -114,11 +114,11 @@ const EUHud = {
             <section id="eu-layer-legend" aria-label="Легенда слоя карты" aria-live="polite" hidden></section>
             <section id="eu-hand" aria-label="Карты в руке">
                 <button class="hand-heading" data-hand-toggle aria-expanded="true" data-i18n-title="hand.collapseTip" title="${esc(L('hand.collapseTip'))}">${icon('cards')}<span data-i18n="hud.hand">${esc(L('hud.hand'))}</span><b data-hand-count>0</b><small data-hand-note></small><kbd>H</kbd>${icon('chevron')}</button>
-                <div class="draw-selector" data-draw-selector hidden></div>
                 <div data-hand-cards></div>
             </section>
             <footer id="eu-actions">
                 <div class="turn-prompt"><span class="prompt-emblem" data-prompt-icon>${icon('cards')}</span><div><small data-turn-active data-i18n="hud.prompt">${esc(L('hud.prompt'))}</small><strong data-prompt-title data-i18n="hud.promptDraw">${esc(L('hud.promptDraw'))}</strong><span data-prompt-note data-i18n="hud.promptNote">${esc(L('hud.promptNote'))}</span></div></div>
+                <div class="draw-selector" data-draw-selector hidden></div>
                 <div class="action-group army-actions">
                     ${[
                         ['move', 'act.move', `<button data-act="move">${icon('flag')}<span data-i18n="action.move">${esc(L('action.move'))}</span><kbd>M</kbd></button>`],
@@ -2148,12 +2148,10 @@ const EUHud = {
             selector.hidden = !(flow?.canChoose || flow?.canFinishMissions);
             if (flow?.canFinishMissions) {
                 selector.innerHTML = '<strong>Выбор миссий:</strong><button type="button" data-open-tab="missions">Открыть миссии</button><button type="button" data-finish-missions>Выбор миссий завершён</button>';
-                if (!this._handOpen) { this._handOpen = true; this._els.hand?.classList?.remove('collapsed'); this.root.querySelector('[data-hand-toggle]')?.setAttribute?.('aria-expanded', 'true'); }
             } else if (flow?.canChoose) {
-                selector.innerHTML = `<strong>${flow.stage === 'bonus' ? 'Дополнительная карта за 1 административную власть:' : `Выберите колоду · осталось ${flow.remaining}`}</strong>`
+                selector.innerHTML = `<strong>${flow.stage === 'bonus' ? 'Дополнительная карта за 1 административную власть:' : `Осталось: ${flow.remaining}`}</strong>`
                     + ['ADM','DIP','MIL'].map(deck => `<button type="button" data-draw-deck="${deck}" ${flow.available?.[deck] ? '' : 'disabled'}>${EUPresentation.esc(EUPresentation.deckLabel(deck))}</button>`).join('')
                     + (flow.stage === 'bonus' ? '<button type="button" data-draw-skip-bonus>Без дополнительной карты</button>' : '');
-                if (!this._handOpen) { this._handOpen = true; this._els.hand?.classList?.remove('collapsed'); this.root.querySelector('[data-hand-toggle]')?.setAttribute?.('aria-expanded', 'true'); }
             }
         }
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
@@ -2932,7 +2930,7 @@ const EUHud = {
         if (phase === 'draw' && this._view?.draw?.flow) {
             const f = this._view.draw.flow;
             title.draw = f.stage === 'missions' ? (f.canFinishMissions ? 'Выберите миссии' : 'Ожидание игроков') : f.stage === 'settle' ? (unpaid ? 'Выберите карты' : 'Ожидание игроков') : (f.canChoose ? 'Выберите колоду' : 'Ожидание выбора колоды');
-            note.draw = f.stage === 'missions' ? 'При желании замените миссии и подтвердите выбор.' : f.stage === 'settle' ? (f.initial ? 'До четырёх карт бесплатно; остальных назначьте или сбросьте.' : 'Оставьте или сбросьте карты; игра продолжится автоматически.') : 'Карты раздаются по очереди; выбор колоды находится над рукой.';
+            note.draw = f.stage === 'missions' ? 'При желании замените миссии и подтвердите выбор.' : f.stage === 'settle' ? (f.initial ? 'До четырёх карт бесплатно; остальных назначьте или сбросьте.' : 'Оставьте или сбросьте карты; игра продолжится автоматически.') : 'Карты раздаются по очереди; выберите колоду рядом.';
         }
         const pt = this.root.querySelector('[data-prompt-title]'); if (pt) pt.textContent = title[phase] || 'Подготовка кампании';
         const pn = this.root.querySelector('[data-prompt-note]'); if (pn) pn.textContent = note[phase] || 'Соединяемся с игровым сервером.';
