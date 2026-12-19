@@ -6,8 +6,7 @@ import { MONSTER, LOC } from '/shared/engine/util.mjs';
 import { toonMaterial } from './toon.js';
 import { markerArtwork } from './markers.mjs';
 import { markerOffset, shipOffset } from './marker-positions.mjs';
-import { Relief, BOARD_TOON, REGIONS, footPx } from './relief.js';
-import { chooseFigureSpot } from './figure-layout.mjs';
+import { Relief, BOARD_TOON, REGIONS } from './relief.js';
 import { boardScaling, reliefStepForAdapter } from './render-performance.mjs';
 import { disposeOwned } from './scene-resources.mjs';
 
@@ -23,9 +22,16 @@ const PINS = {
 /** Locations whose name banner is printed to the right of the badge (elsewhere it is to the left). */
 const BANNER_RIGHT = new Set([0, 1, 5, 6, 9, 12, 13]);
 /** «Скеллиге»: the divisions of the Dagon track under his location (index 0 = the bottom one). */
-const DAGON_TRACK = [[2035, 1300], [2035, 1100], [2035, 905], [2035, 715]];
+const DAGON_TRACK = [[2035, 1300], [2035, 1100], [2035, 905], [2035, 715], [2232, 430]];
 const pxWorld = ([x, y]) => new BABYLON.Vector3(((x - 2050) / 3375 - 0.5) * MAP_W, 0, (0.5 - (y - 270) / 2777) * MAP_H);
 const MAP_W = 16, MAP_H = 16 * 2777 / 3375;
+export const dagonSpot = track => {
+    const index = Math.min(track, DAGON_TRACK.length - 1);
+    const [x, y] = DAGON_TRACK[index];
+    const spot = pxWorld([x, y + (index === 4 ? 0 : 30)]);
+    if (index < 4) spot.x = -MAP_W / 2 + 0.18;
+    return spot;
+};
 // School crests, measured on continent.jpg in image pixels.
 const SCHOOL_CREST = { 0: [3712, 1578], 1: [1447, 345], 3: [3762, 141], 10: [2533, 1747], 15: [3944, 2312], 17: [3162, 2930] };
 const imageWorld = ([x, y]) => new BABYLON.Vector3((x / 4096 - 0.5) * MAP_W, 0, (0.5 - y / 3370) * MAP_H);
@@ -49,31 +55,13 @@ const badgeWorld = n => {
 };
 /** Board pins are in the pixels of the original scan; continent.jpg is its crop (4096 × 3370). */
 const pxImage = ([x, y]) => [(x - 2050) * 4096 / 3375, (y - 270) * 3370 / 2777];
-// Protect every action plaque, badge, school crest and built-up area, not only the target's.
-const FIGURE_OBSTACLES = [
-    ...Object.entries(PINS).filter(([n]) => +n <= 21).flatMap(([n, pin]) => {
-        const [x, y] = pxImage(pin), [dx, dy] = markerOffset(+n);
-        const plate = BANNER_RIGHT.has(+n) ? { x0: x + 22, y0: y - 60, x1: x + 350, y1: y + 68 }
-            : { x0: x - 350, y0: y - 60, x1: x - 22, y1: y + 68 };
-        return [plate, { x: x + dx, y: y + dy, r: 70 }];
-    }),
-    ...Object.values(SCHOOL_CREST).map(([x, y]) => ({ x, y, r: 65 })),
-    ...REGIONS.flatMap(r => r.buildings.map(b => ({ x: b.x, y: b.y, r: footPx(b) }))),
-    ...REGIONS.flatMap(r => r.props.filter(p => ['house', 'hut', 'longhouse', 'watchtower', 'ruin'].includes(p.kind))
-        .map(p => ({ x: p.x, y: p.y, r: p.kind === 'house' ? 30 : 20 }))),
-];
-const FIGURE_SPOTS = new Map();
-function figureSpot(loc, legendary) {
+export function figureSpot(loc, size = 1) {
     if (!PINS[loc] || +loc > 21) return pinWorld(loc).add(new BABYLON.Vector3(0.72, 0, 0.65));
-    const key = `${loc}:${legendary}`;
-    if (!FIGURE_SPOTS.has(key)) {
-        const [x, y] = pxImage(PINS[loc]), [dx, dy] = markerOffset(loc);
-        const radius = (legendary ? 0.625 : 0.41) * 256 + 8;
-        FIGURE_SPOTS.set(key, chooseFigureSpot([x + dx, y + dy], radius, FIGURE_OBSTACLES,
-            { x0: 28, y0: 28, x1: 4068, y1: 3342 }));
-    }
-    const p = FIGURE_SPOTS.get(key);
-    return imageWorld([p.x, p.y]);
+    const [x, y] = pxImage(PINS[loc]), [dx, dy] = markerOffset(loc);
+    const side = BANNER_RIGHT.has(+loc) ? 1 : -1;
+    // Keep the miniature beyond the city-name plaque; larger bases get a little more clearance.
+    const fromBadge = 320 + Math.max(1, Math.min(4, size)) * 15;
+    return imageWorld([x + dx + side * fromBadge, y + dy + 8]);
 }
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
 export const TERRAIN_HEX = { forest: '#3f9a3a', mountain: '#9aa0a8', water: '#2f86cf', joker: '#c49a3a' };
@@ -383,6 +371,10 @@ export class Board {
         }
     }
 
+    /** Fight positions flank the city pin so miniatures face one another across the map. */
+    combatSpot(loc, side) {
+        return this.ground(pinWorld(loc).add(new BABYLON.Vector3(side * 0.78, 0, 0.28)));
+    }
     /** Spots around a location: witchers on a small arc north of the badge, the monster to the east. */
     spot(loc, idx, count) {
         const base = pinWorld(loc).add(new BABYLON.Vector3(-0.72, 0, 0.65));
@@ -409,7 +401,7 @@ export class Board {
         return { root, model };
     }
 
-    async syncWitchers(all) {
+    async syncWitchers(all, fight = null) {
         // «Чародеи»: a mage has no location until it picks its start (setup).
         const players = all.filter(p => p.loc != null);
         const byLoc = {};
@@ -428,7 +420,13 @@ export class Board {
         for (const p of players) {
             const w = this.witchers[p.seat];
             if (!w || w.loading) continue;
-            const target = this.spot(p.loc, byLoc[p.loc].indexOf(p.seat), byLoc[p.loc].length);
+            let target = this.spot(p.loc, byLoc[p.loc].indexOf(p.seat), byLoc[p.loc].length);
+            let side = null;
+            if (fight && fight.kind === 'duel' && (p.seat === fight.att || p.seat === fight.def)) side = p.seat === fight.att ? -1 : 1;
+            else if (fight && fight.kind === 'monster' && p.seat === fight.seat) side = -1;
+            const loc = fight && fight.kind === 'monster' && fight.legend ? fight.loc : p.loc;
+            if (side != null && loc != null) target = this.combatSpot(loc, side);
+            w.root.rotation.y = side == null ? 0 : side < 0 ? Math.PI / 2 : -Math.PI / 2;
             if (w.loc !== p.loc) { this.hop(w.root, target); w.loc = p.loc; }
             else if (BABYLON.Vector3.Distance(w.root.position, target) > 0.01) this.slide(w.root, target);
         }
@@ -455,7 +453,7 @@ export class Board {
         });
     }
 
-    async syncMonsters(slots) {
+    async syncMonsters(slots, fight = null) {
         for (let i = 0; i < slots.length; i++) {
             const s = slots[i];
             const cur = this.monsters[i];
@@ -468,19 +466,33 @@ export class Board {
                 const m = this.monsters[i] = { mon: s.mon, loc, loading: true };
                 const made = await this.makeModel(s.mon, '#8a7a6a', [0, 0.48, 0.65, 0.82][MONSTER[s.mon].level] || 0.65, 'm' + i);
                 if (this.monsters[i] !== m) { disposeOwned(made.root); continue; }
-                Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
-                made.root.position = this.ground(figureSpot(loc, false));
+                Object.assign(m, made, { loading: false, baseRot: Math.PI * 1.85 });
+                const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
+                made.root.position = battling ? this.combatSpot(loc, 1) : this.ground(figureSpot(loc, MONSTER[s.mon].level));
+                made.root.rotation.y = battling ? Math.PI / 2 : m.baseRot;
                 this.appear(made.root);
+            }
+            const current = this.monsters[i];
+            if (current && !current.loading && current.root) {
+                const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
+                const target = battling ? this.combatSpot(loc, 1) : this.ground(figureSpot(loc, MONSTER[s.mon].level));
+                current.root.rotation.y = battling ? Math.PI / 2 : current.baseRot;
+                if (BABYLON.Vector3.Distance(current.root.position, target) > 0.02) this.slide(current.root, target);
             }
         }
     }
     /** «Легендарная охота»: the legendary monster's figure (larger, a golden base); slides when it moves. */
-    async syncLegend(L) {
+    async syncLegend(L, fight = null) {
         const cur = this.legend;
         if (!L) { if (cur && cur.root) this.vanish(cur.root); this.legend = null; return; }
-        const at = () => this.ground(figureSpot(L.loc, true));
+        const battling = !!(fight && fight.kind === 'monster' && fight.legend);
+        const at = () => battling ? this.combatSpot(L.loc, 1) : this.ground(figureSpot(L.loc, 4));
         if (cur && cur.mon === L.mon) {
-            if (cur.loc !== L.loc && cur.root) { cur.loc = L.loc; this.slide(cur.root, at()); }
+            if (cur.root) {
+                const target = at();
+                cur.root.rotation.y = battling ? Math.PI / 2 : Math.PI * 1.85;
+                if (BABYLON.Vector3.Distance(cur.root.position, target) > 0.02) this.slide(cur.root, target);
+            }
             cur.loc = L.loc;
             return;
         }
@@ -488,8 +500,9 @@ export class Board {
         const m = this.legend = { mon: L.mon, loc: L.loc, loading: true };
         const made = await this.makeModel(L.mon, '#8a6a3a', 1.25, 'legend');
         if (this.legend !== m) { disposeOwned(made.root); return; }
-        Object.assign(m, made, { loading: false, baseRot: Math.PI * 0.85 });
+        Object.assign(m, made, { loading: false, baseRot: Math.PI * 1.85 });
         made.root.position = at();
+        made.root.rotation.y = battling ? Math.PI / 2 : Math.PI * 1.85;
         this.appear(made.root);
     }
     appear(node) {
@@ -511,7 +524,7 @@ export class Board {
     }
 
     /** «Скеллиге»: ships, Dagon on his track or in his location, the event islands. */
-    async syncSkellige(sk) {
+    async syncSkellige(sk, fight = null) {
         const st = this.sk || (this.sk = { ships: [], tiles: {}, mini: null, marker: null });
         for (const n of [30, 31, 32, 33, 34, 35]) if (this.pins[n]) this.pins[n].isPickable = !!sk && (n === 30 || sk.islands.includes(n));
         st.active = !!sk;
@@ -548,20 +561,24 @@ export class Board {
         }
         // The event islands: a parchment tile with the island's name.
         for (const n of sk.islands) if (!st.tiles[n]) { st.tiles[n] = this.makeIslandTile(n); this.appear(st.tiles[n]); }
-        // Dagon's miniature advances on the track, then stands in his printed location.
-        const target = track => track >= DAGON_TRACK.length ? this.ground(pinWorld(30)) : this.ground(pxWorld(DAGON_TRACK[track]));
+        // Dagon advances along the four track spaces, then stands on the printed location.
+        const fightingDagon = !!(fight && fight.kind === 'monster' && fight.mon === 'DAGON');
+        const target = track => this.ground(dagonSpot(track));
         if (!st.mini) {
             const m = st.mini = { mon: 'DAGON', loading: true, track: sk.track };
-            const made = await this.makeModel('DAGON', '#3a6a6a', 0.8, 'skmini');
+            const made = await this.makeModel('DAGON', '#3a6a6a', 1.2, 'skmini');
             if (st.mini !== m) { disposeOwned(made.root); return; }
             Object.assign(m, made, { loading: false });
             made.root.position = target(st.desiredTrack);
+            made.root.rotation.y = fightingDagon ? Math.PI / 2 : Math.PI * 1.85;
             made.root.setEnabled(st.active);
             m.track = st.desiredTrack;
             this.appear(made.root);
-        } else if (st.mini.root && st.mini.track !== sk.track) {
+        } else if (st.mini.root) {
+            st.mini.root.rotation.y = fightingDagon ? Math.PI / 2 : Math.PI * 1.85;
+            const to = target(sk.track);
+            if (BABYLON.Vector3.Distance(st.mini.root.position, to) > 0.02) this.slide(st.mini.root, to);
             st.mini.track = sk.track;
-            this.slide(st.mini.root, target(sk.track));
         }
 
     }
