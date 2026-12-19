@@ -145,8 +145,8 @@ export function actionCard(id, opts = {}) {
         <div class="face">
             <div class="art" style="background-image:${artCss(id, col)}"></div>
             ${tabs}
-            ${img(c.color === 'grey' ? 'frame-grey-witcher' : 'frame-' + c.color, 'frame')}
-            ${c.illustratedExtra && c.name === 'Контратака' ? img('counterattack-mark', 'counterattack-mark') : ''}
+            ${img(c.color === 'grey' ? 'frame-grey-witcher-v2' : 'frame-' + c.color, 'frame')}
+            ${c.illustratedExtra && c.name === 'Контратака' ? img('counterattack-mark-v2', 'counterattack-mark') : ''}
             ${img('terrain-' + terr, 'terr')}
             ${c.school ? img('emblem-' + c.school, 'emblem') : ''}
             <div class="strip">${fxGlyphs(c.fx, { dice: c.special === 'chaosControl' })}</div>
