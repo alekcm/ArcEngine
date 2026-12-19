@@ -18,6 +18,7 @@ const CLOSED_LAND_COLOR = '#58665e';
 // Lift closed tiles a fraction above neighbouring coplanar geometry.
 const CLOSED_LAND_LIFT = .25;
 const DISTANT_CITY_OVERVIEW_SCALE = 7;
+const DISTANT_UNIT_OVERVIEW_SCALE = 3;
 /** @satisfies {Record<string, any>} */
 const EUWorld3D = {
     engine: null, scene: null, camera: null, shadow: null, sun: null,
@@ -258,17 +259,42 @@ const EUWorld3D = {
             const ringPts = Array.from({ length: 24 }, (_, i) =>
                 [t.x + Math.cos(i / 24 * Math.PI * 2) * 44, t.z + Math.sin(i / 24 * Math.PI * 2) * 44]);
             const ring = this._lines('territoryRing:' + t.name, [ringPts], 34.0, t.gold ? '#a87d22' : '#4a5750', .85);
-            this._colonialMarkers.set('territory:' + t.name, { station: pad, ring });
+            const info = this._portInfo(t.name);
+            let port = null;
+            if (info && info.seas.length) {
+                const sea = this._map.seaPositionOf && this._map.seaPositionOf(info.seas[0]);
+                const dx = sea ? sea.x - t.x : 1, dz = sea ? sea.z - t.z : 0;
+                const length = Math.hypot(dx, dz) || 1;
+                const faceUV = [new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, 1, 1)];
+                port = BABYLON.MeshBuilder.CreateCylinder('territoryPort:' + t.name,
+                    { diameter: 58, height: 3, tessellation: 24, faceUV }, this.scene);
+                port.position.set(t.x + dx / length * 58, 38, t.z + dz / length * 58);
+                port.rotation.y = Math.atan2(dx, dz) + Math.PI;
+                port.material = this._portMat(info.island); port.isPickable = true;
+                port.metadata = { kind: 'area', name: t.name };
+            }
+            const marker = { station: pad, ring, port };
+            this._colonialMarkers.set('territory:' + t.name, marker);
+            this._scaleTerritoryPort(marker);
             // The printed Territory is named on the board even before anyone
             // colonises it: "Siberia 2", not a bare number.
             const areaText = typeof EUPresentation.area === 'function' ? EUPresentation.area(t.name) : t.name;
             const rec = this._label(areaText, t.x, t.z, 'territory-label' + (t.gold ? ' gold' : ''),
-                { territoryLabel: true, territory: t.territory, area: t.name, gold: !!t.gold, y: 40 });
+                { territoryLabel: true, territory: t.territory, area: t.name, gold: !!t.gold, port: !!(info && info.seas.length), y: 40 });
             if (rec.el) {
                 rec.el.title = `${areaText} · ${this._t('info.territory', 'Территория')} ${t.territory}`;
-                if (typeof rec.el.querySelector === 'function') rec.el.innerHTML = `<span class="territory-name">${EUPresentation.esc(areaText)}</span><b class="territory-no">${t.territory}</b>`;
+                if (typeof rec.el.querySelector === 'function') rec.el.innerHTML = this._territoryLabelHtml(rec, areaText);
             }
         }
+    },
+
+    _scaleTerritoryPort(marker) {
+        if (!marker || !marker.port) return;
+        marker.port.scaling.setAll(this._schematic ? 2 : 1);
+    },
+    _territoryLabelHtml(label, name) {
+        const port = label.port ? `<span class="territory-port" title="${EUPresentation.esc(this._t('info.port', 'порт'))}">${EUPresentation.icon('anchor')}</span>` : '';
+        return `<span class="territory-name">${EUPresentation.esc(name)}</span>${port}<b class="territory-no">${label.territory}</b>`;
     },
 
     /** Road-like connectors drawn from the printed land adjacency graph
@@ -1141,6 +1167,8 @@ const EUWorld3D = {
         for (const [name, mesh] of Object.entries(this._tiles)) if (mesh) mesh.setEnabled(!this._schematic);
         for (const mesh of this._cityParts) mesh.setEnabled(!this._schematic);
         for (const rec of Object.values(this._distantOverviewCities || {})) rec.root.setEnabled(this._schematic && rec.visible);
+        for (const marker of (this._colonialMarkers || new Map()).values()) this._scaleTerritoryPort(marker);
+        for (const rec of this._tokens || []) this._scaleUnitForOverview(rec);
         this._refreshInfluenceTokens(this._areaInfluence || new Map(), this._areaClaims || new Map());
         this._refreshDistantPaint();
         for (const label of this._labels) {
@@ -1877,7 +1905,7 @@ const EUWorld3D = {
                 }
             } else if (label.territoryLabel && label.area) {
                 const areaText = typeof EUPresentation.area === 'function' ? EUPresentation.area(label.area) : label.area;
-                if (typeof label.el.querySelector === 'function') label.el.innerHTML = `<span class="territory-name">${EUPresentation.esc(areaText)}</span><b class="territory-no">${label.territory}</b>`;
+                if (typeof label.el.querySelector === 'function') label.el.innerHTML = this._territoryLabelHtml(label, areaText);
                 else label.el.textContent = areaText;
             } else if (label.tradeLabel) {
                 const nameEl = label.el.querySelector && label.el.querySelector('.node-name');
@@ -2348,7 +2376,11 @@ const EUWorld3D = {
     },
     _navalPointOf(where) {
         const s = String(where || '');
-        if (/^port:/i.test(s)) return this._map.provinceByName[s.slice(5)] || null;
+        if (/^port:/i.test(s)) {
+            const name = s.slice(5);
+            const area = (this._atlas?.territories || []).find(t => String(t.name).toUpperCase() === name.toUpperCase());
+            return this._map.provinceByName[name] || (area && this._distantPosition(area.name)) || null;
+        }
         return (this._map.seaPositionOf && this._map.seaPositionOf(s)) || this._map.areaPositionByName?.[s] || null;
     },
 
@@ -2424,10 +2456,32 @@ const EUWorld3D = {
         el.addEventListener('mouseenter', event => this._hover({ kind: 'token', token: rec.meta }, event));
         el.addEventListener('mousemove', event => this._hover({ kind: 'token', token: rec.meta }, event));
         el.addEventListener('mouseleave', () => this._hover(null));
-        this._refreshStandard(rec); this._attachModel(rec); return rec;
+        this._refreshStandard(rec); this._scaleUnitForOverview(rec); this._attachModel(rec); return rec;
     },
 
+    _armyMapPoint(where, realm) {
+        const area = String(where || '').toUpperCase();
+        const candidates = (this._map?.provinces || []).filter(p => String(p.area).toUpperCase() === area);
+        const p = candidates.find(p => this._ownerRows.get(p.name)?.owner === realm && p.capital)
+            || candidates.find(p => this._ownerRows.get(p.name)?.owner === realm) || candidates[0];
+        const territory = !p && (this._atlas?.territories || []).find(t => String(t.name).toUpperCase() === area);
+        const point = p || territory;
+        return point ? { x: point.x, z: point.z, province: p?.name || null } : null;
+    },
     _tokenOffset(t) { return { x: t.type === 'navy' ? -35 : 38, z: t.type === 'navy' ? -30 : -40 }; },
+    _isDistantUnit(t) {
+        const raw = String(t?.area || '').replace(/^port:/i, '').toUpperCase();
+        const p = t?.province && this._map?.provinceByName?.[t.province];
+        if (p?.board && p.board !== 'europe') return true;
+        if (this._colonial?.has(raw) || (this._atlas?.territories || []).some(a => String(a.name).toUpperCase() === raw)) return true;
+        const seas = typeof EUMap !== 'undefined' && EUMap.DISTANT_SEAS;
+        return !!(t?.type === 'navy' && seas && Object.hasOwn(seas, raw.toLowerCase()));
+    },
+    _scaleUnitForOverview(rec) {
+        if (!rec?.root) return;
+        const scale = this._schematic && this._isDistantUnit(rec.meta) ? DISTANT_UNIT_OVERVIEW_SCALE : 1;
+        rec.root.scaling.setAll(scale);
+    },
     /** The standard reads the composition: every Unit kind with its count and
      *  the leader's banner dice — for every Realm's Army and Fleet alike. */
     _standardHtml(t) {
@@ -2601,20 +2655,17 @@ const EUWorld3D = {
         }
         const tokens = [];
         for (const army of view.sieges && view.sieges.armies || []) {
-            const area = String(army.where || '').toLocaleLowerCase('ru');
-            const candidates = this._map.provinces.filter(p => p.area.toLocaleLowerCase('ru') === area);
-            const p = candidates.find(p => this._ownerRows.get(p.name)?.owner === army.realm && p.capital)
-                || candidates.find(p => this._ownerRows.get(p.name)?.owner === army.realm) || candidates[0];
-            if (!p) continue;
-            tokens.push({ type: 'army', realm: army.realm, province: p.name, area: army.where,
-                x: p.x, z: p.z, strength: army.strength, mine: army.mine, units: army.units || null, leader: army.leader || null });
+            const point = this._armyMapPoint(army.where, army.realm);
+            if (!point) continue;
+            tokens.push({ type: 'army', realm: army.realm, province: point.province, area: army.where,
+                x: point.x, z: point.z, strength: army.strength, mine: army.mine, units: army.units || null, leader: army.leader || null });
         }
         for (const mat of Object.values(view.mats || {})) for (const fleet of mat.armies || []) {
             const ships = (fleet.units || []).filter(u => ['lightShip', 'heavyShip', 'galley'].includes(u.type));
             if (!ships.length) continue;
             const where = String(fleet.where || '');
             const port = /^port:/i.test(where) && this._map.provinceByName[where.slice(5)];
-            const point = port || this._map.seaPositionOf(where) || this._map.areaPositionByName[where];
+            const point = this._navalPointOf(where);
             if (!point) continue;
             const units = {}; for (const u of ships) units[u.type] = (units[u.type] || 0) + Number(u.count || 0);
             const adm = mat.admiral || mat.general, dm = adm && adm.dice ? /^(\d+)\s+(.*)$/.exec(String(adm.dice)) : null;
@@ -2636,6 +2687,7 @@ const EUWorld3D = {
                 rec.root.getChildMeshes().forEach(mesh => { mesh.metadata = { kind: 'token', token: t }; });
                 if (moved) this.moveTokenTo(rec, t.x, t.z);
                 this._refreshStandard(rec);
+                this._scaleUnitForOverview(rec);
             }
             next.push(rec);
         }
@@ -2884,7 +2936,7 @@ const EUWorld3D = {
         const occupied = [];
         // Selected/marching cities win over passive labels, and armies win over all.
         for (const rec of this._tokens) {
-            const p = this.project(rec.root.position.x, rec.root.position.z, 145);
+            const p = this.project(rec.root.position.x, rec.root.position.z, rec.root.position.y + 145 * rec.root.scaling.y);
             const visible = p.visible && p.x > 25 && p.x < width - 25 && p.y > 70 && p.y < height - 65;
             rec.label.hidden = !visible;
             if (visible) {

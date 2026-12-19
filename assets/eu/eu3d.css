@@ -1567,3 +1567,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .realm-dialog .realm-card .realm-card-head h4 { font-size: 20px; }
 .realm-dialog .realm-btn-row button, .realm-dialog .realm-card > button { min-height: 36px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+
+/* A printed coastal connection, not a promise that an Explore order is legal. */
+.territory-label .territory-port { display: inline-flex; align-items: center; color: #173c4b; }
+.territory-label .territory-port svg { width: 13px; height: 13px; stroke-width: 2.2; }

@@ -402,6 +402,12 @@ test('the world view drops city miniatures and keeps Areas and armies', () => {
         world._buildCities();
         world._buildDistantOverviewCities();
         assert.equal(Object.keys(world._tiles).length, 377);
+        for (const city of map.provinces.filter(p => p.board && p.board !== 'europe')) {
+            const printed = globalThis.EUGeography.port(city.name, map.year);
+            const marker = world._distantOverviewCities[city.name];
+            assert.ok(marker, city.name + ' has an overview marker');
+            assert.equal(!!marker.port, !!printed, city.name + ' harbour matches the printed port table');
+        }
         const remote = world._distantOverviewCities.Mexico;
         const inland = world._distantOverviewCities.Samarkand;
         assert.ok(remote && remote.port && inland && !inland.port, 'ports have an anchor marker, inland towns do not');
@@ -430,6 +436,72 @@ test('the world view drops city miniatures and keeps Areas and armies', () => {
         camera.radius = 6500;
         world.update(1);
         assert.equal(world._schematic, true, 'far zoom alone reaches the schematic view');
+    } finally { env.engine.dispose(); }
+});
+
+test('all printed distant territory ports have visible map markers, including vacant territories', () => {
+    const env = scene(); const map = prepareMap();
+    try {
+        world._colonialMarkers = new Map();
+        world._colonial = new Set(Object.keys(atlas.areaLabels).filter(k => atlas.areaLabels[k].board && atlas.areaLabels[k].board !== 'europe'));
+        world._buildColonialMarkers();
+        for (const territory of atlas.territories) {
+            const port = globalThis.EUGeography.port(territory.name, map.year);
+            const marker = world._colonialMarkers.get('territory:' + territory.name);
+            assert.equal(!!marker.port, !!(port && port.seas.length), territory.name);
+            if (marker.port) {
+                assert.deepEqual(marker.port.metadata, { kind: 'area', name: territory.name });
+                assert.ok(marker.port.isPickable);
+            }
+        }
+        assert.ok(world._colonialMarkers.get('territory:ANGOLA').port, 'coastal Angola has a port');
+        assert.equal(world._colonialMarkers.get('territory:AMAZONAS').port, null, 'inland Amazonas has no port');
+        assert.match(world._territoryLabelHtml({ port: true, territory: 1 }, 'Angola'), /territory-port/);
+        assert.doesNotMatch(world._territoryLabelHtml({ port: false, territory: 1 }, 'Amazonas'), /territory-port/);
+        const anchor = world._colonialMarkers.get('territory:ANGOLA').port;
+        world._schematic = true; world._scaleTerritoryPort(world._colonialMarkers.get('territory:ANGOLA'));
+        assert.equal(anchor.scaling.x, 2);
+        world._schematic = false; world._scaleTerritoryPort(world._colonialMarkers.get('territory:ANGOLA'));
+        assert.equal(anchor.scaling.x, 1);
+        assert.ok(world._navalPointOf('port:ANGOLA'), 'ships in colony ports have a map position');
+        assert.equal(world._armyMapPoint('ANGOLA', 'portugal').province, null, 'armies can be drawn in territories without a printed city');
+        assert.equal(world._armyMapPoint('NOT AN AREA', 'portugal'), null);
+        const later = globalThis.EUMap.build(1618);
+        world._map = later; world._atlas = later.atlas; world._colonialMarkers = new Map();
+        world._buildColonialMarkers();
+        for (const territory of later.atlas.territories) {
+            const printed = globalThis.EUGeography.port(territory.name, 1618);
+            assert.equal(!!world._colonialMarkers.get('territory:' + territory.name).port,
+                !!(printed && printed.seas.length), `1618 ${territory.name}`);
+        }
+
+    } finally { env.engine.dispose(); }
+});
+
+test('only distant armies and fleets grow on the world overview and update when they move', () => {
+    const env = scene(); prepareMap();
+    try {
+        world._colonial = new Set(Object.keys(atlas.areaLabels).filter(k => atlas.areaLabels[k].board && atlas.areaLabels[k].board !== 'europe'));
+        const cases = [
+            [{ type: 'army', area: 'ANGOLA' }, true],
+            [{ type: 'army', area: 'MEXICO', province: 'Mexico' }, true],
+            [{ type: 'navy', area: 'EAST INDIES' }, true],
+            [{ type: 'navy', area: 'port:Mexico', province: 'Mexico' }, true],
+            [{ type: 'army', area: 'SEINE', province: 'Paris' }, false],
+            [{ type: 'navy', area: 'NORTH SEA' }, false],
+        ];
+        for (const [meta, distant] of cases) {
+            const rec = { meta, root: new B.TransformNode('testUnit', env.scene) };
+            assert.equal(world._isDistantUnit(meta), distant, meta.area);
+            world._schematic = false; world._scaleUnitForOverview(rec);
+            assert.equal(rec.root.scaling.x, 1, 'close-up size is unchanged');
+            world._schematic = true; world._scaleUnitForOverview(rec);
+            assert.equal(rec.root.scaling.x, distant ? 3 : 1, meta.area);
+            rec.meta = { type: 'army', area: 'SEINE', province: 'Paris' };
+            world._scaleUnitForOverview(rec);
+            assert.equal(rec.root.scaling.x, 1, 'a unit moving back to Europe shrinks again');
+            rec.root.dispose();
+        }
     } finally { env.engine.dispose(); }
 });
 
