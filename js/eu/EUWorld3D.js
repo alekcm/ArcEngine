@@ -1286,44 +1286,127 @@ const EUWorld3D = {
         raster.zones.forEach((z, i) => { if (want.has(z)) closed[i + 1] = 1; });
         for (let i = 0; i < raster.data.length; i++) {
             if (!closed[raster.data[i]]) continue;
-            const x = i % w, y = (i - x) / w, stripe = ((x + y) % 14) < 5;
+            const x = i % w, y = (i - x) / w, stripe = ((x + y) % 20) < 3;
             const o = i * 4;
-            px[o] = 18; px[o + 1] = 22; px[o + 2] = 26; px[o + 3] = stripe ? 168 : 96;
+            px[o] = 14; px[o + 1] = 18; px[o + 2] = 22; px[o + 3] = stripe ? 72 : 46;
         }
         ctx.putImageData(img, 0, 0); plane.texture.update(false);
         plane.mesh.setEnabled(true);
     },
-    /** Closed land Areas — in Europe and on the distant continents alike — get the same shade on top. */
+    /** Closed land Areas get a quiet shade on top: in Europe by the printed Area
+     *  outline; on the distant continents (whose Areas are nodes, not shapes) by
+     *  the land nearest to a closed node, so whole continents dim without any
+     *  disc shapes. The shade is a light tint with faint diagonal hatching —
+     *  readable as "not in play" without competing with the board. */
     _refreshClosedLand() {
         const key = [...this._offLimits].sort().join('|');
         if (key === this._closedLandKey) return;
         this._closedLandKey = key;
+        this._tintClosedMarkers();
         const plane = this._hatchPlane('closedLandHatch', 32.7);
         if (!plane) return;
         if (!this._offLimits.size || !this._atlas || !this._atlas.areaTiles) { plane.mesh.setEnabled(false); return; }
         const [left, bottom, right, top] = plane.frame, sx = plane.w / (right - left), sy = plane.h / (top - bottom);
         const ctx = plane.texture.getContext();
         ctx.clearRect(0, 0, plane.w, plane.h);
+        let any = false;
+        const stripes = () => {
+            ctx.strokeStyle = 'rgba(20,26,30,0.13)'; ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            for (let d = -plane.h; d < plane.w; d += 20) { ctx.moveTo(d, 0); ctx.lineTo(d + plane.h, plane.h); }
+            ctx.stroke();
+        };
+        const distant = this._closedDistantMask(plane);
+        if (distant) {
+            // Continent land clipped to the closed-node mask, then hatched only
+            // where that tint landed (source-atop keeps the open land clean).
+            ctx.save();
+            ctx.beginPath();
+            for (const land of this._atlas.land || []) for (const ring of land.rings || []) {
+                if (ring.length < 3) continue;
+                ring.forEach(([x, z], i) => ctx[i ? 'lineTo' : 'moveTo']((x - left) * sx, (top - z) * sy));
+                ctx.closePath();
+            }
+            ctx.clip('evenodd');
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(distant, 0, 0, plane.w, plane.h);
+            ctx.restore();
+            ctx.save(); ctx.globalCompositeOperation = 'source-atop'; stripes(); ctx.restore();
+            any = true;
+        }
         ctx.save();
         ctx.beginPath();
         for (const area of this._offLimits) {
+            if (this._colonial.has(area)) continue;
             const data = this._atlas.areaTiles[area];
             if (!data || !data.rings) continue;
             for (const ring of data.rings) {
                 if (ring.length < 3) continue;
                 ring.forEach(([x, z], i) => ctx[i ? 'lineTo' : 'moveTo']((x - left) * sx, (top - z) * sy));
-                ctx.closePath();
+                ctx.closePath(); any = true;
             }
         }
-        ctx.fillStyle = 'rgba(18,22,26,0.34)'; ctx.fill('evenodd');
+        if (!any) { ctx.restore(); plane.mesh.setEnabled(false); return; }
+        ctx.fillStyle = 'rgba(20,26,30,0.16)'; ctx.fill('evenodd');
         ctx.clip('evenodd');
-        ctx.strokeStyle = 'rgba(18,22,26,0.42)'; ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        for (let d = -plane.h; d < plane.w; d += 14) { ctx.moveTo(d, 0); ctx.lineTo(d + plane.h, plane.h); }
-        ctx.stroke();
+        stripes();
         ctx.restore();
         plane.texture.update(false);
         plane.mesh.setEnabled(true);
+    },
+    /** A coarse canvas (same frame as the hatch plane) with the shade painted
+     *  wherever the nearest distant node is closed; null when none is. Europe's
+     *  own land is excluded (its Areas are shaded by outline). */
+    _closedDistantMask(plane) {
+        const closed = [...this._offLimits].filter(a => this._colonial.has(a));
+        if (!closed.length || typeof OffscreenCanvas === 'undefined' && typeof document === 'undefined') return null;
+        const labels = this._atlas.areaLabels || {};
+        const nodes = [];
+        for (const [area, p] of Object.entries(labels)) {
+            if (!p || !Number.isFinite(p.x)) continue;
+            nodes.push({ x: p.x, z: p.z, closed: this._offLimits.has(area), europe: !this._colonial.has(area) });
+        }
+        for (const t of this._atlas.territories || []) nodes.push({ x: t.x, z: t.z, closed: this._offLimits.has(t.name), europe: false });
+        const [left, bottom, right, top] = plane.frame;
+        const w = 640, h = Math.round(w * (top - bottom) / (right - left));
+        const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        const img = ctx.createImageData(w, h), px = img.data;
+        const [ex0, ez0, ex1, ez1] = this._atlas.europeFrame || [0, 0, 0, 0];
+        for (let j = 0; j < h; j++) {
+            const z = top - (j + .5) * (top - bottom) / h;
+            for (let i = 0; i < w; i++) {
+                const x = left + (i + .5) * (right - left) / w;
+                if (x >= ex0 && x <= ex1 && z >= ez0 && z <= ez1) continue;
+                let best = Infinity, hit = null;
+                for (const n of nodes) {
+                    const dd = (n.x - x) * (n.x - x) + (n.z - z) * (n.z - z);
+                    if (dd < best) { best = dd; hit = n; }
+                }
+                if (!hit || hit.europe || !hit.closed) continue;
+                const o = (j * w + i) * 4;
+                px[o] = 20; px[o + 1] = 26; px[o + 2] = 30; px[o + 3] = 255;
+            }
+        }
+        ctx.putImageData(img, 0, 0);
+        // Marks as the same tint the outline shade uses (alpha applied when drawn).
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(0, 0, w, h);
+        return canvas;
+    },
+    /** Station discs, Territory pads and their rings of closed distant Areas go quiet. */
+    _tintClosedMarkers() {
+        if (!this._colonialMarkers || typeof BABYLON === 'undefined') return;
+        const quiet = this._mat('closedStation', '#7d8378');
+        for (const [key, m] of this._colonialMarkers) {
+            const area = key.startsWith('territory:') ? key.slice('territory:'.length) : key;
+            const off = this._offLimits.has(area);
+            if (!m.station) continue;
+            if (!m._mat) m._mat = m.station.material;
+            m.station.material = off ? quiet : m._mat;
+            if (m.ring) { if (m._alpha == null) m._alpha = m.ring.alpha; m.ring.alpha = off ? .25 : m._alpha; }
+        }
     },
     _displayOwner(owner) {
         if (!owner || !this._lobby || !this._preview) return owner;

@@ -445,7 +445,7 @@ test('out-of-play water and land are hatched by zone/area shape, not by discs', 
     const calls = { put: 0, fill: 0, clip: 0 };
     const ctx = { fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1,
         fillRect() {}, clearRect() {}, stroke() {}, fill() { calls.fill++; }, clip() { calls.clip++; }, beginPath() {}, arc() {},
-        moveTo() {}, lineTo() {}, closePath() {}, save() {}, restore() {},
+        moveTo() {}, lineTo() {}, closePath() {}, save() {}, restore() {}, drawImage() { calls.draw = (calls.draw || 0) + 1; },
         createImageData(w, h) { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; },
         getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h }; },
         putImageData(img) { calls.put++; calls.img = img; } };
@@ -475,12 +475,21 @@ test('out-of-play water and land are hatched by zone/area shape, not by discs', 
         world._refreshClosedSeas([]);
         assert.equal(seaPlane.isEnabled(), false, 'no closed seas, no hatch');
         // Closed land Areas — European and distant alike — use the same hatch on top of the land.
+        world._colonial = new Set(Object.keys(atlas.areaLabels).filter(a => atlas.areaLabels[a].board && atlas.areaLabels[a].board !== 'europe'));
         world._offLimits = new Set(['SEINE', 'MEXICO']); world._closedLandKey = undefined;
+        calls.put = 0;
         world._refreshClosedLand();
         const landPlane = env.scene.meshes.find(m => m.name === 'closedLandHatch');
         assert.ok(landPlane && landPlane.isEnabled(), 'land hatch plane shown');
         assert.ok(landPlane.position.y === 0 && landPlane.getBoundingInfo().boundingBox.minimumWorld.y > 32, 'land hatch sits above the area tiles');
-        assert.equal(calls.fill, 1); assert.equal(calls.clip, 1);
+        // Europe: one outline fill + clip; distant: a nearest-node mask drawn through the coastline clip (no disc shapes).
+        assert.equal(calls.fill, 1); assert.equal(calls.clip, 2); assert.equal(calls.draw, 1); assert.equal(calls.put, 1);
+        const mask = calls.img, mw = mask.width, mh = mask.height, [fl, fb, fr, ft] = world._hatchPlanes.closedLandHatch.frame;
+        const maskAt = (x, z) => mask.data[(Math.floor((ft - z) / (ft - fb) * mh) * mw + Math.floor((x - fl) / (fr - fl) * mw)) * 4 + 3];
+        const mex = atlas.areaLabels.MEXICO, peru = atlas.areaLabels.CHILE, seine = atlas.areaLabels.SEINE;
+        assert.ok(maskAt(mex.x, mex.z) > 0, 'land around the closed Mexico node is shaded');
+        assert.equal(maskAt(peru.x, peru.z), 0, 'open Chile stays clear');
+        assert.equal(maskAt(seine.x, seine.z), 0, 'Europe is never in the distant mask');
         world._offLimits = new Set(); world._refreshClosedLand();
         assert.equal(landPlane.isEnabled(), false);
     } finally {
