@@ -2141,8 +2141,8 @@ const EUHud = {
             <section class="realm-card" data-realm-card="court">
                 <div class="realm-card-head"><h4>${P.icon('crown')} ${P.esc(L('realm.court'))} ${P.helpBtn ? P.helpBtn('act.court', 'eu-help-inline') : ''}</h4><span class="cost-chip minor">${P.esc(L('realm.tagMinor'))}</span></div>
                 ${P.characterCardHtml ? P.characterCardHtml(mat.ruler, { label: L('realm.ruler'), emptyText: P._isRu() ? 'Междуцарствие' : 'Interregnum', compact: true }) : ''}
-                ${(chars.advisors || []).length ? `<ul class="char-list">${chars.advisors.map(a => `<li><span><b>${P.esc(P.characterName(a.name))}</b><small>${P.mpChip(String(a.type || '').toLowerCase(), a.skill != null ? '+' + a.skill : '')} · ${P.mpChip('ducats', '−' + (a.upkeep || 0))}${a.mortality ? ' · ' + P.esc(P.mortalityLabel(a.mortality)) : ''}</small></span><button type="button" data-fire-char="${P.esc(a.type || '')}">${P.esc(L('realm.fire'))}</button></li>`).join('')}</ul>` : `<p class="muted small-note">${P.esc(L('realm.noAdvisors'))}</p>`}
-                ${chars.general ? `<div class="char-row-single"><span><b>${P.esc(P.characterName(chars.general.name))}</b><small>${P.esc(L('hand.leader'))}${chars.general.dice ? ' · ' + P.diceHtml(chars.general.dice) + ' ' + P.esc(P.diceLabel(chars.general.dice)) : ''}${chars.general.mortality ? ' · ' + P.esc(P.mortalityLabel(chars.general.mortality)) : ''}</small></span><button type="button" data-fire-char="general">${P.esc(L('realm.fire'))}</button></div>` : `<p class="muted small-note">${P.esc(L('realm.noGeneral'))}</p>`}
+                ${(chars.advisors || []).length ? `<ul class="char-list">${chars.advisors.map(a => `<li><span><b>${P.esc(P.characterName(a.name))}</b><small>${P.mpChip(String(a.type || '').toLowerCase(), a.skill != null ? '+' + a.skill : '')} · ${P.mpChip('ducats', '−' + (a.upkeep || 0))}${a.mortality ? ' · ' + P.mortalityIcon(a.mortality) : ''}</small></span><button type="button" data-fire-char="${P.esc(a.type || '')}">${P.esc(L('realm.fire'))}</button></li>`).join('')}</ul>` : `<p class="muted small-note">${P.esc(L('realm.noAdvisors'))}</p>`}
+                ${chars.general ? `<div class="char-row-single"><span><b>${P.esc(P.characterName(chars.general.name))}</b><small>${P.esc(L('hand.leader'))}${chars.general.dice ? ' · ' + P.diceHtml(chars.general.dice) + ' ' + P.esc(P.diceLabel(chars.general.dice)) : ''}${chars.general.mortality ? ' · ' + P.mortalityIcon(chars.general.mortality) : ''}</small></span><button type="button" data-fire-char="general">${P.esc(L('realm.fire'))}</button></div>` : `<p class="muted small-note">${P.esc(L('realm.noGeneral'))}</p>`}
                 ${handChars.length ? `<details class="compact-details"><summary>${P.esc(L('realm.fromHand'))} (${handChars.length})</summary><ul class="char-list">${handChars.map(c => {
                     const isAdv = c.kind === 'advisor';
                     const costHtml = isAdv ? P.mpChip('ducats', '−' + (c.upkeep || 0)) : P.mpChip('mil', '−' + (c.appoint || 0));
@@ -2150,7 +2150,7 @@ const EUHud = {
                     const stats = isAdv ? P.mpChip(String(c.type || '').toLowerCase(), '+' + (c.skill || 0)) : sk ? ['adm','dip','mil'].map(k => P.mpChip(k, sk[k] ?? 0)).join(' ') : '';
                     const why = view.turn?.phase !== 'action' ? 'Назначение доступно в фазе действий.' : mat.hasPassed ? 'После паса назначение недоступно.' : (view.battles || []).some(b => b.open) ? 'Сначала завершите бой.' : isAdv && (chars.advisors || []).some(a => a.type === c.type) ? 'Советник этого типа уже назначен.' : !isAdv && chars.general ? 'Сначала снимите действующего полководца.' : !isAdv && c.appoint === null ? 'Этот персонаж не может быть назначен полководцем.' : '';
                     const insufficient = isAdv ? ducats < (c.upkeep || 0) : monarch.mil < (c.appoint || 0);
-                    return `<li><span><button type="button" data-card-open="${P.esc(c.instance)}" class="char-open-link">${P.esc(P.characterName(c.name))}</button><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))}${stats ? ' · ' + stats : ''}${c.dice ? ' · ' + P.diceHtml(c.dice) + ' ' + P.esc(P.diceLabel(c.dice)) : ''} · ${isAdv ? 'Назначение и содержание за раунд:' : 'Стоимость назначения:'} ${costHtml}</small>${reasonHtml(why)}</span><button type="button" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${why || insufficient ? 'disabled' : ''}>Назначить</button></li>`;
+                    return `<li><span><button type="button" data-card-open="${P.esc(c.instance)}" class="char-open-link">${P.esc(P.characterName(c.name))}</button><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))}${stats ? ' · ' + stats : ''}${c.dice ? ' · ' + P.diceHtml(c.dice) + ' ' + P.esc(P.diceLabel(c.dice)) : ''}${c.mortality ? ' · ' + P.mortalityIcon(c.mortality) : ''} · ${isAdv ? 'Назначение и содержание за раунд:' : 'Стоимость назначения:'} ${costHtml}</small>${reasonHtml(why)}</span><button type="button" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${why || insufficient ? 'disabled' : ''}>Назначить</button></li>`;
                 }).join('')}</ul></details>` : ''}
             </section>
             <section class="realm-card" data-realm-card="ideas">
@@ -3102,7 +3102,7 @@ const EUHud = {
         this._cancelCodexHover();
         clearTimeout(this._tipCloseTimer); this._tipCloseTimer = 0;
         const keepAnchor = pushHistory && this._tipAnchor ? this._tipAnchor : anchor;
-        const item = { mode: 'term', id: key };
+        const item = { mode: 'term', id: key, ...(anchor?.dataset?.codexTitle ? { title: anchor.dataset.codexTitle } : {}) };
         this._tipCurrent = item;
         this._tipAnchor = keepAnchor;
         this._tipPinned = !!(pinned || (pushHistory && this._tipPinned));
@@ -3147,7 +3147,7 @@ const EUHud = {
             const entry = G && G.get ? G.get(item.id) : null;
             if (!entry) return;
             const cat = (entry.cat && (entry.cat[idx] || entry.cat[0])) || '';
-            const title = (entry.title && (entry.title[idx] || entry.title[0])) || item.id;
+            const title = item.title || (entry.title && (entry.title[idx] || entry.title[0])) || item.id;
             const summary = (entry.summary && (entry.summary[idx] || entry.summary[0])) || '';
             const rules = (entry.rules || []).map(r => r[idx] || r[0]).filter(Boolean);
             const note = entry.tip ? (entry.tip[idx] || entry.tip[0]) : '';
@@ -3157,9 +3157,9 @@ const EUHud = {
                 return re ? `<span class="codex-rel" role="button" tabindex="0" data-term="${P.esc(rid)}">${P.esc(re.title[idx] || re.title[0])}</span>` : '';
             }).filter(Boolean).join('');
             tip.innerHTML = `<div class="codex-head"><span class="codex-icon eu-tok-${P.esc(entry.tone || 'gold')}">${P.icon(entry.icon || 'book')}</span><div class="codex-titles"><small>${P.esc(cat)}</small><strong>${P.esc(title)}</strong>${costHtml}</div><div class="codex-btns">${backBtn}${closeBtn}</div></div>
-                <p class="codex-summary">${P.esc(summary)}</p>
-                ${rules.length ? `<ul class="codex-rules">${rules.map(r => `<li>${P.esc(r)}</li>`).join('')}</ul>` : ''}
-                ${note ? `<p class="codex-tip-note">${P.icon('star')}<span>${P.esc(note)}</span></p>` : ''}
+                <p class="codex-summary">${P.rich(summary, { excludeTerm: item.id, map: false })}</p>
+                ${rules.length ? `<ul class="codex-rules">${rules.map(r => `<li>${P.rich(r, { excludeTerm: item.id, map: false })}</li>`).join('')}</ul>` : ''}
+                ${note ? `<p class="codex-tip-note">${P.icon('star')}<span>${P.rich(note, { excludeTerm: item.id, map: false })}</span></p>` : ''}
                 ${related ? `<div class="codex-related"><small>${isRu ? 'Связано:' : 'See also:'}</small><div>${related}</div></div>` : ''}`;
         }
         // Reparent into an open modal <dialog> so the popover renders inside the browser top layer.

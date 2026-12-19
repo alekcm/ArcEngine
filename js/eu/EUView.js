@@ -577,9 +577,9 @@ const EUView = {
                 });
                 return {
                     advisors: (mat.advisors || []).map(a => ({ name: a.name, type: a.type,
-                        skill: a.skill, upkeep: a.upkeep })),
+                        skill: a.skill, upkeep: a.upkeep, mortality: a.mortality || '' })),
                     general: mat.general ? { name: mat.general.name, dice: mat.general.dice,
-                        skills: mat.general.skills, illHealth: mat.general.illHealth || 0,
+                        skills: mat.general.skills, mortality: mat.general.mortality || '', illHealth: mat.general.illHealth || 0,
                         where: mat.general.where || null } : null,
                     interregnum: !!mat.interregnum,
                     hand: mine,

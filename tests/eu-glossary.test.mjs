@@ -327,6 +327,18 @@ test('EUHud codex enforces 500ms hover hold, opens on disabled action ?, reparen
     backBtn.click();
     assert.match(tip.innerHTML, /Осада/);
 
+    // The effect description itself contains navigable explanations, not plain text.
+    H._showCodexTerm('secondaryUnrest', termEl, true);
+    assert.match(tip.innerHTML, /data-term="unrest">беспокойством/);
+    assert.match(tip.innerHTML, /data-term="rebelDice">кубик мятежников/);
+    assert.doesNotMatch(tip.innerHTML, /игроки бросают/i);
+    const nestedDie = new MockEl('span', { classes: ['eu-term'], dataset: { term: 'rebelDice' } });
+    tip.appendChild(nestedDie); nestedDie.click();
+    assert.match(tip.innerHTML, /Кубики мятежников/);
+    assert.equal(H._tipHistory.at(-1).id, 'secondaryUnrest');
+    H._codexBack();
+    assert.match(tip.innerHTML, /Беспокойство и восстания/);
+
     // 5. Clicking a map link inside an open card dialog emits mapLink, closes dialog, shows return chip, and reopens
     dialog.open = true;
     H._dialogCard = 'EV-1';

@@ -291,3 +291,13 @@ test('actual bot off-map recruit and deployment have readable notices', () => {
     assert.match(a.headline,/армии вне карты/); assert.match(b.headline,/армию на карте/);
     assert.doesNotMatch(a.detailHtml+b.detailHtml,/NOT ON MAP/);
 });
+
+
+test('court projection includes mortality of appointed and hand characters', () => {
+    const T = contentTable(), mat = T.s.mats[0];
+    mat.advisors = [{name:'Advisor',type:'adm',skill:1,upkeep:1,mortality:'круг'}];
+    mat.general = {name:'General',mortality:'крест'};
+    const court = T.View.build(T.s,0).characters;
+    assert.equal(court.advisors[0].mortality,'круг');
+    assert.equal(court.general.mortality,'крест');
+});

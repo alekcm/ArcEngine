@@ -1149,6 +1149,7 @@ const EUPresentation = {
             'interest token': ['loan', 'unrest', 'Жетон займа', 'Interest token'],
             'interest tokens': ['loan', 'unrest', 'Жетоны займов', 'Interest tokens'],
             'trade node': ['globe', 'dip', 'Торговый узел', 'Trade Node'],
+            'trade nodes': ['globe', 'dip', 'Торговые узлы', 'Trade Nodes'],
             'trade power': ['tradePower', 'ducat', 'Торговая мощь', 'Trade Power'],
             'imperial authority': ['eagle', 'gold', 'Имперский авторитет', 'Imperial Authority'],
             'battleground': ['target', 'unrest', 'Поле борьбы', 'Battleground'],
@@ -1205,6 +1206,7 @@ const EUPresentation = {
         return `<button type="button" class="eu-help-q${cls ? ' ' + cls : ''}" data-help-term="${this.esc(termId)}" aria-label="${this.esc(aria)}" title="${this.esc(aria)}">?</button>`;
     },
     tokenHtml(raw) {
+        if (String(raw).trim().toLowerCase() === 'covert action; reaction') return this.tokenHtml('Covert Action') + ' ' + this.tokenHtml('Reaction');
         const spec = this._tokenSpec(raw);
         const G = this._glossary();
         const term = G && G.termForToken ? G.termForToken(raw) : null;
@@ -1309,6 +1311,15 @@ const EUPresentation = {
         const hit = map[low];
         return hit ? hit[ru ? 0 : 1] : String(m);
     },
+    /** A mortality shape, matching the event symbol and accessible via the codex. */
+    mortalityIcon(m) {
+        if (!m) return '';
+        const low = String(m).trim().toLowerCase();
+        const shapes = { 'крест': '✚', cross: '✚', 'квадрат': '■', square: '■', 'круг': '●', circle: '●',
+            'звезда': '★', star: '★', 'треугольник': '▲', triangle: '▲', 'ромб': '◆', diamond: '◆', 'щит': '⛨', shield: '⛨', 'череп': '☠', skull: '☠' };
+        const label = (this._isRu() ? 'Смертность: ' : 'Mortality: ') + this.mortalityLabel(m);
+        return `<span class="mortality-icon eu-tok has-term" data-term="mortality" data-codex-title="${this.esc(label)}" tabindex="0" role="button" aria-label="${this.esc(label)}">${this.esc(shapes[low] || m)}</span>`;
+    },
     /** Battle dice as icons: "2 Cavalry Dice" → ⚄⚄ with the cavalry symbol;
      *  a roll result ('infantry' | 'infantry-double' | 'cavalry' | 'artillery' | 'blank')
      *  → one die face. Text stays in the title for screen readers. */
@@ -1399,28 +1410,27 @@ const EUPresentation = {
     },
     eventSecondaryHtml(effects) {
         if (!effects) return '';
-        const descriptions = {
-            unrest: ['Беспокойство и восстания', 'Игроки бросают кубики мятежников за беспокойство; действующий игрок бросает не более одного.'],
-            native: ['Восстание туземцев', 'Игроки теряют колониста из запаса и получают беспокойство в дальнем городе; действующий игрок может избежать одного эффекта.'],
-            lostAtSea: ['Потеря в море', 'Каждый соперник теряет корабль, не находящийся рядом с дружественным портом.'],
-            pirates: ['Пираты', 'Пират появляется в морском торговом узле.'],
-            cardinal: ['Смерть кардинала', 'Один кардинал, кроме кардинала Рима, покидает Курию.'],
-            attrition: ['Истощение', 'Воющие державы, кроме действующей, несут потери за развёрнутые сухопутные отряды.'],
-            disloyal: ['Непокорные вассалы', 'Недовольные вассалы вызывают беспокойство и могут поднять восстание.'],
-            dnpr: ['Расширение динамических держав', 'Динамические малые державы указанных цветов могут расшириться.'],
-            religious: ['Распространение религии', 'Религиозные идеи распространяются на карте.'],
-            revolution: ['Распространение революции', 'Революция распространяется на карте.'],
-            powerStruggle: ['Борьба за власть', 'Разыгрывается соответствующая борьба за власть, если её условия выполнены.'],
-        };
+        const ids = { unrest: 'secondaryUnrest', native: 'secondaryNative', lostAtSea: 'secondaryLostAtSea',
+            pirates: 'secondaryPirates', cardinal: 'secondaryCardinal', attrition: 'secondaryAttrition',
+            disloyal: 'secondaryDisloyal', dnpr: 'secondaryDnpr', religious: 'secondaryReligious',
+            revolution: 'secondaryRevolution', powerStruggle: 'secondaryPowerStruggle' };
+        const G = this._glossary(), lang = this._isRu() ? 0 : 1;
         const keys = effects.keys || [], order = effects.order || [...keys, ...(effects.mortality ? ['mortality'] : [])];
-        const rows = order.map(key => {
-            const pair = key === 'mortality' ? ['Смертность: ' + this.mortalityLabel(effects.mortality), 'Персонажи с этим символом получают нездоровье; второй жетон нездоровья приводит к смерти.'] : descriptions[key];
-            if (!pair) return `<li>${this.esc(key)}</li>`;
-            const colours = key === 'dnpr' && effects.colours?.length ? ' (' + effects.colours.map(c => ({green:'зелёный', violet:'фиолетовый', blue:'синий', yellow:'жёлтый', orange:'оранжевый', pink:'розовый', red:'красный'}[c] || c)).join(', ') + ')' : '';
-            const unsupported = (effects.refused || []).some(r => (typeof r === 'string' ? r : r.symbol) === key);
-            return `<li><b>${this.esc(pair[0] + colours)}</b> — ${this.esc(pair[1])}${unsupported ? ' <em>Не поддерживается в этой версии.</em>' : ''}</li>`;
+        const colours = { green:'#71a268', violet:'#9e77ae', blue:'#719ac7', yellow:'#d4b45d', orange:'#d89558', pink:'#cf8ca7', red:'#bd6662' };
+        const labels = { green:'зелёный', violet:'фиолетовый', blue:'синий', yellow:'жёлтый', orange:'оранжевый', pink:'розовый', red:'красный' };
+        const symbols = order.map(key => {
+            if (key === 'mortality') return this.mortalityIcon(effects.mortality);
+            const id = ids[key], entry = G?.get(id);
+            if (!entry) return '';
+            const colorText = key === 'dnpr' && effects.colours?.length ? ': ' + effects.colours.map(c => labels[c] || c).join(', ') : '';
+            const refused = (effects.refused || []).some(r => (typeof r === 'string' ? r : r.symbol) === key);
+            const label = (entry.title[lang] || entry.title[0]) + colorText + (refused ? ' · не поддерживается' : '');
+            const dots = key === 'dnpr' ? (effects.colours || []).map(c => `<i class="event-effect-colour" style="--effect-color:${colours[c] || '#888'}" aria-hidden="true"></i>`).join('') : '';
+            return `<span class="event-effect eu-tok has-term${refused ? ' is-unsupported' : ''}" data-term="${this.esc(id)}" data-codex-title="${this.esc(label)}" tabindex="0" role="button" aria-label="${this.esc(label)}">${this.icon(entry.icon)}${dots}${refused ? '<i aria-hidden="true">!</i>' : ''}</span>`;
         }).join('');
-        return `<section class="event-secondary"><h3>Нижние эффекты</h3><p>${effects.enabled === false ? 'Этот сценарий отключает вторичные эффекты событий.' : 'Срабатывают после основного текста выбранного события, слева направо. У невыбранных событий основной текст не действует, а нижние эффекты разыгрываются автоматически после того, как все игроки выбрали события.'}</p>${rows ? `<ol>${rows}</ol>` : '<p>На этой карте нижних эффектов нет.</p>'}</section>`;
+        const label = this._isRu() ? 'Последующие эффекты:' : 'Subsequent effects:';
+        const disabled = effects.enabled === false ? `<span class="event-effects-disabled">${this._isRu() ? 'отключены сценарием' : 'disabled by scenario'}</span>` : '';
+        return `<section class="event-secondary"><span class="eu-term event-secondary-label" data-term="secondaryEffects" tabindex="0" role="button">${label}</span><span class="event-effect-icons">${symbols || '—'}</span>${disabled}</section>`;
     },
     characterSummary(ch) {
         if (!ch || !ch.name) return '';
@@ -1462,7 +1472,7 @@ const EUPresentation = {
         const dice = ch.dice || ch.battleDice;
         if (dice) meta.push(`<span class="char-meta-pill">${this.diceHtml(dice)} ${this.esc(this.diceLabel(dice))}</span>`);
         if (ch.kind === 'leader' && ch.appoint != null) meta.push(`<span class="char-meta-pill">${ru ? 'Назначение:' : 'Appoint:'} ${this.mpChip('mil', ch.appoint)}</span>`);
-        if (ch.mortality) meta.push(`<span class="char-meta-pill" data-term="mortality">${ru ? 'Смертность:' : 'Mortality:'} ${this.esc(this.mortalityLabel(ch.mortality))}</span>`);
+        if (ch.mortality) meta.push(this.mortalityIcon(ch.mortality));
         const ill = Number(ch.illHealth || ch.health || 0);
         if (ill > 0) meta.push(`<span class="char-meta-pill warn">${this.icon('skull')} ${ru ? 'Нездоровье:' : 'Ill health:'} ${ill}</span>`);
         if (ch.years) meta.push(`<span class="char-meta-pill muted">${this.esc(ch.years)}</span>`);

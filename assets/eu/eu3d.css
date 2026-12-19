@@ -1720,3 +1720,15 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
     .draw-selector strong { display: none; }
     .draw-selector button { min-height: 34px; padding: 7px 9px; font-size: 9px; }
 }
+
+/* Compact subsequent-event symbols; descriptions live in the interactive codex. */
+.event-secondary { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; padding: 9px 12px; }
+.event-secondary-label { color: #e5cf97; font-weight: 600; }
+.event-effect-icons { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.event-effect, .mortality-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 29px; height: 29px; gap: 2px; border: 1px solid #c7ad6e88; border-radius: 4px; background: #223c3a; color: #f2daa0; cursor: help; }
+.event-effect svg { width: 19px; height: 19px; }
+.event-effect-colour { width: 5px; height: 11px; background: var(--effect-color); border-radius: 2px; }
+.event-effect.is-unsupported { border-color: #bc705b; }
+.event-effect.is-unsupported > i:last-child { color: #ffbc9e; font-weight: bold; }
+.event-effects-disabled { color: #a8aca1; font-size: 11px; }
+.mortality-icon { width: 29px; font-size: 20px; line-height: 1; }

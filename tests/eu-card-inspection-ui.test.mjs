@@ -24,9 +24,10 @@ test('event artwork, choices, secondary effects and localized ruler appear in th
     assert.match(body.innerHTML, /Людовик XVI/);
     assert.equal((body.innerHTML.match(/data-event-outcome=/g) || []).length, 2);
     assert.doesNotMatch(body.innerHTML, /data-event-option/);
-    assert.match(body.innerHTML, /основной текст не действует/);
-    assert.ok(body.innerHTML.indexOf('Расширение динамических держав') < body.innerHTML.indexOf('Смертность: Круг'));
-    assert.ok(body.innerHTML.indexOf('Смертность: Круг') < body.innerHTML.indexOf('Беспокойство и восстания'));
+    assert.match(body.innerHTML, /Последующие эффекты:/);
+    assert.doesNotMatch(body.innerHTML, /основной текст не действует/);
+    assert.ok(body.innerHTML.indexOf('data-term="secondaryDnpr"') < body.innerHTML.indexOf('Смертность: Круг'));
+    assert.ok(body.innerHTML.indexOf('Смертность: Круг') < body.innerHTML.indexOf('data-term="secondaryUnrest"'));
     const sent = []; hud.onEvent(c => sent.push(c));
     const button = { dataset: { eventPick: raw.id, eventOutcome: 'B' }, disabled: false };
     hud._click({ target: { closest: sel => sel === 'button' ? button : null } });
@@ -175,4 +176,55 @@ test('Superior Tactics in hand opens the card instead of sending an incomplete p
     assert.doesNotMatch(hud._els.handCards.innerHTML, /data-card-play="tactics"/);
     hud.openCard('tactics','hand');
     assert.match(body.innerHTML, /data-card-recruit="tactics"/);
+});
+
+test('Counterespionage explains both reaction and covert action and the Spy Network', () => {
+    const {hud, body, env} = ui(), face = env.get('EU_DATA').cards.cards.find(c => c.title === 'Counterespionage');
+    hud._hand = [{...face, instance:'counter', paid:true}]; hud.openCard('counter','hand');
+    assert.match(body.innerHTML, /data-term="covertAction"/);
+    assert.match(body.innerHTML, /data-term="reaction"/);
+    assert.match(body.innerHTML, /data-term="covertAction">Тайного действия/i);
+    assert.match(body.innerHTML, /data-term="spyNetwork">Шпионская сеть/);
+    assert.match(body.innerHTML, /data-term="displayCard">заряда/);
+});
+
+test('Comet event has an explanatory milestone and compact ordered effect icons', () => {
+    const {hud, body, env} = ui(), card = env.get('EU_DATA').events.cards.find(c => c.id === '11A-1');
+    hud._events = [{...card, faceUp:true, secondary:card.effects}]; hud.openCard(card.id,'event');
+    assert.match(body.innerHTML, /data-term="milestone">вех/);
+    assert.match(body.innerHTML, /data-term="secondaryEffects"[^>]*>Последующие эффекты:/);
+    assert.ok(body.innerHTML.indexOf('data-term="secondaryUnrest"') < body.innerHTML.indexOf('aria-label="Смертность: Квадрат'));
+    assert.doesNotMatch(body.innerHTML, /Игроки бросают кубики мятежников/);
+});
+
+test('all event options are localized, and all printed secondary effects have accessible icons', () => {
+    const {env, P} = ui(), cards=env.get('EU_DATA').events.cards, gloss=env.get('EUGlossary');
+    const ids={unrest:'secondaryUnrest',native:'secondaryNative',lostAtSea:'secondaryLostAtSea',pirates:'secondaryPirates',cardinal:'secondaryCardinal',attrition:'secondaryAttrition',disloyal:'secondaryDisloyal',dnpr:'secondaryDnpr',religious:'secondaryReligious',revolution:'secondaryRevolution',powerStruggle:'secondaryPowerStruggle',mortality:'mortality'};
+    assert.ok(cards.length >= 400);
+    for (const c of cards) {
+        if (c.title) assert.notEqual(P.title(c.title), c.title, c.id + ': title');
+        if (c.text) assert.notEqual(P.eventText(c), c.text, c.id + ': shared text');
+        for (const [,token] of P.eventText(c).matchAll(/\[([^\]]+)\]/g)) assert.ok(P._tokenSpec(token) && gloss.termForToken(token), c.id + ': ' + token);
+        for (const o of c.options || []) {
+            const loc = P.eventOption(c.id,o);
+            assert.ok(loc.text && loc.text !== o.text, c.id + ':' + o.key);
+            for (const [,token] of loc.text.matchAll(/\[([^\]]+)\]/g)) assert.ok(P._tokenSpec(token) && gloss.termForToken(token), c.id + ': ' + token);
+        }
+        if (!c.effects) continue;
+        const html=P.eventSecondaryHtml(c.effects);
+        for (const key of c.effects.order || []) {
+            assert.ok(ids[key] && gloss.get(ids[key]), c.id + ': ' + key);
+            assert.match(html, new RegExp('data-term="' + ids[key] + '"'));
+        }
+    }
+});
+
+test('mortality for all character types uses an accessible shape icon with a tooltip', () => {
+    const {P} = ui();
+    for (const kind of ['advisor','leader','ruler']) {
+        const html=P.characterCardHtml({name:'Test',kind,mortality:'квадрат'});
+        assert.match(html, /class="mortality-icon[^\"]*" data-term="mortality"[^>]* tabindex="0"/);
+        assert.match(html, /aria-label="Смертность: Квадрат ■">■/);
+        assert.doesNotMatch(html, />Смертность:/);
+    }
 });
