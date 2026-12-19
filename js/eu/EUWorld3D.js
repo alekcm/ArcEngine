@@ -14,6 +14,9 @@ const TRADE_GUARD = typeof ATLAS_TRADE_GUARD !== 'undefined' ? ATLAS_TRADE_GUARD
 const TRADE_SEA_COLOR = '#5a9cb5';
 const TRADE_LAND_COLOR = '#cbb276';
 const TRADE_SLOT_COLOR = '#8fc3d4';
+const CLOSED_LAND_COLOR = '#58665e';
+// Lift closed tiles a fraction above neighbouring coplanar geometry.
+const CLOSED_LAND_LIFT = .25;
 /** @satisfies {Record<string, any>} */
 const EUWorld3D = {
     engine: null, scene: null, camera: null, shadow: null, sun: null,
@@ -1273,7 +1276,7 @@ const EUWorld3D = {
         this._tradeNodes = new Map(); this._tradeSlots = new Map(); this._tradeTokenKey = ''; this._tradeLabels = [];
         this._worldMode = false; this._schematic = false;
         this._tokens = []; this._moving = []; this._labels = []; this.clearHighlight();
-        this._closedSeasKey = ''; this._closedLandKey = ''; this._distantPieces = {}; this._distantBoards = {};
+        this._closedSeasKey = ''; this._closedLandKey = ''; this._distantPieces = {};
         for (const p of Object.values(this._hatchPlanes || {})) { p.texture.dispose(); p.mesh.material.dispose(); p.mesh.dispose(); } this._hatchPlanes = {};
         this._ownerRows = new Map(); this._offLimits = new Set();
         this._labelRoot.replaceChildren(); this._lastPose = '';
@@ -1294,12 +1297,13 @@ const EUWorld3D = {
         }
         const printed = this._map.areaByName[area];
         const faith = EUPresentation.areaFaith(area, this._view, printed && printed.religion);
-        mat.diffuseColor = this._offLimits.has(area) ? BABYLON.Color3.FromHexString('#58665e')
+        mat.diffuseColor = this._offLimits.has(area) ? BABYLON.Color3.FromHexString(CLOSED_LAND_COLOR)
             : this._layer === 'religion' ? BABYLON.Color3.FromHexString(EUPresentation.religion(faith).color)
             : this._layer === 'hre' ? BABYLON.Color3.FromHexString(EUPresentation.empireColors.outside)
             : this._layer === 'political' && weight ? color.scale(1 / weight) : BABYLON.Color3.FromHexString('#a3a58c');
         mat.diffuseTexture = this._landTexture;
         mesh.metadata.offLimits = this._offLimits.has(area);
+        mesh.position.y = mesh.metadata.offLimits ? CLOSED_LAND_LIFT : 0;
     },
     _buildHreLayer() {
         const data = this._atlas.hre;
@@ -1410,19 +1414,16 @@ const EUWorld3D = {
         raster.zones.forEach((z, i) => { if (want.has(z)) closed[i + 1] = 1; });
         for (let i = 0; i < raster.data.length; i++) {
             if (!closed[raster.data[i]]) continue;
-                        const o = i * 4;
+            const o = i * 4;
             px[o] = 14; px[o + 1] = 18; px[o + 2] = 22; px[o + 3] = 64;
         }
         ctx.putImageData(img, 0, 0); plane.texture.update(false);
         plane.mesh.setEnabled(true);
     },
-    /** The distant continents come pre-cut from the atlas (tools/make-eu-distant-pieces.py):
-     *  one piece of land per node (province-bearing Area or Territory) and one
-     *  theatre per distant board (its land and waters). The pieces take a
-     *  settled node's enamel like Europe's Area tiles; a board a Scenario closes
-     *  whole is covered by one flat shade. No discs, no hatching. */
+    /** One pre-cut land piece per distant Area or Territory. Closed seas are
+     *  shaded separately by their actual sea-zone raster, never by a board mask. */
     _buildDistantPieces() {
-        this._distantPieces = {}; this._distantBoards = {};
+        this._distantPieces = {};
         const pieces = this._atlas && this._atlas.distantPieces || {};
         for (const [key, data] of Object.entries(pieces)) {
             const mesh = this._surface('piece:' + key, data, 32, this._mat('piece:none', '#a3a58c'));
@@ -1434,14 +1435,6 @@ const EUWorld3D = {
             const border = this._lines('pieceBorder:' + key, data.rings || [], 33.25, '#101416', .85);
             if (border) { border.setEnabled(false); mesh.onEnabledStateChangedObservable.add(() => border.setEnabled(mesh.isEnabled(false))); }
             this._distantPieces[key] = mesh;
-        }
-        const shade = this._mat('distantBoardShade', '#141a1e', true);
-        shade.alpha = .5;
-        for (const [board, data] of Object.entries(this._atlas && this._atlas.distantBoards || {})) {
-            const mesh = this._surface('board:' + board, data, 32.75, shade);
-            if (!mesh) continue;
-            mesh.isPickable = false; mesh.setEnabled(false);
-            this._distantBoards[board] = mesh;
         }
     },
     /** Owner of a distant node as the board shows it (colonies are rows keyed by their Area). */
@@ -1457,26 +1450,17 @@ const EUWorld3D = {
     },
     _refreshDistantPaint() {
         if (!this._distantPieces) return;
-        const labels = this._atlas && this._atlas.areaLabels || {};
-        const boardOf = key => (labels[key] && labels[key].board) || ((this._atlas.territories || []).find(t => t.name === key) || {}).board || 'distant';
-        const boards = {};
-        for (const key of Object.keys(this._distantPieces)) {
-            const b = boardOf(key);
-            boards[b] = boards[b] || { total: 0, closed: 0 }; boards[b].total++;
-            if (this._offLimits.has(key)) boards[b].closed++;
-        }
-        const closedBoard = b => !!boards[b] && boards[b].closed === boards[b].total;
         const political = this._layer === 'political' || this._layer === 'trade';
         for (const [key, mesh] of Object.entries(this._distantPieces)) {
             const closed = this._offLimits.has(key);
             const owner = !closed && political ? this._distantOwner(key) : null;
             const mat = this._mat('piece:' + (closed ? 'closed' : owner || 'neutral'),
-                closed ? '#58665e' : owner ? this.colorForRealm(owner) : '#a3a58c');
+                closed ? CLOSED_LAND_COLOR : owner ? this.colorForRealm(owner) : '#a3a58c');
             mat.diffuseTexture = this._landTexture;
             mesh.material = mat; mesh.setEnabled(true);
             mesh.metadata.offLimits = closed;
+            mesh.position.y = closed ? CLOSED_LAND_LIFT : 0;
         }
-        for (const [board, mesh] of Object.entries(this._distantBoards || {})) mesh.setEnabled(closedBoard(board));
     },
     /** Closed land: Europe's Areas take the grey wash in `_refreshArea`; the
      *  distant boards are handled by `_refreshDistantPaint`. */
