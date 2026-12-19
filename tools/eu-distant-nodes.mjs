@@ -1,8 +1,8 @@
 // Dumps the distant nodes (province-bearing Areas and Territories off the
 // European board), the printed roads between them and a radius per node, for
 // tools/make-eu-distant-pieces.py. There a node's piece grows from the node and
-// from its half of every road out of it, so two settled neighbours always meet
-// at the road's midpoint while a lone node stays local.
+// from its half of every road out of it; the partition covers all playable
+// non-European land, while European Areas are excluded.
 import { loadScripts } from '../tests/browser-scripts.mjs';
 import { writeFileSync } from 'node:fs';
 const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EUAtlasData.js']);
@@ -18,7 +18,7 @@ for (const [side, atlas] of [['1444', A], ['1618', A.sides['1618']]]) {
     for (const t of atlas.territories || A.territories || []) nodes.push({ key: t.name, kind: 'territory', x: t.x, z: t.z, board: t.board, r: 0 });
     const byKey = new Map(nodes.map(n => [n.key, n]));
     // European Areas a road leads to are anchors: they take part in the cut
-    // (so a connected piece runs up to Europe's edge) but get no piece.
+    // to guide the adjoining road; European anchors themselves get no piece.
     const europeAreas = Object.keys(atlas.areaLabels).filter(a => !atlas.areaLabels[a].board || atlas.areaLabels[a].board === 'europe');
     const anchors = [];
     for (const e of edges) {

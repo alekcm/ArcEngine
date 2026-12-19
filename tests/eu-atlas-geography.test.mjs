@@ -153,3 +153,27 @@ test('dissolved imperial outline has no internal city or Area edges; ribbons fol
         assert.ok(samples > 100);
     }
 });
+
+test('both map sides partition the whole playable world land into European or distant areas', () => {
+    const land = atlas.land[0].rings; // Antarctica is decorative, not a playable area.
+    const makeShapes = tiles => Object.entries(tiles).map(([key, t]) => {
+        const points = t.rings.flat();
+        return { key, rings: t.rings, minX: Math.min(...points.map(p => p[0])), maxX: Math.max(...points.map(p => p[0])),
+            minZ: Math.min(...points.map(p => p[1])), maxZ: Math.max(...points.map(p => p[1])) };
+    });
+    const contains = (p, s) => p.x >= s.minX && p.x <= s.maxX && p.z >= s.minZ && p.z <= s.maxZ && inside(p, s.rings);
+    for (const [year, side] of [['1444', atlas], ['1618', atlas.sides['1618']]]) {
+        const european = makeShapes(Object.fromEntries(Object.entries(side.areaTiles).filter(([key]) =>
+            !side.areaLabels[key]?.board || side.areaLabels[key].board === 'europe')));
+        const distant = makeShapes(side.distantPieces);
+        let checked = 0;
+        for (let x = -12457; x < 12600; x += 337) for (let z = -7941; z < 8100; z += 337) {
+            const p = { x, z };
+            if (!inside(p, land) || european.some(s => contains(p, s))) continue;
+            const owners = distant.filter(s => contains(p, s));
+            assert.equal(owners.length, 1, `${year}: unassigned or overlapping land at ${x}, ${z}: ${owners.map(s => s.key)}`);
+            checked++;
+        }
+        assert.ok(checked > 200, `${year}: sampled distant continents`);
+    }
+});

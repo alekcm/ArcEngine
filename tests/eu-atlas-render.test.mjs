@@ -179,6 +179,8 @@ test('distant areas and towns have no selection or hover outline', () => {
         assert.equal(world._hoverRing, null);
         world._hover({ kind: 'token', token: { type: 'army', realm: 'x', area } });
         assert.equal(world._hoverRing, null);
+        world.selectArea('CALIFORNIA');
+        assert.equal(world._selectRing, null, 'distant territories also have no selection outline');
     } finally { env.engine.dispose(); }
 });
 
@@ -579,9 +581,10 @@ test('out-of-play water is tinted by zone and distant land is painted in pieces,
         assert.ok(piece('MEXICO').isEnabled() && piece('MEXICO').material.diffuseColor.toHexString().toLowerCase() === '#58665e', 'closed Mexico piece is the closed grey');
         assert.ok(piece('AMAZONAS').isEnabled(), 'a colony paints its Territory piece');
         assert.equal(piece('AMAZONAS').material.diffuseColor.toHexString().toLowerCase(), globalThis.EUPresentation.color('portugal').toLowerCase());
-        assert.equal(piece('CALIFORNIA').isEnabled(), false, 'an uncolonised Territory stays unpainted');
+        assert.equal(piece('CALIFORNIA').isEnabled(), true, 'an uncolonised Territory remains visible in neutral colour');
+        assert.equal(piece('CALIFORNIA').material.diffuseColor.toHexString().toLowerCase(), '#a3a58c');
         const outline = key => env.scene.getMeshByName('pieceBorder:' + key);
-        assert.ok(outline('AMAZONAS').isEnabled() && !outline('CALIFORNIA').isEnabled(), 'only a settled piece is outlined');
+        assert.ok(outline('AMAZONAS').isEnabled() && outline('CALIFORNIA').isEnabled(), 'settled and unclaimed pieces both have boundaries');
         assert.equal(outline('AMAZONAS').color.toHexString().toLowerCase(), '#101416', 'the outline is black, unlike the pale roads');
         assert.ok(piece('CHILE').isEnabled(), 'a native-held distant town paints its piece too');
         assert.equal(world._distantBoards.america.isEnabled(), false, 'a partly open board is not shaded whole');

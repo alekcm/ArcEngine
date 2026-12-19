@@ -1429,8 +1429,8 @@ const EUWorld3D = {
             if (!mesh) continue;
             mesh.isPickable = true; mesh.metadata = { kind: 'area', name: key };
             mesh.setEnabled(false);
-            // A settled piece is outlined in black, so the outline never reads
-            // as one of the pale roads; an unsettled one draws no outline.
+            // Every piece, including an unclaimed one, has a subdued boundary
+            // so that no land reads as an anonymous gap between Areas.
             const border = this._lines('pieceBorder:' + key, data.rings || [], 33.25, '#101416', .85);
             if (border) { border.setEnabled(false); mesh.onEnabledStateChangedObservable.add(() => border.setEnabled(mesh.isEnabled(false))); }
             this._distantPieces[key] = mesh;
@@ -1470,8 +1470,8 @@ const EUWorld3D = {
         for (const [key, mesh] of Object.entries(this._distantPieces)) {
             const closed = this._offLimits.has(key);
             const owner = !closed && political ? this._distantOwner(key) : null;
-            if (!closed && !owner) { mesh.setEnabled(false); continue; }
-            const mat = this._mat('piece:' + (closed ? 'closed' : owner), closed ? '#58665e' : this.colorForRealm(owner));
+            const mat = this._mat('piece:' + (closed ? 'closed' : owner || 'neutral'),
+                closed ? '#58665e' : owner ? this.colorForRealm(owner) : '#a3a58c');
             mat.diffuseTexture = this._landTexture;
             mesh.material = mat; mesh.setEnabled(true);
             mesh.metadata.offLimits = closed;
@@ -1876,7 +1876,7 @@ const EUWorld3D = {
     /** Distant Areas have no selection or hover outline. */
     _areaOutline(area) {
         if (!area || !this._atlas) return null;
-        if (this._colonial && this._colonial.has(area)) return null;
+        if ((this._colonial && this._colonial.has(area)) || this._atlas.distantPieces?.[area]) return null;
         return this._atlas.areas?.[area] || null;
     },
 

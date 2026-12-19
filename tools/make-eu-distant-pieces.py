@@ -6,9 +6,9 @@ then writes two display layers back into the atlas (both sides):
 
   distantPieces[name]  — the land a settled node colours: the Voronoi region
                          of the node together with its half of every road out
-                         of it, within a reach around them, clipped to the
-                         coastline and away from Europe's Areas. Road neighbours
-                         always meet at the road's midpoint.
+                         of it, clipped to the coastline and away from Europe's
+                         Areas. All playable non-European land is assigned;
+                         road neighbours meet at their shared route.
   distantBoards[board] — the whole theatre of a distant board (its land AND
                          waters): the union of its nodes' Voronoi cells inside
                          the frame, minus Europe. Shaded when a Scenario closes
@@ -101,7 +101,8 @@ def main():
     atlas = json.loads(m.group(2))
     left, bottom, right, top = atlas['projection']['frame']
     frame = box(left, bottom, right, top)
-    land = unary_union([rings_to_geometry(tile['rings']) for tile in atlas['land']])
+    # Antarctica is decorative terrain, not a playable Area.
+    land = rings_to_geometry(atlas['land'][0]['rings'])
     if not land.is_valid:
         land = land.buffer(0)
 
@@ -114,11 +115,7 @@ def main():
         nodes = info['nodes']
         anchors = info.get('anchors', [])
         by_key = {n['key']: n for n in nodes + anchors}
-        land_parts = list(land.geoms) if hasattr(land, 'geoms') else [land]
         node_points = {n['key']: Point(n['x'], n['z']) for n in nodes}
-        # The landmass each node stands on (or the nearest one for a label just offshore).
-        home = {k: min(land_parts, key=lambda part: part.distance(pt)) for k, pt in node_points.items()}
-        taken = set(id(part) for part in home.values())
         # A node's generator is the node itself plus its half of every road out
         # of it (node -> road midpoint). The pieces are the Voronoi regions of
         # these star-shaped generators, approximated by dense sample points
@@ -131,7 +128,10 @@ def main():
             generators[a].append(LineString([(na['x'], na['z']), mid]))
             generators[b].append(LineString([(nb['x'], nb['z']), mid]))
         samples, owners, seen = [], [], set()
-        for key, segs in generators.items():
+        # European anchors shape the road ends but must not compete for land:
+        # their Voronoi cells outside Europe used to leave unassigned strips.
+        for key in node_points:
+            segs = generators[key]
             for seg in segs:
                 steps = max(1, int(seg.length // 30))
                 for k in range(steps + 1):
@@ -149,18 +149,9 @@ def main():
         for n in nodes:
             key = n['key']
             region = unary_union(regions.get(key, [])).intersection(frame)
-            star = unary_union(generators[key])
-            # Reach: wide enough that road neighbours' pieces flow into each
-            # other (the half-road is part of the star, so the band along the
-            # road is always covered), capped so a lone node stays local.
-            reach = star.buffer(max(360.0, min(0.5 * n["r"] / 0.58, 900.0)), quad_segs=12)
-            piece = region.intersection(reach).intersection(land).difference(europe)
-            # A piece never straddles a strait onto a landmass that is another
-            # node's and not its own (Hormuz keeps to the southern shore).
-            for part in land_parts:
-                if part is not home[key] and id(part) in taken:
-                    piece = piece.difference(part)
-            piece = piece.simplify(2.0, preserve_topology=True)
+            # The full partition covers all land outside the European tiles.
+            # Do not independently simplify neighbours: that opens thin seams.
+            piece = region.intersection(land).difference(europe)
             if piece.is_empty or piece.area < 50:
                 piece = Point(n['x'], n['z']).buffer(60, quad_segs=10).intersection(land)
             pieces[key] = geometry_data(piece)
