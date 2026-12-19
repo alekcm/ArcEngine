@@ -267,3 +267,27 @@ test('actual war log preserves the area that justified the claim', () => {
     const row = T.s.log.findLast(r => r.kind === 'war');
     assert.deepEqual(plain(row.data.casusReason), { type: 'claim', area });
 });
+
+test('bot units off the map are called reserve and deployment is not an ordinary march', () => {
+    const {hud,view} = hudFixture();
+    const recruit = hud.formatLogEntry({seat:1, kind:'bot', data:{action:'Recruit', where:'NOT ON MAP', units:1}}, view.seats, view);
+    assert.match(recruit.headline, /армии вне карты/); assert.doesNotMatch(recruit.detailHtml, /NOT ON MAP/);
+    const move = hud.formatLogEntry({seat:1, kind:'bot', data:{action:'March', from:'NOT ON MAP', to:'JUTLAND', units:1}}, view.seats, view);
+    assert.match(move.headline, /армию на карте/); assert.doesNotMatch(move.detailHtml, /NOT ON MAP/);
+});
+
+test('actual bot off-map recruit and deployment have readable notices', () => {
+    const T = contentTable(['france','england']), m = T.s.mats[0];
+    m.bot = true; m.botPower = 10; m.botSpent = 0; m.manpowerAvailable = 4;
+    m.armies = [{id:'off',where:'NOT ON MAP',onMap:false,units:[{type:'infantry',count:1}]}];
+    m.units = [{type:'infantry',count:1,where:'NOT ON MAP'}];
+    const r = T.run({t:'botRecruit', count:1, cost:0}); assert.equal(r.ok,true,r.reason);
+    const recruit = T.s.log.findLast(x=>x.kind==='bot' && x.data.action==='Recruit');
+    const area = m.towns[0].area;
+    const moved = T.run({t:'botMarch',from:'NOT ON MAP',to:area,place:true}); assert.equal(moved.ok,true,moved.reason);
+    const march = T.s.log.findLast(x=>x.kind==='bot' && x.data.action==='March');
+    const {hud,view} = hudFixture();
+    const a=hud.formatLogEntry(recruit,view.seats,view), b=hud.formatLogEntry(march,view.seats,view);
+    assert.match(a.headline,/армии вне карты/); assert.match(b.headline,/армию на карте/);
+    assert.doesNotMatch(a.detailHtml+b.detailHtml,/NOT ON MAP/);
+});

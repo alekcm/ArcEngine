@@ -406,6 +406,7 @@ const EUHud = {
         if ('planConfirm' in d) { if (this._onPlan) this._onPlan('confirm'); return; }
         if ('planDecline' in d) { if (this._onPlan) this._onPlan('decline'); return; }
         if (d.cardOpen) this.openCard(d.cardOpen, 'hand');
+        if (d.cardRecruit) { this.openRecruit(this._view, { cardInstance: d.cardRecruit }); return; }
         if (d.cardPlay && this._onContent) { this._onContent({ t: 'playCard', instance: d.cardPlay }); if (this._els.dialog.open) this.closeDialog(); }
         if (d.cardAppoint && this._onContent) {
             this._onContent({ t: 'appoint', instance: d.cardAppoint, as: d.appointAs || undefined });
@@ -711,6 +712,7 @@ const EUHud = {
         const geography = typeof EUGeography !== 'undefined' ? EUGeography : null;
         const location = raw => {
             if (typeof raw !== 'string' || !raw) return '';
+            if (/^not on map$/i.test(raw.trim())) return 'в резерве';
             const name = raw.replace(/^\d+:(?:v:\d+:|c:)?/, '').replace(/^occupied:/, '');
             const city = geography?.provinceName?.(name, year);
             if (city) {
@@ -784,9 +786,16 @@ const EUHud = {
             if (d.idea) bits.push(linkIdea(d.idea));
             if (d.realm) bits.push(linkRealm(d.realm));
             if (d.target && typeof d.target === 'string') bits.push(linkRealm(d.target));
-            if (d.from) bits.push((location(d.from) || P.esc(P.entity(d.from))) + (d.to ? ' → ' + (location(d.to) || P.esc(P.entity(d.to))) : ''));
+            const fromReserve = /^not on map$/i.test(String(d.from || '').trim());
+            const toReserve = /^not on map$/i.test(String(d.to || '').trim());
+            if (fromReserve && d.to && !toReserve) { headline = 'Разместил армию на карте'; bits.push(location(d.to) || P.esc(P.entity(d.to))); }
+            else if (d.from) bits.push((location(d.from) || P.esc(P.entity(d.from))) + (d.to ? ' → ' + (location(d.to) || P.esc(P.entity(d.to))) : ''));
             else if (d.to) bits.push(location(d.to) || P.esc(P.entity(d.to)));
-            if (d.area || d.where) bits.push(location(d.area || d.where) || P.esc(P.entity(d.area || d.where)));
+            if (d.area || d.where) {
+                const place = d.area || d.where;
+                if (/^not on map$/i.test(String(place).trim()) && d.action === 'Recruit') headline = 'Набрал войска для армии вне карты';
+                else bits.push(location(place) || P.esc(P.entity(place)));
+            }
             if (Array.isArray(d.provinces)) bits.push(d.provinces.map(p => location(p.name || p) || P.esc(p.name || p)).join(', '));
             if (typeof d.units === 'number') bits.push(`${P.esc(d.units)} отрядов`);
             if (d.battle === true) bits.push('начался бой');
@@ -816,8 +825,11 @@ const EUHud = {
             detail = d.lines.map(l => `+${l.count || 1} ${P.entity(l.type)} · ${P.area(l.where)}`).join(', ');
             detailHtml = d.lines.map(l => `+${P.esc(l.count || 1)} ${P.esc(P.entity(l.type))} · ${location(l.where) || P.esc(P.entity(l.where))}`).join(', ');
         } else if (kind === 'move' && (d.from || d.to)) {
-            detailHtml = `${d.from ? linkArea(d.from) + ' → ' : ''}${d.to ? linkArea(d.to) : ''}`;
-            detail = `${d.from ? P.area(d.from) + ' → ' : ''}${d.to ? P.area(d.to) : ''}`;
+            const fromReserve = /^not on map$/i.test(String(d.from || '').trim());
+            const toReserve = /^not on map$/i.test(String(d.to || '').trim());
+            if (fromReserve) headline = 'Разместил армию на карте';
+            detailHtml = `${d.from && !fromReserve ? (location(d.from) || P.esc(P.area(d.from))) + ' → ' : ''}${d.to ? (toReserve ? 'вне карты' : location(d.to) || P.esc(P.area(d.to))) : ''}`;
+            detail = `${d.from && !fromReserve ? P.area(d.from) + ' → ' : ''}${d.to ? (toReserve ? 'вне карты' : P.area(d.to)) : ''}`;
             if (d.battle) { headline = 'Марш: начался бой'; detailHtml += ' · начался бой'; }
         } else if (kind === 'diplomacy') {
             headline = 'Заключил соглашение';
@@ -2221,7 +2233,7 @@ const EUHud = {
                 <div class="hand-card-actions">${!card.paid
                     ? `<button class="keep-btn" data-card-keep="true" data-instance="${P.esc(card.instance)}" ${phase && phase !== 'draw' || flow && (flow.stage !== 'settle' || flow.initial && flow.kept >= flow.maxKeep) ? 'disabled' : ''}>${P.esc(L('hand.keep'))} <b>${this._keepCost}</b>${P.icon('coin')}</button><button data-card-keep="false" data-instance="${P.esc(card.instance)}" ${flow && flow.stage !== 'settle' ? 'disabled' : ''} title="${P.esc(L('hand.discard'))}" aria-label="${P.esc(L('hand.discard'))}: ${P.esc(P.title(card.title))}">${P.icon('close')}</button>`
                     : cleanup ? `<button data-card-discard="${P.esc(card.instance)}">${P.esc(L('hand.discard'))}</button>`
-                    : isPlayable ? (card.play
+                    : isPlayable ? (card.play || card.id?.startsWith('MIL-10-')
                         ? `<button class="play-btn" data-card-open="${P.esc(card.instance)}">${P.icon('play')}${P.esc(L('hand.choosePlay'))}</button>`
                         : `<button class="play-btn" data-card-play="${P.esc(card.instance)}">${P.icon('play')}${P.esc(L('hand.play'))}</button>`)
                     : `<span>${P.icon('check')} ${P.esc(L('hand.inHand'))}</span>`}</div>
@@ -2300,6 +2312,11 @@ const EUHud = {
         const secondary = kind === 'event' ? (card.secondary || rawEv?.effects) : null;
         const secondaryHtml = kind === 'event' && P.eventSecondaryHtml ? P.eventSecondaryHtml(secondary) : '';
         const rulesLine = line => {
+            if (kind === 'hand' && Number(card.uses) > 0) {
+                const power = ({ ADM: 'adm', DIP: 'dip', MIL: 'mil' })[card.deck];
+                const match = line.match(/^(.*?)(?:\*\*(\d+|X)\*\*\*?\s*—\s*\*\*|\*\*(\d+|X)\s*—\s*)(.+)$/);
+                if (power && match) return P.rich(match[1]) + P.mpChip(power, match[2] || match[3]) + ' ' + P.rich('**' + match[4]);
+            }
             // Some translations have plain action headings instead of Markdown.
             if (kind === 'hand' && /^-\s/.test(line) && !line.includes('**') && line.includes(':')) {
                 const i = line.indexOf(':');
@@ -2308,10 +2325,10 @@ const EUHud = {
             return P.rich(line);
         };
         const usesHtml = kind === 'hand' && Number(card.uses) > 0
-            ? `<div class="card-uses"><b>Использований: ${P.esc(card.uses)}</b><span>После розыгрыша карта остаётся на столе. Число перед названием действия — стоимость власти монарха указанного типа. Некоторые действия расходуют несколько использований; после последнего карта сбрасывается.</span></div>` : '';
+            ? `<div class="card-uses"><b>Использований: ${P.esc(card.uses)}</b><span>Число использований считается отдельно от стоимости власти монарха.</span></div>` : '';
         this._els.dialogBody.innerHTML = `<div class="card-detail" style="--deck:${deck[2]}"><div class="detail-illustration ${art ? '' : 'engraved'}">${art ? `<img src="${P.esc(art)}" alt="">` : P.icon(deck[1])}<div class="detail-heading"><span class="detail-deck">${P.icon(deck[1])}${P.esc(deckTitle)}${cardCostHtml ? ' · ' + cardCostHtml : ''}</span><span class="eyebrow">${P.esc(card.id)}${card.type ? ' · ' + P.esc(P.cardType(card.type)) : ''}</span><h2 id="eu-dialog-title">${P.esc(locTitle)}</h2>${card.title && locTitle !== card.title ? `<p class="original-title">${P.esc(card.title)}</p>` : ''}</div></div><div class="detail-copy"><div class="rules-text">${lines.map(line => '<p>' + rulesLine(line) + '</p>').join('')}${locOpts.map(({ opt, loc, hasCrown }) => `<div class="event-option"><div><b>${P.esc(opt.choice || opt.key)}${hasCrown ? ' ' + P.tokenHtml('корона') : ''} · ${P.rich(loc.title)}</b><p>${P.rich(loc.text)}</p></div>${kind === 'event' && !pendingReadOnly && !card.collective ? `<button type="button" class="event-outcome" data-event-pick="${P.esc(id)}" data-event-outcome="${P.esc(opt.key || opt.choice)}" ${this._eventAvailable ? '' : 'disabled'}>Выбрать этот исход</button>` : ''}</div>`).join('')}${!lines.length && !options.length ? '<p>Дополнительного текста в открытом состоянии карты нет.</p>' : ''}</div>
             ${usesHtml}${charBlockHtml}${secondaryHtml}
-            <div class="detail-actions">${kind === 'hand' ? !card.paid ? `<button class="primary" data-card-keep="true" data-instance="${P.esc(id)}" ${keepAllowed ? '' : 'disabled'}>Оставить · ${P.mpChip('ducats', this._keepCost)}</button><button data-card-keep="false" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Сбросить</button>${appointBtn}` : cleanup ? `<button data-card-discard="${P.esc(id)}">Сбросить карту</button>` : `${card.canPlay ? (card.play && typeof EUContentUI !== 'undefined' ? EUContentUI.form(card.play, 'playCard', card.instance) : `<button class="primary" data-card-play="${P.esc(id)}">Сыграть карту${cardCostHtml ? ' ' + cardCostHtml : ''}</button>`) : card.type === 'Battle Action' ? '<span class="muted">Боевое действие можно сыграть только в окне боя.</span>' : '<span class="muted">Карта оплачена. Сейчас её нельзя сыграть.</span>'}${appointBtn}` : evActionsHtml}</div><small class="source-note">${P._isRu && !P._isRu() ? 'Hold cursor for 0.5s on an icon or underlined term for rules help. Click a realm or area name to locate it on the map.' : 'Удерживайте курсор 0,5 сек. на значке или подчёркнутом термине для справки. Нажмите на название страны или области, чтобы показать на карте.'}</small></div></div>`;
+            <div class="detail-actions">${kind === 'hand' ? !card.paid ? `<button class="primary" data-card-keep="true" data-instance="${P.esc(id)}" ${keepAllowed ? '' : 'disabled'}>Оставить · ${P.mpChip('ducats', this._keepCost)}</button><button data-card-keep="false" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Сбросить</button>${appointBtn}` : cleanup ? `<button data-card-discard="${P.esc(id)}">Сбросить карту</button>` : `${card.canPlay ? (card.group === 'MIL-10' || card.id?.startsWith('MIL-10-') ? `<button class="primary" data-card-recruit="${P.esc(id)}">Сыграть карту · Набор войск</button>` : card.play && typeof EUContentUI !== 'undefined' ? EUContentUI.form(card.play, 'playCard', card.instance) : `<button class="primary" data-card-play="${P.esc(id)}">Сыграть карту${cardCostHtml ? ' ' + cardCostHtml : ''}</button>`) : card.type === 'Battle Action' ? '<span class="muted">Боевое действие можно сыграть только в окне боя.</span>' : '<span class="muted">Карта оплачена. Сейчас её нельзя сыграть.</span>'}${appointBtn}` : evActionsHtml}</div><small class="source-note">${P._isRu && !P._isRu() ? 'Hold cursor for 0.5s on an icon or underlined term for rules help. Click a realm or area name to locate it on the map.' : 'Удерживайте курсор 0,5 сек. на значке или подчёркнутом термине для справки. Нажмите на название страны или области, чтобы показать на карте.'}</small></div></div>`;
         if (typeof EUContentUI !== 'undefined') EUContentUI.bind(this._els.dialogBody, command => { if (this._onContent) this._onContent(command); });
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
@@ -2381,7 +2398,8 @@ const EUHud = {
         const P = EUPresentation, L = (k, x) => t(k, x);
         const active = this._isActiveTurn(v);
         const army = v.army, res = army.reserve || {}, prices = army.prices || {};
-        const mpCost = army.recruitMP ?? 1;
+        const cardRecruit = !!opts.cardInstance;
+        const mpCost = cardRecruit ? 1 : (army.recruitMP ?? 1);
         const ducats = Number(mat.ducats) || 0, mil = Number(mat.monarch?.mil) || 0;
         const map = typeof EUGame3D !== 'undefined' ? EUGame3D.map : null;
         const ownedProvs = (v.sieges?.provinces || []).filter(p => p.owner === mat.id);
@@ -2414,6 +2432,7 @@ const EUHud = {
             <span class="eyebrow">${P.esc(L('recruit.kicker'))}</span>
             <h2 id="eu-dialog-title">${P.esc(L('recruit.title'))} ${P.helpBtn ? P.helpBtn('act.recruit', 'eu-help-inline') : ''}</h2>
             <p class="recruit-note">${P.costHtml(L('recruit.note', { mp: mpCost }))}</p>
+            ${cardRecruit ? `<p>Превосходная тактика: дополнительно можно использовать до 3 отрядов из истощённого резерва. Стоимость карты — ${P.mpChip('mil', 1)}; дополнительная власть за набор не взимается.</p><label>Из истощённого резерва <input type="number" data-r-exhausted min="0" max="${Math.min(3, res.exhausted || 0)}" value="0"></label>` : ''}
             <div class="recruit-summary-strip">
                 <div data-term="ducats"><small>${P.icon('coin')} ${P.esc(L('stat.ducats'))}</small><b>${Math.round(ducats)}</b></div>
                 <div data-term="mil"><small>${P.icon('swords')} ${P.esc(L('stat.mil'))}</small><b>${mil}</b></div>
@@ -2493,7 +2512,7 @@ const EUHud = {
             }
             if (/** @type {HTMLElement} */ (ev.target).closest('[data-r-submit]')) {
                 const { lines } = read();
-                if (lines.length && this._onContent) this._onContent({ t: 'recruit', lines });
+                if (lines.length && this._onContent) this._onContent(cardRecruit ? { t: 'playCard', instance: opts.cardInstance, reward: 'recruit', action: { t: 'recruit', lines, exhausted: Number(body.querySelector('[data-r-exhausted]')?.value || 0) } } : { t: 'recruit', lines });
                 this.closeDialog();
             }
         });

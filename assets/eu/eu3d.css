@@ -1577,9 +1577,11 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .detail-illustration { display: flex; align-items: center; gap: 16px; min-height: 0; height: auto; padding: 14px 22px; border: 0; background: #14272d; }
 .detail-illustration img {
     display: block; width: auto; height: auto; max-width: 40%; flex: 0 1 auto; min-width: 0;
-    /* Fade only the left and right edges, keeping the top and bottom intact. */
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 65%, transparent 100%);
-    mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 65%, transparent 100%);
+    /* The low-resolution illustration remains whole and fades at all four edges. */
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 65%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 65%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
 }
 .detail-heading { flex: 1; min-width: 0; padding: 4px 40px 4px 0; }
 .detail-heading .detail-deck { display: flex; align-items: center; gap: 8px; color: #f1e4c0; font: 600 14px var(--serif); margin-bottom: 8px; }

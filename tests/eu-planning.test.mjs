@@ -196,3 +196,11 @@ test('minimizing a checked draft preserves it without sending', () => {
     Game.planAction('minimize'); assert.ok(Game._plan); assert.deepEqual(calls.sent, []);
     Game.planAction('restore'); assert.equal(calls.prompts.length, 2);
 });
+
+test('planned Superior Tactics preserves and explains the recruit choice', () => {
+    const command = {t:'playCard',instance:'tactics',reward:'recruit',action:{t:'recruit',exhausted:2,lines:[{type:'infantry',where:'SEINE',count:2,mercenary:false}]}};
+    const draft = Planning.fromCommand(command, {hand:[{instance:'tactics',id:'MIL-10-1',title:'Superior Tactics'}]});
+    assert.deepEqual(draft.command, command);
+    assert.match(JSON.stringify(draft.lines), /Набор войск/);
+    assert.match(JSON.stringify(draft.lines), /Из истощённого резерва/);
+});

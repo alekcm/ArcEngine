@@ -49,9 +49,10 @@ const EUPlanning = {
     fromCommand(cmd, view) {
         const P = typeof EUPresentation !== 'undefined' ? EUPresentation : null;
         const desc = this.specs[cmd.t]?.[0] || ({useDisplay:'Использовать выложенную карту', scoreMission:'Выполнить миссию', scoreMilestone:'Достичь рубежа', diplomacy:'Дипломатия'})[cmd.t] || cmd.t;
-        const fieldLabels = {from:'Откуда',to:'Куда',where:'Где',area:'Область',realm:'Держава',idea:'Идея',event:'Событие',option:'Вариант',other:'Другой игрок', count:'Количество',colonists:'Колонисты',instance:'Карта',id:'Карта или цель',reward:'Выбор',targets:'Цели',lines:'Состав',type:'Тип',as:'Должность',via:'Маршрут',religion:'Религия',deck:'Колода', slots:'Ячейки'};
+        const fieldLabels = {from:'Откуда',to:'Куда',where:'Где',area:'Область',realm:'Держава',idea:'Идея',event:'Событие',option:'Вариант',other:'Другой игрок', count:'Количество',colonists:'Колонисты',instance:'Карта',id:'Карта или цель',reward:'Выбор',targets:'Цели',lines:'Состав',type:'Тип',as:'Должность',via:'Маршрут',religion:'Религия',deck:'Колода', slots:'Ячейки', action:'Действие', t:'Тип действия', exhausted:'Из истощённого резерва'};
         const format = (key, value) => {
             if (value == null) return '';
+            if ((key === 't' || key === 'reward') && value === 'recruit') return 'Набор войск';
             if (key === 'instance') { const card = view?.hand?.find(c => c.instance === value); return card ? (P?.title(card.title || card.id) || card.title || card.id) : String(value); }
             if (key === 'event') { const card = view?.events?.cards?.find(c => c.id === value); return card ? (P?.title(card.title || card.id) || card.title || card.id) : String(value); }
             if (key === 'idea') { const face = Object.values(view?.ideas?.columns || {}).flat().find(i => i.id === value || i.title === value); return face ? (P?.title(face.title) || face.title) : String(value); }

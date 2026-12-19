@@ -40,7 +40,9 @@ test('action-card inspection shows full artwork, usage guidance and bold action 
     hud.openCard('test', 'hand');
     assert.match(body.innerHTML, /<img src="assets\/eu\/art\/mil-05.jpg"/);
     assert.match(body.innerHTML, /Использований: 4/);
-    assert.match(body.innerHTML, /<strong>1 — Новаторская тактика:<\/strong>/);
+    assert.match(body.innerHTML, /aria-label="1 Военная власть"/);
+    assert.match(body.innerHTML, /<strong>Новаторская тактика:<\/strong>/);
+    assert.match(body.innerHTML, /Число использований считается отдельно/);
     assert.match(body.innerHTML, /Сыграть карту/);
 });
 
@@ -133,6 +135,44 @@ test('card heading and artwork share a compact header with a soft edge', () => {
     const rule=css.match(/\.detail-illustration img\s*\{([^}]*)\}/);
     assert.ok(rule);
     assert.match(rule[1], /linear-gradient\(to right, transparent 0%, #000 8%, #000 65%, transparent 100%\)/);
-    assert.doesNotMatch(rule[1], /linear-gradient\(to bottom/);
-    assert.doesNotMatch(rule[1], /mask-composite/);
+    assert.match(rule[1], /linear-gradient\(to bottom/);
+    assert.match(rule[1], /mask-composite:\s*intersect/);
+});
+
+test('all action-card groups have localized text and every display action shows the right power icon', () => {
+    const {hud, body, env, P} = ui(); const cards = env.get('EU_DATA').cards.cards;
+    const groups = cards.filter((c, i) => cards.findIndex(x => x.group === c.group) === i);
+    assert.equal(groups.length, 26);
+    for (const face of groups) {
+        assert.ok(P.cardText(face).length, face.group);
+        for (const line of P.cardText(face)) for (const [, token] of line.matchAll(/\[([^\]]+)\]/g)) assert.ok(P._tokenSpec(token), face.group + ': ' + token);
+        hud._hand = [{ ...face, instance: 'audit', paid: true }]; hud.openCard('audit', 'hand');
+        if (face.uses) {
+            const text = body.innerHTML.split('<div class="rules-text">')[1].split('</div>')[0];
+            const type = {ADM:'adm', DIP:'dip', MIL:'mil'}[face.deck];
+            assert.equal((text.match(new RegExp('eu-tok-' + type + ' eu-tok-chip', 'g')) || []).length, 3, face.group);
+            assert.doesNotMatch(text, /<strong>\d\s*—/);
+        }
+    }
+});
+
+test('Naval Traditions links pirates and Explore to their explanations', () => {
+    const {hud, body, env} = ui(), face = env.get('EU_DATA').cards.cards.find(c => c.group === 'DIP-02');
+    hud._hand = [{...face, instance:'naval', paid:true}]; hud.openCard('naval','hand');
+    assert.match(body.innerHTML, /data-term="pirates">пирата/);
+    assert.match(body.innerHTML, /data-term="act.explore">Исследование/);
+    assert.ok(env.get('EUGlossary').get('pirates').summary[0]);
+    assert.ok(env.get('EUGlossary').get('act.explore').rules.length);
+});
+
+test('Superior Tactics in hand opens the card instead of sending an incomplete play command', () => {
+    const {hud, env, body} = ui(), face = env.get('EU_DATA').cards.cards.find(c => c.id === 'MIL-10-1');
+    const count = {textContent:''}, note = {textContent:''};
+    hud.root = {classList:{toggle(){}}, querySelector(s) { return s === '[data-hand-count]' ? count : s === '[data-hand-note]' ? note : null; }};
+    hud._els.handCards = {innerHTML:''};
+    hud.setHand([{...face, instance:'tactics', paid:true, canPlay:true, play:null}]);
+    assert.match(hud._els.handCards.innerHTML, /data-card-open="tactics"/);
+    assert.doesNotMatch(hud._els.handCards.innerHTML, /data-card-play="tactics"/);
+    hud.openCard('tactics','hand');
+    assert.match(body.innerHTML, /data-card-recruit="tactics"/);
 });

@@ -4015,13 +4015,17 @@ EURules.add('recruit', {
         const mat = gate.mat;
         const lines = Array.isArray(cmd.lines) ? cmd.lines : [];
         if (!lines.length) return { ok: false, reason: 'нечего набирать' };
-        if (mat.monarch.mil < EURulesData.ARMY.RECRUIT_MP) {
+        if (!ctx.cardRecruit && mat.monarch.mil < EURulesData.ARMY.RECRUIT_MP) {
             return { ok: false, reason: `нужна ${EURulesData.ARMY.RECRUIT_MP} военная власть` };
         }
 
         // Check every line before paying a single Ducat: a refusal must leave
         // the treasury exactly as it was.
         const reserve = EUBudget.reserve(mat);
+        const exhausted = ctx.cardRecruit ? ctx.cardRecruit.exhausted : 0;
+        if (!Number.isInteger(exhausted) || exhausted < 0 || exhausted > 3 || exhausted > reserve.exhausted) return { ok: false, reason: 'недопустимое число отрядов из истощённого резерва' };
+        reserve.available += exhausted;
+        reserve.regularAvailable += exhausted;
         let men = 0;                  // Regular and Allied Units taken out of Available
         let allies = 0;
         let mercenaries = 0;
@@ -4140,6 +4144,7 @@ EURules.add('recruit', {
         }
         const capacity = allocateRecruitMC(state, capacityRequests);
         if (!capacity) return { ok: false, reason: 'Military Capacity недостаточно: каждая провинция может поддержать только одно место набора за ход' };
+        if (exhausted > men - allies) return { ok: false, reason: 'истощённый резерв используется только для регулярных сухопутных отрядов' };
         if (men > reserve.available) return { ok: false, reason: `в резерве только ${reserve.available} отрядов` };
         if (state.contentEvent?.executing?.spec.halfCost) total = Math.ceil(total / 2);
         if (mat.ducats < total) return { ok: false, reason: `нужно ${total} дукатов` };
@@ -4149,7 +4154,8 @@ EURules.add('recruit', {
             const name=line.flagZone?line.where:portOfKey(state,line.where).province;
             (state.turn.recruitNC||={})[name]=(state.turn.recruitNC[name]||0)+line.count;
         }
-        mat.monarch.mil -= EURulesData.ARMY.RECRUIT_MP;
+        if (!ctx.cardRecruit) mat.monarch.mil -= EURulesData.ARMY.RECRUIT_MP;
+        if (exhausted) mat.manpowerExhausted -= exhausted;
         mat.ducats = round1(mat.ducats - total);
         if (men) mat.manpowerAvailable = reserve.available - men;
         if (allies) mat.alliedManpower = reserve.alliedAvailable - allies;
@@ -22130,7 +22136,7 @@ function selectNewAllianceCubes(state, task, selected) {
 // Private card forms are constructed by the rule engine, not by the browser.
 EURules.canPlayCard = function canPlayCard(state, seat, card) {
     const mat = state.mats[seat], face = cardById(card.id);
-    return !!(card.paid && mat && face && face.type !== 'Battle Action' && isActive(state, seat) && !state.contentEvent && !battleAt(state) && payAbility(mat, relationCardFace(mat, face)).ok);
+    return !!(card.paid && mat && face && (face.type !== 'Battle Action' || face.group === 'MIL-10') && isActive(state, seat) && !state.contentEvent && !battleAt(state) && payAbility(mat, relationCardFace(mat, face)).ok);
 };
 EURules.cardDecisions = function cardDecisions(state, seat, face) {
     const mat = state.mats[seat];
@@ -22182,7 +22188,7 @@ EURules.cardDecisions = function cardDecisions(state, seat, face) {
 
 EURules.add('playCard', {
     hint: 'сыграть карту действия (стоит хода)',
-    fields: { instance: 'string', realm: 'string?', mode: 'string?', area: 'string?', targets: 'object?', reward: 'string?', replaceDisplay: 'array?' },
+    fields: { instance: 'string', realm: 'string?', mode: 'string?', area: 'string?', targets: 'object?', reward: 'string?', replaceDisplay: 'array?', action: 'object?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -22193,8 +22199,21 @@ EURules.add('playCard', {
         if (!card.paid) return { ok: false, reason: 'за карту не заплачено: сбросьте её' };
         const face = cardById(card.id);
         if (!face) return { ok: false, reason: 'неизвестная карта' };
-        if (face.type === 'Battle Action') return { ok: false, reason: 'боевое действие можно сыграть только в окне боя' };
+        if (face.type === 'Battle Action' && face.group !== 'MIL-10') return { ok: false, reason: 'боевое действие можно сыграть только в окне боя' };
         const mat = gate.mat;
+        if (face.group === 'MIL-10') {
+            if (battleAt(state) || state.contentEvent || cmd.reward !== 'recruit' || cmd.action?.t !== 'recruit' || !Array.isArray(cmd.action.lines)) return { ok: false, reason: 'выберите набор войск в свой ход вне боя' };
+            const able = payAbility(mat, face); if (!able.ok) return { ok: false, reason: able.reason };
+            const price = EUBudget.spendCard(mat, face);
+            const result = EURules.INTENTS.recruit.apply(state, { t: 'recruit', lines: cmd.action.lines }, { ...ctx, cardRecruit: { exhausted: cmd.action.exhausted ?? 0 } });
+            if (!result.ok) return result;
+            state.hands[ctx.seat].splice(state.hands[ctx.seat].indexOf(card), 1);
+            state.decks[deckOf(face)].discard.push(card.id);
+            result.log.data.card = card.id;
+            result.log.data.cardPrice = price;
+            result.log.data.exhausted = cmd.action.exhausted ?? 0;
+            return result;
+        }
         if (cmd.reward != null) {
             const decision = EURules.cardDecisions(state, ctx.seat, face), choice = decision?.variants.find(v => v.id === cmd.reward);
             if (!choice) return { ok: false, reason: 'этот вариант карты недоступен' };

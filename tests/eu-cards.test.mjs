@@ -247,7 +247,7 @@ test('battle action cards cannot be played as normal turns, without spending or 
     const P = page(), state = party(P);
     state.turn.phase = 'action'; state.turn.seat = 0;
     state.mats[0].monarch.mil = 10; state.mats[0].ducats = 20;
-    const faces = P.Data0.cards.cards.filter(c => c.type === 'Battle Action');
+    const faces = P.Data0.cards.cards.filter(c => c.type === 'Battle Action' && c.group !== 'MIL-10');
     assert.ok(faces.length > 0);
     for (const face of faces) {
         const card = { id: face.id, instance: 'battle-' + face.id, paid: true };
@@ -259,4 +259,22 @@ test('battle action cards cannot be played as normal turns, without spending or 
         assert.equal(res.ok, false, face.id); assert.match(res.reason, /окне боя/);
         assert.equal(JSON.stringify(state), before, face.id);
     }
+});
+
+test('Superior Tactics can recruit outside battle using up to three exhausted manpower, paying only the card cost', () => {
+    const P = page(), state = party(P), mat = state.mats[0];
+    state.turn.phase = 'action'; state.turn.seat = 0; state.turn.final = false;
+    mat.monarch.mil = 5; mat.ducats = 20; mat.manpowerAvailable = 0; mat.alliedManpower = 0; mat.manpowerExhausted = 3;
+    state.hands[0] = [{id:'MIL-10-1', instance:'tactics', paid:true}];
+    const area = mat.towns[0].area; state.mcOverride = {[area]: 5};
+    assert.equal(P.View.build(state,0).hand[0].canPlay, true);
+    const command = { t:'playCard', instance:'tactics', reward:'recruit', action:{t:'recruit', exhausted:3, lines:[{where:area, type:'infantry', count:3}]} };
+    const before = JSON.stringify(state);
+    const invalid = P.Rules.apply(state, {...command, action:{...command.action, exhausted:4}}, {seat:0});
+    assert.equal(invalid.ok,false); assert.equal(JSON.stringify(state),before);
+    const result = P.Rules.apply(state,command,{seat:0});
+    assert.equal(result.ok,true,result.reason); assert.equal(mat.monarch.mil,4); assert.equal(mat.ducats,14);
+    assert.equal(mat.manpowerExhausted,0); assert.equal(mat.manpowerAvailable,0);
+    assert.equal(state.hands[0].length,0); assert.ok(state.decks.MIL.discard.includes('MIL-10-1'));
+    assert.equal(state.log.at(-1).data.card,'MIL-10-1');
 });
