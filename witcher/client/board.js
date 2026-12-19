@@ -268,7 +268,9 @@ export class Board {
     /** The relief has been built: everything already on the board goes up onto it. */
     resnap() {
         const lift = (node, dy = 0) => { if (node) node.position.y = this.relief.heightAt(node.position.x, node.position.z) + dy; };
-        for (const n of Object.keys(this.rings)) { lift(this.rings[n], 0.13); lift(this.pins[n], 0.01); }
+        for (const n of Object.keys(this.rings)) lift(this.rings[n], 0.13);
+        // Picking surfaces intentionally stay on the flat printed board plane; sampling the relief
+        // here can lift a whole city hit area above the city when its center sits on a mountain.
         for (const w of Object.values(this.witchers)) if (w.root) lift(w.root);
         for (const m of Object.values(this.monsters)) if (m.root) lift(m.root);
         if (this.legend && this.legend.root) lift(this.legend.root);
@@ -286,11 +288,22 @@ export class Board {
         // name/action/terrain area, without the oversized square corners of the old picking quad.
         // Keep it on the relief surface so the hit target does not float over hills or sink into
         // the map. The visible pin remains independent of this invisible picking surface.
-        const disc = BABYLON.MeshBuilder.CreateDisc('pin' + n, { radius: 1, tessellation: 40 }, scene);
-        disc.rotation.x = Math.PI / 2;
-        disc.scaling.set(0.62, 0.36, 1);
+        // Build the oval directly in the XZ plane (rather than rotating a 2D disc, whose
+        // transformed scale can introduce an unintended vertical extent).
+        const segments = 40, rx = 0.62, rz = 0.36;
+        const disc = new BABYLON.Mesh('pin' + n, scene);
+        const positions = [0, 0, 0], indices = [];
+        for (let i = 0; i < segments; i++) {
+            const a = i * Math.PI * 2 / segments;
+            positions.push(Math.cos(a) * rx, 0, Math.sin(a) * rz);
+        }
+        for (let i = 0; i < segments; i++) indices.push(0, (i + 1) % segments + 1, i + 1);
+        const vertexData = new BABYLON.VertexData();
+        vertexData.positions = positions; vertexData.indices = indices;
+        vertexData.normals = positions.map((_, i) => i % 3 === 1 ? 1 : 0);
+        vertexData.applyToMesh(disc);
         const hitCenter = p.add(new BABYLON.Vector3(0, 0, 0.25));
-        disc.position = new BABYLON.Vector3(hitCenter.x, this.relief ? this.relief.heightAt(hitCenter.x, hitCenter.z) + 0.006 : 0.01, hitCenter.z);
+        disc.position.set(hitCenter.x, 0.006, hitCenter.z);
         disc.visibility = 0.0001; disc.isPickable = true; disc.metadata = { loc: n };
         this.pins[n] = disc;
         const ring = BABYLON.MeshBuilder.CreateTorus('ring' + n, { diameter: 0.62, thickness: 0.05, tessellation: 40 }, scene);
