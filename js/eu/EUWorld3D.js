@@ -803,19 +803,35 @@ const EUWorld3D = {
         pts.pop();
         const k = size / 128, h2 = height / 2;
         const ring = pts.map(([u, v]) => [(u - 64) * k, (v - 64) * k]);
-        const n = ring.length, positions = [], indices = [];
-        for (const [x, z] of ring) positions.push(x, h2, z);
-        for (const [x, z] of ring) positions.push(x, -h2, z);
-        // Top fan (outline is convex): Babylon's winding is clockwise seen from above.
-        for (let i = 1; i < n - 1; i++) indices.push(0, i + 1, i);
+        const n = ring.length, positions = [], normals = [], indices = [];
+        // Top cap: its own vertices with straight-up normals. Babylon's front
+        // face is the one whose (b−a)×(c−a) points against the normal
+        // (the same winding CreateGround uses), so the fan runs 0, i, i+1.
+        for (const [x, z] of ring) { positions.push(x, h2, z); normals.push(0, 1, 0); }
+        for (let i = 1; i < n - 1; i++) indices.push(0, i, i + 1);
+        // Side wall: one quad per edge with its own flat outward normal.
         for (let i = 0; i < n; i++) {
-            const j = (i + 1) % n;
-            indices.push(i, j, n + i, j, n + j, n + i);
+            const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % n];
+            const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 1;
+            // Outward = the edge direction rotated to point away from the
+            // centroid (the outline is convex around the origin).
+            let nx = dz / len, nz = -dx / len;
+            if (nx * (ax + bx) + nz * (az + bz) < 0) { nx = -nx; nz = -nz; }
+            const base = positions.length / 3;
+            positions.push(ax, h2, az, bx, h2, bz, ax, -h2, az, bx, -h2, bz);
+            for (let q = 0; q < 4; q++) normals.push(nx, 0, nz);
+            // Two triangles, wound so that (b−a)×(c−a) points inward (against the normal).
+            const tri = (a, b, c) => {
+                const A = positions.slice(a * 3, a * 3 + 3), Bv = positions.slice(b * 3, b * 3 + 3), C = positions.slice(c * 3, c * 3 + 3);
+                const ab = [Bv[0] - A[0], Bv[1] - A[1], Bv[2] - A[2]], ac = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+                const cx = ab[1] * ac[2] - ab[2] * ac[1], cz = ab[0] * ac[1] - ab[1] * ac[0];
+                if (cx * nx + cz * nz < 0) indices.push(a, b, c); else indices.push(a, c, b);
+            };
+            tri(base, base + 1, base + 2); tri(base + 1, base + 3, base + 2);
         }
         const mesh = new BABYLON.Mesh(name, this.scene);
         const data = new BABYLON.VertexData();
-        data.positions = positions; data.indices = indices;
-        const normals = []; BABYLON.VertexData.ComputeNormals(positions, indices, normals); data.normals = normals;
+        data.positions = positions; data.indices = indices; data.normals = normals;
         data.applyToMesh(mesh);
         return mesh;
     },

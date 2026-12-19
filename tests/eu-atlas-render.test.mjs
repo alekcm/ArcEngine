@@ -38,6 +38,24 @@ test('every atlas surface and extruded coast has outward normals and Babylon win
         for (const [name, tile] of Object.entries(atlas.provinces)) {
             check(world._surface(name, tile, 32, env.material));
         }
+        // The claim shield's solid body: top cap up, side walls outward, wound
+        // like CreateGround so the top is a front face seen from above.
+        const shield = world._shieldBody('shieldBody', 33, 4);
+        check(shield);
+        const sp = shield.getVerticesData(B.VertexBuffer.PositionKind), sn = shield.getVerticesData(B.VertexBuffer.NormalKind), si = shield.getIndices();
+        const ref = reference.getIndices(), rp = reference.getVerticesData(B.VertexBuffer.PositionKind);
+        const cross = (p, i) => {
+            const P = k => [p[k * 3], p[k * 3 + 1], p[k * 3 + 2]], A = P(i[0]), Bv = P(i[1]), C = P(i[2]);
+            const ab = [Bv[0] - A[0], Bv[1] - A[1], Bv[2] - A[2]], ac = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+            return [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
+        };
+        const groundSign = Math.sign(cross(rp, ref.slice(0, 3))[1]);
+        assert.equal(Math.sign(cross(sp, si.slice(0, 3))[1]), groundSign, 'shield top is wound like a ground plane');
+        assert.equal(sn[1], 1, 'top cap normal points up');
+        for (let t = 0; t < si.length; t += 3) {
+            const c = cross(sp, si.slice(t, t + 3)), a = si[t];
+            assert.ok(Math.sign(c[0] * sn[a * 3] + c[1] * sn[a * 3 + 1] + c[2] * sn[a * 3 + 2]) === groundSign, 'every shield face is wound to its normal');
+        }
     } finally { env.engine.dispose(); }
 });
 
