@@ -50,6 +50,9 @@ const EUHud = {
                 <button id="eu-realm" data-view-act="center" data-i18n-title="hud.centerTitle" title="${esc(L('hud.centerTitle'))}">
                     <span data-swatch>${P.shield('england')}</span><span><small data-i18n="hud.realmLabel">${esc(L('hud.realmLabel'))}</small><strong data-realm>Англия</strong><em class="top-ruler" data-realm-ruler></em></span>
                 </button>
+                <nav id="eu-realm-tools" aria-label="${esc(L('hud.realmTools'))}" data-i18n-aria="hud.realmTools" hidden>
+                    ${[['ideas','book','realm.ideas','act.ideas','I'],['stability','balance','stat.stability','act.stability',''],['treasury','coin','realm.treasuryShort','act.loans',''],['court','crown','realm.courtShort','act.court',''],['reserve','reserve','realm.reserve','manpower','']].map(([id, glyph, label, term, key]) => `<button type="button" data-realm-open="${id}" data-term="${term}" data-i18n-title="${label}" title="${esc(L(label))}">${icon(glyph)}<span><small data-i18n="${label}">${esc(L(label))}</small><b data-realm-tool="${id}">—</b></span>${key ? `<kbd>${key}</kbd>` : ''}<i class="tab-ready-dot" data-realm-tool-dot="${id}" hidden></i></button>`).join('')}
+                </nav>
                 <div id="eu-stats" aria-label="${esc(L('hud.stats'))}" data-i18n-aria="hud.stats">
                     ${[['ducats','coin','stat.ducats','stat.ducatsTip','ducats'],['manpower','reserve','stat.manpower','stat.manpowerTip','manpower'],['stability','balance','stat.stability','stat.stabilityTip','stability'],['prestige','laurel','stat.prestige','stat.prestigeTip','prestige'],['army','swords','stat.army','stat.armyTip','army'],['provinces','castle','stat.provinces','stat.provincesTip','town']].map(([key, glyph, label, tip, term]) => `<div class="stat" data-term="${term}" data-i18n-title="${tip}" title="${esc(L(tip))}">${icon(glyph)}<span><b data-s="${key}">—</b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
                 </div>
@@ -68,9 +71,6 @@ const EUHud = {
             <nav id="eu-turn" aria-label="${esc(L('hud.phaseAria'))}" data-i18n-aria="hud.phaseAria"><div class="phase-track" data-phase-track>
                 ${[['draw','I','phase.draw','phase.drawTip','act.draw'],['action','II','phase.action','phase.actionTip','event'],['peace','III','phase.peace','phase.peaceTip','act.peace'],['income','IV','phase.income','phase.incomeTip','act.collect'],['cleanup','V','phase.cleanup','phase.cleanupTip','act.phase']].map(([key, num, label, tip, term]) => `<span data-phase="${key}" data-term="${term}" data-i18n-title="${tip}" title="${esc(L(tip))}"><i>${num}</i><b data-i18n="${label}">${esc(L(label))}</b></span>`).join('')}
             </div></nav>
-            <nav id="eu-realm-tools" aria-label="${esc(L('hud.realmTools'))}" data-i18n-aria="hud.realmTools" hidden>
-                ${[['ideas','book','realm.ideas','act.ideas','I'],['stability','balance','stat.stability','act.stability',''],['treasury','coin','realm.treasuryShort','act.loans',''],['court','crown','realm.courtShort','act.court',''],['reserve','reserve','realm.reserve','manpower','']].map(([id, glyph, label, term, key]) => `<button type="button" data-realm-jump="${id}" data-term="${term}" data-i18n-title="${label}" title="${esc(L(label))}">${icon(glyph)}<span><small data-i18n="${label}">${esc(L(label))}</small><b data-realm-tool="${id}">—</b></span>${key ? `<kbd>${key}</kbd>` : ''}<i class="tab-ready-dot" data-realm-tool-dot="${id}" hidden></i></button>`).join('')}
-            </nav>
             <div id="eu-guide-banner" role="status" aria-live="polite" hidden></div>
             <aside id="eu-left">
                 <div class="left-block">
@@ -463,7 +463,7 @@ const EUHud = {
         if (d.openRecruit && this._onViewAction) {
             this._onViewAction('infoAct', { act: 'recruit', area: d.area || '', province: d.province || '' });
         }
-        if (d.realmJump) { this.openRealmCard(d.realmJump); return; }
+        if (d.realmOpen) { this.openRealmCard(d.realmOpen); return; }
         if (d.catalogAct) {
             this.closeDialog();
             if (d.catalogAct === 'tab') this.setTab(d.target || 'events');
@@ -1385,19 +1385,44 @@ const EUHud = {
     /** Jump straight to one card of the Realm tab (ideas, stability, treasury,
      *  court, reserve): open the drawer on that tab, unfold every collapsed
      *  list inside the card, scroll it into view and flash it. */
+    /** A realm card (ideas, stability, treasury, court, reserve, trade, religion)
+     *  in its own window: everything the card offers is done right there, and the
+     *  window is re-rendered from each new view while it stays open. */
     openRealmCard(id) {
-        this.setTab('realm');
+        if (this._view && this._els.realmPanel && this._els.realmPanel.querySelector && !this._els.realmPanel.querySelector(`[data-realm-card="${id}"]`)) this._renderRealmPanel(this._view);
+        const html = this._realmCardHtml(id);
+        if (!html) return false;
+        this._lastFocus = document.activeElement; this._dialogCard = null;
+        this._dialogRealmCard = id;
+        this._els.dialogBody.innerHTML = html;
+        if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
+        if (!this._els.dialog.open) this._els.dialog.showModal();
+        return true;
+    },
+    _realmCardHtml(id) {
         const panel = this._els.realmPanel;
         const card = panel && panel.querySelector ? panel.querySelector(`[data-realm-card="${id}"]`) : null;
-        if (!card) return false;
-        card.querySelectorAll('details').forEach(d => { d.open = true; });
-        if (card.scrollIntoView) card.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        if (card.classList) {
-            card.classList.remove('flash-highlight'); void card.offsetWidth; card.classList.add('flash-highlight');
-            clearTimeout(this._realmFlashTimer);
-            this._realmFlashTimer = setTimeout(() => card.classList && card.classList.remove('flash-highlight'), 1600);
-        }
-        return true;
+        if (!card) return '';
+        const P = EUPresentation;
+        const copy = card.cloneNode ? card.cloneNode(true) : card;
+        if (copy.querySelectorAll) copy.querySelectorAll('details').forEach(d => { d.open = true; });
+        const head = copy.querySelector && copy.querySelector('h4');
+        const title = head ? head.textContent.trim() : t('hud.tabs.realm');
+        return `<div class="help-content realm-dialog" data-realm-dialog="${P.esc(id)}">
+            <span class="eyebrow">${P.esc(t('hud.tabs.realm'))}</span>
+            <h2 id="eu-dialog-title" class="visually-hidden">${P.esc(title)}</h2>
+            ${copy.outerHTML}
+            <button class="primary" data-dialog-close>${P.esc(t('help.button'))} ${P.icon('arrow')}</button>
+        </div>`;
+    },
+    /** While a realm card window is open, each new view redraws it in place. */
+    _refreshRealmDialog() {
+        const id = this._dialogRealmCard;
+        if (!id || !this._els.dialog || !this._els.dialog.open) return;
+        const body = this._els.dialogBody;
+        if (!body || !body.querySelector || !body.querySelector(`[data-realm-dialog="${id}"]`)) { this._dialogRealmCard = null; return; }
+        const html = this._realmCardHtml(id);
+        if (html && html !== body.innerHTML) body.innerHTML = html;
     },
     /** The quick realm tools under the top rail: one live figure per card and a
      *  dot when an action there is affordable right now. */
@@ -1692,7 +1717,7 @@ const EUHud = {
                 ${dissent.length ? `<details class="compact-details"><summary>${P.esc(L('realm.dissent'))} (${dissent.length})</summary><ul class="char-list">${dissent.slice(0, 12).map(d => `<li><span><b>${P.esc(P.area(d.area))}</b><small>${P.esc(P.religion(d.faith).label)}</small></span><button type="button" data-realm-cmd="convertArea" data-area="${P.esc(d.area)}" ${canConvert ? '' : 'disabled'}>${P.esc(L('info.convert'))}</button></li>`).join('')}</ul></details>` : ''}
             </section>
         `;
-        if (html !== this._realmKey) { this._realmKey = html; el.innerHTML = html; }
+        if (html !== this._realmKey) { this._realmKey = html; el.innerHTML = html; this._refreshRealmDialog(); }
     },
 
     setHand(cards) {
@@ -1815,6 +1840,7 @@ const EUHud = {
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
     closeDialog() {
+        this._dialogRealmCard = null;
         if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
         this._missionEdges = null;
         if (this._els.dialog.open) this._els.dialog.close();

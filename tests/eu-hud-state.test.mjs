@@ -143,10 +143,37 @@ test('the catalog lists every order and each button either executes at once or o
     assert.match(html, /data-catalog-act="cmd" data-target="refreshManpower" data-count="3"/);
     // The click handler turns a pick into a map order and a cmd into a command.
     const sent = [], picks = [];
-    hud._onContent = c => sent.push(c); hud._onViewAction = (a, p) => picks.push([a, p]); hud.closeDialog = () => {};
+    hud._onContent = c => sent.push(c); hud._onViewAction = (a, p) => picks.push([a, p]); const closeDialog = hud.closeDialog; hud.closeDialog = () => {};
     const press = dataset => hud._click({ target: { closest: sel => sel === 'button' ? { dataset, disabled: false } : null } });
     press({ catalogAct: 'pick', target: 'siege' });
     press({ catalogAct: 'cmd', target: 'refreshManpower', count: '3' });
     assert.deepEqual(picks, [['pickArea', 'siege']]);
     assert.deepEqual(sent, [{ t: 'refreshManpower', count: 3 }]);
+    hud.closeDialog = closeDialog;
+});
+
+test('a top-bar realm tool opens the live card in its own window and keeps it fresh across views', () => {
+    setup();
+    globalThis.document = { activeElement: null };
+    let version = 1;
+    const fakeCard = () => ({
+        outerHTML: `<section class="realm-card" data-realm-card="stability">v${version}</section>`,
+        cloneNode() { return this; }, querySelectorAll() { return []; }, querySelector() { return null; },
+    });
+    hud._els.realmPanel = { querySelector: sel => sel.includes('stability') ? fakeCard() : null };
+    const dialog = { open: false, showModal() { this.open = true; }, close() { this.open = false; }, classList: { remove() {} } };
+    hud._els.dialog = dialog;
+    hud._els.dialogBody = { innerHTML: '', querySelector(sel) { return this.innerHTML.includes(sel.replace(/[\[\]]/g, '').replace('=', '=')) || this.innerHTML.includes('data-realm-dialog="stability"') ? {} : null; } };
+    const opened = [];
+    hud.setTab = tab => opened.push(tab);
+    assert.equal(hud.openRealmCard('stability'), true);
+    assert.equal(dialog.open, true, 'the card opens as a window');
+    assert.deepEqual(opened, [], 'no jump to the side panel');
+    assert.match(hud._els.dialogBody.innerHTML, /data-realm-dialog="stability"/);
+    assert.match(hud._els.dialogBody.innerHTML, /v1/);
+    version = 2;
+    hud._refreshRealmDialog();
+    assert.match(hud._els.dialogBody.innerHTML, /v2/, 'a new view redraws the open window');
+    hud.closeDialog();
+    assert.equal(hud._dialogRealmCard, null);
 });
