@@ -1575,7 +1575,14 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 /* These illustrations are small source crops: never enlarge or crop them in the dialog. */
 .card-detail { display: block; min-height: 0; }
 .detail-illustration { display: flex; align-items: center; gap: 16px; min-height: 0; height: auto; padding: 14px 22px; border: 0; background: #14272d; }
-.detail-illustration img { display: block; width: auto; height: auto; max-width: 40%; flex: 0 1 auto; min-width: 0; -webkit-mask-image: linear-gradient(to right, #000 65%, transparent 100%); mask-image: linear-gradient(to right, #000 65%, transparent 100%); }
+.detail-illustration img {
+    display: block; width: auto; height: auto; max-width: 40%; flex: 0 1 auto; min-width: 0;
+    /* Preserve the broad right fade and soften the other three edges as well. */
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 65%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 65%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    mask-composite: intersect;
+}
 .detail-heading { flex: 1; min-width: 0; padding: 4px 40px 4px 0; }
 .detail-heading .detail-deck { display: flex; align-items: center; gap: 8px; color: #f1e4c0; font: 600 14px var(--serif); margin-bottom: 8px; }
 .detail-heading .detail-deck svg { width: 19px; height: 19px; }

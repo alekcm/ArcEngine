@@ -130,5 +130,10 @@ test('card heading and artwork share a compact header with a soft edge', () => {
     hud._hand=[{...face,instance:'study',paid:true}]; hud.openCard('study','hand');
     assert.match(body.innerHTML, /detail-illustration[\s\S]*?<img[\s\S]*?detail-heading[\s\S]*?Изучение технологий[\s\S]*?<\/div><\/div><div class="detail-copy"/);
     const css=readFileSync(new URL('../assets/eu/eu3d.css', import.meta.url), 'utf8');
-    assert.match(css,/mask-image:\s*linear-gradient\(to right/);
+    const rule=css.match(/\.detail-illustration img\s*\{([^}]*)\}/);
+    assert.ok(rule);
+    assert.match(rule[1], /linear-gradient\(to right, transparent 0%, #000 8%, #000 65%, transparent 100%\)/);
+    assert.match(rule[1], /linear-gradient\(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%\)/);
+    assert.match(rule[1], /(?:^|\s)mask-composite:\s*intersect/);
+    assert.match(rule[1], /-webkit-mask-composite:\s*source-in/);
 });
