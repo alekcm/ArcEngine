@@ -267,14 +267,17 @@ const EUGame3D = {
             const typed = s.you && typeof this.hud.lobbyName === 'function' ? this.hud.lobbyName() : '';
             seats[s.realm] = bot ? { name: botTag, bot: true } : { name: (s.you && typed) || s.name || (s.you ? you : ''), bot: false };
         }
-        // The Realm picked in the lobby box is yours at once, under your name.
-        const mine = this.hud._realmChoice;
-        if (mine && realms.includes(mine) && !pv.bots.includes(mine)) {
-            const ownSeat = (view && view.seats || []).find(s => s.you);
-            if (!ownSeat || !ownSeat.realm || ownSeat.realm === mine || !seats[mine] || seats[mine].bot) {
-                const typed = typeof this.hud.lobbyName === 'function' ? this.hud.lobbyName() : '';
-                seats[mine] = { name: typed || (ownSeat && ownSeat.name) || you, bot: false };
-            }
+        // Your name stands at exactly one capital: the Realm picked in the lobby
+        // box (yours at once, before the table confirms it), else the seat the
+        // table already gave you. The other one goes back to being a bot.
+        const ownSeat = (view && view.seats || []).find(s => s.you);
+        const picked = this.hud._realmChoice;
+        const takenByOther = id => (view && view.seats || []).some(s => !s.you && s.realm === id && s.connected !== false);
+        const mine = picked && realms.includes(picked) && !pv.bots.includes(picked) && !takenByOther(picked) ? picked : (ownSeat && ownSeat.realm) || null;
+        if (mine) {
+            const typed = typeof this.hud.lobbyName === 'function' ? this.hud.lobbyName() : '';
+            if (ownSeat && ownSeat.realm && ownSeat.realm !== mine && seats[ownSeat.realm] && !seats[ownSeat.realm].bot) seats[ownSeat.realm] = { name: botTag, bot: true };
+            seats[mine] = { name: typed || (ownSeat && ownSeat.name) || you, bot: false };
         }
         for (const id of realms) if (!seats[id]) seats[id] = { name: botTag, bot: true };
         const holdings = this._previewHoldings(pv.scenario, realms, side || (this.map && this.map.year) || 1444);
