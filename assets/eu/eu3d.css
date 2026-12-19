@@ -1731,4 +1731,5 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .event-effect.is-unsupported { border-color: #bc705b; }
 .event-effect.is-unsupported > i:last-child { color: #ffbc9e; font-weight: bold; }
 .event-effects-disabled { color: #a8aca1; font-size: 11px; }
-.mortality-icon { width: 29px; font-size: 20px; line-height: 1; }
+.mortality-icon { width: 29px; border: 0; background: transparent; line-height: 1; }
+.mortality-shape { display: block; width: 24px; height: 24px; overflow: visible; }

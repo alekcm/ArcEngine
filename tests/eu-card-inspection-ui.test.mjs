@@ -224,7 +224,20 @@ test('mortality for all character types uses an accessible shape icon with a too
     for (const kind of ['advisor','leader','ruler']) {
         const html=P.characterCardHtml({name:'Test',kind,mortality:'квадрат'});
         assert.match(html, /class="mortality-icon[^\"]*" data-term="mortality"[^>]* tabindex="0"/);
-        assert.match(html, /aria-label="Смертность: Квадрат ■">■/);
+        assert.match(html, /aria-label="Смертность: Квадрат ■"><svg class="mortality-shape mortality-shape-square"/);
+        assert.match(html, /fill-rule="evenodd"/);
         assert.doesNotMatch(html, />Смертность:/);
+    }
+});
+
+
+test('mortality shapes use skull cutouts without colliding SVG ids', () => {
+    const {P} = ui();
+    for (const [name, shape] of [['круг','circle'], ['квадрат','square'], ['крест','cross'], ['треугольник','triangle'], ['ромб','diamond'], ['звезда','star'], ['щит','shield']]) {
+        const html = P.mortalityIcon(name);
+        assert.match(html, new RegExp('mortality-shape-' + shape));
+        assert.match(html, /fill-rule="evenodd"/);
+        assert.match(html, /aria-hidden="true"/);
+        assert.doesNotMatch(html, /<mask| id=/);
     }
 });
