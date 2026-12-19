@@ -187,6 +187,12 @@ test('EUPresentation.rich annotates Russian inflections, map links, icons, and a
     assert.match(s2, /data-map-kind="area" data-map-id="ROYAL HUNGARY"[^>]*>Королевской Венгрии<\/span>/);
     assert.match(s2, /data-map-kind="area" data-map-id="HUNGARIAN PLAIN"[^>]*>Венгерской равнине<\/span>/);
 
+    // Mission imperatives: "Оккупируйте, владейте или вассализируйте" each lead to their term.
+    const s4 = P.rich('Оккупируйте, владейте или вассализируйте все провинции в 3+ областях курфюрстов.');
+    assert.match(s4, /data-term="occupation">Оккупируйте<\/span>/);
+    assert.match(s4, /data-term="own">владейте<\/span>/);
+    assert.match(s4, /data-term="vassal">вассализируйте<\/span>/);
+
     // No false positive on capitalized preposition "Ко" (Caux)
     const s3 = P.rich('Ко двору прибыл советник. Ни одной провинции СРИ вне СРИ.');
     assert.doesNotMatch(s3, /data-map-id="Caux"/);
