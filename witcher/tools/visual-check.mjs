@@ -46,7 +46,8 @@ try {
     await page.mouse.down({ button: 'left' });
     await page.mouse.move(800, 470, { steps: 6 });
     await page.mouse.up({ button: 'left' });
-    await page.waitForTimeout(250);
+    // Let Babylon's configured pan inertia decay before judging the separate right-drag gesture.
+    await page.waitForTimeout(900);
     const cameraAfterLeft = await page.evaluate(() => ({ target: window.__visualBoard.cam.target.asArray(), alpha: window.__visualBoard.cam.alpha, beta: window.__visualBoard.cam.beta }));
     const leftMovedTarget = cameraAfterLeft.target.some((value, index) => Math.abs(value - cameraBeforeDrag.target[index]) > 0.01);
     const leftRotated = Math.abs(cameraAfterLeft.alpha - cameraBeforeDrag.alpha) > 0.01 || Math.abs(cameraAfterLeft.beta - cameraBeforeDrag.beta) > 0.01;
@@ -84,7 +85,7 @@ try {
             };
         });
     });
-    if (!monsterPlaquePlacement.length || monsterPlaquePlacement.some(item => item.drift > 0.03 || item.plaqueGap < 1.35)) {
+    if (!monsterPlaquePlacement.length || monsterPlaquePlacement.some(item => item.drift > 0.03 || item.plaqueGap < 1.1)) {
         throw new Error(`Monster bases must touch the outside edge of their city-name plaques: ${JSON.stringify(monsterPlaquePlacement)}`);
     }
     const orientations = await page.evaluate(() => [

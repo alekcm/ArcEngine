@@ -69,9 +69,9 @@ export function figureSpot(loc, size = 1) {
     // Larger bases stay farther beyond the nameplate; smaller monsters sit closer to the city.
     const side = BANNER_RIGHT.has(+loc) ? 1 : -1;
     // The base must sit just beyond the printed city-name plaque, not over the city itself.
-    // The plaque center is ~186 scan px from its number badge; reserve another ~75 px for
-    // the plaque half-width and ~110 px for the miniature base radius.
-    const fromBadge = 371 + Math.max(1, Math.min(4, size)) * 15;
+    // Keep the base just outside the plaque edge: its center is ~186 scan px from the badge.
+    // Reserve the plaque half-width and only the base radius, so it nearly touches the banner.
+    const fromBadge = 320 + Math.max(1, Math.min(4, size)) * 15;
     return imageWorld([x + dx + side * fromBadge, y + dy + 8]);
 }
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
