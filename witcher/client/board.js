@@ -28,9 +28,8 @@ const dagonSpot = track => {
     const [, y] = DAGON_TRACK[Math.min(track, DAGON_TRACK.length - 1)];
     // Align to the center of the printed circle, 30 scan pixels below the legacy track anchor.
     const spot = pxWorld([2035, y + 30]);
-    const trackW = MAP_W * 130 / 3375;
-    // The original circle center is 8 pixels in from the map-side edge of the cropped tabletop scan.
-    spot.x = -MAP_W / 2 - trackW * (8 / 158);
+    // Keep the whole base inside the wood/map tabletop instead of letting its rim hang over the slab edge.
+    spot.x = -MAP_W / 2 + 0.18;
     return spot;
 };
 const pxWorld = ([x, y]) => new BABYLON.Vector3(((x - 2050) / 3375 - 0.5) * MAP_W, 0, (0.5 - (y - 270) / 2777) * MAP_H);
@@ -68,7 +67,7 @@ function figureSpot(loc, size = 1) {
     const [x, y] = pxImage(PINS[loc]), [dx, dy] = markerOffset(loc);
     // Larger bases stay farther beyond the nameplate; smaller monsters sit closer to the city.
     const side = BANNER_RIGHT.has(+loc) ? 1 : -1;
-    const fromBadge = 360 + Math.max(1, Math.min(4, size)) * 20;
+    const fromBadge = 250 + Math.max(1, Math.min(4, size)) * 15;
     return imageWorld([x + dx + side * fromBadge, y + dy + 8]);
 }
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
@@ -142,9 +141,15 @@ export class Board {
         cam.lowerBetaLimit = 0.12; cam.upperBetaLimit = 1.25;
         cam.wheelDeltaPercentage = 0.012; cam.panningSensibility = 140; cam.inertia = 0.82; cam.panningInertia = 0.82;
         cam.minZ = 0.1;
-        cam.attachControl(canvas, true);
+        cam.attachControl(canvas, true, false, 0);
         cam.panningAxis = new BABYLON.Vector3(1, 0, 1);
-        cam._panningMouseButton = 2;
+        // Babylon's ArcRotate input map defaults to left-drag rotation and right-drag panning.
+        for (const action of cam.movement.input.inputMap) {
+            if (action.source !== 'pointer') continue;
+            if (action.interaction === 'rotate') action.button = 2;
+            else if (action.interaction === 'pan' && !(action.modifiers && action.modifiers.ctrl)) action.button = 0;
+        }
+        canvas.addEventListener('contextmenu', event => event.preventDefault());
         this.camHome = { alpha: cam.alpha, beta: cam.beta, radius: cam.radius, target: cam.target.clone() };
 
         const hemi = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0.2, 1, -0.3), scene);

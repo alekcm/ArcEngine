@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAGE_EXTRA } from '../shared/data/mage-extra-data.mjs';
-import { CARDS } from '../shared/engine/util.mjs';
+import { CARDS, MONSTER } from '../shared/engine/util.mjs';
 import { linkIndex } from '../shared/engine/fight.mjs';
+import { monsterText } from '../shared/monster-text.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 
 test('карты с фото: копии, цены, значки и связи транскрибированы', () => {
@@ -22,6 +23,8 @@ test('карты с фото: копии, цены, значки и связи �
     assert.equal(counter.length, 5);
     assert.ok(counter.every(c => c.fx.draw === 2 && c.fx.energy === 2 && c.onDiscard.dmg === 2));
     for (const c of MAGE_EXTRA) assert.equal(CARDS[c.id], c);
+    assert.equal(monsterText(MONSTER['MON-26'].trophy, true), 'Один раз за битву: если в вашей колоде нет карт, увеличьте свой уровень энергии на 3.');
+    assert.equal(monsterText(MONSTER['MON-26'].trophy, false), MONSTER['MON-26'].trophy);
 });
 
 
