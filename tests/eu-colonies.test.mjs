@@ -212,3 +212,11 @@ test('Colonize: колонисты идут первыми, остаток — �
     assert.equal(mat.colonists, 0, 'три колониста потрачены');
     assert.equal(mat.monarch.adm, 6 - 1, 'недостающая единица — административная власть');
 });
+
+test('colonization price projection includes Colonization Policy and matches the server', () => {
+    const P = page(), state = party(P), mat = state.mats[0];
+    assert.equal(P.View.build(state,0).economy.colonizeCost,4);
+    mat.ideas.push('ADM-IDEA-04');
+    assert.equal(P.R.colonizeCostOf(mat),3);
+    assert.equal(P.View.build(state,0).economy.colonizeCost,3);
+});

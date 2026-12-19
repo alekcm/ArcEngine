@@ -1247,7 +1247,7 @@ const EUGame3D = {
         if (act === 'convert' && area) { this._order({ t: 'convertArea', area }); return; }
         if (act === 'core' && area) { this._order({ t: 'coreToken', area }); return; }
         if (act === 'explore' && area) { this._order({ t: 'explore', area }); return; }
-        if (act === 'colonize' && area) { this._order({ t: 'colonize', area }); return; }
+        if (act === 'colonize' && area) { if (this.hud.openColonize) this.hud.openColonize(this.view, area); return; }
         if (act === 'openArea' && area) { this.select({ kind: 'area', name: area }); return; }
         if (act === 'openDiplo') { if (this.hud.setTab) this.hud.setTab('diplo'); return; }
         if (act === 'openEvents') { if (this.hud.setTab) this.hud.setTab('events'); return; }

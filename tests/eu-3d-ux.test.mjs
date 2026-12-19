@@ -286,12 +286,14 @@ test('EUGame3D infoAct dispatches server intents and contextual actions stay las
         [{ act: 'core', area: 'MACEDONIA & THRACE' }, { t: 'coreToken', area: 'MACEDONIA & THRACE' }],
         [{ act: 'convert', area: 'MACEDONIA & THRACE' }, { t: 'convertArea', area: 'MACEDONIA & THRACE' }],
         [{ act: 'explore', area: 'CARIBBEAN' }, { t: 'explore', area: 'CARIBBEAN' }],
-        [{ act: 'colonize', area: 'CARIBBEAN' }, { t: 'colonize', area: 'CARIBBEAN' }],
         [{ act: 'influence', area: 'AUSTRIA' }, { t: 'influence', area: 'AUSTRIA', count: 1 }],
     ]) {
         c.handlers.viewAct('infoAct', payload);
         assert.deepEqual(c.sent.at(-1), expected);
     }
+    c.hud.openColonize = (view, area) => c.calls.push(['colonizeChoice', area]);
+    c.handlers.viewAct('infoAct', { act: 'colonize', area: 'CARIBBEAN' });
+    assert.deepEqual(c.calls.at(-1), ['colonizeChoice', 'CARIBBEAN']);
     c.handlers.viewAct('undo');
     assert.deepEqual(c.sent.at(-1), { t: 'undo', steps: 1 });
     c.game.action('trade');

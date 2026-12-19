@@ -204,3 +204,15 @@ test('planned Superior Tactics preserves and explains the recruit choice', () =>
     assert.match(JSON.stringify(draft.lines), /Набор войск/);
     assert.match(JSON.stringify(draft.lines), /Из истощённого резерва/);
 });
+
+test('map colonization opens payment choice and a chosen amount can be prepared', () => {
+    const {calls} = setup();
+    Game.view.planningMode = true;
+    let opened;
+    Game.hud.openColonize = (view, area) => { opened = {view, area}; };
+    Game._handleInfoAction({act:'colonize',area:'ANTILLES'});
+    assert.equal(opened.area,'ANTILLES'); assert.equal(opened.view,Game.view);
+    assert.deepEqual(calls.sent,[]);
+    Game.planAction('save', Planning.fromCommand({t:'colonize',area:'ANTILLES',colonists:2},Game.view));
+    assert.equal(Game._plan.command.colonists,2);
+});

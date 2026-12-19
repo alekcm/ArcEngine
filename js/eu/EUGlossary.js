@@ -486,11 +486,11 @@ const EUGlossary = {
         'act.colonize': {
             icon: 'town', tone: 'adm', cat: ['Экспансия', 'Expansion'],
             title: ['Колонизация', 'Colonize'],
-            cost: '4 УПР · ход',
-            summary: ['Основывает ваш город в открытой заморской области.', 'Establishes your town in an explored overseas territory.'],
+            cost: '4 УПР или колониста · ход',
+            summary: ['Заменяет вашу претензи на свободной дальней территории вашим малым городом.', 'Replaces your Claim on an empty Distant Territory with your Small Town.'],
             rules: [
-                ['Увеличивает налоговую базу и торговое влияние в дальних узлах.', 'Grows tax income and overseas trade reach.'],
-                ['Требует открытой территории, административной власти и/или колониста по правилам сценария.', 'Requires an explored territory, Administrative Power, and/or a colonist per scenario rules.'],
+                ['Территория должна быть связана со столицей через ваши города и корабли. Выберите её на карте и нажмите «Колонизовать».', 'The Territory must connect to your capital through your Towns and Ships. Select it on the map and choose Colonize.'],
+                ['Обычно стоит 4 единицы: можно оплатить административной властью, колонистами или их сочетанием. Один колонист заменяет одну административную власть.', 'The usual cost is 4, paid with Administrative Power, Colonists, or any combination. Each Colonist replaces one Administrative Power.'],
             ],
             related: ['colonist', 'act.explore', 'adm', 'town'],
         },
@@ -977,12 +977,14 @@ const EUGlossary = {
         colonist: {
             icon: 'colonist', tone: 'adm', cat: ['Экспансия', 'Expansion'],
             title: ['Колонист', 'Colonist'],
-            summary: ['Колонисты заменяют административную власть при колонизации и помогают взаимодействовать с дальними малыми державами.', 'Colonists replace Administrative Power when colonizing and help interact with Distant Non-Player Realms.'],
+            summary: ['Колонист — это запасной ресурс, которым можно оплатить основание своего города в дальней земле. Сам по себе он никого не посылает на карту и ничего не строит.', 'A Colonist is a resource you can spend to found your Town in a Distant Territory. By itself it sends no one to the map and builds nothing.'],
             rules: [
-                ['Колонизация обычно стоит 4: каждый потраченный колонист заменяет 1 административную власть. Можно оплатить любым сочетанием; действие превращает ваш колониальный щит в малый город.', 'Colonization normally costs 4: each Colonist spent replaces 1 Administrative Power. Pay with any combination; the action replaces your Colonial Claim with a Small Town.'],
-                ['Для заключения союза с дальней малой державой колонисты в запасе считаются влиянием, но не тратятся. Для призыва такого союзника в войну колонисты тратятся вместо влияния.', 'When forging an alliance with a Distant Non-Player Realm, Colonists in the pool count as Influence but are not spent. Calling such an ally to war spends Colonists instead of Influence.'],
+                ['Сначала действием «Исследование» получите претензию — свой знак на свободной дальней территории. Затем территория должна быть связана со столицей цепочкой ваших городов и, через море, кораблей.', 'First use Explore to get a Claim, your marker on an empty Distant Territory. It must also connect to your capital through your Towns and Ships across the sea.'],
+                ['В свой ход выберите эту территорию на карте и нажмите «Колонизовать». В открывшемся окне выберите, сколько колонистов потратить. После действия знак претензии исчезнет, а вместо него появится ваш малый город.', 'On your turn, select the Territory on the map and choose Colonize. In the window, choose how many Colonists to spend. The Claim is removed and your Small Town takes its place.'],
+                ['Обычно цена — 4 единицы: каждый потраченный колонист заменяет 1 административную власть. Например, можно потратить 2 колониста и 2 административной власти, либо 4 колониста, либо 4 административной власти. Потраченные колонисты уходят из запаса.', 'The usual cost is 4: each Colonist spent replaces 1 Administrative Power. For example, pay 2 Colonists and 2 Administrative Power, or 4 of either. Spent Colonists leave your pool.'],
+                ['Ещё колонисты помогают с дальними малыми державами: при заключении союза они считаются влиянием и не тратятся; при призыве такого союзника на войну тратятся вместо влияния.', 'Colonists also help with Distant Non-Player Realms: they count as Influence without being spent when forging an alliance, but are spent instead of Influence when calling that ally to war.'],
             ],
-            related: ['act.colonize', 'adm', 'npr', 'influence'],
+            related: ['act.explore', 'claim', 'act.colonize', 'adm', 'npr'],
         },
         revolution: {
             icon: 'torch', tone: 'unrest', cat: ['Эпоха IV', 'Age IV'],

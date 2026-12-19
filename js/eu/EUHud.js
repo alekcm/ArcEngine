@@ -412,6 +412,11 @@ const EUHud = {
         if ('planConfirm' in d) { if (this._onPlan) this._onPlan('confirm'); return; }
         if ('planDecline' in d) { if (this._onPlan) this._onPlan('decline'); return; }
         if (d.cardOpen) this.openCard(d.cardOpen, 'hand');
+        if (d.colonizeArea != null && d.colonizeCount != null) {
+            const count = Number(d.colonizeCount);
+            if (Number.isInteger(count) && count >= 0 && this._onContent) this._onContent({ t: 'colonize', area: d.colonizeArea, colonists: count });
+            this.closeDialog(); return;
+        }
         if (d.cardRecruit) { this.openRecruit(this._view, { cardInstance: d.cardRecruit }); return; }
         if (d.cardPlay && this._onContent) { this._onContent({ t: 'playCard', instance: d.cardPlay }); if (this._els.dialog.open) this.closeDialog(); }
         if (d.cardAppoint && this._onContent) {
@@ -2413,6 +2418,18 @@ const EUHud = {
                 <button type="button" data-dialog-close>${P.esc(L('guide.cancel'))}</button>
             </div>
         </div>`;
+        if (!this._els.dialog.open) this._els.dialog.showModal();
+    },
+
+    openColonize(view, area) {
+        const seat = this._mySeat(view), mat = seat != null && view?.mats?.[seat];
+        if (!mat || !area) return;
+        const P = EUPresentation, cost = Math.max(0, Number(view?.economy?.colonizeCost ?? 4));
+        const max = Math.min(cost, Math.max(0, Number(mat.colonists) || 0));
+        const options = Array.from({ length: max + 1 }, (_, n) => `<button type="button" data-colonize-area="${P.esc(area)}" data-colonize-count="${n}">${n} ${n === 1 ? 'колонист' : n > 1 && n < 5 ? 'колониста' : 'колонистов'} + ${cost - n} ${P.mpChip('adm', '')}</button>`).join('');
+        this._lastFocus = typeof document !== 'undefined' ? document.activeElement : null;
+        this._dialogCard = null; this._dialogKind = null;
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Основное действие</span><h2 id="eu-dialog-title">Колонизовать: ${P.esc(P.area(area))}</h2><p>Выберите оплату. Каждый колонист заменяет одно очко административной власти. Претензия на территории будет заменена вашим малым городом.</p><div class="colonize-options">${options}</div></div>`;
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
 

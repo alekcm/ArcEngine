@@ -624,7 +624,7 @@ const EUView = {
                     fabricateDip: EURulesData.FABRICATE.DIP_PER_CLAIM,
                     exploreDip: EURulesData.COLONIES.EXPLORE_DIP,
                     exploreMil: EURulesData.COLONIES.EXPLORE_MIL,
-                    colonizeCost: EURulesData.COLONIES.COLONIZE_COST,
+                    colonizeCost: EURules.colonizeCostOf(mat),
                 };
             })(),
             // The map of the table: the Areas each Realm holds and the battles

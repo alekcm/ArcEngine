@@ -625,10 +625,10 @@ test('colonist help explains spending, colonization and distant alliances rather
     const {get} = loadGlossaryEnv();
     const entry = get('EUGlossary').get('colonist');
     const text = [entry.summary[0], ...entry.rules.map(row => row[0])].join(' ');
-    assert.match(text, /обычно стоит 4/);
+    assert.match(text, /Обычно цена — 4/);
     assert.match(text, /заменяет 1 административную власть/);
-    assert.match(text, /колониальный щит в малый город/);
-    assert.match(text, /считаются влиянием, но не тратятся/);
-    assert.match(text, /призыва такого союзника в войну колонисты тратятся/);
+    assert.match(text, /знак претензии исчезнет, а вместо него появится ваш малый город/);
+    assert.match(text, /считаются влиянием и не тратятся/);
+    assert.match(text, /при призыве такого союзника на войну тратятся вместо влияния/);
     assert.doesNotMatch(text, /получается по событиям/i);
 });

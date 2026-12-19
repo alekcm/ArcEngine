@@ -265,3 +265,23 @@ test('Spy Network link opens its full read-only action card over the existing in
     hud._click({target:{closest: sel => sel === '[data-reference-close]' ? close : null}, preventDefault(){}, stopPropagation(){}});
     assert.equal(referenceCard.open,false); assert.equal(dialog.open,true);
 });
+
+test('colonization window lets players choose how many colonists to spend', () => {
+    const {hud, body, dialog} = ui();
+    hud._view.mats[0] = {id:'france', colonists:3, monarch:{adm:6}};
+    hud._view.economy = {colonizeCost:4};
+    const commands = []; hud.onContent(cmd => commands.push(cmd));
+    hud.openColonize(hud._view, 'ANTILLES');
+    assert.equal(dialog.open,true);
+    assert.match(body.innerHTML, /Каждый колонист заменяет одно очко административной власти/);
+    assert.match(body.innerHTML, /data-colonize-count="2"/);
+    assert.doesNotMatch(body.innerHTML, /data-colonize-count="4"/);
+    const b = { dataset:{colonizeArea:'ANTILLES',colonizeCount:'2'}, disabled:false };
+    hud._click({target:{closest:sel => sel === 'button' ? b : null}});
+    assert.equal(JSON.stringify(commands[0]), JSON.stringify({t:'colonize',area:'ANTILLES',colonists:2}));
+    assert.equal(dialog.open,false);
+    hud._view.economy.colonizeCost = 3; hud._view.mats[0].colonists = 5;
+    hud.openColonize(hud._view,'ANTILLES');
+    assert.match(body.innerHTML, /data-colonize-count="3"/);
+    assert.doesNotMatch(body.innerHTML, /data-colonize-count="4"/);
+});

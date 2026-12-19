@@ -1736,3 +1736,5 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 
 .reference-card-note { color: #cfc7ab; font-size: 12px; margin: 0 0 12px; }
 .codex-reference { margin: 5px 0; }
+
+.colonize-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

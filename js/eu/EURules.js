@@ -7671,6 +7671,8 @@ EURules.add('explore', {
  * and that Claim must connect to the capital through Areas with the Realm's Towns.
  *   { t: 'colonize', area: name, colonists?: 0..4 }
  */
+EURules.colonizeCostOf = mat => EUColonies.C.COLONIZE_COST - (hasContentIdea(mat || {}, 'Colonization Policy') ? 1 : 0);
+
 EURules.add('colonize', {
     hint: 'колонизовать вакантную территорию Малым городом (Colonize, rules/05 p. 14)',
     fields: { area: 'string', colonists: 'int?' },
@@ -7690,7 +7692,7 @@ EURules.add('colonize', {
         const pool = mat.colonists || 0;
         if (mat.bot && pool < EURulesData.BOT.COLONIZE_MIN) return { ok: false, reason: 'боту нужны как минимум два колониста' };
         // "Colonization Policy": the Action costs 1 Administrative Power or 1 Colonist less.
-        const colonizeCost = K.C.COLONIZE_COST - (hasContentIdea(mat, 'Colonization Policy') ? 1 : 0);
+        const colonizeCost = EURules.colonizeCostOf(mat);
         const useColonists = mat.bot ? Math.min(pool, EURulesData.BOT.COLONIZE_BONUS_COST) : Math.max(0, Math.min(pool, colonizeCost, cmd.colonists | 0));
         const useAdmin = mat.bot ? 0 : colonizeCost - useColonists;
         if ((mat.monarch.adm || 0) < useAdmin) {
