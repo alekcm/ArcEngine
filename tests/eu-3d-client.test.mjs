@@ -140,7 +140,7 @@ test('march mode never silently picks the first of several armies', () => {
     EUGame3D.selectedArmy = null;
     EUGame3D.moveMode = false;
     EUGame3D.view = {
-        turn: { phase: 'action', seat: 0 },
+        phase: 'play', turn: { phase: 'action', seat: 0 },
         sieges: { armies: [
             { mine: true, where: 'South England', realm: 'england' },
             { mine: true, where: 'Ile de France', realm: 'england' },

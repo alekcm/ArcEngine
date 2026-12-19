@@ -46,6 +46,37 @@ const EUPlanning = {
         if (kind === 'changeFocus') return { t: kind, to: fields.focus };
         return { t: kind };
     },
+    fromCommand(cmd, view) {
+        const P = typeof EUPresentation !== 'undefined' ? EUPresentation : null;
+        const desc = this.specs[cmd.t]?.[0] || ({useDisplay:'Использовать выложенную карту', scoreMission:'Выполнить миссию', scoreMilestone:'Достичь рубежа', diplomacy:'Дипломатия'})[cmd.t] || cmd.t;
+        const fieldLabels = {from:'Откуда',to:'Куда',where:'Где',area:'Область',realm:'Держава',idea:'Идея',event:'Событие',option:'Вариант',other:'Другой игрок', count:'Количество',colonists:'Колонисты',instance:'Карта',id:'Карта или цель',reward:'Выбор',targets:'Цели',lines:'Состав',type:'Тип',as:'Должность',via:'Маршрут',religion:'Религия',deck:'Колода', slots:'Ячейки'};
+        const format = (key, value) => {
+            if (value == null) return '';
+            if (key === 'instance') { const card = view?.hand?.find(c => c.instance === value); return card ? (P?.title(card.title || card.id) || card.title || card.id) : String(value); }
+            if (key === 'event') { const card = view?.events?.cards?.find(c => c.id === value); return card ? (P?.title(card.title || card.id) || card.title || card.id) : String(value); }
+            if (key === 'idea') { const face = Object.values(view?.ideas?.columns || {}).flat().find(i => i.id === value || i.title === value); return face ? (P?.title(face.title) || face.title) : String(value); }
+            if (key === 'realm') return P?.realm(value) || String(value);
+            if (['area','from','to','where','via'].includes(key)) return P?.entity(value) || String(value);
+            if (Array.isArray(value)) return value.map(x => typeof x === 'object' && x ? Object.entries(x).filter(([,v])=>v!==false && v!=null).map(([k,v]) => (fieldLabels[k] || k) + ': ' + format(k,v)).join(', ') : String(x)).join('; ');
+            if (typeof value === 'object') return Object.entries(value).map(([k,v]) => (fieldLabels[k] || k) + ': ' + format(k,v)).join('; ');
+            return String(value);
+        };
+        const lines = Object.entries(cmd).filter(([k,v]) => k !== 't' && v !== undefined && v !== null).map(([k,v]) => ({label:fieldLabels[k] || k, value:format(k,v)}));
+        if (cmd.t === 'playCard') {
+            const card = view?.hand?.find(c => c.instance === cmd.instance), text = card && P?.cardText(card);
+            if (text) lines.push({label:'Текст карты',value:Array.isArray(text) ? text.join('\n') : String(text)});
+        }
+        if (cmd.t === 'takeEvent' && P?.eventCard) {
+            const card = P.eventCard(cmd.event), option = card?.options?.find(o => (o.key || o.choice) === cmd.option);
+            const text = option ? P.eventOption(card.id,option).text : card && P.eventText(card);
+            if (text) lines.push({label:'Текст события',value:String(text)});
+        }
+        if (cmd.t === 'research') {
+            const face = Object.values(view?.ideas?.columns || {}).flat().find(i => i.id === cmd.idea || i.title === cmd.idea);
+            if (face?.text) lines.push({label:'Эффект идеи',value:P?.idea(face).text || face.text});
+        }
+        return {title:desc, lines, command:JSON.parse(JSON.stringify(cmd))};
+    },
     describe(kind, fields, cmd, labels = {}) {
         const lines = (this.specs[kind]?.[1] || []).filter(k => fields[k] !== '' && fields[k] != null)
             .map(k => ({ label: this.labels[k], value: labels[k] || String(fields[k]) }));

@@ -67,12 +67,12 @@ const EUView = {
      * @param {any} state
      * @param {number} seat
      */
-    build(state, seat) {
+    build(state, seat, preview = false) {
         const me = EUState.seatOf(state, seat);
         const role = EURules.roleOf(state, seat);
         // Seat -1 is the observer: it has no hand, only the counts of the table.
         const own = seat >= 0;
-        return {
+        const result = {
             seq: state.seq,
             phase: state.phase,
             opts: { maxSeats: state.opts.maxSeats, scenario: state.opts.scenario || '', startYear: EUGeography.year(state),
@@ -751,6 +751,18 @@ const EUView = {
             you: { seat: Number.isInteger(seat) ? seat : null, role, name: me ? me.name : null },
             actions: this.ACTIONS[role] || [],
         };
+        // A speculative action sheet is computed from a private clone, never
+        // applied or sent as a command. No hidden cards or deck are exposed.
+        if (!preview && state.phase === 'play' && state.turn.phase === 'action'
+            && Number.isInteger(seat) && seat >= 0 && state.mats[seat] && !state.mats[seat].bot
+            && state.turn.seat !== seat && !state.contentEvent && !(state.battles || []).some(b => b.open)
+            && !result.trade?.pending?.length) {
+            const copy = EUState.clone(state);
+            copy.turn.seat = seat; copy.mats[seat].hasPassed = false;
+            const future = this.build(copy, seat, true);
+            result.planning = Object.fromEntries(['hand','movement','movementBlocked','naval','diplo','religion','army','ideas','displayActions','missions','trade'].map(k => [k, future[k]]));
+        }
+        return result;
     },
 
     /**

@@ -61,7 +61,7 @@ const EUHud = {
                 </div>
                 <div id="eu-date"><strong data-turn-year>1444</strong><span><small data-turn-age>ЭПОХА I</small><b data-turn-round>Раунд 1</b></span></div>
                 <button class="icon-button top-undo" data-view-act="undo" data-i18n-title="hud.undoTitle" title="${esc(L('hud.undoTitle'))}" aria-label="${esc(L('hud.undo'))}" hidden>${icon('undo')}</button>
-                <button type="button" class="plan-button" data-plan-open hidden title="Личная заготовка следующего хода">Заготовить ход</button>
+                <button type="button" class="plan-button" data-plan-open hidden title="Личная заготовка следующего хода">Заготовленный ход</button>
                 <button class="icon-button" data-view-act="help" data-i18n-title="hud.help" data-i18n-aria="hud.helpAria" title="${esc(L('hud.help'))}" aria-label="${esc(L('hud.helpAria'))}">${icon('help')}</button>
                 <div class="lang-switch" role="group" aria-label="${esc(L('hud.language'))}" data-i18n-aria="hud.language">
                     <button data-lang="ru" aria-pressed="true">RU</button>
@@ -190,6 +190,7 @@ const EUHud = {
                 </div>
                 <p class="solo-note" data-setup-note></p>
             </section>
+            <aside id="eu-plan-notice" class="plan-notice" role="status" hidden></aside>
             <aside id="eu-bot-feed" class="eu-bot-feed" aria-live="polite" hidden></aside>
             <aside id="eu-codex-tip" class="eu-codex-tip" role="tooltip" hidden></aside>
             <div id="eu-return-card" class="eu-return-card" hidden></div>
@@ -210,7 +211,7 @@ const EUHud = {
             setupStage: q('#eu-setup'), missionPick: q('#eu-mission-pick'), missionConfirm: q('[data-mission-confirm]'), setupStart: q('[data-setup-start]'), setupReady: q('[data-setup-ready]'), setupBack: q('[data-setup-back]'), lobbyBrief: q('[data-lobby-brief]'),
             lobbyStart: q('[data-lobby-start]'), lobbyReady: q('[data-lobby-ready]'), lobbyCreate: q('[data-lobby-create]'),
             toast: q('#eu-toast'), roster: q('[data-roster]'), search: q('[data-search]'), results: q('[data-search-results]'),
-            planConfirm: q('#eu-plan-confirm'), planConfirmBody: q('[data-plan-confirm-body]'), planButton: q('[data-plan-open]'), dialog: q('#eu-card-dialog'), dialogBody: q('[data-dialog-body]'), hover: q('#eu-hover'),
+            planNotice: q('#eu-plan-notice'), planConfirm: q('#eu-plan-confirm'), planConfirmBody: q('[data-plan-confirm-body]'), planButton: q('[data-plan-open]'), dialog: q('#eu-card-dialog'), dialogBody: q('[data-dialog-body]'), hover: q('#eu-hover'),
             codexTip: q('#eu-codex-tip'), returnCard: q('#eu-return-card'), botFeed: q('#eu-bot-feed'),
             realmRuler: q('[data-realm-ruler]'),
         };
@@ -386,6 +387,7 @@ const EUHud = {
         if ('setupReady' in d && this._onLobby) this._onLobby('ready', {});
         if ('lobbyReady' in d && this._onLobby) this._onLobby('ready', {});
         if ('handToggle' in d) this._toggleHand();
+        if ('planNoticeHide' in d) { this.hidePlanningNotice(); return; }
         if ('planOpen' in d) { this.openPlan(); return; }
         if ('planDelete' in d) { if (this._onPlan) this._onPlan('delete'); this.closeDialog(); return; }
         if ('planConfirm' in d) { if (this._onPlan) this._onPlan('confirm'); return; }
@@ -1726,7 +1728,7 @@ const EUHud = {
     onPlan(fn) { this._onPlan = fn; },
     setPlan(draft) {
         this._planDraft = draft || null;
-        if (this._els.planButton) this._els.planButton.textContent = draft ? 'Заготовка ✓' : 'Заготовить ход';
+        if (this._els.planButton) this._els.planButton.textContent = draft ? 'Заготовленный ход ✓' : 'Заготовленный ход';
     },
     setPlanUncertain(value) { this._planUncertain = !!value; },
     _planDetails(draft) {
@@ -1741,81 +1743,29 @@ const EUHud = {
         if (!d._planCancelBound) { d.addEventListener('cancel', e => e.preventDefault()); d._planCancelBound = true; }
         d.showModal();
     },
+    _planningNoticeHtml() {
+        if (!this._planningMode || this._planNoticeHidden) return '';
+        return `<div class="plan-notice-content"><strong>Сейчас вы заготавливаете ход</strong><span>Выбранное действие сохранится только у вас. Оно не изменит игру и будет предложено для подтверждения в ваш ход.</span><button type="button" data-plan-notice-hide>Понятно, больше не показывать</button></div>`;
+    },
+    setPlanningMode(active) {
+        this._planningMode = !!active;
+        if (this._planNoticeHidden === undefined) {
+            try { this._planNoticeHidden = localStorage.getItem('euPlanNoticeHidden') === '1'; } catch { this._planNoticeHidden = false; }
+        }
+        if (this._els.planNotice) { this._els.planNotice.innerHTML = this._planningNoticeHtml(); this._els.planNotice.hidden = !active || this._planNoticeHidden; }
+    },
+    hidePlanningNotice() {
+        this._planNoticeHidden = true;
+        try { localStorage.setItem('euPlanNoticeHidden', '1'); } catch { /* storage is optional */ }
+        if (this._els.planNotice) this._els.planNotice.hidden = true;
+        this._els.dialogBody?.querySelectorAll('.plan-notice-content').forEach(el => el.remove());
+    },
     openPlan() {
-        if (typeof EUPlanning === 'undefined' || !this._view || this._view.phase !== 'play') return;
-        const P = EUPresentation, view = this._view, seat = this._mySeat(view);
-        const isMine = view.turn?.phase === 'action' && Number(view.turn.seat) === Number(seat);
-        this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogKind = null;
+        if (!this._view || this._view.phase !== 'play') return;
         const old = this._planDraft;
-        this._els.dialogBody.innerHTML = `<div class="help-content plan-editor"><h2 id="eu-dialog-title">Заготовка следующего хода</h2><p>Заготовка хранится только в этом окне браузера, не отправляется другим игрокам и не изменяет игру. При перезагрузке она удалится.</p>${old ? `<div class="plan-current">${this._planUncertain ? '<p class="plan-warning">Связь прервалась после отправки. Результат неизвестен — проверьте журнал. Повторной отправки не будет.</p>' : ''}<b>Сейчас заготовлено:</b>${this._planDetails(old)}<button type="button" data-plan-delete>Отменить заготовку</button></div>` : ''}${isMine ? '<p>Изменять заготовку можно, пока ход другого игрока.</p>' : `<form data-plan-form><label>Действие<select name="kind">${Object.entries(EUPlanning.specs).map(([id, spec]) => `<option value="${P.esc(id)}">${P.esc(spec[0])}</option>`).join('')}</select></label><div data-plan-fields></div><p class="plan-warning">Доступность, цена и цели будут проверены только при розыгрыше. Сервер может отказать, если стол изменится. Для сложных карт с дополнительными целями используйте расширенный ввод или обычный интерфейс в свой ход.</p><p data-plan-error role="alert"></p><button type="submit" class="primary">Сохранить заготовку</button></form>`}</div>`;
+        this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogKind = null;
+        this._els.dialogBody.innerHTML = `<div class="help-content plan-editor"><h2 id="eu-dialog-title">Заготовленный ход</h2>${old ? `<div class="plan-current">${this._planUncertain ? '<p class="plan-warning">Связь прервалась после отправки. Проверьте журнал: повторной отправки не будет.</p>' : ''}${this._planDetails(old)}<button type="button" data-plan-delete>Отменить заготовку</button></div>` : '<p>Пока заготовки нет.</p>'}<p>Чтобы ${old ? 'изменить' : 'заготовить'} действие, выберите его обычным способом на карте, в картах или инструментах державы, пока ход другого игрока. Новое действие заменит предыдущее.</p><p>Заготовка хранится только в этом окне браузера и удалится при перезагрузке.</p></div>`;
         if (!this._els.dialog.open) this._els.dialog.showModal();
-        const form = this._els.dialogBody.querySelector('[data-plan-form]'); if (!form) return;
-        const select = form.querySelector('[name="kind"]'), fieldsEl = form.querySelector('[data-plan-fields]');
-        const geo = typeof EUGeography !== 'undefined' ? EUGeography.snapshot(view.opts?.startYear || 1444) : null;
-        const areas = (geo?.areas || []).map(a => ({ id:a.name, label:P.area(a.name) }));
-        const seas = typeof EUGeography !== 'undefined' ? (EUGeography.book().seas.zones || []) : [];
-        const choices = {
-            from: areas, to: areas, where: areas, area: areas, whereOptional: areas,
-            toSea: [...seas.map(x => ({ id:x.name || x, label:P.sea(x.name || x) })), ...(view.naval || []).map(x => ({ id:x.to, label:P.entity(x.to) }))],
-            type: [{ id:'infantry',label:'Пехота' },{ id:'cavalry',label:'Кавалерия' },{ id:'artillery',label:'Артиллерия' },{ id:'lightShip',label:'Лёгкий корабль' },{ id:'heavyShip',label:'Тяжёлый корабль' },{ id:'galley',label:'Галера' }],
-            idea: Object.values(view.ideas?.columns || {}).flat().filter(Boolean).map(x => ({ id:x.id, label:P.title(x.title) })),
-            event: (view.events?.cards || []).filter(x => x.faceUp).map(x => ({ id:x.id, label:P.title(x.title || x.id) })),
-            instance: (view.hand || []).filter(x => x.paid).map(x => ({ id:x.instance, label:P.title(x.title || x.id) })),
-            displayCard: (view.displayActions || []).filter(x => x.remaining > 0).map(x => ({id:x.id,label:P.title(x.title || x.id) + ' · осталось ' + x.remaining})),
-            reward: [{id:'manpower',label:'Увеличить резерв'},{id:'innovation',label:'Военные инновации'}, {id:'tactics',label:'Новаторская тактика'}, {id:'support',label:'Поддержать мятежников'}, {id:'sabotage',label:'Подорвать репутацию'}, ...(view.seats || []).filter(x=>x.realm).map(x => ({id:'discontent:' + x.realm,label:'Посеять смуту · '+P.realm(x.realm)}))],
-            character: (view.hand || []).filter(x => x.paid && x.character?.kind).map(x => ({ id:x.instance, label:P.characterName(x.character.name) })),
-            other: (view.seats || []).filter(s => Number(s.seat) !== Number(seat) && s.realm).map(s => ({id:String(s.seat),label:(s.name || 'Игрок') + ' · ' + P.realm(s.realm)})),
-            religion: ['catholic','protestant','reformed','counter-reformed','orthodox','sunni','shia'].map(id => ({id,label:P.religion(id).label})),
-            focus: [{id:'adm',label:'Административный'},{id:'dip',label:'Дипломатический'},{id:'mil',label:'Военный'}],
-            as: [{id:'general',label:'Генерал'},{id:'admiral',label:'Адмирал'},{id:'advisor',label:'Советник'},{id:'ruler',label:'Правитель'}],
-            realm: (typeof EU_DATA !== 'undefined' ? EU_DATA.realms?.realms || [] : []).map(x => ({id:x.id,label:P.realm(x.id)})),
-            option: [{id:'',label:'Без предварительного выбора'}, {id:'A',label:'A'}, {id:'B',label:'B'}, {id:'C',label:'C'}],
-        };
-        const render = () => { fieldsEl.innerHTML = (EUPlanning.specs[select.value]?.[1] || []).map(key => {
-            const label = P.esc(EUPlanning.labels[key]);
-            if (key === 'picks') return `<label>${label}<input name="${key}" type="text" placeholder="Например: MIL-IDEA-01"></label>`;
-            if (key === 'json') return `<label>${label}<textarea name="${key}" rows="5" required placeholder='{ "t": "..." }'></textarea></label>`;
-            if (key === 'count' || key === 'colonists') return `<label>${label}<input name="${key}" type="number" min="${key === 'colonists' ? 0 : 1}" value="${key === 'colonists' ? 0 : 1}" required></label>`;
-            const opts = choices[key] || [], optional = key === 'option' || key === 'other' || key === 'whereOptional';
-            return `<label>${label}<select name="${key}" ${optional ? '' : 'required'}><option value="">${optional ? 'Не указано' : 'Выберите…'}</option>${opts.filter(x => x.id).map(x => `<option value="${P.esc(x.id)}">${P.esc(x.label)}</option>`).join('')}</select></label>`;
-        }).join(''); };
-        const updateOptions = () => {
-            const event = form.querySelector('[name="event"]'), option = form.querySelector('[name="option"]');
-            if (!event || !option) return;
-            const card = P.eventCard?.(event.value);
-            const rows = (card?.options || []).map(o => ({ id:o.key || o.choice, label:(o.key || o.choice) + ' · ' + (P.eventOption(card.id,o).title || '') }));
-            option.innerHTML = '<option value="">Без предварительного выбора</option>' + rows.map(o => `<option value="${P.esc(o.id)}">${P.esc(o.label)}</option>`).join('');
-        };
-        select.addEventListener('change', () => { render(); updateOptions(); });
-        fieldsEl.addEventListener('change', e => { if (e.target?.name === 'event') updateOptions(); });
-        render(); updateOptions();
-        form.addEventListener('submit', e => { e.preventDefault();
-            try {
-                const kind = select.value, values = {}, labels = {};
-                for (const key of EUPlanning.specs[kind][1]) { const el = form.querySelector(`[name="${key}"]`); values[key] = el.value; if (el.tagName === 'SELECT' && el.selectedIndex >= 0) labels[key] = el.options[el.selectedIndex].textContent; }
-                const command = EUPlanning.build(kind, values), draft = EUPlanning.describe(kind, values, command, labels);
-                if (kind === 'move') draft.lines.push({label:'Состав',value:'Вся армия в исходной области; маршрут определяют правила'});
-                if (kind === 'naval') draft.lines.push({label:'Корабли',value:'Без указания состава правила выбирают флот ближайшего подходящего дружественного порта'});
-                if (kind === 'playCard') {
-                    const card = (view.hand || []).find(c => c.instance === command.instance);
-                    if (card) { const text = P.cardText(card); if (text) draft.lines.push({ label:'Текст карты', value:Array.isArray(text) ? text.join('\n') : String(text) }); }
-                }
-                if (kind === 'useDisplay') {
-                    const face = EU_DATA.cards?.cards?.find(c => c.id === command.id), text = face && P.cardText(face);
-                    if (text) draft.lines.push({ label:'Текст карты', value:Array.isArray(text) ? text.join('\n') : String(text) });
-                }
-                if (kind === 'takeEvent') {
-                    const card = P.eventCard?.(command.event), opt = card?.options?.find(o => (o.key || o.choice) === command.option);
-                    const text = opt ? P.eventOption(card.id, opt).text : card ? P.eventText(card) : '';
-                    if (text) draft.lines.push({ label:'Текст события', value:String(text) });
-                }
-                if (kind === 'research') {
-                    const face = [...(EU_DATA.ideas?.ideas || []), ...(EU_DATA.ideas?.ddIdeas || [])].find(i => i.id === command.idea);
-                    if (face) draft.lines.push({ label:'Эффект идеи', value:P.idea(face).text });
-                }
-                if (this._onPlan) this._onPlan('save', draft); this.closeDialog();
-            } catch (err) { form.querySelector('[data-plan-error]').textContent = err.message; }
-        });
     },
     onContent(fn) { this._onContent = fn; },
     _mySeat(view) {
@@ -1829,6 +1779,7 @@ const EUHud = {
         const v = view || this._view, seat = this._mySeat(v);
         if (!v || !Number.isInteger(seat)) return false;
         const mat = v.mats && v.mats[seat];
+        if (v.planningMode) return true;
         return v.phase === 'play' && !v.eventResolution && !(v.battles || []).some(b => b.open)
             && !v.trade?.pending?.length && v.turn?.phase === 'action'
             && Number(v.turn.seat) === Number(seat) && !(mat && mat.hasPassed);
@@ -2277,6 +2228,7 @@ const EUHud = {
         const mercMax = army.mercenaryPerTurn ?? 3;
         this._lastFocus = document.activeElement; this._dialogCard = null;
         this._els.dialogBody.innerHTML = `<div class="help-content recruit-dialog">
+            ${this._planningNoticeHtml()}
             <span class="eyebrow">${P.esc(L('recruit.kicker'))}</span>
             <h2 id="eu-dialog-title">${P.esc(L('recruit.title'))} ${P.helpBtn ? P.helpBtn('act.recruit', 'eu-help-inline') : ''}</h2>
             <p class="recruit-note">${P.costHtml(L('recruit.note', { mp: mpCost }))}</p>
@@ -2308,7 +2260,7 @@ const EUHud = {
                 <div class="recruit-total"><span>${P.esc(L('recruit.total'))}:</span><b data-r-total>${P.mpChip('ducats', 0)} ${P.mpChip('mil', mpCost)}</b><small data-r-warn></small></div>
                 <div class="recruit-footer-btns">
                     ${(res.exhausted || 0) > 0 ? `<button type="button" data-realm-cmd="refreshManpower" data-count="${Math.min(res.exhausted, army.refreshPerPower ?? 3)}" data-close-dialog="1" ${mil >= mpCost ? '' : 'disabled'}>${P.costHtml(L('realm.refreshMp', { n: army.refreshPerPower ?? 3 }))}</button>` : ''}
-                    <button type="button" class="primary" data-r-submit disabled>${P.esc(L('recruit.submit'))}</button>
+                    <button type="button" class="primary" data-r-submit disabled>${this._planningMode ? 'Заготовить набор' : P.esc(L('recruit.submit'))}</button>
                 </div>
             </div>
         </div>`;
@@ -2787,7 +2739,7 @@ const EUHud = {
         const inMyAction = canAct && phase === 'action';
         if (this._els.planButton) {
             this._els.planButton.hidden = !this._view || this._view.phase !== 'play' || !Number.isInteger(this._mySeat(this._view));
-            this._els.planButton.textContent = this._planDraft ? 'Заготовка ✓' : 'Заготовить ход';
+            this._els.planButton.textContent = this._planDraft ? 'Заготовленный ход ✓' : 'Заготовленный ход';
         }
         set('draw', phase === 'draw' && !this._drawTaken, canDraw);
         set('collect', phase === 'income' && !incomeCollected, canCollect);
@@ -2795,7 +2747,7 @@ const EUHud = {
         const autoBtn = this.root.querySelector('[data-view-act="autobot"]');
         if (autoBtn) autoBtn.hidden = !canBot;
         syncWrap('autobot', !canBot);
-        set('end', inMyAction, inMyAction);
+        set('end', inMyAction && !this._planningMode, inMyAction && !this._planningMode);
         const reward = this._view?.action?.nextReward;
         set('pass', inMyAction, canPass, canPass ? (reward ? `+${reward} дук.` : '') : L('action.passNeedEvent'));
         const passBtn = this._actions.pass;

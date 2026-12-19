@@ -99,19 +99,14 @@ test('confirmation modal prints full escaped details with two explicit decisions
     hud.closePlanPrompt(); assert.equal(modal.open,false);
 });
 
-test('planner form uses the local callback and does not invoke a game command', async () => {
+test('draft button shows instructions and allows cancellation instead of a separate editor', async () => {
     const { loadScripts } = await import('./browser-scripts.mjs');
-    const env = loadScripts(['js/eu/EUData.js','js/eu/EUGeography.js','js/eu/EUI18n.js','js/eu/EUPresentation.js','js/eu/EUPlanning.js','js/eu/EUHud.js'], {document:{activeElement:null}});
-    const hud=env.get('EUHud'), callbacks={}, received=[];
-    const fieldBox={innerHTML:'',addEventListener(){}}, select={value:'trade',addEventListener(){}}, err={textContent:''};
-    const form={querySelector(s){return s==='[name="kind"]'?select:s==='[data-plan-fields]'?fieldBox:s==='[data-plan-error]'?err:null;},addEventListener(type,cb){callbacks[type]=cb;}};
-    const body={innerHTML:'',querySelector(s){return s==='[data-plan-form]'?form:null;}};
-    const dialog={open:false,showModal(){this.open=true;},close(){this.open=false;}};
-    hud._els={dialog,dialogBody:body}; hud._view={phase:'play',you:{seat:0},turn:{phase:'action',seat:1},opts:{startYear:1444},seats:[],hand:[],ideas:{columns:{}},events:{cards:[]}};
-    hud.onPlan((...args)=>received.push(args)); hud.closeDialog=()=>dialog.close();
-    hud.openPlan(); assert.equal(dialog.open,true); assert.match(body.innerHTML,/не отправляется другим игрокам/);
-    callbacks.submit({preventDefault(){}}); assert.equal(received.length,1); assert.equal(received[0][0],'save');
-    assert.equal(received[0][1].command.t,'trade'); assert.equal(dialog.open,false); assert.equal(err.textContent,'');
+    const env = loadScripts(['js/eu/EUData.js','js/eu/EUI18n.js','js/eu/EUPresentation.js','js/eu/EUPlanning.js','js/eu/EUHud.js'], {document:{activeElement:null}});
+    const hud=env.get('EUHud'), body={innerHTML:''}, dialog={open:false,showModal(){this.open=true;},close(){this.open=false;}};
+    hud._els={dialog,dialogBody:body}; hud._view={phase:'play',you:{seat:0},turn:{phase:'action',seat:1}};
+    hud.openPlan(); assert.equal(dialog.open,true); assert.match(body.innerHTML,/обычным способом/); assert.doesNotMatch(body.innerHTML,/data-plan-form/);
+    hud._planDraft={title:'Марш',lines:[{label:'Куда',value:'Франция'}]}; hud.openPlan();
+    assert.match(body.innerHTML,/Франция/); assert.match(body.innerHTML,/data-plan-delete/);
 });
 
 test('uncertain send outcome never retries on later turns without replacing the draft', () => {
@@ -122,4 +117,38 @@ test('uncertain send outcome never retries on later turns without replacing the 
     assert.equal(calls.prompts.length,0);
     Game.view.turn.seat=1; Game.planAction('save',draft('increaseStability',{})); assert.equal(Game._planUncertain,false);
     Game.view.turn.seat=0; Game._syncPlan(Game.view); assert.equal(calls.prompts.length,1);
+});
+
+test('normal commands while another player acts replace the private draft without a send', () => {
+    const {calls} = setup(); globalThis.EUPlanning = Planning; Game.view.planningMode = true;
+    Game._order({t:'recruit', lines:[{where:'ILE DE FRANCE',type:'infantry',count:2}]});
+    assert.equal(calls.sent.length,0); assert.equal(Game._plan.command.t,'recruit');
+    assert.match(Game._plan.lines[0].value,/2/);
+    Game._order({t:'move',from:'ILE DE FRANCE',to:'BURGUNDY'});
+    assert.equal(calls.sent.length,0); assert.equal(Game._plan.command.t,'move');
+    Game._order({t:'answerEvent',event:'private',decision:'x'});
+    assert.equal(calls.sent.length,0); assert.equal(Game._plan.command.t,'move');
+    Game.view.planningMode=false; Game._order({t:'answerEvent',event:'private',decision:'x'});
+    assert.equal(calls.sent.length,1); assert.equal(calls.sent[0].t,'answerEvent');
+});
+
+test('speculative private action sheet never mutates the authority or reveals other hands', async () => {
+    const {contentTable}=await import('./eu-content-support.mjs');
+    const T=contentTable(['france','england']); T.s.turn.seat=1;
+    const face=T.get('EU_DATA').cards.cards.find(c=>c.deck==='MIL');
+    T.s.hands[0]=[{id:face.id,instance:'OWN',paid:true}]; T.s.hands[1]=[{id:face.id,instance:'SECRET',paid:true}];
+    const before=JSON.stringify(T.s), view=T.View.build(T.s,0);
+    assert.equal(JSON.stringify(T.s),before); assert.ok(view.planning); assert.equal(view.planning.hand[0].instance,'OWN');
+    assert.doesNotMatch(JSON.stringify(view.planning),/SECRET/); assert.equal(T.View.build(T.s,1).planning,undefined);
+});
+
+test('planning notice can be dismissed persistently and describes no game effect', async () => {
+    const {loadScripts}=await import('./browser-scripts.mjs');
+    const storage={v:null,getItem(){return this.v;},setItem(k,v){this.v=v;}};
+    const env=loadScripts(['js/eu/EUData.js','js/eu/EUI18n.js','js/eu/EUPresentation.js','js/eu/EUHud.js'],{document:{activeElement:null},localStorage:storage});
+    const hud=env.get('EUHud'), notice={hidden:true,innerHTML:''};
+    hud._els={planNotice:notice,dialogBody:{querySelectorAll(){return [];}}}; hud.setPlanningMode(true);
+    assert.equal(notice.hidden,false); assert.match(notice.innerHTML,/заготавливаете ход/); assert.match(notice.innerHTML,/не изменит игру/);
+    hud.hidePlanningNotice(); assert.equal(notice.hidden,true); assert.equal(storage.v,'1');
+    hud._planNoticeHidden=undefined; hud.setPlanningMode(true); assert.equal(notice.hidden,true);
 });

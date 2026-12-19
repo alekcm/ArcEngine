@@ -1641,3 +1641,9 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 #eu-plan-confirm .plan-details { display: block; }
 .plan-buttons button, .plan-editor form button, .plan-current button { padding: 9px 14px; border: 1px solid #9d956c; border-radius: 3px; background: #2d4439; color: #f2ead2; cursor: pointer; }
 .plan-buttons button.primary, .plan-editor form button.primary { background: #c8ac70; color: #18261e; border-color: #dec48d; }
+#eu-plan-notice { position: fixed; z-index: 19; left: 50%; bottom: 100px; transform: translateX(-50%); width: min(560px, 90vw); pointer-events: auto; }
+#eu-plan-notice[hidden] { display: none; }
+.plan-notice-content { display: grid; gap: 5px; padding: 11px 15px; background: #423418f2; color: #fff2ce; border: 2px solid #e5c26e; border-radius: 5px; box-shadow: 0 5px 24px #0009; font: 500 12px/1.4 var(--sans); }
+.plan-notice-content strong { font-size: 14px; color: #ffdb82; }
+.plan-notice-content button { justify-self: start; border: 0; padding: 2px 0; background: transparent; color: #f4d994; text-decoration: underline; cursor: pointer; font: inherit; }
+.recruit-dialog > .plan-notice-content { margin-bottom: 18px; }

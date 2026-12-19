@@ -25,6 +25,15 @@ const EUGame3D = {
             && v.turn && v.turn.phase === 'action' && Number(v.turn.seat) === Number(this.playerSeat)
             && !(mat && mat.hasPassed);
     },
+    _canPrepare() { return !!(this.view?.planningMode && this.player && Number.isInteger(this.playerSeat)); },
+    _canInteract() { return this._isActive() || this._canPrepare(); },
+    _order(command) {
+        if (!this._canPrepare()) return this.client.send(command);
+        if (typeof EUPlanning === 'undefined' || !EUPlanning.allowedCustom.has(command?.t)) {
+            this.hud.toast('Это действие нельзя заготовить; дождитесь своего хода'); return false;
+        }
+        this.planAction('save', EUPlanning.fromCommand(command, this.view)); return true;
+    },
     _myNavies() {
         const mat = this.view?.mats?.[String(this.playerSeat)];
         const out = [];
@@ -155,8 +164,8 @@ const EUGame3D = {
         hud.onCard(card => this.client.send(card.discard
             ? { t: 'discardCard', instance: card.instance }
             : { t: 'keepCard', instance: card.instance, keep: card.keep }));
-        hud.onEvent(event => this.client.send({ t: 'takeEvent', ...event, option: event.option || undefined }));
-        if (hud.onContent) hud.onContent(command => this.client.send(command));
+        hud.onEvent(event => this._order({ t: 'takeEvent', ...event, option: event.option || undefined }));
+        if (hud.onContent) hud.onContent(command => this._order(command));
         world.onSelect(meta => this.select(meta));
         if (world.onHover && hud.showHover) world.onHover((p, point, row) => hud.showHover(p, point, row));
         if (world.onCancel) world.onCancel(() => { if (hud._onViewAction) hud._onViewAction('cancel'); });
@@ -609,6 +618,8 @@ const EUGame3D = {
         this.playerSeat = EUNet.seat;
         const seat = (view.seats || []).find(s => s.you) || (view.seats || []).find(s => s.seat === this.playerSeat);
         this.player = seat && seat.realm || null;
+        if (view.planning && this.player) { view = { ...view, ...view.planning, planningMode: true }; this.view = view; }
+        if (this.hud.setPlanningMode) this.hud.setPlanningMode(!!view.planningMode);
         this.hud.showLobby(view, this.client.connected);
         if (this.hud.setTurn) this.hud.setTurn(view);
         if (this.player && this.map.realms[this.player]) this.hud.setRealm(this.map.realms[this.player]);
@@ -645,8 +656,9 @@ const EUGame3D = {
         this.hud.setYear((view.scenarioLobby && view.scenarioLobby.startYear) || (view.opts && view.opts.startYear) || this.map.year);
         const turnPhase = view.turn && view.turn.phase || '';
         const active = this._isActive();
-        if (this.world.setCanAct) this.world.setCanAct(active);
-        if (!active && (this.moveMode || this.navalMode)) {
+        const canAct = active || this._canPrepare();
+        if (this.world.setCanAct) this.world.setCanAct(canAct);
+        if (!canAct && (this.moveMode || this.navalMode)) {
             this._exitModes();
             this.selectedArmy = null; this.selectedNavy = null;
             if (this.world.selectToken) this.world.selectToken(null);
@@ -673,28 +685,28 @@ const EUGame3D = {
         const ownArmyInSelectedArea = selectedArea && ownArmies.some(a =>
             String(a.where).toLocaleLowerCase('ru') === String(selectedArea).toLocaleLowerCase('ru'));
         const selectedRow = this.selected && provinces.find(p => p.name === this.selected);
-        const canBuildHere = !!active && !!selectedRow && selectedRow.owner === this.player;
+        const canBuildHere = !!canAct && !!selectedRow && selectedRow.owner === this.player;
         const eventsNeeded = view.events && Number(view.events.perRound) || 1;
         const eventsTaken = view.action && view.action.events && Number(view.action.events[this.playerSeat]) || 0;
         const canBot = !!isHost && !!(view.bots && view.bots.canStep);
         this.hud.setHand(view.hand || []);
-        this.hud.setEvents(view.events && view.events.cards || [], !!active && eventsTaken < eventsNeeded);
+        this.hud.setEvents(view.events && view.events.cards || [], !!canAct && eventsTaken < eventsNeeded);
         this.hud.setDrawTaken(drawTaken);
         if (this.hud.setContent) this.hud.setContent(view);
         this.hud.setControls({
-            canAct: !!active, phase: turnPhase, isHost,
+            canAct: !!canAct, phase: turnPhase, isHost,
             canDraw: turnPhase === 'draw' && !drawTaken,
             canCollect: turnPhase === 'income' && !(view.income && view.income.collected),
             incomeCollected: !!(view.income && view.income.collected),
-            canPass: !!active && eventsTaken >= eventsNeeded,
+            canPass: !!canAct && eventsTaken >= eventsNeeded,
             canFight: !!attackBattle && !!attackBattle.canFight,
             canRetreat: !!ownBattle && !!ownBattle.retreatOptions?.length,
-            canSiege: !!active && !!ownArmyInSelectedArea,
-            canMove: !!active && ownArmies.length > 0,
-            canNaval: !!active && ownNavies.length > 0 && (view.naval || []).length > 0,
-            canTrade: !!active && !!view.trade?.canStart,
+            canSiege: !!canAct && !!ownArmyInSelectedArea,
+            canMove: !!canAct && ownArmies.length > 0,
+            canNaval: !!canAct && ownNavies.length > 0 && (view.naval || []).length > 0,
+            canTrade: !!canAct && !!view.trade?.canStart,
             canBuild: canBuildHere,
-            canRecruitAny: !!active && myProvinces > 0,
+            canRecruitAny: !!canAct && myProvinces > 0,
             hasArmy: ownArmies.length > 0,
             hasNavy: ownNavies.length > 0,
             canBot,
@@ -778,8 +790,8 @@ const EUGame3D = {
             .filter(u => !slot || u.type === 'lightShip')
             .map(u => ({ from, type: u.type, count: Number(u.count || 0) }));
         if (!lines.length) return this.hud.toast('В ячейку охраны торговли встаёт только лёгкий корабль');
-        this.client.send(Object.assign({ t: 'naval', to, lines }, slot ? { slots: 1 } : {}));
-        this.hud.toast('Приказ флоту отправлен · ' + this._seaLabel(to));
+        this._order(Object.assign({ t: 'naval', to, lines }, slot ? { slots: 1 } : {}));
+        if (!this._canPrepare()) this.hud.toast('Приказ флоту отправлен · ' + this._seaLabel(to));
         this._exitModes();
         this._refreshGuide();
     },
@@ -817,7 +829,7 @@ const EUGame3D = {
         }
         if (!this.hud.setGuide) return;
         const phase = v.turn?.phase || '';
-        const active = this._isActive();
+        const active = this._canInteract();
         const mark = `${v.turn?.age}.${v.turn?.round}`;
         const drawTaken = mat.drawnFor === mark;
         const unpaid = (v.hand || []).filter(c => !c.paid).length;
@@ -933,7 +945,7 @@ const EUGame3D = {
                     this._showNavalTargets(targets, fleet.where, { preview: false });
                     if (this.hud.setTargetState) this.hud.setTargetState('naval', [], targets.map(t => t.to));
                     this.hud.toast(targets.length ? 'Выбран флот · выберите подсвеченное море или порт' : 'Нет доступных морских переходов');
-                } else if (this._isActive() && targets.length) {
+                } else if (this._canInteract() && targets.length) {
                     this._showNavalTargets(targets, fleet.where, { preview: true });
                 }
                 this._showNavy(fleet, true);
@@ -974,7 +986,7 @@ const EUGame3D = {
                 this._showMoveTargets(names, { preview: false });
                 if (this.hud.setTargetState) this.hud.setTargetState('march', (this.view?.movement || []).filter(r => r.from === token.area).map(r => r.to), [], token.area);
                 this.hud.toast('Выбрано войско · подсвечены доступные области');
-            } else if (this._isActive() && names.length) {
+            } else if (this._canInteract() && names.length) {
                 this._showMoveTargets(names, { preview: true });
             }
         } else if (this.moveMode) {
@@ -986,8 +998,8 @@ const EUGame3D = {
             const route=(this.view?.movement||[]).find(r=>r.from===sourceArea&&r.to===province.area);
             if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) return this.hud.toast('Область вне игры по выбранному сценарию');
             if (route && province.area !== sourceArea) {
-                this.client.send({ t: 'move', from: sourceArea, to: province.area,...(route.via?{via:route.via}:{}) });
-                this.hud.toast('Марш отправлен · войско следует к цели');
+                this._order({ t: 'move', from: sourceArea, to: province.area,...(route.via?{via:route.via}:{}) });
+                if (!this._canPrepare()) this.hud.toast('Марш отправлен · войско следует к цели');
                 this._exitModes();
                 this.selectedArmy = null;
                 if (this.world.selectToken) this.world.selectToken(null);
@@ -1011,9 +1023,7 @@ const EUGame3D = {
         }
         if (areaOnly) this.world.selectArea(province.area);
         else this.world.select(name);
-        const active = this.view && this.view.turn && this.view.turn.phase === 'action'
-            && Number(this.view.turn.seat) === Number(this.playerSeat)
-            && !(this.view.mats && this.view.mats[this.playerSeat]?.hasPassed);
+        const active = this._canInteract();
         const hasArmy = active && (this.view.sieges && this.view.sieges.armies || []).some(a =>
             a.mine && String(a.where).toLocaleLowerCase('ru') === String(province.area).toLocaleLowerCase('ru'));
         const ownerRow = this.view && this.view.sieges && this.view.sieges.provinces.find(p => p.name === name);
@@ -1054,7 +1064,7 @@ const EUGame3D = {
     _startAreaPick(act) {
         const spec = this._areaPickSpec(act);
         if (!spec) return;
-        if (!this._isActive()) return this.hud.toast(this._T('action.notYourTurn', null, 'Сейчас действие недоступно: ход не ваш'));
+        if (!this._canInteract()) return this.hud.toast(this._T('action.notYourTurn', null, 'Сейчас действие недоступно: ход не ваш'));
         const selectedArea = this.selectedArea || (this.selected && this.map.provinceByName[this.selected]?.area) || '';
         if (selectedArea) return this._runAreaAct(act, selectedArea);
         this._exitModes();
@@ -1090,7 +1100,7 @@ const EUGame3D = {
             return;
         }
         if (act === 'quickInf' && area) {
-            this.client.send({ t: 'recruit', lines: [{ type: 'infantry', where: area, count: 1 }] });
+            this._order({ t: 'recruit', lines: [{ type: 'infantry', where: area, count: 1 }] });
             return;
         }
         if (act === 'marchFrom' && area) {
@@ -1113,13 +1123,13 @@ const EUGame3D = {
             const route = (this.view?.movement || []).find(r => r.to === area && (!this.selectedArmy || r.from === this.selectedArmy.area))
                 || (this.view?.movement || []).find(r => r.to === area);
             if (route) {
-                this.client.send({ t: 'move', from: route.from, to: route.to, ...(route.via ? { via: route.via } : {}) });
+                this._order({ t: 'move', from: route.from, to: route.to, ...(route.via ? { via: route.via } : {}) });
                 this._exitModes();
-                this.hud.toast('Марш отправлен · ' + route.to);
+                if (!this._canPrepare()) this.hud.toast('Марш отправлен · ' + route.to);
             }
             return;
         }
-        if (act === 'siege' && area) { this.client.send({ t: 'siege', where: area }); return; }
+        if (act === 'siege' && area) { this._order({ t: 'siege', where: area }); return; }
         if (act === 'sailFrom' && area) {
             const fleet = this._myNavies().find(n => n.where === area);
             if (fleet) {
@@ -1132,17 +1142,17 @@ const EUGame3D = {
         }
         if (act === 'sailTo' && area && to) { this._sendNaval(area, to, !!slot); return; }
         if (act === 'influence' && area) {
-            this.client.send({ t: 'influence', area, count: 1 });
+            this._order({ t: 'influence', area, count: 1 });
             return;
         }
         if (act === 'fabricate' && area) {
-            this.client.send({ t: 'fabricateClaims', area, count: 1 });
+            this._order({ t: 'fabricateClaims', area, count: 1 });
             return;
         }
-        if (act === 'convert' && area) { this.client.send({ t: 'convertArea', area }); return; }
-        if (act === 'core' && area) { this.client.send({ t: 'coreToken', area }); return; }
-        if (act === 'explore' && area) { this.client.send({ t: 'explore', area }); return; }
-        if (act === 'colonize' && area) { this.client.send({ t: 'colonize', area }); return; }
+        if (act === 'convert' && area) { this._order({ t: 'convertArea', area }); return; }
+        if (act === 'core' && area) { this._order({ t: 'coreToken', area }); return; }
+        if (act === 'explore' && area) { this._order({ t: 'explore', area }); return; }
+        if (act === 'colonize' && area) { this._order({ t: 'colonize', area }); return; }
         if (act === 'openArea' && area) { this.select({ kind: 'area', name: area }); return; }
         if (act === 'openDiplo') { if (this.hud.setTab) this.hud.setTab('diplo'); return; }
         if (act === 'openEvents') { if (this.hud.setTab) this.hud.setTab('events'); return; }
@@ -1185,7 +1195,7 @@ const EUGame3D = {
 
     _showNavy(fleet, open = true) {
         const P = EUPresentation, T = (k, vars, fb) => this._T(k, vars, fb);
-        const active = this._isActive();
+        const active = this._canInteract();
         const targets = this._navalTargetsFor(fleet.where);
         const mp = this.view?.economy?.navalMP ?? 1;
         const unitLabel = u => `${T('recruit.' + u.type, null, u.type)} × ${u.count}`;
@@ -1223,7 +1233,7 @@ const EUGame3D = {
         const fleets = Object.values(this.view?.mats || {}).flatMap(m => (m.armies || []).filter(a => a.where === zoneName)
             .map(a => `${EUPresentation.realm(m.id)} (${(a.units || []).reduce((s, u) => s + Number(u.count || 0), 0)})`));
         const actions = [];
-        const active = this._isActive();
+        const active = this._canInteract();
         const reach = (this.view?.naval || []).find(r => r.to === zoneName);
         if (reach && active) actions.push({ act: 'sailTo', area: reach.from, to: zoneName, icon: 'ship', label: T('info.sailTo', { to: this._seaLabel(zoneName) }), cost: `${this.view?.economy?.navalMP ?? 1} MIL`, primary: true });
         actions.push({ act: 'tradeLayer', icon: 'globe', label: T('info.openTradeLayer', null, 'Слой торговли') });
@@ -1252,7 +1262,7 @@ const EUGame3D = {
         if (!v || !this.player || !area) return [];
         const off = (v.scenarioLobby?.offLimitsAreas || []).includes(area);
         if (off) return [];
-        const active = this._isActive();
+        const active = this._canInteract();
         const econ = v.economy || {};
         const actions = [];
         const provRows = (v.sieges?.provinces || []).filter(p => String(p.area).toLowerCase() === String(area).toLowerCase());
@@ -1374,15 +1384,13 @@ const EUGame3D = {
 
     action(action) {
         if (!this.view) return this.hud.toast('Нет соединения с сервером');
-        const active = this.view.turn && this.view.turn.phase === 'action'
-            && Number(this.view.turn.seat) === Number(this.playerSeat)
-            && !(this.view.mats && this.view.mats[this.playerSeat]?.hasPassed);
+        const active = this._canInteract();
         if (action === 'center') return this._center();
         if (action === 'bot') return this.client.send({ t: 'botTurn' });
         if (action === 'draw') return this.client.send({ t: 'drawCards' });
         if (action === 'collect') return this.client.send({ t: 'collect' });
         if (action === 'phase') return this.client.send({ t: this.view.turn?.phase === 'peace' ? this.view.peace?.phaseCommand || 'peaceStep' : 'nextPhase' });
-        if (action === 'pass') return this.client.send({ t: 'pass' });
+        if (action === 'pass') return this._order({ t: 'pass' });
         if (action === 'catalog') {
             if (this.hud.openCatalog) {
                 const ownArmies = (this.view.sieges?.armies || []).filter(a => a.mine);
@@ -1393,7 +1401,7 @@ const EUGame3D = {
         }
         if (action === 'trade') {
             if (this.view.trade?.pending?.length) { if (this.hud.setTab) this.hud.setTab('events'); return; }
-            if (this.view.trade?.canStart) { this.client.send({ t: 'trade' }); return; }
+            if (this.view.trade?.canStart) { this._order({ t: 'trade' }); return; }
             return this.hud.toast(this._T('action.noTrade', null, 'Торговля сейчас недоступна'));
         }
         if (action === 'fight') {
@@ -1406,7 +1414,7 @@ const EUGame3D = {
         }
         if (action === 'siege') {
             const area = this.selectedArea || this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;
-            if (area) return this.client.send({ t: 'siege', where: area });
+            if (area) return this._order({ t: 'siege', where: area });
             return this._startAreaPick('siege');
         }
         if (action === 'naval') {
@@ -1483,7 +1491,7 @@ const EUGame3D = {
             const row = province && (this.view.sieges && this.view.sieges.provinces || []).find(p => p.name === province.name);
             if (!province) return this.hud.toast('Выберите свою провинцию для набора');
             if (!row || row.owner !== this.player) return this.hud.toast('Набор возможен только в вашей провинции');
-            this.client.send({ t: 'recruit', lines: [{ type: 'infantry', where: province.area, count: 1 }] });
+            this._order({ t: 'recruit', lines: [{ type: 'infantry', where: province.area, count: 1 }] });
             this.hud.toast('Запрошен набор 1 пехотного отряда');
         }
     },
