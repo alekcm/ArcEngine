@@ -35,3 +35,10 @@ test('help buttons also route hover to the glossary',()=>{
     hud._showCodexFor({dataset:{helpTerm:'act.loans'}},false);
     assert.equal(result.term,'act.loans'); assert.equal(result.pinned,false);
 });
+
+
+test('unaffordable idea keeps its cost on the disabled button without redundant warning',()=>{
+    const {hud,panel,view}=fixture(); view.mats[0].monarch.adm=0; hud._renderRealmPanel(view);
+    assert.doesNotMatch(panel.innerHTML,/Недостаточно власти этого типа/);
+    assert.match(panel.innerHTML,/data-realm-cmd="research" data-idea="ADM-IDEA-09" disabled>[^<]*<span/);
+});

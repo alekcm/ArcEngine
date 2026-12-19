@@ -2014,7 +2014,7 @@ const EUHud = {
                         return `<article class="idea-item ${it.done ? 'done' : ''}">
                         <div class="idea-head"><b>${P.esc(loc.title)}</b><span>${it.basic ? `<span class="idea-basic" data-term="basicIdea" tabindex="0">Базовая идея ⓘ</span>` : ''}${it.done ? P.esc(L('realm.researched')) : ''}</span></div>
                         ${P.ideaSectionsHtml(it)}
-                        ${it.done ? '' : `<div class="idea-action">${reasonHtml(!active ? turnReason : pool < Number(it.cost || 0) ? `Недостаточно власти этого типа: требуется ${it.cost}.` : '')}<button type="button" data-realm-cmd="research" data-idea="${P.esc(it.id)}" ${active && pool >= Number(it.cost || 0) ? '' : 'disabled'}>${P.esc(L('realm.research'))} ${P.mpChip(deck, it.cost)}</button></div>`}
+                        ${it.done ? '' : `<div class="idea-action">${reasonHtml(!active ? turnReason : '')}<button type="button" data-realm-cmd="research" data-idea="${P.esc(it.id)}" ${active && pool >= Number(it.cost || 0) ? '' : 'disabled'}>${P.esc(L('realm.research'))} ${P.mpChip(deck, it.cost)}</button></div>`}
                     </article>`;
                     }).join('')}</div></details>`;
                 }).join('')}
