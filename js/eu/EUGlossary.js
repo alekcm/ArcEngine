@@ -106,7 +106,7 @@ const EUGlossary = {
             summary: ['Очки дипломатии, торговли и влияния. Отображаются синим пером в правом верхнем углу.', 'Points for diplomacy, trade, and influence, shown by the blue quill in the top-right bar.'],
             rules: [
                 ['Тратится на размещение влияния, торговлю, браки, союзы, фабрикацию претензий и дипломатические карты.', 'Spent on placing influence, trading, marriages, alliances, claims, and diplomatic cards.'],
-                ['Максимум — 10. Контролёр Курии получает +1 в фазе дохода.', 'Capped at 10. The Papal Controller gains +1 during Income.'],
+                ['Максимум — 10. Излишек сверх предела в фазе дохода сгорает.', 'Capped at 10; excess gained during Income is lost.'],
             ],
             tip: ['1 очко дипломатии на торговлю приносит доход от выбранного торгового узла (или 2 дуката при отказе).', '1 Diplomatic Power spent on Trade pays income from the chosen node (or 2 ducats if declined).'],
             related: ['monarchPower', 'act.trade', 'influence', 'claim'],
@@ -161,7 +161,7 @@ const EUGlossary = {
             rules: [
                 ['На +1 и выше даёт +2 дуката к доходу; на −1 и ниже отнимает 2 дуката.', 'At +1 or higher gives +2 ducat income; at −1 or lower subtracts 2 ducats.'],
                 ['На +3 даёт +2 бонусной власти монарха; на −3 отнимает 1. Если эффект даёт стабильность сверх +3, вместо роста начисляется +2 УПР.', 'At +3 grants +2 bonus monarch power; at −3 subtracts 1. Gaining stability past +3 grants +2 ADM instead.'],
-                ['Повышение стоит 5 УПР плюс текущее значение стабильности (основное действие; на +3 недоступно). Православие и контролёр Курии снижают цену на 1 УПР.', 'Raising costs 5 ADM plus current stability (main action; unavailable at +3). Orthodox realms and the Papal Controller pay 1 ADM less.'],
+                ['Повышение — основное действие: стоит 5 УПР плюс текущее значение стабильности. На +3 недоступно.', 'Raising is a main action: it costs 5 ADM plus current stability. Unavailable at +3.'],
             ],
             tip: ['Война без претензии (повода) сразу роняет стабильность на −2 (и ещё −1, если есть брак).', 'Declaring war without a claim drops stability by −2 (plus −1 more if married).'],
             related: ['adm', 'unrest', 'act.declareWar', 'loan'],
@@ -205,7 +205,7 @@ const EUGlossary = {
             cost: '1 ДИП · ход',
             summary: ['Семейный союз с другой державой. Защищает от нападений, даёт доступ к событиям и бонусной карте.', 'A dynastic bond with another realm. Deters attacks, unlocks events, and grants an action card.'],
             rules: [
-                ['У державы по умолчанию до 3 жетонов брака. В одной сделке за 1 ДИП можно заключить брак и взять карту выбранной колоды.', 'Each realm starts with up to 3 marriage tokens. Signing a marriage costs 1 DIP and grants a card.'],
+                ['У державы 3 жетона брака. Брак стоит 1 ДИП и даёт карту выбранной колоды.', 'Each realm has 3 marriage tokens. Signing a marriage costs 1 DIP and grants a card.'],
                 ['Нападение на державу, с которой заключён брак, дополнительно снижает стабильность на −1.', 'Declaring war on a married realm inflicts an extra −1 stability penalty.'],
                 ['Уменьшает стоимость мирного разрыва союза, а в событиях открывает шансы на унии и спорное наследование.', 'Reduces cost of breaking a peaceful alliance and unlocks succession events.'],
             ],
@@ -228,7 +228,7 @@ const EUGlossary = {
             cost: '1 ДИП · ход',
             summary: ['Военный пакт с другой державой или малой державой. Позволяет звать союзников в войну.', 'A military pact with another realm or minor realm, letting you call them to arms.'],
             rules: [
-                ['Лимит — до 3 союзов (идея может добавить ещё 1).', 'Up to 3 alliances by default (an idea can grant +1).'],
+                ['Лимит — 3 союза.', 'Limit: 3 alliances.'],
                 ['Призыв в оборонительную войну стоит 1 влияние (в наступательную — 2). Союзная малая держава выставляет отряды на ½ своего налога (до 5).', 'Defensive call to arms costs 1 influence (offensive costs 2). An NPR ally sends units equal to ½ its tax (max 5).'],
                 ['Отказ прийти на защиту союзника стоит −2 престижа, −5 влияния и накладывает перемирие.', 'Refusing a defensive call costs −2 prestige, −5 influence, and places a truce.'],
             ],
@@ -278,7 +278,7 @@ const EUGlossary = {
             cost: '2 ДИП · ход',
             summary: ['Законный повод для войны (Casus Belli) и условие для покупки чужих провинций в области.', 'A lawful casus belli for war and a prerequisite for buying enemy provinces in that area.'],
             rules: [
-                ['Позволяет объявить войну владельцу провинций в области без штрафа к стабильности: война без законного повода стоит −2 стабильности (её поднятие обратно — дорогая АДМ-акция).', 'Lets you declare war on the owner without the stability penalty: a war with no lawful casus belli costs −2 stability (raising it back is a costly ADM action).'],
+                ['Позволяет объявить войну владельцу провинций в области без штрафа: война без претензии стоит −2 стабильности.', 'Lets you declare war on the owner of provinces in the area without penalty: a war without a claim costs −2 stability.'],
                 ['Общий запас жетонов претензий и щитов ограничен 8 штуками.', 'Your combined pool of Claim and Core tokens is limited to 8.'],
                 ['Преимущество при мире: за каждую претензию в области противника, которую вы снимаете при заключении мирного договора, вы получаете +2 престижа и убираете 2 беспорядка из этой области.', 'Peace advantage: for every claim you remove from the enemy\'s area when you sign the peace, you gain +2 prestige and remove 2 unrest from that area.'],
                 ['Покупка чужой провинции в сделке возможна только в области, где у вас есть претензия или щит.', 'Buying another realm\'s province in a deal is only possible in an area where you hold a claim or a core.'],
@@ -333,7 +333,7 @@ const EUGlossary = {
             summary: ['Позволяет вернуть свои жетоны влияния и претензии в запас или расторгнуть союз.', 'Retrieve your influence cubes or claims back to supply, or cancel an alliance.'],
             rules: [
                 ['Не тратит ваш основной ход. Браки и щитовые жетоны этим действием не снимаются.', 'Does not spend your turn. Marriages and cores cannot be removed this way.'],
-                ['Расторжение мирного союза стоит влияние (меньше, если есть брак); воюющего — всё влияние и стабильность, плюс перемирие.', 'Breaking a peaceful alliance costs influence; breaking a warring one costs all influence, stability, and adds a truce.'],
+                ['Расторжение мирного союза стоит влияние; воюющего — всё влияние и стабильность, плюс перемирие.', 'Breaking a peaceful alliance costs influence; breaking a warring one costs all influence, stability, and adds a truce.'],
             ],
             related: ['influence', 'alliance', 'truce'],
         },
@@ -405,7 +405,7 @@ const EUGlossary = {
             summary: ['Проводит очередной раунд открытого сражения. Пока идёт ваш бой, другие действия заблокированы.', 'Resolves the next round of an open battle. Other actions wait until it finishes.'],
             rules: [
                 ['На суше каждая сторона бросает 3 базовых кубика пехоты, в море — 3 кубика артиллерии, плюс кубики полководца и боевых карт.', 'On land each side rolls 3 base infantry dice; at sea, 3 artillery dice — plus leader and battle-card dice.'],
-                ['Попадание засчитывается только за род войск, присутствующий в вашей армии (тяжёлые корабли добавляют +1 авто-попадание). Потери и отступление выбирает владелец.', 'A die hit counts only for unit types present in your force (Heavy Ships add +1 automatic hit). Each owner assigns losses and retreats.'],
+                ['Попадание засчитывается только за род войск, присутствующий в вашей армии. Потери и отступление выбирает владелец.', 'A die hit counts only for unit types present in your force. Each owner assigns losses and retreats.'],
                 ['Победа в бою приносит +1 ВОЕН (не чаще раза за ход).', 'Winning a battle grants +1 MIL (once per turn).'],
             ],
             related: ['battleDice', 'act.retreat', 'leader', 'heavyShip', 'battleAction'],
@@ -472,7 +472,7 @@ const EUGlossary = {
             summary: ['Меняет религию вашей области на государственную веру державы (доступно со II эпохи).', 'Changes the faith of your area to match your state religion (from Age II).'],
             rules: [
                 ['Области чужой веры (религиозные разногласия) могут порождать беспорядки в фазе мира.', 'Areas of a different faith risk unrest during the Peace & Rebels phase.'],
-                ['Протестантские державы получают скидку 1 на обращение. Доступно через инспектор области или раздел «Религия» во вкладке «Держава».', 'Protestant realms get a 1 discount. Available from the area inspector or the Religion card in the Realm tab.'],
+                ['Доступно через инспектор области или раздел «Религия» во вкладке «Держава».', 'Available from the area inspector or the Religion card in the Realm tab.'],
             ],
             related: ['stateReligion', 'unrest', 'protestant', 'counterReformed'],
         },
@@ -872,6 +872,7 @@ const EUGlossary = {
             summary: ['Новое течение, распространяющееся по Европе со II эпохи и раскалывающее католический мир.', 'The new faith spreading across Europe from Age II, reshaping alliances and the HRE.'],
             rules: [
                 ['Протестантские державы не участвуют в Курии, но открывают особые миссии и события.', 'Protestant realms leave the Curia but unlock distinct missions and events.'],
+                ['Исключение из правил обращения: протестантская держава обращает область на 1 дешевле.', 'Exception to the conversion rule: a Protestant realm converts an area for 1 less.'],
             ],
             related: ['stateReligion', 'counterReformed', 'act.convert', 'hre'],
         },
@@ -1055,7 +1056,7 @@ const EUGlossary = {
             summary: ['Специалист при дворе, дающий постоянный бонус за небольшое содержание каждый раунд.', 'A court specialist granting a permanent bonus for a small upkeep each round.'],
             rules: [
                 ['Нанимается с карты действий в руке — малое действие (ход не тратит). Максимум 1 советник каждого типа (УПР/ДИП/ВОЕН).', 'Appointed from an action card in hand as a minor action. Max 1 advisor per type (ADM/DIP/MIL).'],
-                ['Навык советника прибавляется к доходу власти монарха. Контролёр Курии платит за каждого на 1 дукат меньше.', 'Advisor skill is added to monarch power income. The Papal Controller pays 1 ducat less upkeep per advisor.'],
+                ['Навык советника прибавляется к доходу власти монарха.', 'Advisor skill is added to monarch power income.'],
                 ['Можно в любой момент снять во вкладке «Держава», чтобы сэкономить дукаты.', 'Can be dismissed anytime in the Realm tab to save ducats.'],
             ],
             related: ['actionCard', 'leader', 'ruler', 'mortality', 'ducats'],
