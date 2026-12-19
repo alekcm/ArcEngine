@@ -574,3 +574,13 @@ test('tooltip audit: accurate rules, ship classes, no tabletop jargon, valid UI 
 
 
 
+
+test('"own" and "occupy" are distinct rulebook terms, each with its own help entry and annotated verbs', () => {
+    const G = loadGlossaryEnv().get('EUGlossary');
+    assert.ok(G.entries.own && G.entries.occupation);
+    assert.match(G.entries.own.summary[0], /ваш город.*нет.*оккупации/);
+    assert.match(G.entries.occupation.summary[0], /Временный контроль/);
+    const terms = html => [...html.matchAll(/data-term="([^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(terms(G.annotateHtml('Победа: владеть или занимать Вену.', { map: false })), ['own', 'occupation']);
+    assert.deepEqual(terms(G.annotateHtml('You win if you Own or Occupy Wien.', { lang: 'en', map: false })), ['own', 'occupation']);
+});

@@ -679,7 +679,7 @@ const EUPresentation = {
         'S1-04': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'], rules: [] },
         'S1-05': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'],
             rules: [['Финальный подсчёт: Нидерланды +1 за каждую свою провинцию во Фландрии.', 'Final Scoring: ›Netherlands +1 per Province Owned in FLANDERS & WALLONIA.']] },
-        'S1-06': { goal: ['Мгновенная победа: владеть или занимать Копенгаген, Вену и Париж одновременно. Иначе — больше всего престижа в конце эпохи III.', 'Instant win: Own or Occupy København, Wien and Paris at once. Otherwise most Prestige at the end of Age III.'],
+        'S1-06': { goal: ['Мгновенная победа: владеть (город ваш) или занимать (оккупировать армией) Копенгаген, Вену и Париж одновременно. Иначе — больше всего престижа в конце эпохи III.', 'Instant win: Own (the town is yours) or Occupy (held by your army) København, Wien and Paris at once. Otherwise most Prestige at the end of Age III.'],
             rules: [['Обогнали бота по доходу или аннексировали его — на его место встаёт Франция-бот.', 'Eclipse a Bot (annex it or out-earn it) and FranceBot takes its place.']] },
         'S2-01': { goal: ['Больше всего престижа в конце эпохи IV.', 'Most Prestige at the end of Age IV.'], rules: [] },
         'S2-02': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'], rules: [] },
