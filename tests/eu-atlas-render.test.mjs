@@ -161,6 +161,30 @@ test('selection and hover trace only Area borders; a selected town gets a small 
     } finally { env.engine.dispose(); }
 });
 
+test('distant area selection and hover follow the cut piece, never the legacy circle', () => {
+    const env = scene(), map = prepareMap();
+    try {
+        world._colonial = new Set(Object.keys(atlas.areaLabels).filter(k => atlas.areaLabels[k].board && atlas.areaLabels[k].board !== 'europe'));
+        const area = 'QUITO';
+        const expected = y => atlas.distantPieces[area].rings.flatMap(r => [...r, r[0]].flatMap(p => [p[0], y, p[1]]));
+        const check = (mesh, y) => {
+            const positions = mesh.getVerticesData(B.VertexBuffer.PositionKind), points = expected(y);
+            assert.equal(positions.length, points.length);
+            positions.forEach((v, i) => assert.ok(Math.abs(v - points[i]) < .001));
+        };
+        world._hover({ kind: 'area', name: area });
+        check(world._hoverRing, 34.7);
+        world.selectArea(area);
+        assert.equal(world._hoverRing, null, 'selection clears any existing hover outline');
+        check(world._selectRing, 35.5);
+        assert.equal(world._selectRing.getChildMeshes().length, 0);
+        const city = map.areaByName[area].provinces[0];
+        world.selectArea(area, city);
+        check(world._selectRing, 35.5);
+        assert.equal(world._selectRing.getChildMeshes().length, 0, 'distant city has no selection medallion');
+    } finally { env.engine.dispose(); }
+});
+
 test('mountain ranges are thick line graphics, not physical miniatures', () => {
     const env = scene(); prepareMap();
     try {

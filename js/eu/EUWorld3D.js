@@ -1860,6 +1860,15 @@ const EUWorld3D = {
         };
     },
 
+    /** Distant Areas use their actual cut-piece perimeter, not the old circular node. */
+    _areaOutline(area) {
+        if (!area || !this._atlas) return null;
+        if (this._colonial && this._colonial.has(area)) {
+            return this._atlas.distantPieces?.[area]?.rings || null;
+        }
+        return this._atlas.areas?.[area] || null;
+    },
+
     _hover(meta, event) {
         if (meta && meta.kind === 'tradeNode') {
             const key = 'trade:' + meta.id;
@@ -1888,8 +1897,8 @@ const EUWorld3D = {
             if (key !== this._hoverName) {
                 this._hoverName = key;
                 if (this._hoverRing) this._hoverRing.dispose(); this._hoverRing = null;
-                if (t.type === 'army' && t.area && t.area !== this._selectionArea && this._atlas.areas[t.area]) {
-                    this._hoverRing = this._lines('hoverArea', this._atlas.areas[t.area], 34.7, '#fff1c7', .9);
+                if (t.type === 'army' && t.area && t.area !== this._selectionArea && this._areaOutline(t.area)) {
+                    this._hoverRing = this._lines('hoverArea', this._areaOutline(t.area), 34.7, '#fff1c7', .9);
                 }
             }
             if (this._hoverCb) this._hoverCb({
@@ -1908,8 +1917,8 @@ const EUWorld3D = {
             const prevHover = this._hoverName;
             this._hoverName = key;
             if (this._hoverRing) this._hoverRing.dispose(); this._hoverRing = null;
-            if (area && area !== this._selectionArea && this._atlas.areas[area]) {
-                this._hoverRing = this._lines('hoverArea', this._atlas.areas[area], 34.7, '#fff1c7', .9);
+            if (area && area !== this._selectionArea && this._areaOutline(area)) {
+                this._hoverRing = this._lines('hoverArea', this._areaOutline(area), 34.7, '#fff1c7', .9);
             }
             if ((key && this._map.provinceByName[key]) || (prevHover && this._map.provinceByName[prevHover])) {
                 this._lastPose = '';
@@ -1930,13 +1939,16 @@ const EUWorld3D = {
         this._selection = city;
         this._selectionArea = area || null;
         if (this._selectRing) this._selectRing.dispose(); this._selectRing = null;
+        if (this._hoverRing) this._hoverRing.dispose(); this._hoverRing = null;
+        this._hoverName = null;
         this._lastPose = '';
-        if (!area || !this._atlas.areas[area]) return;
-        this._selectRing = this._lines('selectedArea', this._atlas.areas[area], 35.5, '#ffe5a1');
+        const outline = this._areaOutline(area);
+        if (!outline) return;
+        this._selectRing = this._lines('selectedArea', outline, 35.5, '#ffe5a1');
         const p = city && this._map.provinceByName[city];
         // Distant cities are only a node on a pre-cut piece: the piece outline is
         // the selection, no medallion circles the town.
-        const distantCity = p && (p.board ? p.board !== 'europe' : this._colonial.has(p.area));
+        const distantCity = p && (this._colonial.has(p.area) || (p.board && p.board !== 'europe'));
         if (p && !distantCity) {
             const ring = BABYLON.MeshBuilder.CreateTorus('selectionMedallion',
                 { diameter: (this._cityRadii[city] || 16) * 2 + 12, thickness: 2.5, tessellation: 40 }, this.scene);
