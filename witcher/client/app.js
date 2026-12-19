@@ -64,6 +64,7 @@ function ensureBoard() {
             if (!startMove(loc)) { board.focus(loc, 8); }
         },
     });
+    if (new URLSearchParams(location.search).has('visualCheck')) window.__visualBoard = board;
     S.ui.searchLocations = (seat, action, locations) => {
         board.setSearchTargets(locations);
         S.ui.locSearch = { seat, action, locations };

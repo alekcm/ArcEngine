@@ -23,14 +23,9 @@ const PINS = {
 const BANNER_RIGHT = new Set([0, 1, 5, 6, 9, 12, 13]);
 /** «Скеллиге»: the divisions of the Dagon track under his location (index 0 = the bottom one). */
 const DAGON_TRACK = [[2035, 1300], [2035, 1100], [2035, 905], [2035, 715]];
-// Dagon's printed circles sit on the table just outside the map crop. Keep those original
-// world-space centers even though the temporary board-extension mesh has been removed.
-const dagonSpot = track => {
-    const [, y] = DAGON_TRACK[Math.min(track, DAGON_TRACK.length - 1)];
-    const onTrack = pxWorld([2035, y]);
-    onTrack.x = -MAP_W / 2 - MAP_W * 65 / 3375;
-    return onTrack;
-};
+// Dagon's circle centers are measured on the original board scan. Preserve those coordinates
+// directly; the removed extension was only a texture overlay and must not shift the miniature.
+const dagonSpot = track => pxWorld(DAGON_TRACK[Math.min(track, DAGON_TRACK.length - 1)]);
 const pxWorld = ([x, y]) => new BABYLON.Vector3(((x - 2050) / 3375 - 0.5) * MAP_W, 0, (0.5 - (y - 270) / 2777) * MAP_H);
 const MAP_W = 16, MAP_H = 16 * 2777 / 3375;
 // School crests, measured on continent.jpg in image pixels.
@@ -231,7 +226,7 @@ export class Board {
         clearTimeout(this.shadowRefreshTimer);
         this.shadowRefreshTimer = setTimeout(() => {
             this.shadowRefreshTimer = null;
-            if (!this.scene.isDisposed()) this.shadows.getShadowMap().resetRefreshCounter();
+            if (!this.scene.isDisposed) this.shadows.getShadowMap().resetRefreshCounter();
         }, 250);
     }
     addShadowCaster(mesh) {
@@ -539,7 +534,7 @@ export class Board {
         const target = track => this.ground(dagonSpot(track));
         if (!st.mini) {
             const m = st.mini = { mon: 'DAGON', loading: true, track: sk.track };
-            const made = await this.makeModel('DAGON', '#3a6a6a', 1.15, 'skmini');
+            const made = await this.makeModel('DAGON', '#3a6a6a', 1.0, 'skmini');
             if (st.mini !== m) { disposeOwned(made.root); return; }
             Object.assign(m, made, { loading: false });
             made.root.position = target(st.desiredTrack);
