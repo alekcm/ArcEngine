@@ -1265,7 +1265,7 @@ const EUHud = {
             const present = new Set(areas.map(a => String(P.areaFaith(a.name, view, a.religion) || 'unknown').toLowerCase()));
             for (const [id, faith] of Object.entries(P.religions)) if (present.has(id) && id !== 'unknown') {
                 const key = id === 'counter-reformed' ? 'faith.counterReformed' : 'faith.' + id;
-                entries.push({ label: L(key), color: faith.color });
+                entries.push({ label: L(key), color: faith.color, term: typeof EUGlossary !== 'undefined' && EUGlossary.faithTerm ? EUGlossary.faithTerm(id) : null });
             }
             note = L('layer.religionNote');
         } else if (layer === 'trade') {
@@ -1291,7 +1291,7 @@ const EUHud = {
         }
         const key = JSON.stringify([layer, title, entries, note]);
         if (key === this._layerLegendKey) return; this._layerLegendKey = key;
-        el.innerHTML = `<strong>${P.icon(layer === 'hre' ? 'crown' : layer === 'trade' ? 'globe' : 'map')}${P.esc(title)}</strong><ul>${entries.map(entry => `<li><i style="--swatch:${entry.color}"></i>${P.esc(entry.label)}</li>`).join('')}</ul><p>${P.esc(note)}</p>`;
+        el.innerHTML = `<strong>${P.icon(layer === 'hre' ? 'crown' : layer === 'trade' ? 'globe' : 'map')}${P.esc(title)}</strong><ul>${entries.map(entry => `<li${entry.term ? ` data-term="${P.esc(entry.term)}"` : ''}><i style="--swatch:${entry.color}"></i>${P.esc(entry.label)}</li>`).join('')}</ul><p>${P.esc(note)}</p>`;
     },
 
     /** Repaint the static chrome after the language switch; dynamic parts re-render. */
@@ -2024,7 +2024,7 @@ const EUHud = {
             ${meta.owner ? `<button type="button" class="province-owner is-clickable" data-realm-go="${P.esc(meta.owner)}" title="${P.esc(L('info.inspectOwner'))}">${P.shield(meta.owner)}<span><small>${P.esc(L('info.owner'))}</small><b>${P.esc(P.realm(meta.owner))}</b></span>${P.icon('arrow')}</button>` : ''}
             ${this._renderInspectorActions(meta.actions)}
             ${meta.extraHtml || ''}
-            <dl class="province-facts">${rows.map(([k,v]) => `<div><dt>${P.esc(k)}</dt><dd>${P.esc(v)}</dd></div>`).join('')}</dl>
+            <dl class="province-facts">${rows.map(([k, v, term]) => `<div><dt>${P.esc(k)}</dt><dd${term ? ` data-term="${P.esc(term)}"` : ''}>${P.esc(v)}</dd></div>`).join('')}</dl>
             <div class="province-tags">${(tags || []).map(item => `<span>${P.icon('flag')}${P.esc(item)}</span>`).join('')}</div>
             ${meta.note ? `<p class="inspector-note">${P.esc(meta.note)}</p>` : ''}`;
         if (meta.open !== false) this.setTab('info');

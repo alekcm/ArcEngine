@@ -1195,7 +1195,8 @@ const EUGame3D = {
             ['Владелец', owner ? EUPresentation.realm(owner) + (ownerCities > 1 ? ` (${ownerCities} гор.)` : '') : 'нейтральная'],
             ['Область', province.area ? EUPresentation.area(province.area) : '—'],
             ['Размер', province.size ? 'большая' : 'малая'],
-            ['Религия области', EUPresentation.religion(EUPresentation.areaFaith(province.area, this.view, province.religion)).label],
+            ['Религия области', EUPresentation.religion(EUPresentation.areaFaith(province.area, this.view, province.religion)).label,
+                typeof EUGlossary !== 'undefined' && EUGlossary.faithTerm ? EUGlossary.faithTerm(EUPresentation.areaFaith(province.area, this.view, province.religion)) : null],
             ['Порт', (() => {
                 const G = typeof EUGeography !== 'undefined' && EUGeography.port ? EUGeography.port(province.name, this.map.year) : null;
                 if (!G && !province.port) return 'нет';

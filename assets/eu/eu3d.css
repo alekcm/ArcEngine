@@ -1029,6 +1029,7 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 .recruit-merc span[data-term] { text-decoration: underline dotted #8f9e8388; text-underline-offset: 2px; }
 .mission-choices button .eu-term { text-decoration: underline dotted #d8b97699; text-underline-offset: 2px; color: #f4e2b8; }
 [data-phase][data-term], .realm-kv[data-term], .reserve-grid > div[data-term], .province-facts > div[data-term] { cursor: help; }
+.province-facts dd[data-term], .realm-kv b[data-term], #eu-layer-legend li[data-term], .province-label span[data-term] { cursor: help; text-decoration: underline dotted #8f9e8388; text-underline-offset: 2px; }
 .recruit-stepper { display: inline-flex; align-items: center; border: 1px solid #8f9e8355; border-radius: 2px; overflow: hidden; }
 .recruit-stepper button { width: 26px; height: 26px; border: 0; background: #1e3536; color: #f0e4c4; font-weight: 700; }
 .recruit-stepper input { width: 34px; height: 26px; border: 0; border-left: 1px solid #8f9e8333; border-right: 1px solid #8f9e8333; text-align: center; font-size: 11px; background: #0c1a1f; }
