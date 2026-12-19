@@ -573,8 +573,9 @@ test('the trade layer marks land and sea nodes and toggles with its mode', () =>
     } finally { env.engine.dispose(); }
 });
 
-test('sea boundaries draw curated ocean dividers, island borders and A-I sea links', () => {
-    const env = scene(), map = prepareMap();
+test('sea boundaries keep only paid cross-edge passage markers', () => {
+    const env = scene(), map = prepareMap(), originalLabel = world._label, labels = [];
+    world._label = (text, x, z, cls, extra) => { const rec = { text, x, z, cls, ...extra, el: null }; labels.push(rec); return rec; };
     try {
         world._buildSeaBoundaries();
         const names = env.scene.meshes.map(m => m.name).filter(Boolean);
@@ -588,9 +589,12 @@ test('sea boundaries draw curated ocean dividers, island borders and A-I sea lin
         for (const [x, z] of [[-532, 2425.2], [420, -2759.3]]) assert.ok(stub(x, z) && !drawn.includes(stub(x, z)));
         assert.ok(drawn.some(b => b.pair.join('|') === 'EASTERN ATLANTIC|CENTRAL ATLANTIC'), 'the real dividers stay');
 
-        assert.ok(names.some(n => n.startsWith('seaLink:A:')), 'Atlantic link A exists');
-        assert.ok(names.some(n => n.startsWith('seaLink:G:')), 'Pacific wrap link G exists');
-    } finally { env.engine.dispose(); }
+        for (const letter of ['A','B','C','D','E','F']) assert.ok(!names.some(n => n.startsWith('seaLink:' + letter + ':')), letter + ' has no added marker');
+        for (const letter of ['G','H','I']) assert.equal(names.filter(n => n.startsWith('seaLink:' + letter + ':')).length, 2, letter + ' keeps both paid map-edge markers');
+        assert.equal(labels.length, 6);
+        assert.ok(labels.every(l => l.extra === 1 && ['G','H','I'].includes(l.letter)));
+        assert.ok(labels.every(l => l.text.includes('+1')));
+    } finally { world._label = originalLabel; env.engine.dispose(); }
 });
 
 test('overseas Areas are land without subdivision borders', () => {
@@ -869,5 +873,24 @@ test('European port towns stand at the water and their harbour tokens face it', 
         const london = map.provinceByName.London;
         assert.ok(london.printedX != null && M.nearestCoast(map.atlas, london.x, london.z).dist < world._cityRadii.London);
         for (const name of ['Paris', 'Wien']) assert.equal(map.provinceByName[name].printedX, undefined, name + ' is not a port and never moves');
+    } finally { env.engine.dispose(); }
+});
+
+
+test('world-map pan speed uses Babylon movement and returns to normal for Europe', () => {
+    const env=scene();
+    try {
+        const camera=new B.ArcRotateCamera('pan-test',-Math.PI/2,.5,5100,B.Vector3.Zero(),env.scene);
+        world.camera=camera; world._worldMode=false; world._syncPanSpeed();
+        const normal=camera.movement.panSpeed;
+        const focus=world.focus, schematic=world._applySchematic;
+        world.focus=()=>{}; world._applySchematic=()=>{}; world.setWorldMode(true);
+        world.focus=focus; world._applySchematic=schematic;
+        assert.equal(camera.movement.panSpeed,normal*3.5);
+        const delta=speed=>{ const m=camera.movement; m.resetPanVelocity(); m.panSpeed=speed; m.panAccumulatedPixels.set(100,0,0); m.computeCurrentFrameDeltas(); return m.panDeltaCurrentFrame.x; };
+        const a=delta(normal), b=delta(normal*3.5); assert.ok(a!==0); assert.ok(Math.abs(b/a-3.5)<.02);
+        world.resetView(); assert.equal(camera.movement.panSpeed,normal);
+        camera.radius=12000; world._syncPanSpeed(); assert.equal(camera.movement.panSpeed,normal*3.5, 'manual world zoom also pans faster');
+        camera.radius=5100; world._syncPanSpeed(); assert.equal(camera.movement.panSpeed,normal);
     } finally { env.engine.dispose(); }
 });

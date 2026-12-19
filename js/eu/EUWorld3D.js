@@ -373,7 +373,7 @@ const EUWorld3D = {
         });
     },
     /** Engraved dividing lines between Sea Zones and oceans matching the printed board,
-     *  plus blue dashed loops around island Areas and A–I cross-ocean sea-link badges. */
+     *  plus blue dashed loops around island Areas and paid cross-edge passages. */
     _buildSeaBoundaries() {
         const borders = this._dividingSeaBorders();
         if (!borders || !borders.length) return;
@@ -406,11 +406,13 @@ const EUWorld3D = {
         const islandRings = this._atlas.islandBorders || [];
         const islandMeshes = islandRings.length
             ? this._dashed('islandBorders', islandRings, 3.8, '#7cc6de', .68, 28, 18, true) : [];
-        // Sea-zone passage badges (A–F normal; G/H/I wrap across the Pacific at +1 MP).
+        // Only the paid G/H/I crossings need badges; ordinary sea boundaries
+        // have no extra marker on the printed map. Routing data is unchanged.
         const linkDiscs = [];
         const linkFill = this._mat('seaLinkDisc', '#18343d', true);
         const linkRingPts = [];
         for (const [i, lk] of (this._atlas.seaLinks || []).entries()) {
+            if (!(Number(lk.extra) > 0)) continue;
             const disc = BABYLON.MeshBuilder.CreateCylinder('seaLink:' + lk.letter + ':' + i,
                 { diameter: 148, height: 3, tessellation: 20 }, this.scene);
             disc.position.set(lk.x, 2.8, lk.z); disc.material = linkFill; disc.isPickable = false;
@@ -1311,6 +1313,7 @@ const EUWorld3D = {
         this._tradeRoot = null; this._tradeMerchantsRoot = null; this._tradeShipsRoot = null;
         this._tradeNodes = new Map(); this._tradeSlots = new Map(); this._tradeTokenKey = ''; this._tradeLabels = [];
         this._worldMode = false; this._schematic = false;
+        this._syncPanSpeed();
         this._tokens = []; this._moving = []; this._labels = []; this.clearHighlight();
         this._closedSeasKey = ''; this._closedLandKey = ''; this._distantPieces = {};
         for (const p of Object.values(this._hatchPlanes || {})) { p.texture.dispose(); p.mesh.material.dispose(); p.mesh.dispose(); } this._hatchPlanes = {};
@@ -2873,7 +2876,7 @@ const EUWorld3D = {
         this.camera.radius = Math.max(this.camera.lowerRadiusLimit, Math.min(this.camera.upperRadiusLimit, this.camera.radius * factor));
     },
     resetView() {
-        this._worldMode = false;
+        this._worldMode = false; this._syncPanSpeed();
         const home = this._homeView;
         if (!home) { this.focus(980, 3670, 5200, .50); return; }
         this.camera.alpha = home.alpha;
@@ -2900,8 +2903,13 @@ const EUWorld3D = {
     // Relief is no longer a mode: the ground shading carries it, so both settings
     // keep the political wash.
     setPolitical(on) { return this.setLayer('political'); },
+    _syncPanSpeed() {
+        // Babylon 9 uses movement.panSpeed for the input-map pan handler;
+        // the legacy panningSensibility setting does not affect that path.
+        if (this.camera?.movement) this.camera.movement.panSpeed = this._worldMode || this.camera.radius >= 9000 ? 3.5 : 1;
+    },
     setWorldMode(on) {
-        this._worldMode = !!on;
+        this._worldMode = !!on; this._syncPanSpeed();
         this._schematic = !!on;
         if (on) {
             // Frame the entire unified world map (Americas left, Europe/Africa
@@ -3058,6 +3066,7 @@ const EUWorld3D = {
     },
 
     update(dt) {
+        this._syncPanSpeed();
         this._time += dt;
         if (!this._reducedMotion && this._pulseMeshes && this._pulseMeshes.length) {
             const s = 1 + Math.sin(this._time * 4.2) * 0.1;
