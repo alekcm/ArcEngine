@@ -5616,6 +5616,13 @@ EURules.provinceChoiceOf = function provinceChoiceOf(state, seat) {
 EURules.missionChoiceOf = function missionChoiceOf(state, seat) {
     const me = EUState.seatOf(state, seat);
     if (!me || !me.realm) return null;
+    // A face as the lobby shows it: what to do, what it pays, and where it sits
+    // in the printed chain (§17.2) so a player can plan past the first pick.
+    const face = m => ({
+        id: m.id, title: m.title, prestige: m.prestige, requirement: m.requirement || '',
+        reward: (m.reward && m.reward.text) || '', mark: missionMark(m) || '', chain: missionChain(m.chain),
+    });
+    const tree = () => missionPool(state, me.realm).map(face);
     if (state.phase === 'play') {
         const mat = state.mats[seat];
         if (!mat || !mat.missionsPending) return null;
@@ -5623,9 +5630,8 @@ EURules.missionChoiceOf = function missionChoiceOf(state, seat) {
         return {
             picks: mat.missionsPending, inGame: true,
             chosen: ((state.missionPicks || {})[seat] || []).slice(),
-            options: startingMissions(state, me.realm).filter(m => aside.includes(m.id)).map(m => ({
-                id: m.id, title: m.title, prestige: m.prestige, requirement: m.requirement || '',
-            })),
+            options: startingMissions(state, me.realm).filter(m => aside.includes(m.id)).map(face),
+            tree: tree(),
         };
     }
     const sc = scenarioOf(state);
@@ -5635,9 +5641,8 @@ EURules.missionChoiceOf = function missionChoiceOf(state, seat) {
     return {
         picks,
         chosen: ((state.missionPicks || {})[seat] || []).slice(),
-        options: startingMissions(state, me.realm).map(m => ({
-            id: m.id, title: m.title, prestige: m.prestige, requirement: m.requirement || '',
-        })),
+        options: startingMissions(state, me.realm).map(face),
+        tree: tree(),
     };
 };
 

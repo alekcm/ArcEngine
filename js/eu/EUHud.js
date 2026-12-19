@@ -164,6 +164,7 @@ const EUHud = {
                 </div>
                 <div class="lobby-caption"><span data-i18n="lobby.briefKicker">${esc(L('lobby.briefKicker'))}</span><b>Начало эпохи открытий</b><small data-lobby-caption-small>S2-01 · Большая кампания · 6 держав</small><div class="lobby-brief" data-lobby-brief></div></div>
             </section>
+            <section id="eu-trade-table" class="trade-table" hidden aria-label="Торговые карты"><div data-trade-table></div></section>
             <section id="eu-mission-pick" class="setup-stage mission-pick" hidden aria-label="${esc(L('missions.pickAria'))}">
                 <div class="setup-stage-head"><span data-mission-shield></span><div><span class="eyebrow" data-i18n="missions.pickKicker">${esc(L('missions.pickKicker'))}</span><h2 data-mission-title></h2><p data-i18n="missions.pickLede">${esc(L('missions.pickLede'))}</p></div></div>
                 <section class="lobby-missions" data-lobby-missions hidden aria-label="Стартовые миссии"></section>
@@ -355,6 +356,7 @@ const EUHud = {
         if ('lobbyStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок', variants: this._variantChoice || [] });
         if ('lobbyScenarioApply' in d && this._onLobby) this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [] });
         if (d.missionPick) this._chooseMission(d.missionPick);
+        if (d.missionTree) { this.openMissionTree(); return; }
         if ('missionConfirm' in d && this._onLobby) { this._missionPending = { confirm: true }; this._onLobby('confirmMissions', {}); this.showLobby(this._lobbyView, this._lobbyConnected); }
         if ('provincePick' in d && this._onLobby) this._onLobby('provinces', { index: Number(d.provincePick) });
         if (d.setupPowerStep) { this._stepSetupPower(d.setupPowerStep, Number(d.setupPowerDelta)); return; }
@@ -1077,12 +1079,44 @@ const EUHud = {
         if (key === this._missionKey) return; this._missionKey = key;
         if (!choice) { el.innerHTML = ''; return; }
         const P = EUPresentation, focused = /** @type {HTMLElement} */ (document.activeElement)?.dataset?.missionPick;
-        el.innerHTML = `<div class="section-heading"><span>СТАРТОВЫЕ МИССИИ</span><b>${choice.chosen.length} / ${choice.picks}</b></div><p>Выберите ${choice.picks} миссии. Ваш выбор скрыт от других игроков.</p><div class="mission-choices">${choice.options.map(m => {
+        const L = (k, v) => t(k, v);
+        const treeBtn = Array.isArray(choice.tree) && choice.tree.length ? `<button type="button" class="mission-tree-open" data-mission-tree="1">${P.icon('book')} ${P.esc(L('missions.treeOpen'))}</button>` : '';
+        el.innerHTML = `<div class="section-heading"><span>СТАРТОВЫЕ МИССИИ</span><b>${choice.chosen.length} / ${choice.picks}</b></div><p>Выберите ${choice.picks} миссии. Ваш выбор скрыт от других игроков.</p>${treeBtn}<div class="mission-choices">${choice.options.map(m => {
             const chosen = choice.chosen.includes(m.id);
             const loc = P.mission(m);
-            return `<button data-mission-pick="${P.esc(m.id)}" aria-pressed="${chosen}" ${busy || !chosen && choice.chosen.length >= choice.picks ? 'disabled' : ''}><span class="mission-check">${chosen ? P.icon('check') : ''}</span><span><b>${P.esc(loc.title)}</b><small>${P.rich(loc.req)}</small></span><em>${P.esc(m.prestige)} ${P.icon('laurel')}</em></button>`;
+            const rew = loc.rew ? `<small class="mission-reward">${P.icon('laurel')} ${P.rich(loc.rew)}</small>` : '';
+            return `<button data-mission-pick="${P.esc(m.id)}" aria-pressed="${chosen}" ${busy || !chosen && choice.chosen.length >= choice.picks ? 'disabled' : ''}><span class="mission-check">${chosen ? P.icon('check') : ''}</span><span><b>${m.mark ? `<i class="mission-mark">${P.esc(m.mark)}</i>` : ''}${P.esc(loc.title)}</b><small>${P.rich(loc.req)}</small>${rew}</span><em>${P.esc(m.prestige)} ${P.icon('laurel')}</em></button>`;
         }).join('')}</div>`;
         if (focused) [...el.querySelectorAll('[data-mission-pick]')].find(b => b.dataset.missionPick === focused)?.focus({ preventScroll: true });
+    },
+    /** The whole Mission deck of my Realm as a readable chain, tier by tier
+     *  (§17.2): what each Mission asks, what it pays and what it unlocks. */
+    openMissionTree(tree) {
+        const P = EUPresentation, L = (k, v) => t(k, v);
+        const choice = this._lobbyView?.missionChoice;
+        const list = Array.isArray(tree) ? tree : choice && Array.isArray(choice.tree) ? choice.tree : [];
+        if (!list.length) return;
+        const mine = this._lobbyView?.seats.find(s => s.you);
+        const tierOf = m => Number(String(m.mark || '').charAt(0)) || 0;
+        const tiers = [...new Set(list.map(tierOf))].sort((a, b) => a - b);
+        const chosen = new Set(choice && choice.chosen || []);
+        const optionIds = new Set((choice && choice.options || []).map(m => m.id));
+        const card = m => {
+            const loc = P.mission(m);
+            const before = m.chain && m.chain.before && m.chain.before.length ? m.chain.before.join(' / ') : '';
+            const after = m.chain && m.chain.after && m.chain.after.length ? m.chain.after.join(', ') : '';
+            return `<article class="mission-tree-card ${chosen.has(m.id) ? 'is-chosen' : ''} ${optionIds.has(m.id) ? 'is-option' : ''}">
+                <header>${m.mark ? `<i class="mission-mark">${P.esc(m.mark)}</i>` : ''}<b>${P.esc(loc.title)}</b><em>${P.esc(m.prestige)} ${P.icon('laurel')}</em></header>
+                <p>${P.rich(loc.req)}</p>
+                ${loc.rew ? `<p class="mission-tree-reward">${P.rich(loc.rew)}</p>` : ''}
+                ${before || after ? `<small>${before ? `${P.esc(L('missions.treeAfter'))} ${P.esc(before)}` : ''}${before && after ? ' · ' : ''}${after ? `${P.esc(L('missions.treeUnlocks'))} ${P.esc(after)}` : ''}</small>` : ''}
+                ${chosen.has(m.id) ? `<small class="mission-tree-tag">${P.esc(L('missions.treeChosen'))}</small>` : optionIds.has(m.id) ? `<small class="mission-tree-tag">${P.esc(L('missions.treeOption'))}</small>` : ''}
+            </article>`;
+        };
+        this._els.dialogBody.innerHTML = `<div class="help-content mission-tree"><h2 id="eu-dialog-title">${P.esc(L('missions.treeTitle'))}${mine && mine.realm ? ' · ' + P.esc(this._lobbyRealmName(mine.realm)) : ''}</h2>
+            <p class="mission-tree-lede">${P.esc(L('missions.treeLede'))}</p>
+            ${tiers.map(tier => `<section class="mission-tier"><h3>${P.esc(L('missions.treeTier', { n: tier }))}</h3><div class="mission-tier-cards">${list.filter(m => tierOf(m) === tier).map(card).join('')}</div></section>`).join('')}</div>`;
+        if (!this._els.dialog.open) this._els.dialog.showModal();
     },
     _chooseMission(id) {
         if (this._lobbyBusy || this._missionPending || !this._lobbyConnected) return;
@@ -1294,6 +1328,13 @@ const EUHud = {
         const missions = this.root.querySelector('#eu-missions');
         const hasCUI = typeof EUContentUI !== 'undefined';
         if (event && hasCUI) event.innerHTML = EUContentUI.battles(view) + EUContentUI.event(view) + EUContentUI.trade(view) + EUContentUI.peace(view);
+        // The revealed Trade Cards are laid out in the middle of the table, as cards.
+        const tradeBox = this.root.querySelector('#eu-trade-table'), tradeBody = this.root.querySelector('[data-trade-table]');
+        if (tradeBox && tradeBody && hasCUI && EUContentUI.tradeTable) {
+            const html = view.trade?.pending?.length ? EUContentUI.tradeTable(view) : '';
+            tradeBody.innerHTML = html; tradeBox.hidden = !html;
+            if (this.root.classList) this.root.classList.toggle('in-trade', !!html);
+        }
         if (missions && hasCUI) missions.innerHTML = EUContentUI.missions(view);
         const diplomacy = this.root.querySelector('#eu-diplo');
         if (diplomacy && hasCUI) diplomacy.innerHTML = this._renderWarsBlock(view) + EUContentUI.diplomacy(view);
@@ -1301,6 +1342,7 @@ const EUHud = {
         const send = command => { if (this._onContent) this._onContent(command); };
         if (hasCUI) {
             if (event) EUContentUI.bind(event, send);
+            if (tradeBody && tradeBody.innerHTML) EUContentUI.bind(tradeBody, send);
             if (missions) EUContentUI.bind(missions, send);
             if (diplomacy) EUContentUI.bind(diplomacy, send);
         }

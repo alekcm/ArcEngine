@@ -1132,7 +1132,8 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .info-act-row > .info-act-btn { flex: 1 1 auto; min-width: 0; }
 .info-act-row > .eu-help-info { align-self: center; width: 20px; height: 20px; font-size: 10px; }
 .act-pair { display: inline-flex; align-items: center; gap: 5px; }
-.eu-help-inline { margin-left: 5px; vertical-align: middle; width: 16px; height: 16px; font-size: 9px; }
+/* The inline '?' keeps its pill size even inside sections that stretch every button. */
+.eu-help-inline, .content-trade button.eu-help-q, .content-peace button.eu-help-q, .content-choice button.eu-help-q, .content-replace button.eu-help-q { display: inline-grid; margin-left: 5px; vertical-align: middle; width: 16px; height: 16px; min-height: 0; padding: 0; font-size: 9px; border-color: #c9b47d5c; background: #14272cd8; color: #c8b684; }
 
 /* ── Interactive underlined terms, 1s hover-hold indicator & map links ─────── */
 .eu-term {
@@ -1454,3 +1455,71 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .battle-dice-row { display: flex; align-items: center; gap: 8px; font-size: 11px; }
 .battle-dice-row > span:first-child { min-width: 56px; color: var(--muted); }
 .battle-dice-faces { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+
+
+/* ── Trade: the three revealed cards in the middle of the table ─────────────── */
+#eu-trade-table { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1040px, calc(100vw - 420px)); max-height: calc(100vh - 170px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8c9c7633 transparent; padding: 18px 22px 16px; background: #0f2026f2; border: 1px solid #c8b07966; box-shadow: 0 24px 70px #06141799, inset 0 0 0 5px #0e1b2033; pointer-events: auto; z-index: 7; animation: mission-glow 2.2s ease-in-out infinite; }
+#eu-trade-table[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #eu-trade-table { animation: none; border-color: #f0d48d; } }
+.trade-table-head .eyebrow { font-size: 9px; letter-spacing: .16em; color: #b5a87d; }
+.trade-table-head h2 { margin: 2px 0 4px; font: 600 26px/1.05 var(--serif); color: #efe4c9; }
+.trade-table-head p { margin: 0 0 12px; font-size: 11px; line-height: 1.45; color: var(--muted); }
+.trade-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.trade-card { background: linear-gradient(#1a2e33, #132429); border: 1px solid #c8b07955; border-radius: 4px; box-shadow: 0 10px 28px #0007; overflow: hidden; }
+.trade-card > header { padding: 10px 12px 8px; background: #c8ac70; color: #14262a; }
+.trade-card > header small { display: block; font-size: 9px; letter-spacing: .12em; opacity: .75; }
+.trade-card > header h3 { margin: 0; font: 600 22px/1.05 var(--serif); }
+.trade-card > header p { margin: 5px 0 0; font-size: 10px; opacity: .85; }
+.trade-card > header p b { font-weight: 700; margin-right: 1px; }
+.trade-card > header p i { font-style: normal; opacity: .7; }
+.trade-node { padding: 9px 12px 10px; border-top: 1px solid #c8b07933; }
+.trade-node.is-secondary { background: #0e1c2166; }
+.trade-node.is-blocked { opacity: .62; }
+.trade-node-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.trade-node-head .eu-maplink { font: 600 15px/1.1 var(--serif); color: #efe4c9; }
+.trade-node-head small { display: block; margin-top: 2px; font-size: 9px; letter-spacing: .06em; color: #adb9aa; }
+.trade-gain { flex: 0 0 auto; min-width: 46px; text-align: center; padding: 4px 8px; border-radius: 3px; font: 700 20px/1 var(--serif); border: 1px solid #c8b07955; color: #c8b684; background: #14272c; }
+.trade-gain.win { color: #14262a; background: #e1c68c; border-color: #f0d48d; }
+.trade-gain.tie { color: #f3dd9a; }
+.trade-gain.none { opacity: .6; }
+.trade-provinces { display: block; margin-top: 4px; font-size: 10px; color: var(--muted); }
+.trade-req { margin: 5px 0 0; font-size: 10px; line-height: 1.4; color: var(--muted); }
+.trade-rivals { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; font-size: 10px; }
+.trade-rivals li { display: flex; align-items: center; gap: 6px; color: #adb9aa; }
+.trade-rivals li span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trade-rivals li small { display: inline-flex; align-items: center; gap: 2px; font-size: 10px; }
+.trade-rivals li small svg { width: 11px; height: 11px; }
+.trade-rivals li b { min-width: 26px; text-align: right; color: #e5dec8; }
+.trade-linked { display: block; margin-top: 5px; font-size: 10px; color: #b5a87d; }
+.trade-refused { margin: 5px 0 0; font-size: 10px; color: #d9a06a; }
+.trade-node button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 8px; min-height: 34px; padding: 6px 10px; border: 1px solid var(--gold); background: #183239; color: #eee5d6; border-radius: 2px; font-weight: 500; }
+.trade-node button:not(:disabled):hover { background: #29464a; }
+.trade-node button.primary { background: #c8ac70; color: #14262a; border-color: #e2c789; font-weight: 600; }
+.trade-node button.primary:not(:disabled):hover { background: #e1c68c; }
+.trade-table-foot { display: flex; justify-content: flex-end; margin-top: 12px; }
+.trade-table-foot button { min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); background: #14272c; color: #e5dec8; border-radius: 2px; }
+.trade-table-foot button:not(:disabled):hover { border-color: var(--gold); }
+@media (max-width: 1100px) { .trade-cards { grid-template-columns: 1fr; } #eu-trade-table { width: min(640px, calc(100vw - 40px)); } }
+
+/* ── Mission pick: reward line, chain marks and the realm's Mission tree ─────── */
+.mission-choices small.mission-reward { color: #d9c891; }
+.mission-choices small.mission-reward svg { width: 10px; height: 10px; vertical-align: -1px; }
+.mission-mark { display: inline-block; margin-right: 6px; padding: 1px 5px; border: 1px solid #c8b07966; border-radius: 2px; font: 700 10px/1.3 var(--sans); font-style: normal; color: #e1c68c; vertical-align: 3px; }
+.mission-tree-open { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 6px 10px; border: 1px solid #c8b07966; background: #14272c; color: #e1c68c; border-radius: 2px; font-size: 11px; }
+.mission-tree-open:hover { border-color: #f0d48d; background: #1f3238; }
+.mission-tree-open svg { width: 14px; height: 14px; }
+.mission-tree .mission-tree-lede { color: var(--muted); font-size: 11px; margin: 0 0 12px; }
+.mission-tier { margin-top: 12px; }
+.mission-tier h3 { margin: 0 0 8px; font: 600 16px var(--serif); color: #c8b684; letter-spacing: .04em; }
+.mission-tier-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.mission-tree-card { padding: 9px 11px; border: 1px solid #8c9f764d; background: #1a302f; border-radius: 2px; font-size: 10px; line-height: 1.45; color: #acbca9; }
+.mission-tree-card.is-option { border-color: #c8b07999; }
+.mission-tree-card.is-chosen { border-color: #f0d48d; background: #34443a; }
+.mission-tree-card header { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 5px; }
+.mission-tree-card header b { flex: 1; font: 600 15px/1.1 var(--serif); color: #e1ddbe; }
+.mission-tree-card header em { display: inline-flex; align-items: center; gap: 3px; color: #c4b577; font-style: normal; }
+.mission-tree-card header em svg { width: 11px; height: 11px; }
+.mission-tree-card p { margin: 0 0 4px; }
+.mission-tree-card .mission-tree-reward { color: #d9c891; }
+.mission-tree-card small { display: block; color: #8fa08e; }
+.mission-tree-card .mission-tree-tag { color: #f3d99d; margin-top: 3px; }

@@ -305,22 +305,50 @@ const EUContentUI = {
             `<tr><td>${esc(name(row.seat))}</td><td>${row.power}</td><td>${row.pending ? 'выбор' : row.row == null ? '—' : row.row + 1}</td><td>${row.pending ? '?' : row.ducats}</td></tr>`).join('')}</tbody></table>${sheet.tie ? '<p>Ничью разрешит игрок, выполняющий торговлю.</p>' : ''}`;
         return `<section class="content-trade"><h3>Торговля ${this._help('act.trade')}</h3>
             ${!t.pending.length ? `<p>Открыть ${t.numbers.draw} карты · ${this._chip('dip', t.numbers.power)}</p><button type="button" class="primary" data-trade-start>Начать торговлю ${this._chip('dip', t.numbers.power)}</button>` : `
-            <p>Выберите узел на одной из карт. Вторичный узел платит нижнюю строку вам и запускает связанный основной узел для остальных.</p>
-            ${t.pending.map((face, i) => `<details class="content-trade-card" data-trade-card="${esc(face.id)}" ${i ? '' : 'open'}><summary>${esc(this._good(face.good))} · ${esc(face.id)}</summary>
-                <p>Доход по строкам (обычный / расширенный): ${face.rows.map(r => esc(r.regular + (r.expanded == null ? '' : ' / ' + r.expanded))).join(' · ')}</p>
-                ${face.nodes.map(node => {
-                    const sheet = t.sheets.find(s => s.card === face.id)?.nodes.find(n => n.id === node.id) || {};
-                    const req = node.requirement ? (P && P.tradeRequirement ? P.tradeRequirement(node.requirement) : node.requirement) : '';
-                    return `<article class="content-trade-node" data-trade-node="${esc(node.id)}"><h4><span class="eu-maplink" role="button" tabindex="0" data-map-kind="tradeNode" data-map-id="${esc(node.id)}" data-map-label="${esc(this._node(node.name, node.id))}">${esc(this._node(node.name, node.id))}</span> · ${node.secondary ? 'вторичный' : 'основной'}</h4>
-                        ${node.provinces.length ? `<small>${node.provinces.map(p => esc(this._city(p.name)) + '+'.repeat(p.plus || 0)).join(', ')}</small>` : ''}
-                        ${req ? `<p>${this._rich(req)}</p>` : ''}
-                        ${table(sheet)}
-                        ${sheet.linked ? `<details class="content-trade-linked"><summary>Также ${esc(this._node(sheet.linked.name, sheet.linked.id))} · без вас</summary>${table(sheet.linked)}</details>` : ''}
-                        ${sheet.refused ? `<p>${this._rules(sheet.refused)}</p>` : ''}
-                        <button type="button" data-trade-pay="${esc(node.id)}" ${sheet.canChoose ? '' : 'disabled'}>Выбрать узел</button></article>`;
-                }).join('')}</details>`).join('')}
+            <p>Карты открыты в центре экрана: выберите узел на одной из них. Вторичный узел платит нижнюю строку вам и запускает связанный основной узел для остальных.</p>
             <button type="button" data-trade-decline ${t.canDecline ? '' : 'disabled'}>Отказаться · ${this._chip('ducats', '+' + t.numbers.decline)}</button>`}
         </section>`;
+    },
+    /** The revealed Trade Cards laid out as cards in the middle of the table:
+     * each node prints what the active player would earn from it right now
+     * (the authority's own preview — the same ledger the payment uses). */
+    tradeTable(view) {
+        const t = view?.trade, esc = value => this.escape(value), P = this._P();
+        if (!t || !t.pending?.length) return '';
+        const me = Number(view.you?.seat);
+        const name = seat => view.mats?.[seat] ? this._realm(view.mats[seat].id, view.mats[seat].name) : (view.seats?.find(s => s.seat === seat)?.name || String(seat));
+        const rivals = sheet => (sheet.table || []).filter(row => row.seat !== me).map(row =>
+            `<li><span>${esc(name(row.seat))}</span><small title="Торговая мощь">${P && P.icon ? P.icon('tradePower') : ''}${row.power}</small><b>${row.pending ? '?' : row.ducats > 0 ? '+' + row.ducats : '—'}</b></li>`).join('');
+        return `<div class="trade-table-head"><span class="eyebrow">Торговля · ${esc(name(me))}</span><h2>Выберите торговый узел</h2>
+            <p>Числа — доход каждой державы из этого узла прямо сейчас с учётом купцов, кораблей, провинций и пиратов. Вторичный узел платит вам нижнюю строку и запускает связанный основной узел для остальных.</p></div>
+            <div class="trade-cards">${t.pending.map(face => `<article class="trade-card" data-trade-card="${esc(face.id)}">
+                <header><small>${esc(face.id)}</small><h3>${esc(this._good(face.good))}</h3>
+                    <p>Строки дохода: ${face.rows.map((r, i) => `<b>${i + 1}</b> ${esc(String(r.regular))}${r.expanded == null ? '' : '<i>/' + esc(String(r.expanded)) + '</i>'}`).join(' · ')}</p></header>
+                ${face.nodes.map(node => {
+                    const sheet = t.sheets.find(s => s.card === face.id)?.nodes.find(n => n.id === node.id) || {};
+                    const mine = (sheet.table || []).find(row => row.seat === me);
+                    const req = node.requirement ? (P && P.tradeRequirement ? P.tradeRequirement(node.requirement) : node.requirement) : '';
+                    const gain = !mine ? null : mine.pending || sheet.tie ? '?' : mine.ducats;
+                    const gainHtml = gain == null ? '<b class="trade-gain none">—</b>'
+                        : gain === '?' ? '<b class="trade-gain tie" title="Ничья по торговой мощи: её разрешит выбор после подтверждения">?</b>'
+                        : `<b class="trade-gain ${gain > 0 ? 'win' : 'none'}">${gain > 0 ? '+' + gain : '0'}</b>`;
+                    const rank = mine && !mine.pending && mine.row != null ? `${mine.row + 1}-я строка · мощь ${mine.power}` : mine ? `мощь ${mine.power}` : '';
+                    const linkedMine = sheet.linked && node.secondary ? `<small class="trade-linked">Основной узел ${esc(this._node(sheet.linked.name, sheet.linked.node || sheet.linked.id))} разыграют остальные без вас</small>` : '';
+                    return `<section class="trade-node ${sheet.canChoose ? '' : 'is-blocked'} ${node.secondary ? 'is-secondary' : ''}" data-trade-node="${esc(node.id)}">
+                        <div class="trade-node-head">
+                            <div><span class="eu-maplink" role="button" tabindex="0" data-map-kind="tradeNode" data-map-id="${esc(node.id)}" data-map-label="${esc(this._node(node.name, node.id))}">${esc(this._node(node.name, node.id))}</span>
+                                <small>${node.secondary ? 'вторичный' : 'основной'}${rank ? ' · ' + rank : ''}</small></div>
+                            ${gainHtml}</div>
+                        ${node.provinces.length ? `<small class="trade-provinces">${node.provinces.map(p => esc(this._city(p.name)) + '+'.repeat(p.plus || 0)).join(', ')}</small>` : ''}
+                        ${req ? `<p class="trade-req">${this._rich(req)}</p>` : ''}
+                        ${rivals(sheet) ? `<ul class="trade-rivals">${rivals(sheet)}</ul>` : ''}
+                        ${linkedMine}
+                        ${sheet.refused ? `<p class="trade-refused">${this._rules(sheet.refused)}</p>` : ''}
+                        <button type="button" class="${sheet.canChoose && gain !== '?' && gain > 0 ? 'primary' : ''}" data-trade-pay="${esc(node.id)}" ${sheet.canChoose ? '' : 'disabled'}>Выбрать${gain != null && gain !== '?' ? ' · ' + this._chip('ducats', '+' + gain) : ''}</button>
+                    </section>`;
+                }).join('')}
+            </article>`).join('')}</div>
+            <div class="trade-table-foot"><button type="button" data-trade-decline ${t.canDecline ? '' : 'disabled'}>Отказаться от торговли · ${this._chip('ducats', '+' + t.numbers.decline)}</button></div>`;
     },
     /** The server supplies eligibility; UI neither counts armies nor infers
      * Capitals. NPR Terms use the same command and saved choices as PR Peace. */
