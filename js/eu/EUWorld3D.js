@@ -2752,6 +2752,10 @@ const EUWorld3D = {
         for (const arr of infByArea.values()) arr.sort((a, b) => (b.mine - a.mine) || (b.value - a.value) || a.realm.localeCompare(b.realm));
         for (const [npr, ov] of Object.entries(view.nprOverlords || {})) if (ov) vassalOf.set(npr, ov);
         const enemyRealms = new Set();
+        // Realms with a seat at the table: their alliances and wars are printed
+        // once in the roster line (EUHud), not on every one of their town plates.
+        // Neutral towns keep their ally chip as it was — ours among them.
+        const prRealms = new Set(Object.values(view.mats || {}).filter(Boolean).map(m => m.id));
         const activeWarPairs = new Set();
         for (const w of (view.diplo && view.diplo.wars) || []) {
             if (!w || w.ended || !w.attacker || !w.defender) continue;
@@ -2817,11 +2821,11 @@ const EUWorld3D = {
                 const row = this._ownerRows.get(label.province);
                 const owner = row ? EUPresentation.owner(row) : this._map.provinceByName[label.province].owner;
                 const tw = townState.get(label.province);
-                const ally = owner ? (myAllies.has(owner) ? myId : (nprAllies.get(owner) || null)) : null;
+                const ally = owner && !prRealms.has(owner) ? (myAllies.has(owner) ? myId : (nprAllies.get(owner) || null)) : null;
                 const overlord = (tw && tw.overlord) || (owner ? (vassalOf.has(owner) ? vassalOf.get(owner) : (typeof EUPresentation.overlordOf === 'function' ? EUPresentation.overlordOf(view, owner) : null)) : null);
                 const st = {
                     nprManpower: Math.max(0, Number(view.nprManpower?.[label.province]) || 0),
-                    war: !!(owner && enemyRealms.has(owner)),
+                    war: !!(owner && !prRealms.has(owner) && enemyRealms.has(owner)),
                     occupiedBy: (row && row.occupiedBy) || (tw && tw.occupiedBy) || null,
                     unrest: !!((row && row.unrest) || (tw && tw.unrest) || (owner && nprUnrestSet.has(owner + '|' + label.province.toLowerCase()))),
                     rebel: !!((row && row.rebel) || (tw && tw.rebel)),

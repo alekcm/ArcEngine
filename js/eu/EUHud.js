@@ -667,7 +667,8 @@ const EUHud = {
             const roleStr = s.you ? L('roster.you') : mat.bot ? L('roster.bot') : s.name;
             const playable = !!(view.mats && view.mats[s.seat]);
             const detailed = playable && (mat.towns || []).length > 1;
-            return `<div class="realm-row-wrap"><button class="realm-row ${active ? 'current' : ''}" data-realm-go="${P.esc(s.realm)}" title="${P.esc(L('realm.dossier'))}: ${P.esc(P.realm(s.realm))}">${P.shield(s.realm)}<span><b>${P.esc(P.realm(s.realm))}</b><small>${P.esc(roleStr)}${P.esc(rStr)}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="${P.esc(L('stat.prestige'))}">${mat.prestige == null ? '—' : mat.prestige}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button>${detailed ? `<button type="button" class="realm-row-details" data-realm-details="${P.esc(s.realm)}">${P.esc(L('realm.detailsButton'))}</button>` : ''}</div>`;
+            const diplo = this._realmDiplo(view, s.realm, mat);
+            return `<div class="realm-row-wrap"><button class="realm-row ${active ? 'current' : ''}" data-realm-go="${P.esc(s.realm)}" title="${P.esc(L('realm.dossier'))}: ${P.esc(P.realm(s.realm))}">${P.shield(s.realm)}<span><b>${P.esc(P.realm(s.realm))}</b><small>${P.esc(roleStr)}${P.esc(rStr)}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="${P.esc(L('stat.prestige'))}">${mat.prestige == null ? '—' : mat.prestige}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button>${detailed ? `<button type="button" class="realm-row-details" data-realm-details="${P.esc(s.realm)}">${P.esc(L('realm.detailsButton'))}</button>` : ''}${diplo}</div>`;
         }).join('');
         this.root.querySelector('[data-seats-count]').textContent = String(seats.filter(s => s.realm).length).padStart(2, '0');
         const mine = seats.find(s => s.you), mat = mine && view.mats && view.mats[mine.seat];
@@ -692,6 +693,42 @@ const EUHud = {
             const isPendingEv = this._dialogKind === 'event' && view.eventResolution && view.eventResolution.id === this._dialogCard;
             if (!isPendingEv && !list.some(c => (this._dialogKind === 'hand' ? c.instance : c.id) === this._dialogCard)) this.closeDialog();
         }
+    },
+
+    /** The diplomacy line under a roster row: the Realm's alliances, royal
+     *  marriages and wars — the information that used to sit on every town
+     *  plate of a Player Realm. '' when there is nothing to print. */
+    _realmDiplo(view, realmId, mat) {
+        if (!view || !realmId || typeof EUPresentation === 'undefined' || !EUPresentation) return '';
+        const P = EUPresentation;
+        const uniq = ids => [...new Set((ids || []).filter(id => id && id !== realmId))];
+        const allies = uniq((P.alliesOf ? P.alliesOf(view, realmId) : [])
+            .map(id => id && typeof id === 'object' ? id.realm : id));
+        const marriages = uniq(((mat && mat.marriages) || []).map(m => m && typeof m === 'object' ? m.realm : m));
+        const warIds = [];
+        for (const w of (view.diplo && view.diplo.wars) || []) {
+            if (!w || w.ended || !w.attacker || !w.defender) continue;
+            if (w.attacker === realmId) warIds.push(w.defender);
+            else if (w.defender === realmId) warIds.push(w.attacker);
+        }
+        // Minor powers at war are visible only to the seat that fights them.
+        const mine = (view.seats || []).find(s => s && s.you);
+        const myMat = mine && view.mats ? view.mats[mine.seat] : null;
+        if (myMat && myMat.id === realmId) {
+            for (const e of (view.npr && view.npr.enemies) || []) if (e && e.id) warIds.push(e.id);
+        }
+        const wars = uniq(warIds);
+        const names = ids => ids.map(id => P.realm(id)).join(', ');
+        const seg = (cls, glyph, ids) => ids.length ? `<span class="rd ${cls}"><i>${glyph}</i>${P.esc(names(ids))}</span>` : '';
+        const parts = [seg('rd-ally', '★', allies), seg('rd-marry', '♥', marriages), seg('rd-war', '⚔', wars)].filter(Boolean);
+        if (!parts.length) return '';
+        const L = key => t(key);
+        const full = [
+            allies.length ? `${L('roster.allies')}: ${names(allies)}` : '',
+            marriages.length ? `${L('roster.marriages')}: ${names(marriages)}` : '',
+            wars.length ? `${L('roster.wars')}: ${names(wars)}` : '',
+        ].filter(Boolean).join(' · ');
+        return `<span class="realm-row-diplo" title="${P.esc(full)}">${parts.join('<b>·</b>')}</span>`;
     },
 
     formatLogEntry(row, seats, view) {
