@@ -149,7 +149,7 @@ const EUView = {
             action: EURules.actionInfo(state),
             // Income is a per-seat choice in phase 4. The HUD may show the button
             // as spent only from the authoritative Round ledger, never locally.
-            income: { budget: own ? EURules.incomePreview(state, seat) : null, collected: state.round.some(r => r.age === state.turn.age
+            income: { budget: own ? EURules.incomePreview(state, seat) : null, power: own && state.mats[seat] && !state.mats[seat].bot ? EURules.incomePowerPreview(state, seat) : null, collected: state.round.some(r => r.age === state.turn.age
                 && r.round === state.turn.round && r.seat === seat) },
             // A hand is a private field: only its owner sees it — and what the
             // owner needs is the printed face plus whether it is paid, not the

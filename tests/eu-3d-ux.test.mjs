@@ -322,6 +322,18 @@ test('EUGame3D autobot starts only when canStep and stops on reject, disconnect,
     assert.equal(c.game._autoBot, false);
 });
 
+test('undo stops autobot so a restored bot turn cannot be immediately replayed', () => {
+    const c=makeController();
+    const botView=sampleActionView({turn:{age:1,round:1,phase:'action',seat:1},bots:{canStep:true}});
+    c.game.applyView(botView); c.handlers.viewAct('autobot');
+    assert.equal(c.game._autoBot,true);
+    c.handlers.viewAct('undo');
+    assert.equal(c.game._autoBot,false); assert.equal(c.game._autoBotTimer,0);
+    assert.deepEqual(c.sent.at(-1),{t:'undo',steps:1});
+    const sent=c.sent.length; c.game.applyView(botView);
+    assert.equal(c.game._autoBot,false); assert.equal(c.game._autoBotTimer,0); assert.equal(c.sent.length,sent);
+});
+
 test('EUGame3D guide banner distinguishes draw, battle, and mode states', () => {
     const c = makeController();
     c.game.applyView(sampleActionView({ turn: { age: 1, round: 1, phase: 'draw', seat: 0 } }));
@@ -768,4 +780,87 @@ test('event opinion is prepared locally, confirmed only at its matching decision
     assert.equal(c.sent[0].t,'answerEvent'); assert.equal(c.sent[0].decision,15); assert.equal(c.sent[0].reward,'yes');
     c.game.applyView(sampleActionView({eventResolution:{id:'452B',seat:1,actor:1}}));
     assert.equal(c.game._eventDraft,null);
+});
+
+test('multiple named province target fields can be selected on the map for legacy events', () => {
+    const c=makeController(), picked=[];
+    c.hud.pickEventProvince=(name,token,targets)=>{ picked.push({name,token,keys:targets.map(t=>t.key)}); return true; };
+    const eventResolution={id:'legacy',decision:{variants:[{id:'A',choices:[
+        {key:'town0',options:['Edirne','Wien'],count:1}, {key:'town1',options:['Wien'],count:1},
+        {key:'realm',options:['austria'],count:1}]}]}};
+    c.game.applyView(sampleActionView({eventResolution}));
+    c.game.select({kind:'eventProvince',name:'Wien'});
+    assert.deepEqual(picked,[{name:'Wien',token:undefined,keys:['town0','town1']}]);
+    assert.equal(c.sent.length,0);
+});
+
+test('map choice populates matching enabled event fields and never selects a hidden target', () => {
+    class FakeEvent { constructor(type,options) { this.type=type; this.bubbles=options.bubbles; } }
+    const env=loadScripts(['js/eu/EUHud.js'], { Event:FakeEvent });
+    const hud=env.get('EUHud'); const changes=[];
+    const field=(key, opts={})=>({dataset:{contentTarget:key}, disabled:!!opts.disabled, value:opts.value||'',
+        options:(opts.options||['Wien']).map(value=>({value})), closest:()=>opts.hidden?{}:null,
+        dispatchEvent(e) {changes.push([key,e.type,e.bubbles]);}});
+    const hidden=field('first',{hidden:true}), disabled=field('first',{disabled:true}), first=field('first',{value:'Edirne',options:['Edirne','Wien']}), second=field('second');
+    const form={dataset:{contentForm:'answerEvent'},querySelectorAll:()=>[hidden,disabled,first,second]};
+    hud.root={querySelectorAll:()=>[form]};
+    assert.equal(hud.pickEventProvince('Wien',undefined,[{key:'first',options:{Wien:'Wien'}},{key:'second',options:{Wien:'Wien'}}]),true);
+    assert.equal(first.value,'Edirne'); assert.equal(second.value,'Wien');
+    assert.deepEqual(changes,[['second','change',true]]);
+    assert.equal(hud.pickEventProvince('Wien',17,[{key:'first',options:{Wien:'Wien'}},{key:'second',options:{Wien:'Wien'}}]),false,'old decision token cannot be applied');
+});
+
+test('event map targets follow the selected variant without resolving the event', () => {
+    const c=makeController(); let selected='a';
+    c.hud.activeEventVariant=()=>selected;
+    const eventResolution={id:'multi',decision:{token:5,variants:[
+        {id:'a',choices:[{key:'a-town',options:['Edirne'],count:1}]},
+        {id:'b',choices:[{key:'b-town',options:['Wien'],count:1}]}]}};
+    c.game.applyView(sampleActionView({eventResolution}));
+    assert.deepEqual([...c.game._eventMapTargets.names],['Edirne']);
+    selected='b'; c.game._order({t:'eventMapVariantChanged'});
+    assert.deepEqual([...c.game._eventMapTargets.names],['Wien']);
+    assert.deepEqual(Array.from(c.game._eventMapTargets.targets,t=>t.key),['b-town']); assert.equal(c.sent.length,0);
+});
+
+test('income power choice opens before collection and does not send an implicit allocation', () => {
+    const c=makeController(); const choices=[];
+    c.hud.openIncomePowerChoice=power=>choices.push(power);
+    c.game.applyView(sampleActionView({turn:{age:1,round:1,phase:'income',seat:null},income:{collected:false,power:{bonus:2,adm:1,dip:2,mil:1}}}));
+    c.game.action('collect'); assert.equal(choices.length,1); assert.equal(c.sent.length,0);
+    c.game.applyView(sampleActionView({turn:{age:1,round:1,phase:'income',seat:null},income:{collected:false,power:{bonus:0}}}));
+    c.game.action('collect'); assert.deepEqual(c.sent.at(-1),{t:'collect'});
+});
+
+test('scripted town ids are mapped to their real province without guessing ambiguous tokens', () => {
+    const c=makeController(), picked=[];
+    c.hud.pickEventProvince=(name,token,targets)=>{picked.push({name,token,targets:plain(targets)});return true;};
+    const eventResolution={id:'towns',decision:{token:7,variants:[{id:'resolve',choices:[{key:'pick',count:1,
+        options:['0:Edirne','0:v:0:Wien','1:v:0:Wien'], labels:{'0:Edirne':'Edirne · Ottomans','0:v:0:Wien':'Wien · Austria','1:v:0:Wien':'Wien · Other'}}]}]}};
+    c.game.applyView(sampleActionView({eventResolution}));
+    assert.deepEqual([...c.game._eventMapTargets.names],['Edirne']);
+    c.game.select({kind:'eventProvince',name:'Edirne'});
+    assert.deepEqual(picked,[{name:'Edirne',token:7,targets:[{key:'pick',options:{Edirne:'0:Edirne'}}]}]);
+    assert.equal(c.sent.length,0);
+});
+
+test('waiting players can pick a private event preparation target from the map', () => {
+    const c=makeController(), picked=[];
+    c.hud.pickEventProvince=(name,token,targets,command)=>{picked.push({name,token,command,targets:plain(targets)});return true;};
+    const eventResolution={id:'waiting',preview:{token:12,variants:[{id:'resolve',choices:[{key:'pick',count:1,
+        options:['1:Wien'],labels:{'1:Wien':'Wien · Austria'}}]}]}};
+    c.game.applyView(sampleActionView({eventResolution}));
+    c.game.select({kind:'eventProvince',name:'Wien'});
+    assert.deepEqual(picked,[{name:'Wien',token:12,command:'prepareEventAnswer',targets:[{key:'pick',options:{Wien:'1:Wien'}}]}]);
+    assert.equal(c.sent.length,0);
+});
+
+test('saved event drafts remove preview target highlights until edited', () => {
+    const c=makeController();
+    const preview={token:12,variants:[{id:'resolve',label:'Город',choices:[{key:'pick',count:1,options:['1:Wien'],labels:{'1:Wien':'Wien · Austria'}}]}]};
+    c.game.applyView(sampleActionView({eventResolution:{id:'waiting',preview}}));
+    assert.ok(c.game._eventMapTargets);
+    c.game._order({t:'prepareEventAnswer',id:'waiting',reward:'resolve',targets:{pick:['1:Wien']}});
+    assert.equal(c.game._eventMapTargets,null);
+    c.game._order({t:'discardEventDraft'}); assert.ok(c.game._eventMapTargets);
 });

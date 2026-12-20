@@ -1474,9 +1474,24 @@ EURules.incomePreview = function(state, seat) {
     const bonus = hasContentIdea(mat, 'Bureaucracy') ? 2 + Math.floor((EUBudget.taxIncome(mat).ducats || 0) / 10) : 0;
     return { total: round1(budget.total + bonus), rows: bonus ? budget.rows.concat([{ id: 'bureaucracy', label: 'Бюрократия', value: bonus }]) : budget.rows };
 };
+/** Income power is determined after paying upkeep and any resulting Bankruptcy.
+ * Project that deterministic step so an automatic collector never skips a
+ * mandatory stability choice caused by Bankruptcy. */
+EURules.incomePowerPreview = function(state, seat) {
+    const mat = state.mats[seat]; if (!mat) return null;
+    if (mat.bot) return EUBudget.monarchPower(mat);
+    const budget = EUBudget.budget(mat, state), sc = scenarioOf(state)?.rules || {};
+    const bureaucracy = hasContentIdea(mat, 'Bureaucracy') ? 2 + Math.floor((EUBudget.taxIncome(mat).ducats || 0) / 10) : 0;
+    const extraInterest = sc.extraTaxInterestRealm === mat.id && (sc.extraTaxIncome?.[mat.id] || 0) > EUBudget.taxIncome(mat).ducats ? 1 : 0;
+    const loans = Math.max(0, loanLimitOf(mat) - (mat.interest || []).length - extraInterest);
+    const bankrupts = round1(mat.ducats + budget.total + bureaucracy + loans * loanDucatsOf(mat)) < 0;
+    const projected = bankrupts ? { ...mat, stability: Math.max(EURulesData.STABILITY.MIN,
+        (mat.stability || 0) + EURulesData.ECONOMY.BANKRUPTCY_STABILITY), advisors: [] } : mat;
+    return EUBudget.monarchPower(projected);
+};
 EURules.add('collect', {
     hint: 'собрать доход и монаршую власть раунда',
-    fields: {},
+    fields: { powerChoice: 'array?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -1493,7 +1508,15 @@ EURules.add('collect', {
         // a player recalls through `cutCosts` and keeps the choice.
         if (mat.bot && EURulesData.ARMY.RECALL_FREE) recallShips(state, mat);
         const budget = EUBudget.budget(mat, state);
-        const power = EUBudget.monarchPower(mat);
+        const power = EURules.incomePowerPreview(state, ctx.seat);
+        const allocation = cmd.powerChoice || [];
+        if (!mat.bot && power.bonus) {
+            const count = Math.abs(power.bonus);
+            const types = ['adm', 'dip', 'mil'];
+            const legal = power.bonus > 0 || !types.some(k => power[k] > 0) ? types : types.filter(k => power[k] > 0);
+            if (allocation.length !== count || allocation.some(k => !legal.includes(k)))
+                return { ok: false, reason: 'выберите типы монаршей власти за стабильность перед сбором дохода' };
+        } else if (allocation.length) return { ok: false, reason: 'дополнительного выбора власти нет' };
 
         // "Bot Mats … do not have Treasury or Stability tracks, since Bots do not
         // deal with Ducats or Stability" (solo-bot p. 1). A Bot's mat therefore
@@ -1545,7 +1568,8 @@ EURules.add('collect', {
         const went = mat.ducats < 0;
         if (went) bankrupt(state, mat);
         for (const type of ['adm', 'dip', 'mil']) {
-            mat.monarch[type] = Math.min(EURulesData.MONARCH.CAP, mat.monarch[type] + power[type]);
+            const adjustment = Math.sign(power.bonus) * allocation.filter(k => k === type).length;
+            mat.monarch[type] = Math.min(EURulesData.MONARCH.CAP, mat.monarch[type] + Math.max(0, power[type] + adjustment));
         }
         // §18.1: at +6 Imperial Authority the printed row also pays 1 Prestige.
         if (power.prestige) mat.prestige = (mat.prestige || 0) + power.prestige;
@@ -1649,7 +1673,7 @@ EURules.autoAdvanceRound = function(state) {
         if (state.turn.phase === 'income' && state.turn.step !== 'collected') {
             const eligible = state.seats.find(s => {
                 const mat = state.mats[s.seat];
-                return mat && (mat.bot || mat.autoIncome !== false) && !state.round.some(r => r.age === state.turn.age && r.round === state.turn.round && r.seat === s.seat);
+                return mat && (mat.bot || mat.autoIncome !== false && !EURules.incomePowerPreview(state, s.seat).bonus) && !state.round.some(r => r.age === state.turn.age && r.round === state.turn.round && r.seat === s.seat);
             });
             if (eligible) { command = 'collect'; actor = eligible.seat; }
         }
@@ -4404,7 +4428,7 @@ function handOf(state, seat) {
  */
 function payAbility(mat, face) {
     const price = EUBudget.cardCost(face);
-    const pool = ['DIP-03', 'DIP-04'].includes(face?.group) ? mat.monarch : EUBudget.monarchPool(mat);
+    const pool = EUBudget.monarchPool(mat);
     for (const kind of ['adm', 'dip', 'mil']) {
         if (price.power[kind] > pool[kind]) {
             return { ok: false, reason: `не хватает ${kind === 'adm' ? 'административной'
@@ -17585,10 +17609,18 @@ function scriptBegin(state, card, slot, seat, cmd) {
 function scriptGroupPreview(state, seat) {
     const p = state.contentEvent, q = p?.question;
     if (p?.source !== 'event' || !q || q.seat === seat || !state.mats[seat] || state.mats[seat].bot) return null;
-    const match = String(q.task?.scope || '').match(/^(.*\/\d+)-\d+$/);
-    if (!match) return null;
-    const prefix = match[1] + '-', realm = state.mats[seat].id;
-    const tasks = p.tasks.filter(t => t.who === realm && String(t.scope || '').startsWith(prefix));
+    const scope = String(q.task?.scope || ''), groups = [...scope.matchAll(/\/\d+-\d+(?=\/|$)/g)];
+    if (!groups.length) return null;
+    const realm = state.mats[seat].id;
+    // A recipient can already be inside a nested each-block while the next
+    // recipient of the outer block is still waiting. Prefer the nearest common
+    // group, then fall back to its ancestors; never cross to another group.
+    let tasks = [];
+    for (const group of groups.reverse()) {
+        const prefix = scope.slice(0, group.index) + group[0].replace(/\d+$/, '');
+        tasks = p.tasks.filter(t => t.who === realm && String(t.scope || '').startsWith(prefix));
+        if (tasks.length) break;
+    }
     if (!tasks.length) return null;
     try {
         const copy = EUState.clone(state), pending = copy.contentEvent;
@@ -17608,9 +17640,25 @@ function scriptGroupPreview(state, seat) {
             const simpleValues = step?.values && Object.entries(step.values).every(([field, value]) => safeFields.includes(field) && typeof value === 'number');
             if (simpleValues && step.op === 'gain') { scriptApplyGain(copy, task, step.values); continue; }
             if (simpleValues && step.op === 'pay') { scriptPay(copy, task, step.values); continue; }
+            // A forced `select` only records a public target in this recipient's
+            // private script memory. No random draw or board mutation is involved.
+            if (step?.op === 'select' && step.selector) {
+                const rows = scriptSelectForEffect(copy, task);
+                const repeated = !!step.distribute;
+                const cap = repeated ? rows.reduce((n, row) => n + (row.limit ?? EURulesData.EVENT.SCRIPT_LIMIT), 0) : rows.length;
+                const raw = step.count ?? 1;
+                const count = raw === 'all' ? cap : Math.min(scriptMetric(copy, task, raw), cap);
+                if (!count) continue;
+                if ((raw === 'all' || rows.length === 1 || !repeated && count === rows.length) && !step.upTo) {
+                    const picks = repeated ? rows.flatMap(row => Array(Math.min(count, row.limit ?? count)).fill(row.id)).slice(0, count) : rows.map(row => row.id);
+                    scriptExecuteSelection(copy, task, picks); continue;
+                }
+            }
             first = task; break;
         }
-        if (!first || !(first.step.op === 'choice' || first.step.selector && SCRIPT_SELECTOR_OPS.includes(first.step.op))) return null;
+        if (!first || !(first.step.op === 'choice' || first.step.op === 'legacy'
+            || first.step.op === 'action' && !first.step.accepted
+            || first.step.selector && SCRIPT_SELECTOR_OPS.includes(first.step.op))) return null;
         pending.question = null;
         pending.tasks = [first, { who: realm, scope: first.scope, step: { op: 'choice', choices: [{ id: '__preview_end__', steps: [] }] } }];
         copy.procedureQueue = []; copy.hreElectionQueue = []; copy.alliedReturnQueue = [];
@@ -17620,6 +17668,24 @@ function scriptGroupPreview(state, seat) {
             || JSON.stringify(next.task?.step) !== JSON.stringify(first.step)) return null;
         return scriptView(copy, seat).decision || null;
     } catch { return null; }
+}
+/** Short human-readable summaries for the otherwise anonymous branches of a
+ * scripted Event. Keep costs visible in both the live and prepared decision. */
+function scriptChoiceLabel(steps) {
+    const names = { adm: 'ADM', dip: 'DIP', mil: 'MIL', ducats: 'дукатов', stability: 'стабильности', prestige: 'престижа', authority: 'имперской власти' };
+    return (steps || []).map(step => {
+        if (step.label) return step.label;
+        if (['pay', 'gain'].includes(step.op) && step.values && Object.entries(step.values).every(([, value]) => typeof value === 'number')) {
+            const parts = Object.entries(step.values).filter(([, value]) => value !== 0).map(([key, value]) =>
+                (step.op === 'gain' && value > 0 ? '+' : '') + value + ' ' + (names[key] || key));
+            if (parts.length) return (step.op === 'pay' ? 'Заплатить ' : '') + parts.join(', ');
+        }
+        if (step.op === 'unrest') {
+            const where = step.selector?.large ? 'крупных городах' : 'городах';
+            return (step.remove ? 'Снять беспорядки' : 'Добавить беспорядки') + (step.count === 'all' ? ' во всех ' + where : ' · ' + (step.count ?? 1));
+        }
+        return contentStepLabel(step);
+    }).filter(Boolean).join('; ') || 'Без дополнительного действия';
 }
 function scriptView(state, seat) {
     const p = state.contentEvent, q = relationGainQuestion(state, p.question), card = eventById(p.id) || { title: p.title, text: p.title, options: [] };
@@ -17636,7 +17702,7 @@ function scriptView(state, seat) {
     const short = q.task.step.op === 'realmReligion' ? { marriage: 'Снять один брак', remove: 'Снять влияние', place: 'Разместить влияние', unrest: 'Добавить беспокойство' }[q.task.step.stage]
         : q.task.step.op === 'realmCutTies' ? 'Снять влияние бывшего союзника' : null;
     const variants = q.kind === 'choice' ? q.choices.map(c => ({ id: c.id,
-        label: c.label || (q.task.step.main ? (card.options.find(o => o.key === c.id)?.text || c.id) : c.id === 'yes' ? 'Выполнить' : c.id === 'no' ? 'Отказаться' : c.steps.map(s => s.label || s.op).join('; ')), choices: [] }))
+        label: c.label || (q.task.step.main ? (card.options.find(o => o.key === c.id)?.text || c.id) : c.id === 'yes' ? 'Выполнить' : c.id === 'no' ? 'Отказаться' : scriptChoiceLabel(c.steps)), choices: [] }))
         : q.kind === 'targets' ? [{ id: 'resolve', label: q.task.step.op === 'returnAlliedUnits' ? 'Вернуть союзные отряды' : q.task.step.op === 'peaceLostClaims' ? 'Послевоенные претензии' : short || label,
             choices: [{ key: 'pick', label: q.task.step.op === 'returnAlliedUnits' ? 'Отряды к возврату: ' + q.count : q.task.step.op === 'peaceLostClaims' ? 'Области: до ' + q.count : short ? 'Выберите: ' + q.count : label,
             count: q.count, repeated: q.repeated, optional: q.optional, minimum: q.minimum || 0, options: q.choices.map(c => c.id), labels: Object.fromEntries(q.choices.map(c => [c.id, c.label])) }] }]

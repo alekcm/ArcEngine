@@ -37,17 +37,19 @@ const EUGame3D = {
     },
     _order(command) {
         if (command?.t === 'setAutoIncome') return this.client.send(command);
+        if (command?.t === 'eventMapVariantChanged') { this._syncEventMapTargets(this._liveView || {}); return true; }
         if (command?.t === 'prepareEventAnswer') {
             const pending = this._liveView?.eventResolution, preview = pending?.preview;
             const variant = preview?.variants?.find(v => v.id === command.reward);
             if (!variant || pending.id !== command.id) return false;
             this._eventDraft = { event: pending.id, code: typeof EUNet !== 'undefined' ? EUNet.code : null, seat: this.playerSeat, realm: this.player, signature: this._eventDecisionSignature(preview), reward: command.reward, targets: command.targets || {}, label: variant.label || variant.id };
             this.hud.setContent?.(this._eventContentView(this.view));
+            this._syncEventMapTargets(this._liveView || {});
             this.hud.toast('Мнение заготовлено только для вас. Подтвердите его, когда наступит очередь решения.');
             return true;
         }
         if (command?.t === 'discardEventDraft') {
-            this._eventDraft = null; this.hud.setContent?.(this._eventContentView(this.view)); return true;
+            this._eventDraft = null; this.hud.setContent?.(this._eventContentView(this.view)); this._syncEventMapTargets(this._liveView || {}); return true;
         }
         if (command?.t === 'confirmEventDraft') {
             const draft = this._eventDraft, pending = this._liveView?.eventResolution;
@@ -143,7 +145,7 @@ const EUGame3D = {
             else if (action === 'tilt' && world.toggleTilt) world.toggleTilt();
             else if (action === 'layer' && world.setLayer) world.setLayer(payload);
             else if (action === 'save-game') { if (!this.client.save?.()) hud.toast('Нет соединения с комнатой.'); }
-            else if (action === 'undo') { clearTimeout(this._autoBotTimer); this._autoBotTimer = 0; this.client.send({ t: 'undo', steps: 1 }); }
+            else if (action === 'undo') { this._stopAutoBot(); this.client.send({ t: 'undo', steps: 1 }); }
             else if (action === 'autobot') {
                 if (this._autoBot) this._stopAutoBot();
                 else if (this.view?.bots?.canStep) {
@@ -1053,17 +1055,35 @@ const EUGame3D = {
     },
 
     _syncEventMapTargets(view) {
-        const decision = view.eventResolution?.decision;
+        const pending = view.eventResolution;
+        const command = pending?.decision ? 'answerEvent' : 'prepareEventAnswer';
+        const decision = pending?.decision || (!this._eventDraft ? pending?.preview : null);
         const variants = decision?.variants || [];
-        const choices = variants.length === 1 && variants[0].id === 'resolve' ? variants[0].choices || [] : [];
-        const target = choices.length === 1 && choices[0].key === 'pick' ? choices[0] : null;
-        const options = target?.options || [];
-        const names = options.length && options.every(n => this.map.provinceByName[n]) ? options : [];
-        const key = names.length ? JSON.stringify([view.eventResolution.id, decision.token, names]) : '';
+        // Highlight the selected variant only; selecting another variant in the
+        // event form updates the map without sending or resolving the decision.
+        const selected = this.hud.activeEventVariant?.(decision?.token, command);
+        const variant = variants.find(v => v.id === selected) || (selected == null ? variants[0] : null);
+        const choices = variant?.choices || [];
+        const targets = choices.filter(c => !c.when && c.count > 0 && c.options?.length).map(c => {
+            const grouped = new Map();
+            for (const id of c.options) {
+                // Scripted Towns use opaque ids like `0:London` or `0:v:1:York`,
+                // while legacy selectors often use the printed Province name.
+                const name = this.map.provinceByName[id] ? id : String(c.labels?.[id] || '').split(' · ')[0];
+                if (!this.map.provinceByName[name]) continue;
+                if (!grouped.has(name)) grouped.set(name, []);
+                grouped.get(name).push(id);
+            }
+            // If one physical city represents two legal ids, the list is needed
+            // to disambiguate. Never guess which game token the user meant.
+            return { key: c.key, options: Object.fromEntries([...grouped].filter(([, ids]) => ids.length === 1).map(([name, ids]) => [name, ids[0]])) };
+        }).filter(t => Object.keys(t.options).length);
+        const names = [...new Set(targets.flatMap(t => Object.keys(t.options)))];
+        const key = names.length ? JSON.stringify([view.eventResolution.id, command, decision.token, names, targets]) : '';
         if (key === this._eventMapKey) return;
         if (this._eventMapKey && this.world.showMoveTargets) this.world.showMoveTargets([]);
         this._eventMapKey = key;
-        this._eventMapTargets = key ? { names: new Set(names), decision: decision.token } : null;
+        this._eventMapTargets = key ? { names: new Set(names), decision: decision.token, targets, command } : null;
         if (key && this.world.showMoveTargets) {
             this.world.showMoveTargets(names, null, { provinceTargets: true });
             this.hud.toast?.('Выберите подсвеченный город на карте или в списке события.');
@@ -1074,7 +1094,8 @@ const EUGame3D = {
         if (!meta) return;
         if (this._lobbyPickFromBoard(meta)) return;
         if (this._eventMapTargets && ['eventProvince', 'province'].includes(meta.kind) && this._eventMapTargets.names.has(meta.name)) {
-            if (this.hud.pickEventProvince?.(meta.name, this._eventMapTargets.decision)) this.hud.toast('Цель выбрана. Подтвердите решение в окне события.');
+            if (this.hud.pickEventProvince?.(meta.name, this._eventMapTargets.decision, this._eventMapTargets.targets, this._eventMapTargets.command)) this.hud.toast('Цель выбрана. Сохраните или подтвердите решение в окне события.');
+            else this.hud.toast('Выберите подходящий вариант события перед выбором города.');
             return;
         }
         if (meta.kind === 'empty') {
@@ -1567,7 +1588,11 @@ const EUGame3D = {
         if (action === 'center') return this._center();
         if (action === 'bot') return this.client.send({ t: 'botTurn' });
         if (action === 'draw') return this.client.send({ t: 'drawCards' });
-        if (action === 'collect') return this.client.send({ t: 'collect' });
+        if (action === 'collect') {
+            const power = this._liveView?.income?.power;
+            if (power?.bonus) return this.hud.openIncomePowerChoice?.(power);
+            return this.client.send({ t: 'collect' });
+        }
         if (action === 'phase') return this.client.send({ t: this.view.turn?.phase === 'peace' ? this.view.peace?.phaseCommand || 'peaceStep' : 'nextPhase' });
         if (action === 'pass') return this._order({ t: 'pass' });
         if (action === 'catalog') {

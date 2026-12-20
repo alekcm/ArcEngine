@@ -431,7 +431,12 @@ test('обход: четыре раунда всеми командами, ка�
             // Rebels» as the table walks them, then the Rebels sieging.
             if(state.turn.phase==='peace')finishPeacePhase(P.env,state,name=>used.add(name));
             if (state.turn.phase === 'income') {
-                for (const seat of seats) act(seat, { t: 'collect' }, { must: false });
+                for (const seat of seats) {
+                    const power = P.View.build(state, seat).income.power;
+                    const choices = ['adm', 'dip', 'mil'];
+                    const type = power?.bonus < 0 ? choices.find(k => power[k] > 0) || choices[0] : choices[0];
+                    act(seat, { t: 'collect', ...(power?.bonus ? { powerChoice: Array(Math.abs(power.bonus)).fill(type) } : {}) }, { must: false });
+                }
                 act(2, { t: 'takeLoan' }, { must: false });
                 act(2, { t: 'takeLoan' }, { must: false });
                 act(2, { t: 'repayLoan' }, { must: false });

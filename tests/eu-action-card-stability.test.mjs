@@ -96,3 +96,16 @@ test('Mercenaries may react before the first battle roll, but not after it', () 
     assert.equal(P.run({t:'playCard',instance:'reaction',reward:'resolve',targets:{area:[area]}},1).ok,true);
     assert.equal(battle.round,1); assert.equal(battle.open,true); assert.equal(P.s.turn.seat,0);
 });
+
+test('Stability card requires actual stored ADM, not future ruler income', () => {
+    const P=contentTable(['england','france']), m=P.s.mats[0];
+    m.stability=0; m.monarch.adm=0; m.ruler.skill.adm=6; m.towns[0].unrest=true;
+    P.s.hands[0]=[{id:'ADM-06-1',instance:'s',paid:true}];
+    const view=P.View.build(P.s,0).hand[0], target=view.play.variants[0].choices[0].options[0];
+    assert.equal(view.canPlay,false);
+    const before=JSON.stringify(P.s), result=P.run({t:'playCard',instance:'s',reward:'resolve',targets:{unrest:[target]}});
+    assert.equal(result.ok,false); assert.match(result.reason,/власти/); assert.equal(JSON.stringify(P.s),before);
+    m.monarch.adm=3;
+    const played=P.run({t:'playCard',instance:'s',reward:'resolve',targets:{unrest:[target]}});
+    assert.equal(played.ok,true,played.reason); assert.equal(m.monarch.adm,0); assert.equal(m.stability,1);
+});

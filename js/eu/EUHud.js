@@ -272,6 +272,9 @@ const EUHud = {
         this._els.referenceCard.addEventListener('close', () => this._hideCodex(true));
         this._els.referenceCard.addEventListener('click', event => { if (event.target === this._els.referenceCard) this._els.referenceCard.close(); });
         this._els.dialog.addEventListener('close', () => {
+            // `close` is dispatched asynchronously: this dialog may already
+            // have been reopened for a different action in the same click.
+            if (this._els.dialog.open) return;
             this._hideCodex(true);
             if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide', 'realm-dossier-wide');
             this._missionEdges = null;
@@ -630,7 +633,7 @@ const EUHud = {
         const autoIncome = myMat?.autoIncome !== false;
         const incomeLabel = this.root.querySelector('[data-income-label]');
         if (incomeLabel) incomeLabel.textContent = budget ? (autoIncome ? 'Доход · авто' : 'Доход · вручную') : 'Доход';
-        if (detail) detail.innerHTML = budget ? '<b>Доход за раунд сейчас</b>' + budget.rows.map(r => `<div><span>${EUPresentation.esc(r.label)}</span><strong>${r.value > 0 ? '+' : ''}${EUPresentation.esc(r.value)}</strong></div>`).join('') + `<small>Оценка изменится, если изменятся владения или расходы. ${autoIncome ? 'Доход будет собран автоматически.' : 'Ручной сбор: можно заранее сократить расходы и использовать способности фазы дохода.'}</small><button type="button" data-income-auto="${autoIncome ? 'off' : 'on'}">${autoIncome ? 'Отключить автосбор' : 'Включить автосбор'}</button>` : '';
+        if (detail) detail.innerHTML = budget ? '<b>Доход за раунд сейчас</b>' + budget.rows.map(r => `<div><span>${EUPresentation.esc(r.label)}</span><strong>${r.value > 0 ? '+' : ''}${EUPresentation.esc(r.value)}</strong></div>`).join('') + `<small>Оценка изменится, если изменятся владения или расходы. ${autoIncome ? 'Доход будет собран автоматически; при выборе власти за стабильность потребуется ваше подтверждение.' : 'Ручной сбор: можно заранее сократить расходы и использовать способности фазы дохода.'}</small><button type="button" data-income-auto="${autoIncome ? 'off' : 'on'}">${autoIncome ? 'Отключить автосбор' : 'Включить автосбор'}</button>` : '';
         this._refreshLayerLegend();
         const P = EUPresentation, turn = view.turn || {}, seats = view.seats || [];
         this._keepCost = view.draw && view.draw.cost != null ? view.draw.cost : 0;
@@ -2836,15 +2839,51 @@ const EUHud = {
             if (!this._els.dialog.open) { this._lastFocus = document.activeElement; this._els.dialog.showModal(); }
         }
     },
+    activeEventVariant(decision, command = 'answerEvent') {
+        for (const form of this.root.querySelectorAll('[data-content-form]')) {
+            if (form.dataset.contentForm !== command) continue;
+            const token = form.dataset.contentDecision;
+            if (decision == null ? token != null : Number(token) !== Number(decision)) continue;
+            return form.querySelector('[data-content-reward]')?.value ?? null;
+        }
+        return null;
+    },
+    openIncomePowerChoice(power) {
+        const count = Math.abs(Number(power?.bonus) || 0);
+        if (!count) return;
+        const names = { adm: 'Административная', dip: 'Дипломатическая', mil: 'Военная' };
+        const types = Object.keys(names);
+        const options = power.bonus > 0 || !types.some(k => power[k] > 0) ? types : types.filter(k => power[k] > 0);
+        if (!options.length) return this.toast('Нет доступной монаршей власти для выбора.');
+        const dialog = this._els.dialog, body = this._els.dialogBody;
+        this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogKind = 'incomePower';
+        body.innerHTML = `<section class="realm-dossier-content"><h2 id="eu-dialog-title">Доход · стабильность</h2>
+            <p>${power.bonus > 0 ? 'Получите дополнительную монаршую власть' : 'Уменьшите доход монаршей власти'}: выберите тип для каждого очка.</p>
+            <form data-income-power>${Array.from({length:count}, (_, i) => `<label>Очко ${i + 1}<select data-income-power-type>${options.map(k => `<option value="${k}">${names[k]}</option>`).join('')}</select></label>`).join('')}
+            <button class="primary" type="submit">Собрать доход</button></form></section>`;
+        body.querySelector('[data-income-power]').addEventListener('submit', event => {
+            event.preventDefault();
+            const powerChoice = Array.from(body.querySelectorAll('[data-income-power-type]')).map(select => select.value);
+            if (this._onContent) this._onContent({ t: 'collect', powerChoice });
+            this.closeDialog();
+        });
+        if (!dialog.open) dialog.showModal();
+    },
     /** Fill a pending Event target, but leave the final confirmation to the player. */
-    pickEventProvince(name, decision) {
-        const forms = this.root.querySelectorAll('[data-content-form="answerEvent"]');
+    pickEventProvince(name, decision, targets = [], command = 'answerEvent') {
+        const forms = this.root.querySelectorAll('[data-content-form]');
         for (const form of forms) {
-            if (Number(form.dataset.contentDecision) !== Number(decision)) continue;
-            const selects = Array.from(form.querySelectorAll('[data-content-target="pick"]')).filter(el => !el.disabled);
-            const field = selects.find(el => !el.value) || selects[0];
-            if (!field || !Array.from(field.options).some(option => option.value === name)) return false;
-            field.value = name; field.dispatchEvent(new Event('change', { bubbles: true }));
+            if (form.dataset.contentForm !== command) continue;
+            const token = form.dataset.contentDecision;
+            if (decision == null ? token != null : Number(token) !== Number(decision)) continue;
+            const selects = Array.from(form.querySelectorAll('[data-content-target]')).filter(el => !el.disabled && !el.closest('[hidden]'));
+            const matches = selects.flatMap(el => {
+                const id = targets.find(t => t.key === el.dataset.contentTarget)?.options?.[name];
+                return id != null && Array.from(el.options).some(option => option.value === id) ? [{ el, id }] : [];
+            });
+            const field = matches.find(item => !item.el.value) || matches[0];
+            if (!field) continue;
+            field.el.value = field.id; field.el.dispatchEvent(new Event('change', { bubbles: true }));
             return true;
         }
         return false;

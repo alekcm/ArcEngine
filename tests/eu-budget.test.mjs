@@ -268,7 +268,7 @@ test('партия: 07 Bankruptcy — дефицит сверх пяти зай�
     Object.assign(mat, { ducats: 0, towns: [], vassals: [], armies: [], advisors: [{ name: 'a' }], interest: [],
         stability: 0, prestige: 10,
         units: [{ type: 'infantry', count: 40 }, { type: 'infantry', count: 2, mercenary: true }] });
-    const apply = P.Rules.apply(state, { t: 'collect' }, { seat: 0 });
+    const apply = P.Rules.apply(state, { t: 'collect', powerChoice: ['adm'] }, { seat: 0 });
     assert.equal(apply.ok, true);
     assert.equal(mat.bankrupt, 1, 'банкротство записано один раз');
     assert.equal(mat.ducats, 0, 'казна — 0, а не отрицательная');

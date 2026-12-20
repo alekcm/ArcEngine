@@ -499,3 +499,36 @@ test('automatic human income and round cleanup are included in one undo snapshot
         assert.equal(undo.view.mats[0].ducats,P.s.mats[0].ducats); assert.equal(undo.view.mats[1].ducats,P.s.mats[1].ducats);
     } finally { a.close(); b.close(); }
 });
+
+test('automatic income waits for stability power choice and undo restores it', async () => {
+    const {contentTable}=await import('./eu-content-support.mjs');
+    const P=contentTable(['england']); P.s.turn.phase='income'; P.s.turn.step='open'; P.s.turn.seat=null;
+    const m=P.s.mats[0]; m.stability=3; m.monarch={adm:0,dip:0,mil:0}; m.ruler.skill={adm:1,dip:1,mil:1}; m.advisors=[];
+    const a=client(); await a.open(); a.send({t:'create',name:'А'}); await a.next('joined'); await a.next('view');
+    try {
+        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do {ack=await a.next('ack');} while(ack.cmd!=='load');
+        const tick=await a.act({t:'say',text:'income'}); assert.equal(tick.ok,true,tick.reason);
+        assert.equal(tick.view.turn.phase,'income'); assert.equal(tick.view.income.power.bonus,2);
+        const collected=await a.act({t:'collect',powerChoice:['adm','mil']}); assert.equal(collected.ok,true,collected.reason);
+        assert.equal(collected.view.mats[0].monarch.adm,2); assert.equal(collected.view.mats[0].monarch.mil,2);
+        const undo=await a.act({t:'undo',steps:1}); assert.equal(undo.ok,true,undo.reason);
+        assert.equal(undo.view.turn.phase,'income'); assert.equal(undo.view.income.collected,false); assert.equal(undo.view.mats[0].monarch.adm,0);
+    } finally {a.close();}
+});
+
+test('stability card cannot charge future power and rejected attempts are not undo entries', async () => {
+    const {contentTable}=await import('./eu-content-support.mjs');
+    const P=contentTable(['england']), m=P.s.mats[0]; m.stability=0; m.monarch.adm=0; m.ruler.skill.adm=6; m.towns[0].unrest=true;
+    P.s.hands[0]=[{id:'ADM-06-1',instance:'stability-card',paid:true}];
+    P.s.decks.ADM.draw=P.s.decks.ADM.draw.filter(id=>id!=='ADM-06-1');
+    const target=P.View.build(P.s,0).hand[0].play.variants[0].choices[0].options[0];
+    const a=client(); await a.open(); a.send({t:'create',name:'А'}); await a.next('joined'); await a.next('view');
+    try {
+        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do {ack=await a.next('ack');} while(ack.cmd!=='load');
+        const result=await a.act({t:'playCard',instance:'stability-card',reward:'resolve',targets:{unrest:[target]}});
+        assert.equal(result.ok,false); assert.match(result.reason,/власти/);
+        const refresh=await a.act({t:'say',text:'проверка'}); assert.equal(refresh.ok,true);
+        assert.equal(refresh.view.mats[0].stability,0); assert.equal(refresh.view.mats[0].monarch.adm,0);
+        assert.ok(refresh.view.hand.some(c=>c.instance==='stability-card')); assert.equal(refresh.view.undoAvailable,1);
+    } finally {a.close();}
+});

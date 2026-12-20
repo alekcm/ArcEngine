@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { contentTable } from './eu-content-support.mjs';
+import { loadScripts } from './browser-scripts.mjs';
 
 test('same event group previews another player decision privately and without changing state or RNG', () => {
     const P=contentTable(['england','france','castile']);
@@ -50,6 +51,11 @@ test('event preparation UI shows confirmation only for the matching live questio
     assert.match(UI.event(ready),/data-confirm-event-draft/);
     assert.match(UI.event(ready),/Сервер повторно проверит/);
     assert.doesNotMatch(UI.event({...ready,preparedEvent:{...draft,matches:false}}),/data-confirm-event-draft/);
+    const env=loadScripts(['js/eu/EUData.js','js/eu/EUI18n.js','js/eu/EULocaleRu.js','js/eu/EULocaleRuEvents.js','js/eu/EUGlossary.js','js/eu/EUPresentation.js','js/eu/EUContentUI.js']);
+    env.get('EUI18n').set('ru');
+    const rendered=env.get('EUContentUI').event({...ready,preparedEvent:{...draft,matches:true,label:'**Заплатить** 3 [Administrative Power]'}});
+    assert.doesNotMatch(rendered,/\*\*|\[Administrative Power\]/);
+    assert.match(rendered,/Заплатить/);
 });
 
 test('previews safe conditional and town-target decisions but not effects or dice ahead of a decision', () => {
@@ -98,4 +104,47 @@ test('legacy collective events also expose only each waiting player own preview'
     assert.equal(answer.ok,true,answer.reason);
     const actual=P.R.pendingEventView(P.s,second).decision;
     assert.equal(actual.group,secondView.preview.group); assert.equal(actual.text,secondView.preview.text);
+});
+
+test('a forced public target is remembered before privately previewing the next choice', () => {
+    const P=contentTable(['england','france']);
+    const choice={op:'choice',label:'Решение после цели',choices:[{id:'yes',steps:[]},{id:'no',steps:[]}]};
+    const select={op:'select',key:'area',selector:{kind:'areas',names:['SEINE']},count:1};
+    const p=P.s.contentEvent={version:P.get('EURulesData').EVENT.SCRIPT_VERSION,source:'event',id:'103-1',actor:0,qseq:1,memory:{root:{}},steps:[],
+        tasks:[{who:'france',scope:'root/4-1',step:select},{who:'france',scope:'root/4-1',step:{op:'if',condition:{flag:'area'},steps:[choice]}}]};
+    p.question={task:{who:'england',scope:'root/4-0',step:choice},kind:'choice',seat:0,token:1,choices:choice.choices};
+    const before=JSON.stringify(P.s), view=P.R.pendingEventView(P.s,1);
+    assert.ok(view.preview); assert.deepEqual(Array.from(view.preview.variants,v=>v.id),['yes','no']);
+    assert.equal(JSON.stringify(P.s),before);
+});
+
+test('an offered action can be privately prepared without executing its effects', () => {
+    const P=contentTable(['england','france']);
+    const choice={op:'choice',choices:[{id:'yes',steps:[]},{id:'no',steps:[]}]};
+    const p=P.s.contentEvent={version:P.get('EURulesData').EVENT.SCRIPT_VERSION,source:'event',id:'103-1',actor:0,qseq:1,memory:{root:{}},steps:[],
+        tasks:[{who:'france',scope:'root/9-1',step:{op:'action',action:'trade'}}]};
+    p.question={task:{who:'england',scope:'root/9-0',step:choice},kind:'choice',seat:0,token:1,choices:choice.choices};
+    const before=JSON.stringify(P.s), preview=P.R.pendingEventView(P.s,1).preview;
+    assert.ok(preview); assert.deepEqual(Array.from(preview.variants,v=>v.id),['yes','no']);
+    assert.equal(JSON.stringify(P.s),before);
+});
+
+test('a nested decision still permits another recipient of the same outer group to prepare', () => {
+    const P=contentTable(['england','france']);
+    const choice={op:'choice',label:'Решение',choices:[{id:'yes',steps:[]},{id:'no',steps:[]}]};
+    const p=P.s.contentEvent={version:P.get('EURulesData').EVENT.SCRIPT_VERSION,source:'event',id:'103-1',actor:0,qseq:1,memory:{root:{}},steps:[],
+        tasks:[{who:'france',scope:'root/3-1',step:choice}]};
+    p.question={task:{who:'england',scope:'root/3-0/4-0',step:choice},kind:'choice',seat:0,token:1,choices:choice.choices};
+    const before=JSON.stringify(P.s), preview=P.R.pendingEventView(P.s,1).preview;
+    assert.ok(preview); assert.deepEqual(Array.from(preview.variants,v=>v.id),['yes','no']); assert.equal(JSON.stringify(P.s),before);
+    p.tasks[0].scope='root/30-1'; assert.equal(P.R.pendingEventView(P.s,1).preview,undefined);
+});
+
+test('anonymous collective choices explain costs and effects instead of raw operation names', () => {
+    const P=contentTable(['england','france']);
+    for (const m of Object.values(P.s.mats)) {m.monarch.adm=6;m.monarch.mil=6;}
+    P.s.eventDisplay=[{id:'452B',faceUp:true,ducats:0}]; assert.equal(P.run({t:'takeEvent',event:'452B'}).ok,true);
+    const labels=P.R.pendingEventView(P.s,1).preview.variants.map(v=>v.label);
+    assert.match(labels[0],/Заплатить 3 ADM, 2 MIL/); assert.match(labels[1],/-1 стабильности/); assert.match(labels[1],/беспорядки/);
+    assert.ok(labels.every(label=>!/^pay$|^gain; unrest$/.test(label)));
 });

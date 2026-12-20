@@ -205,7 +205,7 @@ const EUContentUI = {
                 : `<div class="ruler-compare">${P.characterCardHtml(incoming, { label: 'Правитель события', compact: true })}</div>`;
         }
         const draft = view.preparedEvent?.event === pending.id ? view.preparedEvent : null;
-        const draftHtml = draft ? `<div class="event-draft"><strong>Вы заготовили мнение: ${esc(draft.label)}</strong>
+        const draftHtml = draft ? `<div class="event-draft"><strong>Вы заготовили мнение: ${this._eventRules(pending.id, draft.label, pending.option)}</strong>
             <small>${pending.decision ? draft.matches ? 'Подтвердите, чтобы отправить решение. Сервер повторно проверит его.' : 'Условия изменились: выберите решение заново.' : 'Оно видно только вам и ещё не отправлено.'}</small>
             ${pending.decision && draft.matches ? '<button type="button" data-confirm-event-draft>Подтвердить мнение</button>' : ''}
             <button type="button" data-discard-event-draft>Отменить заготовку</button></div>` : '';
@@ -511,7 +511,10 @@ const EUContentUI = {
             for (const enabled of form.querySelectorAll('[data-action-enabled]')) enabled.addEventListener('change', change);
             form.addEventListener('click', event => {
                 const button = event.target.closest('button'); if (!button) return;
-                if (button.hasAttribute('data-content-pick')) { form.querySelector('[data-content-reward]').value = button.dataset.contentPick; change(); }
+                if (button.hasAttribute('data-content-pick')) {
+                    form.querySelector('[data-content-reward]').value = button.dataset.contentPick; change();
+                    if (['answerEvent', 'prepareEventAnswer'].includes(form.dataset.contentForm)) send({ t: 'eventMapVariantChanged' });
+                }
                 if (button.hasAttribute('data-action-add')) { const list = button.parentElement.querySelector('[data-action-rows]'); list.appendChild(list.firstElementChild.cloneNode(true)); change(); }
                 if (button.hasAttribute('data-action-remove')) { const row = button.closest('[data-action-row]'); if (row.parentElement.children.length > 1) row.remove(); }
             });

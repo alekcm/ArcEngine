@@ -264,17 +264,10 @@ const EUBudget = {
         return { power, ducats: Math.max(0, Number(card && card.cost && card.cost.cost) || 0) };
     },
 
-    /**
-     * Monarch Power a Realm can still spend: the tokens on the mat plus the
-     * printed income of the Round (what the mat shows as "+N").
-     */
+    /** Spendable power is the power already on the mat. Ruler and advisor
+     * income is collected once during Phase 4, not a reusable card discount. */
     monarchPool(mat) {
-        const power = this.monarchPower(mat);
-        return {
-            adm: (mat.monarch.adm || 0) + power.adm,
-            dip: (mat.monarch.dip || 0) + power.dip,
-            mil: (mat.monarch.mil || 0) + power.mil,
-        };
+        return Object.fromEntries(['adm', 'dip', 'mil'].map(kind => [kind, Math.max(0, Number(mat.monarch?.[kind]) || 0)]));
     },
 
     /** Does the Realm hold the power and Ducats to play this card? */
@@ -287,21 +280,10 @@ const EUBudget = {
         return price.ducats <= (mat.ducats || 0);
     },
 
-    /**
-     * Pay for a card and return what was paid. Stored power is spent first;
-     * the rest comes out of the printed income of the Round. Ducats follow.
-     */
+    /** Spend the checked card price from the actual Power pools and Treasury. */
     spendCard(mat, card) {
         const price = this.cardCost(card);
-        for (const kind of ['adm', 'dip', 'mil']) {
-            let left = price.power[kind];
-            const fromToken = Math.min(mat.monarch[kind] || 0, left);
-            mat.monarch[kind] = (mat.monarch[kind] || 0) - fromToken;
-            left -= fromToken;
-            // Income not yet collected cannot go negative: a card costs at most
-            // what the pool holds, and the pool was checked before paying.
-            if (left > 0) mat.monarch[kind] = Math.min(0, mat.monarch[kind] || 0);
-        }
+        for (const kind of ['adm', 'dip', 'mil']) mat.monarch[kind] = (mat.monarch[kind] || 0) - price.power[kind];
         mat.ducats = round1((mat.ducats || 0) - price.ducats);
         return price;
     },

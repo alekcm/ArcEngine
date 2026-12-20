@@ -65,3 +65,43 @@ test('manual-income preference is per-seat and survives save and reload', () => 
     assert.equal(restored.state.mats[1].autoIncome,false);
     assert.equal(P.R.apply(restored.state,{t:'setAutoIncome',enabled:'false'},{seat:1}).ok,false);
 });
+
+test('extreme stability requires each player to allocate income power, without blocking others', () => {
+    const P=contentTable(['england','france']); P.s.turn.phase='income'; P.s.turn.step='open';
+    const m=P.s.mats[0]; m.stability=3; m.monarch={adm:0,dip:0,mil:0}; m.ruler.skill={adm:1,dip:1,mil:1}; m.advisors=[];
+    P.R.autoAdvanceRound(P.s);
+    assert.equal(P.s.turn.phase,'income'); assert.deepEqual(Array.from(P.s.round,r=>r.seat),[1]);
+    const before=JSON.stringify(P.s); assert.equal(P.run({t:'collect'},0).ok,false); assert.equal(JSON.stringify(P.s),before);
+    assert.equal(P.run({t:'collect',powerChoice:['adm','invalid']},0).ok,false); assert.equal(JSON.stringify(P.s),before);
+    success(P.run({t:'collect',powerChoice:['adm','mil']},0));
+    assert.equal(m.monarch.adm,2); assert.equal(m.monarch.dip,1); assert.equal(m.monarch.mil,2);
+    P.R.autoAdvanceRound(P.s); assert.notEqual(P.s.turn.phase,'income');
+});
+
+test('negative extreme stability reduces selected income, not saved power', () => {
+    const P=contentTable(['england','france']); P.s.turn.phase='income'; P.s.turn.step='open';
+    const m=P.s.mats[0]; m.stability=-3; m.monarch={adm:2,dip:0,mil:0}; m.ruler.skill={adm:2,dip:1,mil:1}; m.advisors=[];
+    success(P.run({t:'collect',powerChoice:['adm']},0));
+    assert.equal(m.monarch.adm,3); assert.equal(m.monarch.dip,1); assert.equal(m.monarch.mil,1);
+});
+
+test('bankruptcy projects the resulting stability and dismissed advisors before income is collected', () => {
+    const P=contentTable(['england','france']); P.s.turn.phase='income'; P.s.turn.step='open';
+    const m=P.s.mats[0]; m.stability=0; m.ducats=0; m.interest=Array.from({length:5},()=>({from:1}));
+    m.monarch={adm:0,dip:0,mil:0}; m.ruler.skill={adm:2,dip:2,mil:2}; m.advisors=[{type:'adm',skill:3,upkeep:1}];
+    m.units=[{type:'infantry',count:100}]; m.armies=[];
+    const view=P.View.build(P.s,0); assert.equal(view.income.power.bonus,-1); assert.equal(view.income.power.adm,2);
+    P.R.autoAdvanceRound(P.s); assert.equal(P.s.turn.phase,'income'); assert.deepEqual(Array.from(P.s.round,r=>r.seat),[1]);
+    const before=JSON.stringify(P.s); assert.equal(P.run({t:'collect'}).ok,false); assert.equal(JSON.stringify(P.s),before);
+    success(P.run({t:'collect',powerChoice:['adm']}));
+    assert.equal(m.stability,-3); assert.equal(m.advisors.length,0); assert.equal(m.monarch.adm,1); assert.equal(m.monarch.dip,2);
+});
+
+test('negative extreme stability can collect when every power income is zero', () => {
+    const P=contentTable(['england','france']); P.s.turn.phase='income'; P.s.turn.step='open';
+    const m=P.s.mats[0]; m.stability=-3; m.monarch={adm:0,dip:0,mil:0}; m.ruler.skill={adm:0,dip:0,mil:0}; m.advisors=[];
+    const power=P.R.incomePowerPreview(P.s,0); assert.equal(power.bonus,-1);
+    assert.deepEqual([power.adm,power.dip,power.mil],[0,0,0]);
+    success(P.run({t:'collect',powerChoice:['adm']},0));
+    assert.deepEqual([m.monarch.adm,m.monarch.dip,m.monarch.mil],[0,0,0]);
+});
