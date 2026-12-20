@@ -3062,8 +3062,8 @@ const EUHud = {
         };
         if (phase === 'draw' && this._view?.draw?.flow) {
             const f = this._view.draw.flow;
-            title.draw = f.stage === 'missions' ? (f.canFinishMissions ? 'Выберите миссии' : 'Ожидание игроков') : f.stage === 'settle' ? (unpaid ? 'Выберите карты' : 'Ожидание игроков') : (f.canChoose ? 'Выберите колоду' : 'Ожидание выбора колоды');
-            note.draw = f.stage === 'missions' ? 'При желании замените миссии и подтвердите выбор.' : f.stage === 'settle' ? (f.initial ? 'До четырёх карт бесплатно; остальных назначьте или сбросьте.' : 'Оставьте или сбросьте карты; игра продолжится автоматически.') : 'Карты раздаются по очереди; выберите колоду рядом.';
+            title.draw = f.stage === 'missions' ? (f.canFinishMissions ? 'Выберите миссии' : 'Ожидание игроков') : (f.stage === 'settle' || (f.canKeep && !f.canChoose)) ? (unpaid ? 'Выберите карты' : 'Ожидание игроков') : (f.canChoose ? 'Выберите колоду' : 'Ожидание выбора колоды');
+            note.draw = f.stage === 'missions' ? 'При желании замените миссии и подтвердите выбор.' : (f.stage === 'settle' || (f.canKeep && !f.canChoose)) ? (f.initial ? 'До четырёх карт бесплатно; остальных назначьте или сбросьте.' : 'Оставьте или сбросьте карты; игра продолжится автоматически.') : f.parallel ? 'Игроки выбирают колоды одновременно.' : 'Карты раздаются по очереди; выберите колоду рядом.';
         }
         const pt = this.root.querySelector('[data-prompt-title]'); if (pt) pt.textContent = title[phase] || 'Подготовка кампании';
         const pn = this.root.querySelector('[data-prompt-note]'); if (pn) pn.textContent = note[phase] || 'Соединяемся с игровым сервером.';

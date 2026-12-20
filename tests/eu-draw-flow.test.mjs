@@ -38,7 +38,7 @@ test('initial draw choices, privacy and free settlement', () => {
 function choose(R,s) {
     while (s.turn.cardDraw && ['choose','bonus'].includes(s.turn.cardDraw.stage)) {
         const f=s.turn.cardDraw, seat=f.order[f.index];
-        const cmd=f.stage==='bonus' ? {t:'drawCards',skipBonus:true} : {t:'drawCards',deck:'DIP'};
+        const cmd=f.stage==='bonus' || f.bonusBySeat?.[seat] ? {t:'drawCards',skipBonus:true} : {t:'drawCards',deck:'DIP'};
         const r=R.apply(s,cmd,{seat}); assert.equal(r.ok,true,r.reason);
     }
 }
@@ -102,7 +102,7 @@ test('Theocracy and Adaptability apply to ordinary draws, including a declined b
     e.get('beginCardDraw')(s,false);
     assert.equal(s.hands[0].length,1); assert.match(s.hands[0][0].id,/^ADM/);
     for (let i=0;i<3;i++) assert.equal(R.apply(s,{t:'drawCards',deck:'MIL'},{seat:0}).ok,true);
-    assert.equal(s.turn.cardDraw.stage,'bonus');
+    assert.equal(s.turn.cardDraw.bonusBySeat[0],true);
     assert.equal(R.apply(s,{t:'drawCards',deck:'DIP'},{seat:0}).ok,true);
     assert.equal(m.monarch.adm,2); assert.equal(s.hands[0].length,5);
     choose(R,s); discard(R,s);
@@ -151,4 +151,28 @@ test('parallel setup preserves private hands, supports reload and exhausted pile
     for (const seat of [0,1]) for (const c of restored.hands[seat].slice())
         assert.equal(R.apply(restored,{t:'keepCard',instance:c.instance,keep:false},{seat}).ok,true);
     assert.equal(restored.turn.phase,'action');
+});
+
+test('ordinary draw choices and settlement are independent, including Adaptability', () => {
+    const {s,R,View}=setup(), e=loadScripts(files); choose(R,s); discard(R,s);
+    s.turn.round++; s.turn.phase='draw';
+    const ideas=e.get('EU_DATA').ideas;
+    s.mats[1].ideas.push(ideas.ddIdeas.find(i=>i.title==='Adaptability').id);
+    s.mats[1].monarch.adm=4;
+    e.get('beginCardDraw')(s,false);
+    assert.equal(View.build(s,0).draw.flow.canChoose,true);
+    assert.equal(View.build(s,1).draw.flow.canChoose,true);
+    for(const deck of ['MIL','DIP','MIL']) assert.equal(R.apply(s,{t:'drawCards',deck},{seat:1}).ok,true);
+    assert.equal(View.build(s,1).draw.flow.stage,'bonus');
+    assert.equal(View.build(s,0).draw.flow.remaining,3);
+    assert.equal(R.apply(s,{t:'keepCard',instance:s.hands[1][0].instance,keep:false},{seat:1}).ok,false);
+    assert.equal(R.apply(s,{t:'drawCards',skipBonus:true},{seat:1}).ok,true);
+    assert.equal(View.build(s,1).draw.flow.canKeep,true);
+    assert.equal(R.apply(s,{t:'keepCard',instance:s.hands[1][0].instance,keep:false},{seat:1}).ok,true);
+    assert.equal(s.turn.cardDraw.stage,'choose');
+    const saved=JSON.parse(JSON.stringify(s));
+    assert.equal(View.build(saved,0).draw.flow.remaining,3);
+    for(const deck of ['ADM','DIP','MIL']) assert.equal(R.apply(saved,{t:'drawCards',deck},{seat:0}).ok,true);
+    for(const seat of [0,1]) for(const c of saved.hands[seat].filter(x=>!x.paid).slice()) assert.equal(R.apply(saved,{t:'keepCard',instance:c.instance,keep:false},{seat}).ok,true);
+    assert.ok(saved.turn.phase==='action' || saved.turn.cardDraw.stage==='missions');
 });

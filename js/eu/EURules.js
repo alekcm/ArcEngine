@@ -4385,11 +4385,10 @@ function cardInHand(state, seat, instance) {
 }
 
 /** Server-owned Draw Phase: setup draws one per deck, then each human chooses
- * three decks independently at setup, then in turn order in later rounds.
- * Bots use their own Bot decks, not Action cards. */
+ * three decks independently in each round. Bots use their own Bot decks. */
 function beginCardDraw(state, initial) {
     const order = playOrder(state).filter(seat => state.mats[seat] && !state.mats[seat].bot);
-    state.turn.cardDraw = { initial, order, index: 0, remaining: EURulesData.CARDS.DRAW, stage: 'waiting', ready: [], ...(initial ? { parallel: true, remainingBySeat: {} } : {}) };
+    state.turn.cardDraw = { initial, order, index: 0, remaining: EURulesData.CARDS.DRAW, stage: 'waiting', ready: [], parallel: true, remainingBySeat: {}, bonusBySeat: {} };
     if (!state.contentEvent) startCardDrawSeat(state);
 }
 function drawableDeck(state, deck) {
@@ -4406,9 +4405,12 @@ function startCardDrawSeat(state) {
         // Shared piles are still consumed in a deterministic seat/deck order;
         // every human receives their fixed cards before anyone chooses a deck.
         for (const seat of flow.order) {
-            const cards = EURulesData.CARDS.DECKS.map(deck => drawOne(state, deck, handOf(state, seat))).filter(Boolean);
+            const mat = state.mats[seat];
+            const cards = flow.initial ? EURulesData.CARDS.DECKS.map(deck => drawOne(state, deck, handOf(state, seat))).filter(Boolean)
+                : hasGovernmentForm(mat, 'Theocracy') && (mat.stability || 0) > 0 ? [drawOne(state, 'ADM', handOf(state, seat))].filter(Boolean) : [];
             logAutomaticDraw(state, seat, cards);
             flow.remainingBySeat[seat] = EURulesData.CARDS.DECKS.some(deck => drawableDeck(state, deck)) ? EURulesData.CARDS.DRAW : 0;
+            if (flow.bonusBySeat) flow.bonusBySeat[seat] = false;
         }
         flow.stage = 'choose';
         syncParallelCardDraw(state);
@@ -4435,16 +4437,16 @@ function syncParallelCardDraw(state) {
     const flow = state.turn.cardDraw;
     if (!flow?.parallel || flow.stage !== 'choose') return;
     if (!EURulesData.CARDS.DECKS.some(deck => drawableDeck(state, deck))) {
-        for (const seat of flow.order) flow.remainingBySeat[seat] = 0;
+        for (const seat of flow.order) { flow.remainingBySeat[seat] = 0; if (flow.bonusBySeat) flow.bonusBySeat[seat] = false; }
     }
-    for (const seat of flow.order) if (!flow.remainingBySeat[seat] && state.mats[seat])
+    for (const seat of flow.order) if (!flow.remainingBySeat[seat] && !flow.bonusBySeat?.[seat] && state.mats[seat])
         state.mats[seat].drawnFor = state.turn.age + '.' + state.turn.round;
-    flow.index = flow.order.findIndex(seat => flow.remainingBySeat[seat] > 0);
+    flow.index = flow.order.findIndex(seat => flow.remainingBySeat[seat] > 0 || flow.bonusBySeat?.[seat]);
     if (flow.index < 0) { flow.index = flow.order.length; flow.remaining = 0; flow.stage = 'settle'; progressCardDraw(state); }
     else flow.remaining = flow.remainingBySeat[flow.order[flow.index]];
 }
 function canSettleCardDraw(flow, seat) {
-    return !flow || flow.stage === 'settle' || !!(flow.parallel && flow.stage === 'choose' && flow.order.includes(seat) && flow.remainingBySeat[seat] === 0);
+    return !flow || flow.stage === 'settle' || !!(flow.parallel && flow.stage === 'choose' && flow.order.includes(seat) && flow.remainingBySeat[seat] === 0 && !flow.bonusBySeat?.[seat]);
 }
 function progressCardDraw(state) {
     const flow = state.turn.cardDraw;
@@ -4505,12 +4507,21 @@ EURules.add('drawCards', {
         const flow = state.turn.cardDraw;
         if (flow) {
             if (flow.parallel) {
-                if (flow.stage !== 'choose' || !(flow.remainingBySeat[seat] > 0)) return { ok: false, reason: 'выбор колод уже завершён' };
+                const bonus = !!flow.bonusBySeat?.[seat];
+                if (flow.stage !== 'choose' || !(flow.remainingBySeat[seat] > 0 || bonus)) return { ok: false, reason: 'выбор колод уже завершён' };
+                if (bonus && cmd.skipBonus === true && !cmd.deck) {
+                    flow.bonusBySeat[seat] = false; syncParallelCardDraw(state); return { ok: true };
+                }
                 const deck = String(cmd.deck || '').toUpperCase();
                 if (!EURulesData.CARDS.DECKS.includes(deck) || !drawableDeck(state, deck) || cmd.skipBonus || cmd.extra) return { ok: false, reason: 'выберите доступную колоду' };
+                if (bonus && (!hasContentIdea(gate.mat, 'Adaptability') || (gate.mat.monarch?.adm || 0) < 1)) return { ok: false, reason: 'дополнительная карта недоступна' };
                 const id = drawOne(state, deck, handOf(state, seat));
                 if (!id) return { ok: false, reason: 'в этой колоде не осталось карт' };
-                flow.remainingBySeat[seat]--;
+                if (bonus) { gate.mat.monarch.adm--; flow.bonusBySeat[seat] = false; }
+                else {
+                    flow.remainingBySeat[seat]--;
+                    if (!flow.initial && !flow.remainingBySeat[seat] && flow.bonusBySeat && hasContentIdea(gate.mat, 'Adaptability') && (gate.mat.monarch?.adm || 0) >= 1 && EURulesData.CARDS.DECKS.some(k => drawableDeck(state, k))) flow.bonusBySeat[seat] = true;
+                }
                 syncParallelCardDraw(state);
                 return { ok: true, log: { kind: 'draw', data: { seat, count: 1, cards: [id] } } };
             }
