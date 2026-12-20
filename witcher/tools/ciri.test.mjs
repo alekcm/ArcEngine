@@ -7,7 +7,7 @@ import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply } from '../shared/engine/core.mjs';
 import { ensureExplore, effectSteps } from '../shared/engine/explore.mjs';
 import { buyOptions } from '../shared/engine/turn.mjs';
-import { push, run } from '../shared/engine/flow.mjs';
+import { push, run, activate, contextOf } from '../shared/engine/flow.mjs';
 import { viewFor } from '../shared/view.mjs';
 import { ADJ, CARDS } from '../shared/engine/util.mjs';
 import { EVENTS, EXPLORE_DECKS, EXP_DECKS } from '../shared/data/events-data.mjs';
@@ -29,10 +29,23 @@ function exploreCard(st, id) {
     decks[deck] = [id, ...decks[deck].filter(x => x !== id)];
     ok(apply(st, 0, { t: 'explore', deck }));
 }
-const step = (st, ...s) => { push(st, ...s); run(st); };
-const answer = (st, a) => ok(apply(st, st.prompt.seat, a));
+// У каждого игрока своя очередь шагов: шаг места `seat` кладём в его ход.
+const step = (st, ...s) => {
+    const seat = s[0] && s[0].seat != null ? s[0].seat : (st.turn ? st.turn.seat : 0);
+    activate(st, seat);
+    push(st, ...s);
+    run(st);
+};
+/** Ответить на запрос места `seat` — у каждого игрока свой ход и свой запрос. */
+const answer = (st, a, seat = st.prompt && st.prompt.seat) => { if (!st.prompt || st.prompt.seat !== seat) assert.ok(activate(st, seat)); return ok(apply(st, seat, a)); };
 /** Click through «Продолжить» prompts of `seat`. */
-function okAll(st, seat) { while (st.prompt && st.prompt.seat === seat && st.prompt.options && st.prompt.options.some(o => o.id === 'ok')) answer(st, { t: 'answer', choice: 'ok' }); }
+function okAll(st, seat) {
+    for (let i = 0; i < 500; i++) {
+        const pr = (contextOf(st, seat) || {}).prompt;
+        if (!pr || pr.seat !== seat || !pr.options || !pr.options.some(o => o.id === 'ok')) return;
+        answer(st, { t: 'answer', choice: 'ok' }, seat);
+    }
+}
 
 test('лобби: «Цири и доп. события» замешивает свои карты в колоды исследования, без него — нет', () => {
     const on = ensureExplore(game(['ciri']));

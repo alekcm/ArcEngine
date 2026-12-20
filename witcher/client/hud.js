@@ -240,7 +240,10 @@ function renderActions(v) {
     if (!p || !o || v.fight || v.prompt || v.stage === 'over') {
         box.classList.add('hidden');
         const act = v.turn ? v.players[v.turn.seat] : null;
-        hint.textContent = v.stage === 'over' ? '' : v.prompt && v.prompt.seat !== S.you ? `Ждём: ${v.players[v.prompt.seat].name} — ${v.prompt.title || 'решение'}` : act && act.seat !== S.you && !v.fight ? `Ходит ${act.name}` : '';
+        hint.textContent = v.stage === 'over' ? ''
+            : v.prompt && v.prompt.seat !== S.you ? `Ждём: ${v.players[v.prompt.seat].name} — ${v.prompt.title || 'решение'}`
+            : v.waiting && v.waiting.length ? `Фаза III начнётся, когда доиграют: ${v.waiting.join(', ')}`
+            : act && act.seat !== S.you && !v.fight ? `Ходит ${act.name}` : '';
         return;
     }
     box.classList.remove('hidden');

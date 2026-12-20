@@ -1,7 +1,7 @@
 // Command entry point: apply(state, seat, cmd) validates a player's command against the rules
 // and runs the step machine; options(state, seat) lists what that seat may do right now, with
 // the reason for everything that is not allowed (the UI shows those reasons on disabled buttons).
-import { STEPS, push, run, ask, activate, drive, focus, spawn, withSeat, actingSeats, fightsOf, ctxs } from './flow.mjs';
+import { STEPS, push, run, ask, activate, activatePrompt, drive, focus, spawn, withSeat, actingSeats, fightsOf, ctxs } from './flow.mjs';
 import { vtElixirTopError, vtActs, vtActError } from './vtoken.mjs';
 import { CARDS, LOC, ADJ, MONSTER, log, fx, removeFrom, potionOf, d6, homeOf, rowOf, allRowCards } from './util.mjs';
 import { LOC_ACTIONS, LOC_ACTION_TEXT, SKILL_NAME, SCHOOLS, TERRAIN_NAME, skillName, altOn } from '../data/rules-data.mjs';
@@ -190,7 +190,11 @@ export function apply(state, seat, cmd) {
     const p = state.players[seat];
     if (!p) return err('Нет такого места');
     // Команда может относиться к отложенному ходу (например, к бою, который идёт параллельно).
-    if (!activate(state, seat) && !(state.prompt && state.prompt.seat === seat)) return err('Сейчас не ваш ход');
+    // Ответ ищем в том ходе, где этот игрок и правда решает: запрос может лежать в чужом ходе
+    // (контролёр в битве с монстром, защитник в дуэли).
+    const ready = cmd.t === 'answer' ? (activatePrompt(state, seat) || activate(state, seat)) : activate(state, seat);
+    if (!ready) return err('Сейчас не ваш ход');
+    const owner = state.turn ? state.turn.seat : null;
     let r;
     if (cmd.t === 'answer') r = answer(state, seat, cmd);
     else if (state.prompt) return err('Сначала нужно ответить на запрос: ' + (state.prompt.title || ''));
@@ -198,10 +202,11 @@ export function apply(state, seat, cmd) {
     else r = turnCmd(state, p, cmd);
     if (!r.ok) return r;
     run(state);
-    // Игроки не ждут друг друга: прогоняем все ходы, у которых нет запроса, и возвращаем
-    // «главный» ход (фазу I) на место state.turn.
+    // Игроки не ждут друг друга: прогоняем все ходы, у которых нет запроса.
     drive(state);
-    focus(state);
+    // На месте state.turn оставляем тот ход, к которому относилась команда (если он ещё жив),
+    // иначе — ход фазы I: его и показывает интерфейс «Ходит …».
+    if (!(state.turn && state.turn.seat === owner) && !activate(state, owner)) focus(state);
     return r;
 }
 
@@ -233,6 +238,8 @@ function endPhase1(state, p) {
     skLeaving(state, p, false);
     push(state, { op: 'trapCheck', seat: p.seat, on: 'endPhase1' });
     if (state.legend) push(state, { op: 'ruinPickup', seat: p.seat });
+    // Фаза I закончена — ход уходит следующему сразу: его фаза I не ждёт нашей фазы II.
+    push(state, { op: 'nextPlayer' });
 }
 
 function turnCmd(state, p, cmd) {
@@ -245,6 +252,7 @@ function turnCmd(state, p, cmd) {
             if (!t.afterExplore) return err('Сейчас нечего завершать');
             t.phase = 2;
             push(state, { op: 'phase3' });
+            endPhase1(state, p);
             return ok();
         }
         case 'skipPhase2': {

@@ -11,7 +11,7 @@ import { MONSTER, LOC, CARDS, shuffle, randInt, log, drawCards } from './util.mj
 import { MAGE_COMMON, MAGE_START, MAGE_UNIQUES } from '../data/mages-data.mjs';
 import { MAGE_EXTRA } from '../data/mage-extra-data.mjs';
 import { LOC_ACTIONS } from '../data/rules-data.mjs';
-import { push, run, ask } from './flow.mjs';
+import { push, run, ask, spawn, drive, focus } from './flow.mjs';
 
 /**
  * @param {{ players: { name: string, school: string, bot?: number }[], seed?: number, randomFirst?: boolean, sandbox?: string }} opts
@@ -152,6 +152,9 @@ export function createGame(opts) {
     if (n >= 4) for (const p of state.players) state.queue.push({ op: 'setupSkillAsk', seat: p.seat });
     state.queue.push({ op: 'beginGame' });
     run(state);
+    // Первый ход живёт в своём контексте — разворачиваем его для интерфейса и ботов.
+    drive(state);
+    focus(state);
     return state;
 }
 
@@ -206,5 +209,6 @@ STEPS.setupSkill = (state, step) => {
 STEPS.beginGame = (state) => {
     state.stage = 'turn';
     // «Уязвимости и особые атаки»: 1 vulnerability token per monster on the board (after setup).
-    push(state, ...(vulnOn(state) ? TERRAINS.map(terrain => ({ op: 'vtPlace', terrain })) : []), { op: 'startTurn', seat: 0 });
+    // Первый ход — свой контекст, как и любой следующий.
+    spawn(state, 0, [...(vulnOn(state) ? TERRAINS.map(terrain => ({ op: 'vtPlace', terrain })) : []), { op: 'startTurn', seat: 0 }]);
 };

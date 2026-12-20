@@ -1,7 +1,7 @@
 // Fight with a monster (База.md pp. 20–27), monster abilities (Монстры/Карты монстров.md),
 // elixirs (Доп колоды/Зелья.md), specializations (Ведьмаки/Планшеты.md) and the fight-time
 // trophies. Every fight step is tagged { fight: 1 } so the end of a fight can drop the rest.
-import { STEPS, push, ask } from './flow.mjs';
+import { STEPS, push, ask, slotFighter } from './flow.mjs';
 import {
     CARDS, MONSTER, ATTACK, LOC, card, log, fx, drawCards, removeFrom, shuffle, randInt, d6, skillVal, maxShield, clampShield, potionOf, shieldWord,
 } from './util.mjs';
@@ -29,6 +29,8 @@ const alive = (state) => state.fight && !state.fight.over;
 export function monsterFightError(state, p) {
     const slot = state.slots.findIndex(s => s.mon && s.token === p.loc);
     if (slot < 0) return 'В этой локации нет монстра';
+    const busy = slotFighter(state, slot);
+    if (busy != null && busy !== p.seat) return `С этим монстром уже дерётся ${state.players[busy].name}`;
     if (state.slots[slot].mon === 'MON-06' && !p.elixirs.length) return 'Архиспора: чтобы начать битву, нужно сбросить 1 эликсир';
     if (state.solo && state.solo && soloLastMonsterLocked(state, p, slot)) return 'Одиночная игра: последнего монстра можно атаковать только с трофеем за навык';
     return null;

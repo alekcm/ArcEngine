@@ -1,10 +1,28 @@
 import { isMage } from './data/rules-data.mjs';
+import { ownBox, phase1Context, promptsOf, foreignPrompt, fightsOf, actingSeats } from './engine/flow.mjs';
+import { phase3Blockers } from './engine/turn.mjs';
 // Per-seat view: hidden information never leaves the server. Hands of other players, draw order,
 // the monster's life pool, face-down track-token locations, other seats' prompts and the RNG are
 // replaced by counts or removed; player deck composition is public.
 export function viewFor(state, seat) {
+    // У игрока может быть свой ход в работе: в вид попадают его бой и его запрос, а «Ходит …» —
+    // это ход фазы I (чей бы он ни был). Отложенные ходы других не раскрываются.
+    const own = ownBox(state, seat);
+    const first = phase1Context(state);
     const s = JSON.parse(JSON.stringify(state));
     delete s.rng; delete s.queue; delete s.seed; delete s.pendingMons; delete s.elixirLook;
+    delete s.ctxs;
+    s.turn = first && first.turn ? JSON.parse(JSON.stringify(first.turn)) : null;
+    s.fight = own && own.fight ? JSON.parse(JSON.stringify(own.fight)) : null;
+    // Решает всегда сам игрок: запрос другого места (контролёр в битве) ему не показывается.
+    const mine = promptsOf(state).find(x => x.seat === seat);
+    s.prompt = mine ? JSON.parse(JSON.stringify(mine.prompt)) : null;
+    // Кто ещё ждёт решения или дерётся — это видно всем (без содержимого решений).
+    s.fights = fightsOf(state).map(f => ({ seat: f.fight.seat, vs: f.fight.vs, att: f.fight.att, def: f.fight.def, kind: f.fight.kind, stage: f.fight.stage, loc: f.fight.loc, slot: f.fight.slot })).sort((a, b) => a.seat - b.seat);
+    s.active = actingSeats(state);
+    // Своя фаза III ждёт тех, кто передал ход раньше и ещё не отыграл свой третий этап.
+    const ownTurn = own && own.turn;
+    s.waiting = ownTurn && ownTurn.seat === seat && ownTurn.wait3 ? phase3Blockers(state, ownTurn).map(i => state.players[i].name) : [];
     s.actionDeck = s.actionDeck.length;
     if (s.mactionDeck) s.mactionDeck = s.mactionDeck.length;
     s.elixirDeck = s.elixirDeck.length;
@@ -57,6 +75,12 @@ export function viewFor(state, seat) {
         s.fight.lifeCount = s.fight.life.length;
         delete s.fight.life;
         if (s.fight.cur && s.fight.seat !== seat) delete s.fight.cur.forcedFirst;
+    }
+    if (!s.prompt) {
+        // Подсказка о чужом решении — только из хода, в котором место участвует: параллельные
+        // ходы не должны показывать чужие запросы.
+        const other = foreignPrompt(state, seat);
+        if (other) s.prompt = { seat: other.seat, title: other.title, kind: other.kind, ui: other.ui, foreign: true };
     }
     if (s.prompt && s.prompt.seat !== seat) {
         s.prompt = { seat: s.prompt.seat, title: s.prompt.title, kind: s.prompt.kind, ui: s.prompt.ui, foreign: true };

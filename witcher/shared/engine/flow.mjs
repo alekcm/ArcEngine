@@ -53,21 +53,81 @@ function detach(state) {
 function box(state) {
     return { seat: state.turn ? state.turn.seat : null, turn: state.turn, fight: state.fight, queue: state.queue, prompt: state.prompt };
 }
+/** Положить текущий ход в парковку; закрытый (endTurn) ход просто выбрасывается. */
+function parkBox(state, list) {
+    if (!state.turn && !state.fight && !state.prompt) return;
+    if (state.turn && state.turn.ended && !state.fight && !state.prompt) return;
+    list.push(box(state));
+}
 
 /** Чей это ход: своя фаза, свой запрос или бой, в котором место участвует (дуэль — двое). */
 export function inContext(c, seat) {
     if (!c) return false;
+    if (c.turn && c.turn.ended) return false;      // ход закрыт — команд у него уже нет
     if (c.turn && c.turn.seat === seat) return true;
     if (c.prompt && c.prompt.seat === seat) return true;
     const f = c.fight;
     return !!(f && (f.seat === seat || f.att === seat || f.def === seat));
 }
 
+/**
+ * Контекст, который сейчас представляет место: сперва тот, где лежит его запрос (в битве с
+ * монстром решает контролёр, в дуэли — защитник), затем свой ход или свой бой.
+ */
+export function ownBox(state, seat) {
+    if (state.prompt && state.prompt.seat === seat) return { active: true, ref: null, ...box(state) };
+    const list = ctxs(state);
+    const pr = list.find(c => c.prompt && c.prompt.seat === seat);
+    if (pr) return { active: false, ref: pr, ...pr };
+    if (inContext(box(state), seat)) return { active: true, ref: null, ...box(state) };
+    const c = list.find(x => inContext(x, seat));
+    return c ? { active: false, ref: c, ...c } : null;
+}
+
 /** Контекст места `seat` (развёрнутый или отложенный) — только для чтения полей. */
 export function contextOf(state, seat) {
-    if (inContext(box(state), seat)) return { active: true, ...box(state) };
-    const c = ctxs(state).find(x => inContext(x, seat));
-    return c ? { active: false, ...c } : null;
+    const b = ownBox(state, seat);
+    if (!b) return null;
+    const { ref, ...rest } = b;
+    return rest;
+}
+
+/** Развернуть тот ход, в котором у места `seat` запрос (он может лежать в чужом ходе). */
+export function activatePrompt(state, seat) {
+    if (state.prompt && state.prompt.seat === seat) return true;
+    const list = ctxs(state);
+    const i = list.findIndex(c => c.prompt && c.prompt.seat === seat);
+    if (i < 0) return false;
+    const c = list.splice(i, 1)[0];
+    parkBox(state, list);
+    loadIn(state, c);
+    return true;
+}
+
+/** Все ходы в работе: развёрнутый и отложенные (только чтение). */
+export function allBoxes(state) {
+    const out = ctxs(state).slice();
+    if (state.turn || state.fight || state.prompt) out.unshift({ seat: state.turn ? state.turn.seat : null, turn: state.turn, fight: state.fight, queue: state.queue, prompt: state.prompt });
+    return out;
+}
+
+/** Все бои в работе — параллельные ходы могут держать их одновременно. */
+export function fightsAll(state) {
+    return allBoxes(state).map(c => c.fight).filter(Boolean);
+}
+
+/** Кто уже дерётся с монстром в этом слоте (null — никто). */
+export function slotFighter(state, slot) {
+    const f = fightsAll(state).find(x => x.kind === 'monster' && x.slot === slot && !x.over);
+    return f ? f.seat : null;
+}
+
+/** Чем занято место: свой бой с монстром, дуэль или чужая дуэль против него. */
+export function seatBusy(state, seat) {
+    const f = fightsAll(state).find(x => !x.over && (x.seat === seat || x.att === seat || x.def === seat));
+    if (!f) return null;
+    const vs = f.kind === 'duel' ? (f.att === seat ? f.def : f.att) : null;
+    return { seat: f.seat, kind: f.kind, vs };
 }
 
 /** Сделать ход места `seat` развёрнутым; текущий развёрнутый уходит в парковку. */
@@ -77,7 +137,7 @@ export function activate(state, seat) {
     const i = list.findIndex(c => inContext(c, seat));
     if (i < 0) return false;
     const c = list.splice(i, 1)[0];
-    if (state.turn || state.fight || state.prompt) list.push(box(state));
+    parkBox(state, list);
     loadIn(state, c);
     return true;
 }
@@ -95,13 +155,12 @@ export function drive(state) {
         const i = list.findIndex(c => !c.prompt && c.queue.length);
         if (i < 0) return;
         const c = list.splice(i, 1)[0];
-        if (state.turn || state.fight || state.prompt) list.push(box(state));
+        parkBox(state, list);
         loadIn(state, c);
         run(state);
-        const after = box(state);
-        detach(state);
         // Завершённый ход (endTurn) выбрасываем, остальные возвращаем в парковку.
-        if (!(after.turn && after.turn.ended)) list.push(after);
+        parkBox(state, list);
+        detach(state);
     }
 }
 
@@ -112,15 +171,15 @@ export function focus(state) {
     const i = list.findIndex(c => c.turn && c.turn.phase === 1 && !c.turn.ended);
     if (i < 0) return;
     const c = list.splice(i, 1)[0];
-    if (state.turn || state.fight || state.prompt) list.push(box(state));
+    parkBox(state, list);
     loadIn(state, c);
 }
 
 /** Выполнить `fn` с развёрнутым контекстом места `seat` (для расчётов «что я могу»). */
 export function withSeat(state, seat, fn) {
-    if (inContext(box(state), seat)) return fn();
-    const list = ctxs(state);
-    const c = list.find(x => inContext(x, seat));
+    const own = ownBox(state, seat);
+    if (!own || own.active) return fn();
+    const c = own.ref;
     if (!c) return fn();
     const saved = box(state);
     loadIn(state, c);
@@ -149,6 +208,29 @@ export function actingSeats(state) {
 export function actingSeat(state) {
     const all = actingSeats(state);
     return all.length ? all[0] : null;
+}
+
+/** Ход фазы I (её владелец «ходит» для интерфейса) — развёрнутый или отложенный. */
+export function phase1Context(state) {
+    if (state.turn && state.turn.phase === 1 && !state.turn.ended) return box(state);
+    return ctxs(state).find(c => c.turn && c.turn.phase === 1 && !c.turn.ended) || null;
+}
+
+/** Все ожидающие решения: [{ seat, prompt }] — развёрнутый первым. */
+export function promptsOf(state) {
+    const out = [];
+    if (state.prompt) out.push({ seat: state.prompt.seat, prompt: state.prompt });
+    for (const c of ctxs(state)) if (c.prompt) out.push({ seat: c.prompt.seat, prompt: c.prompt });
+    return out;
+}
+
+/** Запрос другого места в ходе, в котором `seat` участвует (дуэль, битва контролёра). */
+export function foreignPrompt(state, seat) {
+    for (const c of allBoxes(state)) {
+        if (!c.prompt || c.prompt.seat === seat) continue;
+        if (inContext(c, seat)) return c.prompt;
+    }
+    return null;
 }
 
 /** Все идущие бои: [{ seat, fight }] — развёрнутый первым. */

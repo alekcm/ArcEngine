@@ -1,6 +1,6 @@
 // Player turn: phase I (movement, location actions, poker), phase II choice, phase III
 // (discard, draw, mandatory purchase). База.md pp. 12–19, 35–36.
-import { STEPS, push, ask } from './flow.mjs';
+import { STEPS, push, ask, spawn, ctxs, allBoxes } from './flow.mjs';
 import { vulnPickup } from './vtoken.mjs';
 import {
     CARDS, LOC, ADJ, MONSTER, POTION, card, log, fx, drawCards, removeFrom, shuffle, randInt, skillVal, maxShield, clampShield, potionOf, pname, rowOf, rowKey, rowDeckOf, clearRowCard, allRowCards,
@@ -24,7 +24,8 @@ export const skillGen = (p, s) => (s === 'defense' && isMage(p) ? 'мудрос�
 // ---------------------------------------------------------------------------------------------
 STEPS.startTurn = (state, step) => {
     const p = state.players[step.seat];
-    state.turn = { seat: p.seat, phase: 1, moved: false, startLoc: p.loc, usedLoc: [], pokered: [], drawDelta: 0, p3fixed: null, doubleMoveUsed: false };
+    state.turnSeq = (state.turnSeq || 0) + 1;
+    state.turn = { seat: p.seat, phase: 1, seq: state.turnSeq, moved: false, startLoc: p.loc, usedLoc: [], pokered: [], drawDelta: 0, p3fixed: null, doubleMoveUsed: false };
     if (p.drawLater) { state.turn.drawDelta += p.drawLater; p.drawLater = 0; }
     p.turns++;
     log(state, `Ход: ${p.name}`, { kind: 'turn', seat: p.seat });
@@ -39,15 +40,48 @@ STEPS.endTurn = (state) => {
     // Trophies that trigger at the end of the turn.
     if (hasTrophy(p, 'MON-03') && LOC[p.loc].terrain === 'water') push(state, { op: 'gainElixir', seat: p.seat, n: 1, why: 'трофей «Гнездо гулей»' });
     if (hasTrophy(p, 'MON-20')) { p.gold += 1; log(state, `${p.name}: +1 золото (трофей «Водная баба»)`); }
-    state.queue.push({ op: 'nextPlayer' });
+    state.queue.push({ op: 'nextPlayer' }, { op: 'closeTurn' });
     push(state, { op: 'trapCheck', seat: p.seat, on: 'end' });
 };
+/** Ход закончен: его контекст (своя очередь, запрос и бой) закрывается. */
+STEPS.closeTurn = (state) => {
+    if (state.turn) state.turn.ended = true;
+    resumePhase3(state);
+};
+/**
+ * Фаза III ждёт тех, кто передал ход раньше: пока их ход не закрыт, свой третий этап
+ * не начинается. Как только один закрывается — будим тех, кому он мешал.
+ */
+export function phase3Blockers(state, t) {
+    if (!t || t.seq == null) return [];
+    return allBoxes(state).filter(c => c.turn && c.turn !== t && c.turn.seq != null && c.turn.seq < t.seq && !c.turn.ended).map(c => c.turn.seat);
+}
+function resumePhase3(state) {
+    for (const c of ctxs(state)) {
+        const t = c.turn;
+        if (!t || !t.wait3 || t.ended) continue;
+        if (phase3Blockers(state, t).length) continue;
+        t.wait3 = false;
+        c.queue.push({ op: 'phase3', resumed: true });
+    }
+}
+/**
+ * Передать ход следующему игроку. Фаза I следующего начинается в своём контексте, поэтому
+ * вызывается уже в начале фазы II (конец фазы I), а не только в конце хода: пока один дерётся
+ * или исследует, остальные спокойно ходят. Повторный вызов в конце хода ничего не делает.
+ */
 STEPS.nextPlayer = (state) => {
+    const t = state.turn;
+    if (!t || t.passed) return;
     const n = state.players.length;
-    const next = (state.turn.seat + 1) % n;
+    // Одному игроку передавать некому: следующий ход начинается только после конца текущего.
+    if (n === 1) { if (t.phase === 3 && !t.ended) { t.passed = true; spawn(state, t.seat, [{ op: 'startTurn', seat: t.seat }]); } return; }
+    t.passed = true;
+    const next = (t.seat + 1) % n;
     if (next === 0) state.round++;
-    push(state, { op: 'startTurn', seat: next });
-    if (next === 0 && state.legend) push(state, { op: 'legendMove' });
+    const steps = [{ op: 'startTurn', seat: next }];
+    if (next === 0 && state.legend) steps.push({ op: 'legendMove' });
+    spawn(state, next, steps);
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -652,6 +686,9 @@ STEPS.meditate = (state, step) => {
 STEPS.phase3 = (state) => {
     const t = state.turn;
     const p = state.players[t.seat];
+    // Фаза III идёт только после того, как отыграли свой третий этап те, кто передал ход раньше.
+    if (phase3Blockers(state, t).length) { t.wait3 = true; return; }
+    t.wait3 = false;
     t.phase = 3;
     // Monster trophies that grant an extra draw for ending phase II in a terrain.
     if (hasTrophy(p, 'MON-12') && LOC[p.loc].terrain === 'mountain') t.drawDelta++;

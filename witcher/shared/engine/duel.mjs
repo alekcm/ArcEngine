@@ -5,7 +5,7 @@
 // The witcher fight turn of fight.mjs is reused: `f.seat` is the witcher whose turn it is, the
 // per-witcher fight bookkeeping (once-per-fight flags, elixirs used, turn counter …) of the other
 // one waits in `f.sides[seat]` and is swapped in at the change of turn (`sideSwap`).
-import { STEPS, push, ask } from './flow.mjs';
+import { STEPS, push, ask, seatBusy } from './flow.mjs';
 import { CARDS, LOC, log, fx, shuffle, maxShield, drawCards, removeFrom, randInt } from './util.mjs';
 import { SCHOOLS, TRACK_GOLD, wtrophyCards, altOn } from '../data/rules-data.mjs';
 import { hasWitcherTrophy, hasTrophy, hasGear, hasSkillTrophy } from './effects.mjs';
@@ -45,6 +45,8 @@ export function duelError(state, p, target) {
     if (state.solo) return 'В одиночной игре нет других ведьмаков';
     if (q.loc !== p.loc) return `${q.name} не в вашей локации`;
     if (SCHOOL_LOCS.has(p.loc)) return 'В локации школы сражаться нельзя';
+    const busy = seatBusy(state, target);
+    if (busy) return `${q.name} уже дерётся — дождитесь конца боя`;
     if (state.closedTavern === p.loc) return 'Здесь закрытая корчма: ведьмаки не дерутся';
     const t = state.turn;
     if (t && (t.pokered || []).includes(target)) return `Вы играли с ${q.name} в покер в этом ходу`;
