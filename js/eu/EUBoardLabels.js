@@ -15,11 +15,8 @@ const EUBoardLabels = {
         this.statusMat = null;
         this.seats = new Map();
         this.areaGeometry = new Map();
-        this.rotatingMaterials = new Map();
         this.pickLabels = [];
         this.pickShields = [];
-        if (this.rotationObserver) world.scene.onBeforeCameraRenderObservable.remove(this.rotationObserver);
-        this.rotationObserver = world.scene.onBeforeCameraRenderObservable.add(() => this.updateRotation());
     },
     add(text, x, z, extra) {
         const rec = { text, x, z, ...extra, index: this.labels.length, owner: null, status: null };
@@ -186,9 +183,8 @@ const EUBoardLabels = {
         rec.owner = owner; rec.status = status;
         if (rec.coatKey !== next) { rec.coatKey = next; this.dirty = true; }
     },
-    /** Fit the complete cartouche inside its Area outline, not just its
-     * anchor. Check every polygon edge so concave borders and holes cannot cut
-     * through an apparently valid rectangle. Calculated only on layout/text changes. */
+    /** Fit an Area inscription inside its outline, checking polygon edges,
+     * concavities and holes. Calculated only on layout/text changes. */
     fitInArea(rec, x, z, width, height) {
         const w = this.world;
         const name = w._atlasAreaName ? (w._atlasAreaName(rec.area) || rec.area) : rec.area;
@@ -250,96 +246,9 @@ const EUBoardLabels = {
         }
         return null;
     },
-    /** Fit a plaque's rotating bounding circle inside its Area and outside all
-     * city discs, without re-running layout when the camera moves. */
-    fitOrbit(rec, layout) {
-        const w = this.world, name = w._atlasAreaName ? (w._atlasAreaName(rec.area) || rec.area) : rec.area;
-        const geom = this.areaGeometry.get(name);
-        if (!geom || !layout || layout.unchecked) return layout && { ...layout, anchorX: rec.x, anchorZ: rec.z };
-        const clearance = (x,z) => {
-            if (!w._insideArea(name,x,z)) return 0;
-            let best = Infinity;
-            for (const e of geom.edges) {
-                const dx=e.bx-e.ax, dz=e.bz-e.az, length=dx*dx+dz*dz;
-                const t=length ? Math.max(0,Math.min(1,((x-e.ax)*dx+(z-e.az)*dz)/length)) : 0;
-                const ex=x-(e.ax+t*dx), ez=z-(e.az+t*dz);
-                best=Math.min(best,ex*ex+ez*ez);
-            }
-            return Math.sqrt(best);
-        };
-        const cityRadius = w._cityRadii[rec.province] || 16;
-        const desiredX=rec.x, desiredZ=rec.z-cityRadius-layout.height/2-6;
-        // Rotate about the plaque centre. Its bounding circle then remains clear
-        // of every city disc and the Area boundary at every camera angle.
-        const candidates=[[desiredX,desiredZ]];
-        for (const d of [10,20,35,55,80,120,180,260]) for(let i=0;i<16;i++) {
-            const a=2*Math.PI*i/16;
-            candidates.push([desiredX+Math.cos(a)*d,desiredZ+Math.sin(a)*d]);
-        }
-        candidates.push([layout.x,layout.z]);
-        const cities=this.labels.filter(other=>other.province);
-        for (const scale of [1,.85,.7,.55,.4,.3,.2,.1]) {
-            const width=layout.width*scale, height=layout.height*scale;
-            const extent=Math.hypot(width/2,height/2)+1.5;
-            for (const [x,z] of candidates) {
-                if (clearance(x,z)<extent) continue;
-                if (cities.some(city => Math.hypot(city.x-x,city.z-z) < extent+(w._cityRadii[city.province] || 16)+2)) continue;
-                return {x,z,width,height,anchorX:x,anchorZ:z};
-            }
-        }
-        return null;
-    },
-    // A single camera angle is sent to each shared material. The GPU rotates
-    // all batched vertices about their own city anchor; no mesh or matrix is
-    // updated per town as the camera orbits.
-    rotatingMaterial(key, texture, color = [1, 1, 1, 1]) {
-        if (this.rotatingMaterials.has(key)) return this.rotatingMaterials.get(key);
-        BABYLON.Effect.ShadersStore.boardPlaqueVertexShader = `
-            precision highp float;
-            attribute vec3 position; attribute vec2 uv; attribute vec2 cityAnchor;
-            uniform mat4 worldViewProjection; uniform vec2 cameraRotation;
-            varying vec2 vUV;
-            void main(void) {
-                vec2 d = position.xz - cityAnchor;
-                vec2 p = vec2(d.x * cameraRotation.x + d.y * cameraRotation.y,
-                              -d.x * cameraRotation.y + d.y * cameraRotation.x) + cityAnchor;
-                gl_Position = worldViewProjection * vec4(p.x, position.y, p.y, 1.0);
-                vUV = uv;
-            }`;
-        BABYLON.Effect.ShadersStore.boardPlaqueFragmentShader = `
-            precision highp float;
-            varying vec2 vUV; uniform sampler2D diffuseSampler;
-            uniform float useTexture; uniform vec4 tint;
-            void main(void) {
-                vec4 c = useTexture > 0.5 ? texture2D(diffuseSampler, vUV) * tint : tint;
-                if (c.a < 0.02) discard;
-                gl_FragColor = c;
-            }`;
-        const mat = new BABYLON.ShaderMaterial('rotatingPlaque:' + key, this.world.scene,
-            { vertex: 'boardPlaque', fragment: 'boardPlaque' },
-            { attributes: ['position','uv','cityAnchor'], uniforms: ['worldViewProjection','cameraRotation','useTexture','tint'],
-                samplers: ['diffuseSampler'], needAlphaBlending: !!texture });
-        mat.backFaceCulling = false;
-        if (texture) mat.setTexture('diffuseSampler', texture);
-        mat.setFloat('useTexture', texture ? 1 : 0);
-        mat.setColor4('tint', new BABYLON.Color4(...color));
-        this.rotatingMaterials.set(key, mat);
-        this.updateRotation();
-        return mat;
-    },
-    updateRotation() {
-        if (!this.world || !this.world.camera) return;
-        const angle = -this.world.camera.alpha - Math.PI / 2;
-        if (this._rotationAngle === angle && this._rotationCount === this.rotatingMaterials.size) return;
-        this._rotationAngle = angle; this._rotationCount = this.rotatingMaterials.size;
-        const rotation = new BABYLON.Vector2(Math.cos(angle), Math.sin(angle));
-        for (const mat of this.rotatingMaterials.values()) mat.setVector2('cameraRotation', rotation);
-    },
-    /** Resolve flat plaques and camera-facing shield geometry on pointer events. */
+    /** Resolve flat plaques and fixed shield geometry on pointer events. */
     pickCityPlaque(ray, maxDistance = Infinity) {
         if (!ray) return null;
-        const angle = -this.world.camera.alpha - Math.PI / 2;
-        const c = Math.cos(angle), s = Math.sin(angle);
         let best = null, distance = maxDistance;
         for (const p of ray.direction.y ? this.pickLabels : []) {
             const t = (p.y - ray.origin.y) / ray.direction.y;
@@ -350,17 +259,19 @@ const EUBoardLabels = {
                 distance = t; best = { meta: p.meta, distance: t };
             }
         }
-        // Shield batches rotate on the GPU too; intersect the corresponding
-        // upright planes in unrotated city coordinates on pointer events.
+        // Intersect the near face of each fixed shield prism. The small
+        // vassal shield projects farther from the city than the main shield.
         for (const p of this.pickShields) {
-            const ox=ray.origin.x-p.x, oz=ray.origin.z-p.z;
-            const localZ=ox*s+oz*c, dirZ=ray.direction.x*s+ray.direction.z*c;
-            if (Math.abs(dirZ)<1e-8) continue;
-            const t=(p.depth-localZ)/dirZ;
-            if (t<0 || t>=distance) continue;
-            const lx=(ox+ray.direction.x*t)*c-(oz+ray.direction.z*t)*s;
-            const ly=ray.origin.y+ray.direction.y*t-p.y;
-            if (Math.abs(lx)<=p.size*.36 && ly>=-p.size*.49 && ly<=p.size*.44) {
+            if (Math.abs(ray.direction.z) < 1e-8) continue;
+            const faceZ = p.z + (ray.direction.z > 0 ? -p.depth : p.depth);
+            const t = (faceZ - ray.origin.z) / ray.direction.z;
+            if (t < 0 || t >= distance) continue;
+            const x = (ray.origin.x + ray.direction.x*t - p.x) / p.size;
+            const y = (ray.origin.y + ray.direction.y*t - p.y) / p.size;
+            // Width follows the tapered shield rather than its transparent quad.
+            const halfWidth = y >= -.06 ? .36 : y >= -.25 ? .36 - (-.06-y)*(.06/.19)
+                : y >= -.39 ? .30 - (-.25-y)*(.12/.14) : .18 - (-.39-y)*1.8;
+            if (y >= -.49 && y <= .44 && Math.abs(x) <= halfWidth) {
                 distance=t; best={meta:p.meta,distance:t};
             }
         }
@@ -379,14 +290,14 @@ const EUBoardLabels = {
         this.pickLabels = [];
         this.pickShields = [];
         const groups = new Map();
-        const addQuad = (key, mat, rec, x, z, width, height, y, uv, meta, rotating = false) => {
+        const addQuad = (key, mat, rec, x, z, width, height, y, uv, meta) => {
             // Moderate-sized geographical chunks avoid rendering the entire world at once.
             key += ':' + Math.floor(x / 6000) + ':' + Math.floor(z / 6000);
             let g = groups.get(key);
-            if (!g) groups.set(key, g = { mat, positions: [], normals: [], uvs: [], indices: [], faces: [], anchors: [], rotating });
+            if (!g) groups.set(key, g = { mat, positions: [], normals: [], uvs: [], indices: [], faces: [] });
             const n = g.positions.length / 3, l = x - width / 2, r = x + width / 2, b = z - height / 2, t = z + height / 2;
             g.positions.push(l,y,b, r,y,b, r,y,t, l,y,t);
-            for (let j=0;j<4;j++) { g.normals.push(0,1,0); if (rotating) g.anchors.push(rec._anchorX, rec._anchorZ); }
+            for (let j=0;j<4;j++) g.normals.push(0,1,0);
             g.uvs.push(uv[0],uv[1], uv[2],uv[1], uv[2],uv[3], uv[0],uv[3]);
             g.indices.push(n,n+2,n+1, n,n+3,n+2);
             g.faces.push(meta, meta);
@@ -401,43 +312,50 @@ const EUBoardLabels = {
                 g.positions.push(ax,bottom,az,bx,bottom,bz,bx,top,bz,ax,top,az);
                 for(let i=0;i<4;i++) { g.normals.push(nx,0,nz); }
                 g.uvs.push(0,0,1,0,1,1,0,1);
-                g.indices.push(n,n+2,n+1,n,n+3,n+2); g.faces.push(meta,meta);
+                g.indices.push(n,n+1,n+2,n,n+2,n+3); g.faces.push(meta,meta);
             }
         };
-        // Upright enamelled shield prisms, batched and turned toward the camera
-        // with the same per-city GPU rotation as the nameplates.
+        // Fixed upright shield prisms, batched by material and map tile.
         const addCityShield = (rec, realm, size, centerY, depth, meta) => {
             const coat = this.coatMaterial(realm), x=rec.x, z=rec.z;
-            this.pickShields.push({x,z,y:centerY,size,depth:depth/2,meta});
+            this.pickShields.push({x,z,y:centerY,size,depth:depth/2+.12,meta});
             const tile = ':' + Math.floor(x/6000) + ':' + Math.floor(z/6000);
             const group = (key, mat) => {
                 key += tile;
                 let g=groups.get(key);
-                if (!g) groups.set(key,g={mat,positions:[],normals:[],uvs:[],indices:[],faces:[],anchors:[],rotating:true});
+                if (!g) groups.set(key,g={mat,positions:[],normals:[],uvs:[],indices:[],faces:[],shield:true});
                 return g;
             };
-            const body=group('cityShieldBody',this.rotatingMaterial('shieldEdge',null,[.51,.40,.24,1]));
+            const body=group('cityShieldBody',w._mat('cityShieldEdge','#82663d'));
             const outline=[[-.36,.44],[.36,.44],[.36,-.06],[.30,-.25],[.18,-.39],[0,-.49],[-.18,-.39],[-.30,-.25],[-.36,-.06]];
-            const vertex=(g,px,py,pz,u,v) => {g.positions.push(px,py,pz);g.normals.push(0,0,1);g.uvs.push(u,v);g.anchors.push(x,z);};
+            const vertex=(g,px,py,pz,nx,ny,nz,u=0,v=0) => {
+                g.positions.push(px,py,pz); g.normals.push(nx,ny,nz); g.uvs.push(u,v);
+            };
+            // Babylon front faces wind opposite to their outward normals.
             for (const side of [-1,1]) {
                 const zz=z+side*depth/2, base=body.positions.length/3;
-                for (const [px,py] of outline) vertex(body,x+px*size,centerY+py*size,zz,0,0);
-                for(let i=1;i<outline.length-1;i++){body.indices.push(base,base+i,base+i+1);body.faces.push(meta);}
+                for (const [px,py] of outline) vertex(body,x+px*size,centerY+py*size,zz,0,0,side);
+                for(let i=1;i<outline.length-1;i++){
+                    body.indices.push(base,base+(side>0?i:i+1),base+(side>0?i+1:i)); body.faces.push(meta);
+                }
             }
             for(let i=0;i<outline.length;i++){
                 const a=outline[i], b=outline[(i+1)%outline.length], n=body.positions.length/3;
-                for(const [p,zz] of [[a,-depth/2],[b,-depth/2],[b,depth/2],[a,depth/2]]) vertex(body,x+p[0]*size,centerY+p[1]*size,z+zz,0,0);
-                body.indices.push(n,n+1,n+2,n,n+2,n+3);body.faces.push(meta,meta);
+                const dx=b[0]-a[0], dy=b[1]-a[1], len=Math.hypot(dx,dy) || 1;
+                for(const [p,zz] of [[a,-depth/2],[b,-depth/2],[b,depth/2],[a,depth/2]])
+                    vertex(body,x+p[0]*size,centerY+p[1]*size,z+zz,-dy/len,dx/len,0);
+                body.indices.push(n,n+1,n+2,n,n+2,n+3); body.faces.push(meta,meta);
             }
-            const face=group('cityShieldCoat'+coat.pageNo,this.rotatingMaterial('cityCoat:'+coat.pageNo,coat.mat.diffuseTexture));
-            const uv=coat.uv;
+            const face=group('cityShieldCoat'+coat.pageNo,coat.mat), uv=coat.uv;
             for(const side of [-1,1]){
                 const n=face.positions.length/3, zz=z+side*(depth/2+.12);
-                vertex(face,x-size/2,centerY-size/2,zz,uv[0],uv[1]);
-                vertex(face,x+size/2,centerY-size/2,zz,uv[2],uv[1]);
-                vertex(face,x+size/2,centerY+size/2,zz,uv[2],uv[3]);
-                vertex(face,x-size/2,centerY+size/2,zz,uv[0],uv[3]);
-                face.indices.push(n,n+1,n+2,n,n+2,n+3);face.faces.push(meta,meta);
+                vertex(face,x-size/2,centerY-size/2,zz,0,0,side,uv[0],uv[1]);
+                vertex(face,x+size/2,centerY-size/2,zz,0,0,side,uv[2],uv[1]);
+                vertex(face,x+size/2,centerY+size/2,zz,0,0,side,uv[2],uv[3]);
+                vertex(face,x-size/2,centerY+size/2,zz,0,0,side,uv[0],uv[3]);
+                if(side>0) face.indices.push(n,n+2,n+1,n,n+3,n+2);
+                else face.indices.push(n,n+1,n+2,n,n+2,n+3);
+                face.faces.push(meta,meta);
             }
         };
         for (const rec of this.labels) {
@@ -466,26 +384,24 @@ const EUBoardLabels = {
             let height = rec.seaLabel ? (rec.distant ? 56 : 31)
                 : rec.areaLabel ? (rec.distant ? 34 : 26) : rec.capital ? 21 : 18;
             let width = height * rec.cellWidth / 32;
-            let x = rec.x, z = rec.province ? rec.z - (w._cityRadii[rec.province] || 16) - height / 2 - 6 : rec.z;
-            if ((rec.province || rec.areaLabel) && showLabel) {
+            let x = rec.x, z = rec.province ? rec.z - (w._cityRadii[rec.province] || 16) - height / 2 - 2 : rec.z;
+            // City captions deliberately stay immediately south of their city,
+            // even if a border or another label lies nearby.
+            if (rec.areaLabel && showLabel) {
                 const layoutKey = [rec.text, x, z, width, height].join(':');
                 if (rec.layoutKey !== layoutKey) {
                     rec.layoutKey = layoutKey;
-                    const layout = this.fitInArea(rec, x, z, width, height);
-                    rec.layout = rec.province ? this.fitOrbit(rec, layout) : layout;
+                    rec.layout = this.fitInArea(rec, x, z, width, height);
                 }
                 if (!rec.layout) showLabel = false;
-                else {
-                    ({ x, z, width, height } = rec.layout);
-                    if (rec.province) { rec._anchorX = rec.layout.anchorX; rec._anchorZ = rec.layout.anchorZ; }
-                }
+                else ({ x, z, width, height } = rec.layout);
             }
             const surfaceY = rec.seaLabel ? (rec.closed ? 1.85 : -4.7) : (w._layer === 'hre' ? 34.45 : 32.55);
             const meta = rec.province ? { kind: 'province', name: rec.province } : rec.areaLabel ? { kind: 'area', name: rec.area } : null;
             if (showLabel) {
                 if (rec.province) {
                     addPlaqueSides(rec, x, z, width, height, surfaceY, surfaceY + 2.6, meta);
-                    this.pickLabels.push({ x, z, width, height, y: surfaceY + 2.63, anchorX: rec._anchorX, anchorZ: rec._anchorZ, meta });
+                    this.pickLabels.push({ x, z, width, height, y: surfaceY + 2.63, meta });
                 }
                 const page = this.page(rec.index), pageNo = Math.floor(rec.index / 512);
                 addQuad((rec.province ? 'city' : rec.seaLabel ? 'sea' : 'p') + pageNo,
@@ -540,14 +456,8 @@ const EUBoardLabels = {
             const mesh = new BABYLON.Mesh('boardLabels:' + key, w.scene), data = new BABYLON.VertexData();
             data.positions = g.positions; data.normals = g.normals; data.uvs = g.uvs; data.indices = g.indices;
             data.applyToMesh(mesh);
-            if (g.rotating) {
-                mesh.setVerticesData('cityAnchor', g.anchors, false, 2);
-                const bounds = mesh.getBoundingInfo().boundingBox;
-                const pad = new BABYLON.Vector3(500, 0, 500);
-                mesh.setBoundingInfo(new BABYLON.BoundingInfo(bounds.minimum.subtract(pad), bounds.maximum.add(pad)));
-            }
             mesh.material = g.mat;
-            mesh.isPickable = !g.rotating && !key.startsWith('sea');
+            mesh.isPickable = !g.shield && !key.startsWith('sea');
             mesh.metadata = mesh.isPickable ? { kind: 'boardLabelBatch', faces: g.faces } : null;
             this.batches.push(mesh);
         }
