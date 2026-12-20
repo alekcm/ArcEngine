@@ -801,13 +801,12 @@ const EUWorld3D = {
                 const disc = BABYLON.MeshBuilder.CreateCylinder('influence:' + up + ':' + inf.realm + ':' + idx,
                     { diameter: d, height: h, tessellation: 24, faceUV }, this.scene);
                 disc.position.set(x, baseY + h * .5, z);
-                disc.rotation.z = -0.34;
                 disc.material = this._crestMat(inf.realm); disc.parent = this._influenceRoot;
                 disc.isPickable = true;
                 disc.metadata = { kind: 'area', name, influence: { realm: inf.realm, value: inf.value } };
                 const edge = BABYLON.MeshBuilder.CreateCylinder('influenceRim:' + up + ':' + idx,
                     { diameter: d * 1.08, height: h * .8, tessellation: 24 }, this.scene);
-                edge.position.set(x, baseY + h * .4, z); edge.rotation.z = -0.34; edge.material = inf.mine ? gold : rim; edge.parent = this._influenceRoot; edge.isPickable = false;
+                edge.position.set(x, baseY + h * .4, z); edge.material = inf.mine ? gold : rim; edge.parent = this._influenceRoot; edge.isPickable = false;
             });
             cores.forEach((c, idx) => {
                 const { x, z } = spots[discs.length + claims.length + idx];
@@ -1195,6 +1194,7 @@ const EUWorld3D = {
     _applySchematic() {
         for (const [name, mesh] of Object.entries(this._tiles)) if (mesh) mesh.setEnabled(!this._schematic);
         for (const mesh of this._cityParts) mesh.setEnabled(!this._schematic);
+        for (const mesh of this._resourceTokens.values()) mesh.setEnabled(!this._schematic);
         for (const rec of Object.values(this._distantOverviewCities || {})) rec.root.setEnabled(this._schematic && rec.visible);
         for (const marker of (this._colonialMarkers || new Map()).values()) this._scaleTerritoryPort(marker);
         for (const rec of this._tokens || []) this._scaleUnitForOverview(rec);
@@ -1339,7 +1339,7 @@ const EUWorld3D = {
         this._siegeLadders.clear();
         this._colonial = new Set(); this._colonialMarkers = new Map(); this._roads = []; this._seaBoundaries = [];
         this._seaBoundaryMat = null; this._seaBoundaryLine = null; this._seaTicks = null;
-        this._cityParts = []; this._portTokens = {}; this._distantOverviewCities = {};
+        this._cityParts = []; this._portTokens = {}; this._distantOverviewCities = {}; this._resourceTokens = new Map();
         this._areaInfluence = new Map(); this._areaClaims = new Map(); this._areaCores = new Map(); this._influenceKey = '';
         this._tradeRoot = null; this._tradeMerchantsRoot = null; this._tradeShipsRoot = null;
         this._tradeNodes = new Map(); this._tradeSlots = new Map(); this._tradeTokenKey = ''; this._tradeLabels = [];
@@ -1738,7 +1738,7 @@ const EUWorld3D = {
         for (const [name, root] of this._siegeLadders) if (!besieged.has(name)) { root.dispose(false, false); this._siegeLadders.delete(name); }
     },
     _resourceTokenMaterial(kind, glyph) {
-        const key = 'cityResource:' + kind;
+        const key = 'cityResource:' + kind + ':' + glyph;
         if (this._materials[key]) return this._materials[key];
         const mat = this._mat(key, kind === 'gold' ? '#d7a52e' : '#bb7522');
         if (typeof BABYLON.DynamicTexture !== 'undefined') {
@@ -1753,29 +1753,59 @@ const EUWorld3D = {
         }
         return mat;
     },
+    /** Place the heraldry and resource markers around the town's disc. The
+     * harbour keeps its coast-facing position; every other marker uses a
+     * distinct slot on the same disc, never the floating name plaque. */
+    _cityDiscLayout(label) {
+        const p = this._map && this._map.provinceByName[label.province];
+        if (!p) return null;
+        const radius = this._cityRadii[p.name] || 16;
+        const status = label.status || {};
+        const entries = [];
+        if (label.owner) entries.push({ kind: 'owner', realm: label.owner });
+        if (status.overlord) entries.push({ kind: 'overlord', realm: status.overlord });
+        if (status.ally) entries.push({ kind: status.allyKind === 'marriage' ? 'marriage' : 'ally', realm: status.ally });
+        if (p.gold) entries.push({ kind: 'gold' });
+        if (status.nprManpower) entries.push({ kind: 'manpower' });
+        const port = this._portTokens && this._portTokens[p.name];
+        const portAngle = port ? Math.atan2(port.position.z - p.z, port.position.x - p.x) : -Math.PI / 2;
+        const count = entries.length + (port ? 1 : 0);
+        const diameter = Math.min(radius * .64, count > 1 ? radius * 1.15 * Math.sin(Math.PI / count) : radius * .64);
+        entries.forEach((entry, i) => {
+            const angle = portAngle + 2 * Math.PI * (i + (port ? 1 : 0)) / Math.max(1, count);
+            entry.x = p.x + Math.cos(angle) * radius * .65;
+            entry.z = p.z + Math.sin(angle) * radius * .65;
+            entry.diameter = diameter;
+        });
+        return entries;
+    },
     _syncCityResourceTokens(view) {
         if (typeof BABYLON === 'undefined' || !this.scene) return;
         if (!this._resourceTokens) this._resourceTokens = new Map();
         const desired = new Map();
-        for (const p of this._map?.provinces || []) {
-            if (p.gold) desired.set(p.name + '|gold', { province: p, kind: 'gold', glyph: '¤' });
-            const count = Math.max(0, Number(view?.nprManpower?.[p.name]) || 0);
-            if (count) desired.set(p.name + '|manpower', { province: p, kind: 'manpower', glyph: '+' + count });
+        for (const label of (typeof EUBoardLabels !== 'undefined' && EUBoardLabels.labels || [])) {
+            if (!label.province) continue;
+            for (const slot of this._cityDiscLayout(label) || []) {
+                if (slot.kind !== 'gold' && slot.kind !== 'manpower') continue;
+                const count = Math.max(0, Number(view?.nprManpower?.[label.province]) || 0);
+                if (slot.kind === 'manpower' && !count) continue;
+                desired.set(label.province + '|' + slot.kind, { label, slot, glyph: slot.kind === 'gold' ? '¤' : '+' + count });
+            }
         }
+        const faceUV = [new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, 1, 1)];
         for (const [key, item] of desired) {
-            if (this._resourceTokens.has(key)) continue;
-            const { province: p, kind, glyph } = item;
-            const radius = this._cityRadii[p.name] || 16;
-            const port = this._portTokens && this._portTokens[p.name];
-            const baseAngle = port ? Math.atan2(port.position.z - p.z, port.position.x - p.x) : 0;
-            const angle = baseAngle + (kind === 'gold' ? Math.PI / 2 : -Math.PI / 2);
-            const diameter = Math.max(10, radius * .82);
-            const coin = BABYLON.MeshBuilder.CreateCylinder('cityResource:' + key, { diameter, height: 3.2, tessellation: 32 }, this.scene);
-            coin.position.set(p.x + Math.cos(angle) * radius * 1.52, 47, p.z + Math.sin(angle) * radius * 1.52);
-            coin.rotation.z = Math.PI / 2 - .32; coin.rotation.y = angle;
-            coin.material = this._resourceTokenMaterial(kind, glyph);
-            coin.isPickable = false; coin.receiveShadows = true;
-            this._resourceTokens.set(key, coin);
+            let coin = this._resourceTokens.get(key);
+            if (!coin) {
+                coin = BABYLON.MeshBuilder.CreateCylinder('cityResource:' + key, { diameter: 1, height: 2.6, tessellation: 24, faceUV }, this.scene);
+                coin.isPickable = true; coin.metadata = { kind: 'province', name: item.label.province };
+                coin.receiveShadows = true;
+                this._resourceTokens.set(key, coin);
+            }
+            coin.material = this._resourceTokenMaterial(item.slot.kind, item.glyph);
+            coin.position.set(item.slot.x, 38.3, item.slot.z);
+            coin.scaling.set(item.slot.diameter, 1, item.slot.diameter);
+            coin.isVisible = !!(this._tiles[item.label.province] && this._tiles[item.label.province].isVisible);
+            coin.setEnabled(!this._schematic);
         }
         for (const [key, mesh] of this._resourceTokens) if (!desired.has(key)) { mesh.dispose(false, false); this._resourceTokens.delete(key); }
     },
@@ -2776,7 +2806,6 @@ const EUWorld3D = {
             if (myId && (w.attacker === myId || w.defender === myId)) enemyRealms.add(w.attacker === myId ? w.defender : w.attacker);
         }
         this._syncSiegeLadders(view, activeWarPairs);
-        this._syncCityResourceTokens(view);
         for (const e of (view.npr && view.npr.enemies) || []) if (e && e.id) enemyRealms.add(e.id);
         const nprAllies = new Map();
         for (const mat of Object.values(view.mats || {})) {
@@ -2874,6 +2903,7 @@ const EUWorld3D = {
                 else EUBoardLabels.setCity(label, shown === 'inactive' ? null : shown, cityStatus.get(label.province) || null);
             }
         }
+        this._syncCityResourceTokens(view);
         const tokens = [];
         for (const army of view.sieges && view.sieges.armies || []) {
             const point = this._armyMapPoint(army.where, army.realm);

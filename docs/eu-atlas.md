@@ -328,11 +328,14 @@ rules localisation.
 
 ## Map inscriptions on the board
 
-City, Area and sea-zone names are now flat 3D plaques, not DOM labels.
-`EUBoardLabels` packs their pre-rendered text into shared atlases and builds
-geographically culled batches. City shields are pre-rendered into a shared
-atlas, with the owner nearest the name; a crown marks the overlord, a star an
-alliance and a heart a royal marriage. The latter two are shown for neutral
+City names are low 3D cartouches and Area and sea-zone names are printed flat
+on the map, not DOM labels. `EUBoardLabels` packs their pre-rendered text into
+shared atlases and builds geographically culled batches. City and Area names
+are fitted to their printed Area outline, moving or shrinking them when needed;
+some source-map town anchors are outside their own Area, so their name can end
+up noticeably displaced. City shields are pre-rendered into a shared atlas and
+sit on the city disc alongside its harbour and resource tokens; a crown marks
+the overlord, a star an alliance and a heart a royal marriage. The latter two are shown for neutral
 Realms, not Realms with a player mat. Clicking a city/Area plaque selects it;
 clicking a shield opens its Realm. Gold, unrest, war, siege, occupation and NPR
 manpower retain board markers. Language changes repaint the name atlas; game
