@@ -22304,8 +22304,15 @@ function relationCardFace(mat, face) {
     if (!face?.cost) return face;
     let cost = face.cost;
     if (face.group === 'ADM-06') cost = { ...cost, adm: Math.max(0, (cost.adm || 0) + (mat.stability || 0)) };
+    // ADM-04's printed asterisk: an active Development Display reduces its
+    // Administrative card cost by one, never below zero.
+    if (face.group === 'ADM-04' && (mat.display || []).some(d => cardById(d.id)?.group === 'ADM-02'))
+        cost = { ...cost, adm: Math.max(0, (cost.adm || 0) - 1) };
     if (face.group === 'DIP-03' && (mat.display || []).some(d => cardById(d.id)?.group === 'DIP-05'))
         cost = { ...cost, dip: Math.max(0, cost.dip - EURulesData.DIPLO.SPY_ALLIANCE_DISCOUNT) };
+    // DIP-06's printed asterisk: an active Spy Network reduces its cost by one.
+    if (face.group === 'DIP-06' && (mat.display || []).some(d => cardById(d.id)?.group === 'DIP-05'))
+        cost = { ...cost, dip: Math.max(0, (cost.dip || 0) - 1) };
     if (face.group === 'DIP-05' && hasContentIdea(mat, 'Efficient Spies')) cost = { ...cost, dip: Math.max(0, (cost.dip || 0) - 1) };
     if (face.group === 'ADM-07' && hasContentIdea(mat, 'Inquisition')) cost = { ...cost, adm: Math.max(0, (cost.adm || 0) - 1), cost: Math.max(0, (cost.cost || 0) - 1) };
     return cost === face.cost ? face : { ...face, cost };
