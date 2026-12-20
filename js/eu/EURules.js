@@ -17666,6 +17666,7 @@ function scriptRun(state) {
         if (s.op === 'botExploreChart') { scriptBotExplore(state, task); continue; }
         if (scriptPeacePackage(state, task)) continue;
         if (scriptMilitaryAccess(state, task)) continue;
+        if (scriptMil08Intercept(state, task)) continue;
         if (scriptBoardPlanner(state, task)) continue;
         if (scriptBattleWindow(state, task)) continue;
         if (scriptCovert(state, task)) continue;
@@ -17900,6 +17901,14 @@ function scriptFinish(state) {
         // `apply` writes the journal line from `result.log` — never twice.
         return { ok: true, log: { kind: p.actionCard ? 'playCard' : 'covert', data: { seat: p.actor, covert: p.covert,
             countered: p.countered || null, steps: p.steps, next, ...(p.actionCard || {}) } } };
+    }
+    if (p.source === 'mil08intercept') {
+        state.contentEvent = p.parent || null;
+        const battle = state.battles.find(x => x.open && x.where === p.where) || null;
+        // An interception is a Battle: the Turn stays. Nobody stepped in, and the
+        // Move ends the Turn exactly as it would have without the window.
+        if (!battle && !p.turnAdvanced) { p.turnAdvanced = true; advanceTurn(state, p.mover); }
+        return { ok: true };
     }
     if (p.source === 'battleWindow') {
         state.contentEvent=p.parent||null;
@@ -26164,6 +26173,13 @@ function executeLandMove(state,seat,cmd,plan,granted=null) {
     const battle=startBattle(state,cmd.to,seat,cmd.from);
     const data={seat,from:cmd.from,to:cmd.to,path:plan.path,units:plan.load,mp:plan.cost,access:plan.access?plan.pay:null,battle:!!battle};
     if(battle&&granted?.spec?.extraDice)Object.assign(battle,{eventDiceKinds:Object.values(cmd.battleDice||{})});
+    // Nothing stood in the Area, but a neighbour may still hold MIL-08 and step
+    // in; the Turn then waits for that Reaction before it is given away.
+    if(!battle&&!parent&&!card){
+        const intercept=mil08InterceptCandidates(state,seat,cmd.to);
+        if(intercept.length){beginMil08Intercept(state,seat,cmd.from,cmd.to,intercept);
+            return {ok:true,battle:null,log:{kind:'move',data:{...data,intercept:intercept.map(c=>c.seat)}}};}
+    }
     if(parent?.source==='movement'){parent.moved=true;if(battle)parent.waitingBattle={seat};parent.steps.push({op:'move',...data});}
     else if(granted){parent.steps.push({op:'move',...data});if(battle)parent.waitingBattle={seat};}
     else if(!battle&&!card)advanceTurn(state,seat);
@@ -26171,6 +26187,63 @@ function executeLandMove(state,seat,cmd,plan,granted=null) {
     // still open keeps the Turn until it is resolved.
     if(card&&!card.move&&!granted&&!parent){delete mat.freeActivations;if(!battle){mat.hasTakenTurn=true;advanceTurn(state,seat);}}
     return {ok:true,battle,log:{kind:'move',data}};
+}
+/** MIL-08, second mode: "Move an Army/Fleet to intercept an Enemy as it enters
+ *  an adjacent Friendly or Neutral Area/Sea Zone." A Realm that holds the card and
+ *  keeps an Army next door may step in and take the defence of an Area the Enemy
+ *  has just entered, when nobody was standing there to fight. */
+function mil08InterceptCandidates(state,moverSeat,where) {
+    const out=[];
+    for(const seat of Object.keys(state.mats).map(Number)) {
+        if(seat===moverSeat)continue;
+        const mat=state.mats[seat];
+        if(!mat||mat.bot)continue;
+        if(!battleCardOf(state,seat,'MIL-08'))continue;
+        // Friendly (own Claim, Town, Colony) or Neutral — never a Hostile Area.
+        if(hostileZone(state,seat,where))continue;
+        const froms=(state.adjacency[where]||[]).filter(a=>a!==where&&!EURules.isOffLimits(state,a)
+            &&(armyAt(mat,a)?.units||[]).some(u=>EURulesData.ARMY.LAND.includes(u.type)&&u.count>0));
+        if(froms.length)out.push({seat,froms});
+    }
+    return out;
+}
+function beginMil08Intercept(state,moverSeat,moverFrom,where,candidates) {
+    const parent=state.contentEvent||null;
+    state.contentEvent={version:EURulesData.EVENT.SCRIPT_VERSION,source:'mil08intercept',id:'MIL08:'+where,
+        title:'MIL-08 · '+where,actor:moverSeat,parent,mover:moverSeat,moverFrom,where,
+        candidates:candidates.length,declined:0,qseq:0,question:null,memory:{root:{}},rejected:{},affected:[],steps:[],
+        tasks:candidates.map(c=>({who:state.mats[c.seat].id,scope:'root',
+            step:{op:'mil08Intercept',seat:c.seat,froms:c.froms}}))};
+    return scriptRun(state);
+}
+function scriptMil08Intercept(state,task) {
+    const s=task.step;
+    if(s.op!=='mil08Intercept')return false;
+    const p=state.contentEvent,mat=matOf(state,task.who),seat=s.seat;
+    if(!p||!mat||mat.bot||!battleCardOf(state,seat,'MIL-08'))return true;
+    const froms=(s.froms||[]).filter(a=>(armyAt(mat,a)?.units||[])
+        .some(u=>EURulesData.ARMY.LAND.includes(u.type)&&u.count>0));
+    // Nobody stepped in: the Move stands and the Turn ends as any Move does.
+    const decline=()=>{p.declined=(p.declined||0)+1;};
+    if(!froms.length){decline();return true;}
+    if(!s.pick){
+        scriptQuestion(state,{...task,step:{...s,label:'MIL-08 · '+mat.name+' · враг вошёл в '+p.where}},'choice',[
+            {id:'no',label:'Не перехватывать',steps:[]},
+            {id:'yes',label:'MIL-08: перехватить из соседней области',steps:[{...s,pick:'yes'}]}]);
+        return true;
+    }
+    if(s.pick==='no'){decline();return true;}
+    if(!s.to){
+        scriptQuestion(state,{...task,step:{...s,label:'MIL-08: откуда перехватить ('+p.where+')'}},'choice',
+            froms.map(a=>({id:a,label:a,steps:[{...s,to:a}]})));
+        return true;
+    }
+    if(!froms.includes(s.to))throw new Error('это направление MIL-08 больше недоступно');
+    if(!playBattleCard(state,seat,'MIL-08'))throw new Error('MIL-08 больше нельзя сыграть');
+    relocateLandArmy(state,mat,s.to,p.where);
+    // The Army that stepped in is the defender, so the Battle now has both sides.
+    startBattle(state,p.where,p.mover,p.moverFrom);
+    return true;
 }
 function queueMilitaryPermission(state,task,mover,area,owners,next,declined) {
     const rows=owners.map(id=>({id,label:'Попросить разрешение · '+realmTitle(id)}));
