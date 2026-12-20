@@ -4133,7 +4133,10 @@ EURules.add('recruit', {
                 }
                 where = portKeyOf(port);
                 const large = buildPort(state, mat, port, line.type === 'lightShip').size === 'large';
-                const perTurn = large ? EURulesData.ARMY.SHIPS_PER_LARGE_PORT : EURulesData.ARMY.SHIPS_PER_PORT;
+                // Press Gangs (DIP-02) builds "up to 2 Ships per Port" instead of the
+                // printed one (two in a Large Port), so the card passes its own cap.
+                const perTurn = ctx.cardRecruit && Number.isInteger(ctx.cardRecruit.shipsPerPort)
+                    ? ctx.cardRecruit.shipsPerPort : large ? EURulesData.ARMY.SHIPS_PER_LARGE_PORT : EURulesData.ARMY.SHIPS_PER_PORT;
                 const already = planned.filter(p => p.where === where && EURulesData.ARMY.SEA.includes(p.type))
                     .reduce((n, p) => n + p.count, 0);
                 if (count + already + (state.turn.recruitNC?.[port.province] || 0) > perTurn) {
@@ -4220,6 +4223,11 @@ EURules.add('recruit', {
         if (exhausted > men - allies) return { ok: false, reason: 'истощённый резерв используется только для регулярных сухопутных отрядов' };
         if (men > reserve.available) return { ok: false, reason: `в резерве только ${reserve.available} отрядов` };
         if (state.contentEvent?.executing?.spec.halfCost) total = Math.ceil(total / 2);
+        // DIP-02 Press Gangs: "Get 1 Ducat off per 4 Ducats spent" — on the Ships it
+        // builds, before the treasury is asked for the money.
+        const discountPer = ctx.cardRecruit && ctx.cardRecruit.shipDiscountPer;
+        let discount = 0;
+        if (discountPer > 0 && total > 0) { discount = Math.floor(total / discountPer); total = round1(total - discount); }
         if (mat.ducats < total) return { ok: false, reason: `нужно ${total} дукатов` };
 
         state.turn.recruitMC = { ...(state.turn.recruitMC || {}), ...capacity };
@@ -6065,6 +6073,34 @@ function effectiveClaims(mat) {
  * there and is worth 1 Prestige in Final Scoring.
  *   {area}
  */
+/**
+ * Place a Core token in an Area where the Realm owns every Province (§7.6,
+ * "Integrate Area"). Cost is the number of active Core tokens, at least one
+ * Administrative Power. Shared by the `coreToken` Action and ADM-02.
+ * @returns {{ok:boolean, reason?:string, cost?:number, active?:number}}
+ */
+function placeCoreToken(state, mat, area) {
+    area = EUGeography.areaName(area, state);
+    if (!area) return { ok: false, reason: 'такой области нет' };
+    if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
+    if (!EURules.ownsAllProvinces(state, mat.id, area)) return { ok: false, reason: 'нужно владеть всеми провинциями области' };
+    const mine = new Set((mat.cores || []).map(c => String(c).toUpperCase()));
+    if (mine.has(String(area).toUpperCase())) return { ok: false, reason: 'здесь уже стоит ваш жетон Core' };
+    const realm = EUPlayers.setupFor(EUPlayers.realm(mat.id), state) || {};
+    const printed = (realm.cores || []).map(c => String(EUGeography.areaName(c, state) || '').toUpperCase());
+    if (printed.includes(String(area).toUpperCase())) return { ok: false, reason: 'все провинции этой области уже ваши исконные (printed Cores)' };
+    const cost = Math.max(1, (mat.cores || []).length);
+    if ((mat.monarch.adm || 0) < cost) return { ok: false, reason: `нужно ${cost} административной власти` };
+    mat.monarch.adm -= cost;
+    for (const other of Object.values(state.mats || {})) {
+        if (!other || other === mat) continue;
+        other.cores = (other.cores || []).filter(c => String(c).toUpperCase() !== String(area).toUpperCase());
+    }
+    mat.cores = (mat.cores || []).concat([area]);
+    return { ok: true, cost, active: mat.cores.length };
+}
+EURules.placeCoreToken = placeCoreToken;
+
 EURules.add('coreToken', {
     hint: 'включить область в державу: жетон Core за адм. власть (Integrate Area)',
     fields: { area: 'string' },
@@ -6075,40 +6111,21 @@ EURules.add('coreToken', {
         const mat = gate.mat;
         const area = EUGeography.areaName(cmd.area, state);
         if (!area) return { ok: false, reason: 'такой области нет' };
-        if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
-        if (!EURules.ownsAllProvinces(state, mat.id, area)) {
-            return { ok: false, reason: 'нужно владеть всеми провинциями области' };
-        }
-        const mine = new Set((mat.cores || []).map(c => String(c).toUpperCase()));
-        if (mine.has(String(area).toUpperCase())) {
-            return { ok: false, reason: 'здесь уже стоит ваш жетон Core' };
-        }
-        // "A Core token cannot be placed in an Area where all Provinces are already
-        // the PR's Core Provinces" (§7.6): the printed cores of the Realm's own sheet.
-        const realm = EUPlayers.setupFor(EUPlayers.realm(mat.id), state) || {};
-        const printed = (realm.cores || []).map(c => String(EUGeography.areaName(c, state) || '').toUpperCase());
-        if (printed.includes(String(area).toUpperCase())) {
-            return { ok: false, reason: 'все провинции этой области уже ваши исконные (printed Cores)' };
-        }
-        const active = (mat.cores || []).length;
-        const cost = Math.max(1, active);
-        if ((mat.monarch.adm || 0) < cost) {
-            return { ok: false, reason: `нужно ${cost} административной власти` };
-        }
-        mat.monarch.adm -= cost;
-        // "Doing so displaces any DNPR token or other Core token … in the same Area."
-        for (const other of Object.values(state.mats || {})) {
-            if (!other || other === mat) continue;
-            other.cores = (other.cores || []).filter(c => String(c).toUpperCase() !== String(area).toUpperCase());
-        }
-        mat.cores = (mat.cores || []).concat([area]);
+        // Every printed requirement is checked before a single Power is spent.
+        const precheck = { ok: true };
+        if (EURules.isOffLimits(state, area)) precheck.ok = false;
+        else if (!EURules.ownsAllProvinces(state, mat.id, area) || (mat.cores || []).some(c => String(c).toUpperCase() === String(area).toUpperCase())) precheck.ok = false;
+        if (!precheck.ok) return placeCoreToken(state, mat, area);
+        const placed = placeCoreToken(state, mat, area);
+        if (!placed.ok) return placed;
         mat.hasTakenTurn = true;
         if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const turned = advanceTurn(state, ctx.seat);
-        return { ok: true, log: { kind: 'core', data: { seat: ctx.seat, area, cost,
-            active: mat.cores.length, next: turned.data.seat === undefined ? null : turned.data.seat } } };
+        return { ok: true, log: { kind: 'core', data: { seat: ctx.seat, area, cost: placed.cost,
+            active: placed.active, next: turned.data.seat === undefined ? null : turned.data.seat } } };
     },
 });
+
 
 /**
  * §17.2 "Selecting New Missions": in the Draw Cards Phase a player may put any
@@ -6705,9 +6722,9 @@ EURules.loanDucatsOf = loanDucatsOf; EURules.loanRepayOf = loanRepayOf;
 /** The Administrative Power one step of Stability costs now: §5.3 base plus current
  * Stability, 1 less for the Papal Controller (§19.2), for an Orthodox Realm stepping
  * -1→0 or 0→+1 (§15), and with the "Church Attendance Duty" Idea. */
-function stabilityIncreaseCost(state, mat) {
+function stabilityIncreaseCost(state, mat, base = EURulesData.STABILITY.INCREASE_BASE) {
     const stab = mat.stability || 0;
-    let cost = EURulesData.STABILITY.INCREASE_BASE + stab;
+    let cost = base + stab;
     if (EURules.curiaController(state)?.realm === mat.id) cost -= EURulesData.CURIA.STABILITY_DISCOUNT;
     if (mat.religion === 'orthodox' && (stab === -1 || stab === 0)) cost -= EURulesData.RELIGION.ORTHODOX_STABILITY_DISCOUNT;
     if (hasContentIdea(mat, 'Church Attendance Duty')) cost -= 1;
@@ -7675,12 +7692,11 @@ EURules.add('fabricateClaims', {
             return { ok: false, reason: `нужно ${dip} дипломатии (щитов ${count} по ${each})` };
         }
         mat.monarch.dip -= dip;
-        for (let i = 0; i < count; i++) mat.claims.push(area);
-        mat.hasTakenTurn = true;
-        const turned = advanceTurn(state, ctx.seat);
-        return { ok: true, log: { kind: 'fabricateClaims', data: {
-            seat: ctx.seat, area, count, each, dip, battleground: bg.has(area),
-            next: turned.data.seat } } };
+        // §05 "Covert Actions": Fabricate Claims is a Covert Action — the
+        // Counterespionage window comes before the Claims reach the map, and the
+        // Diplomatic Power stays paid even if the Action is countered.
+        return beginCovertWindow(state, ctx.seat, { kind: 'claims', area, count, each, dip },
+            { advanceTurn: true, extra: { each, dip, battleground: bg.has(area), claims: true } });
     },
 });
 
@@ -10151,11 +10167,18 @@ EURules.add('move', {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
         if (!isActive(state, ctx.seat) || gate.mat.hasPassed) return { ok: false, reason: 'сейчас не ваш ход' };
-        if (battleAt(state)) return {ok:false,reason:'сначала закончите открытые бои'};
+        // MIL-03 Logistics Master: "resolve Battles after completing all movement",
+        // so a Battle started by one of its Activations does not stop the next one.
+        const free = gate.mat.freeActivations && gate.mat.freeActivations.move > 0 ? gate.mat.freeActivations : null;
+        const openBattle = battleAt(state);
+        if (openBattle && !free?.battlesAfter) return {ok:false,reason:'сначала закончите открытые бои'};
+        if (openBattle && free && openBattle.attacker !== ctx.seat) return {ok:false,reason:'сначала закончите открытые бои'};
         if (EURules.isOffLimits(state, cmd.to) || (cmd.via && EURules.isOffLimits(state, cmd.via))) {
             return { ok: false, reason: 'область вне игры по сценарию' };
         }
-        const plan = landMovePlan(state, ctx.seat, cmd); if (!plan.ok) return plan;
+        const plan = landMovePlan(state, ctx.seat, cmd, null, null,
+            free?.ignoreMountain ? { ignoreMountain: true } : null);
+        if (!plan.ok) return plan;
         if (!plan.needsDecision) return executeLandMove(state, ctx.seat, cmd, plan);
         const parent = state.contentEvent, granted = parent?.executing;
         const task = { who: gate.mat.id, scope: 'root', step: { op: 'landMove', request: cmd,
@@ -10377,6 +10400,9 @@ function scriptBattleEffect(state, task) {
         const slot = armyAt(mat, battle.where).units.find(u => u.type === row.type && !!u.mercenary === row.mercenary && !!u.allied === row.allied);
         if (slot.hurt && (row.health === 'damaged' || s.dropShip)) slot.hurt--;
         takeUnits(mat, battle.where, row.type, 1, row.mercenary, row.allied);
+        // MIL-11 "Regain a Unit lost as a Casualty in this Battle Round": the round
+        // keeps the exact Unit it took, not just its type.
+        (loss.rows ||= []).push({ type: row.type, mercenary: !!row.mercenary, allied: !!row.allied });
         if (battle.resolution.sea) { loss.sunk = (loss.sunk || 0) + 1; loss.types.push(row.type); }
         else if (!row.mercenary && !row.allied && !mat.bot) { mat.manpowerExhausted++; loss.exhausted = (loss.exhausted || 0) + 1; }
     }
@@ -10447,6 +10473,10 @@ function continueBattleRound(state, battle) {
         const stay=battle.sea?[...EUColonies.seasOfArea(cap,state)].includes(battle.where):cap===battle.where||held.length===1&&held[0]===battle.where;
         if(!stay&&sideUnits(state,battle,side.commander)<sideUnits(state,battle,other.commander))f.count=0;
     }
+    // Step 6 reads the Round's Casualties (MIL-11); the resolution object itself
+    // must not survive into the retreat window.
+    battle.roundLosses = Object.fromEntries(Object.entries(r.losses || {})
+        .map(([seat, loss]) => [seat, (loss.rows || []).slice()]).filter(([, rows]) => rows.length));
     delete battle.resolution;
     if(!sideUnits(state,battle,battle.attacker)||!sideUnits(state,battle,battle.defender)) {
         const end=finishBattle(state,battle,dice.attacker,dice.defender);Object.assign(end.log.data,details);return {...end,dice};
@@ -10502,7 +10532,9 @@ EURules.retreatOptions = (state, battle, seat, allowPermission = false) => {
  */
 EURules.add('retreat', {
     hint: 'отступить из боя: потерять ещё один отряд и уйти в соседнюю область',
-    fields: { where: 'string', to: 'string?', access: 'string?' },
+    // `mil11` is the printed MIL-11 step-6 mode: recover a Casualty and retreat
+    // without the extra loss, and/or take one Ill Health token off the Leader.
+    fields: { where: 'string', to: 'string?', access: 'string?', mil11: 'bool?', regain: 'bool?', health: 'bool?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -10520,6 +10552,22 @@ EURules.add('retreat', {
         if(!seaWhere){const access=retreatAccess(state,mat,to);if(access.cost){const payment=cmd.access||(access.influence?'influence':'ducats');
             if(payment==='influence'&&access.influence)removeInfluence(state,mat,1,new Set([to]));
             else if(payment==='ducats'&&mat.ducats>=3)mat.ducats-=3;else return {ok:false,reason:'неверная оплата Military Access'};}}
+        if (cmd.mil11) {
+            // MIL-11 step 6: "Regain a Unit lost as a Casualty in this Battle
+            // Round and Retreat ... without suffering an additional Casualty,
+            // and/or Remove 1 Ill Health token sustained by your General/Admiral."
+            const played = playBattleCard(state, ctx.seat, 'MIL-11');
+            if (!played) return { ok: false, reason: 'нужна оплаченная карта MIL-11 в руке' };
+            const back = (battle.roundLosses?.[ctx.seat] || []).pop();
+            if (cmd.regain !== false && back) addUnits(mat, battle.where, back.type, 1, back.mercenary, back.allied);
+            const leader = battleLeaderMat(mat, battle);
+            const role = battle.sea ? 'admiral' : 'general';
+            if (cmd.health !== false && leader?.[role]?.illHealth > 0) leader[role].illHealth -= 1;
+            if (battle.roundLosses?.[ctx.seat]?.length === 0) delete battle.roundLosses[ctx.seat];
+            battle.resolution = { kind: 'retreat', sea: seaWhere, seat: ctx.seat, to,
+                losses: { [ctx.seat]: { removed: 0, exhausted: 0, sunk: 0, types: [] } }, mil11: played.card.id };
+            return continueBattleRound(state, battle);
+        }
         battle.resolution = { kind: 'retreat', sea: seaWhere, seat: ctx.seat, to,
             losses: { [ctx.seat]: { removed: 0, exhausted: 0, sunk: 0, types: [] } } };
         return battleProcedure(state, battle, [{ who: mat.id, step: { op: 'battleCasualties', battle: battle.id,
@@ -17551,6 +17599,7 @@ function scriptRun(state) {
         if (scriptMilitaryAccess(state, task)) continue;
         if (scriptBoardPlanner(state, task)) continue;
         if (scriptBattleWindow(state, task)) continue;
+        if (scriptCovert(state, task)) continue;
         if (scriptHreProcedure(state, task)) continue;
         if (scriptCtaResolution(state, task)) continue;
         if (scriptPhaseProcedure(state, task)) continue;
@@ -17774,6 +17823,15 @@ function scriptFinish(state) {
         return { ok: true, log: { kind: 'alliedReturn', data: { steps: p.steps } } };
     }
     if (['election', 'trade', 'ideaEffect'].includes(p.source)) { state.contentEvent = null; return { ok: true }; }
+    if (p.source === 'covert') {
+        state.contentEvent = null;
+        const mat = state.mats[p.actor];
+        let next = null;
+        if (p.advanceTurn !== false) next = endCovertTurn(state, p.actor)?.data?.seat ?? null;
+        // `apply` writes the journal line from `result.log` — never twice.
+        return { ok: true, log: { kind: p.actionCard ? 'playCard' : 'covert', data: { seat: p.actor, covert: p.covert,
+            countered: p.countered || null, steps: p.steps, next, ...(p.actionCard || {}) } } };
+    }
     if (p.source === 'battleWindow') {
         state.contentEvent=p.parent||null;
         const battle=state.battles.find(b=>b.id===p.battle);
@@ -18762,10 +18820,45 @@ function scriptDdExtra(state, task, h) {
         p.steps.push({ op: 'playDiscardCard', who: mat.id, card: id }); return true;
     }
     if (s.op === 'drawKeep') {
-        // 465B: draw `count` of one deck, keep `keep`, discard the rest.
+        // 465B: draw `count` of one deck, keep `keep`, discard the rest. With
+        // `each`, every drawn card has a deck of its own — the ADM-01 Reforms
+        // Action draws "2 Action Cards, each of any type".
         if (!mat) return true;
+        const hand = handOf(state, seatOfRealm(state, mat.id));
+        if (s.each) {
+            const drawn = s.drawn || [], decks = s.decks || [];
+            if (!s.drawn) {
+                if (decks.length < (s.count || 2)) {
+                    const open = ['adm', 'dip', 'mil'].filter(deck => drawableDeck(state, deck.toUpperCase()));
+                    if (!open.length) return true;
+                    scriptQuestion(state, task, 'choice', open.map(deck => ({ id: 'deck:' + deck, label: 'Взять карту ' + deck.toUpperCase(),
+                        steps: [{ ...s, decks: decks.concat([deck]) }] })));
+                    return true;
+                }
+                const rows = [];
+                for (const deck of decks) {
+                    const id = drawOne(state, deck.toUpperCase(), hand);
+                    if (id) rows.push(hand.at(-1).instance);
+                }
+                if (!rows.length) return true;
+                scriptQueue(state, [{ ...s, drawn: rows }], task);
+                return true;
+            }
+            const keep = s.keep || 1, cards = hand.filter(c => drawn.includes(c.instance));
+            if (cards.length <= keep) { for (const c of cards) c.paid = true; return true; }
+            if (!s.chosen) {
+                scriptQuestion(state, task, 'choice', cards.map(c => ({ id: c.instance, label: cardById(c.id)?.title || c.id,
+                    steps: [{ ...s, chosen: c.instance }] })));
+                return true;
+            }
+            for (const c of cards) {
+                if (c.instance === s.chosen) c.paid = true;
+                else { hand.splice(hand.indexOf(c), 1); const pile = state.decks[deckOf(cardById(c.id))]; if (pile) pile.discard.push(c.id); }
+            }
+            return true;
+        }
         if (!s.deck) { scriptQuestion(state, task, 'choice', ['adm', 'dip', 'mil'].map(deck => ({ id: deck, label: deck, steps: [{ ...s, deck }] }))); return true; }
-        const key = s.deck.toUpperCase(), hand = handOf(state, seatOfRealm(state, mat.id));
+        const key = s.deck.toUpperCase();
         if (!s.drawn) {
             const drawn = [];
             for (let i = 0; i < (s.count || 2); i++) { const id = drawOne(state, key, hand); if (id) drawn.push(hand.at(-1).instance); }
@@ -22207,11 +22300,120 @@ function discardDisplay(state, mat, id) {
 
 // Display-card actions needed by Event/Mission rewards (MIL-05, DIP-05).
 // The view supplies the same legal targets that the command validates.
+/**
+ * The Recruit form a card publishes when it grants a Recruit Action (MIL-03,
+ * MIL-10, DIP-02 Press Gangs): the same fields the Event machinery offers, so
+ * one Action cannot mean two different things.
+ * @param {{sea?:boolean, exhaustedMax?:number, where?:string[]}} opts
+ */
+function cardRecruitFields(state, mat, opts = {}) {
+    // Recruiting happens in your own Areas (and a vassal's): the form lists those.
+    const areas = opts.where || scriptAreas(state, mat.id).filter(a => !EURules.isOffLimits(state, a));
+    const fields = [{ name: 'lines', kind: 'rows', min: 1, columns: [
+        { name: 'type', options: opts.sea ? EURulesData.ARMY.SEA : EURulesData.ARMY.LAND },
+        { name: 'where', options: areas },
+        { name: 'count', kind: 'number', min: 1, max: EURulesData.MISSIONS.SHIP_SUPPLY },
+        ...(opts.sea ? [] : [{ name: 'mercenary', kind: 'bool' }]),
+        { name: 'sources', kind: 'set', optional: true, label: 'Провинции MC (пусто — подобрать допустимые)',
+            options: EURules.recruitSources(state, seatOfRealm(state, mat.id)) },
+    ] }];
+    if (opts.exhaustedMax) fields.push({ name: 'exhausted', kind: 'number', min: 0, max: opts.exhaustedMax,
+        label: 'Из истощённого резерва (до ' + opts.exhaustedMax + ')' });
+    return fields;
+}
+
+/** The Monarch Power pool a Display Card's Actions are paid from — its own deck/** The Monarch Power pool a Display Card's Actions are paid from — its own deck
+ * (rules/06: the printed number is Monarch Power of the card's type). */
+function displayPool(face) {
+    const deck = String((face && face.deck) || '').toUpperCase();
+    return deck === 'DIP' ? 'dip' : deck === 'MIL' ? 'mil' : 'adm';
+}
+
+/** The Small Towns a Develop Province Action may turn large: mine, in an Area
+ * where I own every Province (§7.5, ADM-02). */
+function displaySmallTowns(state, mat) {
+    return cardSmallTowns(mat, cardFullAreas(state, mat));
+}
+
+/** The calm Towns/Vassals that can take one more Unrest token (§14.1). */
+function calmTokensOf(mat) {
+    return cardTokensOf(mat).filter(t => !t.unrest).map(t => ({ id: t.kind + ':' + t.name, label: t.name }));
+}
+
+/** Leaders printed on Action cards lying in the discards — MIL-06 "Pick and
+ * assign any General from the discards" (a Leader that may command at all). */
+function cardDiscardLeaders(state, mat) {
+    const rows = [];
+    for (const deck of EURulesData.CARDS.DECKS) {
+        const pile = (state.decks[deck] || {}).discard || [];
+        for (const id of pile.slice(-EURulesData.CARD.EDUCATION_DISCARD_LOOK)) {
+            const face = cardById(id), ch = face && face.character;
+            if (!ch || ch.kind !== 'leader' || ch.appoint == null) continue;
+            if (rows.some(r => r.id === id)) continue;
+            const as = leaderRoleOf(ch, mat);
+            if (!as) continue;
+            rows.push({ id, face, as });
+        }
+    }
+    return rows;
+}
+
+/** Which command slot a Leader card takes: Admiral for a naval banner, General
+ * otherwise — and only into a slot that is empty (§09a, one Leader a side). */
+function leaderRoleOf(ch, mat) {
+    const admiral = /naval|sail|fleet/i.test(String(ch.dice || ''));
+    const role = admiral ? 'admiral' : 'general';
+    return mat[role] ? null : role;
+}
+
+/**
+ * ADM-01 "Increase Stability": the Display Card prints 3 Monarch Power adjusted
+ * by current Stability — the same ladder as the basic Action (§5.3/§7.3), only
+ * with a base of its own.
+ */
+function displayStabilityCost(state, mat) {
+    return stabilityIncreaseCost(state, mat, EURulesData.DISPLAY.CENTRAL_STABILITY_POWER);
+}
+
+/** Replace one of the drawn cards of a Reforms draw: the decks that still hold
+ * a card of any type. */
+function drawableDecks(state) {
+    return EURulesData.CARDS.DECKS.filter(deck => drawableDeck(state, deck));
+}
+
+/** A Pirate into one Maritime Trade Node (§12.4 "Pirates"), on the same table
+ * the Trade Action reads. */
+function placePirate(state, nodeId) {
+    const table = tradeTable(state);
+    table.pirates = table.pirates || {};
+    table.pirates[nodeId] = (table.pirates[nodeId] || 0) + EURulesData.EVENT.SECONDARY.PIRATE_SHIPS;
+    return table.pirates[nodeId];
+}
+
+/** Take one Pirate Ship back out of a Node. */
+function removePirate(state, nodeId) {
+    const table = tradeTable(state);
+    if (!table.pirates || !(table.pirates[nodeId] > 0)) return false;
+    table.pirates[nodeId] -= 1;
+    return true;
+}
+
+/** The Nodes where a Pirate may be placed: Maritime Nodes (§12.4), by id. */
+function pirateNodeIds(state) {
+    return [...new Set(EUTrade.nodes().filter(n => n.maritime).map(n => n.id))].sort();
+}
+
+/** The Nodes that hold a Pirate Ship now. */
+function pirateHoldingNodeIds(state) {
+    const pirates = tradeTable(state).pirates || {};
+    return Object.keys(pirates).filter(id => pirates[id] > 0).sort();
+}
+
 function displayDecisions(state, seat) {
     const mat = state.mats[seat]; if (!mat || state.phase !== 'play') return [];
     const active = isActive(state, seat) && !state.contentEvent && !battleAt(state);
     const opponents = Object.values(state.mats).filter(m => m !== mat);
-    const target = (label, options, count = 1, repeated = false) => ({ key: 'pick', label, options, count, repeated });
+    const target = (label, options, count = 1, repeated = false, extra = {}) => ({ key: 'pick', label, options, count, repeated, ...extra });
     return (mat.display || []).flatMap(d => {
         const face = cardById(d.id), left = d.uses - (d.used || 0), variants = [];
         if (face?.group === 'DIP-05' && active && left >= 1 && mat.monarch.dip >= EURulesData.DISPLAY.SPY_POWER) {
@@ -22223,6 +22425,94 @@ function displayDecisions(state, seat) {
             }
             const influence = opponents.flatMap(m => (m.influence || []).filter(i => i.value > 0 && influenceIn(mat, i.area) < EURulesData.DIPLO.INFLUENCE_MAX).map(i => JSON.stringify([m.id, i.area])));
             if (influence.length) variants.push({ id: 'sabotage', label: 'Подорвать репутацию · 2 DIP / 1 использование', choices: [target('Чужое влияние', influence)] });
+        }
+        if (face?.group === 'ADM-01' && active) {
+            // Central Authority: 3* Stability, 1 Reforms, 1 War Taxes (2 uses).
+            const cost = displayStabilityCost(state, mat);
+            if ((mat.stability || 0) < EURulesData.STABILITY.MAX && mat.monarch.adm >= cost) {
+                variants.push({ id: 'stability', label: `Increase Stability · ${cost} ADM / 1 использование`, choices: [] });
+            }
+            if (left >= 1 && mat.monarch.adm >= EURulesData.DISPLAY.REFORMS_POWER) {
+                variants.push({ id: 'reforms', label: `Reforms · ${EURulesData.DISPLAY.REFORMS_POWER} ADM / 1 использование`, choices: [] });
+            }
+            const calm = calmTokensOf(mat);
+            if (left >= EURulesData.DISPLAY.WAR_TAX_USES && mat.monarch.adm >= EURulesData.DISPLAY.WAR_TAX_POWER && calm.length) {
+                variants.push({ id: 'warTaxes', label: `War Taxes · ${EURulesData.DISPLAY.WAR_TAX_POWER} ADM / ${EURulesData.DISPLAY.WAR_TAX_USES} использования`,
+                    choices: [target('Город или вассал получает беспорядки', calm.map(c => c.id), 1, false,
+                        { labels: Object.fromEntries(calm.map(c => [c.id, c.label])) })] });
+            }
+        }
+        if (face?.group === 'ADM-02' && active) {
+            // Development: 1 Develop Province (2 uses), X Integrate Area, 1 Missionaries.
+            const towns = displaySmallTowns(state, mat);
+            if (left >= EURulesData.DISPLAY.DEVELOP_USES && mat.monarch.adm >= EURulesData.DISPLAY.DEVELOP_POWER && towns.length) {
+                variants.push({ id: 'develop', label: `Develop Province · ${EURulesData.DISPLAY.DEVELOP_POWER} ADM / ${EURulesData.DISPLAY.DEVELOP_USES} использования`,
+                    choices: [target('Малый город в полностью своей области', towns.map(t => 'town:' + t.name), 1)] });
+            }
+            const coreCost = Math.max(EURulesData.DISPLAY.INTEGRATE_POWER, (mat.cores || []).length);
+            const areas = cardFullAreas(state, mat).filter(area => !(mat.cores || []).some(c => String(c).toUpperCase() === area));
+            if (mat.monarch.adm >= coreCost && areas.length) {
+                variants.push({ id: 'integrate', label: `Integrate Area · ${coreCost} ADM / 1 использование`,
+                    choices: [target('Область для жетона Core', areas)] });
+            }
+            const convert = cardFullAreas(state, mat).filter(area => EURules.convertCheck(state, mat.id, area).ok);
+            if (mat.monarch.adm >= EURulesData.DISPLAY.MISSIONARY_POWER && convert.length) {
+                variants.push({ id: 'missionaries', label: `Missionaries · ${EURulesData.DISPLAY.MISSIONARY_POWER} ADM / 1 использование`,
+                    choices: [target('Область для смены религии', convert)] });
+            }
+        }
+        if (face?.group === 'DIP-02' && active) {
+            // Naval Traditions: 1 Letter of Marque, 1 Press Gangs, 1 Navigators.
+            const nodes = pirateNodeIds(state);
+            if (mat.monarch.dip >= EURulesData.DISPLAY.MARQUE_POWER && nodes.length) {
+                const choices = [target('Торговый узел для пирата', nodes, 1)];
+                const holding = pirateHoldingNodeIds(state);
+                if (holding.length) choices.push(target('Снять другого пирата (необязательно)', holding, 1, false, { optional: true }));
+                variants.push({ id: 'marque', label: `Letter of Marque · ${EURulesData.DISPLAY.MARQUE_POWER} DIP / 1 использование`, choices });
+            }
+            // Only the Ports where a Ship may actually be laid down: a friendly
+            // Port of the Realm that its own Recruit Action would accept.
+            const ports = EURules.portsOf(state, mat).filter(key => {
+                const port = portOfKey(state, key);
+                return !!port && !!buildPort(state, mat, port, true);
+            });
+            if (mat.monarch.dip >= EURulesData.DISPLAY.PRESS_POWER && ports.length) {
+                variants.push({ id: 'pressGangs', label: `Press Gangs · ${EURulesData.DISPLAY.PRESS_POWER} DIP / 1 использование · до ${EURulesData.DISPLAY.PRESS_SHIPS_PER_PORT} кораблей на порт`, choices: [],
+                    action: { command: 'recruit', fields: [{ name: 'lines', kind: 'rows', min: 1, columns: [
+                        { name: 'type', options: EURulesData.ARMY.SEA },
+                        { name: 'where', options: ports },
+                        { name: 'count', kind: 'number', min: 1, max: EURulesData.DISPLAY.PRESS_SHIPS_PER_PORT },
+                    ] }] } });
+            }
+            const distant = EUGeography.snapshot(state).areas.filter(a => a.distant && !EURules.isOffLimits(state, a.name)).map(a => a.name);
+            if (mat.monarch.dip >= EURulesData.DISPLAY.NAVIGATOR_POWER && distant.length) {
+                variants.push({ id: 'navigators', label: `Navigators · ${EURulesData.DISPLAY.NAVIGATOR_POWER} DIP / 1 использование`, choices: [],
+                    action: { command: 'explore', fields: [
+                        { name: 'area', options: distant },
+                        { name: 'rerolls', kind: 'number', min: 0, max: EURulesData.COLONIES.REROLLS_MAX },
+                    ] } });
+            }
+        }
+        if (face?.group === 'MIL-06' && left >= 1) {
+            // Military Traditions: 1 Superior Cavalry (Reaction), 1 Veterans (Battle
+            // Action), 1 Military Education, with the Battle's own Action window.
+            const battle = battleAt(state);
+            const inWindow = battle && battle.window === 'actions' && battle.windowSeat === seat && !battle.sea
+                && [battle.attacker, battle.defender].includes(seat);
+            if (inWindow && mat.monarch.mil >= EURulesData.DISPLAY.CAVALRY_POWER
+                && !(battle.cavalryRound && battle.cavalryRound[seat] === battle.round)) {
+                variants.push({ id: 'superiorCavalry', label: `Superior Cavalry · ${EURulesData.DISPLAY.CAVALRY_POWER} MIL / 1 использование`, choices: [] });
+            }
+            if (inWindow && mat.monarch.mil >= EURulesData.DISPLAY.VETERANS_POWER
+                && !(battle.veteransRound && battle.veteransRound[seat] === battle.round)) {
+                variants.push({ id: 'veterans', label: `Veterans · ${EURulesData.DISPLAY.VETERANS_POWER} MIL / 1 использование`, choices: [] });
+            }
+            const leaders = cardDiscardLeaders(state, mat);
+            if (active && mat.monarch.mil >= EURulesData.DISPLAY.EDUCATION_POWER && leaders.length) {
+                variants.push({ id: 'education', label: `Military Education · ${EURulesData.DISPLAY.EDUCATION_POWER} MIL / 1 использование`,
+                    choices: [target('Полководец из сброса', leaders.map(r => r.id), 1, false,
+                        { labels: Object.fromEntries(leaders.map(r => [r.id, `${r.face.character.name} · ${r.as}`])) })] });
+            }
         }
         if (face?.group === 'MIL-05' && left >= 1) {
             const battle = battleAt(state);
@@ -22238,64 +22528,1012 @@ function displayDecisions(state, seat) {
     });
 }
 EURules.add('useDisplay', {
-    hint: 'выполнить действие карты на столе',
-    fields: { id: 'string', reward: 'string', targets: 'object?' },
+    hint: 'выполнить действие Display Card (обычное действие тратит ход; боевое — нет)',
+    fields: { id: 'string', reward: 'string', targets: 'object?', action: 'object?' },
     apply(state, cmd, ctx) {
         const mat = state.mats[ctx.seat], row = displayDecisions(state, ctx.seat).find(d => d.id === cmd.id);
-        const variant = row?.decision.variants.find(v => v.id === cmd.reward);
+        const variant = row && row.decision.variants.find(v => v.id === cmd.reward);
         if (!variant) return { ok: false, reason: 'это действие Display Card сейчас недоступно' };
-        const picks = cmd.targets?.pick || [];
-        if (Object.keys(cmd.targets || {}).some(k => k !== 'pick') || !Array.isArray(picks)) return { ok: false, reason: 'неверный набор целей' };
-        const choice = variant.choices[0];
-        if (picks.length !== (choice?.count || 0) || picks.some(id => !choice?.options.includes(id)) || choice && !choice.repeated && new Set(picks).size !== picks.length) return { ok: false, reason: 'выберите допустимые цели действия' };
+        const targets = cmd.targets && typeof cmd.targets === 'object' && !Array.isArray(cmd.targets) ? cmd.targets : {};
+        const picks = Array.isArray(targets.pick) ? targets.pick : [];
+        // Every published choice is answered the way `playCard` answers one: no
+        // missing pick, no spare pick, no pick outside the printed list. The
+        // action is refused before any Power is spent.
+        if (Object.keys(targets).some(key => !variant.choices.some(c => c.key === key))) return { ok: false, reason: 'лишняя цель действия' };
+        for (const c of variant.choices) {
+            const values = targets[c.key] || [];
+            if (!Array.isArray(values) || (c.optional ? values.length > c.count : values.length !== c.count)
+                || values.some(v => !c.options.includes(v)) || !c.repeated && new Set(values).size !== values.length) {
+                return { ok: false, reason: 'выберите допустимые цели действия' };
+            }
+        }
         const display = mat.display.find(d => d.id === cmd.id), face = cardById(display.id), cfg = EURulesData.DISPLAY;
-        // Choice labels are public board entities; save the resolved names before
-        // indices in another Realm's token arrays can change.
-        const targetDetails = picks.map(id => {
+        const pool = displayPool(face);
+        // Choice labels are public board entities; resolve the names before the
+        // indices they name can move (another Realm's token arrays).
+        const details = Object.entries(targets).flatMap(([key, values]) => (values || []).map(id => {
+            const choice = variant.choices.find(c => c.key === key);
             if (choice?.labels?.[id]) return choice.labels[id];
-            if (cmd.reward === 'sabotage') { const pair = JSON.parse(id); return pair[1]; }
+            if (cmd.reward === 'sabotage' && key === 'pick') { const pair = JSON.parse(id); return pair[1]; }
             return id;
-        });
-        let uses = 1, power = cfg.SPY_POWER;
+        }));
+        const spend = amount => {
+            if ((mat.monarch[pool] || 0) < amount) return false;
+            mat.monarch[pool] -= amount;
+            return true;
+        };
+        const restore = amount => { mat.monarch[pool] = (mat.monarch[pool] || 0) + amount; };
+        const close = (data = {}, opts = {}) => {
+            const uses = opts.uses ?? 1;
+            display.used = (display.used || 0) + uses;
+            if (display.used >= display.uses) {
+                mat.display = mat.display.filter(d => d !== display);
+                const deck = deckOf(face);
+                if (deck && state.decks[deck]) state.decks[deck].discard.push(display.id);
+                if (face.group === 'DIP-05') mat.spyNetworksUsed = (mat.spyNetworksUsed || 0) + 1;
+            }
+            if (opts.keepTurn !== true) {
+                mat.hasTakenTurn = true;
+                if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
+                advanceTurn(state, ctx.seat);
+            }
+            return { ok: true, log: { kind: 'displayAction', data: { seat: ctx.seat, card: display.id, action: cmd.reward,
+                uses, power: opts.power ?? 0, pool, targets: picks, targetDetails: details, ...data } } };
+        };
+        if (face.group === 'ADM-01') {
+            // Central Authority — 3* Increase Stability, 1 Reforms, 1 War Taxes.
+            if (cmd.reward === 'stability') {
+                if ((mat.stability || 0) >= EURulesData.STABILITY.MAX) return { ok: false, reason: 'стабильность уже на пределе' };
+                const cost = displayStabilityCost(state, mat);
+                if (!spend(cost)) return { ok: false, reason: `нужно ${cost} административной власти` };
+                mat.stability = (mat.stability || 0) + 1;
+                return close({ stability: mat.stability, adjustment: cost - cfg.CENTRAL_STABILITY_POWER }, { power: cost });
+            }
+            if (cmd.reward === 'reforms') {
+                if (!spend(cfg.REFORMS_POWER)) return { ok: false, reason: `нужно ${cfg.REFORMS_POWER} административной власти` };
+                // The two cards and the kept one are the card's own procedure: a
+                // draw of any type for each card, then the discard of the other.
+                const started = scriptBegin(state, { ...face, title: face.title,
+                    program: { script: [{ op: 'drawKeep', count: cfg.REFORMS_DRAW, keep: cfg.REFORMS_KEEP, each: true }] } },
+                    null, ctx.seat, { source: 'actionCard', actionCard: { card: face.id, title: face.title,
+                        price: { power: { [pool]: cfg.REFORMS_POWER }, ducats: 0 }, reform: true } });
+                if (!started.ok) { restore(cfg.REFORMS_POWER); return started; }
+                return close({ reform: true }, { power: cfg.REFORMS_POWER, keepTurn: true });
+            }
+            if (cmd.reward === 'warTaxes') {
+                if (display.uses - (display.used || 0) < cfg.WAR_TAX_USES) return { ok: false, reason: `нужно ${cfg.WAR_TAX_USES} использования карты` };
+                const unrest = picks[0];
+                const at = String(unrest || '').indexOf(':'), kind = String(unrest || '').slice(0, at), name = String(unrest || '').slice(at + 1);
+                const token = (kind === 'vassal' ? mat.vassals : mat.towns || []).find(t => t.name === name);
+                if (!token) return { ok: false, reason: 'выберите свой город или вассала без беспорядков' };
+                if (!spend(cfg.WAR_TAX_POWER)) return { ok: false, reason: `нужно ${cfg.WAR_TAX_POWER} административной власти` };
+                token.unrest = true;
+                const ducats = cardDeployed(mat);
+                mat.ducats = round1((mat.ducats || 0) + ducats);
+                return close({ ducats, unrest: token.name }, { power: cfg.WAR_TAX_POWER, uses: cfg.WAR_TAX_USES });
+            }
+            return { ok: false, reason: 'такого действия у карты нет' };
+        }
+        if (face.group === 'ADM-02') {
+            // Development — the three Actions of an Area where I own everything.
+            if (cmd.reward === 'develop') {
+                if (display.uses - (display.used || 0) < cfg.DEVELOP_USES) return { ok: false, reason: `нужно ${cfg.DEVELOP_USES} использования карты` };
+                const town = displaySmallTowns(state, mat).find(t => 'town:' + t.name === picks[0]);
+                if (!town) return { ok: false, reason: 'выберите свой малый город в полностью своей области' };
+                if (!spend(cfg.DEVELOP_POWER)) return { ok: false, reason: `нужно ${cfg.DEVELOP_POWER} административной власти` };
+                town.size = 'large';
+                return close({ town: town.name, area: town.area || null }, { power: cfg.DEVELOP_POWER, uses: cfg.DEVELOP_USES });
+            }
+            if (cmd.reward === 'integrate') {
+                const placed = placeCoreToken(state, mat, picks[0]);
+                if (!placed.ok) return placed;
+                return close({ area: picks[0], core: placed.cost }, { power: placed.cost });
+            }
+            if (cmd.reward === 'missionaries') {
+                const area = EUGeography.areaName(picks[0], state);
+                const check = area && EURules.convertCheck(state, mat.id, area);
+                if (!check || !check.ok) return { ok: false, reason: check ? check.reason : 'такой области нет' };
+                if (!spend(cfg.MISSIONARY_POWER)) return { ok: false, reason: `нужно ${cfg.MISSIONARY_POWER} административной власти` };
+                const faith = missionRealmFaith(state, mat.id);
+                EURules.setFaith(state, area, faith);
+                return close({ area, faith }, { power: cfg.MISSIONARY_POWER });
+            }
+            return { ok: false, reason: 'такого действия у карты нет' };
+        }
+        if (face.group === 'DIP-02') {
+            // Naval Traditions — Marque, Press Gangs, Navigators.
+            if (cmd.reward === 'marque') {
+                const place = tradeNodeId(state, picks[0]);
+                if (!place || !pirateNodeIds(state).includes(place)) return { ok: false, reason: 'пирата ставят в морской торговый узел' };
+                const other = targets.pick && targets.pick[1] ? tradeNodeId(state, targets.pick[1]) : null;
+                if (other && other === place) return { ok: false, reason: 'снять пирата можно только в другом узле' };
+                if (!spend(cfg.MARQUE_POWER)) return { ok: false, reason: `нужно ${cfg.MARQUE_POWER} дипломатической власти` };
+                const ships = placePirate(state, place);
+                const removed = other && removePirate(state, other) ? other : null;
+                return close({ node: place, ships, removed }, { power: cfg.MARQUE_POWER });
+            }
+            if (cmd.reward === 'pressGangs') {
+                const action = cmd.action && cmd.action.t === 'recruit' && Array.isArray(cmd.action.lines)
+                    ? { t: 'recruit', lines: cmd.action.lines.filter(l => l && EURulesData.ARMY.SEA.includes(l.type)) }
+                    : null;
+                if (!action || !action.lines.length) return { ok: false, reason: 'выберите, какие корабли строить' };
+                if (action.lines.length !== cmd.action.lines.length) return { ok: false, reason: 'Press Gangs строит только корабли' };
+                if (!spend(cfg.PRESS_POWER)) return { ok: false, reason: `нужно ${cfg.PRESS_POWER} дипломатической власти` };
+                const before = { ...mat.monarch }, money = mat.ducats;
+                const built = EURules.INTENTS.recruit.apply(state, action, { ...ctx,
+                    cardRecruit: { exhausted: 0, shipsPerPort: cfg.PRESS_SHIPS_PER_PORT, shipDiscountPer: cfg.PRESS_DISCOUNT_PER } });
+                if (!built.ok) { Object.assign(mat.monarch, before); mat.ducats = money; return built; }
+                return close({ ships: built.log?.data?.lines || null, ducats: round1(money - mat.ducats) }, { power: cfg.PRESS_POWER, keepTurn: true });
+            }
+            if (cmd.reward === 'navigators') {
+                const action = cmd.action && cmd.action.t === 'explore' && cmd.action.area
+                    ? { t: 'explore', area: cmd.action.area, rerolls: cmd.action.rerolls || 0, ship: cmd.action.ship || null } : null;
+                if (!action) return { ok: false, reason: 'выберите область исследования' };
+                if (!spend(cfg.NAVIGATOR_POWER)) return { ok: false, reason: `нужно ${cfg.NAVIGATOR_POWER} дипломатической власти` };
+                // "at no additional cost": the Explore Action's own Power is free.
+                const before = { ...mat.monarch };
+                const explored = EURules.INTENTS.explore.apply(state, action, ctx);
+                if (!explored.ok) { Object.assign(mat.monarch, before); return explored; }
+                Object.assign(mat.monarch, before);
+                return close({ explore: explored.log?.data || null }, { power: cfg.NAVIGATOR_POWER, keepTurn: true });
+            }
+            return { ok: false, reason: 'такого действия у карты нет' };
+        }
         if (face.group === 'DIP-05') {
-            mat.monarch.dip -= power;
-            if (cmd.reward === 'support') { const other = matOf(state, picks[0]); for (const a of EURebels.unrestAreas(other)) rollRebelArea(state, other, a.area); }
-            if (cmd.reward.startsWith('discontent:')) {
-                const other = matOf(state, cmd.reward.slice('discontent:'.length));
-                for (const pick of picks) { const [kind, index] = pick.split(':'); (kind === 'town' ? other.towns : other.vassals)[Number(index)].unrest = true; }
-            }
-            if (cmd.reward === 'sabotage') {
-                const [id, area] = JSON.parse(picks[0]);
-                applyTokenStep(state, matOf(state, id), { field: 'influence', area, amount: -1 });
-                applyTokenStep(state, mat, { field: 'influence', area, amount: 1 });
-            }
-        } else {
-            power = cmd.reward === 'innovation' ? cfg.RESEARCH_POWER : cmd.reward === 'tactics' ? cfg.TACTICS_POWER : cfg.MANPOWER_POWER;
-            mat.monarch.mil -= power;
-            if (cmd.reward === 'innovation') {
-                uses = cfg.RESEARCH_USES;
-                const result = rewardResearch(state, mat, { idea: ideaFace(picks[0]).title }); if (!result.ok) return result;
+            const power = cfg.SPY_POWER;
+            if (!spend(power)) return { ok: false, reason: `нужно ${power} дипломатической власти` };
+            const reward = cmd.reward;
+            const target = reward === 'support' ? picks[0]
+                : reward.startsWith('discontent:') ? reward.slice('discontent:'.length)
+                    : reward === 'sabotage' ? JSON.parse(picks[0])[0] : null;
+            // The uses of the Display Card are spent now; the Covert Action itself
+            // waits on the Counterespionage window, and stays cancelled if answered
+            // (rules/06: "the indicated number of uses (Cubes) is still spent").
+            close({ power }, { power, keepTurn: true });
+            return beginCovertWindow(state, ctx.seat, { kind: 'spy', reward, target, picks },
+                { advanceTurn: true, displayCard: display.id });
+        }
+        if (face.group === 'MIL-05') {
+            // Military Traditions: tactics are played in a Battle's Action window
+            // and do NOT spend the Turn; the other two do.
+            if (cmd.reward === 'tactics') {
+                const battle = battleAt(state);
+                if (!battle) return { ok: false, reason: 'тактика играется в бою' };
+                if (!spend(cfg.TACTICS_POWER)) return { ok: false, reason: `нужно ${cfg.TACTICS_POWER} военной власти` };
+                battle.displayDice = battle.displayDice || {};
+                battle.displayActionRound = battle.displayActionRound || {};
+                battle.displayDice[ctx.seat] = (battle.displayDice[ctx.seat] || []).concat(picks);
+                battle.displayActionRound[ctx.seat] = battle.round;
+                return close({ dice: picks }, { power: cfg.TACTICS_POWER, keepTurn: true });
             }
             if (cmd.reward === 'manpower') {
+                if (!spend(cfg.MANPOWER_POWER)) return { ok: false, reason: `нужно ${cfg.MANPOWER_POWER} военной власти` };
                 const amount = Math.min(mat.manpowerExhausted || 0, cfg.REFRESH);
-                mat.manpowerExhausted -= amount; mat.manpowerAvailable += amount;
+                mat.manpowerExhausted = (mat.manpowerExhausted || 0) - amount;
+                mat.manpowerAvailable = (mat.manpowerAvailable || 0) + amount;
                 applyContentPlan(state, mat, [{ op: 'gain', field: 'manpowerBonus', amount: cfg.PERMANENT_MANPOWER }]);
+                return close({ manpower: amount }, { power: cfg.MANPOWER_POWER });
             }
-            if (cmd.reward === 'tactics') {
-                const battle = battleAt(state); battle.displayDice ||= {}; battle.displayActionRound ||= {};
-                battle.displayDice[ctx.seat] = (battle.displayDice[ctx.seat] || []).concat(picks); battle.displayActionRound[ctx.seat] = battle.round;
+            if (cmd.reward === 'innovation') {
+                const idea = picks[0] ? ideaFace(picks[0]) : null;
+                if (!idea) return { ok: false, reason: 'выберите военную идею на столе' };
+                if (!spend(cfg.RESEARCH_POWER)) return { ok: false, reason: `нужно ${cfg.RESEARCH_POWER} военной власти` };
+                const result = rewardResearch(state, mat, { idea: idea.title });
+                if (!result.ok) { restore(cfg.RESEARCH_POWER); return result; }
+                return close({ idea: idea.title }, { power: cfg.RESEARCH_POWER, uses: cfg.RESEARCH_USES });
             }
+            return { ok: false, reason: 'такого действия у карты нет' };
         }
-        display.used = (display.used || 0) + uses;
-        if (display.used === display.uses) {
-            mat.display = mat.display.filter(d => d !== display); state.decks[deckOf(face)].discard.push(display.id);
-            if (face.group === 'DIP-05') mat.spyNetworksUsed = (mat.spyNetworksUsed || 0) + 1;
+        if (face.group === 'MIL-06') {
+            // Military Traditions: two Battle Actions and one Court Action.
+            const battle = battleAt(state);
+            if (cmd.reward === 'superiorCavalry') {
+                if (!battle || battle.sea) return { ok: false, reason: 'кавалерия действует только в сухопутном бою' };
+                if (!spend(cfg.CAVALRY_POWER)) return { ok: false, reason: `нужно ${cfg.CAVALRY_POWER} военной власти` };
+                battle.cavalryHits = battle.cavalryHits || {};
+                battle.cavalryRound = battle.cavalryRound || {};
+                battle.cavalryHits[ctx.seat] = (battle.cavalryHits[ctx.seat] || 0) + cfg.CAVALRY_HITS;
+                battle.cavalryRound[ctx.seat] = battle.round;
+                return close({ cavalry: cfg.CAVALRY_HITS }, { power: cfg.CAVALRY_POWER, keepTurn: true });
+            }
+            if (cmd.reward === 'veterans') {
+                if (!battle) return { ok: false, reason: 'ветераны играются в бою' };
+                if (![battle.attacker, battle.defender].includes(ctx.seat)) return { ok: false, reason: 'вы не участвуете в этом бою' };
+                if (!spend(cfg.VETERANS_POWER)) return { ok: false, reason: `нужно ${cfg.VETERANS_POWER} военной власти` };
+                const enemy = battle.attacker === ctx.seat ? battle.defender : battle.attacker;
+                battle.veterans = { ...(battle.veterans || {}), [enemy]: cfg.VETERANS_DICE };
+                battle.veteransRound = { ...(battle.veteransRound || {}), [ctx.seat]: battle.round };
+                return close({ enemy, dice: cfg.VETERANS_DICE }, { power: cfg.VETERANS_POWER, keepTurn: true });
+            }
+            if (cmd.reward === 'education') {
+                const row2 = cardDiscardLeaders(state, mat).find(r => r.id === picks[0]);
+                if (!row2) return { ok: false, reason: 'выберите полководца из сброса' };
+                if (!spend(cfg.EDUCATION_POWER)) return { ok: false, reason: `нужно ${cfg.EDUCATION_POWER} военной власти` };
+                const deck = deckOf(row2.face), pile = deck && state.decks[deck];
+                if (pile) pile.discard.splice(pile.discard.lastIndexOf(row2.id), 1);
+                const ch = row2.face.character;
+                mat[row2.as] = { name: ch.name, skills: ch.skills, dice: ch.dice || '', appoint: ch.appoint,
+                    mortality: ch.mortality || '', illHealth: 0, id: row2.face.id, where: null, ruler: false };
+                return close({ general: ch.name, as: row2.as }, { power: cfg.EDUCATION_POWER });
+            }
+            return { ok: false, reason: 'такого действия у карты нет' };
         }
-        if (cmd.reward !== 'tactics') { mat.hasTakenTurn = true; advanceTurn(state, ctx.seat); }
-        return { ok: true, log: { kind: 'displayAction', data: { seat: ctx.seat, card: display.id, action: cmd.reward, uses, power, targets: picks, targetDetails } } };
+        return { ok: false, reason: 'у этой карты нет действий' };
     },
 });
 EURules.displayDecisions = displayDecisions;
+
+// ---------------------------------------------------------------------------
+//  Action Card effects — rules/06-action-cards.md.
+//  The Action section of every group of EU_DATA.cards.groups is carried out
+//  here; the Actions a Display Card offers live in `displayDecisions` and are
+//  run by `useDisplay`. A group without a branch is refused before it is paid
+//  for, so no card is ever paid for nothing — that would be a card that does
+//  not work, printed as if it did.
+// ---------------------------------------------------------------------------
+
+/** §7.1: a Realm's Total Skill Level of one type — Ruler (1 during an
+ * Interregnum) plus the Advisor of that type. ADM-03 asks for it by name. */
+function cardSkillTotal(mat, field) {
+    const base = mat.ruler && !mat.interregnum && mat.ruler.skill
+        ? (mat.ruler.skill[field] || 0)
+        : EURulesData.MONARCH.INTERREGNUM_SKILL;
+    const advisor = (mat.advisors || []).reduce((n, a) => n + (a.type === field ? (a.skill || 0) : 0), 0);
+    return base + advisor;
+}
+
+/** The Areas where the Realm Owns every Province — the Areas ADM-02, ADM-04 and
+ * ADM-07 are printed to use (§7.6, "Use in Areas where you Own all Provinces"). */
+function cardFullAreas(state, mat) {
+    return EUGeography.snapshot(state).areas
+        .map(a => a.name)
+        .filter(a => !EURules.isOffLimits(state, a) && EURules.ownsAllProvinces(state, mat.id, a))
+        .sort();
+}
+
+/** The Realm's Towns/Vassals that can take or lose an Unrest token (§14.1). */
+function cardTokensOf(mat) {
+    return [...(mat.towns || []).map(t => ({ ...t, kind: 'town' })), ...(mat.vassals || []).map(t => ({ ...t, kind: 'vassal' }))]
+        .filter(t => !t.occupiedBy && !t.rebel && !t.colony);
+}
+
+/** "Turn a Small Town into a Large Town" (§7.5, ADM-02/ADM-04) — Small Towns
+ * the Realm holds, optionally only those inside `areas`. */
+function cardSmallTowns(mat, areas = null) {
+    const only = areas ? new Set(areas.map(a => String(a).toUpperCase())) : null;
+    return (mat.towns || []).filter(t => t.size !== 'large' && !t.occupiedBy && !t.rebel
+        && (!only || only.has(String(t.area || '').toUpperCase())));
+}
+
+/** Remove one Unrest token chosen as `town:NAME` / `vassal:NAME`. */
+function cardTakeUnrest(mat, pick, preferred = null) {
+    const at = String(pick || '').indexOf(':');
+    const kind = String(pick || '').slice(0, at), name = String(pick || '').slice(at + 1);
+    const list = kind === 'vassal' ? mat.vassals : mat.towns;
+    const row = (list || []).find(t => t.name === name && t.unrest);
+    if (row) { row.unrest = false; return { ok: true, name: row.name, area: row.area || null }; }
+    if (preferred) { const any = cardTokensOf(mat).find(t => t.unrest); if (any) { any.unrest = false; return { ok: true, name: any.name, area: any.area || null }; } }
+    return { ok: false, reason: 'выбранные беспорядки уже сняты' };
+}
+
+/** Land Units the Realm has Deployed — "Ducats equal to your Deployed
+ * [Manpower]" (ADM-01 War Taxes). */
+function cardDeployed(mat) {
+    return (mat.armies || []).flatMap(a => a.units || [])
+        .filter(u => EURulesData.ARMY.LAND.includes(u.type))
+        .reduce((n, u) => n + (u.count || 0), 0);
+}
+
+/** Where a mandatory Unrest token goes: a calm token, the capital first (the
+ * card prints no Area; the Realm's own capital is the one place always open). */
+function cardPlaceUnrest(mat) {
+    const rows = cardTokensOf(mat).filter(t => !t.unrest);
+    if (!rows.length) return null;
+    const town = rows.find(t => t.kind === 'town' && t.capital) || rows[0];
+    town.unrest = true;
+    return town;
+}
+
+/** The Advisors reachable by ADM-05: the top 5 discards of any Action deck. */
+function cardDiscardAdvisors(state, mat) {
+    const rows = [];
+    for (const deck of EURulesData.CARDS.DECKS) {
+        const pile = (state.decks[deck] || {}).discard || [];
+        for (const id of pile.slice(-EURulesData.CARD.HARBOR_DISCARD_LOOK)) {
+            const face = cardById(id), ch = face && face.character;
+            if (!ch || ch.kind !== 'advisor') continue;
+            if (!canAppoint(mat, face).ok) continue;
+            if (rows.some(r => r.id === id)) continue;
+            rows.push({ id, deck, face });
+        }
+    }
+    return rows;
+}
+
+/** ADM-05 "Appoint an Advisor from the top 5 discards … at no additional cost":
+ * the card leaves the discard pile for the Advisor slot, no Ducats are paid. */
+function cardAppointFromDiscard(state, mat, id) {
+    const face = cardById(id), ch = face && face.character, deck = face ? deckOf(face) : null;
+    const pile = deck ? state.decks[deck] : null;
+    if (!pile) return { ok: false, reason: 'этой карты больше нет в колоде' };
+    const at = pile.discard.lastIndexOf(id);
+    if (at < 0) return { ok: false, reason: 'этой карты больше нет в сбросе' };
+    const able = canAppoint(mat, face);
+    if (!able.ok) return able;
+    pile.discard.splice(at, 1);
+    mat.advisors = mat.advisors || [];
+    mat.advisors.push({ name: ch.name, type: ch.type, skill: ch.skill, upkeep: ch.upkeep || 0, mortality: ch.mortality || '', id: face.id });
+    return { ok: true, name: ch.name, type: ch.type };
+}
+
+/** DIP-06 "Study Technology": the Ideas an adjacent Opponent has Researched. */
+function cardOpponentIdeas(state, mat, realmId) {
+    const other = matOf(state, realmId);
+    if (!other || other === mat) return [];
+    const book = displayOf(state);
+    return (other.ideas || []).map(id => ideaFace(id)).filter(face => face)
+        .filter(face => (face.age || 0) <= state.turn.age)
+        .filter(face => !(book.researched[face.id] || []).some(s => state.mats[s] === mat))
+        .sort((a, b) => String(a.title).localeCompare(String(b.title)));
+}
+
+/** DIP-06's targets: Opponents adjacent to the Realm — land adjacency of any of
+ * their Areas to any of yours (§06 "Target an Opponent adjacent to your Realm"). */
+function cardAdjacentOpponents(state, mat) {
+    const mine = scriptAreas(state, mat.id);
+    return Object.values(state.mats || {}).filter(m => m && m.id !== mat.id)
+        .filter(m => scriptAreas(state, m.id).some(a => mine.some(b => areAdjacent(state, a, b))))
+        .map(m => m.id).sort();
+}
+
+/** Research a face for the card's own price and prestige clause. ADM-08 prices
+ * any displayed Idea at 2 Monarch Power of its type and adds 1 Prestige when no
+ * Opponent has it yet; DIP-06 prices an Opponent's Idea at 1 and pays no
+ * Opponent the "Researched earlier" Prestige (rules/06, the cards' own text). */
+function cardResearch(state, mat, faceIdea, opts) {
+    const seat = seatOfRealm(state, mat.id);
+    const pool = faceIdea.deck;
+    const price = opts.power;
+    if ((mat.monarch[pool] || 0) < price) {
+        return { ok: false, reason: `нужно ${price} ${pool === 'adm' ? 'административной' : pool === 'dip' ? 'дипломатической' : 'военной'} власти` };
+    }
+    const book = ideaDisplay(state);
+    if (!(book.display[pool] || []).includes(faceIdea.id)) {
+        // §08 "Available Ideas and adding Ideas": an Idea not on display may still
+        // be Researched by shuffling an unresearched non-Basic Idea of that type
+        // back into the deck and putting this one in its place.
+        const replaceable = unpickedIdeas(state, pool);
+        if (!replaceable.length) return { ok: false, reason: 'на столе нет неисследованной идеи того же типа для замены' };
+        if (!opts.replace) return { ok: false, reason: 'выберите идею на столе, которую вернуть в колоду' };
+        if (!replaceable.includes(opts.replace)) return { ok: false, reason: 'эту идею нельзя вернуть в колоду' };
+        if ((ideaFace(opts.replace)?.deck || '') !== faceIdea.deck) return { ok: false, reason: 'вернуть в колоду можно только идею того же типа' };
+    }
+    const owners = [...(book.researched[faceIdea.id] || [])];
+    mat.monarch[pool] = (mat.monarch[pool] || 0) - price;
+    const prestigeBefore = Object.fromEntries(Object.entries(state.mats).map(([k, m]) => [k, m.prestige || 0]));
+    const result = rewardResearch(state, mat, { idea: faceIdea.title, target: opts.replace || null });
+    if (!result.ok) {
+        mat.monarch[pool] = (mat.monarch[pool] || 0) + price;
+        return result;
+    }
+    if (opts.noEarlierPrestige) {
+        // "None of your Opponents gain any Prestige for having the Idea before you."
+        for (const [key, m] of Object.entries(state.mats)) {
+            if (m === mat) continue;
+            const gained = (m.prestige || 0) - (prestigeBefore[key] || 0);
+            if (gained > 0 && owners.includes(Number(key))) m.prestige = prestigeBefore[key] || 0;
+        }
+    }
+    if (opts.extraPrestige && !owners.some(s => state.mats[s] !== mat)) {
+        mat.prestige = (mat.prestige || 0) + opts.extraPrestige;
+    }
+    return { ok: true, idea: faceIdea.title, power: price, seat };
+}
+
+/** MIL-01 Forced March: the cost of a route in *spaces*. One space per Area, and
+ * one more for entering a Hostile or Distant Area or crossing a mountain border
+ * (the card's own text). Movement ends at the first such Area, since a Battle is
+ * triggered — a route that walks through one is not a route. */
+function forcedMarchRoute(state, mat, from, to) {
+    const start = EUGeography.areaName(from, state), goal = EUGeography.areaName(to, state);
+    if (!start || !goal) return { ok: false, reason: 'такой области на карте нет' };
+    if (start === goal) return { ok: false, reason: 'армия уже там' };
+    const status = peaceAreaStatus(state, mat);
+    const limit = EURulesData.CARD.FORCED_MARCH_SPACES;
+    const dist = new Map([[start, 0]]), prev = new Map();
+    const queue = [start];
+    while (queue.length) {
+        queue.sort((a, b) => dist.get(a) - dist.get(b));
+        const area = queue.shift();
+        const base = dist.get(area);
+        for (const raw of (state.adjacency[area] || [])) {
+            const next = EUGeography.areaName(raw, state);
+            if (!next || EURules.isOffLimits(state, next)) continue;
+            if (EUGeography.area(next, state)?.flagOf && EUGeography.area(next, state).flagOf !== mat.id) continue;
+            const hostile = status.hostile.has(next), distant = !!EUGeography.area(next, state)?.distant;
+            const mountain = EUGeography.border(area, next)?.kind === 'mountain';
+            const step = 1 + (hostile || distant ? 1 : 0) + (mountain && !status.friendly.has(next) ? 1 : 0);
+            const cost = base + step;
+            if (cost > limit) continue;
+            if (!dist.has(next) || dist.get(next) > cost) {
+                dist.set(next, cost); prev.set(next, area);
+                if (!queue.includes(next) && next !== goal) queue.push(next);
+            }
+        }
+    }
+    if (!dist.has(goal)) return { ok: false, reason: `цель дальше ${limit} переходов форсированного марша` };
+    const path = [goal];
+    while (path[0] !== start) path.unshift(prev.get(path[0]));
+    // "The Army may not contain more Artillery Units than Cavalry Units."
+    const army = armyAt(mat, from);
+    if (!army || army.onMap === false) return { ok: false, reason: 'в этой области нет вашей армии' };
+    const units = army.units || [];
+    const count = type => units.filter(u => u.type === type).reduce((n, u) => n + (u.count || 0), 0);
+    if (count('artillery') > count('cavalry')) return { ok: false, reason: 'артиллерии больше, чем кавалерии: форсированный марш запрещён' };
+    for (const area of path) {
+        if (battleAt(state, area) && area !== goal) return { ok: false, reason: 'на пути уже идёт бой' };
+    }
+    const last = path[path.length - 1];
+    if (battleAt(state, last)) return { ok: false, reason: 'в целевой области уже идёт бой' };
+    const access = path.slice(1).map(area => ({ area, check: retreatAccess(state, mat, area, false) }));
+    const denied = access.find(a => !a.check.ok);
+    if (denied) return { ok: false, reason: `Military Access · ${denied.area}: ${denied.check.reason}` };
+    const paid = access.filter(a => a.check.cost);
+    return { ok: true, path, spaces: dist.get(goal), access: paid.map(a => a.area) };
+}
+
+/** The groups whose whole Action is a printed sentence of their own: they are
+ * validated, paid and resolved by `playCardEffect`. */
+const CARD_SENTENCE_GROUPS = ['ADM-03', 'ADM-04', 'ADM-05', 'ADM-08', 'DIP-06', 'MIL-01', 'MIL-03', 'MIL-09'];
+
+/** Does the card's own sentence allow it right now? Asked BEFORE the price is
+ * paid, so a refused card leaves the treasury, the hand and the clock as they
+ * were (the same rule every other command follows). */
+function cardSentenceReason(state, mat, face, cmd) {
+    const picks = key => Array.isArray(cmd.targets && cmd.targets[key]) ? cmd.targets[key] : [];
+    const first = key => picks(key)[0] || null;
+    if (face.group === 'ADM-03') {
+        if (cardSkillTotal(mat, 'adm') < EURulesData.CARD.EXCEPTIONAL_SKILL) {
+            return `нужен общий навык управления ${EURulesData.CARD.EXCEPTIONAL_SKILL} (правитель + советник)`;
+        }
+        if (picks('unrest').length && !cardTokensOf(mat).some(t => t.unrest && (t.kind + ':' + t.name) === first('unrest'))) {
+            return 'выбранные беспорядки уже сняты';
+        }
+        return null;
+    }
+    if (face.group === 'ADM-04') {
+        if (cmd.reward === 'expand') {
+            const node = first('node');
+            if (!node || !EUTrade.nodes().some(n => n.id === node) || tradeTable(state).expanded?.includes(node)) {
+                return 'выберите торговый узел без жетона Expanded Trade';
+            }
+            return null;
+        }
+        if (cmd.reward === 'develop') {
+            const town = first('town');
+            const full = cardFullAreas(state, mat);
+            if (!town || !cardSmallTowns(mat, full).some(t => 'town:' + t.name === town)) {
+                return 'выберите свой малый город в полностью своей области';
+            }
+            return null;
+        }
+        return 'выберите эффект карты: Expanded Trade или развитие города';
+    }
+    if (face.group === 'ADM-05') {
+        if (cmd.reward === 'colonists') return null;
+        if (cmd.reward === 'court') {
+            const advisor = first('advisor'), drop = first('card'), deck = first('deck');
+            if (drop && !deck || deck && !drop) return 'обмен карты: сбросьте карту и выберите колоду';
+            if (advisor && !cardDiscardAdvisors(state, mat).some(r => r.id === advisor)) {
+                return 'этого советника нет в верхних пяти сброса';
+            }
+            if (drop && !(state.hands[daySeat(state, mat)] || []).some(c => c.instance === drop)) return 'такой карты нет в руке';
+            if (deck && !EURulesData.CARDS.DECKS.includes(deck)) return 'неизвестная колода';
+            if (!advisor && !drop) return 'выберите советника из сброса или обмен карты';
+            return null;
+        }
+        return 'выберите эффект карты';
+    }
+    if (face.group === 'ADM-08') {
+        if ((mat.stability || 0) < 0) return 'нужна стабильность 0 или выше';
+        const idea = first('idea') ? ideaFace(first('idea')) : null;
+        if (!idea) return 'выберите идею со стола';
+        if ((mat.ideas || []).includes(idea.id)) return 'эта идея уже исследована';
+        if ((idea.age || 0) > state.turn.age) return 'эта идея ещё не доступна в текущей эпохе';
+        if (!(displayOf(state).display[idea.deck] || []).includes(idea.id)) return 'эта идея не на столе';
+        if ((mat.monarch[idea.deck] || 0) < EURulesData.CARD.REVOLUTIONARY_POWER) return 'нужно 2 власти типа идеи';
+        return null;
+    }
+    if (face.group === 'DIP-06') {
+        const realm = cmd.realm || first('realm');
+        if (!realm || !cardAdjacentOpponents(state, mat).includes(realm)) return 'выберите соседнюю державу-соперника';
+        const idea = first('idea') ? ideaFace(first('idea')) : null;
+        if (!idea || !cardOpponentIdeas(state, mat, realm).some(f => f.id === idea.id)) return 'выберите идею этой державы';
+        if ((displayOf(state).display[idea.deck] || []).includes(idea.id)) {
+            if ((mat.monarch[idea.deck] || 0) < EURulesData.CARD.STUDY_POWER) return 'нужна 1 власть типа идеи';
+        } else {
+            if (!first('replace')) return 'выберите идею на столе, которую вернуть в колоду';
+            if ((mat.monarch[idea.deck] || 0) < EURulesData.CARD.STUDY_POWER) return 'нужна 1 власть типа идеи';
+        }
+        return null;
+    }
+    if (face.group === 'MIL-01') {
+        const from = String(cmd.reward || '').startsWith('march:') ? String(cmd.reward).slice(6) : null;
+        if (!from) return 'выберите армию для марша';
+        const route = forcedMarchRoute(state, mat, from, first('to'));
+        return route.ok ? null : route.reason;
+    }
+    if (face.group === 'MIL-03') {
+        if (cmd.reward === 'recruit') {
+            return cmd.action && cmd.action.t === 'recruit' && Array.isArray(cmd.action.lines) ? null : 'выберите набор войск';
+        }
+        if (cmd.reward === 'activate') {
+            return (mat.armies || []).some(a => a.units?.some(u => EURulesData.ARMY.LAND.includes(u.type) && u.count > 0))
+                ? null : 'нет армий для активации';
+        }
+        return 'выберите эффект карты';
+    }
+    if (face.group === 'MIL-09') {
+        const parts = String(cmd.reward || '').split(':');
+        const where = parts[1] ? EUGeography.areaName(parts[1], state) : null;
+        if (!where) return 'выберите вариант штурма: армия в враждебной области';
+        const rows = siegeAssaultProvinces(state, mat, where);
+        if (!rows.length) return 'в этой области нет вражеских провинций для штурма';
+        const picked = parts[2] ? parts[2].split(',') : [];
+        if (!picked.length) return 'выберите провинции штурма';
+        if (new Set(picked).size !== picked.length || picked.some(n => !rows.some(p => p.name === n))) return 'недопустимый список провинций';
+        const army = armyAt(mat, where);
+        const strength = EUSiege.strength(army);
+        const tax = picked.reduce((n, name) => n + EUSiege.taxValue(rows.find(p => p.name === name)), 0);
+        if (strength < tax) return `сила осады ${strength} меньше цены провинций ${tax}`;
+        return null;
+    }
+    return null;
+}
+
+/** The seat of a mat. */
+function daySeat(state, mat) {
+    return Number(Object.keys(state.mats).find(k => state.mats[k] === mat));
+}
+
+/** The Provinces a Siege Assault (MIL-09) may take: Enemy Provinces of the Area
+ * the army stands in, §9.8 "Owned by an Enemy", not already Occupied by us. */
+function siegeAssaultProvinces(state, mat, where) {
+    const area = EUGeography.areaName(where, state);
+    if (!area) return [];
+    return EUSiege.provinces(state)
+        .filter(p => p.area === area && p.owner !== mat.id && p.occupiedBy !== daySeat(state, mat))
+        .filter(p => p.owner === 'npr' ? warBetween(state, mat.id, p.npr) : warBetween(state, mat.id, p.owner));
+}
+
+/** Give a card's price back: an effect that fails after the price was paid must
+ * leave the treasury exactly as it found it. */
+function refundCard(mat, price) {
+    for (const kind of ['adm', 'dip', 'mil']) mat.monarch[kind] = (mat.monarch[kind] || 0) + (price.power?.[kind] || 0);
+    mat.ducats = round1((mat.ducats || 0) + (price.ducats || 0));
+}
+
+/** The maximal Province sets a Siege Assault may take: adding any other
+ * Province of the Area would exceed the Army's Siege Strength (§9.8, MIL-09). */
+function siegeAssaultSets(rows, strength) {
+    const sets = [], walk = (index, chosen, tax) => {
+        if (index === rows.length) {
+            const rest = rows.slice(index).some(p => tax + EUSiege.taxValue(p) <= strength);
+            if (chosen.length && !rest) sets.push(chosen);
+            return;
+        }
+        const value = EUSiege.taxValue(rows[index]);
+        if (tax + value <= strength) walk(index + 1, chosen.concat(rows[index]), tax + value);
+        walk(index + 1, chosen, tax);
+    };
+    walk(0, [], 0);
+    const seen = new Set();
+    return sets.filter(set => {
+        const key = set.map(p => p.name).sort().join(',');
+        if (seen.has(key)) return false;
+        seen.add(key); return true;
+    }).slice(0, 8);
+}
+
+/** Play one of the CARD_SENTENCE_GROUPS: price, effect, card and clock. */
+function playCardEffect(state, cmd, ctx, card, face) {
+    const mat = state.mats[ctx.seat];
+    const picks = key => Array.isArray(cmd.targets && cmd.targets[key]) ? cmd.targets[key] : [];
+    const first = key => picks(key)[0] || null;
+    const reason = cardSentenceReason(state, mat, face, cmd);
+    if (reason) return { ok: false, reason };
+    const priced = relationCardFace(mat, face), able = payAbility(mat, priced);
+    if (!able.ok) return { ok: false, reason: able.reason };
+    let turnEnds = true;
+    const finish = () => {
+        const hand = state.hands[ctx.seat];
+        const at = hand.indexOf(card);
+        if (at >= 0) hand.splice(at, 1);
+        const deck = deckOf(face);
+        if (deck && state.decks[deck]) state.decks[deck].discard.push(card.id);
+        if (turnEnds) {
+            mat.hasTakenTurn = true;
+            if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
+            advanceTurn(state, ctx.seat);
+        }
+    };
+    if (face.group === 'ADM-03') {
+        // "You may remove [Unrest] … Gain 9 [Ducats]."
+        const price = EUBudget.spendCard(mat, priced);
+        const removed = picks('unrest').length ? cardTakeUnrest(mat, first('unrest')) : { ok: true };
+        mat.ducats = round1((mat.ducats || 0) + EURulesData.CARD.EXCEPTIONAL_DUCATS);
+        finish();
+        return { ok: true, log: { kind: 'playCard', data: { seat: ctx.seat, card: card.id, title: face.title, price,
+            ducats: EURulesData.CARD.EXCEPTIONAL_DUCATS, unrest: removed.name || null } } };
+    }
+    if (face.group === 'ADM-04') {
+        // "Add an Expanded Trade token to a Trade Node of your choice, or Develop
+        // one of your Small Towns into a Large Town."
+        const price = EUBudget.spendCard(mat, priced);
+        let what = null;
+        if (cmd.reward === 'expand') {
+            const node = first('node');
+            const trade = tradeTable(state);
+            trade.expanded = [...new Set((trade.expanded || []).concat(node))];
+            what = { node };
+        } else {
+            const town = (mat.towns || []).find(t => 'town:' + t.name === first('town'));
+            town.size = 'large';
+            what = { town: town.name };
+        }
+        finish();
+        return { ok: true, log: { kind: 'playCard', data: { seat: ctx.seat, card: card.id, title: face.title, price, ...what } } };
+    }
+    if (face.group === 'ADM-05') {
+        // "Gain [Colonists] equal to your Colonial [Claims] + 1 (max 4), or Appoint
+        // an Advisor from the top 5 discards …, and/or discard an Action Card to
+        // draw a new Action Card of any type."
+        const price = EUBudget.spendCard(mat, priced);
+        const data = { seat: ctx.seat, card: card.id, title: face.title, price };
+        if (cmd.reward === 'colonists') {
+            const claims = (mat.claims || []).filter(a => EUGeography.area(a, state)?.territory).length;
+            const gain = Math.min(EURulesData.CARD.HARBOR_COLONIST_MAX, claims + EURulesData.CARD.HARBOR_COLONIST_EXTRA);
+            mat.colonists = (mat.colonists || 0) + gain;
+            data.colonists = gain;
+        } else {
+            const advisor = first('advisor');
+            if (advisor) data.advisor = cardAppointFromDiscard(state, mat, advisor);
+            const drop = first('card'), deck = first('deck');
+            if (drop && deck) {
+                const hand = state.hands[ctx.seat];
+                const at = hand.findIndex(c => c.instance === drop);
+                const goneId = hand[at].id;
+                hand.splice(at, 1);
+                if (state.decks[deckOf(cardById(goneId))]) state.decks[deckOf(cardById(goneId))].discard.push(goneId);
+                const drawn = drawOne(state, deck, hand);
+                if (!drawn) return { ok: false, reason: 'в этой колоде не осталось карт' };
+                const fresh = hand[hand.length - 1];
+                fresh.paid = true;   // drawn by the card, not by the Draw Phase
+                data.swap = { dropped: goneId, drawn };
+            }
+        }
+        finish();
+        return { ok: true, log: { kind: 'playCard', data } };
+    }
+    if (face.group === 'ADM-08') {
+        // "Research an Idea at the cost of just 2 Monarch Power … Score 1 Prestige
+        // extra, if this Idea has not yet been Researched by any Opponent."
+        const idea = ideaFace(first('idea'));
+        const price = EUBudget.spendCard(mat, priced);
+        const research = cardResearch(state, mat, idea, { power: EURulesData.CARD.REVOLUTIONARY_POWER,
+            extraPrestige: EURulesData.CARD.REVOLUTIONARY_PRESTIGE, replace: first('replace') });
+        if (!research.ok) { refundCard(mat, priced); return research; }
+        finish();
+        return { ok: true, log: { kind: 'playCard', data: { seat: ctx.seat, card: card.id, title: face.title, price,
+            idea: research.idea, power: research.power } } };
+    }
+    if (face.group === 'DIP-06') {
+        // "Target an Opponent adjacent to your Realm and Research one of their Ideas
+        // at the cost of just 1 Monarch Power … no Opponent scores Prestige."
+        const idea = ideaFace(first('idea'));
+        const price = EUBudget.spendCard(mat, priced);
+        const hand = state.hands[ctx.seat], at = hand.indexOf(card);
+        if (at >= 0) hand.splice(at, 1);
+        state.decks[deckOf(face)].discard.push(card.id);
+        turnEnds = false;
+        // The Idea is taken only after the Counterespionage window; the card is
+        // already paid for and discarded (rules/06 "Covert Actions").
+        return beginCovertWindow(state, ctx.seat,
+            { kind: 'study', idea: idea.id, realm: cmd.realm || first('realm'), replace: first('replace') || null },
+            { advanceTurn: true, actionCard: { card: card.id, title: face.title, price, idea: idea.title,
+                realm: cmd.realm || first('realm') } });
+    }
+    if (face.group === 'MIL-01') {
+        // "Move an Army up to 4 spaces … Movement must end if a Battle is triggered."
+        const from = String(cmd.reward).slice(6);
+        const route = forcedMarchRoute(state, mat, from, first('to'));
+        if (!route.ok) return route;
+        const price = EUBudget.spendCard(mat, priced);
+        const to = route.path[route.path.length - 1];
+        moveArmy(mat, from, to);
+        const battle = startBattle(state, to, ctx.seat, from);
+        if (battle) turnEnds = false;      // the Battle continues this Turn
+        finish();
+        return { ok: true, log: { kind: 'playCard', data: { seat: ctx.seat, card: card.id, title: face.title, price,
+            from, to, path: route.path, spaces: route.spaces, battle: !!battle } } };
+    }
+    if (face.group === 'MIL-03') {
+        if (cmd.reward === 'recruit') {
+            // "…or take a Recruit Action (at no extra Military Power cost) where you
+            // may use up to 3 Units from Exhausted Manpower."
+            const price = EUBudget.spendCard(mat, priced);
+            const result = EURules.INTENTS.recruit.apply(state, { t: 'recruit', lines: cmd.action.lines },
+                { ...ctx, cardRecruit: { exhausted: Math.min(EURulesData.CARD.LOGISTICS_EXHAUSTED, cmd.action.exhausted ?? 0) } });
+            if (!result.ok) return result;
+            const hand = state.hands[ctx.seat], at = hand.indexOf(card);
+            if (at >= 0) hand.splice(at, 1);
+            state.decks[deckOf(face)].discard.push(card.id);
+            result.log.data.card = card.id; result.log.data.cardPrice = price;
+            return result;
+        }
+        // "Activate 2 of your Armies on your Turn, and resolve Battles after
+        // completing all movement (ignore any mountain border limits)."
+        const price = EUBudget.spendCard(mat, priced);
+        // The card does not spend the Turn by itself: its two Activations are the
+        // Turn, and the last of them ends it (see executeLandMove).
+        mat.freeActivations = { move: EURulesData.CARD.LOGISTICS_ACTIVATIONS, ignoreMountain: true, battlesAfter: true,
+            from: card.id };
+        turnEnds = false;
+        finish();
+        return { ok: true, log: { kind: 'playCard', data: { seat: ctx.seat, card: card.id, title: face.title, price,
+            activations: EURulesData.CARD.LOGISTICS_ACTIVATIONS } } };
+    }
+    if (face.group === 'MIL-09') {
+        // "Pick an Army in a Hostile Area to immediately Siege Provinces with a Tax
+        // Value up to its Siege Strength (at no extra Military Power cost). Roll
+        // Artillery Dice equal to the Tax Value of all Sieged Provinces, and take a
+        // Casualty for each Artillery hit. Sieges fail if no Units remain."
+        const parts = String(cmd.reward).split(':');
+        const where = parts[1] && EUGeography.areaName(parts[1], state);
+        const names = parts[2] ? parts[2].split(',') : [];
+        const price = EUBudget.spendCard(mat, priced);
+        const hand = state.hands[ctx.seat], at = hand.indexOf(card);
+        if (at >= 0) hand.splice(at, 1);
+        state.decks[deckOf(face)].discard.push(card.id);
+        const siege = EURules.INTENTS.siege.apply(state, { t: 'siege', where, provinces: names }, ctx);
+        if (!siege.ok) { refundCard(mat, priced); hand.push(card); state.decks[deckOf(face)].discard.pop(); return siege; }
+        mat.monarch.mil = (mat.monarch.mil || 0) + (siege.log.data.power || 0);  // "at no extra Military Power cost"
+        const taken = siege.log.data.provinces || [];
+        const tax = taken.reduce((n, p) => n + EUSiege.taxValue(EUSiege.byName(state, p.name) || p), 0);
+        const rolls = Array.from({ length: tax * EURulesData.CARD.SIEGE_ASSAULT_DICE }, () => rollDie(state, 'artillery'));
+        const hits = rolls.filter(r => r === 'artillery').length;
+        const lost = hits ? applyCasualties(state, mat, where, hits).removed : 0;
+        const aborted = unitsIn(state, ctx.seat, where) === 0;
+        if (aborted) {
+            // "Sieges fail if no Units remain": the tokens laid by this Siege go back.
+            for (const row of taken) {
+                mat.occupied = (mat.occupied || []).filter(o => o.name !== row.name);
+                const owner = row.owner === 'npr' ? null : matOf(state, row.owner);
+                const town = owner && townOf(owner, row.name);
+                if (town) town.occupiedBy = null;
+            }
+        }
+        return { ok: true, log: { kind: 'playCard', data: { seat: ctx.seat, card: card.id, title: face.title, price,
+            where, provinces: taken.map(p => p.name), tax, rolls, hits, casualties: lost, aborted,
+            mil: siege.log.data.power, next: siege.log.data.next } } };
+    }
+    return { ok: false, reason: 'эффект этой карты ещё не поддержан' };
+}
+
+// ---------------------------------------------------------------------------
+//  Covert Actions and the Counterespionage window — rules/05 "Covert Actions",
+//  rules/06 "Covert Actions" and the printed text of Counterespionage (DIP-01):
+//  "Cancel the effect of a Covert Action that targets your Action or Realm, or
+//  affects any of your tokens … Exhaust two uses on an active Spy Network."
+//  A Covert Action is announced before it changes the board; the first Opponent
+//  who answers with Counterespionage cancels it, and the Action's own price
+//  stays paid — both cards are discarded and the Turn is complete.
+// ---------------------------------------------------------------------------
+
+/** The paid Counterespionage card a seat can answer with, or null. */
+function counterCardInHand(state, seat) {
+    const mat = state.mats[seat];
+    if (!mat) return null;
+    const card = (state.hands[seat] || []).find(c => c.paid && cardById(c.id)?.group === 'DIP-01');
+    if (!card) return null;
+    const face = cardById(card.id), priced = relationCardFace(mat, face);
+    if (!payAbility(mat, priced).ok) return null;
+    return { card, face, priced };
+}
+
+/** The seats that may answer a Covert Action of `actorSeat` with Counterespionage. */
+function covertResponders(state, actorSeat) {
+    return Object.keys(state.mats || {}).map(Number)
+        .filter(seat => seat !== actorSeat && counterCardInHand(state, seat))
+        .sort((a, b) => a - b);
+}
+
+/** A short public label for a Covert Action window. */
+function covertTitle(covert) {
+    const labels = { claims: 'Фабрикация щитов', spy: 'Скрытое действие · Spy Network', study: 'Study Technology',
+        newAlliance: 'New Alliance', drain: 'Counterespionage · Spy Network' };
+    return 'Скрытое действие · ' + (labels[covert?.kind] || covert?.kind || '?');
+}
+
+/** The Turn of a Covert Action ends when the window closes, not before. */
+function endCovertTurn(state, seat) {
+    const mat = state.mats[seat];
+    if (!mat) return null;
+    mat.hasTakenTurn = true;
+    if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
+    return advanceTurn(state, seat);
+}
+
+/**
+ * Apply the printed effect of a Covert Action. Everything it needs is in
+ * `covert` (plain data), so the window survives a save and a reload.
+ * @returns {any} a short record of what changed
+ */
+function applyCovertEffect(state, seat, covert) {
+    const mat = state.mats[seat];
+    if (!mat || !covert) return null;
+    if (covert.kind === 'claims') {
+        mat.claims = mat.claims || [];
+        const count = Math.max(1, covert.count | 0 || 1);
+        for (let i = 0; i < count; i++) mat.claims.push(covert.area);
+        return { area: covert.area, count };
+    }
+    if (covert.kind === 'spy') {
+        const other = matOf(state, covert.target);
+        if (!other) return { refused: 'цель скрытого действия больше недоступна' };
+        if (covert.reward === 'support') {
+            const areas = EURebels.unrestAreas(other);
+            for (const a of areas) rollRebelArea(state, other, a.area);
+            return { realm: other.id, rebels: areas.length };
+        }
+        if (String(covert.reward).startsWith('discontent:')) {
+            let placed = 0;
+            for (const pick of covert.picks || []) {
+                const at = String(pick).indexOf(':'), kind = String(pick).slice(0, at), index = Number(String(pick).slice(at + 1));
+                const list = kind === 'town' ? other.towns : other.vassals;
+                if (list && list[index] && !list[index].unrest) { list[index].unrest = true; placed++; }
+            }
+            return { realm: other.id, unrest: placed };
+        }
+        if (covert.reward === 'sabotage') {
+            const [id, area] = JSON.parse((covert.picks || [])[0]);
+            applyTokenStep(state, matOf(state, id), { field: 'influence', area, amount: -1 });
+            applyTokenStep(state, mat, { field: 'influence', area, amount: 1 });
+            return { realm: id, area };
+        }
+        return null;
+    }
+    if (covert.kind === 'drain') {
+        const owner = matOf(state, covert.networkOwner);
+        const display = owner && (owner.display || []).find(d => d.id === covert.network);
+        if (!display) return { refused: 'этот Spy Network уже закрыт' };
+        return { realm: owner.id, ...exhaustDisplayUses(state, owner, display, EURulesData.CARD.DRAIN_USES) };
+    }
+    if (covert.kind === 'study') {
+        const idea = ideaFace(covert.idea);
+        if (!idea) return { refused: 'такой идеи больше нет' };
+        // The card's own price is already paid; the Idea costs its printed 1 Power.
+        const result = cardResearch(state, mat, idea, { power: EURulesData.CARD.STUDY_POWER,
+            noEarlierPrestige: true, replace: covert.replace || null });
+        return result.ok ? { idea: idea.title, power: result.power, seat: result.seat } : { refused: result.reason };
+    }
+    return null;
+}
+
+/**
+ * Announce a Covert Action: every Opponent that holds Counterespionage is asked
+ * before the board changes. With no opponent able to answer, the Action simply
+ * happens.
+ * @param {object} covert plain data describing the Action
+ * @param {{advanceTurn?:boolean, actionCard?:object, displayCard?:string, extra?:object}} [meta]
+ */
+function beginCovertWindow(state, actorSeat, covert, meta = {}) {
+    const responders = covertResponders(state, actorSeat);
+    // New Alliance changes Influence with a printed procedure of its own, so it
+    // keeps running through the script machinery even when nobody can answer.
+    if (covert.kind === 'newAlliance' && !responders.length) {
+        return scriptBegin(state, { id: 'DIP-03', title: 'New Alliance',
+            program: { script: [{ op: 'newAlliance', realm: covert.realm, stage: 'remove' }] } },
+            null, actorSeat, { source: 'actionCard', actionCard: meta.actionCard });
+    }
+    if (!responders.length) {
+        const result = applyCovertEffect(state, actorSeat, covert);
+        if (meta.advanceTurn) endCovertTurn(state, actorSeat);
+        return { ok: true, log: { kind: meta.actionCard ? 'playCard' : 'covert', data: { seat: actorSeat, covert,
+            result, countered: null, ...(meta.actionCard ? meta.actionCard : {}), ...(meta.extra || {}) } } };
+    }
+    const actor = state.mats[actorSeat];
+    const resolve = { op: 'covertResolve', covert };
+    state.contentEvent = {
+        version: EURulesData.EVENT.SCRIPT_VERSION, source: 'covert', id: 'COVERT:' + covert.kind,
+        title: covertTitle(covert), actor: actorSeat, covert, advanceTurn: meta.advanceTurn !== false,
+        ...(meta.actionCard ? { actionCard: meta.actionCard } : {}),
+        ...(meta.displayCard ? { displayCard: meta.displayCard } : {}),
+        ...(meta.extra || {}),
+        qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [],
+        tasks: responders.map(seat => ({ who: state.mats[seat].id, scope: 'root', step: { op: 'covertAsk', covert } }))
+            .concat([{ who: actor.id, scope: 'root', step: resolve }]),
+    };
+    return scriptRun(state);
+}
+
+/** Spend uses of a Display Card that is not acting — DIP-01 exhausts two uses
+ * on a Spy Network. When the last use goes, the card is discarded. */
+function exhaustDisplayUses(state, mat, display, uses) {
+    const face = cardById(display.id);
+    display.used = (display.used || 0) + uses;
+    if (display.used < display.uses) return { id: display.id, left: display.uses - display.used };
+    mat.display = (mat.display || []).filter(d => d !== display);
+    const deck = deckOf(face);
+    if (deck && state.decks[deck]) state.decks[deck].discard.push(display.id);
+    if (face?.group === 'DIP-05') mat.spyNetworksUsed = (mat.spyNetworksUsed || 0) + 1;
+    return { id: display.id, discarded: true };
+}
+
+/** The three Covert Action steps of the window: ask, counter, resolve. */
+function scriptCovert(state, task) {
+    const s = task.step, p = state.contentEvent;
+    if (!['covertAsk', 'covertCounter', 'covertResolve'].includes(s.op)) return false;
+    const covert = s.covert || p.covert, seat = seatOfRealm(state, task.who), mat = state.mats[seat];
+    if (s.op === 'covertAsk') {
+        if (p.countered || !mat) return true;
+        const ready = counterCardInHand(state, seat);
+        if (!ready) return true;
+        // A Bot answers for itself: it counters an Action aimed at its own Realm,
+        // and lets everything else pass.
+        const targeted = covert && (covert.target === mat.id || covert.realm === mat.id
+            || covert.kind === 'study' && covert.realm === mat.id);
+        if (mat.bot) {
+            if (targeted) scriptQueue(state, [{ op: 'covertCounter', covert }], task);
+            return true;
+        }
+        scriptQuestion(state, { ...task, step: { ...s,
+            label: `${covertTitle(covert)} против вас. Сыграть Counterespionage (${ready.priced.cost?.dip ?? 0} DIP) и отменить действие?` } },
+            'choice', [
+                { id: 'no', label: 'Не отвечать', steps: [] },
+                { id: 'yes', label: 'Counterespionage: отменить действие', steps: [{ op: 'covertCounter', covert }] },
+            ]);
+        return true;
+    }
+    if (s.op === 'covertCounter') {
+        const ready = mat && counterCardInHand(state, seat);
+        if (!ready) throw new Error('Counterespionage больше нельзя сыграть');
+        const paid = EUBudget.spendCard(mat, ready.priced);
+        const hand = state.hands[seat], at = hand.findIndex(c => c.instance === ready.card.instance);
+        if (at >= 0) hand.splice(at, 1);
+        const deck = deckOf(ready.face);
+        if (deck && state.decks[deck]) state.decks[deck].discard.push(ready.card.id);
+        p.countered = { by: mat.id, seat, card: ready.card.id, price: paid };
+        p.steps.push({ op: 'covertCounter', by: mat.id, card: ready.card.id });
+        return true;
+    }
+    // covertResolve: the Action goes through unless it was countered.
+    if (p.countered) { p.steps.push({ op: 'covertCancelled', covert }); return true; }
+    if (covert.kind === 'newAlliance') {
+        scriptQueue(state, [{ op: 'newAlliance', realm: covert.realm, stage: 'remove' }], task);
+        return true;
+    }
+    const result = applyCovertEffect(state, p.actor, covert);
+    p.steps.push({ op: 'covert', covert, result });
+    return true;
+}
+
+/**
+ * Reactions whose window this build still owes, by group. They are refused while
+ * the window is missing rather than paid for and silently dropped.
+ */
+const CARD_STILL_OWED = {
+};
+
+/**
+ * Cards whose whole printed sentence happens in a window of a Battle: playing
+ * them as a plain Turn would pay for them and do nothing, so the refusal names
+ * the window instead. Both are played by the window itself, never by `playCard`.
+ */
+const CARD_WINDOW_ONLY = {
+    'MIL-08': 'MIL-08 — реакция на атаку: она играется в окне боя, когда атакуют вашу армию или флот',
+    'MIL-11': 'MIL-11 — реакция шага 6: она играется в окне боя после распределения потерь раунда',
+};
 
 /** The printed Spy Network discount is on New Alliance's DIP cost only; the Ideas
  * "Efficient Spies" (Spy Network −1 DIP) and "Inquisition" (Man of the Church −1 ADM,
@@ -22303,11 +23541,21 @@ EURules.displayDecisions = displayDecisions;
 function relationCardFace(mat, face) {
     if (!face?.cost) return face;
     let cost = face.cost;
+    const display = group => (mat.display || []).some(d => cardById(d.id)?.group === group);
     if (face.group === 'ADM-06') cost = { ...cost, adm: Math.max(0, (cost.adm || 0) + (mat.stability || 0)) };
-    if (face.group === 'DIP-03' && (mat.display || []).some(d => cardById(d.id)?.group === 'DIP-05'))
+    if (face.group === 'DIP-03' && display('DIP-05'))
         cost = { ...cost, dip: Math.max(0, cost.dip - EURulesData.DIPLO.SPY_ALLIANCE_DISCOUNT) };
     if (face.group === 'DIP-05' && hasContentIdea(mat, 'Efficient Spies')) cost = { ...cost, dip: Math.max(0, (cost.dip || 0) - 1) };
     if (face.group === 'ADM-07' && hasContentIdea(mat, 'Inquisition')) cost = { ...cost, adm: Math.max(0, (cost.adm || 0) - 1), cost: Math.max(0, (cost.cost || 0) - 1) };
+    // Printed on the cards themselves: Commercial Growth "costs 1 Administrative
+    // Power less if you have a Development card in play"; Study Technology and
+    // Counterespionage cost 1 Diplomatic Power less with a Spy Network in play.
+    if (face.group === 'ADM-04' && display('ADM-02')) {
+        cost = { ...cost, adm: Math.max(0, (cost.adm || 0) - EURulesData.CARD.COMMERCIAL_DISCOUNT) };
+    }
+    if (['DIP-06', 'DIP-01'].includes(face.group) && display('DIP-05')) {
+        cost = { ...cost, dip: Math.max(0, (cost.dip || 0) - EURulesData.CARD.COUNTER_SPY_DISCOUNT) };
+    }
     return cost === face.cost ? face : { ...face, cost };
 }
 EURules.actionCardPrice = (mat, face) => EUBudget.cardCost(relationCardFace(mat, face));
@@ -22371,13 +23619,99 @@ function mercenaryReactionAllowed(state, seat, instance) {
 // Private card forms are constructed by the rule engine, not by the browser.
 EURules.canPlayCard = function canPlayCard(state, seat, card) {
     const mat = state.mats[seat], face = cardById(card.id);
-    return !!(card.paid && mat && face && (face.type !== 'Battle Action' || face.group === 'MIL-10') && ((isActive(state, seat) && !state.contentEvent && !battleAt(state)) || mercenaryReactionAllowed(state, seat, card.instance)) && payAbility(mat, relationCardFace(mat, face)).ok);
+    return !!(card.paid && mat && face && !CARD_STILL_OWED[face.group] && (face.type !== 'Battle Action' || face.group === 'MIL-10')
+        && ((isActive(state, seat) && !state.contentEvent && !battleAt(state)) || mercenaryReactionAllowed(state, seat, card.instance))
+        && payAbility(mat, relationCardFace(mat, face)).ok);
 };
 EURules.cardDecisions = function cardDecisions(state, seat, face) {
     const mat = state.mats[seat];
-    if (!mat || !['ADM-06', 'ADM-07', 'MIL-04', 'MIL-05', 'DIP-07', 'DIP-03', 'DIP-04'].includes(face?.group) && !/Display/.test(face?.type || '')) return null;
+    if (!mat || !['ADM-06', 'ADM-07', 'MIL-04', 'MIL-05', 'DIP-07', 'DIP-03', 'DIP-04',
+        'ADM-03', 'ADM-04', 'ADM-05', 'ADM-08', 'DIP-06', 'MIL-01', 'MIL-03', 'MIL-09', 'MIL-10',
+        'DIP-01', 'MIL-06', 'MIL-08', 'MIL-11'].includes(face?.group) && !/Display/.test(face?.type || '')) return null;
     const variants = [], target = (key, label, options, count = 1, extra = {}) => ({ key, label, count, options, ...extra });
-    if (face.group === 'ADM-06') {
+    if (face.group === 'ADM-03') {
+        const unrest = cardTokensOf(mat).filter(t => t.unrest).map(t => ({ id: t.kind + ':' + t.name, label: t.name }));
+        variants.push({ id: 'resolve', label: 'Урожайный год · 9 дукатов' + (unrest.length ? ' и снять беспорядки' : ''),
+            choices: unrest.length ? [target('unrest', 'Снять беспорядки (необязательно)', unrest.map(r => r.id), 1,
+                { optional: true, labels: Object.fromEntries(unrest.map(r => [r.id, r.label])) })] : [] });
+    } else if (face.group === 'ADM-04') {
+        const nodes = [...new Map(EUTrade.nodes().map(n => [n.id, n])).values()]
+            .filter(n => !(tradeTable(state).expanded || []).includes(n.id))
+            .map(n => n.id).sort();
+        if (nodes.length) variants.push({ id: 'expand', label: 'Жетон Expanded Trade в торговом узле',
+            choices: [target('node', 'Торговый узел', nodes)] });
+        const towns = cardSmallTowns(mat, cardFullAreas(state, mat)).map(t => 'town:' + t.name);
+        if (towns.length) variants.push({ id: 'develop', label: 'Развить малый город в большой',
+            choices: [target('town', 'Малый город в полностью своей области', towns)] });
+    } else if (face.group === 'ADM-05') {
+        const claims = (mat.claims || []).filter(a => EUGeography.area(a, state)?.territory).length;
+        variants.push({ id: 'colonists', label: `Приют для беженцев · колонисты (${Math.min(EURulesData.CARD.HARBOR_COLONIST_MAX, claims + 1)})`, choices: [] });
+        const advisors = cardDiscardAdvisors(state, mat);
+        const hand = (state.hands[seat] || []).map(c => c.instance);
+        const choices = [];
+        if (advisors.length) choices.push(target('advisor', 'Советник из верхних пяти сбросов', advisors.map(a => a.id), 1,
+            { optional: true, labels: Object.fromEntries(advisors.map(a => [a.id, `${a.face.character.name} · ${a.deck}`])) }));
+        if (hand.length) {
+            choices.push(target('card', 'Сбросить карту из руки', hand, 1, { optional: true }));
+            choices.push(target('deck', 'Взять новую карту колоды', EURulesData.CARDS.DECKS, 1, { optional: true }));
+        }
+        variants.push({ id: 'court', label: 'Приют для беженцев · советник и/или обмен карты', choices });
+    } else if (face.group === 'ADM-08') {
+        const book = displayOf(state);
+        const ideas = Object.values(book.display).flat()
+            .map(id => ideaFace(id))
+            .filter(f => f && (f.age || 0) <= state.turn.age && !(mat.ideas || []).includes(f.id))
+            .map(f => f.id).sort();
+        if (ideas.length) variants.push({ id: 'research', label: `Революционные идеи · исследовать за ${EURulesData.CARD.REVOLUTIONARY_POWER} власти`,
+            choices: [target('idea', 'Идея со стола', ideas, 1, { labels: Object.fromEntries(ideas.map(id => [id, ideaFace(id).title])) })] });
+    } else if (face.group === 'DIP-06') {
+        for (const realm of cardAdjacentOpponents(state, mat)) {
+            const ideas = cardOpponentIdeas(state, mat, realm);
+            if (!ideas.length) continue;
+            variants.push({ id: realm, realm, label: face.title + ' · ' + realmTitle(realm), choices: [
+                target('idea', 'Идея соседа', ideas.map(f => f.id), 1, { labels: Object.fromEntries(ideas.map(f => [f.id, f.title])) }),
+                target('replace', 'Вернуть в колоду (если этой идеи нет на столе)',
+                    unpickedIdeas(state, 'adm').concat(unpickedIdeas(state, 'dip'), unpickedIdeas(state, 'mil')), 1, { optional: true })] });
+        }
+    } else if (face.group === 'MIL-01') {
+        for (const army of mat.armies || []) {
+            if (army.onMap === false || !(army.units || []).some(u => EURulesData.ARMY.LAND.includes(u.type) && u.count > 0)) continue;
+            const where = EUGeography.areaName(army.where, state);
+            if (!where) continue;
+            const goals = [];
+            for (const name of EUGeography.snapshot(state).areas.map(a => a.name)) {
+                if (name === where) continue;
+                if (forcedMarchRoute(state, mat, where, name).ok) goals.push(name);
+            }
+            if (goals.length) variants.push({ id: 'march:' + where, label: 'Форсированный марш · ' + where,
+                choices: [target('to', 'Куда (до 4 переходов)', goals.sort())] });
+        }
+    } else if (face.group === 'MIL-03') {
+        variants.push({ id: 'activate', label: 'Активировать 2 армии (горы без доплаты)', choices: [] });
+        const exhausted = Math.min(EURulesData.CARD.LOGISTICS_EXHAUSTED, mat.manpowerExhausted || 0);
+        variants.push({ id: 'recruit', label: 'Набор войск без военной власти' + (exhausted ? ` · истощённых до ${exhausted}` : ''), choices: [],
+            action: { command: 'recruit', fields: cardRecruitFields(state, mat, { exhaustedMax: exhausted }) } });
+    } else if (face.group === 'MIL-10') {
+        const exhausted = Math.min(EURulesData.CARD.LOGISTICS_EXHAUSTED, mat.manpowerExhausted || 0);
+        variants.push({ id: 'recruit', label: 'Набор войск без военной власти' + (exhausted ? ` · истощённых до ${exhausted}` : ''), choices: [],
+            action: { command: 'recruit', fields: cardRecruitFields(state, mat, { exhaustedMax: exhausted }) } });
+    } else if (face.group === 'MIL-09') {
+        // "Pick an Army in a Hostile Area to immediately Siege Provinces with a Tax
+        // Value up to its Siege Strength": every maximal Province set the Army's
+        // Siege Strength can pay for is offered, so the choice is the card's own.
+        for (const army of mat.armies || []) {
+            if (army.onMap === false) continue;
+            const where = EUGeography.areaName(army.where, state);
+            if (!where || battleAt(state, where)) continue;
+            const rows = siegeAssaultProvinces(state, mat, where).sort((a, b) => EUSiege.taxValue(a) - EUSiege.taxValue(b));
+            const strength = EUSiege.strength(army);
+            for (const set of siegeAssaultSets(rows, strength)) {
+                const tax = set.reduce((n, p) => n + EUSiege.taxValue(p), 0);
+                variants.push({ id: 'assault:' + where + ':' + set.map(p => p.name).join(','), choices: [],
+                    label: `Штурм · ${where}: ${set.map(p => p.name).join(', ')} (${tax} из силы ${strength})` });
+            }
+        }
+    } else if (face.group === 'ADM-06') {
         const rows = [...(mat.towns || []).filter(t => t.unrest).map(t => ({ id: 'town:' + t.name, label: t.name })), ...(mat.vassals || []).filter(t => t.unrest).map(t => ({ id: 'vassal:' + t.name, label: t.name }))];
         variants.push({ id: 'resolve', label: 'Получить 1 стабильность и снять беспорядки', choices: rows.length ? [target('unrest', 'Город или вассал с беспорядками', rows.map(r => r.id), 1, { labels: Object.fromEntries(rows.map(r => [r.id, r.label])) })] : [] });
     } else if (face.group === 'MIL-04') {
@@ -22402,6 +23736,15 @@ EURules.cardDecisions = function cardDecisions(state, seat, face) {
             const program = contentSteps(state, mat, [{ op: 'gain', field: 'stability', amount: -1 }]);
             variants.push({ id: 'play', label: 'Военные реформы · −1 стабильности', choices: program.flatMap((s, i) => s.selector ? [contentChoice(state, mat, s, String(i))] : []) });
         }
+    } else if (face.group === 'DIP-01') {
+        // Second mode: "Exhaust two uses on an active Spy Network." A network is
+        // active while it still has two uses left.
+        const networks = Object.values(state.mats).flatMap(m => (m.display || [])
+            .filter(d => cardById(d.id)?.group === 'DIP-05' && d.uses - (d.used || 0) >= EURulesData.CARD.DRAIN_USES)
+            .map(d => ({ id: d.id, label: (m === mat ? 'свой' : realmTitle(m.id)) + ' · Spy Network' })));
+        if (networks.length) variants.push({ id: 'drain', label: `Истощить ${EURulesData.CARD.DRAIN_USES} использования Spy Network`,
+            choices: [target('network', 'Активный Spy Network', networks.map(n => n.id), 1,
+                { labels: Object.fromEntries(networks.map(n => [n.id, n.label])) })] });
     } else if (/Display/.test(face.type)) {
         if (!mat.display.some(d => cardById(d.id)?.group === face.group)) variants.push({ id: 'play', label: 'Выложить карту на стол', choices: [] });
     } else {
@@ -22442,6 +23785,10 @@ EURules.add('playCard', {
         if (face?.group === 'MIL-04' && !mercenaryReactionAllowed(state, ctx.seat, cmd.instance)) return { ok: false, reason: 'наёмников нельзя сыграть между раундами боя или во время чужого решения' };
         if (!face) return { ok: false, reason: 'неизвестная карта' };
         if (face.type === 'Battle Action' && face.group !== 'MIL-10') return { ok: false, reason: 'боевое действие можно сыграть только в окне боя' };
+        // A Reaction this build has no window for is refused in the open, BEFORE its
+        // price is paid: no card is ever paid for and then does nothing.
+        if (CARD_STILL_OWED[face.group]) return { ok: false, reason: CARD_STILL_OWED[face.group] };
+        if (CARD_WINDOW_ONLY[face.group]) return { ok: false, reason: CARD_WINDOW_ONLY[face.group] };
         const mat = gate.mat;
         if (face.group === 'MIL-10') {
             if (battleAt(state) || state.contentEvent || cmd.reward !== 'recruit' || cmd.action?.t !== 'recruit' || !Array.isArray(cmd.action.lines)) return { ok: false, reason: 'выберите набор войск в свой ход вне боя' };
@@ -22467,10 +23814,13 @@ EURules.add('playCard', {
                 if (!Array.isArray(values) || (c.optional ? values.length > c.count : values.length !== c.count) || values.some(v => !c.options.includes(v)) || !c.repeated && new Set(values).size !== values.length) return { ok: false, reason: 'недопустимые цели карты' };
             }
             if (face.group === 'ADM-07') cmd = { ...cmd, mode: cmd.reward, area: cmd.targets?.area?.[0], realm: cmd.targets?.realm?.[0] };
-            if (['DIP-03', 'DIP-04'].includes(face.group)) cmd = { ...cmd, realm: choice.realm };
+            if (['DIP-03', 'DIP-04', 'DIP-06'].includes(face.group)) cmd = { ...cmd, realm: choice.realm };
             if (face.group === 'DIP-07') cmd = { ...cmd, mode: choice.mode, realm: choice.realm };
             if (/Display/.test(face.type)) cmd = { ...cmd, replaceDisplay: cmd.targets?.replaceDisplay || [] };
         }
+        // A card whose whole Action is its own printed sentence is resolved by
+        // `playCardEffect`, which validates the sentence before it pays for it.
+        if (CARD_SENTENCE_GROUPS.includes(face.group)) return playCardEffect(state, cmd, ctx, card, face);
         // The Subjugate card is the one card whose whole effect is a rules Action
         // (rules/11 §11.4): playing it runs that Action, and a refusal leaves the
         // hand, the Influence and the clock exactly as they were.
@@ -22488,6 +23838,33 @@ EURules.add('playCard', {
                 state.decks.DIP.discard.push(c2.id);
             }
             return run;
+        }
+        if (face.group === 'DIP-01' && cmd.reward == null) return { ok: false,
+            reason: 'Counterespionage: нужен активный Spy Network (второй режим) или скрытое действие против вас' };
+        if (face.group === 'DIP-01' && cmd.reward === 'drain') {
+            // "Exhaust two uses on an active Spy Network" — the card is played and
+            // discarded, then the network pays. Against another Realm's tokens this
+            // is a Covert Action, so it passes the Counterespionage window first.
+            const id = (cmd.targets?.network || [])[0];
+            const owner = Object.values(state.mats).find(m => (m.display || []).some(d => d.id === id && cardById(d.id)?.group === 'DIP-05'));
+            if (!owner) return { ok: false, reason: 'выберите активный Spy Network' };
+            const network = owner.display.find(d => d.id === id);
+            if (network.uses - (network.used || 0) < EURulesData.CARD.DRAIN_USES) return { ok: false, reason: `нужно ${EURulesData.CARD.DRAIN_USES} неиспользованных использования` };
+            const own = relationCardFace(mat, face), ready = payAbility(mat, own);
+            if (!ready.ok) return { ok: false, reason: ready.reason };
+            const spent = EUBudget.spendCard(mat, own);
+            const hand = state.hands[ctx.seat], at = hand.indexOf(card);
+            if (at >= 0) hand.splice(at, 1);
+            state.decks[deckOf(face)].discard.push(card.id);
+            const covert = { kind: 'drain', networkOwner: owner.id, network: id };
+            if (owner === mat) {
+                const result = applyCovertEffect(state, ctx.seat, covert);
+                const turned = endCovertTurn(state, ctx.seat);
+                return { ok: true, log: { kind: 'playCard', data: { seat: ctx.seat, card: card.id, title: face.title,
+                    price: spent, realm: owner.id, result, next: turned?.data?.seat ?? null } } };
+            }
+            return beginCovertWindow(state, ctx.seat, covert,
+                { advanceTurn: true, actionCard: { card: card.id, title: face.title, price: spent, realm: owner.id } });
         }
         if (['DIP-03', 'DIP-04'].includes(face.group) && !relationCardTargets(state, mat, face).includes(cmd.realm)) return { ok: false, reason: 'выберите допустимую NPR для ' + face.title };
         const priced = relationCardFace(mat, face), able = payAbility(mat, priced);
@@ -22551,8 +23928,8 @@ EURules.add('playCard', {
         } else if (deck && state.decks[deck]) {
             state.decks[deck].discard.push(card.id);
         }
-        if (face.group === 'DIP-03') return scriptBegin(state, { ...face, program: { script: [{ op: 'newAlliance', realm: cmd.realm, stage: 'remove' }] } }, null, ctx.seat,
-            { source: 'actionCard', actionCard: { card: face.id, title: face.title, price, realm: cmd.realm } });
+        if (face.group === 'DIP-03') return beginCovertWindow(state, ctx.seat, { kind: 'newAlliance', realm: cmd.realm },
+            { advanceTurn: true, actionCard: { card: face.id, title: face.title, price, realm: cmd.realm } });
         if (face.group === 'MIL-04') return { ok: true, log: { kind: 'playCard', data: { seat: ctx.seat, card: card.id, title: face.title, price, area: cmd.targets.area[0], minor: true } } };
         mat.hasTakenTurn = true;
         if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
@@ -24043,12 +25420,41 @@ function initializeBattleSides(state,b) {
 }
 function beginBattleWindows(state,b) {
     const parent=state.contentEvent||null,task=(stage,extra={})=>({who:state.mats[b.attacker].id,scope:'root',step:{op:'battleWindowChoice',battle:b.id,stage,...extra}});
-    const tasks=b.prepared?[]:[...(b.sea&&parent?.navalAllies?[task('navalJoin',{side:0}),task('navalJoin',{side:1})]:[]),task('main'),task('appoint',{side:0}),task('appoint',{side:1}),task('imperial',{side:0}),task('imperial',{side:1}),task('ideas',{side:0}),task('ideas',{side:1})];
+    // MIL-08 is a Reaction to being attacked, so it is asked before anything else
+    // in the first Round — one task per defending faction that holds the card.
+    const mil08=b.prepared?[]:b.sides[1].factions.filter(f=>f.seat>=0&&battleCardOf(state,f.seat,'MIL-08'))
+        .map(f=>({who:b.sides[1].factions.find(x=>x.seat===f.seat).realm||state.mats[f.seat].id,scope:'root',
+            step:{op:'battleWindowChoice',battle:b.id,stage:'mil08',seat:f.seat}}));
+    const tasks=b.prepared?[]:[...mil08,...(b.sea&&parent?.navalAllies?[task('navalJoin',{side:0}),task('navalJoin',{side:1})]:[]),task('main'),task('appoint',{side:0}),task('appoint',{side:1}),task('imperial',{side:0}),task('imperial',{side:1}),task('ideas',{side:0}),task('ideas',{side:1})];
     tasks.push(task('actions',{side:0}),task('actions',{side:1}));
     state.contentEvent={version:EURulesData.EVENT.SCRIPT_VERSION,source:'battleWindow',id:'BATTLE-WINDOW:'+b.id+':'+b.round,title:'Бой · '+b.where,
         actor:b.attacker,battle:b.id,parent,tasks,qseq:0,question:null,memory:{root:{}},rejected:{},affected:[],steps:[]};
     return scriptRun(state);
 }
+/**
+ * Play a paid Battle Action card of `group` from a hand: its price is paid and
+ * the card goes to the discard. The caller owns the effect (MIL-11 in the
+ * retreat window, where the card is not one of `battleAvailableCards`).
+ */
+function playBattleCard(state, seat, group) {
+    const mat = state.mats[seat];
+    const card = (state.hands[seat] || []).find(c => c.paid && cardById(c.id)?.group === group);
+    if (!mat || !card) return null;
+    const face = cardById(card.id), priced = relationCardFace(mat, face);
+    if (!payAbility(mat, priced).ok) return null;
+    const price = EUBudget.spendCard(mat, priced);
+    state.hands[seat] = state.hands[seat].filter(c => c !== card);
+    state.decks[deckOf(face)].discard.push(card.id);
+    return { card, face, price };
+}
+
+/** A paid Battle Action card of `group` in a hand, or null. */
+function battleCardOf(state, seat, group) {
+    const mat = state.mats[seat];
+    const card = (state.hands[seat] || []).find(c => c.paid && cardById(c.id)?.group === group);
+    return mat && card && payAbility(mat, relationCardFace(mat, cardById(card.id))).ok ? card : null;
+}
+
 function battleAvailableCards(state,b,seat) {
     return (state.hands[seat]||[]).filter(c=>c.paid&&payAbility(state.mats[seat],cardById(c.id)).ok).filter(c=>{
         const g=cardById(c.id)?.group;return g==='MIL-10'||g==='MIL-02'&&!b.sea||g==='MIL-07'&&b.sea;
@@ -24062,8 +25468,22 @@ function scriptBattleWindow(state,task) {
         const seat=s.seat,mat=state.mats[seat];b.window='retreat';b.retreatSeat=seat;
         if(!sideUnits(state,b,b.attacker)||!sideUnits(state,b,b.defender)||!unitsIn(state,seat,b.where,b.sea))return true;
         const options=EURules.retreatOptions(state,b,seat,true);if(!options.length||mat.bot)return true;
+        // Step 6 also carries MIL-11: the card is played here, not in the Actions
+        // window, and its price is paid when it is played.
+        const mil11=battleCardOf(state,seat,'MIL-11'),role=b.sea?'admiral':'general';
+        const wounded=battleLeaderMat(mat,b)?.[role]?.illHealth>0;
+        const lost=(b.roundLosses?.[seat]||[]).length>0;
+        const cardRows=[];
+        if(mil11&&!s.mil11&&(lost||wounded))cardRows.push({id:'mil11retreat',label:'MIL-11: вернуть потерю и отступить без дополнительной потери'
+            +(wounded?' · снять 1 Ill Health':''),steps:[{...s,mil11:true}]});
+        if(mil11&&!s.mil11&&wounded)cardRows.push({id:'mil11health',label:'MIL-11: снять 1 Ill Health с полководца и остаться',steps:[{...s,mil11Health:true}]});
+        if(s.mil11Health&&!s.mil11Used){
+            const played=playBattleCard(state,seat,'MIL-11');
+            if(played){const leader=battleLeaderMat(mat,b)?.[role];if(leader?.illHealth>0)leader.illHealth-=1;b.mil11Used=(b.mil11Used||[]).concat([seat]);}
+            scriptQueue(state,[{...s,mil11Health:null,mil11Used:true}],task);return true;
+        }
         if(!s.pick){scriptQuestion(state,{...task,who:mat.id,step:{...s,label:'Отступление · '+mat.name+' · '+b.where}},'choice',[
-            {id:'continue',label:'Продолжить бой',steps:[]},...options.map(to=>({id:to,label:'Отступить в '+to,steps:[{...s,pick:to}]}))]);return true;}
+            {id:'continue',label:'Продолжить бой',steps:[]},...cardRows,...options.map(to=>({id:to,label:'Отступить в '+to,steps:[{...s,pick:to}]}))]);return true;}
         if(!options.includes(s.pick))throw new Error('направление отступления больше недоступно');
         const access=b.sea?{cost:false,influence:false,owners:[]}:retreatAccess(state,mat,s.pick,true);
         if(access.owners?.length&&!access.owners.includes(s.permittedBy)){
@@ -24074,9 +25494,45 @@ function scriptBattleWindow(state,task) {
             {id:'ducats',label:'Military Access · 3 Ducats',steps:[{...s,access:'ducats'}]}]);return true;}
         const previous=state.turn.access;
         if(s.permittedBy)state.turn.access={...(previous||{}),[mat.id]:[...(previous?.[mat.id]||[]),s.pick]};
-        const r=EURules.INTENTS.retreat.apply(state,{where:b.where,to:s.pick,access:s.access},{seat});
+        const r=EURules.INTENTS.retreat.apply(state,{where:b.where,to:s.pick,access:s.access,...(s.mil11?{mil11:true}:{})},{seat});
         if(previous===undefined)delete state.turn.access;else state.turn.access=previous;
         if(!r.ok)throw new Error(r.reason);return true;
+    }
+    if(s.stage==='mil08') {
+        // MIL-08: "Move an Army/Fleet out of an Area/Sea Zone where you are being
+        // attacked, and into an adjacent non-Hostile Area/Sea Zone or a Friendly
+        // Port, or Move an Army/Fleet to intercept an Enemy as it enters an
+        // adjacent Friendly or Neutral Area/Sea Zone."
+        const seat=s.seat,defMat=state.mats[seat],zones=!!b.sea;
+        if(!defMat||defMat.bot||!battleCardOf(state,seat,'MIL-08'))return true;
+        const here=unitsIn(state,seat,b.where,zones)>0,next=spaceNeighbours(state,b.where),land=state.adjacency[b.where]||[];
+        const seaOut=next.filter(key=>{const port=portOfKey(state,key);return port?friendlyPort(state,defMat,port):!hostileZone(state,seat,key);});
+        const leave=!here?[]:zones?seaOut:land.filter(to=>to!==b.where&&!EURules.isOffLimits(state,to)&&retreatAccess(state,defMat,to).ok);
+        const own=(where,sea)=>(armyAt(defMat,where)?.units||[]).some(u=>(sea?EURulesData.ARMY.SEA:EURulesData.ARMY.LAND).includes(u.type)&&u.count>0);
+        const come=(zones?seaOut.filter(key=>own(key,true)):land.filter(from=>from!==b.where&&own(from,false)));
+        if(!leave.length&&!come.length)return true;
+        if(!s.pick){const rows=[{id:'no',label:'Остаться в бою'}];
+            if(leave.length)rows.push({id:'withdraw',label:'MIL-08: уйти из '+b.where});
+            if(come.length)rows.push({id:'intercept',label:'MIL-08: ввести войска из соседней области в бой'});
+            if(rows.length===1)return true;
+            scriptQuestion(state,{...task,who:defMat.id,step:{...s,label:'MIL-08 · '+defMat.name+' · '+b.where}},'choice',
+                rows.map(row=>({id:row.id,label:row.label,steps:row.id==='no'?[]:[{...s,pick:row.id}]})));return true;}
+        if(s.pick==='no')return true;
+        const list=s.pick==='withdraw'?leave:come;
+        if(!s.to){scriptQuestion(state,{...task,who:defMat.id,step:{...s,label:s.pick==='withdraw'?'MIL-08: куда уйти':'MIL-08: откуда ввести войска'}},'choice',
+            list.map(to=>({id:to,label:to,steps:[{...s,to}]})));return true;}
+        if(!list.includes(s.to))throw new Error('это направление MIL-08 больше недоступно');
+        if(!playBattleCard(state,seat,'MIL-08'))throw new Error('MIL-08 больше нельзя сыграть');
+        if(s.pick==='withdraw'){
+            if(zones)moveArmy(defMat,b.where,s.to);else relocateLandArmy(state,defMat,b.where,s.to);
+            b.withdrawn=(b.withdrawn||[]).concat([seat]);
+        }else{
+            if(zones)moveArmy(defMat,s.to,b.where);else relocateLandArmy(state,defMat,s.to,b.where);
+            if(!b.sides[1].factions.some(f=>f.seat===seat))b.sides[1].factions.push({id:'pr:'+seat,realm:defMat.id,seat});
+            b.origins=b.origins||{};b.origins[seat]=s.to;
+        }
+        b.strength=Object.fromEntries(b.sides.map(sd=>[sd.commander,sideUnits(state,b,sd.commander)]));
+        return true;
     }
     if(s.stage==='main') {
         const tied=b.mainDefenderTie||[];if(tied.length<2)return true;
@@ -24166,17 +25622,26 @@ function scriptBattleWindow(state,task) {
     if(s.stage==='afterKnights'){delete b.resolution;return true;}
     if(s.stage==='actions') {
         b.window='actions';b.windowSeat=seat;
-        if(mat.bot)return true;
-        const cards=battleAvailableCards(state,b,seat),display=displayDecisions(state,seat).find(d=>d.decision.variants.some(v=>v.id==='tactics'));
-        const rows=[{id:'no',label:'Завершить боевые действия'},...cards.map(c=>({id:c.instance,label:cardById(c.id).title})),...(display?[{id:'display:'+display.id,label:'Innovatory Tactics'}]:[])];
+        if(mat.bot||!unitsIn(state,seat,b.where,b.sea))return true;
+        // Every Battle Action of the seat: the cards in hand and every Battle
+        // Action a Display Card on the table offers (MIL-05 Innovatory Tactics,
+        // MIL-06 Superior Cavalry and Veterans).
+        const cards=battleAvailableCards(state,b,seat),RAID_ACTIONS=['tactics','superiorCavalry','veterans'];
+        const displayRows=displayDecisions(state,seat).flatMap(d=>(d.decision.variants||[])
+            .filter(v=>RAID_ACTIONS.includes(v.id)).map(v=>({id:'display:'+d.id+':'+v.id,label:v.label})));
+        const rows=[{id:'no',label:'Завершить боевые действия'},...cards.map(c=>({id:c.instance,label:cardById(c.id).title})),...displayRows];
         if(rows.length===1)return true;
         const pick=ruleChoice(state,task,rows,(s.side?'Защитник':'Нападающий')+': сыграть Battle Action');if(!pick)return true;if(pick.id==='no')return true;
-        const fromDisplay=pick.id.startsWith('display:'),c=cards.find(c=>c.instance===pick.id),face=c?cardById(c.id):null;
-        const count=fromDisplay?4:face.group==='MIL-10'?3:0;
+        const fromDisplay=pick.id.startsWith('display:'),parts=fromDisplay?pick.id.split(':'):[],c=cards.find(c=>c.instance===pick.id),face=c?cardById(c.id):null;
+        const displayReward=fromDisplay?parts.slice(2).join(':'):null;
+        const count=fromDisplay?(displayReward==='tactics'?EURulesData.DISPLAY.TACTICS_DICE:0):face.group==='MIL-10'?3:0;
         if(count&&!s.selected){scriptTargetQuestion(state,{...task,step:{...s,pick:pick.id}},EURulesData.ARMY.LAND.map(id=>({id,label:id})),count,{repeated:true});return true;}
         if(count&&(s.selected.length!==count||s.selected.some(t=>!EURulesData.ARMY.LAND.includes(t))))throw new Error('неверные дополнительные кубики');
         const dice=count?s.selected:face.group==='MIL-02'?['infantry','infantry','cavalry']:['artillery','artillery'];
-        if(fromDisplay){const r=EURules.INTENTS.useDisplay.apply(state,{id:pick.id.slice(8),reward:'tactics',targets:{pick:dice}},{seat});if(!r.ok)throw new Error(r.reason);}
+        if(fromDisplay){
+            const r=EURules.INTENTS.useDisplay.apply(state,{id:parts[1],reward:displayReward,targets:count?{pick:dice}:{}},{seat});
+            if(!r.ok)throw new Error(r.reason);
+        }
         else{EUBudget.spendCard(mat,face);state.hands[seat]=state.hands[seat].filter(x=>x!==c);state.decks.MIL.discard.push(c.id);(b.displayDice||={})[seat]=(b.displayDice[seat]||[]).concat(dice);}
         q([{...s,pick:null,selected:null}]);return true;
     }
@@ -24210,7 +25675,15 @@ function rollUnifiedBattle(state,b) {
         // DD "Superior Firepower": 4 Artillery dice instead of the basic 3 when the side has 1+ Artillery or Ships.
         const firepower=hasContentIdea(mat,'Superior Firepower')&&armies[i].some(u=>u.count>0&&(b.sea?EURulesData.ARMY.SEA.includes(u.type):u.type==='artillery'));
         if(firepower&&base==null&&bot==null)base=EURulesData.WAR.SUPERIOR_FIREPOWER_DICE;
-        return rollSide(state,armies[i],extra,b.sea,bot??base,!b.sea&&(hasContentIdea(mat,'Line Infantry')||!line&&hasContentIdea(mat,'Tercios/Janissaries')),firepower&&bot==null?'artillery':null);
+        // MIL-06 "Veterans": the Enemy loses 2 Battle Dice of their choice for one
+        // roll. The extra dice go first, then the base dice of the roll.
+        let penalty=b.veterans?.[side.commander]||0;
+        while(penalty>0&&extra.length){extra.pop();penalty--;}
+        const baseDice=penalty>0?Math.max(0,(bot??base??EURulesData.WAR.BASE_DICE)-penalty):(bot??base);
+        const rolled=rollSide(state,armies[i],extra,b.sea,baseDice,!b.sea&&(hasContentIdea(mat,'Line Infantry')||!line&&hasContentIdea(mat,'Tercios/Janissaries')),firepower&&bot==null?'artillery':null);
+        // MIL-06 "Superior Cavalry": results of this roll become Cavalry hits.
+        const convert=b.cavalryHits?.[side.commander];
+        return convert?convertBattleDiceToCavalry(rolled,armies[i],b.sea,convert):rolled;
     });
     const hits=rolls.map((r,i)=>r.total+(b.sea?navalHits(armies[i]):0));
     b.dice={attacker:rolls[0],defender:rolls[1],atkHits:hits[0],defHits:hits[1],sea:b.sea};b.round++;b.window='casualties';
@@ -24219,6 +25692,24 @@ function rollUnifiedBattle(state,b) {
     b.resolution.losses[-1]={removed:0,types:[]};
     return battleProcedure(state,b,[0,1].map(i=>({who:state.mats[b.attacker].id,step:{op:'battleAllocate',battle:b.id,side:i,hits:hits[1-i],order:[]}})));
 }
+/** MIL-06 "Superior Cavalry": up to `count` of a side's rolled results become
+ * Cavalry hits. A result that is already a double Infantry hit is left alone
+ * (it is two hits), and the printed cap on hits per Unit type still applies. */
+function convertBattleDiceToCavalry(roll, units, sea, count) {
+    const capacity = units.filter(u => (sea ? EURulesData.ARMY.SEA : EURulesData.ARMY.LAND).includes(u.type))
+        .reduce((n, u) => n + (u.type === 'cavalry' ? u.count : 0), 0);
+    if (!capacity) return roll;
+    const rolls = roll.rolls.slice();
+    let left = count;
+    for (let i = 0; i < rolls.length && left > 0; i++) {
+        if (rolls[i] === 'cavalry' || rolls[i] === 'infantry-double') continue;
+        rolls[i] = 'cavalry'; left--;
+    }
+    const cavalryHits = Math.min(rolls.filter(r => r === 'cavalry').length, capacity);
+    const gain = cavalryHits - (roll.hits.cavalry || 0);
+    return { ...roll, rolls, hits: { ...roll.hits, cavalry: cavalryHits }, total: roll.total + gain };
+}
+
 function allocateBattleHits(state,task) {
     const s=task.step,b=state.battles.find(x=>x.id===s.battle),side=b.sides?.[s.side];if(!b?.open||!side||!s.hits)return;
     const factions=side.factions.filter(f=>factionUnits(state,b,f)>0),order=s.order||[],remaining=factions.filter(f=>!order.includes(f.id));
@@ -24441,7 +25932,7 @@ function landMovePlan(state,seat,cmd,permittedBy=null,payment=null,context=null)
         if(!land&&!bridge)return bad('нет сухопутной границы или допустимого морского моста');
         if(bridge&&bridge.capacity<load)return bad('недостаточно вместимости морского моста: '+bridge.capacity);
         if(i<path.length-1&&(!status.friendly.has(to)||EUGeography.area(to,state).distant))return bad('движение заканчивается в первой Hostile, Neutral или Distant Area');
-        if(EUGeography.border(from,to)?.kind==='mountain'&&!status.friendly.has(to))cost+=Math.max(0,Math.ceil(load/EURulesData.WAR.MOUNTAIN_UNITS)-1);
+        if(!context?.ignoreMountain&&EUGeography.border(from,to)?.kind==='mountain'&&!status.friendly.has(to))cost+=Math.max(0,Math.ceil(load/EURulesData.WAR.MOUNTAIN_UNITS)-1);
         const check=retreatAccess(state,mat,to,true,context?.rows);if(!check.ok)return bad(check.reason);
         if(check.cost)access={...check,area:to};
     }
@@ -24458,14 +25949,22 @@ function executeLandMove(state,seat,cmd,plan,granted=null) {
     const slot=plan.slot;
     if(slot){takeUnits(mat,cmd.from,slot.type,plan.load,slot.mercenary,slot.allied);addUnits(mat,cmd.to,slot.type,plan.load,slot.mercenary,slot.allied);}
     else moveArmy(mat,cmd.from,cmd.to);
+    // "Activate 2 of your Armies on your Turn": the card's Activations are spent
+    // one at a time, and the Turn ends only when the last one is gone.
+    const card=mat.freeActivations&&mat.freeActivations.move>0?mat.freeActivations:null;
+    if(card&&!card.move)card.move=0;
+    if(card)card.move-=1;
     mat.monarch.mil-=plan.cost;
-    if(!granted)mat.hasTakenTurn=true;
+    if(!granted&&!card)mat.hasTakenTurn=true;
     const battle=startBattle(state,cmd.to,seat,cmd.from);
     const data={seat,from:cmd.from,to:cmd.to,path:plan.path,units:plan.load,mp:plan.cost,access:plan.access?plan.pay:null,battle:!!battle};
     if(battle&&granted?.spec?.extraDice)Object.assign(battle,{eventDiceKinds:Object.values(cmd.battleDice||{})});
     if(parent?.source==='movement'){parent.moved=true;if(battle)parent.waitingBattle={seat};parent.steps.push({op:'move',...data});}
     else if(granted){parent.steps.push({op:'move',...data});if(battle)parent.waitingBattle={seat};}
-    else if(!battle)advanceTurn(state,seat);
+    else if(!battle&&!card)advanceTurn(state,seat);
+    // The card is done: its last Activation ends the Turn, and a Battle that is
+    // still open keeps the Turn until it is resolved.
+    if(card&&!card.move&&!granted&&!parent){delete mat.freeActivations;if(!battle){mat.hasTakenTurn=true;advanceTurn(state,seat);}}
     return {ok:true,battle,log:{kind:'move',data}};
 }
 function queueMilitaryPermission(state,task,mover,area,owners,next,declined) {

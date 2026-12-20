@@ -663,7 +663,58 @@ const EURulesData = {
      */
     DISPLAY: {
         MAX_CARDS: 2, // §6.2: discard a chosen old Display when placing a third.
-        CHURCH_INFLUENCE: 2, SPY_POWER: 2, DISCONTENT: 2, TACTICS_POWER: 1, TACTICS_DICE: 4, RESEARCH_POWER: 2, RESEARCH_USES: 2, MANPOWER_POWER: 1, REFRESH: 6, PERMANENT_MANPOWER: 1 },
+        CHURCH_INFLUENCE: 2, SPY_POWER: 2, DISCONTENT: 2, TACTICS_POWER: 1, TACTICS_DICE: 4, RESEARCH_POWER: 2, RESEARCH_USES: 2, MANPOWER_POWER: 1, REFRESH: 6, PERMANENT_MANPOWER: 1,
+        // Central Authority (ADM-01): "3* — Increase Stability … Adjust Action cost by
+        // current Stability"; "1 — Reforms: Draw 2 Action Cards … keep one of them";
+        // "1 — War Taxes … Exhaust 2 uses."
+        CENTRAL_STABILITY_POWER: 3, REFORMS_POWER: 1, REFORMS_DRAW: 2, REFORMS_KEEP: 1,
+        WAR_TAX_POWER: 1, WAR_TAX_UNREST: 1, WAR_TAX_USES: 2,
+        // Development (ADM-02): "1 — Develop Province … Exhaust 2 uses"; "X — Integrate
+        // Area (Cost = # of active Core tokens, Min. 1 Administrative Power)"; "1 — Missionaries".
+        DEVELOP_POWER: 1, DEVELOP_USES: 2, INTEGRATE_POWER: 1, MISSIONARY_POWER: 1,
+        // Naval Traditions (DIP-02): "1 — Letter of Marque", "1 — Press Gangs" (up to 2
+        // Ships per Port, 1 Ducat off per 4 spent), "1 — Navigators".
+        MARQUE_POWER: 1, PRESS_POWER: 1, PRESS_SHIPS_PER_PORT: 2, PRESS_DISCOUNT_PER: 4, NAVIGATOR_POWER: 1,
+        // Military Traditions (MIL-06): "1 — Superior Cavalry" (2 dice results become
+        // Cavalry hits), "1 — Veterans" (Enemy loses 2 Battle Dice for one roll),
+        // "1 — Military Education" (a General from the discards).
+        CAVALRY_POWER: 1, CAVALRY_HITS: 2, VETERANS_POWER: 1, VETERANS_DICE: 2, EDUCATION_POWER: 1,
+    },
+    /** Action Cards whose whole effect is a printed sentence.
+     * rules/06-action-cards.md and the cards' own text (data/cards.json). */
+    CARD: {
+        // ADM-03 Exceptional Year: "Gain 9 [Ducats]"; "Requires: Administrative Skill
+        // Total (Ruler + Advisor) of at least 3."
+        EXCEPTIONAL_DUCATS: 9, EXCEPTIONAL_SKILL: 3,
+        // ADM-04 Commercial Growth: "Costs 1 [Administrative Power] less if you have a
+        // Development card in play" (and its own 3 Ducats are the card's price).
+        COMMERCIAL_DISCOUNT: 1,
+        // MIL-06 Military Education looks through the same top of a discard pile
+        // that ADM-05 reads, for a Leader instead of an Advisor.
+        EDUCATION_DISCARD_LOOK: 5,
+        // ADM-05 Harbor Refugees: "Colonists equal to your Colonial Claims + 1 (but
+        // maximum 4)"; "Appoint an Advisor from the top 5 discards … no additional cost".
+        HARBOR_COLONIST_EXTRA: 1, HARBOR_COLONIST_MAX: 4, HARBOR_DISCARD_LOOK: 5,
+        // ADM-08 Revolutionary Ideas: "Research an Idea at the cost of just 2 Monarch
+        // Power (of matching type). Score 1 Prestige extra, if this Idea has not yet
+        // been Researched by any Opponent."
+        REVOLUTIONARY_POWER: 2, REVOLUTIONARY_PRESTIGE: 1,
+        // DIP-06 Study Technology: "Research one of their Ideas at the cost of just 1
+        // Monarch Power (of matching type)."
+        STUDY_POWER: 1,
+        // MIL-01 Forced March: "Move an Army up to 4 spaces"; a Hostile or Distant Area
+        // and a mountain border each cost 1 extra space.
+        FORCED_MARCH_SPACES: 4,
+        // MIL-03 Logistics Master: "Take a Recruit Action … where you may use up to 3
+        // Units from Exhausted Manpower" (and two Activations).
+        LOGISTICS_ACTIVATIONS: 2, LOGISTICS_EXHAUSTED: 3,
+        // MIL-09 Siege Assault: Artillery Dice equal to the Tax Value of all Sieged Provinces.
+        SIEGE_ASSAULT_DICE: 1,
+        // DIP-01 Counterespionage costs 1 Diplomatic Power less with a Spy Network.
+        COUNTER_SPY_DISCOUNT: 1,
+        // DIP-01 "Exhaust two uses on an active Spy Network".
+        DRAIN_USES: 2,
+    },
     EVENT: {
         UNPICKED_RULER_ADM: 2,
         // Bounded serializable Event continuations; costs below are printed on
@@ -1369,6 +1420,8 @@ const EURulesData = {
         MISSIONS: 'rules/17-victory-and-prestige.md §17.2-17.3 (Missions and Milestones)',
         RELIGION: 'rules/15-religion-and-faith.md, rules/04-sequence-page-08.md §4.3 G, rules/05-basic-actions.md «Convert Area»/«Change State Religion»',
         DIPLO: 'rules/11-diplomatic-relations.md §11.1-11.3, rules/09a §9.1, rules/05-basic-actions.md §5.4-5.5, rules/10-peace-resolution.md',
+        DISPLAY: 'rules/06-action-cards.md (Display Cards and the Actions they enable), data/cards.json',
+        CARD: 'rules/06-action-cards.md and each card\'s own printed text, data/cards.json',
         CHARACTERS: 'rules/07-governing.md §7.2-7.3, rules/05-basic-actions.md §5.2 (Appoint Advisor/Leader), rules/09a (Leaders in Battle)',
         SIEGE: 'rules/09c-battles-sieges.md §9.8 (Sieges & Occupation), rules/09a (Siege Strength, Artillery)',
         CURIA: 'rules/19-papal-curia.md §19.1-19.3, rules/04-phases-03-05-and-scoring.md §4.4 B/D/E',
