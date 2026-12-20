@@ -906,6 +906,9 @@ const EUGame3D = {
             if (n <= (this._feedSeen.get(seq) || 0) || !interesting.has(row.kind)) continue;
             if (this.hud?._isNestedBotPass?.(row, index, log)) continue;
             const d = row.data || {};
+            // The action phase is already visible in the phase bar; do not
+            // announce its start in the activity feed.
+            if (row.kind === 'phase' && d.phase === 'action') continue;
             if (row.kind === 'event') this._feedPendingEvent = null;
             if (row.kind === 'eventPending') {
                 const key = JSON.stringify([d.event, d.seat]);

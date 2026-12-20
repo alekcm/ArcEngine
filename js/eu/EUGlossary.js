@@ -430,9 +430,10 @@ const EUGlossary = {
         'act.siege': {
             icon: 'castle', tone: 'mil', cat: ['Война', 'Warfare'],
             title: ['Осада', 'Siege'],
-            cost: '1 ВОЕН · ход',
+            cost: 'от 1 ВОЕН · ход',
             summary: ['Захват (оккупация) вражеского города армией, стоящей в его области.', 'Capture (occupy) an enemy town using your army stationed in its area.'],
             rules: [
+                ['Стоимость: 1 военная власть за действие и первый участвующий отряд, плюс 1 за каждый следующий участвующий отряд. По правилам можно выбрать участников; пока в игре участвует вся армия, и стоимость рассчитывается за все её отряды.', 'Cost: 1 Military Power for the action and first participating unit, plus 1 for each additional participating unit. The rules allow you to choose units; currently the game uses and charges for the entire army.'],
                 ['Требуется ваше войско в области с чужим городом во время войны и без вражеской армии в ней.', 'Requires your army in an area with an enemy town during war and no enemy army present.'],
                 ['Сила осады: пехота 1, кавалерия 0,5, артиллерия 2 (округляется вниз). Она должна быть не меньше суммы налогов осаждаемых городов.', 'Siege strength: infantry 1, cavalry 0.5, artillery 2 (rounded down). It must at least match the total tax of besieged towns.'],
                 ['Занятые города приближают полную победу и позволяют требовать их в мирном договоре.', 'Occupied towns count toward total victory and can be demanded in peace treaties.'],
