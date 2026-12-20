@@ -70,6 +70,14 @@ const EUContentUI = {
         const P = this._P();
         return P && P.mpChip ? P.mpChip(kind, amount) : this.escape(amount == null ? kind : `${amount} ${kind}`);
     },
+    _mapRealmId(...values) {
+        const rows = typeof EU_DATA !== 'undefined' ? EU_DATA.realms?.realms || [] : [];
+        const normalize = x => String(x || '').split(' · ')[0].replace(/\*$/, '').trim().toLocaleLowerCase();
+        const keys = new Set(values.map(normalize).filter(Boolean));
+        const P = this._P();
+        return rows.find(r => keys.has(normalize(r.id)) || keys.has(normalize(r.name))
+            || P?.realm && keys.has(normalize(P.realm(r.id))))?.id || '';
+    },
     _plain(v) {
         const P = this._P();
         if (!v) return '';
@@ -99,16 +107,20 @@ const EUContentUI = {
             if (!map) return '';
             const text = String(raw || '').split(' · ')[0].trim();
             if (map.provinceByName[text]) return text;
-            const key = Object.keys(map.provinceByName).find(name => name.toLocaleLowerCase() === text.toLocaleLowerCase());
-            return key || '';
+            return Object.keys(map.provinceByName).find(name => name.toLocaleLowerCase() === text.toLocaleLowerCase()) || '';
         };
         const targetOptions = c => c.options.map(o => {
             const raw = c.labels && c.labels[o] ? this._entity(c.labels[o]) : this._entity(o);
+            const plain = c.labels && c.labels[o] ? (this._entity(c.labels[o]) !== c.labels[o] ? this._entity(c.labels[o]) : c.labels[o]) : this._entity(o);
+            const label = fmtPlain(plain);
             const mapName = provinceName(o) || provinceName(raw);
             const mapArea = !mapName && typeof EUMap !== 'undefined' && EUMap.areaByName
                 ? (EUMap.areaByName[o] ? o : EUMap.areaByName[raw] ? raw : '') : '';
-            const label = c.labels && c.labels[o] ? fmtPlain(this._entity(c.labels[o]) !== c.labels[o] ? this._entity(c.labels[o]) : c.labels[o]) : this._entity(o);
-            return `<option value="${esc(o)}"${mapName ? ` data-map-name="${esc(mapName)}"` : mapArea ? ` data-map-area="${esc(mapArea)}"` : ''}>${esc(label)}</option>`;
+            const mapRealm = !mapName && !mapArea ? this._mapRealmId(o, raw, plain) : '';
+            const mapAttr = mapName ? ` data-map-name="${esc(mapName)}"`
+                : mapArea ? ` data-map-area="${esc(mapArea)}"`
+                    : mapRealm ? ` data-map-realm="${esc(mapRealm)}"` : '';
+            return `<option value="${esc(o)}"${mapAttr}>${esc(label)}</option>`;
         }).join('');
         return `<form class="content-choice ${decision.kind === 'battleCasualties' ? 'battle-loss-choice' : ''}" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}>
             ${decision.text && command !== 'scoreMission' ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
@@ -139,7 +151,11 @@ const EUContentUI = {
             const labelName = String(labelText || '').split(' · ')[0].trim();
             const mapName = map && (map.provinceByName[rawName] ? rawName : map.provinceByName[labelName] ? labelName : Object.keys(map.provinceByName).find(n => n.toLowerCase() === labelName.toLowerCase()));
             const mapArea = !mapName && map && map.areaByName ? (map.areaByName[rawName] ? rawName : map.areaByName[labelName] ? labelName : '') : '';
-            return `<option value="${esc(o)}"${mapName ? ` data-map-name="${esc(mapName)}"` : mapArea ? ` data-map-area="${esc(mapArea)}"` : ''}>${esc(labelText)}</option>`;
+            const mapRealm = !mapName && !mapArea ? this._mapRealmId(o, labelText) : '';
+            const mapAttr = mapName ? ` data-map-name="${esc(mapName)}"`
+                : mapArea ? ` data-map-area="${esc(mapArea)}"`
+                    : mapRealm ? ` data-map-realm="${esc(mapRealm)}"` : '';
+            return `<option value="${esc(o)}"${mapAttr}>${esc(labelText)}</option>`;
         };
         if (field.kind === 'rows') return `<div ${attr}><span>${esc(label)}</span><div data-action-rows><div data-action-row><div data-action-group>${field.columns.map(f => this.actionField(f)).join('')}</div><button type="button" data-action-remove>Убрать строку</button></div></div><button type="button" data-action-add>Добавить строку</button></div>`;
         if (field.kind === 'optionalObject') return `<div ${attr}><label><input type="checkbox" data-action-enabled>${esc(label)}</label><div data-action-group>${field.columns.map(f => this.actionField(f)).join('')}</div></div>`;

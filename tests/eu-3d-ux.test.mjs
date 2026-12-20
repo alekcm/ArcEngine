@@ -159,6 +159,26 @@ function sampleActionView(overrides = {}) {
     };
 }
 
+test('turn and pending-decision notices fire once per transition', () => {
+    const c = makeController();
+    const apply = overrides => c.game.applyView(sampleActionView(overrides));
+    apply({ turn: { age: 1, round: 1, phase: 'action', seat: 1 } });
+    apply({ turn: { age: 1, round: 1, phase: 'draw', seat: 0 } });
+    apply({ turn: { age: 1, round: 1, phase: 'draw', seat: 0 } });
+    assert.deepEqual(c.toasts, ['Начало раунда: возьмите карты.']);
+    const decision = { id: 'EVENT', decision: { token: 17 } };
+    apply({ turn: { age: 1, round: 1, phase: 'peace', seat: null }, eventResolution: decision });
+    apply({ turn: { age: 1, round: 1, phase: 'peace', seat: null }, eventResolution: decision });
+    apply({ turn: { age: 1, round: 1, phase: 'peace', seat: null }, eventResolution: { id: 'EVENT', decision: { token: 18 } } });
+    apply({ turn: { age: 1, round: 1, phase: 'action', seat: 0 }, eventResolution: null });
+    assert.deepEqual(c.toasts, [
+        'Начало раунда: возьмите карты.',
+        'Примите решение — оно ожидает вашего выбора.',
+        'Примите решение — оно ожидает вашего выбора.',
+        'До вас дошёл ход.',
+    ]);
+});
+
 test('EUView exposes read-only economy and army port/refresh projections matching EURulesData', () => {
     const { D, cmd, view } = startS201('ottomans');
     const v0 = view();
@@ -703,6 +723,46 @@ test('claim body matches the face orientation and has a front-facing top', () =>
     engine.dispose();
 });
 
+test('vassal realm dossier lists its provinces from the Overlord mat', () => {
+    const c = makeController(), dossiers = [];
+    const view = sampleActionView();
+    const province = { name: 'Dijon', area: 'BURGUNDY', owner: 'ottomans', tax: 2, x: 80, z: 90 };
+    c.map.provinces.push(province); c.map.provinceByName.Dijon = province;
+    view.sieges.provinces.push({ name: 'Dijon', area: 'BURGUNDY', owner: 'ottomans', size: 'large', capital: true });
+    view.mats['0'].vassals = [{ name: 'Dijon', area: 'BURGUNDY', size: 'large', realm: 'burgundy', capital: true }];
+    c.game.view = view; c.game.player = 'ottomans';
+    c.hud.showRealm = (data, open, full) => dossiers.push({ data, open, full });
+    c.game._showRealm('burgundy');
+    assert.equal(dossiers.length, 1);
+    assert.deepEqual(plain(dossiers[0].data.cities), [{ name: 'Dijon', area: 'BURGUNDY', capital: true, tax: 2, occupiedBy: null }]);
+    assert.equal(dossiers[0].data.overlord, 'ottomans');
+    assert.equal(dossiers[0].data.isVassal, true);
+    assert.deepEqual(plain(dossiers[0].data.actions), [], 'a player cannot declare war on their own Vassal or themself');
+
+    view.mats['0'].vassals = [];
+    view.mats['1'].vassals = [{ name: 'Dijon', area: 'BURGUNDY', size: 'large', realm: 'burgundy', capital: true }];
+    view.sieges.provinces.find(row => row.name === 'Dijon').owner = 'austria';
+    c.game._showRealm('burgundy');
+    assert.equal(dossiers[1].data.actions[0].confirmWar, 'austria', 'War against a PR Vassal is directed at its Overlord');
+    assert.equal(dossiers[1].data.actions[0].npr, false);
+});
+
+test('vassal city labels show clickable overlord and vassal realm shields', () => {
+    const env = loadScripts(['js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUWorld3D.js']);
+    const W = env.get('EUWorld3D');
+    const el = { innerHTML: '', querySelector: () => null, classList: { toggle() {} } };
+    const world = Object.assign(Object.create(W), {
+        _t: (_key, fallback) => fallback,
+        colorForRealm: id => id === 'france' ? '#335577' : '#775533',
+    });
+    world._syncCityLabel({ el, province: 'Dijon' }, 'burgundy', { overlord: 'france' });
+    assert.match(el.innerHTML, /city-authority/);
+    assert.match(el.innerHTML, /data-city-realm="france"/);
+    assert.match(el.innerHTML, /data-city-realm="burgundy"/);
+    assert.match(el.innerHTML, /city-shield/);
+    assert.match(el.innerHTML, /city-vassal-shield/);
+});
+
 test('selected city explains an NPR Manpower marker in its inspector', () => {
     const c = makeController();
     c.game.applyView(sampleActionView({nprManpower:{Edirne:1},
@@ -725,12 +785,44 @@ test('gold Province and uncolonized gold Territory expose the rules term in thei
     assert.equal(c.calls.findLast(x => x[0] === 'area')[4].gold,true);
 });
 
+test('generic map targets support realm options and clicks on a realm or its province', () => {
+    const c = makeController(), picked = [];
+    const option = { value: 'austria', dataset: { mapRealm: 'austria' } };
+    const field = { dataset: { actionField: 'realm' } };
+    const select = {
+        value: '', disabled: false, dataset: {}, options: [option],
+        closest: selector => selector === '[hidden]' ? null : field,
+    };
+    const form = {
+        dataset: { contentForm: 'answer', contentId: 'decision' },
+        querySelectorAll: () => [select],
+    };
+    c.hud.root = { querySelectorAll: selector => selector === '[data-content-form]' ? [form] : [] };
+    c.hud.pickEventProvince = (name, decision, targets, command, id) => {
+        picked.push({ name, decision, options: targets[0].options, command, id }); return true;
+    };
+    c.game.view = sampleActionView();
+    c.game._syncGenericMapTargets();
+    assert.deepEqual([...c.game._genericMapTargets.names], ['Wien']);
+    c.game.select({ kind: 'realm', id: 'austria' });
+    c.game.select({ kind: 'province', name: 'Wien' });
+    assert.deepEqual(picked.map(p => p.name), ['austria', 'austria']);
+    assert.deepEqual(plain(picked[0]), { name: 'austria', decision: null, options: { austria: 'austria' }, command: 'answer', id: 'decision' });
+    select.options.push({ value: 'other-austria-token', dataset: { mapRealm: 'austria' } });
+    c.game._syncGenericMapTargets();
+    assert.equal(c.game._genericMapTargets, null, 'ambiguous realm targets are neither offered nor highlighted');
+    c.game.select({ kind: 'province', name: 'Wien' });
+    assert.equal(picked.length, 2, 'ambiguous realm option is never selected by guessing');
+});
+
 test('tutorial mission reward choices use localized terms and interactive glossary tokens', () => {
     const env = loadScripts(['js/eu/EUData.js','js/eu/EUI18n.js','js/eu/EULocaleRu.js',
         'js/eu/EULocaleRuEvents.js','js/eu/EUGlossary.js','js/eu/EUPresentation.js','js/eu/EUContentUI.js']);
     env.get('EUI18n').set('ru');
     const ui = env.get('EUContentUI');
     const html = ui.form({variants:[{id:'0',label:'1 претензия; 2 влияние',choices:[{key:'0',label:'1 претензия',options:['SEINE'],count:1}]},{id:'1',label:'1 союз',choices:[]}]}, 'scoreMission', 'test');
+    const realmTarget = ui.actionField({ name: 'realm', kind: 'select', options: ['austria'] });
+    assert.match(realmTarget, /data-map-realm="austria"/);
     assert.match(html, /data-term="claim"/i);
     assert.match(html, /data-term="influence"/i);
     assert.match(html, /data-term="alliance"/i);

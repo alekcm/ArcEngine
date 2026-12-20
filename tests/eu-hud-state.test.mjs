@@ -132,7 +132,7 @@ test('the catalog lists every order and each button either executes at once or o
     const html = hud._els.dialogBody.innerHTML;
     const targets = [...html.matchAll(/data-catalog-act="(\w+)" data-target="([\w-]+)"/g)].map(m => m[1] + ':' + m[2]);
     for (const need of ['act:move', 'act:naval', 'act:trade', 'act:pass', 'act:end', 'act:fight', 'act:retreat',
-        'pick:siege', 'pick:declareWar', 'pick:influence', 'pick:fabricate', 'pick:explore', 'pick:colonize', 'pick:convert', 'pick:core',
+        'pick:siege', 'pick:declareWar', 'pick:influence', 'pick:fabricate', 'cmd:explore', 'pick:colonize', 'pick:convert', 'pick:core',
         'cmd:refreshManpower', 'cmd:increaseStability', 'cmd:takeLoan', 'cmd:repayLoan', 'cmd:raiseAuthority',
         'realm:ideas', 'realm:court', 'tab:events', 'tab:diplo', 'tab:missions', 'layer:trade']) {
         assert.ok(targets.includes(need), `catalog lacks ${need}: ${targets.join(' ')}`);
@@ -149,8 +149,9 @@ test('the catalog lists every order and each button either executes at once or o
     const press = dataset => hud._click({ target: { closest: sel => sel === 'button' ? { dataset, disabled: false } : null } });
     press({ catalogAct: 'pick', target: 'siege' });
     press({ catalogAct: 'cmd', target: 'refreshManpower', count: '3' });
+    press({ catalogAct: 'cmd', target: 'explore' });
     assert.deepEqual(picks, [['pickArea', 'siege']]);
-    assert.deepEqual(sent, [{ t: 'refreshManpower', count: 3 }]);
+    assert.deepEqual(sent, [{ t: 'refreshManpower', count: 3 }, { t: 'explore' }]);
     hud.closeDialog = closeDialog;
 });
 

@@ -9,6 +9,16 @@ function fixture() {
     const view={phase:'play',you:{seat:0},seats:[{seat:0,you:true}],turn:{phase:'action',seat:0,age:1,round:1},mats:{0:{id:'france',ducats:10,stability:2,monarch:{adm:5,dip:3,mil:2},hasPassed:false}},economy:{stabilityCost:7,loans:0},battles:[],army:{reserve:{available:1,exhausted:0,deployed:2},recruitMP:1},characters:{advisors:[],general:null,hand:[{name:'X',instance:'1',kind:'advisor',type:'adm',skill:1,upkeep:1},{name:'Y',instance:'2',kind:'leader',skills:{adm:2,dip:1,mil:3},appoint:2}]},ideas:{mine:[],columns:{adm:[{id:'ADM-IDEA-09',title:'Scientific Revolution',cost:5}],dip:[{id:'DIP-IDEA-08',title:'Quest for the New World',basic:true,cost:3}],mil:[]}}};
     return {e,hud,panel,view};
 }
+test('a Vassal Realm dossier is not mislabeled as an NPR and explains its legal war target',()=>{
+    const {hud}=fixture(); hud._els.info={innerHTML:''}; hud._els.dialog={open:false,classList:{add(){},remove(){}}}; hud._dialogKind=null;
+    hud.showRealm({id:'burgundy',isPr:false,isVassal:true,cities:[{name:'Dijon',area:'BURGUNDY',capital:true}],
+        badges:[],actions:[],overlord:'france',allies:[],religion:'catholic',totalTax:2,unrestCount:1,manpower:0},false);
+    assert.match(hud._els.info.innerHTML,/Вассальная держава/);
+    assert.doesNotMatch(hud._els.info.innerHTML,/Малая держава \(NPR\)/);
+    assert.match(hud._els.info.innerHTML,/объявлять войну и заключать мир нужно с её сюзереном/);
+    assert.match(hud._els.info.innerHTML,/Dijon|Дижон/);
+});
+
 test('reserve and stability explain disabled controls and numerical effects',()=>{
     const {hud,panel,view}=fixture(); hud._renderRealmPanel(view); const html=panel.innerHTML;
     assert.match(html,/Нет уставших отрядов для восстановления/); assert.doesNotMatch(html,/Недостаточно административной власти/);

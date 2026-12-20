@@ -2836,7 +2836,7 @@ const EUHud = {
             const relRows = [];
             if (data.overlord) relRows.push(`<div class="dossier-rel-row"><small>${P.esc(L('info.overlord'))}:</small><div>${linkRealm(data.overlord)}</div></div>`);
             relRows.push(`<div class="dossier-rel-row"><small>${ru ? 'Союзники' : 'Allies'}:</small><div>${data.allies.length ? data.allies.map(linkRealm).join('') : `<span class="muted">${ru ? 'Нет' : 'None'}</span>`}</div></div>`);
-            if (data.overlord || data.allies.length) relRows.push(`<small class="muted">${ru ? 'Сюзерен и союзники могут вступить в войну на стороне этой державы.' : 'Overlord and allies may join a war defending this realm.'}</small>`);
+            if (data.overlord || data.allies.length) relRows.push(`<small class="muted">${P.esc(data.isVassal ? L('realm.vassalRealmNote') : ru ? 'Сюзерен и союзники могут вступить в войну на стороне этой державы.' : 'Overlord and allies may join a war defending this realm.')}</small>`);
             const facts = [
                 [L('realm.citiesOwned'), data.cities.length],
                 [ru ? 'Общий налог' : 'Total tax', data.totalTax],
@@ -2850,7 +2850,8 @@ const EUHud = {
         const citiesHtml = data.cities.length
             ? `<div class="dossier-section"><h4>${P.icon('castle')} ${P.esc(L('realm.citiesOwned'))} (${data.cities.length})</h4><div class="area-city-list">${data.cities.map(p => `<button type="button" data-province-go="${P.esc(p.name)}">${P.shield(id)}<span><b class="${p.capital ? 'is-capital' : ''}">${P.esc(P.city(p.name))}</b><small>${P.esc(P.area(p.area))}${p.occupiedBy ? ' · ' + P.esc(L('info.occupied')) + ': ' + P.esc(P.realm(p.occupiedBy)) : ''}</small></span>${P.icon('arrow')}</button>`).join('')}</div></div>`
             : '';
-        const html = `<div class="province-heading dossier-heading">${P.shield(id, 'dossier-shield')}<div><span class="eyebrow">${P.esc(data.isPr ? L('realm.dossier') : L('realm.nprEyebrow'))}</span><h3>${P.esc(title)}</h3>${data.subtitle ? `<small>${P.esc(data.subtitle)}</small>` : ''}</div></div>
+        const eyebrow = data.isPr ? L('realm.dossier') : data.isVassal ? L('realm.vassalEyebrow') : L('realm.nprEyebrow');
+        const html = `<div class="province-heading dossier-heading">${P.shield(id, 'dossier-shield')}<div><span class="eyebrow">${P.esc(eyebrow)}</span><h3>${P.esc(title)}</h3>${data.subtitle ? `<small>${P.esc(data.subtitle)}</small>` : ''}</div></div>
             ${badges ? `<div class="inspector-badges">${badges}</div>` : ''}
             ${quickBtns}${actions}${body}${citiesHtml}`;
         if (full && data.isPr && open) {
@@ -2868,11 +2869,11 @@ const EUHud = {
             <p><b>${ru ? 'Вассалы' : 'Vassals'}:</b> ${links(data.isPr ? (data.mat?.vassals || []).map(v => typeof v === 'string' ? v : v.realm).filter(Boolean) : [])}</p>
             <p><b>${ru ? 'Союзы' : 'Alliances'}:</b> ${links(data.allies || [])}</p>
             <p><b>${ru ? 'Династические браки' : 'Royal marriages'}:</b> ${links(data.marriages || [])}</p>
-            <small>${ru ? '<b>Сюзерен</b> управляет вассалом, который остаётся отдельной державой. <b>Брак</b> — династическая связь, не союз и не подчинение.' : '<b>Suzerain</b> governs a vassal, which remains a separate realm. A <b>royal marriage</b> is a dynastic tie, not an alliance or subordination.'}</small></section>`;
+            <small>${data.isVassal ? P.esc(L('realm.vassalRealmNote')) : ru ? '<b>Сюзерен</b> управляет вассалом, который остаётся отдельной державой. <b>Брак</b> — династическая связь, не союз и не подчинение.' : '<b>Suzerain</b> governs a vassal, which remains a separate realm. A <b>royal marriage</b> is a dynastic tie, not an alliance or subordination.'}</small></section>`;
         const compactCities = (data.cities || []).slice(0, 8).map(c => `<button type="button" data-province-go="${P.esc(c.name)}">${P.shield(id, 'mini-shield')}<span>${P.esc(P.city(c.name))}<small>${P.esc(P.area(c.area))}</small></span>${P.icon('arrow')}</button>`).join('');
         const stats = data.isPr ? [miniStat(L('stat.prestige'), data.mat?.prestige), miniStat(L('stat.stability'), data.mat?.stability), miniStat(L('stat.ducats'), data.mat?.ducats), miniStat(L('stat.provinces'), data.cities.length)]
             : [miniStat(ru ? 'Общий налог' : 'Total tax', data.totalTax), miniStat(ru ? 'Беспорядки' : 'Unrest', data.unrestCount), miniStat(L('fact.religion'), data.religion ? L('faith.' + data.religion) : '—'), miniStat(L('stat.provinces'), data.cities.length)];
-        this._els.info.innerHTML = `<div class="realm-compact" data-compact-realm="${P.esc(id)}"><header class="province-heading dossier-heading">${P.shield(id, 'dossier-shield')}<div><span class="eyebrow">${P.esc(data.isPr ? L('realm.dossier') : L('realm.nprEyebrow'))}</span><h3>${P.esc(title)}</h3>${badges ? `<div class="inspector-badges">${badges}</div>` : ''}</div></header>
+        this._els.info.innerHTML = `<div class="realm-compact" data-compact-realm="${P.esc(id)}"><header class="province-heading dossier-heading">${P.shield(id, 'dossier-shield')}<div><span class="eyebrow">${P.esc(eyebrow)}</span><h3>${P.esc(title)}</h3>${badges ? `<div class="inspector-badges">${badges}</div>` : ''}</div></header>
             ${actions}<div class="realm-compact-stats">${stats.join('')}</div>${relationHtml}
             <section class="realm-compact-cities"><h4>${P.esc(L('realm.citiesOwned'))} · ${(data.cities || []).length}</h4>${compactCities || `<p class="muted">${ru ? 'Нет городов на карте сценария.' : 'No cities on this scenario map.'}</p>`}</section>
             ${data.isPr ? `<button type="button" class="primary" data-realm-details="${P.esc(id)}">${ru ? 'Подробнее' : 'Full dossier'}</button>` : ''}</div>`;

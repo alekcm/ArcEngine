@@ -113,9 +113,12 @@ test('actual death and interregnum are distinct public notifications; a rejected
 test('real multi-use card command records its public card and selected action', () => {
     const T = contentTable(['france', 'england']); const m = T.s.mats[0];
     m.display = [{ id: 'MIL-05-1', uses: 4, used: 0 }]; m.monarch.mil = 5; m.manpowerExhausted = 3;
-    const result = T.run({ t: 'useDisplay', id: 'MIL-05-1', reward: 'manpower', targets: { pick: [] } });
+    const shown = []; Game.hud = { formatLogEntry: row => row, pushBotFeed: row => shown.push(row) }; Game._feedSeen = null; Game._lastLogSeq = 0;
+    Game._emitBotFeed(T.View.build(T.s, 1));
+    const result = T.run({ t: 'useDisplay', id: 'MIL-05-1', reward: 'manpower' });
     assert.equal(result.ok, true, result.reason);
     const row = T.s.log.find(x => x.kind === 'displayAction'); assert.equal(row.data.card, 'MIL-05-1'); assert.equal(row.data.action, 'manpower');
+    Game._emitBotFeed(T.View.build(T.s, 1)); assert.ok(shown.some(item => item.kind === 'displayAction' && item.data.card === 'MIL-05-1'));
 });
 
 test('a bot really colonizes, and the resulting authority log reaches the feed', () => {
