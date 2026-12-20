@@ -782,6 +782,9 @@ const EUWorld3D = {
             [...coresByArea].map(([a, arr]) => [a, arr.map(c => c.realm + (c.mine ? '*' : ''))])]);
         if (key === this._influenceKey) return;
         this._influenceKey = key;
+        this._areaTokenObstacles = [];
+        if (typeof EUBoardLabels !== 'undefined') EUBoardLabels.dirty = true;
+        this._lastPose = '';
         if (this._influenceRoot) this._influenceRoot.dispose();
         this._influenceRoot = new BABYLON.TransformNode('influenceTokens', this.scene);
         this._influenceRoot.setEnabled(this._layer === 'political');
@@ -805,10 +808,9 @@ const EUWorld3D = {
             const gap = d * 1.12;
             const claims = claimsByArea.get(up) || [];
             const cores = coresByArea.get(up) || [];
-            // Every token stays on its own Area: the two rows are laid out
-            // around the printed name, then squeezed and finally pulled back
-            // inside the Area outline where the name sits near a border.
-            const spots = this._fitTokensInArea(up, p, d, discs.length, claims.length + cores.length);
+            // Prefer the Area outline, but never stack tokens in cramped Areas.
+            const spots = this._fitTokensInArea(up, p, d, discs.length, claims.length + cores.length, this._areaTokenObstacles);
+            for (const spot of spots) this._areaTokenObstacles.push({x:spot.x, z:spot.z, r:d*.59, area:up});
             discs.forEach((inf, idx) => {
                 const { x, z } = spots[idx];
                 const disc = BABYLON.MeshBuilder.CreateCylinder('influence:' + up + ':' + inf.realm + ':' + idx,
@@ -913,13 +915,12 @@ const EUWorld3D = {
         if (!margin) return true;
         return inside(x + margin, z) && inside(x - margin, z) && inside(x, z + margin) && inside(x, z - margin);
     },
-    /** Lay out the influence discs (above the Area name) and claim chits (below)
-     *  so that every token sits on that Area. Tokens never shrink or overlap:
+    /** Lay out the influence discs (above the Area name) and claim chits (below).
+     *  Tokens never shrink or overlap:
      *  rows wrap, then the whole cluster slides to the nearest spot inside the
-     *  outline; only an Area too small for any arrangement falls back to a
-     *  tight pull toward the name. */
-    _fitTokensInArea(up, p, d, nDiscs, nClaims) {
-        const gap = d * 1.12, margin = d * .42, total = nDiscs + nClaims;
+     *  outline; cramped Areas fall back to nearby free space instead of stacking. */
+    _fitTokensInArea(up, p, d, nDiscs, nClaims, reserved = []) {
+        const gap = d * 1.2, margin = d * .6, total = nDiscs + nClaims;
         const layout = (cx, cz, cols) => {
             const rows = [], spots = [];
             for (let i = 0; i < nDiscs; i += cols) rows.push({ kind: 'disc', items: Math.min(cols, nDiscs - i) });
@@ -934,15 +935,15 @@ const EUWorld3D = {
             return spots;
         };
         // Town discs (and their harbour tokens) are obstacles: a token must not cover a city.
-        const towns = (this._map && this._map.provinces || []).filter(t => Math.hypot(t.x - p.x, t.z - p.z) < 900)
+        const towns = (this._map && this._map.provinces || []).filter(t => Math.hypot(t.x - p.x, t.z - p.z) < Math.max(900, d * 20))
             .map(t => {
                 const overview = this._schematic && this._distantOverviewCities && this._distantOverviewCities[t.name];
-                return { x: t.x, z: t.z, r: (overview ? overview.radius * 1.5 : (this._cityRadii[t.name] || 16) * 1.25) + d * .5 };
+                return { x: t.x, z: t.z, r: (overview ? overview.radius * 1.5 : (this._cityRadii[t.name] || 16) * 1.3) + d * .59 + 2 };
             });
-        const clear = s => towns.every(t => Math.hypot(t.x - s.x, t.z - s.z) >= t.r);
+        const clear = s => towns.every(t => Math.hypot(t.x - s.x, t.z - s.z) >= t.r)
+            && reserved.every(t => Math.hypot(t.x-s.x, t.z-s.z) >= t.r + d*.59 + 2);
         const fits = spots => spots.every(s => this._insideArea(up, s.x, s.z, margin) && clear(s));
         if (!total) return [];
-        if (!this._insideArea(up, p.x, p.z, 0)) return layout(p.x, p.z, Math.max(nDiscs, nClaims, 1));
         const colsOptions = [...new Set([Math.max(nDiscs, nClaims, 1), 3, 2].filter(c => c >= 1))];
         // Candidate cluster centres: the printed name first, then a widening
         // ring of spots around it (nearest first).
@@ -965,11 +966,17 @@ const EUWorld3D = {
             candidates.push({ x: p.x + Math.cos(ang) * r * d * .55, z: p.z + Math.sin(ang) * r * d * .55 });
         }
         for (let i = 0; i < total; i++) {
-            const free = s => placed.every(q => Math.hypot(q.x - s.x, q.z - s.z) >= gap * .98);
-            const pick = candidates.find(s => this._insideArea(up, s.x, s.z, margin) && clear(s) && free(s))
-                || candidates.find(s => this._insideArea(up, s.x, s.z, margin * .5) && free(s))
-                || candidates.find(s => this._insideArea(up, s.x, s.z, 0) && free(s))
-                || { x: p.x, z: p.z };
+            const free = s => placed.every(q => Math.hypot(q.x - s.x, q.z - s.z) >= gap);
+            // A cramped Area may require a marker just outside its outline;
+            // never stack markers or put them on a town as a fallback.
+            let pick = candidates.find(s => this._insideArea(up, s.x, s.z, margin) && clear(s) && free(s))
+                || candidates.find(s => clear(s) && free(s));
+            if (!pick) {
+                for (let r=15; !pick; r++) for (let a=0; a<r*6; a++) {
+                    const angle=2*Math.PI*a/(r*6), s={x:p.x+Math.cos(angle)*r*d*.55,z:p.z+Math.sin(angle)*r*d*.55};
+                    if (clear(s) && free(s)) { pick=s; break; }
+                }
+            }
             placed.push(pick);
         }
         return placed;
@@ -1359,7 +1366,7 @@ const EUWorld3D = {
         this._colonial = new Set(); this._colonialMarkers = new Map(); this._roads = []; this._seaBoundaries = [];
         this._seaBoundaryMat = null; this._seaBoundaryLine = null; this._seaTicks = null;
         this._cityParts = []; this._portTokens = {}; this._distantOverviewCities = {}; this._resourceTokens = new Map();
-        this._areaInfluence = new Map(); this._areaClaims = new Map(); this._areaCores = new Map(); this._influenceKey = '';
+        this._areaInfluence = new Map(); this._areaClaims = new Map(); this._areaCores = new Map(); this._areaTokenObstacles = []; this._influenceKey = '';
         this._tradeRoot = null; this._tradeMerchantsRoot = null; this._tradeShipsRoot = null;
         this._tradeNodes = new Map(); this._tradeSlots = new Map(); this._tradeTokenKey = ''; this._tradeLabels = [];
         this._worldMode = false; this._schematic = false;
@@ -3217,7 +3224,7 @@ const EUWorld3D = {
         // Reuse labels only for an identical pose, never a rounded one.
         const pose = [cam.alpha, cam.beta, cam.radius, cam.target.x, cam.target.y, cam.target.z,
             cam.fov, this.engine.getRenderWidth(), this.engine.getRenderHeight()].join(':');
-        if (pose === this._lastPose && !this._moving.length) return;
+        if (pose === this._lastPose && !this._moving.length && !(typeof EUBoardLabels !== 'undefined' && EUBoardLabels.dirty)) return;
         this._lastPose = pose;
         if (typeof EUBoardLabels !== 'undefined' && EUBoardLabels.labels) EUBoardLabels.update();
         const width = this._labelRoot.clientWidth, height = this._labelRoot.clientHeight;

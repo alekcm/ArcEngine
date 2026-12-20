@@ -358,13 +358,43 @@ const EUBoardLabels = {
                 face.faces.push(meta,meta);
             }
         };
+        // Build one board-space occupancy grid for visible city discs, Area
+        // tokens and inscriptions. The preferred city position remains just
+        // south of its disc; only collisions move it to the nearest free spot.
+        const cells = new Map(), cellSize = 128, occupied = [];
+        const cellKeys = box => {
+            const keys=[];
+            for(let x=Math.floor(box.l/cellSize);x<=Math.floor(box.r/cellSize);x++)
+                for(let z=Math.floor(box.b/cellSize);z<=Math.floor(box.t/cellSize);z++) keys.push(x+':'+z);
+            return keys;
+        };
+        const reserve = box => { occupied.push(box); for(const k of cellKeys(box)) { if(!cells.has(k)) cells.set(k,[]); cells.get(k).push(box); } };
+        const isFree = box => {
+            for(const k of cellKeys(box)) for(const other of cells.get(k) || [])
+                if(box.l < other.r && box.r > other.l && box.b < other.t && box.t > other.b) return false;
+            return true;
+        };
+        for (const rec of this.labels) if (rec.province) {
+            const overview=w._schematic && w._distantOverviewCities && w._distantOverviewCities[rec.province];
+            const visible=w._schematic ? !!(overview && overview.visible) : !!(w._tiles[rec.province] && w._tiles[rec.province].isVisible);
+            if (!visible) continue;
+            const r=(overview ? overview.radius : (w._cityRadii[rec.province] || 16)) + 1;
+            reserve({l:rec.x-r,r:rec.x+r,b:rec.z-r,t:rec.z+r,kind:'city',id:rec.province});
+            const port=w._portTokens && w._portTokens[rec.province];
+            if(port) { const pr=r*.48; reserve({l:port.position.x-pr,r:port.position.x+pr,b:port.position.z-pr,t:port.position.z+pr,kind:'port',id:rec.province}); }
+        }
+        if(w._layer==='political') for(const token of w._areaTokenObstacles || []) {
+            const r=token.r+4;
+            reserve({l:token.x-r,r:token.x+r,b:token.z-r,t:token.z+r,kind:'token',id:token.area});
+        }
+        const entries = [];
         for (const rec of this.labels) {
             const pinned = !!(w._lobby && w._preview && rec.province && w._preview.capitals && w._preview.capitals.has(rec.province));
             const inArea = rec.province && w._selectionArea && rec.area === w._selectionArea;
             const important = pinned || rec.province && (rec.province === w._selection || rec.province === w._hoverName || w._moveNames.has(rec.province))
                 || rec.areaLabel && rec.area === w._selectionArea
                 || w._highlight && (w._highlight.labels || []).includes(rec);
-            let lod = rec.seaLabel ? (rec.distant ? radius >= 3200 : radius < (w._layer === 'trade' ? 12500 : 10200))
+            const lod = rec.seaLabel ? (rec.distant ? radius >= 3200 : radius < (w._layer === 'trade' ? 12500 : 10200))
                 : rec.areaLabel ? (rec.distant ? radius < 13500 : radius < (w._schematic ? 8600 : 4800))
                 : rec.capital ? radius < (w._lobby ? 7400 : 5600)
                 : rec.major ? radius < (inArea ? 5800 : 4200) : radius < (inArea ? 4600 : 2300);
@@ -372,30 +402,58 @@ const EUBoardLabels = {
             if (w._lobby) {
                 if (!rec.province || !w._preview) showLabel = false;
                 else {
-                    const row = w._ownerRows && w._ownerRows.get(rec.province);
-                    const p = w._map.provinceByName[rec.province];
-                    const owner = w._displayOwnerOf(rec.province, row ? EUPresentation.owner(row) : p && p.owner);
-                    if (!owner || owner === 'inactive' || !w._preview.realms.has(owner)) showLabel = false;
+                    const row=w._ownerRows && w._ownerRows.get(rec.province), p=w._map.provinceByName[rec.province];
+                    const owner=w._displayOwnerOf(rec.province,row ? EUPresentation.owner(row) : p && p.owner);
+                    if (!owner || owner === 'inactive' || !w._preview.realms.has(owner)) showLabel=false;
                 }
             }
-            const i = rec.index % 512, col = i % 8, row = Math.floor(i / 8);
-            const uv = [(col * 256 + rec.cellLeft) / 2048, 1 - (row + 1) / 64,
-                (col * 256 + rec.cellLeft + rec.cellWidth) / 2048, 1 - row / 64];
             let height = rec.seaLabel ? (rec.distant ? 56 : 31)
                 : rec.areaLabel ? (rec.distant ? 34 : 26) : rec.capital ? 21 : 18;
-            let width = height * rec.cellWidth / 32;
-            let x = rec.x, z = rec.province ? rec.z - (w._cityRadii[rec.province] || 16) - height / 2 - 2 : rec.z;
-            // City captions deliberately stay immediately south of their city,
-            // even if a border or another label lies nearby.
+            let width=height*rec.cellWidth/32;
+            let x=rec.x, z=rec.province ? rec.z-(w._cityRadii[rec.province] || 16)-height/2-2 : rec.z;
             if (rec.areaLabel && showLabel) {
-                const layoutKey = [rec.text, x, z, width, height].join(':');
-                if (rec.layoutKey !== layoutKey) {
-                    rec.layoutKey = layoutKey;
-                    rec.layout = this.fitInArea(rec, x, z, width, height);
-                }
-                if (!rec.layout) showLabel = false;
-                else ({ x, z, width, height } = rec.layout);
+                const key=[rec.text,x,z,width,height].join(':');
+                if(rec.layoutKey!==key) { rec.layoutKey=key; rec.layout=this.fitInArea(rec,x,z,width,height); }
+                if(!rec.layout) showLabel=false; else ({x,z,width,height}=rec.layout);
             }
+            const st=rec.status || {};
+            const icons=[st.war,st.siege,st.occupiedBy,st.unrest || st.rebel].filter(Boolean).length;
+            const extra=rec.province ? height*.9*icons+(st.seat && st.seat.name ? height*3+3 : 0) : 0;
+            entries.push({rec,x,z,width,height,extra,showLabel,important});
+        }
+        const ordered=entries.filter(e=>e.showLabel && (e.rec.province || e.rec.areaLabel))
+            .sort((a,b)=>Number(!!b.important)-Number(!!a.important) || Number(!!b.rec.province)-Number(!!a.rec.province)
+                || Number(!!b.rec.capital)-Number(!!a.rec.capital) || a.rec.index-b.rec.index);
+        const layoutBoxes=[], offsets=[[0,0]];
+        for(let d=8;d<=600;d+=8) for(let i=0;i<16;i++) {
+            const a=2*Math.PI*i/16;
+            offsets.push([Math.cos(a)*d,Math.sin(a)*d]);
+        }
+        for(const e of ordered) {
+            const baseX=e.x, baseZ=e.z;
+            let placed=false;
+            // Prefer the Area itself; if overcrowded, use nearby free board
+            // space instead of covering a token or dropping its name.
+            for(const withinArea of e.rec.areaLabel ? [true,false] : [false]) {
+                for(const [dx,dz] of offsets) {
+                    const x=baseX+dx,z=baseZ+dz;
+                    const box={l:x-e.width/2-4,r:x+e.width/2+e.extra+4,b:z-e.height/2-4,t:z+e.height/2+4,
+                        kind:e.rec.province ? 'cityLabel' : 'areaLabel',id:e.rec.province || e.rec.area};
+                    if(!isFree(box)) continue;
+                    if(withinArea && ![[box.l,box.b],[box.r,box.b],[box.l,box.t],[box.r,box.t]].every(p=>w._insideArea(e.rec.area,p[0],p[1]))) continue;
+                    e.x=x;e.z=z;reserve(box);layoutBoxes.push(box);placed=true;break;
+                }
+                if(placed) break;
+            }
+            if(!placed) e.showLabel=false;
+        }
+        this.layoutObstacles=occupied;
+        this.layoutBoxes=layoutBoxes;
+        for (const entry of entries) {
+            const {rec,showLabel}=entry;
+            let {x,z,width,height}=entry;
+            const i=rec.index%512, col=i%8, row=Math.floor(i/8);
+            const uv=[(col*256+rec.cellLeft)/2048,1-(row+1)/64,(col*256+rec.cellLeft+rec.cellWidth)/2048,1-row/64];
             const surfaceY = rec.seaLabel ? (rec.closed ? 1.85 : -4.7) : (w._layer === 'hre' ? 34.45 : 32.55);
             const meta = rec.province ? { kind: 'province', name: rec.province } : rec.areaLabel ? { kind: 'area', name: rec.area } : null;
             if (showLabel) {
