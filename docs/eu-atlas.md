@@ -206,7 +206,7 @@ cancels selection. The mobile drawer can be collapsed using “Сведения�
 
 ## Label/camera synchronization (2026-12-14 follow-up)
 
-City names and army standards are DOM buttons projected from the rendered scene.
+At the time, city names and army standards were DOM buttons projected from the rendered scene.
 They were accidentally inheriting the HUD's **150 ms transform transition**, so
 positions kept catching up with the camera. The label-pose cache also rounded
 angles to .01 radians, skipping visible changes during slow orbit/tilt.
@@ -325,3 +325,24 @@ They were not changed as part of the visual/scenario-lobby work. This is not a
 claim that every printed mechanic is implemented. Card/mission rule text is
 retained from the original data; Russian presentation names are not a complete
 rules localisation.
+
+## Map inscriptions on the board
+
+City, Area and sea-zone names are now flat 3D plaques, not DOM labels.
+`EUBoardLabels` packs their pre-rendered text into shared atlases and builds
+geographically culled batches. City shields are pre-rendered into a shared
+atlas, with the owner nearest the name; a crown marks the overlord, a star an
+alliance and a heart a royal marriage. The latter two are shown for neutral
+Realms, not Realms with a player mat. Clicking a city/Area plaque selects it;
+clicking a shield opens its Realm. Gold, unrest, war, siege, occupation and NPR
+manpower retain board markers. Language changes repaint the name atlas; game
+state changes replace the appropriate shield/marker geometry. Zoom, the
+schematic view and the lobby control visibility. The fixed world-space layout
+can overlap where names are very dense; it deliberately does not project and
+collision-test all plaques on every camera movement.
+
+Army standards, trade labels, territory numbers, continents and Realm names
+remain screen-space UI. `EUWorld3D.startPerformanceSample()` followed by
+`EUWorld3D.stopPerformanceSample()` returns accumulated render and remaining
+DOM-label CPU timings; divide by `frames` for averages. These are CPU wall times,
+not GPU timings, and do not by themselves measure overall FPS or the update loop.

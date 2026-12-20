@@ -97,7 +97,7 @@ const EUWorld3D = {
             if (info.type === BABYLON.PointerEventTypes.POINTERMOVE) {
                 if (info.event.buttons) return;
                 const hit = scene.pick(scene.pointerX, scene.pointerY, mesh => !!(mesh.metadata && mesh.metadata.kind));
-                const meta = hit && hit.hit && hit.pickedMesh.metadata;
+                const meta = this._pickMetadata(hit);
                 canvas.classList.toggle('pointer', !!(meta && meta.kind));
                 this._hover(meta, info.event);
             }
@@ -113,11 +113,17 @@ const EUWorld3D = {
             if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6) return;
             const hit = scene.pick(scene.pointerX, scene.pointerY, mesh => !!(mesh.metadata && mesh.metadata.kind));
             if (this._selectCb) {
-                if (hit && hit.hit) this._selectCb(hit.pickedMesh.metadata);
-                else this._selectCb({ kind: 'empty' });
+                const meta = this._pickMetadata(hit);
+                this._selectCb(meta || { kind: 'empty' });
             }
         });
         return true;
+    },
+
+    _pickMetadata(hit) {
+        if (!hit || !hit.hit || !hit.pickedMesh) return null;
+        const meta = hit.pickedMesh.metadata;
+        return meta && meta.kind === 'boardLabelBatch' ? meta.faces[hit.faceId] || null : meta;
     },
 
     _configureInputs(camera) {
@@ -1308,7 +1314,9 @@ const EUWorld3D = {
         this._buildCities();
         this._buildDistantOverviewCities();
         this._buildMountains();
+        if (typeof EUBoardLabels !== 'undefined') EUBoardLabels.init(this);
         this._addAtlasLabels();
+        if (typeof EUBoardLabels !== 'undefined') EUBoardLabels.finish();
         this._buildCompass();
         this._applySchematic();
     },
@@ -1402,6 +1410,8 @@ const EUWorld3D = {
         this._preview = preview ? { realms: new Set(preview.realms || []), offLimits: new Set(preview.offLimits || []), seats: preview.seats || {}, offLimitsSeas: new Set(preview.offLimitsSeas || []), holdings: preview.holdings || {} } : null;
         if (this._preview) this._preview.capitals = this._previewCapitals(this._preview);
         this._previewDirty = true;
+        if (typeof EUBoardLabels !== 'undefined') EUBoardLabels.dirty = true;
+        this._lastPose = '';
     },
     /** One named town per Realm at the table: the printed capital when the board
      *  has one, else the large town of its capital Area, else any town of that
@@ -1436,6 +1446,10 @@ const EUWorld3D = {
             const closed = want.has(String(label.seaName).toUpperCase());
             label.el.classList.toggle('closed', closed);
             label.el.title = closed ? (typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t('map.seaClosed') : 'Вне игры по сценарию') : '';
+        }
+        if (typeof EUBoardLabels !== 'undefined' && EUBoardLabels.labels) {
+            for (const label of EUBoardLabels.labels) if (label.seaLabel) label.closed = want.has(String(label.seaName).toUpperCase());
+            EUBoardLabels.paintAll();
         }
         this._paintClosedSeas(want);
     },
@@ -1927,23 +1941,19 @@ const EUWorld3D = {
                 const pos = this._map.seaPositionOf(zone.name);
                 if (!pos) continue;
                 const distant = !!(typeof EUMap !== 'undefined' && EUMap.DISTANT_SEAS && EUMap.DISTANT_SEAS[zone.name.toLowerCase()]);
-                this._label(this._seaLabel(zone.name), pos.x, pos.z, 'sea-label' + (distant ? ' ocean' : ''),
-                    { seaLabel: true, seaName: zone.name, distant, y: 12 });
+                EUBoardLabels.add(this._seaLabel(zone.name), pos.x, pos.z,
+                    { seaLabel: true, seaName: zone.name, distant });
             }
         }
         for (const [area, p] of Object.entries(this._atlas.areaLabels)) {
             const distant = !!(p.board && p.board !== 'europe');
             const areaText = typeof EUPresentation.area === 'function' ? EUPresentation.area(area) : area;
-            this._label(areaText, p.x, p.z, 'area-label' + (distant ? ' distant' : ''), { area, areaLabel: true, distant, y: 34 });
+            EUBoardLabels.add(areaText, p.x, p.z, { area, areaLabel: true, distant });
         }
         for (const p of this._map.provinces) {
-            const tier = p.capital ? ' capital-label' : p.size ? ' major-label' : ' minor-label';
-            const label = this._label(EUPresentation.city(p.name), p.x, p.z, 'city-label' + tier,
-                { province: p.name, area: p.area, capital: !!p.capital, major: !!p.size, gold: !!p.gold, y: 57 });
-            if (label.el) {
-                label.el.style.setProperty('--city-owner', this.colorForRealm(p.owner));
-                this._syncCityLabel(label, p.owner, null);
-            }
+            const label = EUBoardLabels.add(EUPresentation.city(p.name), p.x, p.z,
+                { province: p.name, area: p.area, capital: !!p.capital, major: !!p.size, gold: !!p.gold });
+            EUBoardLabels.setCity(label, p.owner, null);
         }
     },
 
@@ -2029,6 +2039,7 @@ const EUWorld3D = {
 
     /** Re-localize every floating 3D map label after an EUI18n language switch. */
     refreshLabels() {
+        if (typeof EUBoardLabels !== 'undefined' && EUBoardLabels.labels) EUBoardLabels.refreshLanguage();
         for (const label of this._labels || []) {
             if (!label.el) continue;
             if (label.i18nKey) {
@@ -2276,7 +2287,7 @@ const EUWorld3D = {
                 if (hit) pos = this._map.seaPositions[hit];
             }
             if (!pos && this._labels) {
-                const l = this._labels.find(r => r.seaLabel && (norm(r.seaKey || r.sea || '') === nKey || norm(r.el && r.el.textContent) === nKey));
+                const l = (typeof EUBoardLabels !== 'undefined' ? EUBoardLabels.labels : []).find(r => r.seaLabel && (norm(r.seaName) === nKey || norm(r.text) === nKey));
                 if (l) pos = { x: l.x, z: l.z };
             }
             if (!pos) return null;
@@ -2361,12 +2372,12 @@ const EUWorld3D = {
 
         // Glow matching floating labels while highlight is active.
         const provSet = new Set((target.provinces || []).map(p => p.name));
-        for (const rec of this._labels || []) {
-            if (!rec || !rec.el || !rec.el.classList) continue;
+        for (const rec of [...(this._labels || []), ...(typeof EUBoardLabels !== 'undefined' && EUBoardLabels.labels || [])]) {
+            if (!rec) continue;
             const match = (rec.province && provSet.has(rec.province))
                 || (rec.areaLabel && target.areas.has(rec.area))
                 || (rec.tradeLabel && target.node && rec === target.node.labelRec);
-            if (match) { rec.el.classList.add('flash-highlight'); labels.push(rec); }
+            if (match) { if (rec.el && rec.el.classList) rec.el.classList.add('flash-highlight'); labels.push(rec); }
         }
 
         // Compute bounding frame and focus camera smoothly.
@@ -2783,6 +2794,15 @@ const EUWorld3D = {
                 }
             }
         }
+        // Marriages and alliances are distinct relationships on the plaque.
+        const nprMarriages = new Map();
+        for (const mat of Object.values(view.mats || {})) {
+            if (!mat || !mat.id) continue;
+            for (const m of mat.marriages || []) {
+                const other = m && typeof m === 'object' ? m.realm : m;
+                if (other && (!nprMarriages.has(other) || mat.id === myId)) nprMarriages.set(other, mat.id);
+            }
+        }
         const nprUnrest = view.nprUnrest || {};
         const nprUnrestSet = new Set();
         for (const [rid, list] of Object.entries(nprUnrest)) {
@@ -2812,16 +2832,18 @@ const EUWorld3D = {
         this._areaClaims = claimsByArea;
         this._refreshInfluenceTokens(infByArea, claimsByArea);
         this._cityStatus = cityStatus;
-        for (const label of this._labels) {
-            if (!label.el) continue;
-            label.el.classList.toggle('off-limits', this._offLimits.has(label.area));
+        for (const label of [...this._labels, ...(typeof EUBoardLabels !== 'undefined' && EUBoardLabels.labels || [])]) {
+            if (!label.el && !label.province && !label.areaLabel) continue;
+            if (label.el) label.el.classList.toggle('off-limits', this._offLimits.has(label.area));
             if (label.areaLabel && label.area) {
                 this._syncAreaLabel(label, infByArea.get(String(label.area).toUpperCase()));
             } else if (label.province) {
                 const row = this._ownerRows.get(label.province);
                 const owner = row ? EUPresentation.owner(row) : this._map.provinceByName[label.province].owner;
                 const tw = townState.get(label.province);
-                const ally = owner && !prRealms.has(owner) ? (myAllies.has(owner) ? myId : (nprAllies.get(owner) || null)) : null;
+                const alliance = owner && !prRealms.has(owner) ? (myAllies.has(owner) ? myId : (nprAllies.get(owner) || null)) : null;
+                const marriage = owner && !prRealms.has(owner) ? nprMarriages.get(owner) : null;
+                const ally = alliance || marriage || null;
                 const overlord = (tw && tw.overlord) || (owner ? (vassalOf.has(owner) ? vassalOf.get(owner) : (typeof EUPresentation.overlordOf === 'function' ? EUPresentation.overlordOf(view, owner) : null)) : null);
                 const st = {
                     nprManpower: Math.max(0, Number(view.nprManpower?.[label.province]) || 0),
@@ -2831,6 +2853,7 @@ const EUWorld3D = {
                     rebel: !!((row && row.rebel) || (tw && tw.rebel)),
                     overlord,
                     ally,
+                    allyKind: alliance ? 'alliance' : marriage ? 'marriage' : null,
                     allyMine: !!(ally && ally === myId),
                     siege: !!(owner && (view.sieges && view.sieges.armies || []).some(a => String(a.where).toLowerCase() === String(label.area).toLowerCase() && activeWarPairs.has([a.realm, owner].sort().join('|')))),
                 };
@@ -2838,14 +2861,15 @@ const EUWorld3D = {
                 const lobbyCapital = this._lobby && this._preview && (this._preview.capitals ? this._preview.capitals.has(label.province) : label.capital);
                 if (lobbyCapital && shown !== 'inactive' && this._preview.seats[shown]) st.seat = this._preview.seats[shown];
                 if (st.nprManpower || st.war || st.siege || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally || st.seat) cityStatus.set(label.province, st);
-                label.el.style.setProperty('--city-owner', this.colorForRealm(shown));
-                if (label.el.classList && typeof label.el.classList.toggle === 'function') {
+                if (label.el) label.el.style.setProperty('--city-owner', this.colorForRealm(shown));
+                if (label.el && label.el.classList && typeof label.el.classList.toggle === 'function') {
                     label.el.classList.toggle('inactive', shown === 'inactive');
                     // The lobby board names only the towns of the Realms at the
                     // table: every town of a Realm that is not playing stays unnamed.
                     label.el.classList.toggle('lobby-hidden', !!(this._lobby && (!this._preview || shown === 'inactive' || !this._preview.realms.has(shown))));
                 }
-                this._syncCityLabel(label, shown === 'inactive' ? null : shown, cityStatus.get(label.province) || null);
+                if (label.el) this._syncCityLabel(label, shown === 'inactive' ? null : shown, cityStatus.get(label.province) || null);
+                else EUBoardLabels.setCity(label, shown === 'inactive' ? null : shown, cityStatus.get(label.province) || null);
             }
         }
         const tokens = [];
@@ -3144,8 +3168,26 @@ const EUWorld3D = {
             cam.fov, this.engine.getRenderWidth(), this.engine.getRenderHeight()].join(':');
         if (pose === this._lastPose && !this._moving.length) return;
         this._lastPose = pose;
+        if (typeof EUBoardLabels !== 'undefined' && EUBoardLabels.labels) EUBoardLabels.update();
         const width = this._labelRoot.clientWidth, height = this._labelRoot.clientHeight;
-        const occupied = [];
+        // Broad-phase grid: collision results are identical to the old linear
+        // scan, but labels only compare against rectangles in nearby cells.
+        const occupied = new Map(), cellSize = 96;
+        const cellsFor = rect => {
+            const cells = [];
+            for (let x = Math.floor(rect[0] / cellSize); x <= Math.floor(rect[2] / cellSize); x++)
+                for (let y = Math.floor(rect[1] / cellSize); y <= Math.floor(rect[3] / cellSize); y++) cells.push(x + ':' + y);
+            return cells;
+        };
+        const occupy = rect => {
+            for (const key of cellsFor(rect)) {
+                let cell = occupied.get(key);
+                if (!cell) occupied.set(key, cell = []);
+                cell.push(rect);
+            }
+        };
+        const collides = rect => cellsFor(rect).some(key => (occupied.get(key) || []).some(r =>
+            rect[0] < r[2] && rect[2] > r[0] && rect[1] < r[3] && rect[3] > r[1]));
         // Selected/marching cities win over passive labels, and armies win over all.
         for (const rec of this._tokens) {
             const p = this.project(rec.root.position.x, rec.root.position.z, rec.root.position.y + 145 * rec.root.scaling.y);
@@ -3153,7 +3195,7 @@ const EUWorld3D = {
             rec.label.hidden = !visible;
             if (visible) {
                 rec.label.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`;
-                occupied.push([p.x - 30, p.y - 40, p.x + 30, p.y + 15]);
+                occupy([p.x - 30, p.y - 40, p.x + 30, p.y + 15]);
             }
         }
         // Lobby: the capital of a Realm at the table is always named, above any
@@ -3234,8 +3276,8 @@ const EUWorld3D = {
                     : label.areaLabel ? 30
                     : label.province ? (label.capital ? 24 : 20) : 26;
                 const rect = [p.x - w / 2, p.y + 7, p.x + w / 2, p.y + h];
-                if (!important && occupied.some(r => rect[0] < r[2] && rect[2] > r[0] && rect[1] < r[3] && rect[3] > r[1])) show = false;
-                else occupied.push(rect);
+                if (!important && collides(rect)) show = false;
+                else occupy(rect);
                 label.el.style.transform = `translate(${p.x}px,${p.y + 8}px) translateX(-50%)`;
             }
             label.el.hidden = !show;
@@ -3361,15 +3403,32 @@ const EUWorld3D = {
         this._lastPose = '';
         if (typeof this._onQualityChange === 'function') this._onQualityChange(q.level);
     },
+    // Opt-in timings from the browser console: startPerformanceSample(), then
+    // stopPerformanceSample(). CPU wall time does not measure GPU completion.
+    startPerformanceSample() { this._performanceSample = { frames: 0, renderMs: 0, labelsMs: 0, labelsRuns: 0 }; },
+    stopPerformanceSample() {
+        const sample = this._performanceSample;
+        this._performanceSample = null;
+        return sample;
+    },
     renderFrame(now) {
         if (!this.scene) return;
+        const sample = this._performanceSample;
+        const start = sample ? performance.now() : 0;
         this.scene.render();
+        const rendered = sample ? performance.now() : 0;
         const q = this._quality;
         // Limit expensive DOM-label projection only on slow devices. The next
         // frame after the interval still projects the latest camera position.
         if (!q?.level || !Number.isFinite(now) || now - q.lastLabels >= (q.level === 1 ? 40 : 65)) {
             this._updateLabels();
+            if (sample) sample.labelsRuns++;
             if (q && Number.isFinite(now)) q.lastLabels = now;
+        }
+        if (sample) {
+            sample.frames++;
+            sample.renderMs += rendered - start;
+            sample.labelsMs += performance.now() - rendered;
         }
     },
 };
