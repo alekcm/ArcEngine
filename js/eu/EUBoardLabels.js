@@ -5,6 +5,9 @@ const EUBoardLabels = {
     init(world) {
         for (const page of this.coatPages || []) page.active = false;
         this.world = world;
+        // Render city plaques after the map and its line meshes. Clearing depth
+        // for this group prevents transparent boundary lines from crossing them.
+        world.scene.setRenderingAutoClearDepthStencil(1, true, true, false);
         this.labels = [];
         this.pages = [];
         this.batches = [];
@@ -521,6 +524,7 @@ const EUBoardLabels = {
             data.positions = g.positions; data.normals = g.normals; data.uvs = g.uvs; data.indices = g.indices;
             data.applyToMesh(mesh);
             mesh.material = g.mat;
+            if (/^city(?:\d|Status:|Seat:)/.test(key) || key.startsWith('plaqueSides:')) mesh.renderingGroupId = 1;
             mesh.isPickable = !g.shield && !key.startsWith('sea');
             mesh.metadata = mesh.isPickable ? { kind: 'boardLabelBatch', faces: g.faces } : null;
             this.batches.push(mesh);

@@ -333,7 +333,8 @@ on the map, not DOM labels. `EUBoardLabels` packs their pre-rendered text into
 shared atlases and builds geographically culled batches. A board-space spatial
 grid places Area names around the city discs, fixed city names, harbours and
 Area influence, claim and core tokens. City plaques stay immediately south of
-their city, even where they overlap another feature or an Area boundary. Area
+their city, even where they overlap another feature or an Area boundary. Their
+batched geometry renders above map lines, including sea and Area boundaries. Area
 names prefer their own outline; in crowded places an Area name or token may
 move outside its Area, and an Area name without a free nearby position is hidden.
 Layout is
