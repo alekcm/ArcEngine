@@ -17,6 +17,7 @@ const EUBoardLabels = {
         this.areaGeometry = new Map();
         this.rotatingMaterials = new Map();
         this.pickLabels = [];
+        this.pickShields = [];
         if (this.rotationObserver) world.scene.onBeforeCameraRenderObservable.remove(this.rotationObserver);
         this.rotationObserver = world.scene.onBeforeCameraRenderObservable.add(() => this.updateRotation());
     },
@@ -139,19 +140,14 @@ const EUBoardLabels = {
         const left = Math.floor((256 - cellWidth) / 2);
         rec.cellLeft = left; rec.cellWidth = cellWidth;
         if (rec.province) {
-            // A small parchment cartouche, not a solid black bar. Its outline
-            // and inner line echo the printed board and the city's gold rim.
-            const l = x + left + 1, r = x + left + cellWidth - 1;
-            ctx.beginPath();
-            ctx.moveTo(l + 5, y + 3); ctx.lineTo(r - 5, y + 3);
-            ctx.quadraticCurveTo(r, y + 3, r, y + 8);
-            ctx.lineTo(r, y + 24); ctx.quadraticCurveTo(r, y + 29, r - 5, y + 29);
-            ctx.lineTo(l + 5, y + 29); ctx.quadraticCurveTo(l, y + 29, l, y + 24);
-            ctx.lineTo(l, y + 8); ctx.quadraticCurveTo(l, y + 3, l + 5, y + 3);
-            ctx.closePath();
-            ctx.fillStyle = rec.capital ? 'rgba(245,225,177,.96)' : 'rgba(235,224,191,.93)'; ctx.fill();
-            ctx.strokeStyle = rec.capital ? '#8f6c39' : '#9a8760'; ctx.lineWidth = 1.4; ctx.stroke();
-            ctx.fillStyle = 'rgba(255,251,231,.48)'; ctx.fillRect(l + 6, y + 5, Math.max(0, r - l - 12), 1);
+            // The texture covers the entire solid top: transparent margins used
+            // to expose the brown side material and make the face look cut off.
+            ctx.fillStyle = rec.capital ? '#f5e1b1' : '#ebe0bf';
+            ctx.fillRect(x + left, y, cellWidth, 32);
+            ctx.strokeStyle = rec.capital ? '#8f6c39' : '#9a8760';
+            ctx.lineWidth = 1.4; ctx.strokeRect(x + left + 1, y + 1, cellWidth - 2, 30);
+            ctx.fillStyle = 'rgba(255,251,231,.48)';
+            ctx.fillRect(x + left + 4, y + 3, cellWidth - 8, 1);
             ctx.fillStyle = '#382e24';
         } else if (rec.seaLabel) {
             ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(28,57,65,.9)';
@@ -254,8 +250,8 @@ const EUBoardLabels = {
         }
         return null;
     },
-    /** A circle wholly inside the Area contains the plaque at every camera
-     * angle. This avoids re-running polygon layout on every camera frame. */
+    /** Fit a plaque's rotating bounding circle inside its Area and outside all
+     * city discs, without re-running layout when the camera moves. */
     fitOrbit(rec, layout) {
         const w = this.world, name = w._atlasAreaName ? (w._atlasAreaName(rec.area) || rec.area) : rec.area;
         const geom = this.areaGeometry.get(name);
@@ -271,37 +267,27 @@ const EUBoardLabels = {
             }
             return Math.sqrt(best);
         };
-        const half = Math.hypot(layout.width/2, layout.height/2);
-        let ax=rec.x, az=rec.z, room=clearance(ax,az);
-        // A city can lie on a frontier or outside its printed Area. Keep the
-        // pivot at the city whenever possible; otherwise find the closest safe
-        // interior pivot so the inscription cannot cross the boundary.
-        if (room < half*.65+2) {
-            let found = false;
-            for (const d of [8,16,28,44,65,90,130,180,240]) {
-                for (let i=0;i<16;i++) {
-                    const angle=2*Math.PI*i/16, x=rec.x+Math.cos(angle)*d, z=rec.z+Math.sin(angle)*d;
-                    const c=clearance(x,z);
-                    if (c >= half*.65+2) { ax=x; az=z; room=c; found=true; break; }
-                }
-                if (found) break;
-            }
-            if (!found) {
-                const anchor = w._atlas.areaLabels && w._atlas.areaLabels[name];
-                for (const p of [layout, anchor].filter(Boolean)) {
-                    const c=clearance(p.x,p.z);
-                    if (c>room) { ax=p.x; az=p.z; room=c; }
-                }
+        const cityRadius = w._cityRadii[rec.province] || 16;
+        const desiredX=rec.x, desiredZ=rec.z-cityRadius-layout.height/2-6;
+        // Rotate about the plaque centre. Its bounding circle then remains clear
+        // of every city disc and the Area boundary at every camera angle.
+        const candidates=[[desiredX,desiredZ]];
+        for (const d of [10,20,35,55,80,120,180,260]) for(let i=0;i<16;i++) {
+            const a=2*Math.PI*i/16;
+            candidates.push([desiredX+Math.cos(a)*d,desiredZ+Math.sin(a)*d]);
+        }
+        candidates.push([layout.x,layout.z]);
+        const cities=this.labels.filter(other=>other.province);
+        for (const scale of [1,.85,.7,.55,.4,.3,.2,.1]) {
+            const width=layout.width*scale, height=layout.height*scale;
+            const extent=Math.hypot(width/2,height/2)+1.5;
+            for (const [x,z] of candidates) {
+                if (clearance(x,z)<extent) continue;
+                if (cities.some(city => Math.hypot(city.x-x,city.z-z) < extent+(w._cityRadii[city.province] || 16)+2)) continue;
+                return {x,z,width,height,anchorX:x,anchorZ:z};
             }
         }
-        if (room <= 2) return null;
-        const cityRadius = w._cityRadii[rec.province] || 16;
-        const scale = Math.min(1, (room-1.5)/(half+cityRadius*.55));
-        if (scale <= 0) return null;
-        const width=layout.width*scale, height=layout.height*scale;
-        const free = Math.max(0,room-1.5-Math.hypot(width/2,height/2));
-        const offset = Math.min(cityRadius + height/2 + 6,free);
-        return { x:ax, z:az-offset, width, height, anchorX:ax, anchorZ:az };
+        return null;
     },
     // A single camera angle is sent to each shared material. The GPU rotates
     // all batched vertices about their own city anchor; no mesh or matrix is
@@ -352,11 +338,11 @@ const EUBoardLabels = {
     /** CPU picking is needed only on pointer events: Babylon's CPU mesh does
      * not see vertex-shader displacement. Use the inverse of the same angle. */
     pickCityPlaque(ray, maxDistance = Infinity) {
-        if (!ray || !ray.direction.y) return null;
+        if (!ray) return null;
         const angle = -this.world.camera.alpha - Math.PI / 2;
         const c = Math.cos(angle), s = Math.sin(angle);
         let best = null, distance = maxDistance;
-        for (const p of this.pickLabels) {
+        for (const p of ray.direction.y ? this.pickLabels : []) {
             const t = (p.y - ray.origin.y) / ray.direction.y;
             if (t < 0 || t >= distance) continue;
             const dx = ray.origin.x + ray.direction.x*t - p.anchorX;
@@ -364,6 +350,20 @@ const EUBoardLabels = {
             const x = p.anchorX + dx*c - dz*s, z = p.anchorZ + dx*s + dz*c;
             if (Math.abs(x-p.x) <= p.width/2 && Math.abs(z-p.z) <= p.height/2) {
                 distance = t; best = { meta: p.meta, distance: t };
+            }
+        }
+        // Shield batches rotate on the GPU too; intersect the corresponding
+        // upright planes in unrotated city coordinates on pointer events.
+        for (const p of this.pickShields) {
+            const ox=ray.origin.x-p.x, oz=ray.origin.z-p.z;
+            const localZ=ox*s+oz*c, dirZ=ray.direction.x*s+ray.direction.z*c;
+            if (Math.abs(dirZ)<1e-8) continue;
+            const t=(p.depth-localZ)/dirZ;
+            if (t<0 || t>=distance) continue;
+            const lx=(ox+ray.direction.x*t)*c-(oz+ray.direction.z*t)*s;
+            const ly=ray.origin.y+ray.direction.y*t-p.y;
+            if (Math.abs(lx)<=p.size*.36 && ly>=-p.size*.49 && ly<=p.size*.44) {
+                distance=t; best={meta:p.meta,distance:t};
             }
         }
         return best;
@@ -379,6 +379,7 @@ const EUBoardLabels = {
         for (const m of this.batches) m.dispose();
         this.batches = [];
         this.pickLabels = [];
+        this.pickShields = [];
         const groups = new Map();
         const addQuad = (key, mat, rec, x, z, width, height, y, uv, meta, rotating = false) => {
             // Moderate-sized geographical chunks avoid rendering the entire world at once.
@@ -405,39 +406,40 @@ const EUBoardLabels = {
                 g.indices.push(n,n+2,n+1,n,n+3,n+2); g.faces.push(meta,meta);
             }
         };
-        // Static, batched 3D flagpoles and thick enamelled heraldic flags.
-        // These do not use the camera-facing plaque shader.
-        const addCuboid = (key, mat, x, z, width, depth, bottom, top, meta) => {
-            key += ':' + Math.floor(x / 6000) + ':' + Math.floor(z / 6000);
-            let g = groups.get(key);
-            if (!g) groups.set(key, g = { mat, positions: [], normals: [], uvs: [], indices: [], faces: [] });
-            const l=x-width/2,r=x+width/2,b=z-depth/2,t=z+depth/2;
-            const faces = [
-                [[l,bottom,b],[r,bottom,b],[r,top,b],[l,top,b],[0,0,-1]],
-                [[r,bottom,t],[l,bottom,t],[l,top,t],[r,top,t],[0,0,1]],
-                [[l,bottom,t],[l,bottom,b],[l,top,b],[l,top,t],[-1,0,0]],
-                [[r,bottom,b],[r,bottom,t],[r,top,t],[r,top,b],[1,0,0]],
-                [[l,top,b],[r,top,b],[r,top,t],[l,top,t],[0,1,0]],
-            ];
-            for (const [a,b1,c,d,norm] of faces) {
-                const n=g.positions.length/3;
-                for (const v of [a,b1,c,d]) { g.positions.push(...v); g.normals.push(...norm); }
-                g.uvs.push(0,0,1,0,1,1,0,1); g.indices.push(n,n+2,n+1,n,n+3,n+2);
-                g.faces.push(meta,meta);
-            }
-        };
-        const addFlagCoat = (rec, realm, x, z, width, bottom, top, meta) => {
-            const coat = this.coatMaterial(realm);
-            const key = 'flagCoat' + coat.pageNo + ':' + Math.floor(x/6000) + ':' + Math.floor(z/6000);
-            let g=groups.get(key);
-            if (!g) groups.set(key, g={mat:coat.mat,positions:[],normals:[],uvs:[],indices:[],faces:[]});
-            const l=x-width/2,r=x+width/2, uv=coat.uv;
+        // Upright enamelled shield prisms, batched and turned toward the camera
+        // with the same per-city GPU rotation as the nameplates.
+        const addCityShield = (rec, realm, size, centerY, depth, meta) => {
+            const coat = this.coatMaterial(realm), x=rec.x, z=rec.z;
+            this.pickShields.push({x,z,y:centerY,size,depth:depth/2,meta});
+            const tile = ':' + Math.floor(x/6000) + ':' + Math.floor(z/6000);
+            const group = (key, mat) => {
+                key += tile;
+                let g=groups.get(key);
+                if (!g) groups.set(key,g={mat,positions:[],normals:[],uvs:[],indices:[],faces:[],anchors:[],rotating:true});
+                return g;
+            };
+            const body=group('cityShieldBody',this.rotatingMaterial('shieldEdge',null,[.51,.40,.24,1]));
+            const outline=[[-.36,.44],[.36,.44],[.36,-.06],[.30,-.25],[.18,-.39],[0,-.49],[-.18,-.39],[-.30,-.25],[-.36,-.06]];
+            const vertex=(g,px,py,pz,u,v) => {g.positions.push(px,py,pz);g.normals.push(0,0,1);g.uvs.push(u,v);g.anchors.push(x,z);};
             for (const side of [-1,1]) {
-                const zz=z+side*.62, n=g.positions.length/3;
-                g.positions.push(l,bottom,zz,r,bottom,zz,r,top,zz,l,top,zz);
-                for(let j=0;j<4;j++)g.normals.push(0,0,side);
-                g.uvs.push(uv[0],uv[1],uv[2],uv[1],uv[2],uv[3],uv[0],uv[3]);
-                g.indices.push(n,n+2,n+1,n,n+3,n+2);g.faces.push(meta,meta);
+                const zz=z+side*depth/2, base=body.positions.length/3;
+                for (const [px,py] of outline) vertex(body,x+px*size,centerY+py*size,zz,0,0);
+                for(let i=1;i<outline.length-1;i++){body.indices.push(base,base+i,base+i+1);body.faces.push(meta);}
+            }
+            for(let i=0;i<outline.length;i++){
+                const a=outline[i], b=outline[(i+1)%outline.length], n=body.positions.length/3;
+                for(const [p,zz] of [[a,-depth/2],[b,-depth/2],[b,depth/2],[a,depth/2]]) vertex(body,x+p[0]*size,centerY+p[1]*size,z+zz,0,0);
+                body.indices.push(n,n+1,n+2,n,n+2,n+3);body.faces.push(meta,meta);
+            }
+            const face=group('cityShieldCoat'+coat.pageNo,this.rotatingMaterial('cityCoat:'+coat.pageNo,coat.mat.diffuseTexture));
+            const uv=coat.uv;
+            for(const side of [-1,1]){
+                const n=face.positions.length/3, zz=z+side*(depth/2+.12);
+                vertex(face,x-size/2,centerY-size/2,zz,uv[0],uv[1]);
+                vertex(face,x+size/2,centerY-size/2,zz,uv[2],uv[1]);
+                vertex(face,x+size/2,centerY+size/2,zz,uv[2],uv[3]);
+                vertex(face,x-size/2,centerY+size/2,zz,uv[0],uv[3]);
+                face.indices.push(n,n+1,n+2,n,n+2,n+3);face.faces.push(meta,meta);
             }
         };
         for (const rec of this.labels) {
@@ -499,18 +501,15 @@ const EUBoardLabels = {
                     const radius = overview ? overview.radius : (w._cityRadii[rec.province] || 16);
                     const size = radius * (rec.capital ? .7 : rec.major ? .67 : .62);
                     const roof = (overview ? 46 : 37) + size * 2.1;
-                    const flags = rec.status && rec.status.overlord ? [rec.status.overlord, rec.owner] : [rec.owner];
-                    const fh = radius * .8, fw = radius * 1.25, poleTop = roof + flags.length * (fh + radius * .14) + radius * .3;
-                    const poleMeta = {kind:'province', name:rec.province};
-                    const wood = w._mat('cityFlagPole', '#77603d');
-                    const enamel = w._mat('cityFlagEdge', '#b99a62');
-                    addCuboid('flagPole', wood, rec.x, rec.z, radius*.12, radius*.12, roof-1, poleTop, poleMeta);
-                    flags.forEach((realm, index) => {
-                        const top = poleTop - radius*.12 - index*(fh+radius*.14), bottom = top-fh;
-                        const cx = rec.x + fw/2 + radius*.05, flagMeta = {kind:'realm',id:realm};
-                        addCuboid('flagBody', enamel, cx, rec.z, fw, 1.1, bottom, top, flagMeta);
-                        addFlagCoat(rec, realm, cx, rec.z, fw*.8, bottom+fh*.08, top-fh*.08, flagMeta);
-                    });
+                    const overlord = rec.status && rec.status.overlord;
+                    const shieldSize = radius * 1.45;
+                    // The main shield is mounted over the city itself, not on a flagpole.
+                    const centerY = roof + shieldSize * .12;
+                    addCityShield(rec, overlord || rec.owner, shieldSize, centerY, radius*.16,
+                        {kind:'realm',id:overlord || rec.owner});
+                    if (overlord) addCityShield(rec, rec.owner, shieldSize*.43,
+                        centerY-shieldSize*.38, radius*.30, {kind:'realm',id:rec.owner});
+
                 }
             }
             if (rec.province && !w._schematic && w._tiles[rec.province] && w._tiles[rec.province].isVisible) {

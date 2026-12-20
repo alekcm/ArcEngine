@@ -332,12 +332,13 @@ City names are low 3D cartouches and Area and sea-zone names are printed flat
 on the map, not DOM labels. `EUBoardLabels` packs their pre-rendered text into
 shared atlases and builds geographically culled batches. City and Area names
 are fitted to their printed Area outline, moving or shrinking them when needed;
-some source-map town anchors are outside their own Area, so their name can end
-up noticeably displaced. City plaques turn around their anchors using a shared
+some source-map town anchors are outside their own Area, so their name can be
+displaced or omitted when no safe placement is available. City plaques turn around their centres using a shared
 camera-angle shader uniform, without per-town updates on camera movement. The
-safe orbit is fitted inside the Area; on narrow borders its pivot or text size
-may need adjustment. City shields are pre-rendered into a shared atlas and
-appear on thick, batched 3D flags on the roof: overlord above owner. A neutral
+safe orbit is fitted inside the Area and kept clear of all city discs; text may
+shrink or be omitted on narrow borders. City shields are pre-rendered into a
+shared atlas and appear as thick, batched 3D shields on the city. An overlord
+uses the main shield, with the vassal represented by a smaller shield below. A neutral
 Realm's alliance or marriage marker remains on the city disc with harbour and
 resource tokens. Clicking a city/Area plaque selects it;
 clicking a shield opens its Realm. Gold, unrest, war, siege, occupation and NPR
