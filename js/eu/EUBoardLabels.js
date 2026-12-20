@@ -316,29 +316,6 @@ const EUBoardLabels = {
                 g.indices.push(n,n+1,n+2,n,n+2,n+3); g.faces.push(meta,meta);
             }
         };
-        // A low brass saddle joins the pointed shield to the roof's apex.
-        // It is part of a shared batch, not a separate mesh per city.
-        const addShieldMount = (rec, radius, roof) => {
-            const x=rec.x,z=rec.z, key='cityShieldMount:'+Math.floor(x/6000)+':'+Math.floor(z/6000);
-            let g=groups.get(key);
-            if(!g) groups.set(key,g={mat:w._mat('cityShieldMount','#a48a5d'),positions:[],normals:[],uvs:[],indices:[],faces:[],shield:true});
-            const l=x-radius*.38,r=x+radius*.38,b=z-radius*.22,t=z+radius*.22;
-            const bottom=roof-1.5,top=roof+1.5, meta={kind:'province',name:rec.province};
-            const faces=[
-                [[l,bottom,b],[r,bottom,b],[r,top,b],[l,top,b],[0,0,-1]],
-                [[r,bottom,t],[l,bottom,t],[l,top,t],[r,top,t],[0,0,1]],
-                [[l,bottom,t],[l,bottom,b],[l,top,b],[l,top,t],[-1,0,0]],
-                [[r,bottom,b],[r,bottom,t],[r,top,t],[r,top,b],[1,0,0]],
-                [[l,top,b],[r,top,b],[r,top,t],[l,top,t],[0,1,0]],
-            ];
-            for(const [a,b1,c,d,norm] of faces) {
-                const n=g.positions.length/3;
-                for(const p of [a,b1,c,d]) {g.positions.push(...p);g.normals.push(...norm);}
-                g.uvs.push(0,0,1,0,1,1,0,1);
-                // Triangle winding is opposite the outward normal in Babylon.
-                g.indices.push(n,n+1,n+2,n,n+2,n+3);g.faces.push(meta,meta);
-            }
-        };
         // Fixed upright shield prisms, batched by material and map tile.
         const addCityShield = (rec, realm, size, centerY, depth, meta, offsetX = 0) => {
             const coat = this.coatMaterial(realm), x=rec.x+offsetX, z=rec.z;
@@ -537,10 +514,8 @@ const EUBoardLabels = {
                     const roof = (overview ? 46 : 37) + size * 2.1;
                     const overlord = rec.status && rec.status.overlord;
                     const shieldSize = radius * 1.45;
-                    // The tip rests on a small saddle at the roof apex rather
-                    // than sinking through the roof and tower.
-                    addShieldMount(rec, radius, roof);
-                    const centerY = roof + 1.2 + shieldSize * .49;
+                    // The main shield is mounted over the city itself, not on a flagpole.
+                    const centerY = roof + shieldSize * .12;
                     addCityShield(rec, overlord || rec.owner, shieldSize, centerY, radius*.16,
                         {kind:'realm',id:overlord || rec.owner});
                     if (overlord) addCityShield(rec, rec.owner, shieldSize*.43,
