@@ -407,3 +407,16 @@ test('restoring maps joining order to saved human seats around bots', async () =
         assert.equal(result.view.you.seat,2); assert.equal(result.view.hand[0].instance,'seat-two');
     } finally { a.close(); b.close(); }
 });
+
+test('undo immediately restores stability and the spent power', async () => {
+    const {contentTable}=await import('./eu-content-support.mjs');
+    const P=contentTable(['england']); P.s.mats[0].stability=0; P.s.mats[0].monarch.adm=10;
+    const a=client(); await a.open(); a.send({t:'create',name:'host'}); await a.next('joined');
+    try {
+        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do { ack=await a.next('ack'); } while (ack.cmd!=='load');
+        const change=await a.act({t:'increaseStability'}); assert.equal(change.ok,true,change.reason);
+        assert.equal(change.view.mats[0].stability,1);
+        const back=await a.act({t:'undo',steps:1}); assert.equal(back.ok,true,back.reason);
+        assert.equal(back.view.mats[0].stability,0); assert.equal(back.view.mats[0].monarch.adm,10);
+    } finally { a.close(); }
+});

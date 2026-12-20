@@ -210,7 +210,7 @@ const EUGame3D = {
                 } catch { hud.toast('Не удалось скачать сохранение.'); }
             },
             onIntentCheck: result => this._planCheckResult(result),
-            onReject: reject => { if (['drawCards', 'finishMissionChoice'].includes(reject.cmd) && hud.setHand) hud.setHand(this.view?.hand || []); this._planRejected(reject); this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.toast(typeof EUPresentation !== 'undefined' && EUPresentation.hideResourceShortage?.(reject.message) ? 'Действие недоступно' : (reject.message || 'Команда отклонена сервером')); },
+            onReject: reject => { if (['drawCards', 'finishMissionChoice'].includes(reject.cmd) && hud.setHand) hud.setHand(this.view?.hand || []); this._planRejected(reject); this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.toast(reject.cmd !== 'siege' && typeof EUPresentation !== 'undefined' && EUPresentation.hideResourceShortage?.(reject.message) ? 'Действие недоступно' : (reject.message || 'Команда отклонена сервером')); },
             onConnect: () => { hud.showLobby(this.view, client.connected); if (hud.setConnection) hud.setConnection(true); },
             onDisconnect: () => { if (hud.setHand) hud.setHand(this.view?.hand || []); this._planCheck = null; const uncertain = !!this._planSent; if (uncertain) { this._planSent = null; this._planUncertain = true; this._planPrompted = true; if (hud.setPlanUncertain) hud.setPlanUncertain(true); if (hud.closePlanPrompt) hud.closePlanPrompt(); } this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast(uncertain ? 'Соединение прервано после отправки. Проверьте результат в журнале перед повтором.' : 'Соединение с сервером потеряно'); },
         });
@@ -244,7 +244,7 @@ const EUGame3D = {
             this._planPrompted = false; this._planUncertain = false; this._planCheck = null; this._planCheckedSeq = null;
             if (this.hud.setPlan) this.hud.setPlan(this._plan);
             if (this.hud.setPlanUncertain) this.hud.setPlanUncertain(false);
-            this.hud.toast('Действие заготовлено только для вас');
+            this.hud.toast('Вы заготовили действие: ' + draft.title);
         } else if (action === 'delete' || action === 'decline') {
             if (this._planSent) return;
             this._plan = null; this._planOwner = null; this._planPrompted = false; this._planUncertain = false;
@@ -825,7 +825,7 @@ const EUGame3D = {
 
     _emitBotFeed(view) {
         const log = view && view.log || [];
-        const interesting = new Set(['bot', 'draw', 'keep', 'discard', 'event', 'eventPending', 'influence', 'move', 'recruit', 'naval', 'declareWar', 'warOnNpr', 'diplomacy', 'alliance', 'marriage', 'peace', 'playCard', 'trade', 'pass', 'research', 'swapIdea', 'claim', 'core', 'convert', 'religion', 'focus', 'siege', 'fight', 'subjugate', 'displayAction', 'surrender', 'colonize', 'colony', 'explore', 'appoint', 'relocate', 'fire', 'retire', 'characterDeath', 'rulerChange', 'leaderChange', 'battleEnd', 'retreat', 'disband', 'mission', 'milestone', 'loan', 'repay', 'stability', 'rebels', 'unrest', 'election', 'papal', 'cardinal', 'tradePay', 'tradeDecline', 'tradePending', 'fabricateClaims', 'powerStruggle', 'eventAction', 'eventBattle', 'botPeace', 'alliedReturn', 'war', 'botNaval', 'nprBattle', 'occupied', 'tradeGold', 'tradeDraw', 'scenarioResolution', 'imperialSolidarity', 'nprEmperor', 'ruleProcedure', 'peaceAftermath', 'stabilityOverflow', 'battle', 'movementResolution', 'phase', 'round', 'income', 'prestige', 'refresh', 'refreshManpower', 'peaceStep', 'peacePass', 'over', 'peaceDeclined', 'peaceWithdrawn', 'diplomacyDeclined', 'diplomacyWithdrawn']);
+        const interesting = new Set(['bot', 'draw', 'keep', 'event', 'eventPending', 'influence', 'move', 'recruit', 'naval', 'declareWar', 'warOnNpr', 'diplomacy', 'alliance', 'marriage', 'peace', 'playCard', 'trade', 'pass', 'research', 'swapIdea', 'claim', 'core', 'convert', 'religion', 'focus', 'siege', 'fight', 'subjugate', 'displayAction', 'surrender', 'colonize', 'colony', 'explore', 'appoint', 'relocate', 'fire', 'retire', 'characterDeath', 'rulerChange', 'leaderChange', 'battleEnd', 'retreat', 'disband', 'mission', 'milestone', 'loan', 'repay', 'stability', 'rebels', 'unrest', 'election', 'papal', 'cardinal', 'tradePay', 'tradeDecline', 'tradePending', 'fabricateClaims', 'powerStruggle', 'eventAction', 'eventBattle', 'botPeace', 'alliedReturn', 'war', 'botNaval', 'nprBattle', 'occupied', 'tradeGold', 'tradeDraw', 'scenarioResolution', 'imperialSolidarity', 'nprEmperor', 'ruleProcedure', 'peaceAftermath', 'stabilityOverflow', 'battle', 'movementResolution', 'phase', 'round', 'income', 'prestige', 'refresh', 'refreshManpower', 'peaceStep', 'peacePass', 'over', 'peaceDeclined', 'peaceWithdrawn', 'diplomacyDeclined', 'diplomacyWithdrawn']);
         // Entries created by a single command share a sequence number. Count
         // each occurrence, not just seq, so an Event and the Bot card that
         // triggered it both survive duplicate broadcasts and reconnects.
@@ -1239,7 +1239,7 @@ const EUGame3D = {
             }
             return;
         }
-        if (act === 'siege' && area) { this._order({ t: 'siege', where: area }); return; }
+        if (act === 'siege' && area) { this._order({ t: 'siege', where: area, ...(province ? { provinces: [province] } : {}) }); return; }
         if (act === 'sailFrom' && area) {
             const fleet = this._myNavies().find(n => n.where === area);
             if (fleet) {
@@ -1400,7 +1400,7 @@ const EUGame3D = {
             const base = costs.length ? Math.min(...costs) : (v.army?.recruitMP ?? 1);
             const more = costs.some(c => c > base);
             actions.push({ act: 'marchFrom', area: ownArmy.where, icon: 'flag', label: T('info.marchFrom', null, 'Переместить войска'), cost: `${base}${more ? '+' : ''} MIL`, primary: active, disabled: !active, title: active ? '' : T('action.notYourTurn') });
-            if (hasForeign) actions.push({ act: 'siege', area, icon: 'castle', label: T('info.siegeHere', null, 'Начать осаду'), disabled: !active, title: active ? '' : T('action.notYourTurn') });
+            if (hasForeign) actions.push({ act: 'siege', area, province: atWarWithOwner ? province?.name : '', icon: 'castle', label: T('info.siegeHere', null, 'Начать осаду'), disabled: !active, title: active ? '' : T('action.notYourTurn') });
         }
         if (ownsAny) {
             actions.push({ act: 'recruit', area, province: province?.name || '', icon: 'reserve', label: T('info.recruitHere', null, 'Нанять войска / флот'), cost: `${v.army?.recruitMP ?? 1} MIL`, primary: active && !ownArmy, disabled: !active, title: active ? '' : T('action.notYourTurn') });
@@ -1457,6 +1457,7 @@ const EUGame3D = {
             ['Владелец', owner ? EUPresentation.realm(owner) + (ownerCities > 1 ? ` (${ownerCities} гор.)` : '') : 'нейтральная'],
             ['Область', province.area ? EUPresentation.area(province.area) : '—'],
             ['Размер', province.size ? 'большая' : 'малая'],
+            ['Налоговая ценность', String(province.tax ?? (row?.size === 'large' ? 2 : 1)), 'tax'],
             ['Религия области', EUPresentation.religion(EUPresentation.areaFaith(province.area, this.view, province.religion)).label,
                 typeof EUGlossary !== 'undefined' && EUGlossary.faithTerm ? EUGlossary.faithTerm(EUPresentation.areaFaith(province.area, this.view, province.religion)) : null],
             ['Порт', (() => {

@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { contentTable } from './eu-content-support.mjs';
+
+test('Increase Stability card pays modified price, raises stability and removes chosen unrest', () => {
+    const P=contentTable(['england','france']), m=P.s.mats[0];
+    m.stability=1; m.monarch.adm=10; m.towns[0].unrest=true;
+    P.s.hands[0]=[{id:'ADM-06-1',instance:'s',paid:true}];
+    const card=P.View.build(P.s,0).hand[0];
+    assert.equal(card.price.power.adm,4);
+    const choice=card.play.variants[0].choices[0].options[0];
+    assert.equal(P.run({t:'playCard',instance:'s',reward:'resolve',targets:{unrest:[choice]}}).ok,true);
+    assert.equal(m.stability,2); assert.equal(m.monarch.adm,6); assert.equal(m.towns[0].unrest,false);
+    assert.equal(P.s.turn.seat,1); assert.equal(P.s.hands[0].length,0);
+});
+
+test('Mercenaries card places three mercenary infantry as minor action', () => {
+    const P=contentTable(['england','france']), m=P.s.mats[0];
+    m.ducats=30; m.monarch.mil=5;
+    P.s.hands[0]=[{id:'MIL-04-1',instance:'m',paid:true}];
+    const v=P.View.build(P.s,0).hand[0], area=v.play.variants[0].choices[0].options[0];
+    const old=m.armies.flatMap(a=>a.units).filter(u=>u.type==='infantry' && u.mercenary).reduce((n,u)=>n+u.count,0);
+    assert.equal(P.run({t:'playCard',instance:'m',reward:'resolve',targets:{area:[area]}}).ok,true);
+    assert.equal(m.armies.flatMap(a=>a.units).filter(u=>u.type==='infantry' && u.mercenary).reduce((n,u)=>n+u.count,0),old+3);
+    assert.equal(m.ducats,23); assert.equal(m.monarch.mil,4); assert.equal(P.s.turn.seat,0);
+});
+
+test('basic Increase Stability spends power and raises stability', () => {
+    const P=contentTable(['england','france']),m=P.s.mats[0];m.stability=0;m.monarch.adm=10;
+    const cost=P.R.stabilityIncreaseCost(P.s,m);
+    assert.equal(P.run({t:'increaseStability'}).ok,true);
+    assert.equal(m.stability,1); assert.equal(m.monarch.adm,10-cost);
+});
+
+test('Wars of the Roses applies all forced unrest automatically when there are exactly three eligible towns', () => {
+    const P=contentTable(['england','france']), m=P.s.mats[0];
+    P.s.eventDisplay=[{id:'103-1',faceUp:true,ducats:0}];
+    assert.equal(P.run({t:'takeEvent',event:'103-1'}).ok,true);
+    const towns=m.towns.filter(t=>t.area==='NORTHUMBRIA');
+    assert.equal(towns.length,3); assert.ok(towns.every(t=>t.unrest));
+    assert.equal(P.s.contentEvent.question.kind,'choice', 'next question is the event outcome, not three forced targets');
+});
+
+test('income estimate is sourced from the server budget including Bureaucracy', () => {
+    const P=contentTable(['england','france']), m=P.s.mats[0];
+    const idea=P.get('EU_DATA').ideas.ideas.find(i=>i.title==='Bureaucracy');
+    m.ideas.push(idea.id);
+    const budget=P.get('EUBudget').budget(m,P.s), preview=P.View.build(P.s,0).income.budget;
+    const bonus=2+Math.floor(budget.tax.ducats/10);
+    assert.equal(preview.total,Math.round((budget.total+bonus)*10)/10);
+    assert.equal(preview.rows.find(row=>row.id==='bureaucracy').value,bonus);
+});

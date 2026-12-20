@@ -52,6 +52,7 @@ const EUPlanning = {
         const fieldLabels = {from:'Откуда',to:'Куда',where:'Где',area:'Область',realm:'Держава',idea:'Идея',event:'Событие',option:'Вариант',other:'Другой игрок', count:'Количество',colonists:'Колонисты',instance:'Карта',id:'Карта или цель',reward:'Выбор',targets:'Цели',lines:'Состав',type:'Тип',as:'Должность',via:'Маршрут',religion:'Религия',deck:'Колода', slots:'Ячейки', action:'Действие', t:'Тип действия', exhausted:'Из истощённого резерва'};
         const format = (key, value) => {
             if (value == null) return '';
+            if (key === 'reward' && value === 'play') return 'Разыграть карту';
             if ((key === 't' || key === 'reward') && value === 'recruit') return 'Набор войск';
             if (key === 'instance') { const card = view?.hand?.find(c => c.instance === value); return card ? (P?.title(card.title || card.id) || card.title || card.id) : String(value); }
             if (key === 'event') { const card = view?.events?.cards?.find(c => c.id === value); return card ? (P?.title(card.title || card.id) || card.title || card.id) : String(value); }
@@ -62,7 +63,7 @@ const EUPlanning = {
             if (typeof value === 'object') return Object.entries(value).map(([k,v]) => (fieldLabels[k] || k) + ': ' + format(k,v)).join('; ');
             return String(value);
         };
-        const lines = Object.entries(cmd).filter(([k,v]) => k !== 't' && v !== undefined && v !== null).map(([k,v]) => ({label:fieldLabels[k] || k, value:format(k,v)}));
+        const lines = Object.entries(cmd).filter(([k,v]) => k !== 't' && v !== undefined && v !== null && !(k === 'targets' && typeof v === 'object' && !Object.keys(v).length)).map(([k,v]) => ({label:fieldLabels[k] || k, value:format(k,v)}));
         if (cmd.t === 'playCard') {
             const card = view?.hand?.find(c => c.instance === cmd.instance), text = card && P?.cardText(card);
             if (text) lines.push({label:'Текст карты',value:Array.isArray(text) ? text.join('\n') : String(text)});

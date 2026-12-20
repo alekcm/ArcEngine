@@ -1467,6 +1467,13 @@ EURules.add('repayLoan', {
  * Collect the printed income of the Round for my Realm: Tax minus Upkeep,
  * the Stability modifier, then Monarch Power. The sum is EUBudget's, never here.
  */
+/** Current pre-collection estimate, derived from the same budget as Collect. */
+EURules.incomePreview = function(state, seat) {
+    const mat = state.mats[seat]; if (!mat || mat.bot) return null;
+    const budget = EUBudget.budget(mat, state);
+    const bonus = hasContentIdea(mat, 'Bureaucracy') ? 2 + Math.floor((EUBudget.taxIncome(mat).ducats || 0) / 10) : 0;
+    return { total: round1(budget.total + bonus), rows: bonus ? budget.rows.concat([{ id: 'bureaucracy', label: 'Бюрократия', value: bonus }]) : budget.rows };
+};
 EURules.add('collect', {
     hint: 'собрать доход и монаршую власть раунда',
     fields: {},
@@ -17455,7 +17462,7 @@ function scriptRun(state) {
             const raw = s.op === 'influence' ? (s.amount === 'all' ? 'all' : Math.abs(scriptMetric(state, task, s.amount))) : s.count ?? 1;
             const count = raw === 'all' ? cap : Math.min(scriptMetric(state, task, raw), cap);
             if (!count) continue;
-            if ((raw === 'all' || rows.length === 1) && !s.upTo) {
+            if ((raw === 'all' || rows.length === 1 || !repeated && count === rows.length) && !s.upTo) {
                 const picks = repeated ? rows.flatMap(r => Array(Math.min(count, r.limit ?? count)).fill(r.id)).slice(0, count) : rows.map(r => r.id);
                 scriptExecuteSelection(state, task, picks); continue;
             }
@@ -22129,6 +22136,7 @@ EURules.displayDecisions = displayDecisions;
 function relationCardFace(mat, face) {
     if (!face?.cost) return face;
     let cost = face.cost;
+    if (face.group === 'ADM-06') cost = { ...cost, adm: Math.max(0, (cost.adm || 0) + (mat.stability || 0)) };
     if (face.group === 'DIP-03' && (mat.display || []).some(d => cardById(d.id)?.group === 'DIP-05'))
         cost = { ...cost, dip: Math.max(0, cost.dip - EURulesData.DIPLO.SPY_ALLIANCE_DISCOUNT) };
     if (face.group === 'DIP-05' && hasContentIdea(mat, 'Efficient Spies')) cost = { ...cost, dip: Math.max(0, (cost.dip || 0) - 1) };
@@ -22186,9 +22194,15 @@ EURules.canPlayCard = function canPlayCard(state, seat, card) {
 };
 EURules.cardDecisions = function cardDecisions(state, seat, face) {
     const mat = state.mats[seat];
-    if (!mat || !['ADM-07', 'MIL-05', 'DIP-07', 'DIP-03', 'DIP-04'].includes(face?.group) && !/Display/.test(face?.type || '')) return null;
+    if (!mat || !['ADM-06', 'ADM-07', 'MIL-04', 'MIL-05', 'DIP-07', 'DIP-03', 'DIP-04'].includes(face?.group) && !/Display/.test(face?.type || '')) return null;
     const variants = [], target = (key, label, options, count = 1, extra = {}) => ({ key, label, count, options, ...extra });
-    if (['DIP-03', 'DIP-04'].includes(face.group)) {
+    if (face.group === 'ADM-06') {
+        const rows = [...(mat.towns || []).filter(t => t.unrest).map(t => ({ id: 'town:' + t.name, label: t.name })), ...(mat.vassals || []).filter(t => t.unrest).map(t => ({ id: 'vassal:' + t.name, label: t.name }))];
+        variants.push({ id: 'resolve', label: 'Получить 1 стабильность и снять беспорядки', choices: rows.length ? [target('unrest', 'Город или вассал с беспорядками', rows.map(r => r.id), 1, { labels: Object.fromEntries(rows.map(r => [r.id, r.label])) })] : [] });
+    } else if (face.group === 'MIL-04') {
+        const areas = scriptAreas(state, mat.id).filter(area => area && !EURules.isOffLimits(state, area));
+        if (areas.length) variants.push({ id: 'resolve', label: 'Разместить 3 наёмных пехотинца', choices: [target('area', 'Ваша область', areas)] });
+    } else if (['DIP-03', 'DIP-04'].includes(face.group)) {
         for (const id of relationCardTargets(state, mat, face)) variants.push({ id, realm: id, label: face.title + ' · ' + realmTitle(id), choices: [] });
     } else if (face.group === 'ADM-07') {
         if (CATHOLIC_FAMILY.includes(missionRealmFaith(state, mat.id))) {
@@ -22260,6 +22274,7 @@ EURules.add('playCard', {
             result.log.data.exhausted = cmd.action.exhausted ?? 0;
             return result;
         }
+        if (['ADM-06', 'MIL-04'].includes(face.group) && cmd.reward !== 'resolve') return { ok: false, reason: 'выберите эффект и цели карты' };
         if (cmd.reward != null) {
             const decision = EURules.cardDecisions(state, ctx.seat, face), choice = decision?.variants.find(v => v.id === cmd.reward);
             if (!choice) return { ok: false, reason: 'этот вариант карты недоступен' };
@@ -22296,6 +22311,17 @@ EURules.add('playCard', {
         const priced = relationCardFace(mat, face), able = payAbility(mat, priced);
         if (!able.ok) return { ok: false, reason: able.reason };
         const price = EUBudget.spendCard(mat, priced);
+        if (face.group === 'ADM-06') {
+            const gain = contentStability(state, mat, 1); if (!gain.ok) return gain;
+            const selected = cmd.targets?.unrest?.[0];
+            if (selected) {
+                const at = selected.indexOf(':'), kind = selected.slice(0, at), name = selected.slice(at + 1);
+                const town = (kind === 'town' ? mat.towns : mat.vassals).find(t => t.name === name && t.unrest);
+                if (!town) return { ok: false, reason: 'выбранные беспорядки уже сняты' };
+                town.unrest = false;
+            }
+        }
+        if (face.group === 'MIL-04') addUnits(mat, cmd.targets.area[0], 'infantry', 3, true);
         if (face.group === 'DIP-04') {
             const placed = applyTokenStep(state, mat, { field: 'marriage', realm: cmd.realm, amount: 1 });
             if (placed.refused) return { ok: false, reason: placed.refused };
@@ -22345,6 +22371,7 @@ EURules.add('playCard', {
         }
         if (face.group === 'DIP-03') return scriptBegin(state, { ...face, program: { script: [{ op: 'newAlliance', realm: cmd.realm, stage: 'remove' }] } }, null, ctx.seat,
             { source: 'actionCard', actionCard: { card: face.id, title: face.title, price, realm: cmd.realm } });
+        if (face.group === 'MIL-04') return { ok: true, log: { kind: 'playCard', data: { seat: ctx.seat, card: card.id, title: face.title, price, area: cmd.targets.area[0], minor: true } } };
         mat.hasTakenTurn = true;
         if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);

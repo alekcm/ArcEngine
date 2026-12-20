@@ -71,3 +71,15 @@ test('lower-quality label projection is throttled but catches up and rendering c
     w.renderFrame(205);
     assert.equal(updates, 4, 'latest pose is projected after the interval');
 });
+
+test('sustained smooth motion restores quality in stages without flicker', () => {
+    const {w,scales,changes}=device(); let t=0; w.observePerformance(t);
+    t=frames(w,t,320,16,false); t=frames(w,t,60,50);
+    t=frames(w,t,220,50); assert.equal(w._quality.level,2);
+    t=frames(w,t,700,16); assert.equal(w._quality.level,2);
+    t=frames(w,t,400,16); assert.equal(w._quality.level,1);
+    t=frames(w,t,1000,16); assert.equal(w._quality.level,0);
+    assert.equal(w.scene.shadowsEnabled,true);
+    assert.equal(scales.at(-1),w._quality.baseScale);
+    assert.deepEqual(changes,[1,2,1,0]);
+});

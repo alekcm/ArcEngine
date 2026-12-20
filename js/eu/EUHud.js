@@ -55,6 +55,7 @@ const EUHud = {
                 <div id="eu-stats" aria-label="${esc(L('hud.stats'))}" data-i18n-aria="hud.stats">
                     ${[['ducats','coin','stat.ducats','stat.ducatsTip','ducats'],['manpower','reserve','stat.manpower','stat.manpowerTip','manpower'],['stability','balance','stat.stability','stat.stabilityTip','stability'],['prestige','laurel','stat.prestige','stat.prestigeTip','prestige'],['army','swords','stat.army','stat.armyTip','army'],['provinces','castle','stat.provinces','stat.provincesTip','town']].map(([key, glyph, label, tip, term]) => `<div class="stat" data-term="${term}" data-i18n-title="${tip}" title="${esc(L(tip))}">${icon(glyph)}<span><b data-s="${key}">—</b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
                 </div>
+                <div class="income-indicator" data-income-indicator tabindex="0"><span>Доход</span> <b data-income-total>—</b><div class="income-tooltip" data-income-detail></div></div>
                 <div id="eu-powers" class="power-pills" aria-label="Власть монарха">
                     ${[['adm','crown','stat.adm','stat.admTip','#4e745d'],['dip','quill','stat.dip','stat.dipTip','#4b7187'],['mil','swords','stat.mil','stat.milTip','#995c51']].map(([key, glyph, label, tip, color]) => `<div class="power-pill" data-term="${key}" style="--mp:${color}" data-i18n-title="${tip}" title="${esc(L(tip))}">${icon(glyph)}<span><b data-s="${key}">—</b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
                 </div>
@@ -621,6 +622,9 @@ const EUHud = {
         if (!view) return;
         if (this._view && this._els.dialog.open && (this._view.turn?.phase !== view.turn?.phase || this._view.turn?.seat !== view.turn?.seat)) this.closeDialog();
         this._view = view;
+        const budget = view.income?.budget, total = this.root.querySelector('[data-income-total]'), detail = this.root.querySelector('[data-income-detail]');
+        if (total) total.textContent = budget ? (budget.total > 0 ? '+' : '') + budget.total : '—';
+        if (detail) detail.innerHTML = budget ? '<b>Доход за раунд сейчас</b>' + budget.rows.map(r => `<div><span>${EUPresentation.esc(r.label)}</span><strong>${r.value > 0 ? '+' : ''}${EUPresentation.esc(r.value)}</strong></div>`).join('') + '<small>Оценка изменится, если изменятся владения или расходы.</small>' : '';
         this._refreshLayerLegend();
         const P = EUPresentation, turn = view.turn || {}, seats = view.seats || [];
         this._keepCost = view.draw && view.draw.cost != null ? view.draw.cost : 0;
@@ -701,7 +705,7 @@ const EUHud = {
         const kindText = L(kindKey);
         const activityLabels = { war:'Объявил войну', battleEnd:'Бой завершён', botPeace:'Мирное предложение бота',
             botNaval:'Морское действие бота', nprBattle:'Бой с малой державой', occupied:'Захват', retreat:'Отступление',
-            displayAction:'Действие выложенной карты', tradePay:'Итоги торговли', tradeDraw:'Открыты торговые карты',
+            displayAction:'Действие выложенной карты', tradePay:'Итоги торговли', tradeDraw:'Занимается торговлей',
             tradeDecline:'Отказ от торговли', tradePending:'Торговля ожидает решения', tradeGold:'Золото и инфляция',
             mission:'Миссия выполнена', milestone:'Достигнут рубеж', fabricateClaims:'Созданы претензии',
             powerStruggle:'Борьба за власть', rebels:'Восстание', unrest:'Беспокойство', election:'Выборы',
@@ -1912,7 +1916,7 @@ const EUHud = {
         }).filter(Boolean);
         const terms = {recruit:'act.recruit',move:'act.move',naval:'act.naval',siege:'act.siege',coreToken:'core',research:'idea',colonize:'act.colonize',explore:'act.explore',takeEvent:'event',playCard:'actionCard',influence:'influence',declareWar:'act.declareWar',trade:'act.trade'};
         const term = terms[cmd.t];
-        return `<h3>${P.esc(draft.title)} ${term ? `<span class="activity-term" data-term="${P.esc(term)}" tabindex="0" role="button" aria-label="Что это?">?</span>` : ''}</h3><dl class="plan-details">${(draft.lines || []).map(line => `<div><dt>${P.esc(line.label)}</dt><dd>${P.esc(line.value)}</dd></div>`).join('')}</dl>${links.length ? `<p>Посмотреть на карте: ${links.join(' · ')}</p>` : ''}`;
+        return `<h3>${P.esc(draft.title)} ${term ? `<span class="activity-term" data-term="${P.esc(term)}" tabindex="0" role="button" aria-label="Что это?">?</span>` : ''}</h3><dl class="plan-details">${(draft.lines || []).map(line => `<div><dt>${P.esc(line.label)}</dt><dd>${['Текст карты','Текст события','Эффект идеи'].includes(line.label) ? P.rich(line.value).replace(/\n/g, '<br>') : P.esc(line.value)}</dd></div>`).join('')}</dl>${links.length ? `<p>Посмотреть на карте: ${links.join(' · ')}</p>` : ''}`;
     },
     setPlanRestore(show) { if (this._els.planRestore) this._els.planRestore.hidden = !show; },
     closePlanPrompt() { const d = this._els.planConfirm; if (d?.open) d.close(); },

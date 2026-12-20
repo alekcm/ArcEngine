@@ -339,7 +339,7 @@ const EUGlossary = {
         vassal: {
             icon: 'vassal', tone: 'vassal', cat: ['Дипломатия', 'Diplomacy'],
             title: ['Вассал', 'Vassal'],
-            summary: ['Зависимая провинция или малая держава под вашим сюзеренитетом.', 'A subordinate town or minor realm under your overlordship.'],
+            summary: ['Вассал — зависимая от другой державы провинция или малая держава. Держава, которой она подчиняется, называется сюзереном.', 'A vassal is a province or minor realm subject to another realm; that ruling realm is its overlord.'],
             rules: [
                 ['Каждые 2 вассала приносят +1 дукат налога в раунд; каждый вассал также даёт +1 к рекрутскому резерву.', 'Every 2 vassals add +1 ducat of tax per round; each vassal also adds +1 to manpower capacity.'],
                 ['В отличие от прямой аннексии, избавляет от штрафов чужой веры и беспорядков.', 'Unlike direct annexation, avoids unrest and faith penalties and counts toward many missions.'],
@@ -767,6 +767,7 @@ const EUGlossary = {
             title: ['Войска на карте', 'Deployed Forces'],
             summary: ['Общее число ваших отрядов и кораблей, находящихся на карте (сухопутные армии и флот).', 'Total count of your land units and ships currently deployed on the map.'],
             rules: [
+                ['Развёрнутые отряды уже выставлены на карте или находятся в армии вне карты; отряды в доступном или истощённом резерве не развёрнуты.', 'Deployed units are on the map or in an off-map army, not in the available or exhausted reserve.'],
                 ['Сухопутные регулярные отряды стоят 1 дукат содержания за раунд (наёмники — 2).', 'Regular land units cost 1 ducat upkeep per round (mercenaries cost 2).'],
                 ['Корабли стоят 0,5 дуката содержания только в море (в порту — бесплатно).', 'Ships cost 0.5 ducats upkeep only while at sea (docked in port is free).'],
             ],
@@ -1329,6 +1330,8 @@ const EUGlossary = {
             ['беспорядки', 'unrest'], ['беспорядков', 'unrest'], ['беспорядкам', 'unrest'], ['беспорядками', 'unrest'], ['беспорядках', 'unrest'],
             ['мятежник', 'rebels'], ['мятежники', 'rebels'], ['мятежников', 'rebels'], ['мятежникам', 'rebels'], ['мятежниками', 'rebels'],
             ['повстанцы', 'rebels'], ['повстанцев', 'rebels'], ['повстанческих', 'rebels'], ['повстанческие', 'rebels'],
+            ['развёрнут', 'army'], ['развёрнуты', 'army'], ['развёрнутых', 'army'], ['развернут', 'army'], ['развернуты', 'army'], ['развернутых', 'army'],
+            ['сюзерен', 'vassal'], ['сюзерена', 'vassal'], ['сюзеренитет', 'vassal'], ['сюзеренитетом', 'vassal'],
             ['вассал', 'vassal'], ['вассала', 'vassal'], ['вассалу', 'vassal'], ['вассалом', 'vassal'],
             ['вассалы', 'vassal'], ['вассалов', 'vassal'], ['вассалам', 'vassal'], ['вассалами', 'vassal'],
             ['вассализируйте', 'vassal'], ['вассализировать', 'vassal'], ['вассализация', 'vassal'], ['вассализации', 'vassal'], ['вассалитет', 'vassal'],

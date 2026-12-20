@@ -2749,6 +2749,18 @@ const EUWorld3D = {
             tokens.push({ type: 'army', realm: army.realm, province: point.province, area: army.where,
                 x: point.x, z: point.z, strength: army.strength, mine: army.mine, units: army.units || null, leader: army.leader || null });
         }
+        // Separate opposing armies that share exactly the same board anchor.
+        // Sort by realm so positions do not jump when the server changes order.
+        const groups = new Map();
+        for (const token of tokens) {
+            const key = `${token.x}:${token.z}`;
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(token);
+        }
+        for (const group of groups.values()) if (group.length > 1) {
+            group.sort((a, b) => String(a.realm).localeCompare(String(b.realm)));
+            group.forEach((token, i) => { token.x += (i - (group.length - 1) / 2) * 125; });
+        }
         for (const mat of Object.values(view.mats || {})) for (const fleet of mat.armies || []) {
             const ships = (fleet.units || []).filter(u => ['lightShip', 'heavyShip', 'galley'].includes(u.type));
             if (!ships.length) continue;
@@ -3205,7 +3217,7 @@ const EUWorld3D = {
         const pose = [cam.alpha, cam.beta, cam.radius, cam.target.x, cam.target.y, cam.target.z].join(':');
         if (!visible) {
             q.lastNow = null; q.lastPose = null; q.started = now;
-            q.sampleMs = q.frames = q.slow = 0;
+            q.sampleMs = q.frames = q.slow = q.fastMs = 0;
             return;
         }
         if (q.started == null) q.started = now;
@@ -3213,19 +3225,31 @@ const EUWorld3D = {
         const moving = q.lastPose != null && pose !== q.lastPose;
         q.lastNow = now; q.lastPose = pose;
         // Background tabs, page startup and long stalls are not GPU benchmarks.
-        if (elapsed <= 0 || elapsed > 1000) { q.sampleMs = q.frames = q.slow = 0; return; }
+        if (elapsed <= 0 || elapsed > 1000) { q.sampleMs = q.frames = q.slow = q.fastMs = 0; return; }
         if (!moving) {
-            if (now - q.lastMotion > 10000) q.sampleMs = q.frames = q.slow = 0;
+            if (now - q.lastMotion > 10000) q.sampleMs = q.frames = q.slow = q.fastMs = 0;
             return;
         }
         q.lastMotion = now;
+        // Restore one step only after sustained smooth camera motion. The long
+        // recovery window and cooldown prevent oscillation on marginal devices.
+        q.fastMs = elapsed <= 28 ? (q.fastMs || 0) + elapsed : 0;
+        if (q.level > 0 && q.fastMs >= 12000 && now - q.lastChange >= 15000) {
+            q.level--; q.lastChange = now; q.fastMs = q.sampleMs = q.frames = q.slow = 0;
+            if (this.scene) this.scene.shadowsEnabled = q.level === 0 ? q.baseShadows !== false : false;
+            if (this.engine?.setHardwareScalingLevel) this.engine.setHardwareScalingLevel(q.level === 0 ? q.baseScale : Math.max(q.baseScale, 1));
+            this._lastPose = '';
+            if (typeof this._onQualityChange === 'function') this._onQualityChange(q.level);
+            return;
+        }
         if (now - q.started < 5000 || (q.lastChange && now - q.lastChange < 8000) || q.level >= 2) return;
         q.sampleMs += elapsed; q.frames++; if (elapsed > 35) q.slow++;
         if (q.sampleMs < 2200 || q.frames < 20) return;
         const slow = q.sampleMs / q.frames > 38 && q.slow / q.frames >= .7;
         q.sampleMs = q.frames = q.slow = 0;
         if (!slow) return;
-        q.level++; q.lastChange = now;
+        if (q.level === 0 && this.scene) q.baseShadows = this.scene.shadowsEnabled;
+        q.level++; q.lastChange = now; q.fastMs = 0;
         if (this.scene) this.scene.shadowsEnabled = false;
         if (this.engine?.setHardwareScalingLevel) this.engine.setHardwareScalingLevel(Math.max(q.baseScale, q.level === 1 ? 1 : 1.5));
         this._lastPose = '';

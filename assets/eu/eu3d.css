@@ -1681,7 +1681,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .recruit-footer-btns button.primary:not(:disabled):hover, .realm-btn-row button.primary:not(:disabled):hover { background: #e1c68c; }
 .bot-feed-item { align-items: center; }
 .bot-feed-item .mini-shield { width: 8px; height: 10px; flex: 0 0 8px; }
-.activity-copy { white-space: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.activity-copy { white-space: normal; overflow-wrap: anywhere; overflow-x: visible; }
 .activity-detail { margin: 0; }
 .activity-word { color: #e5cf8f; border-bottom: 1px dotted currentColor; cursor: help; }
 .bot-feed-item { transition: opacity 350ms ease, transform 350ms ease; }
@@ -1752,3 +1752,11 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .save-game-button { flex: 0 0 auto; white-space: nowrap; }
 .lobby-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0; }
 .lobby-save small { flex-basis: 100%; opacity: .8; }
+
+.income-indicator { position:relative; flex:0 0 auto; color:#d8c89e; font-size:10px; cursor:help; }
+.income-indicator > span { display:block; font-size:8px; text-transform:uppercase; }
+.income-indicator > b { color:#f2e5bd; font-size:12px; }
+.income-tooltip { display:none; position:absolute; top:100%; right:0; width:245px; padding:10px; background:#102429; border:1px solid #c9b074; color:#f2ead2; z-index:50; box-shadow:0 4px 14px #0009; }
+.income-indicator:hover .income-tooltip, .income-indicator:focus .income-tooltip { display:block; }
+.income-tooltip div { display:flex; justify-content:space-between; gap:10px; padding-top:4px; }
+.income-tooltip small { display:block; margin-top:6px; color:#adbbb0; }

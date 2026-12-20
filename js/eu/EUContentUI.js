@@ -92,9 +92,11 @@ const EUContentUI = {
         };
         const fmt = s => this._eventRules(eventId, missionLabel(s), optKey);
         const fmtPlain = s => this._eventPlain(eventId, missionLabel(s), optKey);
+        // 153B's three printed-identical A variants choose different power types.
+        const variantLabel = v => fmt(v.label || 'Без дополнительного действия') + (eventId === '153B' && /^A-(adm|dip|mil)$/.test(v.id) ? ' · ' + this._chip(v.id.slice(2), '+1') : '');
         return `<form class="content-choice" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}>
             ${decision.text ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
-            ${variants.length > 1 ? `<div class="content-variant-list" role="group" aria-label="Выберите действие">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${fmt(v.label || 'Без дополнительного действия')}</strong></button>`).join('')}</div>` : ''}
+            ${variants.length > 1 ? `<div class="content-variant-list" role="group" aria-label="Выберите действие">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${variantLabel(v)}</strong></button>`).join('')}</div>` : ''}
             ${variants.map((v, index) => `<fieldset data-content-variant="${esc(v.id)}" ${index ? 'hidden' : ''}>
                 ${variants.length === 1 ? `<legend>${fmt(v.label || 'Без дополнительного действия')}</legend>` : ''}
                 ${(v.choices || []).map(c => `<div class="content-targets" ${c.when ? `data-content-when="${esc(c.when.key)}" data-content-when-value="${esc(c.when.value)}"` : ''}><span>${fmt(c.label)}</span>${Array.from({ length: c.count }, (_, n) =>
@@ -144,7 +146,7 @@ const EUContentUI = {
             ${missions.hand.map(m => {
                 const loc = P && P.mission ? P.mission(m) : { title: m.title, req: m.requirement, rew: m.reward && m.reward.text };
                 return `<article class="content-mission"><h4>${esc(loc.title)} <span>${this._chip('prestige', '+' + m.prestige)}</span></h4>
-                <p>${this._rich(loc.req)}</p><p class="content-reward">${this._rich(loc.rew)}</p>
+                <p>${this._rich(loc.req)}</p><p class="content-reward"><b>Награда:</b> ${this._rich(loc.rew)}</p>
                 <p>${m.met === true ? 'Условия выполнены сейчас' : m.met === false ? 'Условия ещё не выполнены' : 'Проверка условия пока недоступна'}</p>
                 ${m.reward && m.reward.supported ? `<details><summary>Выбрать награду</summary>${this.form(m.reward, 'scoreMission', m.id, !missions.canScore || m.met !== true)}</details>` : '<p>Полная награда пока не поддерживается.</p>'}
             </article>`;
