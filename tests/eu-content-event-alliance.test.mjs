@@ -255,7 +255,7 @@ test('401-1A does not treat a refused second retrieval as a gained NPR for its l
 });
 
 test('401-2A resolves recipients clockwise from the Active player, not in the order sent by the client; refusal has no both-party reward', () => {
-    const P = table(['castile', 'austria', 'france']); P.s.turn.age = 4;
+    const P = table(['castile', 'austria', 'france', 'portugal']); P.s.turn.age = 4;
     beginEvent(P, '401-2', 'A', 1); offer(P); success(answer(P, 'resolve', { pick: ['castile', 'france'] }));
     assert.equal(P.s.contentEvent.question.seat, 2); consent(P);
     assert.equal(P.s.contentEvent.question.seat, 0); success(answer(P, 'no')); done(P, true, 1, 2);

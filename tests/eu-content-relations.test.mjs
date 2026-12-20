@@ -327,8 +327,8 @@ for (const id of ['DIP-03-1', 'DIP-04-1']) test(id + ' cannot spend uncollected 
 
 test('107-2B: both printed Marriages, player chooses ONE Realm for Disputed Succession, printed DIP and no PR draw', () => {
     const P = table(['poland', 'france', 'castile']); beginEvent(P, '107-2', 'B');
-    assert.equal(P.s.contentEvent.question.task.step.type, 'marriage');
-    success(answer(P, 'resolve', { pick: ['bohemia', 'hungary'] }));
+    // Both printed marriages are mandatory and have exactly two legal targets,
+    // so the selector is resolved automatically; only the succession remains.
     assert.equal(P.s.contentEvent.question.task.step.op, 'succession'); assert.equal(P.s.contentEvent.question.count, 1);
     success(answer(P, 'resolve', { pick: ['hungary'] })); finishChoices(P);
     assert.deepEqual(plain(P.s.mats[0].marriages), ['bohemia', { realm: 'hungary', disputed: true }]);

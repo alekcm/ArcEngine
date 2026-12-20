@@ -64,11 +64,11 @@ function deckPower(deck) {
     return { ADM: 'adm', DIP: 'dip', MIL: 'mil' }[deck];
 }
 
-test('карты: стартовые карты и три карты из выбранных колод по очереди', () => {
+test('карты: стартовые карты и три карты из выбранных колод одновременно', () => {
     const P = page(), state = party(P), first = state.turn.cardDraw.order[0], other = state.turn.cardDraw.order[1];
     assert.equal(hand(state,first).length,3);
     assert.equal(hand(state,first).map(c=>c.id.slice(0,3)).sort().join(','),'ADM,DIP,MIL');
-    assert.equal(P.Rules.apply(state,{t:'drawCards',deck:'ADM'},{seat:other}).ok,false);
+    assert.equal(P.Rules.apply(state,{t:'drawCards',deck:'ADM'},{seat:other}).ok,true);
     chooseAll(P,state,['ADM','ADM','MIL']);
     assert.equal(hand(state,first).length,6); assert.equal(hand(state,other).length,6);
     assert.equal(P.Rules.apply(state,{t:'drawCards',deck:'ADM'},{seat:first}).ok,false);

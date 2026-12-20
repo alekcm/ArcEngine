@@ -228,7 +228,7 @@ test('вид: персонажи видны своему месту, чужой 
 
     const other = P.View.build(state, 1).characters;
     assert.equal(other.general, null, 'чужая рука чужих персонажей не выдаёт');
-    assert.equal(other.hand.length, 0);
+    assert.ok(!other.hand.some(c => c.instance === adm.id + '#test'), 'рука другого игрока не раскрывает чужую карту');
 });
 
 test('вид: междуцарствие и число малых действий приходят из правил', () => {

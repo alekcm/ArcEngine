@@ -65,8 +65,10 @@ test('иконки: каждая каноническая нарисована, 
     const IDs = page.get('EU_DATA.icons.canonical');
     const Icons = page.get('EUIcons').setIds(IDs);
     assert.ok(IDs.length > 50, 'канонических иконок слишком мало');
-    assert.deepEqual(Object.keys(Icons.SHAPES).filter(id => !IDs.includes(id)), [], 'рисунок без канонического id');
-    for (const id of IDs) {
+    const goods = Object.keys(Icons.SHAPES).filter(id => id.startsWith('good-'));
+    assert.ok(goods.length > 0, 'значки торговых товаров');
+    assert.deepEqual(Object.keys(Icons.SHAPES).filter(id => !IDs.includes(id) && !id.startsWith('good-')), [], 'рисунок без канонического id');
+    for (const id of [...IDs, ...goods]) {
         const shape = Icons.shape(id);
         assert.ok(shape.parts.length, `${id}: пустой рисунок`);
         assert.equal(shape.fallback, undefined, `${id}: рисуется заглушкой`);

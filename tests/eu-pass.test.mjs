@@ -28,8 +28,22 @@ function actionPhase(P, n = 3) {
         P.Rules.apply(state, { t: 'setReady', ready: true }, { seat: i });
     }
     P.Rules.apply(state, { t: 'start' }, { seat: 0 });
-    P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });   // peace -> action
+    finishDraw(P, state);
     return state;
+}
+
+/** Finish each player's independent draw and optional mission selection. */
+function finishDraw(P, state) {
+    const R=P.Rules, order=state.turn.cardDraw.order.slice();
+    for (const seat of order) {
+        while (state.turn.cardDraw?.remainingBySeat?.[seat] > 0)
+            assert.equal(R.apply(state, {t:'drawCards', deck:'ADM'}, {seat}).ok, true);
+        for (const card of state.hands[seat].filter(c=>!c.paid).slice())
+            assert.equal(R.apply(state, {t:'keepCard', instance:card.instance, keep:false}, {seat}).ok, true);
+    }
+    if (state.turn.cardDraw?.stage === 'missions') for (const seat of order)
+        if (!state.turn.cardDraw.ready.includes(seat)) assert.equal(R.apply(state,{t:'finishMissionChoice'},{seat}).ok,true);
+    assert.equal(state.turn.phase, 'action');
 }
 
 /** Take the leftmost open Event, choosing A when the card offers a choice. */
@@ -215,7 +229,7 @@ test('пас: жетон первого игрока переходит по п�
     assert.equal(state.mats[0].hasPassed, false, 'новый раунд — чистый статус');
 
     // And the new Round's Action Phase opens with the new holder.
-    P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });   // draw -> action
+    finishDraw(P, state);
     assert.equal(state.turn.phase, 'action');
     assert.equal(state.turn.seat, 1);
 });

@@ -107,11 +107,12 @@ test('Change National Focus may buy one card from the top 5 discards', () => {
     state.decks.MIL.discard = ['MIL-02-1', 'MIL-03-1'];
     mat.monarch.dip = 5;
     mat.ducats = 20;
+    const handBefore = state.hands[0].length;
     const turn = P.R.apply(state, { t: 'changeFocus', pick: true, deck: 'MIL' }, { seat: 0 });
     assert.equal(turn.ok, true, turn.reason);
     assert.equal(turn.result.log.data.picked, 'MIL-03-1', 'the top discard came back');
     assert.equal(mat.ducats, 20 - P.Data.FOCUS_ACTION.PICK_DUCATS);
-    assert.equal(state.hands[0].length, 1);
+    assert.equal(state.hands[0].length, handBefore + 1);
 });
 
 test('§5.2 Cut Ties returns Influence and a Claim to the Supply', () => {
