@@ -149,9 +149,11 @@ test('альт: повышение мудрости показывает до т
 test('чародейское событие снижает энергию, не подменяя её щитом и не обрезая потерю уровнем мудрости', () => {
     const st = game({ schools: ['alzur'] });
     const p = st.players[0];
-    assert.equal(p.shield, 4);
+    assert.equal(p.shield, 1, 'по правилам энергия начинает на делении 1');
+    // Energy gained in a battle may sit above the Wisdom limit (max 4); a loss must still apply to it.
+    p.shield = 4;
     step(st, { op: 'eventFx', seat: 0, e: { shield: -2 } });
-    assert.equal(p.shield, 2);
+    assert.equal(p.shield, 2, 'потеря считается от текущего уровня, а не от предела мудрости');
     assert.match(st.log.at(-1).t, /энергия 4 → 2/);
 });
 
@@ -159,8 +161,9 @@ test('мудрость и энергия: максимум вне битвы —
     const st = game();
     const p = st.players[0];
     assert.equal(skillName(p, 'defense'), 'Мудрость');
-    assert.equal(p.shield, 4, 'чародей начинает с 4 энергии независимо от мудрости');
+    assert.equal(p.shield, 1, 'чародей начинает с 1 энергии — столько же, сколько щита у ведьмака');
     assert.equal(maxShield(st, p), 1);
+    assert.equal(p.shield, maxShield(st, p), 'стартовое значение равно пределу мудрости');
     p.shield = 0;
     step(st, { op: 'raiseSkill', seat: 0, skill: 'defense' });
     assert.equal(p.skills.defense, 2); assert.equal(p.shield, 1);
