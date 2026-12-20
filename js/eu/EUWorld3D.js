@@ -97,7 +97,7 @@ const EUWorld3D = {
             if (info.type === BABYLON.PointerEventTypes.POINTERMOVE) {
                 if (info.event.buttons) return;
                 const hit = scene.pick(scene.pointerX, scene.pointerY, mesh => !!(mesh.metadata && mesh.metadata.kind));
-                const meta = this._pickMetadata(hit);
+                const meta = this._pickMapMetadata(hit);
                 canvas.classList.toggle('pointer', !!(meta && meta.kind));
                 this._hover(meta, info.event);
             }
@@ -113,13 +113,26 @@ const EUWorld3D = {
             if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6) return;
             const hit = scene.pick(scene.pointerX, scene.pointerY, mesh => !!(mesh.metadata && mesh.metadata.kind));
             if (this._selectCb) {
-                const meta = this._pickMetadata(hit);
+                const meta = this._pickMapMetadata(hit);
                 this._selectCb(meta || { kind: 'empty' });
             }
         });
         return true;
     },
 
+    _distantCityForArea(area) {
+        return area && this._distantAreaCities && this._distantAreaCities.get(String(area).toUpperCase()) || null;
+    },
+    _resolveDistantArea(meta) {
+        if (!meta || meta.kind !== 'area') return meta;
+        const city = this._distantCityForArea(meta.name);
+        return city ? { kind: 'province', name: city.name, area: city.area } : meta;
+    },
+    _pickMapMetadata(hit) {
+        const ray = this.scene.createPickingRay(this.scene.pointerX, this.scene.pointerY, BABYLON.Matrix.Identity(), this.camera);
+        const plaque = typeof EUBoardLabels !== 'undefined' && EUBoardLabels.pickCityPlaque(ray, hit && hit.hit ? hit.distance : Infinity);
+        return this._resolveDistantArea(plaque ? plaque.meta : this._pickMetadata(hit));
+    },
     _pickMetadata(hit) {
         if (!hit || !hit.hit || !hit.pickedMesh) return null;
         const meta = hit.pickedMesh.metadata;
@@ -1219,6 +1232,12 @@ const EUWorld3D = {
             if (!p) return false;
             return p.board ? p.board !== 'europe' : (Number.isFinite(p.x) && p.x < COLONIAL_X);
         }));
+        this._distantAreaCities = new Map();
+        for (const city of map.provinces || []) {
+            if (city.area && ((city.board && city.board !== 'europe') || this._colonial.has(city.area) || this._atlas.distantPieces?.[city.area])) {
+                this._distantAreaCities.set(String(city.area).toUpperCase(), city);
+            }
+        }
         const wx = map.bounds ? map.bounds.x : 12600, wz = map.bounds ? map.bounds.z : 8100;
         if (this.camera && this._atlas.europeFrame && !this._homeInitialized) {
             const [ex0, ez0, ex1, ez1] = this._atlas.europeFrame;
@@ -1762,8 +1781,6 @@ const EUWorld3D = {
         const radius = this._cityRadii[p.name] || 16;
         const status = label.status || {};
         const entries = [];
-        if (label.owner) entries.push({ kind: 'owner', realm: label.owner });
-        if (status.overlord) entries.push({ kind: 'overlord', realm: status.overlord });
         if (status.ally) entries.push({ kind: status.allyKind === 'marriage' ? 'marriage' : 'ally', realm: status.ally });
         if (p.gold) entries.push({ kind: 'gold' });
         if (status.nprManpower) entries.push({ kind: 'manpower' });
@@ -2143,6 +2160,7 @@ const EUWorld3D = {
     },
 
     _hover(meta, event) {
+        meta = this._resolveDistantArea(meta);
         if (meta && meta.kind === 'tradeNode') {
             const key = 'trade:' + meta.id;
             if (key !== this._hoverName) {

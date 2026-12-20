@@ -333,10 +333,13 @@ on the map, not DOM labels. `EUBoardLabels` packs their pre-rendered text into
 shared atlases and builds geographically culled batches. City and Area names
 are fitted to their printed Area outline, moving or shrinking them when needed;
 some source-map town anchors are outside their own Area, so their name can end
-up noticeably displaced. City shields are pre-rendered into a shared atlas and
-sit on the city disc alongside its harbour and resource tokens; a crown marks
-the overlord, a star an alliance and a heart a royal marriage. The latter two are shown for neutral
-Realms, not Realms with a player mat. Clicking a city/Area plaque selects it;
+up noticeably displaced. City plaques turn around their anchors using a shared
+camera-angle shader uniform, without per-town updates on camera movement. The
+safe orbit is fitted inside the Area; on narrow borders its pivot or text size
+may need adjustment. City shields are pre-rendered into a shared atlas and
+appear on thick, batched 3D flags on the roof: overlord above owner. A neutral
+Realm's alliance or marriage marker remains on the city disc with harbour and
+resource tokens. Clicking a city/Area plaque selects it;
 clicking a shield opens its Realm. Gold, unrest, war, siege, occupation and NPR
 manpower retain board markers. Language changes repaint the name atlas; game
 state changes replace the appropriate shield/marker geometry. Zoom, the
@@ -349,3 +352,6 @@ remain screen-space UI. `EUWorld3D.startPerformanceSample()` followed by
 `EUWorld3D.stopPerformanceSample()` returns accumulated render and remaining
 DOM-label CPU timings; divide by `frames` for averages. These are CPU wall times,
 not GPU timings, and do not by themselves measure overall FPS or the update loop.
+
+In distant lands, selecting or hovering an Area with a city resolves to that
+city, so both the inspector and map selection use the same city entity.
