@@ -142,13 +142,13 @@ const EUBoardLabels = {
         if (rec.province) {
             // The texture covers the entire solid top: transparent margins used
             // to expose the brown side material and make the face look cut off.
-            ctx.fillStyle = rec.capital ? '#f5e1b1' : '#ebe0bf';
+            ctx.fillStyle = rec.capital ? '#293a32' : '#1c302d';
             ctx.fillRect(x + left, y, cellWidth, 32);
-            ctx.strokeStyle = rec.capital ? '#8f6c39' : '#9a8760';
+            ctx.strokeStyle = rec.capital ? '#cfb477' : '#928c6b';
             ctx.lineWidth = 1.4; ctx.strokeRect(x + left + 1, y + 1, cellWidth - 2, 30);
             ctx.fillStyle = 'rgba(255,251,231,.48)';
             ctx.fillRect(x + left + 4, y + 3, cellWidth - 8, 1);
-            ctx.fillStyle = '#382e24';
+            ctx.fillStyle = '#eee0ba';
         } else if (rec.seaLabel) {
             ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(28,57,65,.9)';
             ctx.fillStyle = rec.closed ? '#9eaeb0' : '#d9e7df';
@@ -335,8 +335,7 @@ const EUBoardLabels = {
         const rotation = new BABYLON.Vector2(Math.cos(angle), Math.sin(angle));
         for (const mat of this.rotatingMaterials.values()) mat.setVector2('cameraRotation', rotation);
     },
-    /** CPU picking is needed only on pointer events: Babylon's CPU mesh does
-     * not see vertex-shader displacement. Use the inverse of the same angle. */
+    /** Resolve flat plaques and camera-facing shield geometry on pointer events. */
     pickCityPlaque(ray, maxDistance = Infinity) {
         if (!ray) return null;
         const angle = -this.world.camera.alpha - Math.PI / 2;
@@ -345,9 +344,8 @@ const EUBoardLabels = {
         for (const p of ray.direction.y ? this.pickLabels : []) {
             const t = (p.y - ray.origin.y) / ray.direction.y;
             if (t < 0 || t >= distance) continue;
-            const dx = ray.origin.x + ray.direction.x*t - p.anchorX;
-            const dz = ray.origin.z + ray.direction.z*t - p.anchorZ;
-            const x = p.anchorX + dx*c - dz*s, z = p.anchorZ + dx*s + dz*c;
+            const x = ray.origin.x + ray.direction.x*t;
+            const z = ray.origin.z + ray.direction.z*t;
             if (Math.abs(x-p.x) <= p.width/2 && Math.abs(z-p.z) <= p.height/2) {
                 distance = t; best = { meta: p.meta, distance: t };
             }
@@ -396,12 +394,12 @@ const EUBoardLabels = {
         const addPlaqueSides = (rec, x, z, width, height, bottom, top, meta) => {
             const key = 'plaqueSides:' + Math.floor(x / 6000) + ':' + Math.floor(z / 6000);
             let g = groups.get(key);
-            if (!g) groups.set(key, g = { mat: this.rotatingMaterial('edge', null, [.55,.44,.28,1]), positions: [], normals: [], uvs: [], indices: [], faces: [], anchors: [], rotating: true });
+            if (!g) groups.set(key, g = { mat: w._mat('cityPlaqueEdge', '#182723'), positions: [], normals: [], uvs: [], indices: [], faces: [] });
             const l=x-width/2, r=x+width/2, b=z-height/2, t=z+height/2;
             for (const [ax,az,bx,bz,nx,nz] of [[l,b,r,b,0,-1],[r,b,r,t,1,0],[r,t,l,t,0,1],[l,t,l,b,-1,0]]) {
                 const n = g.positions.length/3;
                 g.positions.push(ax,bottom,az,bx,bottom,bz,bx,top,bz,ax,top,az);
-                for(let i=0;i<4;i++) { g.normals.push(nx,0,nz); g.anchors.push(rec._anchorX,rec._anchorZ); }
+                for(let i=0;i<4;i++) { g.normals.push(nx,0,nz); }
                 g.uvs.push(0,0,1,0,1,1,0,1);
                 g.indices.push(n,n+2,n+1,n,n+3,n+2); g.faces.push(meta,meta);
             }
@@ -490,9 +488,8 @@ const EUBoardLabels = {
                     this.pickLabels.push({ x, z, width, height, y: surfaceY + 2.63, anchorX: rec._anchorX, anchorZ: rec._anchorZ, meta });
                 }
                 const page = this.page(rec.index), pageNo = Math.floor(rec.index / 512);
-                addQuad((rec.province ? 'rot' : rec.seaLabel ? 'sea' : 'p') + pageNo,
-                    rec.province ? this.rotatingMaterial('names:' + pageNo, page.tex) : page.mat,
-                    rec, x, z, width, height, surfaceY + (rec.province ? 2.63 : 0), uv, meta, !!rec.province);
+                addQuad((rec.province ? 'city' : rec.seaLabel ? 'sea' : 'p') + pageNo,
+                    page.mat, rec, x, z, width, height, surfaceY + (rec.province ? 2.63 : 0), uv, meta);
             }
             if (rec.province && rec.owner) {
                 const overview = w._schematic && w._distantOverviewCities && w._distantOverviewCities[rec.province];
@@ -528,14 +525,14 @@ const EUBoardLabels = {
                     (st.unrest || st.rebel) && (st.rebel ? 4 : 3)].filter(v => v !== false && v != null);
                 if (showLabel) icons.forEach((icon, j) => {
                     const size = height * .9, cx = x + width / 2 + size * (.55 + j);
-                    addQuad('rotStatus', this.rotatingMaterial('status', this.statusMat.diffuseTexture), rec, cx, z, size, size, surfaceY + 2.7,
-                        [icon / 16, 0, (icon + 1) / 16, 1], meta, true);
+                    addQuad('cityStatus', this.statusMat, rec, cx, z, size, size, surfaceY + 2.7,
+                        [icon / 16, 0, (icon + 1) / 16, 1], meta);
                 });
                 if (showLabel && st.seat && st.seat.name) {
                     const seatWidth = height * 3, cx = x + width / 2 + height * (.9 * icons.length) + seatWidth / 2 + 3;
                     const seatMat = this.seatMaterial(st.seat);
-                    addQuad('rotSeat:' + st.seat.name + ':' + !!st.seat.bot, this.rotatingMaterial('seat:' + st.seat.name + ':' + !!st.seat.bot, seatMat.diffuseTexture), rec,
-                        cx, z, seatWidth, height * .8, surfaceY + 2.7, [0,0,1,1], meta, true);
+                    addQuad('citySeat:' + st.seat.name + ':' + !!st.seat.bot, seatMat, rec,
+                        cx, z, seatWidth, height * .8, surfaceY + 2.7, [0,0,1,1], meta);
                 }
             }
         }

@@ -53,11 +53,10 @@ const EUHud = {
                 <button type="button" class="plan-button" data-plan-open hidden title="Личная заготовка следующего хода">Заготовленный ход</button>
                 <div id="eu-date"><strong data-turn-year>1444</strong><span><small data-turn-age>ЭПОХА I</small><b data-turn-round>Раунд 1</b></span></div>
                 <div id="eu-stats" aria-label="${esc(L('hud.stats'))}" data-i18n-aria="hud.stats">
-                    ${[['ducats','coin','stat.ducats','stat.ducatsTip','ducats'],['manpower','reserve','stat.manpower','stat.manpowerTip','manpower'],['stability','balance','stat.stability','stat.stabilityTip','stability'],['prestige','laurel','stat.prestige','stat.prestigeTip','prestige'],['army','swords','stat.army','stat.armyTip','army'],['provinces','castle','stat.provinces','stat.provincesTip','town']].map(([key, glyph, label, tip, term]) => `<div class="stat" data-term="${term}" data-i18n-title="${tip}" title="${esc(L(tip))}">${icon(glyph)}<span><b data-s="${key}">—</b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
+                    ${[['ducats','coin','stat.ducats','stat.ducatsTip','ducats'],['army','swords','stat.army','stat.armyTip','army'],['manpower','reserve','stat.manpower','stat.manpowerTip','manpower'],['stability','balance','stat.stability','stat.stabilityTip','stability'],['prestige','laurel','stat.prestige','stat.prestigeTip','prestige']].map(([key, glyph, label, tip, term]) => `<div class="stat" data-term="${term}">${icon(glyph)}<span><b><span data-s="${key}">—</span>${key === 'ducats' ? `<span class="income-indicator" data-income-indicator tabindex="0" aria-label="${esc(L('income.preview'))}"><span class="income-value" data-income-total>—</span><span class="income-tooltip" data-income-detail></span></span>` : ''}</b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
                 </div>
-                <div class="income-indicator" data-income-indicator tabindex="0"><span data-income-label>Доход</span> <b data-income-total>—</b><div class="income-tooltip" data-income-detail></div></div>
                 <div id="eu-powers" class="power-pills" aria-label="Власть монарха">
-                    ${[['adm','crown','stat.adm','stat.admTip','#4e745d'],['dip','quill','stat.dip','stat.dipTip','#4b7187'],['mil','swords','stat.mil','stat.milTip','#995c51']].map(([key, glyph, label, tip, color]) => `<div class="power-pill" data-term="${key}" style="--mp:${color}" data-i18n-title="${tip}" title="${esc(L(tip))}">${icon(glyph)}<span><b data-s="${key}">—</b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
+                    ${[['adm','crown','stat.adm','stat.admTip','#4e745d'],['dip','quill','stat.dip','stat.dipTip','#4b7187'],['mil','swords','stat.mil','stat.milTip','#995c51']].map(([key, glyph, label, tip, color]) => `<div class="power-pill" data-term="${key}" style="--mp:${color}" >${icon(glyph)}<span><b><span data-s="${key}">—</span><span class="income-indicator" data-power-indicator="${key}" tabindex="0" aria-label="${esc(L('income.powerPreview'))}"><span class="income-value" data-power-income="${key}">—</span><span class="income-tooltip" data-power-detail="${key}"></span></span></b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
                 </div>
                 <nav id="eu-realm-tools" aria-label="${esc(L('hud.realmTools'))}" data-i18n-aria="hud.realmTools" hidden>
                     ${[['ideas','book','realm.ideas','act.ideas','I'],['stability','balance','stat.stability','act.stability',''],['treasury','coin','realm.treasuryShort','act.loans',''],['court','crown','realm.courtShort','act.court',''],['reserve','reserve','realm.reserve','manpower','']].map(([id, glyph, label, term, key]) => `<button type="button" data-realm-open="${id}" data-term="${term}" data-i18n-title="${label}" title="${esc(L(label))}">${icon(glyph)}<span><small data-i18n="${label}">${esc(L(label))}</small><b data-realm-tool="${id}">—</b></span>${key ? `<kbd>${key}</kbd>` : ''}<i class="tab-ready-dot" data-realm-tool-dot="${id}" hidden></i></button>`).join('')}
@@ -245,6 +244,18 @@ const EUHud = {
             try { const text = await file.text(); if (this._onLobby) this._onLobby('load-save', { text }); }
             catch { this.toast('Не удалось прочитать файл сохранения.'); }
         });
+        const placeIncomeTip = event => {
+            const target = event.target && event.target.closest && event.target.closest('.income-indicator');
+            if (!target) return;
+            const tip = target.querySelector('.income-tooltip');
+            if (!tip) return;
+            const rect = target.getBoundingClientRect();
+            tip.style.position = 'fixed';
+            tip.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 253)) + 'px';
+            tip.style.top = rect.bottom + 'px';
+        };
+        hud.addEventListener('mouseover', placeIncomeTip);
+        hud.addEventListener('focusin', placeIncomeTip);
         hud.addEventListener('mouseover', event => { this._activityPointer(event, true); this._codexOver(event); });
         hud.addEventListener('mouseout', event => { this._activityPointer(event, false); this._codexOut(event); });
         if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => this._positionActivityFeed());
@@ -359,6 +370,8 @@ const EUHud = {
             if (this._onViewAction) this._onViewAction('mapLink', { kind: md.mapKind, id: md.mapId, label: md.mapLabel || '', alt: md.mapAlt || '' });
             return;
         }
+        const incomeAuto = hit('[data-income-auto]', 'incomeAuto');
+        if (incomeAuto && this._onContent) { stop(); this._onContent({ t: 'setAutoIncome', enabled: incomeAuto.dataset.incomeAuto === 'on' }); return; }
         const termEl = hit('[data-term]', 'term');
         const inTip = !!(this._els.codexTip && termEl && typeof this._els.codexTip.contains === 'function' && this._els.codexTip.contains(termEl));
         const inInteractive = !!(termEl && typeof termEl.closest === 'function' && termEl.closest('button, a, summary') && !inTip);
@@ -514,7 +527,6 @@ const EUHud = {
             const sel = /** @type {HTMLSelectElement} */ (this.root.querySelector('[data-war-npr-select]'));
             if (sel && sel.value) this.openConfirmWar(sel.value, sel.options[sel.selectedIndex]?.textContent || sel.value, true);
         }
-        if (d.incomeAuto && this._onContent) { this._onContent({ t: 'setAutoIncome', enabled: d.incomeAuto === 'on' }); return; }
         if (d.realmCmd && this._onContent) {
             const map = {
                 takeLoan: { t: 'takeLoan' },
@@ -637,12 +649,17 @@ const EUHud = {
         if (this._view && this._els.dialog.open && (this._view.turn?.phase !== view.turn?.phase || this._view.turn?.seat !== view.turn?.seat)) this.closeDialog();
         this._view = view;
         const budget = view.income?.budget, total = this.root.querySelector('[data-income-total]'), detail = this.root.querySelector('[data-income-detail]');
-        if (total) total.textContent = budget ? (budget.total > 0 ? '+' : '') + budget.total : '—';
+        if (total) total.textContent = budget ? (budget.total >= 0 ? '+' : '') + budget.total : '—';
         const mySeat = (view.seats || []).find(s => s.you)?.seat, myMat = view.mats?.[mySeat];
         const autoIncome = myMat?.autoIncome !== false;
-        const incomeLabel = this.root.querySelector('[data-income-label]');
-        if (incomeLabel) incomeLabel.textContent = budget ? (autoIncome ? 'Доход · авто' : 'Доход · вручную') : 'Доход';
-        if (detail) detail.innerHTML = budget ? '<b>Доход за раунд сейчас</b>' + budget.rows.map(r => `<div><span>${EUPresentation.esc(r.label)}</span><strong>${r.value > 0 ? '+' : ''}${EUPresentation.esc(r.value)}</strong></div>`).join('') + `<small>Оценка изменится, если изменятся владения или расходы. ${autoIncome ? 'Доход будет собран автоматически; при выборе власти за стабильность потребуется ваше подтверждение.' : 'Ручной сбор: можно заранее сократить расходы и использовать способности фазы дохода.'}</small><button type="button" data-income-auto="${autoIncome ? 'off' : 'on'}">${autoIncome ? 'Отключить автосбор' : 'Включить автосбор'}</button>` : '';
+        const ru = EUPresentation._isRu();
+        if (detail) detail.innerHTML = budget ? `<strong>${ru ? 'Доход за раунд сейчас' : 'Current income per round'}</strong>` + (budget.rows || []).map(r => `<span class="income-row"><span>${EUPresentation.esc(r.label)}</span><strong>${r.value > 0 ? '+' : ''}${EUPresentation.esc(r.value)}</strong></span>`).join('') + `<small>${ru ? (autoIncome ? 'Оценка может измениться. Доход будет собран автоматически.' : 'Оценка может измениться. Доход собирается вручную.') : (autoIncome ? 'Estimate may change. Income is collected automatically.' : 'Estimate may change. Income is collected manually.')}</small><button type="button" data-income-auto="${autoIncome ? 'off' : 'on'}">${ru ? (autoIncome ? 'Отключить автосбор' : 'Включить автосбор') : (autoIncome ? 'Disable auto-collection' : 'Enable auto-collection')}</button>` : `<small>${ru ? 'Нет данных о доходе' : 'Income unavailable'}</small>`;
+        for (const key of ['adm', 'dip', 'mil']) {
+            const preview = view.income?.power, value = this.root.querySelector(`[data-power-income="${key}"]`), tip = this.root.querySelector(`[data-power-detail="${key}"]`);
+            const amount = preview?.[key];
+            if (value) value.textContent = amount == null ? '—' : (amount >= 0 ? '+' : '') + amount;
+            if (tip) tip.innerHTML = amount == null ? `<small>${ru ? 'Нет данных о доходе' : 'Income unavailable'}</small>` : `<strong>${ru ? 'Власть за раунд' : 'Power per round'}</strong><span class="income-row"><span>${EUPresentation.esc(L('stat.' + key))}</span><strong>${amount >= 0 ? '+' : ''}${EUPresentation.esc(amount)}</strong></span><small>${ru ? 'Прогноз до ограничения запаса' : 'Estimate before the pool cap'}: ${EUPresentation.esc(preview.cap)}.${preview.bonus ? (ru ? ' Дополнительная власть за стабильность распределяется отдельно.' : ' Additional stability power is assigned separately.') : ''}</small>`;
+        }
         this._refreshLayerLegend();
         const P = EUPresentation, turn = view.turn || {}, seats = view.seats || [];
         this._keepCost = view.draw && view.draw.cost != null ? view.draw.cost : 0;
@@ -3321,6 +3338,7 @@ const EUHud = {
     _codexOver(event) {
         const target = event.target && typeof event.target.closest === 'function' ? event.target : null;
         if (!target) return;
+        if (target.closest('.income-indicator')) { this._cancelCodexHover(); return; }
         const tip = this._els.codexTip;
         const inTip = !!(tip && target.closest('#eu-codex-tip'));
         if (inTip) { clearTimeout(this._tipCloseTimer); this._tipCloseTimer = 0; }

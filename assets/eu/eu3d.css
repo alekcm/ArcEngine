@@ -933,7 +933,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .power-pills { display: flex; align-items: center; gap: 6px; padding-left: 14px; border-left: 1px solid var(--line); flex: 0 0 auto; }
 .power-pill { display: flex; align-items: center; gap: 6px; min-width: 60px; padding: 4px 8px; background: #16292f; border: 1px solid color-mix(in srgb, var(--mp, #8f9a8b) 55%, #0d1c21); border-left: 3px solid var(--mp, #8f9a8b); border-radius: 2px; }
 .power-pill .eu-icon { width: 14px; height: 14px; color: color-mix(in srgb, var(--mp, #c8b381) 70%, #f5ebd0); }
-.power-pill span { display: flex; flex-direction: column; line-height: 1.1; }
+.power-pill > span { display: flex; flex-direction: column; line-height: 1.1; }
 .power-pill b { font-size: 14px; font-weight: 700; color: #f1e6c8; font-variant-numeric: tabular-nums; }
 .power-pill small { font-size: 7px; letter-spacing: .1em; color: #aebcb5; text-transform: uppercase; }
 .mp-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; flex: 0 0 auto; }
@@ -1806,13 +1806,16 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .lobby-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0; }
 .lobby-save small { flex-basis: 100%; opacity: .8; }
 
-.income-indicator { position:relative; flex:0 0 auto; color:#d8c89e; font-size:10px; cursor:help; }
-.income-indicator > span { display:block; font-size:8px; text-transform:uppercase; }
-.income-indicator > b { color:#f2e5bd; font-size:12px; }
-.income-tooltip { display:none; position:absolute; top:100%; right:0; width:245px; padding:10px; background:#102429; border:1px solid #c9b074; color:#f2ead2; z-index:50; box-shadow:0 4px 14px #0009; }
-.income-indicator:hover .income-tooltip, .income-indicator:focus .income-tooltip, .income-indicator:focus-within .income-tooltip { display:block; }
-.income-tooltip div { display:flex; justify-content:space-between; gap:10px; padding-top:4px; }
-.income-tooltip small { display:block; margin-top:6px; color:#adbbb0; }
+/* Forecasts sit inline with the amount, with the breakdown on the number itself. */
+#eu-top .income-indicator { position: relative; display: inline-block; margin-left: 3px; cursor: help; line-height: 1.2; vertical-align: baseline; }
+#eu-top .income-indicator .income-value { display: inline; border-bottom: 1px dashed currentColor; font-size: .78em; color: #d8c89e; }
+#eu-top .income-tooltip { display: none; position: absolute; top: 100%; left: 0; width: 245px; padding: 10px; background: #102429; border: 1px solid #c9b074; color: #f2ead2; z-index: 50; box-shadow: 0 4px 14px #0009; font: 11px/1.4 var(--sans); white-space: normal; text-align: left; }
+#eu-top .income-indicator:hover .income-tooltip, #eu-top .income-indicator:focus .income-tooltip, #eu-top .income-indicator:focus-within .income-tooltip { display: block; }
+#eu-top .income-tooltip .income-row { display: flex; flex-direction: row; justify-content: space-between; gap: 10px; padding-top: 4px; }
+#eu-top .income-tooltip small { display: block; margin-top: 6px; color: #adbbb0; font-size: 10px; text-transform: none; letter-spacing: 0; white-space: normal; }
+#eu-top .income-tooltip button { margin-top: 8px; font-size: 10px; }
+#eu-top .stat b, #eu-top .power-pill b { white-space: nowrap; }
+@media (max-width: 760px) { #eu-top .power-pills { display: flex; } }
 
 /* Realm dossiers are a central workspace, not a narrow map inspector. */
 #eu-card-dialog.realm-dossier-wide { width: calc(100vw - 36px); max-width: none; max-height: calc(100vh - 36px); }
@@ -1825,3 +1828,20 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 
 .event-draft, .event-preview { display: grid; gap: 8px; padding: 12px; margin: 10px 0; border: 1px solid #ac9862; background: #1b3337; }
 .event-draft small, .event-preview small { color: #c9c1a9; }
+
+/* Keep the resource rail from shrinking beneath the neighbouring power pills. */
+#eu-stats { flex: 0 0 auto; gap: 12px; }
+#eu-top { gap: 10px; }
+@media (max-width: 1500px) {
+    #eu-realm { min-width: 150px; }
+    #eu-realm-tools button > span, #eu-realm-tools button kbd { display: none; }
+    #eu-realm-tools button { padding-inline: 5px; }
+    #eu-stats { gap: 8px; }
+    .stat { min-width: 0; }
+}
+
+@media (max-width: 1500px) {
+    #eu-top { overflow-x: auto; overflow-y: hidden; }
+    #eu-top > * { flex-shrink: 0; }
+    #eu-realm-tools { flex: 0 0 auto; }
+}
