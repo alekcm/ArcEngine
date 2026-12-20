@@ -51,3 +51,51 @@ test('event preparation UI shows confirmation only for the matching live questio
     assert.match(UI.event(ready),/Сервер повторно проверит/);
     assert.doesNotMatch(UI.event({...ready,preparedEvent:{...draft,matches:false}}),/data-confirm-event-draft/);
 });
+
+test('previews safe conditional and town-target decisions but not effects or dice ahead of a decision', () => {
+    const P=contentTable(['england','france']);
+    const choice={op:'choice',label:'Общее решение',choices:[{id:'yes',steps:[]},{id:'no',steps:[]}]};
+    const p=P.s.contentEvent={version:P.get('EURulesData').EVENT.SCRIPT_VERSION,source:'event',id:'103-1',actor:0,qseq:1,memory:{root:{}},steps:[],
+        tasks:[{who:'france',scope:'root/4-1',step:{op:'if',condition:{stabilityBelow:1},steps:[choice]}}]};
+    p.question={task:{who:'england',scope:'root/4-0',step:choice},kind:'choice',seat:0,token:1,choices:choice.choices};
+    P.s.mats[1].stability=0;
+    assert.ok(P.R.pendingEventView(P.s,1).preview);
+    P.s.mats[1].stability=2;
+    assert.equal(P.R.pendingEventView(P.s,1).preview,undefined);
+    p.tasks=[{who:'france',scope:'root/4-1',step:{op:'unrest',selector:{kind:'towns',owner:'self'},count:1}}];
+    const targets=P.R.pendingEventView(P.s,1).preview;
+    assert.ok(targets); assert.ok(targets.variants[0].choices[0].options.length>1);
+    p.tasks.unshift({who:'france',scope:'root/4-1',step:{op:'draw',deck:'adm',count:1}});
+    assert.equal(P.R.pendingEventView(P.s,1).preview,undefined,'future draws cannot be guessed');
+});
+
+test('safe numeric resource gains are simulated privately before an advance decision', () => {
+    const P=contentTable(['england','france']); P.s.mats[1].monarch.adm=0;
+    const choice={op:'choice',label:'Выбор после награды',choices:[{id:'pay',label:'Заплатить',steps:[{op:'pay',values:{adm:3}}]},{id:'no',label:'Отказаться',steps:[]}]};
+    const p=P.s.contentEvent={version:P.get('EURulesData').EVENT.SCRIPT_VERSION,source:'event',id:'103-1',actor:0,qseq:1,memory:{root:{}},steps:[],
+        tasks:[{who:'france',scope:'root/8-1',step:{op:'gain',values:{adm:3}}},{who:'france',scope:'root/8-1',step:choice}]};
+    p.question={task:{who:'england',scope:'root/8-0',step:choice},kind:'choice',seat:0,token:1,choices:choice.choices};
+    const before=JSON.stringify(P.s), preview=P.R.pendingEventView(P.s,1).preview;
+    assert.ok(preview); assert.ok(preview.variants.some(v=>v.id==='pay'));
+    assert.equal(P.s.mats[1].monarch.adm,0); assert.equal(JSON.stringify(P.s),before);
+});
+
+test('legacy collective events also expose only each waiting player own preview', () => {
+    const P=contentTable(['austria','france','castile']);
+    P.s.eventDisplay=[{id:'151B',faceUp:true,ducats:0}];
+    P.s.eventDeck={age:1,draw:[],discard:[]};
+    const r=P.run({t:'takeEvent',event:'151B'}); assert.equal(r.ok,true,r.reason);
+    const pending=P.s.contentEvent;
+    assert.notEqual(pending.version,P.get('EURulesData').EVENT.SCRIPT_VERSION);
+    assert.ok(pending.queue.length>1);
+    const [first,second]=pending.queue, before=JSON.stringify(P.s);
+    const firstView=P.R.pendingEventView(P.s,first), secondView=P.R.pendingEventView(P.s,second);
+    assert.ok(firstView.decision); assert.ok(secondView.preview); assert.equal(secondView.decision,undefined);
+    assert.equal(JSON.stringify(P.s),before);
+    const pick=firstView.decision.variants.find(v=>!v.choices.length) || firstView.decision.variants[0];
+    const targets=Object.fromEntries(pick.choices.map(c=>[c.key,c.options.slice(0,c.count)]));
+    const answer=P.run({t:'answerEvent',event:'151B',reward:pick.id,targets},first);
+    assert.equal(answer.ok,true,answer.reason);
+    const actual=P.R.pendingEventView(P.s,second).decision;
+    assert.equal(actual.group,secondView.preview.group); assert.equal(actual.text,secondView.preview.text);
+});

@@ -335,7 +335,7 @@ const EURules = {
         if (scenarioRefusal) return { ok: false, reason: scenarioRefusal, changed: false };
         const def = this.INTENTS[name];
         if (!def) return { ok: false, reason: 'неизвестная команда: ' + String(name), changed: false };
-        if (state.contentEvent && !['answerEvent', 'withdrawDiplomacy', 'say', 'undo'].includes(name) && !(state.contentEvent.waitingBattle && ['fight', 'retreat', 'useDisplay'].includes(name)) && !(name === 'playCard' && mercenaryReactionAllowed(state, ctx?.seat, cmd.instance))) {
+        if (state.contentEvent && !['answerEvent', 'withdrawDiplomacy', 'setAutoIncome', 'say', 'undo'].includes(name) && !(state.contentEvent.waitingBattle && ['fight', 'retreat', 'useDisplay'].includes(name)) && !(name === 'playCard' && mercenaryReactionAllowed(state, ctx?.seat, cmd.instance))) {
             return { ok: false, reason: 'сначала завершите решения общего события', changed: false };
         }
         if (!state.contentEvent && state.trade?.seat != null && state.trade.cards?.length && !['tradePay', 'say', 'undo'].includes(name)) {
@@ -1625,9 +1625,21 @@ function collectForBots(state) {
     }
 }
 
+/** Per-player preference. Disable before Income to use optional Phase 4 cuts. */
+EURules.add('setAutoIncome', {
+    hint: 'включить или отключить автоматический сбор дохода', fields: { enabled: 'bool' }, roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat || gate.mat.bot) return { ok: false, reason: gate.error || 'настройка доступна игроку' };
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        gate.mat.autoIncome = cmd.enabled;
+        return { ok: true };
+    },
+});
+
 /** Drive deterministic end-of-round procedures until a player decision is needed.
- * Income stays open for each player to cut costs or collect; the last collection
- * resumes cleanup automatically. Calls go through the normal transaction road. */
+ * Players can disable automatic income to cut costs or use optional Phase 4
+ * actions before collecting. Calls go through the normal transaction road. */
 EURules.autoAdvanceRound = function(state) {
     const host = state.seats.find(s => s.host)?.seat;
     if (!Number.isInteger(host)) return;
@@ -1635,8 +1647,11 @@ EURules.autoAdvanceRound = function(state) {
         if (state.phase !== 'play' || state.contentEvent || battleAt(state) || state.trade?.cards?.length) return;
         let command = null, actor = host;
         if (state.turn.phase === 'income' && state.turn.step !== 'collected') {
-            const bot = state.seats.find(s => state.mats[s.seat]?.bot && !state.round.some(r => r.age === state.turn.age && r.round === state.turn.round && r.seat === s.seat));
-            if (bot) { command = 'collect'; actor = bot.seat; }
+            const eligible = state.seats.find(s => {
+                const mat = state.mats[s.seat];
+                return mat && (mat.bot || mat.autoIncome !== false) && !state.round.some(r => r.age === state.turn.age && r.round === state.turn.round && r.seat === s.seat);
+            });
+            if (eligible) { command = 'collect'; actor = eligible.seat; }
         }
         if (state.turn.phase === 'peace') command = state.turn.step === 'I' && state.peace?.I ? 'nextPhase' : 'peaceStep';
         else if (state.turn.phase === 'income' && state.turn.step === 'collected') command = 'nextPhase';
@@ -17438,6 +17453,7 @@ function scriptBotDecision(state, q) {
     throw new Error('нет автоматического ответа на ' + q.kind);
 }
 
+const SCRIPT_SELECTOR_OPS = ['select', 'unrest', 'claim', 'removeClaim', 'influence', 'develop', 'faith', 'rebels', 'relation', 'province', 'succession', 'expand', 'dnpr', 'war', 'removeHoldings', 'crusade', 'truce', 'endAlliance', 'cb', 'removeTruce', 'removeOpponentTokens', 'removeInfluenceOf'];
 function scriptRun(state) {
     let iterations = 0;
     while (state.contentEvent?.version === EURulesData.EVENT.SCRIPT_VERSION) {
@@ -17492,7 +17508,7 @@ function scriptRun(state) {
             const result = applyContentPlan(state, mat, planned.steps); if (!result.ok) throw new Error(result.reason);
             continue;
         }
-        if (s.selector && ['select', 'unrest', 'claim', 'removeClaim', 'influence', 'develop', 'faith', 'rebels', 'relation', 'province', 'succession', 'expand', 'dnpr', 'war', 'removeHoldings', 'crusade', 'truce', 'endAlliance', 'cb', 'removeTruce', 'removeOpponentTokens', 'removeInfluenceOf'].includes(s.op)) {
+        if (s.selector && SCRIPT_SELECTOR_OPS.includes(s.op)) {
             const rows = scriptSelectForEffect(state, task);
             const repeated = s.op === 'influence' || s.distribute;
             for (const row of rows) if (s.op === 'influence') row.limit = s.amount < 0 || s.amount === 'all' ? influenceIn(mat || {}, row.id) : EURulesData.DIPLO.INFLUENCE_MAX - influenceIn(mat || {}, row.id);
@@ -17573,18 +17589,35 @@ function scriptGroupPreview(state, seat) {
     if (!match) return null;
     const prefix = match[1] + '-', realm = state.mats[seat].id;
     const tasks = p.tasks.filter(t => t.who === realm && String(t.scope || '').startsWith(prefix));
-    // Do not speculate through effects, draws, or dice: that could leak future
-    // hidden information or depend on earlier recipients' decisions.
-    if (!tasks.length || tasks[0].step?.op !== 'choice') return null;
+    if (!tasks.length) return null;
     try {
         const copy = EUState.clone(state), pending = copy.contentEvent;
+        const candidates = JSON.parse(JSON.stringify(tasks));
+        // Traverse conditions and simple own resources only, never draws, dice or
+        // board effects. All previews are revalidated before being committed.
+        let first = null;
+        for (let i = 0; candidates.length && i < EURulesData.EVENT.SCRIPT_LIMIT; i++) {
+            const task = candidates.shift(), step = task.step;
+            if (step?.op === 'if') {
+                if (scriptCondition(copy, task, step.condition)) candidates.unshift(...(step.steps || []).map(s => ({ ...task, step: s })));
+                continue;
+            }
+            // Plain numeric gains/payments to this Realm contain no hidden draws,
+            // random rolls or board choices. They can be simulated before a choice.
+            const safeFields = ['adm', 'dip', 'mil', 'ducats', 'prestige'];
+            const simpleValues = step?.values && Object.entries(step.values).every(([field, value]) => safeFields.includes(field) && typeof value === 'number');
+            if (simpleValues && step.op === 'gain') { scriptApplyGain(copy, task, step.values); continue; }
+            if (simpleValues && step.op === 'pay') { scriptPay(copy, task, step.values); continue; }
+            first = task; break;
+        }
+        if (!first || !(first.step.op === 'choice' || first.step.selector && SCRIPT_SELECTOR_OPS.includes(first.step.op))) return null;
         pending.question = null;
-        pending.tasks = JSON.parse(JSON.stringify(tasks));
-        pending.tasks.push({ who: realm, scope: tasks[0].scope, step: { op: 'choice', choices: [{ id: '__preview_end__', steps: [] }] } });
+        pending.tasks = [first, { who: realm, scope: first.scope, step: { op: 'choice', choices: [{ id: '__preview_end__', steps: [] }] } }];
         copy.procedureQueue = []; copy.hreElectionQueue = []; copy.alliedReturnQueue = [];
         scriptRun(copy);
         const next = copy.contentEvent?.question;
-        if (!next || next.seat !== seat || next.choices?.some(c => c.id === '__preview_end__')) return null;
+        if (!next || next.seat !== seat || next.choices?.some(c => c.id === '__preview_end__')
+            || JSON.stringify(next.task?.step) !== JSON.stringify(first.step)) return null;
         return scriptView(copy, seat).decision || null;
     } catch { return null; }
 }
@@ -20856,12 +20889,13 @@ function pendingEventView(state, seat) {
     if (pending.version === EURulesData.EVENT.SCRIPT_VERSION) return scriptView(state, seat);
     const card = eventById(pending.id), recipient = pending.queue[0];
     const publicPart = { id: pending.id, title: card.title, seat: recipient, actor: pending.actor };
-    if (seat !== recipient) return publicPart;
+    if (!pending.queue.includes(seat) || !state.mats[seat] || state.mats[seat].bot) return publicPart;
     const mat = state.mats[seat];
-    return { ...publicPart, decision: { text: card.text, variants: recipientEventVariants(state, card, mat).map(v => ({
+    const decision = { group: 'legacy:' + pending.id, text: card.text, variants: recipientEventVariants(state, card, mat).map(v => ({
         id: v.id, label: v.label || (card.options.find(o => o.key === v.id.split('-')[0]) || {}).text || v.steps.map(contentStepLabel).join('; '),
         choices: v.steps.flatMap((s, i) => s.selector ? [contentChoice(state, mat, s, String(i))] : []),
-    })) } };
+    })) };
+    return seat === recipient ? { ...publicPart, decision } : { ...publicPart, preview: decision };
 }
 
 function beginCollectiveEvent(state, card, slot, seat, cmd) {

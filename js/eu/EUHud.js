@@ -55,7 +55,7 @@ const EUHud = {
                 <div id="eu-stats" aria-label="${esc(L('hud.stats'))}" data-i18n-aria="hud.stats">
                     ${[['ducats','coin','stat.ducats','stat.ducatsTip','ducats'],['manpower','reserve','stat.manpower','stat.manpowerTip','manpower'],['stability','balance','stat.stability','stat.stabilityTip','stability'],['prestige','laurel','stat.prestige','stat.prestigeTip','prestige'],['army','swords','stat.army','stat.armyTip','army'],['provinces','castle','stat.provinces','stat.provincesTip','town']].map(([key, glyph, label, tip, term]) => `<div class="stat" data-term="${term}" data-i18n-title="${tip}" title="${esc(L(tip))}">${icon(glyph)}<span><b data-s="${key}">—</b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
                 </div>
-                <div class="income-indicator" data-income-indicator tabindex="0"><span>Доход</span> <b data-income-total>—</b><div class="income-tooltip" data-income-detail></div></div>
+                <div class="income-indicator" data-income-indicator tabindex="0"><span data-income-label>Доход</span> <b data-income-total>—</b><div class="income-tooltip" data-income-detail></div></div>
                 <div id="eu-powers" class="power-pills" aria-label="Власть монарха">
                     ${[['adm','crown','stat.adm','stat.admTip','#4e745d'],['dip','quill','stat.dip','stat.dipTip','#4b7187'],['mil','swords','stat.mil','stat.milTip','#995c51']].map(([key, glyph, label, tip, color]) => `<div class="power-pill" data-term="${key}" style="--mp:${color}" data-i18n-title="${tip}" title="${esc(L(tip))}">${icon(glyph)}<span><b data-s="${key}">—</b><small data-i18n="${label}">${esc(L(label))}</small></span></div>`).join('')}
                 </div>
@@ -502,6 +502,7 @@ const EUHud = {
             const sel = /** @type {HTMLSelectElement} */ (this.root.querySelector('[data-war-npr-select]'));
             if (sel && sel.value) this.openConfirmWar(sel.value, sel.options[sel.selectedIndex]?.textContent || sel.value, true);
         }
+        if (d.incomeAuto && this._onContent) { this._onContent({ t: 'setAutoIncome', enabled: d.incomeAuto === 'on' }); return; }
         if (d.realmCmd && this._onContent) {
             const map = {
                 takeLoan: { t: 'takeLoan' },
@@ -625,7 +626,11 @@ const EUHud = {
         this._view = view;
         const budget = view.income?.budget, total = this.root.querySelector('[data-income-total]'), detail = this.root.querySelector('[data-income-detail]');
         if (total) total.textContent = budget ? (budget.total > 0 ? '+' : '') + budget.total : '—';
-        if (detail) detail.innerHTML = budget ? '<b>Доход за раунд сейчас</b>' + budget.rows.map(r => `<div><span>${EUPresentation.esc(r.label)}</span><strong>${r.value > 0 ? '+' : ''}${EUPresentation.esc(r.value)}</strong></div>`).join('') + '<small>Оценка изменится, если изменятся владения или расходы.</small>' : '';
+        const mySeat = (view.seats || []).find(s => s.you)?.seat, myMat = view.mats?.[mySeat];
+        const autoIncome = myMat?.autoIncome !== false;
+        const incomeLabel = this.root.querySelector('[data-income-label]');
+        if (incomeLabel) incomeLabel.textContent = budget ? (autoIncome ? 'Доход · авто' : 'Доход · вручную') : 'Доход';
+        if (detail) detail.innerHTML = budget ? '<b>Доход за раунд сейчас</b>' + budget.rows.map(r => `<div><span>${EUPresentation.esc(r.label)}</span><strong>${r.value > 0 ? '+' : ''}${EUPresentation.esc(r.value)}</strong></div>`).join('') + `<small>Оценка изменится, если изменятся владения или расходы. ${autoIncome ? 'Доход будет собран автоматически.' : 'Ручной сбор: можно заранее сократить расходы и использовать способности фазы дохода.'}</small><button type="button" data-income-auto="${autoIncome ? 'off' : 'on'}">${autoIncome ? 'Отключить автосбор' : 'Включить автосбор'}</button>` : '';
         this._refreshLayerLegend();
         const P = EUPresentation, turn = view.turn || {}, seats = view.seats || [];
         this._keepCost = view.draw && view.draw.cost != null ? view.draw.cost : 0;
@@ -2009,6 +2014,7 @@ const EUHud = {
         if (key === this._contentKey) return;
         this._contentKey = key;
         const decisionKey = view.eventResolution?.decision ? view.eventResolution.id + ':' + view.eventResolution.decision.token
+            : view.eventResolution?.preview ? view.eventResolution.id + ':preview:' + view.eventResolution.preview.token
             : view.eventResolution?.canWithdraw ? view.eventResolution.id + ':offer'
             : (view.battles || []).find(b => b.open && b.mine) ? 'battle:' + (view.battles || []).find(b => b.open && b.mine).id : '';
         const newDecision = decisionKey && decisionKey !== this._decisionKey; this._decisionKey = decisionKey;
@@ -2035,12 +2041,12 @@ const EUHud = {
             if (diplomacy) EUContentUI.bind(diplomacy, send);
         }
         const ownBattle = (view.battles || []).some(b => b.open && b.mine);
-        if (view.eventResolution?.decision || view.eventResolution?.canWithdraw || view.trade?.pending?.length || ownBattle) this.setTab('events');
+        if (view.eventResolution?.decision || view.eventResolution?.preview || view.eventResolution?.canWithdraw || view.trade?.pending?.length || ownBattle) this.setTab('events');
         if (newDecision && this._els.events) this._els.events.scrollTop = 0;
         const eventsNeeded = Number(view.events?.perRound) || 1;
         const eventsTaken = Number(seat != null && view.action?.events?.[seat]) || 0;
         const needsEvent = this._isActiveTurn(view) && eventsTaken < eventsNeeded;
-        const eventAlert = !!(needsEvent || view.eventResolution?.decision || view.trade?.pending?.length || ownBattle);
+        const eventAlert = !!(needsEvent || view.eventResolution?.decision || view.eventResolution?.preview || view.trade?.pending?.length || ownBattle);
         const missionReady = !!(view.missions?.canScore && (view.missions.hand || []).some(m => m.met === true));
         const evDot = this.root.querySelector('[data-event-alert]'); if (evDot) evDot.hidden = !eventAlert;
         const msDot = this.root.querySelector('[data-mission-alert]'); if (msDot) msDot.hidden = !missionReady;

@@ -425,7 +425,7 @@ test('server advances deterministic peace steps as one undoable command, stoppin
     const { contentTable } = await import('./eu-content-support.mjs');
     const P=contentTable(['england','france']);
     P.s.turn.phase='peace'; P.s.turn.step='A'; P.s.turn.seat=null; P.s.peace={}; P.s.wars=[];
-    for(const m of Object.values(P.s.mats)) { m.hasPassed=true; m.stability=0; m.armies=[]; m.units=[]; }
+    for(const m of Object.values(P.s.mats)) { m.hasPassed=true; m.stability=0; m.armies=[]; m.units=[]; m.autoIncome=false; }
     const a=client(); await a.open(); a.send({t:'create',name:'А'}); const join=await a.next('joined'); await a.next('view');
     const b=client(); await b.open(); b.send({t:'join',code:join.code,name:'Б'}); await b.next('joined');
     try {
@@ -480,4 +480,22 @@ test('collective event previews are private and never apply an answer before con
         const accepted=await b.act({t:'answerEvent',event:'452B',decision:guest.view.eventResolution.decision.token,reward:'0'});
         assert.equal(accepted.ok,true,accepted.reason); assert.equal(accepted.view.mats[1].monarch.adm,3);
     } finally { a.close(); b.close(); c.close(); }
+});
+
+test('automatic human income and round cleanup are included in one undo snapshot', async () => {
+    const { contentTable }=await import('./eu-content-support.mjs');
+    const P=contentTable(['england','france']);
+    P.s.turn.phase='income'; P.s.turn.step='open'; P.s.turn.seat=null;
+    for(const m of Object.values(P.s.mats)) { m.hasPassed=true; m.stability=0; m.armies=[]; m.units=[]; }
+    const a=client(); await a.open(); a.send({t:'create',name:'А'}); const join=await a.next('joined'); await a.next('view');
+    const b=client(); await b.open(); b.send({t:'join',code:join.code,name:'Б'}); await b.next('joined');
+    try {
+        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do { ack=await a.next('ack'); } while(ack.cmd!=='load');
+        const go=await a.act({t:'say',text:'дальше'}); assert.equal(go.ok,true,go.reason);
+        assert.ok(go.view.log.filter(r=>r.kind==='income').length>=2);
+        assert.notEqual(go.view.turn.phase,'income');
+        const undo=await a.act({t:'undo',steps:1}); assert.equal(undo.ok,true,undo.reason);
+        assert.equal(undo.view.turn.phase,'income'); assert.equal(undo.view.income.collected,false);
+        assert.equal(undo.view.mats[0].ducats,P.s.mats[0].ducats); assert.equal(undo.view.mats[1].ducats,P.s.mats[1].ducats);
+    } finally { a.close(); b.close(); }
 });

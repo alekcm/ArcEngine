@@ -36,6 +36,7 @@ const EUGame3D = {
         return { ...view, preparedEvent: { ...draft, matches: !!pending.decision && draft.signature === this._eventDecisionSignature(pending.decision) } };
     },
     _order(command) {
+        if (command?.t === 'setAutoIncome') return this.client.send(command);
         if (command?.t === 'prepareEventAnswer') {
             const pending = this._liveView?.eventResolution, preview = pending?.preview;
             const variant = preview?.variants?.find(v => v.id === command.reward);
@@ -54,7 +55,7 @@ const EUGame3D = {
                 this.hud.toast('Решение изменилось. Выберите вариант заново.'); return false;
             }
             const sent = this.client.send({ t: 'answerEvent', event: draft.event, decision: pending.decision.token, reward: draft.reward, targets: draft.targets });
-            if (sent !== false) draft.sentToken = pending.decision.token;
+            if (sent !== false) { draft.sent = true; draft.sentToken = pending.decision.token; }
             return sent;
         }
         // A live Reaction is not a draft, even when planning another Turn.
@@ -723,7 +724,7 @@ const EUGame3D = {
         if (this._eventDraft && (this._eventDraft.event !== view.eventResolution?.id
             || this._eventDraft.code !== (typeof EUNet !== 'undefined' ? EUNet.code : null)
             || (draftSeat && (draftSeat.seat !== this._eventDraft.seat || draftSeat.realm !== this._eventDraft.realm))
-            || (this._eventDraft.sentToken != null && view.eventResolution?.decision?.token !== this._eventDraft.sentToken))) this._eventDraft = null;
+            || (this._eventDraft.sent && (!view.eventResolution?.decision || view.eventResolution.decision.token !== this._eventDraft.sentToken)))) this._eventDraft = null;
         if (view.phase !== 'lobby' && this._pendingStart) this._cancelStart();
         const year = Number(view.opts?.startYear || 1444);
         if (this.map.year !== year) {

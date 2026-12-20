@@ -6,7 +6,7 @@ test('automatic round procedure stops for decisions and never skips income choic
     const P=contentTable(['england','france']);
     P.s.turn.phase='peace'; P.s.turn.step='A'; P.s.turn.seat=null;
     P.s.peace={}; P.s.wars=[];
-    for (const m of Object.values(P.s.mats)) { m.hasPassed=true; m.stability=0; m.armies=[]; m.units=[]; }
+    for (const m of Object.values(P.s.mats)) { m.hasPassed=true; m.stability=0; m.armies=[]; m.units=[]; m.autoIncome=false; }
     P.R.autoAdvanceRound(P.s);
     assert.ok(P.s.contentEvent || P.s.turn.phase==='income', 'stops at a question or reaches income');
     for(let i=0;P.s.contentEvent && i<80;i++) {
@@ -36,10 +36,32 @@ test('automatic procedure never chooses peace for a human occupied war', () => {
 
 test('bots collect automatically while the human may still adjust costs', () => {
     const P=contentTable(['england','france']); P.s.turn.phase='income'; P.s.turn.step='open';
-    P.s.mats[1].bot=true; P.s.mats[1].botPower=0;
+    P.s.mats[0].autoIncome=false; P.s.mats[1].bot=true; P.s.mats[1].botPower=0;
     P.R.autoAdvanceRound(P.s);
     assert.equal(P.s.turn.phase,'income');
     assert.deepEqual(Array.from(P.s.round, r=>r.seat),[1]);
     success(P.run({t:'collect'},0)); P.R.autoAdvanceRound(P.s);
     assert.notEqual(P.s.turn.phase,'income');
+});
+
+
+test('human income is collected once by default; players can choose manual income', () => {
+    const P=contentTable(['england','france']); P.s.turn.phase='income'; P.s.turn.step='open';
+    assert.equal(P.run({t:'setAutoIncome',enabled:false},1).ok,true);
+    P.R.autoAdvanceRound(P.s);
+    assert.equal(P.s.turn.phase,'income'); assert.deepEqual(Array.from(P.s.round,r=>r.seat),[0]);
+    assert.equal(P.R.apply(P.s,{t:'collect'},{seat:0}).ok,false,'never collect the same income twice');
+    assert.equal(P.run({t:'setAutoIncome',enabled:true},1).ok,true);
+    P.R.autoAdvanceRound(P.s);
+    assert.equal(P.s.round.filter(r=>r.seat===1).length,1);
+    assert.notEqual(P.s.turn.phase,'income');
+});
+
+test('manual-income preference is per-seat and survives save and reload', () => {
+    const P=contentTable(['england','france']);
+    assert.equal(P.run({t:'setAutoIncome',enabled:false},1).ok,true);
+    assert.equal(P.s.mats[0].autoIncome,undefined); assert.equal(P.s.mats[1].autoIncome,false);
+    const restored=P.State.fromSave(P.State.toSave(P.s)); assert.equal(restored.ok,true,restored.reason);
+    assert.equal(restored.state.mats[1].autoIncome,false);
+    assert.equal(P.R.apply(restored.state,{t:'setAutoIncome',enabled:'false'},{seat:1}).ok,false);
 });

@@ -1757,7 +1757,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .income-indicator > span { display:block; font-size:8px; text-transform:uppercase; }
 .income-indicator > b { color:#f2e5bd; font-size:12px; }
 .income-tooltip { display:none; position:absolute; top:100%; right:0; width:245px; padding:10px; background:#102429; border:1px solid #c9b074; color:#f2ead2; z-index:50; box-shadow:0 4px 14px #0009; }
-.income-indicator:hover .income-tooltip, .income-indicator:focus .income-tooltip { display:block; }
+.income-indicator:hover .income-tooltip, .income-indicator:focus .income-tooltip, .income-indicator:focus-within .income-tooltip { display:block; }
 .income-tooltip div { display:flex; justify-content:space-between; gap:10px; padding-top:4px; }
 .income-tooltip small { display:block; margin-top:6px; color:#adbbb0; }
 
