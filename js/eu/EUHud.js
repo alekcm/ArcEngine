@@ -770,7 +770,7 @@ const EUHud = {
         const peace = kind === 'peace';
         const authorSeat = kind !== 'eventPending' && Number.isInteger(d.seat) ? d.seat : row.seat;
         const seat = (seats || []).find(s => Number(s.seat) === Number(authorSeat));
-        const realmId = seat && seat.realm ? seat.realm : (d.realm && kind !== 'peace' && kind !== 'declareWar' && kind !== 'warOnNpr' ? null : null);
+        const realmId = kind === 'phase' ? null : (seat && seat.realm ? seat.realm : null);
         const realmName = realmId ? P.realm(realmId) : (seat ? seat.name : '');
         const botActions = {
             Event: ru ? 'Событие' : 'Event',
@@ -853,7 +853,16 @@ const EUHud = {
             }
             return out.join('<br>');
         };
-        if (peace) {
+        if (kind === 'phase') {
+            const phases = {
+                draw: [ru ? 'Началась фаза добора карт' : 'Card draw phase started', ru ? 'Игроки выбирают и оплачивают карты действий.' : 'Players draw and pay for action cards.'],
+                action: [ru ? 'Началась фаза действий' : 'Action phase started', ru ? 'Державы по очереди выполняют действия, пока все не спасуют.' : 'Realms take turns performing actions until everyone passes.'],
+                peace: [ru ? 'Началась фаза мира' : 'Peace phase started', ru ? 'Заключается мир и разрешаются восстания.' : 'Wars are settled and rebellions resolved.'],
+                income: [ru ? 'Началась фаза дохода' : 'Income phase started', ru ? 'Державы получают доход и оплачивают расходы.' : 'Realms collect income and pay expenses.'],
+                cleanup: [ru ? 'Началось завершение раунда' : 'Round cleanup started', ru ? 'Проверяются ограничения и завершается раунд.' : 'Limits are checked and the round ends.'],
+            };
+            [headline, detail] = phases[d.phase] || [ru ? 'Началась новая фаза' : 'A new phase started', ''];
+        } else if (peace) {
             detail = P.realm(d.realm)
                 + (d.exchange?.tax ? ` · обмен по ${d.exchange.tax} нал.: ${d.exchange.toBot.map(c => P.city(c)).join(', ')} ↔ ${d.exchange.toEnemy.map(c => P.city(c)).join(', ')}` : '')
                 + (d.ruler ? ` · новый правитель: ${EUPresentation.characterName(d.ruler.name)}` : '')
@@ -1064,7 +1073,7 @@ const EUHud = {
         const candidate = kind === 'bot' ? botTerms[d.action] : terms[kind];
         const glossary = typeof EUGlossary !== 'undefined' ? EUGlossary : null;
         const term = candidate && (!glossary || glossary.resolveId(candidate)) ? candidate : 'activity';
-        return { realmId, realmName, actorName: seat?.name || realmName, headline, detail, detailHtml, nav, term, peace, kind, isBot: !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
+        return { realmId, realmName: kind === 'phase' ? '' : realmName, actorName: kind === 'phase' ? '' : (seat?.name || realmName), headline, detail, detailHtml, nav, term, peace, kind, isBot: kind !== 'phase' && !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
     },
 
     _renderLog(view, seats) {
@@ -1079,7 +1088,7 @@ const EUHud = {
             const f = this.formatLogEntry(row, seats, view);
             const shield = f.realmId ? P.shield(f.realmId, 'log-shield') : '';
             const body = f.detailHtml || P.esc(f.detail);
-            return `<li class="${f.kind === 'eventPending' || f.kind === 'rulerChange' && /МЕЖДУЦАРСТВИЕ/.test(f.headline) ? 'is-pending' : ''}${f.kind === 'bot' ? ' is-bot-meta' : ''}"><span>${P.esc(f.at)}</span>${shield}<div><b>${P.esc(f.headline)}</b><small>${P.esc([f.isBot ? 'Бот' : f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · '))}${body ? (f.peace ? ' ↔ ' : ' · ') + body : ''}</small></div></li>`;
+            return `<li class="${f.kind === 'eventPending' || f.kind === 'rulerChange' && /МЕЖДУЦАРСТВИЕ/.test(f.headline) ? 'is-pending' : ''}${f.kind === 'bot' ? ' is-bot-meta' : ''}"><span>${P.esc(f.at)}</span>${shield}<div><b>${P.esc(f.headline)}</b><small>${P.esc([f.isBot ? 'Бот' : f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · '))}${body ? (f.actorName || f.realmName ? (f.peace ? ' ↔ ' : ' · ') : '') + body : ''}</small></div></li>`;
         }).join('') || '<li class="muted">' + P.esc(L('log.empty')) + '</li>';
     },
 
@@ -1205,9 +1214,9 @@ const EUHud = {
                 : f.nav ? `data-map-kind="${P.esc(f.nav.kind)}" data-map-id="${P.esc(f.nav.id)}" data-map-label="${P.esc(f.nav.label || f.nav.id)}"` : 'data-open-log-tab="1"';
             const coreWord = f.term === 'core' && /щитовой/.test(detail);
             if (coreWord) detail = detail.replace(/щитовой/, `<span class="activity-word" data-term="core" tabindex="0">щитовой</span>`);
-            const headline = P.esc(f.headline.charAt(0).toLocaleLowerCase() + f.headline.slice(1));
+            const headline = P.esc(f.kind === 'phase' ? f.headline : f.headline.charAt(0).toLocaleLowerCase() + f.headline.slice(1));
             return `<article data-activity-item="${P.esc(id)}" class="bot-feed-item${(this._botFeedItems.find(it => it.id === id)?.fading ? ' is-fading' : '')}${f.kind === 'eventPending' || f.kind === 'rulerChange' && /МЕЖДУЦАРСТВИЕ/.test(f.headline) || f.kind === 'characterDeath' ? ' is-urgent' : ''}">
-                ${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<div class="activity-copy"><button type="button" class="activity-head" ${nav}><b>${P.esc(actor)}</b></button> ${coreWord ? headline : `<span class="activity-word" data-term="${P.esc(f.term || 'activity')}" tabindex="0">${headline}</span>`}${detail ? `<span class="activity-detail"> ${detail}</span>` : ''}</div>
+                ${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<div class="activity-copy">${f.kind === 'phase' ? '' : `<button type="button" class="activity-head" ${nav}><b>${P.esc(actor)}</b></button> `}${coreWord ? headline : `<span class="activity-word" data-term="${P.esc(f.term || 'activity')}" tabindex="0">${headline}</span>`}${detail ? `<span class="activity-detail"> ${detail}</span>` : ''}</div>
                 <button type="button" class="activity-close" data-activity-dismiss="${P.esc(id)}" aria-label="Закрыть уведомление">×</button></article>`;
         }).join(''));
         for (const [id, node] of retained) el.querySelector?.(`[data-activity-item="${id}"]`)?.replaceWith(node);

@@ -918,7 +918,7 @@ const EUGame3D = {
             if (row.kind === 'keep' || row.kind === 'draw' || row.kind === 'bot' && (d.cmd || d.card && d.action !== 'NavalTrade' || ['EndChart','End Turn','END TURN','EndTurn','Unrest'].includes(d.action))) continue;
             const authorSeat = Number.isInteger(d.seat) && row.kind !== 'eventPending' ? d.seat : row.seat;
             const mine = Number.isInteger(view.you?.seat) ? view.you.seat : this.playerSeat;
-            if (authorSeat === mine) continue;
+            if (authorSeat === mine && row.kind !== 'phase') continue;
             const systemKinds = new Set(['election', 'nprEmperor', 'scenarioResolution', 'peaceAftermath', 'ruleProcedure', 'alliedReturn', 'phase', 'round', 'income', 'prestige', 'refresh', 'refreshManpower', 'peaceStep', 'peacePass', 'over']);
             if (!view.mats?.[authorSeat] && row.kind !== 'eventPending' && !systemKinds.has(row.kind)) continue;
             if (this.hud && typeof this.hud.formatLogEntry === 'function' && typeof this.hud.pushBotFeed === 'function') {
@@ -1308,9 +1308,6 @@ const EUGame3D = {
             const route=(this.view?.movement||[]).find(r=>r.from===sourceArea&&r.to===province.area);
             if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) return this.hud.toast('Область вне игры по выбранному сценарию');
             if (route && province.area !== sourceArea) {
-                const dest = EUPresentation.area(province.area);
-                const ask = EUI18n.lang === 'en' ? `March this army to ${dest}?` : `Отправить войско маршем в область «${dest}»?`;
-                if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return;
                 this._order({ t: 'move', from: sourceArea, to: province.area,...(route.via?{via:route.via}:{}) });
                 if (!this._canPrepare()) this.hud.toast('Марш отправлен · войско следует к цели');
                 this._exitModes();
