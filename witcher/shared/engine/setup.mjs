@@ -5,7 +5,7 @@ import { setupAttackDeck, onMonsterAppears, vulnOn } from './vuln.mjs';
 import './vtoken.mjs';
 import { setupLegend } from './legend.mjs';
 import { setupSkellige } from './skellige.mjs';
-import { SCHOOLS, START_RES, BASE_MONSTERS, TERRAINS, SKILL_NAME, skillName, normalizeRules, normalizeExp, normalizeTurnVariant, normalizeBalance, normalizeMageName, trailOn } from '../data/rules-data.mjs';
+import { SCHOOLS, START_RES, BASE_MONSTERS, TERRAINS, SKILL_NAME, skillName, normalizeRules, normalizeExp, normalizeBalance, normalizeMageName, trailOn } from '../data/rules-data.mjs';
 import { MASTERS, MUTAGENS, UNIQUE_OF } from '../data/trail-data.mjs';
 import { MONSTER, LOC, CARDS, shuffle, randInt, log, drawCards } from './util.mjs';
 import { MAGE_COMMON, MAGE_START, MAGE_UNIQUES } from '../data/mages-data.mjs';
@@ -22,12 +22,11 @@ export function createGame(opts) {
     const state = {
         v: 1, rng: (opts.seed ?? Date.now()) | 0, seed: opts.seed ?? null,
         stage: 'setup', round: 1, solo: n === 1, sandbox: opts.sandbox || null,
-        ...(normalizeTurnVariant(opts.turnVariant) === 'rounds' ? { roundFirst: 0, roundPassed: [] } : {}),
         players: [], turn: null, fight: null, prompt: null, queue: [], log: [], events: [],
         row: [], actionDeck: [], elixirDeck: [], elixirDiscard: [], bombDeck: [], bombDiscard: [],
         skillTrophies: [], locPiles: {}, slots: [], monsterStacks: { 1: [], 2: [], 3: [] }, chased: { 1: [], 2: [], 3: [] },
         extraStack: [], attackDeck: [], closedTavern: null, winner: null, removedRow: [],
-        ...normalizeRules(opts.mode, opts.rules), turnVariant: normalizeTurnVariant(opts.turnVariant), balance: normalizeBalance(opts.balance), exp: normalizeExp(opts.exp), eventsUsed: [], mageEventsUsed: [],
+        ...normalizeRules(opts.mode, opts.rules), balance: normalizeBalance(opts.balance), exp: normalizeExp(opts.exp), eventsUsed: [], mageEventsUsed: [],
     };
     // The alternative balance owns the elixir return itself (unlocked by the Alchemy skill);
     // the printed 1-gold house rule stays classic-only.
@@ -122,7 +121,7 @@ export function createGame(opts) {
         // «Чародеи»: the mage's personal card (Маги/Уникальные карты.md) — the same rule.
         const deck = mage ? shuffle(state, [...MAGE_START.filter(c => c.mage === school).map(c => c.id), ...(trailOn(state, 'unique') ? MAGE_UNIQUES.filter(c => c.mage === school).map(c => c.id) : [])])
             : shuffle(state, [...STARTER.filter(c => c.school === school).map(c => c.id), ...(trailOn(state, 'unique') && UNIQUE_OF[school] ? [UNIQUE_OF[school]] : [])]);
-        const [cards, gold] = state.turnVariant === 'rounds' ? [3, 2] : n === 1 ? [5, 3] : START_RES[n][seat];
+        const [cards, gold] = n === 1 ? [5, 3] : START_RES[n][seat];
         const p = {
             seat, name: normalizeMageName(lp.name || SCHOOLS[school].hero, school), school, bot: lp.bot || 0, loc: SCHOOLS[school].home,
             ...(mage ? { mage: true, home: null, barrier: 0 } : {}),

@@ -4,7 +4,7 @@ import { S, $, send, btn } from './ctx.js';
 import { Store } from './store.js';
 import { icon } from './icons.js';
 import { esc } from './cards.js';
-import { SCHOOLS, SCHOOL_ORDER, GAME_MODES, HOUSE_RULES, EXPANSIONS_READY, TURN_VARIANTS, BALANCES, normalizeMageName } from '/shared/data/rules-data.mjs';
+import { SCHOOLS, SCHOOL_ORDER, GAME_MODES, HOUSE_RULES, EXPANSIONS_READY, BALANCES, normalizeMageName } from '/shared/data/rules-data.mjs';
 import { TRAIL_PARTS } from '/shared/data/trail-data.mjs';
 import { LEGENDS } from '/shared/data/gen-data.mjs';
 import { ARMOR, SOLO_MOVES, SOLO_NAME, legendOpts } from '/shared/data/legend-data.mjs';
@@ -53,8 +53,7 @@ export function renderLobby() {
             <div class="seat-list">${seats}</div>
             ${isHost ? `<div style="margin-top:8px">${btn({ id: 'lBot', label: 'Добавить бота', icon: icon('bot'), small: true, why: L.seats.length >= 5 ? 'Мест больше нет' : null })}</div>` : ''}
             <h3>Партия</h3>
-            <div style="color:var(--dim);font-size:13px;margin-bottom:8px">${legendOpts(L.settings.exp) ? (solo ? 'Одиночная «Легендарная охота»: победите легендарного монстра, пока не кончились карты его перемещения.' : `${L.seats.length} игрока(ов): цель — победить легендарного монстра.`) : solo ? 'Одиночная игра (по правилам соло: 3 монстра I–III, победа — убить всех и получить трофей навыка).' : `${L.seats.length} игрока(ов): цель — 4 трофея.`} ${L.settings.turnVariant === 'rounds' ? 'Раунды 2.0: каждый начинает с 2 золотом и 3 картами; победа проверяется в конце раунда.' : ''}</div>
-            ${turnVariantHtml(L, isHost)}
+            <div style="color:var(--dim);font-size:13px;margin-bottom:8px">${legendOpts(L.settings.exp) ? (solo ? 'Одиночная «Легендарная охота»: победите легендарного монстра, пока не кончились карты его перемещения.' : `${L.seats.length} игрока(ов): цель — победить легендарного монстра.`) : solo ? 'Одиночная игра (по правилам соло: 3 монстра I–III, победа — убить всех и получить трофей навыка).' : `${L.seats.length} игрока(ов): цель — 4 трофея.`}</div>
             ${balanceHtml(L, isHost)}
             ${modeHtml(L, isHost)}
             ${isHost ? `<label class="check ${mode === 'mmr' ? 'locked' : ''}" title="${mode === 'mmr' ? 'Первый игрок определяется случайно в MMR' : ''}"><input type="checkbox" id="lRandom" ${mode === 'mmr' || L.settings.randomFirst ? 'checked' : ''} ${mode === 'mmr' ? 'disabled' : ''}> Случайный первый игрок</label>
@@ -96,7 +95,6 @@ export function renderLobby() {
     on('lRandom', 'onchange', (e) => send({ t: 'lobby', settings: { randomFirst: e.target.checked } }));
     on('lStart', 'onclick', () => send({ t: 'start' }));
     for (const b of el.querySelectorAll('[data-mode]')) b.onclick = () => { if (isHost) send({ t: 'lobby', settings: { mode: b.dataset.mode } }); };
-    for (const b of el.querySelectorAll('[data-turn-variant]')) b.onclick = () => { if (isHost && mode !== 'mmr') send({ t: 'lobby', settings: { turnVariant: b.dataset.turnVariant } }); };
     for (const b of el.querySelectorAll('[data-balance]')) b.onclick = () => { if (isHost) send({ t: 'lobby', settings: { balance: b.dataset.balance } }); };
     for (const c of el.querySelectorAll('[data-exp]')) c.onchange = () => {
         let exp = [...el.querySelectorAll('[data-exp]:checked')].map(x => x.dataset.exp);
@@ -164,14 +162,6 @@ function magesParts(L, isHost) {
     return `<div class="subexp ${on ? '' : 'off'}" title="${on ? '' : 'Сначала включите «Чародеи»'}">
         <label class="check"><input type="checkbox" data-exp="mages:koshchei" ${on && exp.includes('mages:koshchei') ? 'checked' : ''} ${dis}><span><b>Кащей</b> — монстр III уровня: фиолетовые эффекты не действуют; с уязвимостями — своя большая карта</span></label>
     </div>`;
-}
-
-/** Select the turn structure independently from optional table rules. */
-function turnVariantHtml(L, isHost) {
-    const active = L.settings.turnVariant || 'classic';
-    const locked = !isHost || (L.settings.mode || 'custom') === 'mmr';
-    const reason = locked && (L.settings.mode || 'custom') === 'mmr' ? 'Порядок ходов нельзя менять в игре на MMR' : 'Настройки выбирает хозяин стола';
-    return `<h3>Порядок ходов</h3><div class="modes">${Object.entries(TURN_VARIANTS).map(([id, v]) => `<button class="mode ${active === id ? 'on' : ''}" data-turn-variant="${id}" ${locked ? 'disabled' : ''} title="${esc(locked ? reason : v.text)}"><b>${esc(v.name)}</b><small>${esc(v.text)}</small></button>`).join('')}</div>`;
 }
 
 /** Balance choice: the printed rules or the alternative balance (a separate setting, not a house rule). */

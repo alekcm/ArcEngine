@@ -131,11 +131,6 @@ export const GAME_MODES = {
     custom: { name: 'Кастомная игра', text: 'Правила стола выбираются свободно.' },
     mmr: { name: 'Игра на MMR', text: 'Рейтинговая партия: все правила стола включены и не меняются.' },
 };
-export const TURN_VARIANTS = {
-    classic: { name: 'Классические ходы', text: 'Каждый игрок выполняет полный ход по базовым правилам.' },
-    rounds: { name: 'Раунды 2.0', text: 'Короткие ходы фазы I; в конце раунда — фазы II и III. По правилам PDF.' },
-};
-export const normalizeTurnVariant = (variant) => TURN_VARIANTS[variant] ? variant : 'classic';
 export const HOUSE_RULES = [
     { id: 'openEvents', name: 'Открытые последствия', text: 'Последствия обоих вариантов карты события видны до выбора.' },
 ];

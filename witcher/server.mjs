@@ -20,7 +20,7 @@ import { spawn } from 'node:child_process';
 import { createGame, apply, options, actingSeat } from './shared/engine/core.mjs';
 import { viewFor } from './shared/view.mjs';
 import { botCommand } from './shared/bots.mjs';
-import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeLobbyExp, normalizeTurnVariant, normalizeBalance, normalizeMageName } from './shared/data/rules-data.mjs';
+import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeLobbyExp, normalizeBalance, normalizeMageName } from './shared/data/rules-data.mjs';
 import { MONSTERS, LEGENDS } from './shared/data/gen-data.mjs';
 import { objToMesh, objToTexturedMesh } from './tools/obj.mjs';
 import { writeScenarios, SCENARIO_NAMES } from './tools/scenarios.mjs';
@@ -184,7 +184,7 @@ class Socket {
 const room = {
     phase: 'lobby',
     seats: [],      // { token, name, school, bot, socket }
-    settings: { randomFirst: false, exp: normalizeLobbyExp(['legendary'], 'custom'), turnVariant: 'classic', balance: 'classic', ...normalizeRules('custom') },   // + mode, rules (house rules)
+    settings: { randomFirst: false, exp: normalizeLobbyExp(['legendary'], 'custom'), balance: 'classic', ...normalizeRules('custom') },   // + mode, rules (house rules)
     state: null,
     undo: [],       // { json, seat, label, self }
     chat: [],
@@ -356,7 +356,6 @@ function onMessage(sock, m) {
             if (isHost(sock)) {
                 if (m.settings) {
                     if (typeof m.settings.randomFirst === 'boolean') room.settings.randomFirst = m.settings.randomFirst;
-                    if (typeof m.settings.turnVariant === 'string' && room.settings.mode !== 'mmr') room.settings.turnVariant = normalizeTurnVariant(m.settings.turnVariant);
                     if (typeof m.settings.balance === 'string') room.settings.balance = normalizeBalance(m.settings.balance);
                     if (m.settings.exp) {
                         room.settings.exp = normalizeLobbyExp(m.settings.exp, room.settings.mode);
@@ -372,7 +371,6 @@ function onMessage(sock, m) {
                     // Keep MMR invariants even if a stale client submits randomFirst=false by itself.
                     if (room.settings.mode === 'mmr') {
                         room.settings.randomFirst = true;
-                        room.settings.turnVariant = 'classic';
                         room.settings.exp = normalizeLobbyExp(room.settings.exp, 'mmr');
                     }
                 }
@@ -403,7 +401,6 @@ function onMessage(sock, m) {
             room.settings.exp = normalizeLobbyExp(room.settings.exp, room.settings.mode);
             if (room.settings.mode === 'mmr') {
                 room.settings.randomFirst = true;
-                room.settings.turnVariant = 'classic';
                 room.settings.exp = normalizeLobbyExp(room.settings.exp, 'mmr');
             }
             const seed = Date.now() & 0x7fffffff;
@@ -417,7 +414,7 @@ function onMessage(sock, m) {
                 const idx = seatOf(c);
                 c.send({ t: 'welcome', token: idx >= 0 ? room.seats[idx].token : null, seat: idx, build: BUILD });
             }
-            room.state = createGame({ seed, players: room.seats.map(s => ({ name: s.name, school: s.school, bot: s.bot })), mode: room.settings.mode, rules: room.settings.rules, exp: room.settings.exp, turnVariant: room.settings.turnVariant, balance: room.settings.balance });
+            room.state = createGame({ seed, players: room.seats.map(s => ({ name: s.name, school: s.school, bot: s.bot })), mode: room.settings.mode, rules: room.settings.rules, exp: room.settings.exp, balance: room.settings.balance });
             room.phase = 'playing'; room.undo = [];
             console.log('Game started:', room.seats.map(s => s.name + '/' + s.school).join(', '));
             broadcastLobby(); broadcastState(); scheduleBots();
