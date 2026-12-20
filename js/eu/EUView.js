@@ -754,8 +754,7 @@ const EUView = {
             explore: state.explore && state.explore.seat === seat ? {
                 number: state.explore.face.n, hazard: !!state.explore.face.hazard,
                 rolls: state.explore.rolls, dip: state.explore.dipSpent,
-                options: state.mats[seat] ? EUColonies.discoverable(state, state.mats[seat],
-                    state.explore.face.n, state.explore.face.hazard) : [],
+                options: EURules.exploreOptions(state, seat),
             } : null,
             // What the Draw Phase is waiting for, and what keeping a card costs.
             draw: { phase: state.turn.phase === 'draw', cost: state.turn.cardDraw?.initial ? 0 : EUBudget.keepCost(1),

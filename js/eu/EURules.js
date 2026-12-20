@@ -7716,6 +7716,13 @@ EURules.add('fabricateClaims', {
  * leaves no trace.
  *   { t: 'explore', area: name, rerolls?: 0..2 }
  */
+/** The Territories a pending Explore roll of this seat can still open. */
+EURules.exploreOptions = function exploreOptions(state, seat) {
+    const roll = state.explore && state.explore.seat === seat ? state.explore : null;
+    if (!roll || !state.mats[seat]) return [];
+    return EUColonies.discoverable(state, state.mats[seat], roll.face.n, roll.face.hazard);
+};
+
 /** Is there any Territory this Realm could open with any of the die faces? */
 function exploreHasTarget(state, mat) {
     for (let n = 1; n <= 6; n++) if (EUColonies.discoverable(state, mat, n, false).length) return true;
@@ -7841,11 +7848,18 @@ EURules.add('explore', {
         const first = !(mat.explored || []).includes(area);
         mat.explored = (mat.explored || []).concat([area]);
         const cardsBack = openDistantTrade(state, area);
+        // An Explore Action granted by a Display Card (DIP-02 Navigators) spends
+        // its use only now, when the Territory is really opened.
+        const fromDisplay = saved?.display?.id || null;
+        if (fromDisplay) {
+            const row = (mat.display || []).find(d => d.id === fromDisplay);
+            if (row) exhaustDisplayUses(state, mat, row, 1);
+        }
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'explore', data: {
             seat: ctx.seat, area, number: face.n, hazard: face.hazard, rolls,
-            dip: dipSpent, ship: sail, first: !!first, cardsBack,
+            dip: dipSpent, ship: sail, first: !!first, cardsBack, display: fromDisplay,
             next: turned.data.seat } } };
     },
 });
@@ -22721,16 +22735,37 @@ EURules.add('useDisplay', {
                 return close({ ships: built.log?.data?.lines || null, ducats: round1(money - mat.ducats) }, { power: cfg.PRESS_POWER, keepTurn: true });
             }
             if (cmd.reward === 'navigators') {
-                const action = cmd.action && cmd.action.t === 'explore' && cmd.action.area
-                    ? { t: 'explore', area: cmd.action.area, rerolls: cmd.action.rerolls || 0, ship: cmd.action.ship || null } : null;
-                if (!action) return { ok: false, reason: 'выберите область исследования' };
                 if (!spend(cfg.NAVIGATOR_POWER)) return { ok: false, reason: `нужно ${cfg.NAVIGATOR_POWER} дипломатической власти` };
-                // "at no additional cost": the Explore Action's own Power is free.
+                // rules/05: Explore rolls the die first and opens a Territory with the
+                // number afterwards, so Navigators rolls here and the pick follows on
+                // the ordinary `explore` command. "At no additional cost" means the
+                // Action's own Power is free — the Display Card's Power was just spent.
                 const before = { ...mat.monarch };
-                const explored = EURules.INTENTS.explore.apply(state, action, ctx);
-                if (!explored.ok) { Object.assign(mat.monarch, before); return explored; }
+                mat.monarch.mil = Math.max(mat.monarch.mil, EUColonies.C.EXPLORE_MIL);
+                mat.monarch.dip = Math.max(mat.monarch.dip, EUColonies.C.EXPLORE_DIP);
+                const explored = EURules.INTENTS.explore.apply(state, { t: 'explore',
+                    rerolls: cmd.action?.rerolls || 0, ship: cmd.action?.ship || null }, ctx);
                 Object.assign(mat.monarch, before);
-                return close({ explore: explored.log?.data || null }, { power: cfg.NAVIGATOR_POWER, keepTurn: true });
+                if (!explored.ok) return explored;
+                const pending = state.explore && state.explore.seat === ctx.seat ? state.explore : null;
+                // A number with nothing to open spends the Action, as any empty roll does.
+                if (!pending) return close({ explore: explored.log?.data || null, empty: true }, { power: cfg.NAVIGATOR_POWER, keepTurn: true });
+                pending.display = { id: display.id, power: cfg.NAVIGATOR_POWER };
+                pending.dipSpent = 0; pending.free = true;
+                // A client that names the Area up front gets it opened when the number
+                // allows it; otherwise the roll stands and the pick stays with the seat.
+                const named = cmd.action && cmd.action.area ? String(cmd.action.area) : null;
+                if (named) {
+                    const picked = EURules.INTENTS.explore.apply(state, { t: 'explore', area: named,
+                        ship: cmd.action.ship || null }, ctx);
+                    if (picked.ok) return picked;
+                    pending.display = { id: display.id, power: cfg.NAVIGATOR_POWER };
+                    pending.dipSpent = 0; pending.free = true;
+                }
+                return { ok: true, log: { kind: 'displayAction', data: { seat: ctx.seat, card: display.id,
+                    action: 'navigators', power: cfg.NAVIGATOR_POWER, number: pending.face.n,
+                    hazard: !!pending.face.hazard, rolls: pending.rolls, pickPending: true,
+                    options: EURules.exploreOptions(state, ctx.seat) } } };
             }
             return { ok: false, reason: 'такого действия у карты нет' };
         }
