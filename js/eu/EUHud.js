@@ -487,6 +487,10 @@ const EUHud = {
         if (d.seaGo && this._onViewAction) {
             this._onViewAction('sea', d.seaGo); this._els.results.hidden = true; this._els.search.value = '';
         }
+        if (d.rosterFocus && this._onViewAction) {
+            this._cancelCodexHover(); this._hideCodex(true);
+            this._onViewAction('focusRealmMap', d.rosterFocus); return;
+        }
         if (d.realmDetails && this._onViewAction) {
             this._onViewAction('realmDetails', d.realmDetails); return;
         }
@@ -666,9 +670,11 @@ const EUHud = {
                 : mp ? ` · ${mp.adm ?? 0}/${mp.dip ?? 0}/${mp.mil ?? 0}` : '';
             const roleStr = s.you ? L('roster.you') : mat.bot ? L('roster.bot') : s.name;
             const playable = !!(view.mats && view.mats[s.seat]);
-            const detailed = playable && (mat.towns || []).length > 1;
             const diplo = this._realmDiplo(view, s.realm, mat);
-            return `<div class="realm-row-wrap"><button class="realm-row ${active ? 'current' : ''}" data-realm-go="${P.esc(s.realm)}" title="${P.esc(L('realm.dossier'))}: ${P.esc(P.realm(s.realm))}">${P.shield(s.realm)}<span><b>${P.esc(P.realm(s.realm))}</b><small>${P.esc(roleStr)}${P.esc(rStr)}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="${P.esc(L('stat.prestige'))}">${mat.prestige == null ? '—' : mat.prestige}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button>${detailed ? `<button type="button" class="realm-row-details" data-realm-details="${P.esc(s.realm)}">${P.esc(L('realm.detailsButton'))}</button>` : ''}${diplo}</div>`;
+            const name = P.realm(s.realm), locate = L('roster.locate', { realm: name });
+            // The whole row is one background: the independent map button is
+            // overlaid in its top-right corner, never a second grid column.
+            return `<div class="realm-row-wrap ${active ? 'current' : ''}"><div class="realm-row-main"><button type="button" class="realm-row ${active ? 'current' : ''}" ${playable ? 'data-realm-details' : 'data-realm-go'}="${P.esc(s.realm)}" title="${P.esc(L('realm.dossier'))}: ${P.esc(name)}">${P.shield(s.realm)}<span><b>${P.esc(name)}</b><small>${P.esc(roleStr)}${P.esc(rStr)}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="${P.esc(L('stat.prestige'))}">${mat.prestige == null ? '—' : P.esc(mat.prestige)}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button><button type="button" class="realm-row-locate" data-roster-focus="${P.esc(s.realm)}" title="${P.esc(locate)}" aria-label="${P.esc(locate)}">${P.icon('search')}</button></div>${diplo}</div>`;
         }).join('');
         this.root.querySelector('[data-seats-count]').textContent = String(seats.filter(s => s.realm).length).padStart(2, '0');
         const mine = seats.find(s => s.you), mat = mine && view.mats && view.mats[mine.seat];
@@ -718,17 +724,26 @@ const EUHud = {
             for (const e of (view.npr && view.npr.enemies) || []) if (e && e.id) warIds.push(e.id);
         }
         const wars = uniq(warIds);
-        const names = ids => ids.map(id => P.realm(id)).join(', ');
-        const seg = (cls, glyph, ids) => ids.length ? `<span class="rd ${cls}"><i>${glyph}</i>${P.esc(names(ids))}</span>` : '';
-        const parts = [seg('rd-ally', '★', allies), seg('rd-marry', '♥', marriages), seg('rd-war', '⚔', wars)].filter(Boolean);
-        if (!parts.length) return '';
         const L = key => t(key);
+        const names = ids => ids.map(id => P.realm(id)).join(', ');
+        const segment = (cls, symbol, ids) => {
+            if (!ids.length) return '';
+            const links = ids.map(id => {
+                const name = P.realm(id), label = t('roster.locate', { realm: name });
+                return `<button type="button" class="rd-realm" data-roster-focus="${P.esc(id)}" title="${P.esc(label)}" aria-label="${P.esc(label)}">${P.esc(name)}</button>`;
+            }).join('<span class="rd-comma" aria-hidden="true">,</span> ');
+            return `<span class="rd ${cls}">${symbol}<span class="rd-names">${links}</span></span>`;
+        };
+        const warSymbol = `<span class="eu-tok eu-tok-unrest has-term" data-term="act.declareWar" tabindex="0" role="button" aria-label="${P.esc(L('roster.wars'))}">${P.icon('swords')}</span>`;
+        const parts = [segment('rd-ally', P.tokenHtml('Alliance'), allies),
+            segment('rd-marry', P.tokenHtml('Royal Marriage'), marriages), segment('rd-war', warSymbol, wars)].filter(Boolean);
+        if (!parts.length) return '';
         const full = [
             allies.length ? `${L('roster.allies')}: ${names(allies)}` : '',
             marriages.length ? `${L('roster.marriages')}: ${names(marriages)}` : '',
             wars.length ? `${L('roster.wars')}: ${names(wars)}` : '',
         ].filter(Boolean).join(' · ');
-        return `<span class="realm-row-diplo" title="${P.esc(full)}">${parts.join('<b>·</b>')}</span>`;
+        return `<div class="realm-row-diplo" aria-label="${P.esc(full)}">${parts.join('')}</div>`;
     },
 
     formatLogEntry(row, seats, view) {

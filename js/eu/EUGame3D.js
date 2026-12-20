@@ -176,6 +176,14 @@ const EUGame3D = {
                 this._startAreaPick(payload);
             } else if (action === 'realm') this._focusRealm(payload);
             else if (action === 'realmDetails') this._showRealm(payload, true, true);
+            else if (action === 'focusRealmMap') {
+                const ok = world.highlightEntity && world.highlightEntity({ kind: 'realm', id: payload });
+                if (!ok && hud.toast) {
+                    const name = EUPresentation.realm(payload);
+                    const ru = typeof EUI18n === 'undefined' || EUI18n.lang !== 'en';
+                    hud.toast(ru ? `«${name}» сейчас нет на карте сценария.` : `${name} is not currently on this scenario's map.`);
+                }
+            }
             else if (action === 'mapLink' && payload) {
                 const ok = world.highlightEntity && world.highlightEntity(payload);
                 // A Realm link is a request to look at that Realm: the camera

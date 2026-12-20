@@ -88,27 +88,29 @@ select option { background: #15272e; color: #eee6d2; }
 #eu-left .left-block > .section-heading { padding: 0 2px 7px; border-bottom: 1px solid #aab0943b; }
 #eu-left .left-search-wrap { position: relative; z-index: 20; flex: 0 0 auto; }
 #eu-roster { margin-bottom: 0; max-height: 228px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a937c4d transparent; }
-.realm-row-wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 3px; border-bottom: 1px solid #97ab9a25; }
-.realm-row-details { align-self: center; padding: 5px 7px; border: 1px solid #aa98664d; border-radius: 3px; color: #e5d29c; background: #1c302d; font-size: 10px; }
-.realm-row-details:hover:not(:disabled) { color: #fff0bf; border-color: #d5bb7a; }
-.realm-row { display: flex; align-items: center; gap: 10px; position: relative; width: 100%; padding: 10px 7px 10px 3px; border: 0; text-align: left; background: #142a2bd4; }
+.realm-row-wrap { border-bottom: 1px solid #97ab9a25; background: #142a2bd4; }
+.realm-row-wrap:hover { background: #223a3b; }
+.realm-row-wrap.current { background: #374239e8; box-shadow: -2px 0 0 #d5bb7a; }
+.realm-row-main { position: relative; }
+.realm-row { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 10px 32px 10px 3px; border: 0; text-align: left; background: transparent; }
+.realm-row:hover, .realm-row.current { background: transparent; }
 .realm-row .realm-shield { width: 27px; height: 32px; }
 .realm-row > span { flex: 1; min-width: 0; }
 .realm-row b, .realm-row small { display: block; }
-.realm-row b { font-size: 12px; font-weight: 600; }
+.realm-row b { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
 .realm-row small { margin-top: 2px; font-size: 9px; color: #a5b1aa; }
-.realm-row > strong { font: 600 20px var(--serif); color: #d7d6b8; }
-.realm-row:hover { background: #223a3b; }
-.realm-row.current { background: #374239e8; box-shadow: -2px 0 0 #d5bb7a; }
+.realm-row > strong { flex: 0 0 auto; font: 600 20px var(--serif); color: #d7d6b8; }
+.realm-row-locate { position: absolute; right: 3px; top: 3px; display: grid; place-items: center; width: 25px; height: 25px; padding: 3px; border: 1px solid transparent; border-radius: 3px; color: #d6c596; background: transparent; }
+.realm-row-locate .eu-icon { width: 16px; height: 16px; stroke-width: 1.5; }
+.realm-row-locate:hover, .realm-row-locate:focus-visible { color: #fff0bf; border-color: #d5bb7a88; background: #334840; }
 .turn-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--gold); }
-.realm-row-diplo { grid-column: 1 / -1; padding: 1px 7px 6px 4px; background: #142a2bd4; font: 9px/1.35 var(--sans); color: #a5b1aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.realm-row-wrap:hover .realm-row-diplo { background: #223a3b; }
-.realm-row-wrap:has(.realm-row.current) .realm-row-diplo { background: #374239e8; }
-.realm-row-diplo .rd i { font-style: normal; margin-right: 3px; }
-.realm-row-diplo .rd-ally i { color: #8ee6b0; }
-.realm-row-diplo .rd-marry i { color: #e8cf8e; }
-.realm-row-diplo .rd-war i { color: #e07a6a; }
-.realm-row-diplo b { padding: 0 4px; font-weight: 400; color: #6f7d78; }
+.realm-row-diplo { display: flex; flex-wrap: wrap; gap: 3px 7px; padding: 1px 7px 6px 4px; font: 9px/1.35 var(--sans); color: #a5b1aa; }
+.realm-row-diplo .rd { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 3px; min-width: 0; }
+.realm-row-diplo .rd > .eu-tok { flex: 0 0 auto; align-self: center; }
+.realm-row-diplo .rd-names { display: inline; min-width: 0; }
+.realm-row-diplo .rd-realm { display: inline; padding: 0; border: 0; background: transparent; color: #c5d3c4; font: inherit; text-align: left; overflow-wrap: anywhere; }
+.realm-row-diplo .rd-realm:hover, .realm-row-diplo .rd-realm:focus-visible { color: #f4dc9d; text-decoration: underline; }
+.realm-row-diplo .rd-comma { color: #7c8d80; }
 .atlas-search { height: 35px; display: flex; align-items: center; padding: 0 8px; gap: 7px; border: 1px solid #8e9d8566; background: #14292ddb; border-radius: 2px; }
 .atlas-search .eu-icon { width: 14px; height: 14px; color: #afbba9; }
 .atlas-search input { width: 100%; border: 0; background: none; font-size: 10px; padding: 6px 0; outline-offset: 6px; }
