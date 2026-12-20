@@ -753,3 +753,19 @@ test('a playable live Mercenaries reaction is sent rather than saved as a draft'
     c.game._order({t:'playCard',instance:'merc',reward:'resolve',targets:{area:['SEINE']}});
     assert.equal(c.sent.length,1); assert.equal(c.sent[0].instance,'merc');
 });
+
+test('event opinion is prepared locally, confirmed only at its matching decision, and cleared after it advances', () => {
+    const c=makeController(); c.hud.setContent=v=>c.calls.push(['content',v]);
+    const preview={token:9,text:'Общее решение',variants:[{id:'yes',label:'Согласен',choices:[]},{id:'no',label:'Нет',choices:[]}]};
+    c.game.applyView(sampleActionView({eventResolution:{id:'452B',seat:1,actor:1,preview}}));
+    c.game._order({t:'prepareEventAnswer',id:'452B',reward:'yes',targets:{}});
+    assert.equal(c.sent.length,0); assert.equal(c.game._eventDraft.reward,'yes');
+    assert.equal(c.game._order({t:'confirmEventDraft'}),false);
+    const current={...preview,token:15};
+    c.game.applyView(sampleActionView({eventResolution:{id:'452B',seat:0,actor:1,decision:current}}));
+    assert.equal(c.calls.findLast(x=>x[0]==='content')[1].preparedEvent.matches,true);
+    c.game._order({t:'confirmEventDraft'});
+    assert.equal(c.sent[0].t,'answerEvent'); assert.equal(c.sent[0].decision,15); assert.equal(c.sent[0].reward,'yes');
+    c.game.applyView(sampleActionView({eventResolution:{id:'452B',seat:1,actor:1}}));
+    assert.equal(c.game._eventDraft,null);
+});

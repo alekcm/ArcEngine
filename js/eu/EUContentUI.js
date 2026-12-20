@@ -204,12 +204,18 @@ const EUContentUI = {
                 ? `<div class="ruler-compare"><div class="ruler-compare-title">Сравнение правителей</div><div class="ruler-compare-grid">${P.characterCardHtml(myMat.ruler, { label: 'Текущий (заменяется)', emptyText: 'Междуцарствие', compact: true, cls: 'is-current' })}<span class="ruler-compare-arrow" aria-hidden="true">→</span>${P.characterCardHtml(incoming, { label: 'Новый (от события)', compare: myMat.ruler, compact: true, cls: 'is-incoming' })}</div></div>`
                 : `<div class="ruler-compare">${P.characterCardHtml(incoming, { label: 'Правитель события', compact: true })}</div>`;
         }
+        const draft = view.preparedEvent?.event === pending.id ? view.preparedEvent : null;
+        const draftHtml = draft ? `<div class="event-draft"><strong>Вы заготовили мнение: ${esc(draft.label)}</strong>
+            <small>${pending.decision ? draft.matches ? 'Подтвердите, чтобы отправить решение. Сервер повторно проверит его.' : 'Условия изменились: выберите решение заново.' : 'Оно видно только вам и ещё не отправлено.'}</small>
+            ${pending.decision && draft.matches ? '<button type="button" data-confirm-event-draft>Подтвердить мнение</button>' : ''}
+            <button type="button" data-discard-event-draft>Отменить заготовку</button></div>` : '';
+        const previewHtml = !pending.decision && pending.preview && !draft ? `<div class="event-preview"><h4>Заготовить своё мнение</h4><small>Условия могут измениться. Когда наступит ваша очередь, подтвердите выбор.</small>${this.form(pending.preview, 'prepareEventAnswer', pending.id, false, pending.id, pending.option)}</div>` : '';
         const openCardBtn = card ? `<button type="button" class="event-inspect-btn" data-card-open-event="${esc(pending.id)}">Открыть карту</button>` : '';
         return `<section class="content-event ${pending.decision ? 'needs-decision' : ''}" aria-live="polite"><div class="content-event-head"><div><h3>${esc(locTitle)}</h3>${pending.title && locTitle !== pending.title ? `<small class="original-title">${esc(pending.title)}</small>` : ''}</div>${openCardBtn}</div>
             ${actorHtml}
             <p class="event-status-line">${pending.waitingBattle ? 'Сначала завершите бой (кнопка «Бой»).' : pending.decision ? 'Ваше решение' : 'Ожидаем решение: ' + esc(seat && (seat.realm ? this._realm(seat.realm, seat.name) : seat.name) || pending.seat)}</p>
             ${pending.summary ? `<p class="content-instruction">${this._eventRules(pending.id, pending.summary, pending.option)}</p>` : ''}
-            ${rulerHtml}
+            ${rulerHtml}${draftHtml}${previewHtml}
             ${pending.canWithdraw ? `<button type="button" data-withdraw-diplomacy="${esc(pending.id)}">Отозвать предложение · без затрат</button>` : ''}
             ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id, false, pending.id, pending.option) : ''}</section>`;
     },
@@ -483,6 +489,8 @@ const EUContentUI = {
         for (const button of root.querySelectorAll('[data-trade-decline]')) button.addEventListener('click', () => send({ t: 'tradePay' }));
         for (const button of root.querySelectorAll('[data-trade-pay]')) button.addEventListener('click', () => send({ t: 'tradePay',
             card: button.closest('[data-trade-card]').dataset.tradeCard, node: button.dataset.tradePay }));
+        for (const button of root.querySelectorAll('[data-confirm-event-draft]')) button.addEventListener('click', () => send({ t: 'confirmEventDraft' }));
+        for (const button of root.querySelectorAll('[data-discard-event-draft]')) button.addEventListener('click', () => send({ t: 'discardEventDraft' }));
         for (const form of root.querySelectorAll('[data-content-form]')) {
             const change = () => {
                 const reward = form.querySelector('[data-content-reward]').value;

@@ -27,7 +27,36 @@ const EUGame3D = {
     },
     _canPrepare() { return !!(this.view?.planningMode && this.player && Number.isInteger(this.playerSeat)); },
     _canInteract() { return this._isActive() || this._canPrepare(); },
+    _eventDecisionSignature(decision) {
+        return JSON.stringify([decision?.group || '', decision?.text || '', (decision?.variants || []).map(v => [v.id, (v.choices || []).map(c => c.key)])]);
+    },
+    _eventContentView(view) {
+        const draft = this._eventDraft, pending = view?.eventResolution;
+        if (!draft || !pending || draft.event !== pending.id) return view;
+        return { ...view, preparedEvent: { ...draft, matches: !!pending.decision && draft.signature === this._eventDecisionSignature(pending.decision) } };
+    },
     _order(command) {
+        if (command?.t === 'prepareEventAnswer') {
+            const pending = this._liveView?.eventResolution, preview = pending?.preview;
+            const variant = preview?.variants?.find(v => v.id === command.reward);
+            if (!variant || pending.id !== command.id) return false;
+            this._eventDraft = { event: pending.id, code: typeof EUNet !== 'undefined' ? EUNet.code : null, seat: this.playerSeat, realm: this.player, signature: this._eventDecisionSignature(preview), reward: command.reward, targets: command.targets || {}, label: variant.label || variant.id };
+            this.hud.setContent?.(this._eventContentView(this.view));
+            this.hud.toast('Мнение заготовлено только для вас. Подтвердите его, когда наступит очередь решения.');
+            return true;
+        }
+        if (command?.t === 'discardEventDraft') {
+            this._eventDraft = null; this.hud.setContent?.(this._eventContentView(this.view)); return true;
+        }
+        if (command?.t === 'confirmEventDraft') {
+            const draft = this._eventDraft, pending = this._liveView?.eventResolution;
+            if (!draft || pending?.id !== draft.event || !pending.decision || draft.signature !== this._eventDecisionSignature(pending.decision)) {
+                this.hud.toast('Решение изменилось. Выберите вариант заново.'); return false;
+            }
+            const sent = this.client.send({ t: 'answerEvent', event: draft.event, decision: pending.decision.token, reward: draft.reward, targets: draft.targets });
+            if (sent !== false) draft.sentToken = pending.decision.token;
+            return sent;
+        }
         // A live Reaction is not a draft, even when planning another Turn.
         const liveCard = command?.t === 'playCard' && this._liveView?.hand?.find(c => c.instance === command.instance);
         if (liveCard?.id?.startsWith('MIL-04-') && liveCard.canPlay) return this.client.send(command);
@@ -99,6 +128,7 @@ const EUGame3D = {
         if (hud.bindMapHints && world._labelRoot) hud.bindMapHints(world._labelRoot);
         this.selected = null; this.selectedArea = null; this.selectedArmy = null;
         this.selectedNavy = null; this.selectedTradeNode = null; this.selectedSea = null;
+        this._eventDraft = null;
         this.moveMode = false; this.navalMode = false; this._eventMapKey = ''; this._eventMapTargets = null;
         clearTimeout(this._startTimer); this._startTimer = 0; this._pendingStart = null; this._entered = false; this._feedSeen = null; this._lastLogSeq = 0; this._plan = null; this._planOwner = null; this._planPrompted = false; this._planSent = null; this._planUncertain = false; this._planCheck = null; this._planCheckedSeq = null; this._stopAutoBot();
         hud.onAction(action => this.action(action));
@@ -689,6 +719,11 @@ const EUGame3D = {
     applyView(view) {
         if (!view || view.rooms) return;
         this.view = view; this._liveView = view;
+        const draftSeat = (view.seats || []).find(s => s.you);
+        if (this._eventDraft && (this._eventDraft.event !== view.eventResolution?.id
+            || this._eventDraft.code !== (typeof EUNet !== 'undefined' ? EUNet.code : null)
+            || (draftSeat && (draftSeat.seat !== this._eventDraft.seat || draftSeat.realm !== this._eventDraft.realm))
+            || (this._eventDraft.sentToken != null && view.eventResolution?.decision?.token !== this._eventDraft.sentToken))) this._eventDraft = null;
         if (view.phase !== 'lobby' && this._pendingStart) this._cancelStart();
         const year = Number(view.opts?.startYear || 1444);
         if (this.map.year !== year) {
@@ -785,7 +820,7 @@ const EUGame3D = {
         this.hud.setHand(view.hand || []);
         this.hud.setEvents(view.events && view.events.cards || [], !!canAct && eventsTaken < eventsNeeded);
         this.hud.setDrawTaken(drawTaken);
-        if (this.hud.setContent) this.hud.setContent(view);
+        if (this.hud.setContent) this.hud.setContent(this._eventContentView(view));
         this._syncEventMapTargets(view);
         this.hud.setControls({
             canAct: !!canAct, phase: turnPhase, isHost,

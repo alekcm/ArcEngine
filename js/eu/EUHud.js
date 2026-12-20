@@ -2002,7 +2002,7 @@ const EUHud = {
         const seat = this._mySeat(view);
         const mat = Number.isInteger(seat) && view.mats ? view.mats[seat] : null;
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
-        const key = JSON.stringify([view.missions, view.eventResolution, view.displayActions, view.trade, view.peace, view.diplo,
+        const key = JSON.stringify([view.missions, view.eventResolution, view.preparedEvent, view.displayActions, view.trade, view.peace, view.diplo,
             view.battles, view.ideas, view.economy, view.army?.reserve, view.characters, view.religion?.religion, view.religion?.areas, view.empire?.emperor,
             view.empire?.mine, view.curia?.controller, view.npr?.enemies, view.powerStruggles, view.battleground, view.battlegroundProvinces, view.turn?.phase, view.turn?.seat,
             mat?.ducats, mat?.stability, mat?.monarch, mat?.ruler, mat?.interest?.length, mat?.hasPassed, view.action?.events, lang]);

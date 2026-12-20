@@ -438,3 +438,46 @@ test('server advances deterministic peace steps as one undoable command, stoppin
         assert.ok(!back.view.log.some(row=>row.kind==='peaceStep'), 'entire automatic chain is undone');
     } finally { a.close(); b.close(); }
 });
+
+test('undo after the Stability card restores its card, cost, stability and unrest', async () => {
+    const { contentTable } = await import('./eu-content-support.mjs');
+    const P=contentTable(['england','france']), m=P.s.mats[0];
+    m.stability=1; m.monarch.adm=10; m.towns[0].unrest=true;
+    P.s.hands[0]=[{id:'ADM-06-1',instance:'stability-card',paid:true}];
+    P.s.decks.ADM.draw=P.s.decks.ADM.draw.filter(id=>id!=='ADM-06-1');
+    const target=P.View.build(P.s,0).hand[0].play.variants[0].choices[0].options[0];
+    const town=m.towns[0].name;
+    const a=client(); await a.open(); a.send({t:'create',name:'А'}); const join=await a.next('joined'); await a.next('view');
+    const b=client(); await b.open(); b.send({t:'join',code:join.code,name:'Б'}); await b.next('joined');
+    try {
+        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do { ack=await a.next('ack'); } while(ack.cmd!=='load');
+        const play=await a.act({t:'playCard',instance:'stability-card',reward:'resolve',targets:{unrest:[target]}});
+        assert.equal(play.ok,true,play.reason); assert.equal(play.view.mats[0].stability,2); assert.equal(play.view.mats[0].monarch.adm,6);
+        const undo=await a.act({t:'undo',steps:1}); assert.equal(undo.ok,true,undo.reason);
+        assert.equal(undo.view.mats[0].stability,1); assert.equal(undo.view.mats[0].monarch.adm,10);
+        assert.ok(undo.view.hand.some(c=>c.instance==='stability-card'));
+        assert.ok(undo.view.mats[0].towns.find(t=>t.name===town).unrest);
+    } finally { a.close(); b.close(); }
+});
+
+test('collective event previews are private and never apply an answer before confirmation', async () => {
+    const {contentTable}=await import('./eu-content-support.mjs');
+    const P=contentTable(['england','france','castile']);
+    for(const m of Object.values(P.s.mats)) { m.monarch.adm=6; m.monarch.mil=6; }
+    P.s.eventDisplay=[{id:'452B',faceUp:true,ducats:0}];
+    assert.equal(P.run({t:'takeEvent',event:'452B'}).ok,true);
+    const a=client(); await a.open(); a.send({t:'create',name:'А'}); const join=await a.next('joined'); await a.next('view');
+    const b=client(); await b.open(); b.send({t:'join',code:join.code,name:'Б'}); await b.next('joined');
+    const c=client(); await c.open(); c.send({t:'join',code:join.code,name:'В'}); await c.next('joined');
+    try {
+        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do { ack=await a.next('ack'); } while(ack.cmd!=='load');
+        const check=await b.act({t:'say',text:'ожидаю'}); assert.equal(check.ok,true,check.reason);
+        assert.ok(check.view.eventResolution.preview); assert.equal(check.view.eventResolution.decision,undefined);
+        assert.equal(check.view.mats[1].monarch.adm,6);
+        const actor=await a.act({t:'answerEvent',event:'452B',decision:P.s.contentEvent.question.token,reward:'0'});
+        assert.equal(actor.ok,true,actor.reason); assert.equal(actor.view.mats[1].monarch.adm,6);
+        const guest=await b.act({t:'say',text:'проверка'}); assert.ok(guest.view.eventResolution.decision);
+        const accepted=await b.act({t:'answerEvent',event:'452B',decision:guest.view.eventResolution.decision.token,reward:'0'});
+        assert.equal(accepted.ok,true,accepted.reason); assert.equal(accepted.view.mats[1].monarch.adm,3);
+    } finally { a.close(); b.close(); c.close(); }
+});

@@ -17563,13 +17563,41 @@ function scriptBegin(state, card, slot, seat, cmd) {
     if (mat.bot && !cmd.source) state.contentEvent.beforeEffects = scriptEffectFingerprint(state);
     return scriptRun(state);
 }
+/** Preview only the recipient's next decision within the same each-group.
+ * The clone cannot spend resources, consume live RNG, or expose another hand.
+ * All choices must be confirmed and revalidated at the actual decision. */
+function scriptGroupPreview(state, seat) {
+    const p = state.contentEvent, q = p?.question;
+    if (p?.source !== 'event' || !q || q.seat === seat || !state.mats[seat] || state.mats[seat].bot) return null;
+    const match = String(q.task?.scope || '').match(/^(.*\/\d+)-\d+$/);
+    if (!match) return null;
+    const prefix = match[1] + '-', realm = state.mats[seat].id;
+    const tasks = p.tasks.filter(t => t.who === realm && String(t.scope || '').startsWith(prefix));
+    // Do not speculate through effects, draws, or dice: that could leak future
+    // hidden information or depend on earlier recipients' decisions.
+    if (!tasks.length || tasks[0].step?.op !== 'choice') return null;
+    try {
+        const copy = EUState.clone(state), pending = copy.contentEvent;
+        pending.question = null;
+        pending.tasks = JSON.parse(JSON.stringify(tasks));
+        pending.tasks.push({ who: realm, scope: tasks[0].scope, step: { op: 'choice', choices: [{ id: '__preview_end__', steps: [] }] } });
+        copy.procedureQueue = []; copy.hreElectionQueue = []; copy.alliedReturnQueue = [];
+        scriptRun(copy);
+        const next = copy.contentEvent?.question;
+        if (!next || next.seat !== seat || next.choices?.some(c => c.id === '__preview_end__')) return null;
+        return scriptView(copy, seat).decision || null;
+    } catch { return null; }
+}
 function scriptView(state, seat) {
     const p = state.contentEvent, q = relationGainQuestion(state, p.question), card = eventById(p.id) || { title: p.title, text: p.title, options: [] };
     const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle, ...(p.option ? { option: p.option } : {}) };
     if (p.source === 'diplomacy' && p.actor === seat && !p.offer.accepted) {
         Object.assign(out, { canWithdraw: true, summary: p.offer.contract === 1 ? diplomaticDealLabel(state, p.offer) : q?.task.step.label });
     }
-    if (!q || seat !== q.seat) return out;
+    if (!q || seat !== q.seat) {
+        const preview = scriptGroupPreview(state, seat);
+        return preview ? { ...out, preview } : out;
+    }
     const label = p.source === 'peaceOffer' && !p.offer.accepted ? peaceOfferLabel(state, p.offer)
         : q.task.step.label || card.options?.find(o => o.key === p.option)?.text || card.text || card.title;
     const short = q.task.step.op === 'realmReligion' ? { marriage: 'Снять один брак', remove: 'Снять влияние', place: 'Разместить влияние', unrest: 'Добавить беспокойство' }[q.task.step.stage]
@@ -17581,7 +17609,8 @@ function scriptView(state, seat) {
             count: q.count, repeated: q.repeated, optional: q.optional, minimum: q.minimum || 0, options: q.choices.map(c => c.id), labels: Object.fromEntries(q.choices.map(c => [c.id, c.label])) }] }]
             : q.kind === 'legacy' ? [{ id: 'resolve', label, choices: q.targets }]
                 : scriptSpecialView(state, q);
-    return { ...out, decision: { token: q.token, text: label, variants, ...(q.task.step.op === 'battleCasualties' ? { kind: 'battleCasualties', remaining: q.task.step.hits } : {}) } };
+    const group = String(q.task?.scope || '').match(/^(.*\/\d+)-\d+$/)?.[1];
+    return { ...out, decision: { token: q.token, text: label, variants, ...(group ? { group } : {}), ...(q.task.step.op === 'battleCasualties' ? { kind: 'battleCasualties', remaining: q.task.step.hits } : {}) } };
 }
 function diplomaticDealLog(offer) {
     if (offer.contract !== 1) return offer;

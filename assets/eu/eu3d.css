@@ -1769,3 +1769,6 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .battle-loss-choice .content-variant-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .battle-loss-choice [data-content-pick] { flex: 1 1 180px; min-height: 46px; text-align: left; }
 .battle-loss-help { color: #c9c1a9; font-size: .9em; line-height: 1.4; }
+
+.event-draft, .event-preview { display: grid; gap: 8px; padding: 12px; margin: 10px 0; border: 1px solid #ac9862; background: #1b3337; }
+.event-draft small, .event-preview small { color: #c9c1a9; }
