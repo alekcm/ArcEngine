@@ -902,8 +902,9 @@ const EUGame3D = {
         if (!this._feedSeen || (log.length && Math.max(...counts.keys()) < this._lastLogSeq)) {
             this._feedPendingEvent = null; this._feedSeen = counts; this._lastLogSeq = log.length ? Math.max(...counts.keys()) : 0; return;
         }
-        for (const { row, seq, n } of current) {
+        for (const [index, { row, seq, n }] of current.entries()) {
             if (n <= (this._feedSeen.get(seq) || 0) || !interesting.has(row.kind)) continue;
+            if (this.hud?._isNestedBotPass?.(row, index, log)) continue;
             const d = row.data || {};
             if (row.kind === 'event') this._feedPendingEvent = null;
             if (row.kind === 'eventPending') {

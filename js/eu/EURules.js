@@ -14664,6 +14664,10 @@ EURules.add('botPass', {
         }
         const res = EURules.apply(state, { t: 'pass' }, { seat: ctx.seat, now: ctx.now });
         if (!res.ok) return res;
+        // The delegated player Pass is implementation detail: this command
+        // records the bot's real reward in its own journal entry below.
+        const nestedPass = state.log.findIndex(row => row.kind === 'pass' && row.data === res.result?.log?.data);
+        if (nestedPass >= 0) state.log.splice(nestedPass, 1);
         // A bot has no treasury to spend, so the Ducats ladder is put back; the
         // printed reward of a bot's Pass is Bot Power.
         mat.ducats = ducats;

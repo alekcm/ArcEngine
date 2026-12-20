@@ -1076,6 +1076,15 @@ const EUHud = {
         return { realmId, realmName: kind === 'phase' ? '' : realmName, actorName: kind === 'phase' ? '' : (seat?.name || realmName), headline, detail, detailHtml, nav, term, peace, kind, isBot: kind !== 'phase' && !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
     },
 
+    // Older games can contain the delegated player Pass followed by botPass's
+    // own entry. Keep the latter (it has the correct bot reward).
+    _isNestedBotPass(row, index, log) {
+        if (row?.kind !== 'pass') return false;
+        return log.slice(index + 1).some(next => Number(next.seq) - Number(row.seq) <= 2
+            && Number(next.seq) >= Number(row.seq) && next.kind === 'bot'
+            && next.seat === row.seat && next.data?.action === 'Pass' && !next.data?.cmd);
+    },
+
     _renderLog(view, seats) {
         const el = this.root.querySelector('[data-log]');
         if (!el) return;
@@ -1083,7 +1092,8 @@ const EUHud = {
         const raw = view.log || [];
         // Distinct actions can have identical timestamps, kinds and names. Do
         // not collapse them: the journal is the recovery path after notifications.
-        const dedup = raw.slice(-400).reverse().filter(row => !(row.kind === 'bot' && row.data?.cmd));
+        const dedup = raw.filter((row, index) => !this._isNestedBotPass(row, index, raw))
+            .slice(-400).reverse().filter(row => !(row.kind === 'bot' && row.data?.cmd));
         el.innerHTML = dedup.map(row => {
             const f = this.formatLogEntry(row, seats, view);
             const shield = f.realmId ? P.shield(f.realmId, 'log-shield') : '';
