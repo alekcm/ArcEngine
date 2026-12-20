@@ -44,6 +44,9 @@ const CITY_BUILDING_BY_LOC = {
     15: 'gorthurGvaed', 16: 'duvod', 17: 'stygga', 18: 'ardModron',
 };
 const CITY_BUILDINGS = new Map(REGIONS.flatMap(r => r.buildings.map(b => [b.kind, b])));
+// Glenmore's action strip lies south of the city roofs. Keep its pick oval compact and
+// biased toward the printed city/panel instead of catching the forest above it.
+const CITY_HIT_OVERRIDES = { 12: { rx: 0.65, rz: 0.96, shiftZ: -0.18 } };
 function cityHitWorld(n) {
     const building = CITY_BUILDINGS.get(CITY_BUILDING_BY_LOC[n]);
     return building ? imageWorld([building.x, building.y]) : pinWorld(n);
@@ -288,7 +291,9 @@ export class Board {
         // transformed scale can introduce an unintended vertical extent).
         // Sized to span the city, its printed action/name panel and the adjacent terrain badge,
         // matching the broad area requested (rather than merely the building's own footprint).
-        const segments = 48, rx = 0.9, rz = 1.35;
+        const segments = 48;
+        const hitShape = CITY_HIT_OVERRIDES[n] || {};
+        const rx = hitShape.rx ?? 0.9, rz = hitShape.rz ?? 1.35;
         const disc = new BABYLON.Mesh('pin' + n, scene);
         const positions = [0, 0, 0], indices = [];
         for (let i = 0; i < segments; i++) {
@@ -303,7 +308,7 @@ export class Board {
         const hitCenter = cityHitWorld(n);
         // Start just above the printed board. resnap() later places in-board hit areas at the
         // actual foundation height under their city center; off-board Skellige pins stay here.
-        disc.position.set(hitCenter.x, 0.006, hitCenter.z);
+        disc.position.set(hitCenter.x, 0.006, hitCenter.z + (hitShape.shiftZ || 0));
         disc.visibility = 0.0001; disc.isPickable = true; disc.metadata = { loc: n };
         this.pins[n] = disc;
         const ring = BABYLON.MeshBuilder.CreateTorus('ring' + n, { diameter: 0.62, thickness: 0.05, tessellation: 40 }, scene);

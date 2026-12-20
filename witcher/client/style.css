@@ -447,6 +447,13 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.action .terr { left: 8px; top: 754px; width: 136px; height: 136px; }
 .card.action .emblem { left: 486px; top: 4px; width: 86px; height: 84px; }
 .card.action .strip { left: 18px; top: 26px; width: 96px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.card.action.mage-grey .strip { left: 28px; width: 72px; }
+.card.action.mage-grey .g.slash { width: 48px; }
+.card.action.mage-grey .g.shield { width: 42px; }
+.card.action.mage-grey .g.draw b { font-size: 38px; }
+.card.action.mage-grey .g.tray, .card.action.mage-grey .g.stack { width: 44px; }
+.card.action.mage-grey .g.energy, .card.action.mage-grey .g.dice { width: 40px; height: 40px; }
+.card.action.mage-grey .g.top, .card.action.mage-grey .g.ret { width: 44px; }
 .card .g.slash { width: 64px; height: auto; margin: -3px 0; }
 .card .g.shield { width: 52px; height: auto; margin: 4px 0; }
 .card .g.draw { display: flex; flex-direction: column; align-items: center; }
