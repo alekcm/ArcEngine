@@ -96,7 +96,7 @@ const EUGame3D = {
         if (hud.bindMapHints && world._labelRoot) hud.bindMapHints(world._labelRoot);
         this.selected = null; this.selectedArea = null; this.selectedArmy = null;
         this.selectedNavy = null; this.selectedTradeNode = null; this.selectedSea = null;
-        this.moveMode = false; this.navalMode = false;
+        this.moveMode = false; this.navalMode = false; this._eventMapKey = ''; this._eventMapTargets = null;
         clearTimeout(this._startTimer); this._startTimer = 0; this._pendingStart = null; this._entered = false; this._feedSeen = null; this._lastLogSeq = 0; this._plan = null; this._planOwner = null; this._planPrompted = false; this._planSent = null; this._planUncertain = false; this._planCheck = null; this._planCheckedSeq = null; this._stopAutoBot();
         hud.onAction(action => this.action(action));
         if (hud.onPlan) hud.onPlan((action, draft) => this.planAction(action, draft));
@@ -715,6 +715,7 @@ const EUGame3D = {
         if (this.player && this.map.realms[this.player]) this.hud.setRealm(this.map.realms[this.player]);
 
         if (view.phase === 'lobby' || !this.player) {
+            this._syncEventMapTargets({});
             this._syncPlan(view);
             this._stopAutoBot();
             this.hud.setStats({ ducats: '—', manpower: '—', stability: '—', prestige: '—', army: '—', provinces: '—', adm: '—', dip: '—', mil: '—' });
@@ -782,6 +783,7 @@ const EUGame3D = {
         this.hud.setEvents(view.events && view.events.cards || [], !!canAct && eventsTaken < eventsNeeded);
         this.hud.setDrawTaken(drawTaken);
         if (this.hud.setContent) this.hud.setContent(view);
+        this._syncEventMapTargets(view);
         this.hud.setControls({
             canAct: !!canAct, phase: turnPhase, isHost,
             canDraw: turnPhase === 'draw' && !drawTaken,
@@ -1011,9 +1013,31 @@ const EUGame3D = {
         this.hud.setGuide(banner, steps);
     },
 
+    _syncEventMapTargets(view) {
+        const decision = view.eventResolution?.decision;
+        const variants = decision?.variants || [];
+        const choices = variants.length === 1 && variants[0].id === 'resolve' ? variants[0].choices || [] : [];
+        const target = choices.length === 1 && choices[0].key === 'pick' ? choices[0] : null;
+        const options = target?.options || [];
+        const names = options.length && options.every(n => this.map.provinceByName[n]) ? options : [];
+        const key = names.length ? JSON.stringify([view.eventResolution.id, decision.token, names]) : '';
+        if (key === this._eventMapKey) return;
+        if (this._eventMapKey && this.world.showMoveTargets) this.world.showMoveTargets([]);
+        this._eventMapKey = key;
+        this._eventMapTargets = key ? { names: new Set(names), decision: decision.token } : null;
+        if (key && this.world.showMoveTargets) {
+            this.world.showMoveTargets(names, null, { provinceTargets: true });
+            this.hud.toast?.('Выберите подсвеченный город на карте или в списке события.');
+        }
+    },
+
     select(meta) {
         if (!meta) return;
         if (this._lobbyPickFromBoard(meta)) return;
+        if (this._eventMapTargets && ['eventProvince', 'province'].includes(meta.kind) && this._eventMapTargets.names.has(meta.name)) {
+            if (this.hud.pickEventProvince?.(meta.name, this._eventMapTargets.decision)) this.hud.toast('Цель выбрана. Подтвердите решение в окне события.');
+            return;
+        }
         if (meta.kind === 'empty') {
             if (this.moveMode || this.navalMode || this.pendingAreaAct) {
                 this._exitModes();
@@ -1425,7 +1449,9 @@ const EUGame3D = {
             if (!atWarWithOwner && active && (isNpr || Object.values(v.mats || {}).some(m => m && m.id === owner))) {
                 actions.push({ confirmWar: owner, warName: P.realm(owner), npr: isNpr, icon: 'swords', label: T('info.declareWar', null, 'Объявить войну'), cost: `${v.diplo?.warPower ?? 1} MIL`, danger: true });
             }
-            actions.push({ act: 'openDiplo', icon: 'quill', label: T('info.openDiplo', null, 'Дипломатия') });
+            // Monetary and territorial deals require a second player Realm.
+            if (!isNpr && Object.values(v.mats || {}).some(m => m && m.id === owner && !m.bot))
+                actions.push({ act: 'openDiplo', icon: 'quill', label: T('info.openDiplo', null, 'Дипломатия') });
         }
         return actions;
     },

@@ -2345,7 +2345,7 @@ const EUWorld3D = {
             ring.material.alpha = preview ? .55 : .95;
             ring.isPickable = !preview;
             if (!preview) {
-                ring.metadata = { kind: 'area', name: p.area };
+                ring.metadata = opts.provinceTargets ? { kind: 'eventProvince', name: p.name } : { kind: 'area', name: p.area };
                 this._pulseMeshes.push(ring);
             }
             this._moveMarks.push(ring);

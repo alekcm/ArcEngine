@@ -338,6 +338,13 @@ const EUMap = {
                 if (spot) coast = null;
             }
             if (!spot) continue;
+            // The strait border can snap Tangiers across the water to Iberia.
+            // Keep the Moroccan ports at their geographic anchors in that case.
+            if (['Tangiers', 'Ceuta'].includes(p.name) && spot[1] > oz + 10) {
+                const local = this.nearestCoast(atlas, ox, oz, accept);
+                p.coast = { x: local.x, z: local.z };
+                continue;
+            }
             p.x = Math.round(spot[0] * 10) / 10; p.z = Math.round(spot[1] * 10) / 10;
             p.printedX = ox; p.printedZ = oz;
             if (!coast) coast = this.nearestCoast(atlas, p.x, p.z, accept);

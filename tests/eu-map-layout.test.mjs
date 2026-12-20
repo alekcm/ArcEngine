@@ -117,7 +117,8 @@ test('port towns stand at the coast of their own Sea Zone; two-sea ports where t
             if (!b.pair || !b.pair.map(key).every(z => p.ports.map(key).includes(z))) continue;
             for (const e of [b.pts[0], b.pts[b.pts.length - 1]]) best = Math.min(best, Math.hypot(e[0] - p.x, e[1] - p.z));
         }
-        assert.ok(best < 25, `${p.name} (${p.ports.join('/')}) is ${best | 0} from its border end`);
+        // Tangiers stays on the Moroccan bank rather than crossing the narrow strait.
+        assert.ok(best < (p.name === 'Tangiers' ? 35 : 25), `${p.name} (${p.ports.join('/')}) is ${best | 0} from its border end`);
     }
 });
 
@@ -136,4 +137,16 @@ test('map exposes the gold flag for every Province on both board sides', () => {
     }
     assert.equal(get('EUMap.build(1444).areaByName["NEW GRANADA"].gold'), true);
     assert.equal(get('EUMap.build(1618).provinceByName["New Grenada"].gold'), true);
+});
+
+
+test('Moroccan strait ports remain south of Gibraltar after coastal snapping', () => {
+    for (const year of [1444, 1618]) {
+        const { get } = build();
+        const p = get(`EUMap.build(${year})`).provinceByName;
+        for (const name of ['Tangiers', 'Ceuta']) {
+            assert.equal(p[name].area, 'NORTHERN MOROCCO');
+            assert.ok(p[name].z < p.Gibraltar.z, `${year}: ${name} is south of Gibraltar`);
+        }
+    }
 });

@@ -1760,3 +1760,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .income-indicator:hover .income-tooltip, .income-indicator:focus .income-tooltip { display:block; }
 .income-tooltip div { display:flex; justify-content:space-between; gap:10px; padding-top:4px; }
 .income-tooltip small { display:block; margin-top:6px; color:#adbbb0; }
+
+/* Realm dossiers are a central workspace, not a narrow map inspector. */
+#eu-card-dialog.realm-dossier-wide { width: calc(100vw - 36px); max-width: none; max-height: calc(100vh - 36px); }
+.realm-dossier-content { padding: 28px clamp(20px, 5vw, 72px); max-width: 1400px; margin: auto; }

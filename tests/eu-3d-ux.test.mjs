@@ -455,6 +455,17 @@ test('EUHud init renders translated stat/phase labels, power pills, 6 tabs, and 
     assert.match(html, /data-i18n-html="lobby\.subtitle"/);
     assert.match(html, /data-i18n-placeholder="lobby\.codePlaceholder"/);
 
+    hud.showRealm({ id: 'byzantium', isPr: false, badges: [], actions: [], cities: [], allies: [] }, true);
+    assert.equal(hud._els.dialog.open, true);
+    assert.match(hud._els.dialogBody.innerHTML, /realm-dossier-content/);
+    assert.equal(hud._dialogKind, 'realm');
+    hud.showRealm({ id: 'byzantium', isPr: false, badges: [], actions: [], cities: [], allies: [] }, false);
+    assert.equal(hud._els.dialog.open, true);
+    hud.closeDialog();
+    assert.equal(hud._els.dialog.open, false);
+    hud.showRealm({ id: 'byzantium', isPr: false, badges: [], actions: [], cities: [], allies: [] }, false);
+    assert.equal(hud._els.dialog.open, false, 'background updates do not reopen a closed dossier');
+
     // openRecruit binds listeners on the fresh .recruit-dialog child, never stacking on dialogBody.
     const bodyListenersBefore = hud._els.dialogBody.listeners.length;
     const v = sampleActionView();
@@ -711,4 +722,27 @@ test('tutorial mission reward choices use localized terms and interactive glossa
     assert.match(html, /data-term="influence"/i);
     assert.match(html, /data-term="alliance"/i);
     assert.doesNotMatch(html, /\[Claim\]|\[Influence\]/);
+});
+
+
+test('event province targets are highlighted and map clicks fill the decision without submitting', () => {
+    const c = makeController(), picked = [];
+    c.hud.pickEventProvince = (name, token) => { picked.push([name, token]); return true; };
+    const eventResolution = { id: 'EVENT', decision: { token: 17, variants: [{ id: 'resolve', choices: [{ key: 'pick', options: ['Edirne', 'Wien'], count: 1 }] }] } };
+    c.game.applyView(sampleActionView({ eventResolution }));
+    assert.ok(c.calls.some(x => x[0] === 'moveTargets' && x[2]?.provinceTargets));
+    c.game.select({ kind: 'eventProvince', name: 'Wien' });
+    assert.deepEqual(picked, [['Wien', 17]]);
+    assert.equal(c.sent.length, 0, 'selection still requires confirmation');
+    c.game.applyView(sampleActionView({ eventResolution: null }));
+    assert.equal(c.game._eventMapTargets, null);
+});
+
+test('province diplomacy shortcut is not offered for non-player realms', () => {
+    const c = makeController(); c.game.applyView(sampleActionView());
+    const p = c.map.provinceByName.Wien;
+    const npr = c.game._areaActions('AUSTRIA', p, { owner: 'npr', npr: 'byzantium' });
+    assert.ok(!npr.some(a => a.act === 'openDiplo'));
+    const pr = c.game._areaActions('AUSTRIA', p, { owner: 'austria' });
+    assert.ok(pr.some(a => a.act === 'openDiplo'));
 });

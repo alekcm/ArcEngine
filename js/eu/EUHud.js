@@ -273,7 +273,7 @@ const EUHud = {
         this._els.referenceCard.addEventListener('click', event => { if (event.target === this._els.referenceCard) this._els.referenceCard.close(); });
         this._els.dialog.addEventListener('close', () => {
             this._hideCodex(true);
-            if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
+            if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide', 'realm-dossier-wide');
             this._missionEdges = null;
             this._dialogCard = null; this._dialogKind = null;
             if (this._lastFocus && this._lastFocus.isConnected) this._lastFocus.focus();
@@ -385,7 +385,7 @@ const EUHud = {
             const open = this.root.classList.toggle('drawer-open'); b.setAttribute('aria-expanded', String(open));
             return;
         }
-        if (d.tab) { this.setTab(d.tab); return; }
+        if (d.tab) { if (this._dialogKind === 'realm') this.closeDialog(); this.setTab(d.tab); return; }
         if (d.openTab) { this.setTab(d.openTab); return; }
         if ('fullscreen' in d) { this.toggleFullscreen(); return; }
         if (d.lang && typeof EUI18n !== 'undefined' && EUI18n.set) { EUI18n.set(d.lang); this._repaintLanguage(); return; }
@@ -469,6 +469,7 @@ const EUHud = {
             this._onEvent({ event: d.eventPick, option: d.eventOutcome || this._eventChoices[d.eventPick] || '',
                 ...(other ? { other: Number(other.value) } : {}) }); this.closeDialog();
         }
+        if (this._dialogKind === 'realm' && (d.provinceGo || d.areaGo || d.tradeGo || d.seaGo || d.forceType || d.infoAct || d.highlightRealm || d.confirmWar)) this.closeDialog();
         if (d.provinceGo && this._onViewAction) {
             this._onViewAction('province', d.provinceGo); this._els.results.hidden = true; this._els.search.value = '';
         }
@@ -2398,7 +2399,8 @@ const EUHud = {
     },
     closeDialog() {
         this._dialogRealmCard = null;
-        if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
+        if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide', 'realm-dossier-wide');
+        this._dialogKind = null; this._dialogCard = null;
         this._missionEdges = null;
         if (this._els.dialog.open) this._els.dialog.close();
     },
@@ -2818,10 +2820,28 @@ const EUHud = {
         const citiesHtml = data.cities.length
             ? `<div class="dossier-section"><h4>${P.icon('castle')} ${P.esc(L('realm.citiesOwned'))} (${data.cities.length})</h4><div class="area-city-list">${data.cities.map(p => `<button type="button" data-province-go="${P.esc(p.name)}">${P.shield(id)}<span><b class="${p.capital ? 'is-capital' : ''}">${P.esc(P.city(p.name))}</b><small>${P.esc(P.area(p.area))}${p.occupiedBy ? ' · ' + P.esc(L('info.occupied')) + ': ' + P.esc(P.realm(p.occupiedBy)) : ''}</small></span>${P.icon('arrow')}</button>`).join('')}</div></div>`
             : '';
-        this._els.info.innerHTML = `<div class="province-heading dossier-heading">${P.shield(id, 'dossier-shield')}<div><span class="eyebrow">${P.esc(data.isPr ? L('realm.dossier') : L('realm.nprEyebrow'))}</span><h3>${P.esc(title)}</h3>${data.subtitle ? `<small>${P.esc(data.subtitle)}</small>` : ''}</div></div>
+        const html = `<div class="province-heading dossier-heading">${P.shield(id, 'dossier-shield')}<div><span class="eyebrow">${P.esc(data.isPr ? L('realm.dossier') : L('realm.nprEyebrow'))}</span><h3>${P.esc(title)}</h3>${data.subtitle ? `<small>${P.esc(data.subtitle)}</small>` : ''}</div></div>
             ${badges ? `<div class="inspector-badges">${badges}</div>` : ''}
             ${quickBtns}${actions}${body}${citiesHtml}`;
-        if (open) this.setTab('info');
+        if (open || (this._dialogKind === 'realm' && this._els.dialog.open)) {
+            this._els.dialogBody.innerHTML = `<div class="realm-dossier-content" id="eu-dialog-title">${html}</div>`;
+            this._dialogKind = 'realm'; this._dialogCard = null;
+            this._els.dialog.classList.add('realm-dossier-wide');
+            if (!this._els.dialog.open) { this._lastFocus = document.activeElement; this._els.dialog.showModal(); }
+        }
+    },
+    /** Fill a pending Event target, but leave the final confirmation to the player. */
+    pickEventProvince(name, decision) {
+        const forms = this.root.querySelectorAll('[data-content-form="answerEvent"]');
+        for (const form of forms) {
+            if (Number(form.dataset.contentDecision) !== Number(decision)) continue;
+            const selects = Array.from(form.querySelectorAll('[data-content-target="pick"]')).filter(el => !el.disabled);
+            const field = selects.find(el => !el.value) || selects[0];
+            if (!field || !Array.from(field.options).some(option => option.value === name)) return false;
+            field.value = name; field.dispatchEvent(new Event('change', { bubbles: true }));
+            return true;
+        }
+        return false;
     },
     _hreText(hre, left) {
         const L = (key, vars) => t(key, vars);
