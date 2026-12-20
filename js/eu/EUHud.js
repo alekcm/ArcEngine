@@ -908,8 +908,8 @@ const EUHud = {
             const roles = { ruler:'правителя', general:'генерала', admiral:'адмирала', advisor:'советника' };
             headline = 'Назначил ' + (roles[d.as] || 'персонажа'); detail = P.characterName(d.name || '');
             detailHtml = P.esc(detail) + (d.where ? ' · ' + (location(d.where) || P.esc(P.entity(d.where))) : '') + (d.card ? ' · ' + cardLink(d.card) : '');
-        } else if (['colonize', 'colony', 'explore'].includes(kind)) {
-            headline = kind === 'explore' ? 'Исследовал территорию' : kind === 'colonize' ? 'Колонизировал территорию' : 'Развил колонию';
+        } else if (['colonize', 'colony', 'explore', 'exploreRoll'].includes(kind)) {
+            headline = kind === 'explore' ? 'Исследовал территорию' : kind === 'exploreRoll' ? 'Бросил кубик разведки' : kind === 'colonize' ? 'Колонизировал территорию' : 'Развил колонию';
             const raw = d.area || d.where; detail = raw ? P.entity(raw) : '';
             detailHtml = raw ? location(raw) || P.esc(detail) : '';
             if (d.colonists != null) detailHtml += ` · колонистов: ${P.esc(d.colonists)}`;
@@ -983,7 +983,7 @@ const EUHud = {
             : area ? { kind: 'area', id: area, label: P.area(area) } : sea ? { kind: 'sea', id: sea, label: P.sea(sea) }
                 : ['declareWar', 'warOnNpr', 'war', 'alliance', 'marriage', 'subjugate', 'diplomacy'].includes(kind) || kind === 'bot' && ['War', 'Alliance', 'Marriage'].includes(d.action)
                     ? (d.target || d.realm || d.npr ? { kind: 'realm', id: d.target || d.realm || d.npr, label: P.realm(d.target || d.realm || d.npr) } : null) : null;
-        const terms = { event:'event', eventPending:'event', move:'act.move', recruit:'act.recruit', naval:'act.naval', siege:'act.siege', war:'act.declareWar', declareWar:'act.declareWar', warOnNpr:'act.declareWar', research:'idea', swapIdea:'idea', core:'core', claim:'claim', influence:'influence', fabricateClaims:'claim', religion:'stateReligion', convert:'act.convert', colonize:'act.colonize', explore:'act.explore', diplomacy:'diplomacy', marriage:'marriage', alliance:'alliance', trade:'act.trade', tradePay:'act.trade', playCard:'actionCard', displayAction:'actionCard', pass:'act.pass', fight:'act.fight', battleEnd:'act.fight', loan:'loan', repay:'loan', stability:'stability', rebels:'rebels', unrest:'unrest', appoint:'advisor', leaderChange:'army', characterDeath:'illHealth', rulerChange:'ruler', mission:'mission', milestone:'milestone', peace:'act.peace'};
+        const terms = { event:'event', eventPending:'event', move:'act.move', recruit:'act.recruit', naval:'act.naval', siege:'act.siege', war:'act.declareWar', declareWar:'act.declareWar', warOnNpr:'act.declareWar', research:'idea', swapIdea:'idea', core:'core', claim:'claim', influence:'influence', fabricateClaims:'claim', religion:'stateReligion', convert:'act.convert', colonize:'act.colonize', explore:'act.explore', exploreRoll:'act.explore', diplomacy:'diplomacy', marriage:'marriage', alliance:'alliance', trade:'act.trade', tradePay:'act.trade', playCard:'actionCard', displayAction:'actionCard', pass:'act.pass', fight:'act.fight', battleEnd:'act.fight', loan:'loan', repay:'loan', stability:'stability', rebels:'rebels', unrest:'unrest', appoint:'advisor', leaderChange:'army', characterDeath:'illHealth', rulerChange:'ruler', mission:'mission', milestone:'milestone', peace:'act.peace'};
         const botTerms = { War:'act.declareWar', Siege:'act.siege', March:'act.move', Recruit:'act.recruit', Research:'idea', Alliance:'alliance', Marriage:'marriage', Claim:'claim', Influence:'influence', Convert:'act.convert', Core:'core', Focus:'monarchPower', ExploreClaim:'act.explore', ExploreSail:'act.naval', NavalTrade:'act.trade', Pass:'act.pass', Covert:'covertAction', Spy:'covertAction' };
         const candidate = kind === 'bot' ? botTerms[d.action] : terms[kind];
         const glossary = typeof EUGlossary !== 'undefined' ? EUGlossary : null;
@@ -2675,7 +2675,9 @@ const EUHud = {
                     ${item('scroll', 'Заявить претензию', `Претензия на соседнюю чужую область. ${pickHint}`, `${econ.fabricateDip ?? 2} DIP · ход`, 'main', GO, pick('fabricate'), !active, 'act.fabricate')}
                     ${item('quill', 'Браки и союзы', 'Королевский брак или союз с державой либо малой державой: партнёр выбирается в списке.', 'DIP · ход', 'main', OPEN, tab('diplo'), !active, 'act.diplo')}
                     ${item('quill', 'Разорвать связи', 'Вернуть жетоны влияния и претензий или расторгнуть союз: отметьте их в списке.', 'Малое', 'minor', OPEN, tab('diplo'), !active, 'act.cutTies')}
-                    ${item('compass', 'Исследовать', `Открыть дальнюю область. ${pickHint}`, `${econ.exploreDip ?? 0} DIP / ${econ.exploreMil ?? 0} MIL · ход`, 'main', GO, pick('explore'), !active, 'act.explore')}
+                    ${v?.explore
+                        ? item('compass', 'Открыть территорию', `Выпало ${v.explore.number}${v.explore.hazard ? ' (опасность)' : ''}: откройте территорию с этим числом. ${pickHint}`, 'Уже оплачено', 'main', GO, pick('explore'), !active, 'act.explore')
+                        : item('compass', 'Исследовать', `Сначала бросок кубика, затем выбор территории с выпавшим числом.`, `${econ.exploreDip ?? 0} DIP / ${econ.exploreMil ?? 0} MIL · ход`, 'main', GO, cmd('explore'), !active, 'act.explore')}
                     ${item('castle', 'Колонизовать', `Основать колонию в дальней области. ${pickHint}`, `${econ.colonizeCost ?? 4} ADM · ход`, 'main', GO, pick('colonize'), !active, 'act.colonize')}
                 </section>
                 <section>

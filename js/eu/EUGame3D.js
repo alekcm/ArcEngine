@@ -868,7 +868,7 @@ const EUGame3D = {
 
     _emitBotFeed(view) {
         const log = view && view.log || [];
-        const interesting = new Set(['bot', 'draw', 'keep', 'event', 'eventPending', 'influence', 'move', 'recruit', 'naval', 'declareWar', 'warOnNpr', 'diplomacy', 'alliance', 'marriage', 'peace', 'playCard', 'trade', 'pass', 'research', 'swapIdea', 'claim', 'core', 'convert', 'religion', 'focus', 'siege', 'fight', 'subjugate', 'displayAction', 'surrender', 'colonize', 'colony', 'explore', 'appoint', 'relocate', 'fire', 'retire', 'characterDeath', 'rulerChange', 'leaderChange', 'battleEnd', 'retreat', 'disband', 'mission', 'milestone', 'loan', 'repay', 'stability', 'rebels', 'unrest', 'election', 'papal', 'cardinal', 'tradePay', 'tradeDecline', 'tradePending', 'fabricateClaims', 'powerStruggle', 'eventAction', 'eventBattle', 'botPeace', 'alliedReturn', 'war', 'botNaval', 'nprBattle', 'occupied', 'tradeGold', 'tradeDraw', 'scenarioResolution', 'imperialSolidarity', 'nprEmperor', 'ruleProcedure', 'peaceAftermath', 'stabilityOverflow', 'battle', 'movementResolution', 'phase', 'round', 'income', 'prestige', 'refresh', 'refreshManpower', 'peaceStep', 'peacePass', 'over', 'peaceDeclined', 'peaceWithdrawn', 'diplomacyDeclined', 'diplomacyWithdrawn']);
+        const interesting = new Set(['bot', 'draw', 'keep', 'event', 'eventPending', 'influence', 'move', 'recruit', 'naval', 'declareWar', 'warOnNpr', 'diplomacy', 'alliance', 'marriage', 'peace', 'playCard', 'trade', 'pass', 'research', 'swapIdea', 'claim', 'core', 'convert', 'religion', 'focus', 'siege', 'fight', 'subjugate', 'displayAction', 'surrender', 'colonize', 'colony', 'explore', 'exploreRoll', 'appoint', 'relocate', 'fire', 'retire', 'characterDeath', 'rulerChange', 'leaderChange', 'battleEnd', 'retreat', 'disband', 'mission', 'milestone', 'loan', 'repay', 'stability', 'rebels', 'unrest', 'election', 'papal', 'cardinal', 'tradePay', 'tradeDecline', 'tradePending', 'fabricateClaims', 'powerStruggle', 'eventAction', 'eventBattle', 'botPeace', 'alliedReturn', 'war', 'botNaval', 'nprBattle', 'occupied', 'tradeGold', 'tradeDraw', 'scenarioResolution', 'imperialSolidarity', 'nprEmperor', 'ruleProcedure', 'peaceAftermath', 'stabilityOverflow', 'battle', 'movementResolution', 'phase', 'round', 'income', 'prestige', 'refresh', 'refreshManpower', 'peaceStep', 'peacePass', 'over', 'peaceDeclined', 'peaceWithdrawn', 'diplomacyDeclined', 'diplomacyWithdrawn']);
         // Entries created by a single command share a sequence number. Count
         // each occurrence, not just seq, so an Event and the Bot card that
         // triggered it both survive duplicate broadcasts and reconnects.
@@ -1242,7 +1242,7 @@ const EUGame3D = {
             fabricate: { label: T('pick.fabricate', null, 'Претензия'), areas: [] },
             convert: { label: T('pick.convert', null, 'Обращение области'), areas: (v.religion?.areas || []).map(a => a.area) },
             core: { label: T('pick.core', null, 'Щитовая область'), areas: [] },
-            explore: { label: T('pick.explore', null, 'Исследование'), areas: [] },
+            explore: { label: T('pick.explore', null, 'Исследование'), areas: (v.explore?.options || []) },
             colonize: { label: T('pick.colonize', null, 'Колонизация'), areas: [] },
             declareWar: { label: T('pick.declareWar', null, 'Объявление войны'), areas: [] },
         };
@@ -1345,6 +1345,7 @@ const EUGame3D = {
         }
         if (act === 'convert' && area) { this._order({ t: 'convertArea', area }); return; }
         if (act === 'core' && area) { this._order({ t: 'coreToken', area }); return; }
+        if (act === 'exploreRoll') { this._order({ t: 'explore' }); return; }
         if (act === 'explore' && area) { this._order({ t: 'explore', area }); return; }
         if (act === 'colonize' && area) { if (this.hud.openColonize) this.hud.openColonize(this.view, area); return; }
         if (act === 'openArea' && area) { this.select({ kind: 'area', name: area }); return; }
@@ -1502,7 +1503,12 @@ const EUGame3D = {
             if (!hasCore) actions.push({ act: 'core', area, icon: 'seal', label: T('info.coreArea', null, 'Сделать щитовой') });
         }
         if (isDistant && active) {
-            actions.push({ act: 'explore', area, icon: 'compass', label: T('info.explore', null, 'Исследовать'), cost: `${econ.exploreDip ?? 0}D/${econ.exploreMil ?? 0}M` });
+            // rules/05: the die comes first; only then does a Territory light up.
+            const roll = this.view?.explore;
+            if (!roll) actions.push({ act: 'exploreRoll', area, icon: 'compass', label: T('info.exploreRoll', null, 'Исследовать: бросок кубика'), cost: `${econ.exploreDip ?? 0}D/${econ.exploreMil ?? 0}M` });
+            else if ((roll.options || []).some(o => String(o).toUpperCase() === String(area).toUpperCase()))
+                actions.push({ act: 'explore', area, icon: 'compass', primary: true,
+                    label: T('info.exploreOpen', null, 'Открыть территорию') + ' · ' + roll.number + (roll.hazard ? ' ☠' : '') });
             actions.push({ act: 'colonize', area, icon: 'castle', label: T('info.colonize', null, 'Колонизовать'), cost: `${econ.colonizeCost ?? 4} ADM` });
         }
         if (province && owner && owner !== myId) {

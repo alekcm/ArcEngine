@@ -341,6 +341,11 @@ const EURules = {
         if (!state.contentEvent && state.trade?.seat != null && state.trade.cards?.length && !['tradePay', 'say', 'undo'].includes(name)) {
             return { ok: false, reason: 'сначала закончите начатую торговлю', changed: false };
         }
+        // rules/05: the Explore die is rolled before the Territory is picked, so
+        // nothing else may happen between the roll and the pick.
+        if (!state.contentEvent && state.explore && state.explore.seat === ctx?.seat && !['explore', 'say', 'undo'].includes(name)) {
+            return { ok: false, reason: 'сначала выберите территорию для разведки', changed: false };
+        }
         const bad = this.validate(name, cmd);
         if (bad) return { ok: false, reason: bad, changed: false };
 
@@ -7711,9 +7716,33 @@ EURules.add('fabricateClaims', {
  * leaves no trace.
  *   { t: 'explore', area: name, rerolls?: 0..2 }
  */
+/** Is there any Territory this Realm could open with any of the die faces? */
+function exploreHasTarget(state, mat) {
+    for (let n = 1; n <= 6; n++) if (EUColonies.discoverable(state, mat, n, false).length) return true;
+    return false;
+}
+
+/** rules/05 "Naval Movement during the Explore Action": one Light Ship may sail
+ * one space and must end on a Distant Continent. */
+function exploreSail(state, mat, seat, ship) {
+    const K = EUColonies, from = spaceKeyOf(state, ship.from), to = spaceKeyOf(state, ship.to);
+    if (!from || !to) return { reason: 'такого места отплытия или зоны нет' };
+    if (portOfKey(state, from) && !friendlyPort(state, mat, portOfKey(state, from))) return { reason: 'корабль стоит в чужом порту' };
+    if (shipCount(mat, from, 'lightShip') < 1) return { reason: 'в этом месте нет вашего лёгкого корабля' };
+    if (portOfKey(state, to)) return { reason: 'лёгкий корабль идёт в море, а не в порт' };
+    if (from === to) return { reason: 'корабль уже там' };
+    if (!spaceNeighbours(state, from).includes(to)) return { reason: 'корабль идёт на одно пространство' };
+    if (hostileZone(state, seat, to)) return { reason: 'зона враждебна: корабль не входит в неё исследовательским ходом' };
+    if (!K.distantZones(state).has(K.upper(to))) return { reason: 'исследовательский ход кончается в зоне Дальнего континента' };
+    return { sail: { from, to } };
+}
+
 EURules.add('explore', {
     hint: 'исследовать территорию дальнего континента (Explore, rules/05 p. 12)',
-    fields: { area: 'string', rerolls: 'int?', ship: 'object?' },
+    // rules/05 "Explore": step 1 rolls the die, step 2 picks the Territory that
+    // shows the number. So `area` is optional: without it the Action rolls and
+    // saves the result, and the next `explore` names the Territory it opened.
+    fields: { area: 'string?', rerolls: 'int?', ship: 'object?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
@@ -7726,31 +7755,28 @@ EURules.add('explore', {
         // The move is planned before anything is paid, so a bad Ship changes nothing.
         let sail = null;
         if (cmd.ship) {
-            const from = spaceKeyOf(state, cmd.ship.from);
-            const to = spaceKeyOf(state, cmd.ship.to);
-            if (!from || !to) return { ok: false, reason: 'такого места отплытия или зоны нет' };
-            if (portOfKey(state, from) && !friendlyPort(state, mat, portOfKey(state, from))) {
-                return { ok: false, reason: 'корабль стоит в чужом порту' };
-            }
-            if (shipCount(mat, from, 'lightShip') < 1) return { ok: false, reason: 'в этом месте нет вашего лёгкого корабля' };
-            if (portOfKey(state, to)) return { ok: false, reason: 'лёгкий корабль идёт в море, а не в порт' };
-            if (from === to) return { ok: false, reason: 'корабль уже там' };
-            if (!spaceNeighbours(state, from).includes(to)) return { ok: false, reason: 'корабль идёт на одно пространство' };
-            if (hostileZone(state, ctx.seat, to)) return { ok: false, reason: 'зона враждебна: корабль не входит в неё исследовательским ходом' };
-            if (!K.distantZones(state).has(K.upper(to))) {
-                return { ok: false, reason: 'исследовательский ход кончается в зоне Дальнего континента' };
-            }
-            sail = { from, to };
+            const plan = exploreSail(state, mat, ctx.seat, cmd.ship);
+            if (plan.reason) return { ok: false, reason: plan.reason };
+            sail = plan.sail;
         }
         const wanted = Math.max(0, Math.min(K.C.REROLLS_MAX, cmd.rerolls | 0));
         const rngBefore = state.rng;
         const refuse = reason => { state.rng = rngBefore; return { ok: false, reason }; };
+        // A roll taken earlier in this same Action is not rolled again.
+        const saved = state.explore && state.explore.seat === ctx.seat ? state.explore : null;
+        if (saved && cmd.rerolls) return refuse('кубик разведки уже брошен: перебрасывать больше нельзя');
 
         // Roll, then re-roll as asked. Each re-roll is paid when it is made, so the
         // last roll is the one that counts (rules/05 step 2).
         let rolls = 1;
         let face = K.DIE_FACES[EUState.pick(state, K.DIE_FACES.length)];
         let dipSpent = K.C.EXPLORE_DIP;
+        if (saved) {
+            rolls = saved.rolls; face = saved.face; dipSpent = saved.dipSpent;
+            if (!sail) sail = saved.sail || null;
+        } else {
+        // A Realm with nothing to open pays for a die it cannot use: refuse first.
+        if (!exploreHasTarget(state, mat)) return refuse('нечего открывать: нужна соседняя территория Дальнего континента или ваш корабль у него');
         if (mat.monarch.mil < K.C.EXPLORE_MIL) return refuse(`нужно ${K.C.EXPLORE_MIL} военной власти`);
         if (mat.monarch.dip < dipSpent) return refuse(`нужно ${dipSpent} дипломатии`);
         for (let i = 0; i < wanted; i++) {
@@ -7766,6 +7792,27 @@ EURules.add('explore', {
             }
             dipSpent += K.C.HAZARD_DIP;
         }
+        }
+        // Step 1 ends here when the Territory is not named yet: the Power is paid
+        // for the roll, the result is saved, and the clock waits for the pick.
+        if (!saved && !cmd.area) {
+            mat.monarch.mil -= K.C.EXPLORE_MIL;
+            mat.monarch.dip -= dipSpent;
+            const options = K.discoverable(state, mat, face.n, face.hazard);
+            // A number no Territory of the Realm can show wastes the Action: the
+            // roll stands, and the clock moves on instead of holding a dead pick.
+            if (!options.length) {
+                if (sail) { moveShips(mat, sail.from, sail.to, 'lightShip', 1); if (!isPortKey(sail.from)) syncSlots(state, sail.from, ctx.seat); }
+                mat.hasTakenTurn = true;
+                const turned = advanceTurn(state, ctx.seat);
+                return { ok: true, log: { kind: 'exploreRoll', data: { seat: ctx.seat, number: face.n,
+                    hazard: !!face.hazard, rolls, dip: dipSpent, options: [], empty: true, ship: sail || null,
+                    next: turned.data.seat } } };
+            }
+            state.explore = { seat: ctx.seat, face, rolls, dipSpent, sail: sail || null };
+            return { ok: true, log: { kind: 'exploreRoll', data: { seat: ctx.seat, number: face.n,
+                hazard: !!face.hazard, rolls, dip: dipSpent, options, ship: sail || null } } };
+        }
         const area = K.upper(cmd.area);
         if (!area) return refuse('не указана территория');
         if (K.territoryNumber(area) === null) return refuse('это не территория (Territory с кружком)');
@@ -7779,8 +7826,8 @@ EURules.add('explore', {
                 : 'территория не рядом с вашей державой или уже ваша');
         }
 
-        mat.monarch.mil -= K.C.EXPLORE_MIL;
-        mat.monarch.dip -= dipSpent;
+        if (saved) delete state.explore;
+        else { mat.monarch.mil -= K.C.EXPLORE_MIL; mat.monarch.dip -= dipSpent; }
         if (sail) {
             moveShips(mat, sail.from, sail.to, 'lightShip', 1);
             if (!isPortKey(sail.from)) syncSlots(state, sail.from, ctx.seat);
@@ -9962,20 +10009,28 @@ function rollSide(state, units, extraKinds, sea, baseDice = EURulesData.WAR.BASE
         : ['infantry', 'cavalry', 'artillery'].reduce((best, t) => capacity(t) > capacity(best) ? t : best, 'infantry');
     for (const k of extraKinds || []) kinds.push(k === 'any' ? anyKind() : k);
     const rolls = kinds.map(k => rollDie(state, k));
+    // §9.7/§9.9: each matching Unit/Ship inflicts at most one Casualty.
+    const { hits, total, doubles } = battleRollHits(rolls, fleet, sea, doubleInfantry);
+    return { rolls, kinds, hits, total, doubles };
+}
+
+/**
+ * The Casualties a set of already-rolled Battle Dice inflicts: symbols of a
+ * kind the side cannot inflict are lost, and each Unit/Ship absorbs at most one
+ * hit. Shared by the roll and by a re-roll (MIL-02).
+ */
+function battleRollHits(rolls, units, sea, doubleInfantry = false) {
+    const fleet = units.filter(u => (sea ? EURulesData.ARMY.SEA : EURulesData.ARMY.LAND).includes(u.type));
+    const capacity = type => fleet.reduce((n, u) => n + ((sea ? type === 'artillery' : u.type === type) ? u.count : 0), 0);
     const hits = { infantry: 0, cavalry: 0, artillery: 0 };
     for (const r of rolls) {
         if (r === 'infantry' || r === 'infantry-double') hits.infantry += r === 'infantry-double' && doubleInfantry ? 2 : 1;
         else if (r === 'cavalry') hits.cavalry++;
         else if (r === 'artillery') hits.artillery++;
     }
-    // §9.7/§9.9: each matching Unit/Ship inflicts at most one Casualty.
     for (const type of Object.keys(hits)) hits[type] = Math.min(hits[type], capacity(type));
-    return {
-        rolls,
-        hits,
-        total: hits.infantry + hits.cavalry + hits.artillery,
-        doubles: rolls.filter(r => r === 'infantry-double').length,
-    };
+    return { hits, total: hits.infantry + hits.cavalry + hits.artillery,
+        doubles: rolls.filter(r => r === 'infantry-double').length };
 }
 
 /**
@@ -25455,6 +25510,38 @@ function battleCardOf(state, seat, group) {
     return mat && card && payAbility(mat, relationCardFace(mat, cardById(card.id))).ok ? card : null;
 }
 
+/**
+ * MIL-07's second mode: "move a Ship/Fleet up to 3 spaces, avoiding any Naval
+ * Battles in Sea Zones you pass through." Returns the spaces a Fleet may reach.
+ */
+function navalCardMoveTargets(state, mat, from) {
+    const seen = new Map([[from, 0]]), out = [], ships = shipCount(mat, from, null);
+    for (let depth = 1; depth <= EURulesData.CARD.MIL07_MOVE; depth++) {
+        for (const [key, at] of [...seen]) {
+            if (at !== depth - 1) continue;
+            for (const next of spaceNeighbours(state, key)) {
+                if (seen.has(next)) continue;
+                const zone = zoneOfKey(next), port = portOfKey(state, next);
+                // A Sea Zone holding a Naval Battle is not passed through, and a
+                // Port takes only what fits (rules/09b "Ships in Port").
+                if (zone && battleAt(state, zone)) continue;
+                if (port && portRoom(mat, port) < ships) continue;
+                seen.set(next, depth);
+                out.push(next);
+            }
+        }
+    }
+    return out.sort();
+}
+
+/** The spaces where the seat has Ships to move with MIL-07. */
+function navalCardSources(state, mat, except) {
+    return [...new Set([...(mat.armies || []).map(a => spaceKeyOf(state, a.where)), ...EURules.portsOf(state, mat)])]
+        .filter(key => key && key !== except && shipCount(mat, key, null) > 0
+            && navalCardMoveTargets(state, mat, key).length)
+        .sort();
+}
+
 function battleAvailableCards(state,b,seat) {
     return (state.hands[seat]||[]).filter(c=>c.paid&&payAbility(state.mats[seat],cardById(c.id)).ok).filter(c=>{
         const g=cardById(c.id)?.group;return g==='MIL-10'||g==='MIL-02'&&!b.sea||g==='MIL-07'&&b.sea;
@@ -25534,6 +25621,35 @@ function scriptBattleWindow(state,task) {
         b.strength=Object.fromEntries(b.sides.map(sd=>[sd.commander,sideUnits(state,b,sd.commander)]));
         return true;
     }
+    if(s.stage==='mil02') {
+        // MIL-02 re-roll: the side names up to three of its own dice and its
+        // General takes one Ill Health token for them.
+        const i=s.side|0,who=b.sides[i].commander,roller=state.mats[who],role=b.sea?'admiral':'general';
+        if(!b.pendingRoll||who<0||!b.mil02?.[who]||b.mil02[who].used)return true;
+        const leader=battleLeaderMat(roller,b)?.[role];
+        if(!leader||!b.pendingRoll[i].rolls.length)return true;
+        if(roller.bot)return true;
+        const names={infantry:'Пехота',cavalry:'Кавалерия',artillery:'Артиллерия'};
+        const rows=b.pendingRoll[i].rolls.map((r,at)=>({id:String(at),label:'Кубик '+(at+1)+': '+(r==='infantry-double'?'двойная пехота':names[r]||r)}));
+        if(!s.selected){scriptTargetQuestion(state,{...task,who:roller.id,step:{...s,pick:'mil02',label:'MIL-02 · '+roller.name+': перебросить до '+EURulesData.CARD.MIL02_REROLL+' кубиков за 1 Ill Health'}},
+            rows,Math.min(EURulesData.CARD.MIL02_REROLL,rows.length),{optional:true,minimum:0});return true;}
+        const picks=(s.selected||[]).map(Number).filter(at=>at>=0&&at<b.pendingRoll[i].rolls.length);
+        if(picks.length>EURulesData.CARD.MIL02_REROLL)throw new Error('MIL-02 перебрасывает не больше '+EURulesData.CARD.MIL02_REROLL+' кубиков');
+        if(picks.length){
+            leader.illHealth=(leader.illHealth||0)+1;
+            if(leader.illHealth>=EURulesData.CHARACTERS.ILL_HEALTH_LIMIT){discardContentCharacter(state,leader);}
+            for(const at of picks)b.pendingRoll[i].rolls[at]=rollDie(state,b.pendingRoll[i].kinds?.[at]||(b.sea?'artillery':'infantry'));
+            const roll=b.pendingRoll[i],units=b.sides[i].factions.filter(f=>factionUnits(state,b,f)>0).flatMap(f=>factionArmy(state,b,f));
+            // The same double-Infantry rule the roll itself used.
+            const anyLine=b.sides.some(sd=>hasContentIdea(state.mats[sd.commander]||{},'Line Infantry'));
+            const fresh=battleRollHits(roll.rolls,units,b.sea,
+                !b.sea&&(hasContentIdea(roller,'Line Infantry')||!anyLine&&hasContentIdea(roller,'Tercios/Janissaries')));
+            Object.assign(roll,{hits:fresh.hits,total:fresh.total,doubles:fresh.doubles});
+        }
+        b.mil02[who].used=true;
+        return true;
+    }
+    if(s.stage==='mil02done') { if(b.pendingRoll)return resolveBattleRoll(state,b); return true; }
     if(s.stage==='main') {
         const tied=b.mainDefenderTie||[];if(tied.length<2)return true;
         const chooser=tied.slice().sort((a,c)=>(state.mats[c].lastTurn||0)-(state.mats[a].lastTurn||0)||playOrder(state).indexOf(c)-playOrder(state).indexOf(a))[0];
@@ -25637,12 +25753,47 @@ function scriptBattleWindow(state,task) {
         const count=fromDisplay?(displayReward==='tactics'?EURulesData.DISPLAY.TACTICS_DICE:0):face.group==='MIL-10'?3:0;
         if(count&&!s.selected){scriptTargetQuestion(state,{...task,step:{...s,pick:pick.id}},EURulesData.ARMY.LAND.map(id=>({id,label:id})),count,{repeated:true});return true;}
         if(count&&(s.selected.length!==count||s.selected.some(t=>!EURulesData.ARMY.LAND.includes(t))))throw new Error('неверные дополнительные кубики');
+        // MIL-07 in a Naval Battle: "2 Artillery Dice / or move a Ship/Fleet up to
+        // 3 spaces, avoiding any Naval Battles in Sea Zones you pass through."
+        if(face&&face.group==='MIL-07'&&!s.mil07){
+            const sources=navalCardSources(state,mat,b.where);
+            const rows=[{id:'dice',label:'2 Artillery Dice'},...(sources.length?[{id:'move',label:'Двинуть флот до '+EURulesData.CARD.MIL07_MOVE+' зон в обход морских боёв'}]:[])];
+            if(rows.length>1){
+                scriptQuestion(state,{...task,who:mat.id,step:{...s,label:'MIL-07 · '+mat.name}},'choice',
+                    rows.map(row=>({id:row.id,label:row.label,steps:[{...s,mil07:{mode:row.id}}]})));return true;
+            }
+            s.mil07={mode:'dice'};
+        }
+        if(s.mil07?.mode==='move'){
+            const sources=navalCardSources(state,mat,b.where);
+            if(!s.mil07.from){
+                if(!sources.length)throw new Error('MIL-07: нет флота для перемещения');
+                scriptQuestion(state,{...task,who:mat.id,step:{...s,label:'MIL-07: откуда двинуть флот'}},'choice',
+                    sources.map(key=>({id:key,label:key+' · кораблей '+shipCount(mat,key,null),steps:[{...s,mil07:{...s.mil07,from:key}}]})));return true;
+            }
+            const dests=navalCardMoveTargets(state,mat,s.mil07.from);
+            if(!s.mil07.to){
+                if(!dests.length)throw new Error('MIL-07: нет доступного моря');
+                scriptQuestion(state,{...task,who:mat.id,step:{...s,label:'MIL-07: куда двинуть флот из '+s.mil07.from}},'choice',
+                    dests.map(key=>({id:key,label:key,steps:[{...s,mil07:{...s.mil07,to:key}}]})));return true;
+            }
+            if(!sources.includes(s.mil07.from)||!dests.includes(s.mil07.to))throw new Error('MIL-07: это перемещение больше недоступно');
+            const origin=s.mil07.from,target=s.mil07.to;
+            for(const u of (armyAt(mat,origin)?.units||[]).slice())
+                if(EURulesData.ARMY.SEA.includes(u.type)&&u.count)moveShips(mat,origin,target,u.type,u.count);
+            if(!isPortKey(origin))syncSlots(state,origin,seat);
+            if(!isPortKey(target))syncSlots(state,target,seat);
+            EUBudget.spendCard(mat,face);state.hands[seat]=state.hands[seat].filter(x=>x!==c);state.decks.MIL.discard.push(c.id);
+            q([{...s,pick:null,selected:null,mil07:null}]);return true;
+        }
         const dice=count?s.selected:face.group==='MIL-02'?['infantry','infantry','cavalry']:['artillery','artillery'];
         if(fromDisplay){
             const r=EURules.INTENTS.useDisplay.apply(state,{id:parts[1],reward:displayReward,targets:count?{pick:dice}:{}},{seat});
             if(!r.ok)throw new Error(r.reason);
         }
-        else{EUBudget.spendCard(mat,face);state.hands[seat]=state.hands[seat].filter(x=>x!==c);state.decks.MIL.discard.push(c.id);(b.displayDice||={})[seat]=(b.displayDice[seat]||[]).concat(dice);}
+        else{EUBudget.spendCard(mat,face);state.hands[seat]=state.hands[seat].filter(x=>x!==c);state.decks.MIL.discard.push(c.id);(b.displayDice||={})[seat]=(b.displayDice[seat]||[]).concat(dice);
+            // MIL-02 also allows one re-roll of up to three Battle Dice after the roll.
+            if(face.group==='MIL-02')(b.mil02||={})[seat]={used:false};}
         q([{...s,pick:null,selected:null}]);return true;
     }
     return true;
@@ -25685,6 +25836,25 @@ function rollUnifiedBattle(state,b) {
         const convert=b.cavalryHits?.[side.commander];
         return convert?convertBattleDiceToCavalry(rolled,armies[i],b.sea,convert):rolled;
     });
+    // MIL-02: "You may add 1 Ill Health token to your General to re-roll up to 3
+    // Battle Dice." The rolls are held (not yet Hits) while each side that played
+    // the card decides; the Round does not advance until they are resolved.
+    b.pendingRoll=rolls.slice();
+    const reroll=[0,1].filter(i=>b.mil02?.[sides[i].commander]&&sides[i].commander>=0
+        && battleLeaderMat(state.mats[sides[i].commander],b)?.[b.sea?'admiral':'general']
+        && rolls[i].rolls.length);
+    if(reroll.length)return battleProcedure(state,b,reroll.map(i=>({who:state.mats[sides[i].commander].id,
+        scope:'root',step:{op:'battleWindowChoice',battle:b.id,stage:'mil02',side:i}})).concat(
+        [{who:state.mats[b.attacker].id,scope:'root',step:{op:'battleWindowChoice',battle:b.id,stage:'mil02done'}}]));
+    return resolveBattleRoll(state,b);
+}
+
+/** Turn the held Battle Dice of a Round into Hits and open the casualty step. */
+function resolveBattleRoll(state,b) {
+    const rolls=b.pendingRoll;delete b.pendingRoll;
+    if(!rolls)return continueBattleRound(state,b);
+    b.mil02={};
+    const sides=b.sides,armies=sides.map(side=>side.factions.filter(f=>factionUnits(state,b,f)>0).flatMap(f=>factionArmy(state,b,f)));
     const hits=rolls.map((r,i)=>r.total+(b.sea?navalHits(armies[i]):0));
     b.dice={attacker:rolls[0],defender:rolls[1],atkHits:hits[0],defHits:hits[1],sea:b.sea};b.round++;b.window='casualties';
     b.resolution={stage:'casualties',sea:b.sea,nprSide:b.defender<0,losses:{},paperLosses:{},kind:'normal'};

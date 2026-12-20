@@ -714,6 +714,10 @@ const EURulesData = {
         COUNTER_SPY_DISCOUNT: 1,
         // DIP-01 "Exhaust two uses on an active Spy Network".
         DRAIN_USES: 2,
+        // MIL-02 "re-roll up to 3 Battle Dice" for one Ill Health token.
+        MIL02_REROLL: 3,
+        // MIL-07 "move a Ship/Fleet up to 3 spaces".
+        MIL07_MOVE: 3,
     },
     EVENT: {
         UNPICKED_RULER_ADM: 2,

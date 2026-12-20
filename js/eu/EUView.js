@@ -749,6 +749,14 @@ const EUView = {
             // the node table of the card it is looking at, and the numbers the
             // panel prints. No screen counts a row itself.
             trade: this.tradeSheet(state, seat),
+            // rules/05 "Explore": the die this seat already rolled and the
+            // Territories whose number it shows — the pick comes after the roll.
+            explore: state.explore && state.explore.seat === seat ? {
+                number: state.explore.face.n, hazard: !!state.explore.face.hazard,
+                rolls: state.explore.rolls, dip: state.explore.dipSpent,
+                options: state.mats[seat] ? EUColonies.discoverable(state, state.mats[seat],
+                    state.explore.face.n, state.explore.face.hazard) : [],
+            } : null,
             // What the Draw Phase is waiting for, and what keeping a card costs.
             draw: { phase: state.turn.phase === 'draw', cost: state.turn.cardDraw?.initial ? 0 : EUBudget.keepCost(1),
                 size: EURulesData.CARDS.DRAW,
