@@ -134,7 +134,11 @@ test('карты: сыграть карту можно только в свой 
     state.mats[0].ducats = 20;
     state.mats[0].monarch = { adm: 3, dip: 3, mil: 3 };
     chooseAll(P, state);
-    const card = hand(state, 0)[0];
+    // A card whose whole Action is its own printed sentence (or a Reaction a
+    // Battle window plays) refuses without its decision — the price rule is
+    // shown on a Display Card, which is a complete Action when it is laid down.
+    const plain = c => /Display/.test(P.Players.card(c.id).type);
+    const card = hand(state, 0).find(plain) || hand(state, 0)[0];
     P.Rules.apply(state, { t: 'keepCard', instance: card.instance, keep: true }, { seat: 0 });
     for (const c of hand(state, 0).filter(x => !x.paid).slice()) {
         P.Rules.apply(state, { t: 'keepCard', instance: c.instance, keep: false }, { seat: 0 });

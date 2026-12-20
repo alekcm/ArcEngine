@@ -160,7 +160,9 @@ test('MIL-05 Tactics: once each Battle Round, dice persist for the whole Battle 
     for(let round=1;round<=2;round++){
         success(P.run({t:'fight',where:'SEINE'}));
         while(P.s.contentEvent.question.task.step.stage!=='actions')success(answer(P,'no'));
-        success(answer(P,'display:MIL-05-1'));
+        // The Actions window names the Display Card's own Battle Action, so one
+        // card can offer Innovatory Tactics, Superior Cavalry and Veterans apart.
+        success(answer(P,'display:MIL-05-1:tactics'));
         success(answer(P,'resolve',{pick:['infantry','cavalry','artillery','artillery']}));
         finishChoices(P,q=>q.choices.some(c=>c.id==='continue')?'continue':null);
         assert.equal(m.monarch.mil,8-round);assert.deepEqual(plain(P.s.turn),turn);
