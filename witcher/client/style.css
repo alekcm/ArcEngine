@@ -441,7 +441,6 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card .face > * { position: absolute; }
 .card .face img { pointer-events: none; }
 .card .face .frame { left: 0; top: 0; width: 579px; height: 899px; }
-.card.action .face .counterattack-mark { left: 260px; top: 495px; width: 132px; height: 124px; object-fit: contain; filter: drop-shadow(0 2px 3px #17130f); }
 .card.action .face .art { left: 0; top: 0; width: 579px; height: 899px; background-size: cover; background-position: 62% 40%; }
 .card.action .face .art::after { display: none; }
 .card.action .terr { left: 8px; top: 754px; width: 136px; height: 136px; }
@@ -457,6 +456,13 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 /* The grey mage frame is user art that leaves the whole link tab visible (the generated frames
    cover its left part), so the link icon is centred in the tab, not in the uncovered strip. */
 .card.action.mage-grey .tab .ic { left: 6px; right: 0; }
+/* The printed icon ribbon of these cards narrows downwards, so every next symbol sits a little
+   further left than the one above it, the way the original cards are drawn. */
+.card.action.mage-grey .strip > :nth-child(2) { transform: translateX(-6px); }
+.card.action.mage-grey .strip > :nth-child(3) { transform: translateX(-12px); }
+.card.action.mage-grey .strip > :nth-child(4) { transform: translateX(-18px); }
+.card.action.mage-grey .strip > :nth-child(5) { transform: translateX(-24px); }
+.card.action.mage-grey .strip > :nth-child(6) { transform: translateX(-30px); }
 .card .g.slash { width: 64px; height: auto; margin: -3px 0; }
 .card .g.shield { width: 52px; height: auto; margin: 4px 0; }
 .card .g.draw { display: flex; flex-direction: column; align-items: center; }
