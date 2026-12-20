@@ -1450,6 +1450,8 @@ const EUWorld3D = {
         if (typeof EUBoardLabels !== 'undefined' && EUBoardLabels.labels) {
             for (const label of EUBoardLabels.labels) if (label.seaLabel) label.closed = want.has(String(label.seaName).toUpperCase());
             EUBoardLabels.paintAll();
+            EUBoardLabels.dirty = true;
+            this._lastPose = '';
         }
         this._paintClosedSeas(want);
     },

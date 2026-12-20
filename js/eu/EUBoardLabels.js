@@ -36,10 +36,10 @@ const EUBoardLabels = {
         const ctx = tex.getContext();
         const glyphs = ['⚔', 'S', '⚑', '!', 'R', '+1', '♛', '★', '◆', '♥'];
         glyphs.forEach((glyph, i) => {
-            ctx.fillStyle = i === 3 || i === 4 ? '#9d3429' : '#293b37';
+            ctx.fillStyle = i === 3 || i === 4 ? '#9d3429' : '#dfcba0';
             ctx.fillRect(i * 64 + 3, 3, 58, 58);
-            ctx.strokeStyle = '#dbc387'; ctx.lineWidth = 3; ctx.strokeRect(i * 64 + 3, 3, 58, 58);
-            ctx.fillStyle = '#fff0cc'; ctx.font = 'bold 38px sans-serif';
+            ctx.strokeStyle = i === 3 || i === 4 ? '#e6c797' : '#8f7448'; ctx.lineWidth = 3; ctx.strokeRect(i * 64 + 3, 3, 58, 58);
+            ctx.fillStyle = i === 3 || i === 4 ? '#fff0cc' : '#443525'; ctx.font = 'bold 38px sans-serif';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(glyph, i * 64 + 32, 34, 54);
         });
         tex.update();
@@ -53,9 +53,9 @@ const EUBoardLabels = {
         const tex = new BABYLON.DynamicTexture('boardSeat:' + key, { width: 256, height: 32 }, this.world.scene, false);
         tex.hasAlpha = true;
         const ctx = tex.getContext();
-        ctx.fillStyle = seat.bot ? '#534636' : '#284c42'; ctx.fillRect(0, 0, 256, 32);
-        ctx.strokeStyle = '#d5bd84'; ctx.strokeRect(.5, .5, 255, 31);
-        ctx.fillStyle = '#fff1d0'; ctx.font = 'bold 21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = seat.bot ? '#dac9a4' : '#e8d9af'; ctx.fillRect(0, 0, 256, 32);
+        ctx.strokeStyle = '#937447'; ctx.strokeRect(.5, .5, 255, 31);
+        ctx.fillStyle = '#3f3527'; ctx.font = 'bold 21px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(String(seat.name || ''), 128, 16, 246); tex.update();
         const mat = new BABYLON.StandardMaterial('boardSeatMat:' + key, this.world.scene);
         mat.diffuseTexture = tex; mat.useAlphaFromDiffuseTexture = true; mat.disableLighting = true;
@@ -113,6 +113,7 @@ const EUBoardLabels = {
             mat.emissiveColor = new BABYLON.Color3(1, 1, 1);
             mat.backFaceCulling = false;
             mat.specularColor = new BABYLON.Color3(0, 0, 0);
+            mat.zOffset = -2;
             this.pages[n] = { tex, mat };
         }
         return this.pages[n];
@@ -121,19 +122,48 @@ const EUBoardLabels = {
         const page = this.page(rec.index), ctx = page.tex.getContext();
         const i = rec.index % 512, x = (i % 8) * 256, y = Math.floor(i / 8) * 32;
         ctx.clearRect(x, y, 256, 32);
-        if (!rec.seaLabel) {
-            ctx.fillStyle = rec.areaLabel ? 'rgba(18,34,35,.88)' : 'rgba(24,35,33,.9)';
-            ctx.fillRect(x + 2, y + 2, 252, 28);
-            ctx.strokeStyle = rec.capital ? '#e2c985' : '#9b956c';
-            ctx.lineWidth = 1; ctx.strokeRect(x + 2.5, y + 2.5, 251, 27);
-        }
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = (rec.areaLabel || rec.capital ? 'bold ' : '') + '20px Georgia, serif';
-        ctx.lineWidth = 3; ctx.strokeStyle = '#102023'; ctx.fillStyle = rec.seaLabel ? '#d4e6e6' : '#fff0ca';
-        if (rec.closed) ctx.fillStyle = '#89979a';
-        ctx.strokeText(rec.text, x + 128, y + 16, 240);
-        ctx.fillText(rec.text, x + 128, y + 16, 240);
-        if (rec.closed) { ctx.strokeStyle = '#aab5b7'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 32, y + 16); ctx.lineTo(x + 224, y + 16); ctx.stroke(); }
+        ctx.font = rec.seaLabel ? 'italic 20px Georgia, serif'
+            : rec.areaLabel ? 'bold 20px Georgia, serif'
+            : (rec.capital ? 'bold ' : '') + '20px Georgia, serif';
+        // Crop each atlas cell to its actual inscription. A short city name must
+        // not leave a long empty strip between its lettering and its shield.
+        const text = String(rec.text || '');
+        const textWidth = Math.min(228, ctx.measureText(text).width);
+        const cellWidth = Math.max(28, Math.ceil(textWidth + (rec.province ? 22 : 12)));
+        const left = Math.floor((256 - cellWidth) / 2);
+        rec.cellLeft = left; rec.cellWidth = cellWidth;
+        if (rec.province) {
+            // A small parchment cartouche, not a solid black bar. Its outline
+            // and inner line echo the printed board and the city's gold rim.
+            const l = x + left + 1, r = x + left + cellWidth - 1;
+            ctx.beginPath();
+            ctx.moveTo(l + 5, y + 3); ctx.lineTo(r - 5, y + 3);
+            ctx.quadraticCurveTo(r, y + 3, r, y + 8);
+            ctx.lineTo(r, y + 24); ctx.quadraticCurveTo(r, y + 29, r - 5, y + 29);
+            ctx.lineTo(l + 5, y + 29); ctx.quadraticCurveTo(l, y + 29, l, y + 24);
+            ctx.lineTo(l, y + 8); ctx.quadraticCurveTo(l, y + 3, l + 5, y + 3);
+            ctx.closePath();
+            ctx.fillStyle = rec.capital ? 'rgba(245,225,177,.96)' : 'rgba(235,224,191,.93)'; ctx.fill();
+            ctx.strokeStyle = rec.capital ? '#8f6c39' : '#9a8760'; ctx.lineWidth = 1.4; ctx.stroke();
+            ctx.fillStyle = 'rgba(255,251,231,.48)'; ctx.fillRect(l + 6, y + 5, Math.max(0, r - l - 12), 1);
+            ctx.fillStyle = '#382e24';
+        } else if (rec.seaLabel) {
+            ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(28,57,65,.9)';
+            ctx.fillStyle = rec.closed ? '#9eaeb0' : '#d9e7df';
+            ctx.strokeText(text, x + 128, y + 16, 228);
+        } else {
+            // Area names read as ink printed directly on the map, with a thin
+            // parchment-coloured keyline for contrast on different realm colours.
+            ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(245,232,195,.9)';
+            ctx.fillStyle = '#45392a';
+            ctx.strokeText(text, x + 128, y + 16, 228);
+        }
+        ctx.fillText(text, x + 128, y + 16, 228);
+        if (rec.closed) {
+            ctx.strokeStyle = '#b8c6c3'; ctx.lineWidth = 1; ctx.beginPath();
+            ctx.moveTo(x + left + 4, y + 16); ctx.lineTo(x + left + cellWidth - 4, y + 16); ctx.stroke();
+        }
     },
     paintAll() {
         for (const rec of this.labels) this.paint(rec);
@@ -147,6 +177,8 @@ const EUBoardLabels = {
             else if (r.seaLabel) r.text = w._seaLabel(r.seaName);
         }
         this.paintAll();
+        // Cropped text widths also change the world geometry and shield offset.
+        this.dirty = true;
     },
     setCity(rec, owner, status) {
         const next = JSON.stringify([owner, status]);
@@ -195,11 +227,18 @@ const EUBoardLabels = {
                 if (!owner || owner === 'inactive' || !w._preview.realms.has(owner)) continue;
             }
             const i = rec.index % 512, col = i % 8, row = Math.floor(i / 8);
-            const uv = [col / 8, 1 - (row + 1) / 64, (col + 1) / 8, 1 - row / 64];
-            const width = rec.seaLabel ? (rec.distant ? 470 : 250) : rec.areaLabel ? (rec.distant ? 280 : 190) : rec.capital ? 150 : 120;
-            const height = width / 6, z = rec.province ? rec.z - 55 : rec.z;
+            const uv = [(col * 256 + rec.cellLeft) / 2048, 1 - (row + 1) / 64,
+                (col * 256 + rec.cellLeft + rec.cellWidth) / 2048, 1 - row / 64];
+            const height = rec.seaLabel ? (rec.distant ? 56 : 31)
+                : rec.areaLabel ? (rec.distant ? 34 : 26) : rec.capital ? 21 : 18;
+            const width = height * rec.cellWidth / 32;
+            const z = rec.province ? rec.z - (w._cityRadii[rec.province] || 16) - height / 2 - 6 : rec.z;
+            // The map is flat: land/Area tiles are at y=32, with an optional
+            // HRE overlay at 34.1; the sea is at -5 (closed-sea hatch at 1.6).
+            // Keep names and their heraldry just above the relevant surface.
+            const surfaceY = rec.seaLabel ? (rec.closed ? 1.85 : -4.7) : (w._layer === 'hre' ? 34.45 : 32.55);
             const meta = rec.province ? { kind: 'province', name: rec.province } : rec.areaLabel ? { kind: 'area', name: rec.area } : null;
-            addQuad((rec.seaLabel ? 'sea' : 'p') + Math.floor(rec.index / 512), this.page(rec.index).mat, rec, rec.x, z, width, height, rec.province ? 65 : 42, uv, meta);
+            addQuad((rec.seaLabel ? 'sea' : 'p') + Math.floor(rec.index / 512), this.page(rec.index).mat, rec, rec.x, z, width, height, surfaceY, uv, meta);
             if (rec.province) {
                 const coats = [
                     { realm: rec.owner, role: null },
@@ -209,22 +248,22 @@ const EUBoardLabels = {
                 coats.forEach(({ realm, role }, j) => {
                     const size = height * 1.12, cx = rec.x - width / 2 - size * (.52 + j * .85);
                     const coat = this.coatMaterial(realm), coatMeta = { kind: 'realm', id: realm };
-                    addQuad('c' + coat.pageNo, coat.mat, rec, cx, z, size, size, 66, coat.uv, coatMeta);
+                    addQuad('c' + coat.pageNo, coat.mat, rec, cx, z, size, size, surfaceY + .08, coat.uv, coatMeta);
                     if (role != null) addQuad('status', this.statusMat, rec, cx + size * .36, z - size * .34,
-                        size * .5, size * .5, 67, [role / 16, 0, (role + 1) / 16, 1], coatMeta);
+                        size * .5, size * .5, surfaceY + .16, [role / 16, 0, (role + 1) / 16, 1], coatMeta);
                 });
                 const st = rec.status || {};
                 const icons = [st.war && 0, st.siege && 1, st.occupiedBy && 2,
                     (st.unrest || st.rebel) && (st.rebel ? 4 : 3), st.nprManpower && 5, rec.gold && 8].filter(v => v !== false && v != null);
                 icons.forEach((icon, j) => {
                     const size = height * .9, cx = rec.x + width / 2 + size * (.55 + j);
-                    addQuad('status', this.statusMat, rec, cx, z, size, size, 66,
+                    addQuad('status', this.statusMat, rec, cx, z, size, size, surfaceY + .08,
                         [icon / 16, 0, (icon + 1) / 16, 1], meta);
                 });
                 if (st.seat && st.seat.name) {
                     const seatWidth = height * 3, cx = rec.x + width / 2 + height * (.9 * icons.length) + seatWidth / 2 + 3;
                     addQuad('seat:' + st.seat.name + ':' + !!st.seat.bot, this.seatMaterial(st.seat), rec,
-                        cx, z, seatWidth, height * .8, 66, [0,0,1,1], meta);
+                        cx, z, seatWidth, height * .8, surfaceY + .08, [0,0,1,1], meta);
                 }
             }
         }
