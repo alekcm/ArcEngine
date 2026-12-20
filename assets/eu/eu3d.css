@@ -1845,3 +1845,67 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
     #eu-top > * { flex-shrink: 0; }
     #eu-realm-tools { flex: 0 0 auto; }
 }
+
+
+/* Viewport adaptation. Keep the map usable while making every control reachable
+   at narrow widths, low heights, browser zoom and mobile safe-area insets. */
+#eu-card-dialog, #eu-reference-card, #eu-plan-confirm {
+    box-sizing: border-box;
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 20px);
+    overflow: auto;
+}
+#eu-setup, #eu-mission-pick, #eu-trade-table { box-sizing: border-box; max-width: calc(100vw - 20px); }
+#eu-guide-banner { box-sizing: border-box; }
+#eu-bot-feed { overscroll-behavior: contain; }
+
+@media (max-width: 1000px) and (min-width: 761px) {
+    /* The right inspector and left rail leave a narrow central map on laptops. */
+    #eu-guide-banner { max-width: calc(100vw - 465px); }
+    #eu-actions { overflow-x: auto; scrollbar-width: thin; }
+    #eu-actions > * { flex-shrink: 0; }
+}
+@media (max-height: 700px) and (min-width: 761px) {
+    #eu-left { bottom: 155px; overflow-y: auto; scrollbar-width: thin; }
+    #eu-drawer { bottom: 85px; min-height: 0; }
+    #eu-view-tools { bottom: 100px; }
+    #eu-legend { display: none; }
+    #eu-hand [data-hand-cards] { max-height: min(150px, 28vh); overflow-y: auto; }
+    .lobby-heading { top: 6vh; }
+    .lobby-heading h1 { font-size: clamp(52px, 8vh, 75px); }
+    .realm-introduction { top: 46vh; }
+    .lobby-caption { max-height: 25vh; }
+}
+@media (max-width: 760px) {
+    #eu-hud:not(.in-lobby) #eu-top { padding-right: 58px; }
+    #eu-realm { min-width: 33px; }
+    #eu-stats .stat:nth-last-child(-n+2) { display: flex; }
+    #eu-top { scrollbar-width: thin; }
+    #eu-guide-banner { top: 146px; left: 10px; right: 10px; transform: none; max-width: none; max-height: min(100px, 20dvh); overflow-y: auto; flex-wrap: wrap; }
+    #eu-mission-pick { left: 10px; right: 10px; top: 110px; bottom: 10px; width: auto; max-height: none; padding: 16px; }
+    #eu-setup { left: 10px; right: 10px; top: 10px; bottom: 10px; transform: none; width: auto; max-height: none; padding: 16px; }
+    #eu-trade-table { width: calc(100vw - 20px); max-height: calc(100dvh - 30px); padding: 14px; }
+    #eu-actions { height: calc(99px + env(safe-area-inset-bottom)); max-height: 35dvh; padding: 8px 10px max(8px, env(safe-area-inset-bottom)); overflow-y: auto; }
+    #eu-hand { bottom: calc(102px + env(safe-area-inset-bottom)); }
+    #eu-actions .turn-prompt { min-width: 0; }
+    #eu-actions .phase-actions { max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+    #eu-actions .action-group > * { flex: 0 0 auto; }
+    #eu-plan-confirm[open] { right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
+    #eu-plan-notice { bottom: max(105px, env(safe-area-inset-bottom)); }
+    .search-results { max-width: calc(100vw - 20px); max-height: min(300px, 45dvh); }
+    .lobby-panel { margin-top: clamp(155px, 28vh, 240px); }
+}
+@media (max-width: 400px) {
+    .phase-track { gap: 4px; padding-inline: 6px; }
+    .phase-track > span { gap: 3px; }
+    .phase-track b { font-size: 8px; }
+    #eu-actions .turn-prompt strong { font-size: 16px; }
+    #eu-actions .action-group button { padding-inline: 7px; }
+}
+@media (min-width: 2200px) {
+    #eu-realm strong { font-size: 29px; }
+    .stat b { font-size: 20px; }
+    .stat small, .phase-track b { font-size: 12px; }
+    .realm-row b { font-size: 15px; }
+    .action-group button { font-size: 13px; }
+}
