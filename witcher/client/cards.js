@@ -141,7 +141,7 @@ export function actionCard(id, opts = {}) {
     }).join('');
     const tip = `${c.name} — ${COLOR_NAME[c.color]}. ${fxText(c.fx)}. Стоимость ${c.cost}. Местность: ${TERRAIN_NAME[terr]}.` + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? `; условие: ${fxText(l.cond.fx)}` : ''}.`).join('') + (c.text ? ` ${c.text}` : '');
     const cc = cost < c.cost ? 'down' : cost > c.cost ? 'up' : '';
-    return `<div class="card action ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${col}" title="${esc(tip)}">
+    return `<div class="card action ${c.color === 'grey' && c.illustratedExtra ? 'mage-grey' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${col}" title="${esc(tip)}">
         <div class="face">
             <div class="art" style="background-image:${artCss(id, col)}"></div>
             ${tabs}
