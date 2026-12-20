@@ -19,6 +19,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createGame, apply, options, actingSeat } from './shared/engine/core.mjs';
 import { viewFor } from './shared/view.mjs';
+import { planStateOf, applyPlanStep, replayPlan } from './shared/plan.mjs';
 import { botCommand } from './shared/bots.mjs';
 import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeLobbyExp, normalizeBalance, normalizeMageName } from './shared/data/rules-data.mjs';
 import { MONSTERS, LEGENDS } from './shared/data/gen-data.mjs';
@@ -187,6 +188,7 @@ const room = {
     settings: { randomFirst: false, exp: normalizeLobbyExp(['legendary'], 'custom'), balance: 'classic', ...normalizeRules('custom') },   // + mode, rules (house rules)
     state: null,
     undo: [],       // { json, seat, label, self }
+    plans: new Map(),   // seat -> приватная копия партии для репетиции фазы I (заготовка хода)
     chat: [],
 };
 const clients = new Set();
@@ -232,6 +234,12 @@ function sendState(sock) {
     sock.send({ t: 'state', you: seat, host: isHost(sock), view, options: opts, build: BUILD, undo: undoInfo(seat), chat: room.chat.slice(-50) });
 }
 function broadcastState() { for (const c of clients) sendState(c); }
+/** Приватная копия партии, в которой игрок репетирует свою фазу I: видит её только он. */
+function sendPlanState(sock, seat) {
+    const st = room.plans.get(seat);
+    if (!st) return;
+    sock.send({ t: 'planState', you: seat, view: viewFor(st, seat), options: options(st, seat) });
+}
 function notice(text) { for (const c of clients) c.send({ t: 'notice', text }); }
 
 function undoInfo(seat) {
@@ -311,6 +319,7 @@ function loadGame(name) {
     room.state = data.state;
     room.phase = 'playing';
     room.undo = [];
+    room.plans.clear();
     return true;
 }
 
@@ -415,7 +424,7 @@ function onMessage(sock, m) {
                 c.send({ t: 'welcome', token: idx >= 0 ? room.seats[idx].token : null, seat: idx, build: BUILD });
             }
             room.state = createGame({ seed, players: room.seats.map(s => ({ name: s.name, school: s.school, bot: s.bot })), mode: room.settings.mode, rules: room.settings.rules, exp: room.settings.exp, balance: room.settings.balance });
-            room.phase = 'playing'; room.undo = [];
+            room.phase = 'playing'; room.undo = []; room.plans.clear();
             console.log('Game started:', room.seats.map(s => s.name + '/' + s.school).join(', '));
             broadcastLobby(); broadcastState(); scheduleBots();
             break;
@@ -425,6 +434,59 @@ function onMessage(sock, m) {
             if (idx < 0 || !room.state) return;
             const r = runCommand(idx, m.cmd, `${room.seats[idx].name}: ${m.label || m.cmd?.t}`);
             if (!r.ok) { sock.send({ t: 'error', err: r.err }); return; }
+            broadcastState(); scheduleBots();
+            break;
+        }
+        // ── Заготовка фазы I ────────────────────────────────────────────────────────────
+        // Игрок репетирует свою фазу I, пока ход у другого: репетиция идёт на приватной копии
+        // состояния. Сами шаги заготовки хранит клиент; здесь — только черновик для интерфейса.
+        case 'plan': {
+            const idx = seatOf(sock);
+            if (idx < 0 || !room.state) return;
+            if (!m.on) { room.plans.delete(idx); sendState(sock); break; }
+            const st = planStateOf(room.state, idx);
+            if (!st) { sock.send({ t: 'error', err: 'Заготовить ход можно только в идущей партии' }); return; }
+            room.plans.set(idx, st);
+            sendPlanState(sock, idx);
+            break;
+        }
+        case 'planCmd': {
+            const idx = seatOf(sock);
+            const st = room.plans.get(idx);
+            if (!st) { sock.send({ t: 'error', err: 'Заготовка не открыта' }); return; }
+            // Шаг проверяется на копии копии: отклонённый шаг не портит уже собранную заготовку,
+            // а шаг, которым фаза I заканчивается, в заготовку не входит вовсе.
+            const r = applyPlanStep(st, idx, m.cmd);
+            if (!r.ok) { sock.send({ t: 'error', err: r.err }); return; }
+            room.plans.set(idx, r.state);
+            sock.send({ t: 'planOk', cmd: m.cmd, label: m.label });
+            sendPlanState(sock, idx);
+            break;
+        }
+        // Отмена шага: черновик собирается заново из настоящего стола и присланного списка.
+        case 'planReset': {
+            const idx = seatOf(sock);
+            if (idx < 0 || !room.state) return;
+            const st = planStateOf(room.state, idx);
+            if (!st) return;
+            for (const c of Array.isArray(m.cmds) ? m.cmds : []) { const r = apply(st, idx, c); if (!r.ok) break; }
+            room.plans.set(idx, st);
+            sendPlanState(sock, idx);
+            break;
+        }
+        // Ход дошёл до меня и я согласился: заготовка разыгрывается целиком — или никак.
+        case 'replay': {
+            const idx = seatOf(sock);
+            if (idx < 0 || !room.state) return;
+            if (room.state.stage !== 'turn') { sock.send({ t: 'error', err: 'Партия уже окончена' }); return; }
+            const r = replayPlan(room.state, idx, m.cmds);
+            room.plans.delete(idx);
+            if (!r.ok) { sock.send({ t: 'replayFail', at: r.at, err: r.err }); sendState(sock); return; }
+            const before = JSON.parse(r.snapshot);
+            room.undo.push({ json: r.snapshot, seat: idx, label: `${room.seats[idx].name}: заготовка фазы I`, self: !room.seats[idx].bot && revealedNothing(before, room.state) });
+            if (room.undo.length > UNDO_LIMIT) room.undo.shift();
+            if (room.state.stage === 'over') saveGame('autosave-final');
+            notice(`${room.seats[idx].name} разыгрывает заготовку фазы I`);
             broadcastState(); scheduleBots();
             break;
         }
@@ -464,7 +526,7 @@ function onMessage(sock, m) {
             clearTimeout(botTimer);
             botTimer = null;
             if (room.state && room.state.stage !== 'over') saveGame('Автосохранение');
-            room.phase = 'lobby'; room.state = null; room.undo = [];
+            room.phase = 'lobby'; room.state = null; room.undo = []; room.plans.clear();
             room.seats = room.seats.filter(s => s.socket || s.bot);
             broadcastLobby();
             for (const c of clients) c.send({ t: 'reset' });
@@ -507,6 +569,7 @@ server.on('upgrade', (req, sock) => {
         const i = seatOf(ws);
         if (i >= 0) {
             room.seats[i].socket = null;
+            room.plans.delete(i);      // черновик заготовки живёт, пока игрок за столом
             if (room.phase === 'lobby') room.seats.splice(i, 1);
             else notice(room.seats[i].name + ' отключился');
             broadcastLobby();

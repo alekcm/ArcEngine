@@ -1,6 +1,7 @@
 // Table HUD: participants, phase bar, monsters, card row, actions with reasons, hand, own
 // tableau, log/chat, move payment and the map tooltip.
 import { S, $, cmd, send, me, btn, toast, askText, askConfirm } from './ctx.js';
+import { PLAN } from './plan.js';
 import { bombOf } from '/shared/data/bombs-data.mjs';
 import { icon, TERRAIN_COLOR, SKILL_ICON } from './icons.js';
 import { actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, monsterText, bigMonsterCard, bigMonsterBack, monsterDetails, legendCard, legendDetails } from './cards.js';
@@ -273,7 +274,8 @@ function renderActions(v) {
     // Poker with witchers met here (pp. 13–14): phase I, after moving in.
     for (const k of o.pokers || []) parts.push(btn({ label: esc(k.label), icon: icon('poker'), why: k.err, data: `data-wpoker="${k.seat}"` }));
     if ((o.pokers || []).length) parts.push('<span class="sep"></span>');
-    for (const a of o.phase2) {
+    // Репетиция заготовки касается только фазы I: кнопок фазы II в ней нет.
+    for (const a of PLAN.mode ? [] : o.phase2) {
         if (a.id === 'meditate' && a.err) continue;
         if (a.id === 'legend' && a.err && !(v.legend && v.legend.loc === p.loc)) continue;
         const ic = a.id === 'fight' || a.id === 'legend' || a.id === 'skFight' || a.id.startsWith('duel-') ? 'sword' : a.id === 'meditate' ? 'meditate' : a.id === 'endExplore' || a.id === 'skipPhase2' ? 'card' : 'explore';
@@ -283,7 +285,8 @@ function renderActions(v) {
         parts.push(btn({ label: esc(a.label), icon: icon(ic), why, primary: (a.id === 'fight' || a.id === 'legend' || a.id === 'skFight') && !a.err, data: `data-p2="${a.id}"`, key }));
     }
     box.innerHTML = parts.join('');
-    hint.textContent = t.afterExplore ? 'Событие переместило вас: можно выполнить действие этой локации, затем — фаза III'
+    hint.textContent = PLAN.mode ? (t.moved ? 'Заготовка: можно выполнить действие локации — каждый шаг запишется, фаза II начнётся уже в свой ход' : 'Заготовка фазы I: кликните подсвеченную локацию на карте — шаг запишется в заготовку')
+        : t.afterExplore ? 'Событие переместило вас: можно выполнить действие этой локации, затем — фаза III'
         : !t.moved ? 'Фаза I: переместитесь — кликните подсвеченную локацию на карте (или сразу выберите действие фазы II)'
         : L && L.kind && !L.err ? 'Можно выполнить действие локации, затем выберите действие фазы II' : 'Выберите действие фазы II: битва, медитация или исследование';
     for (const b of box.querySelectorAll('[data-loc]')) b.onclick = () => cmd({ t: 'loc' }, 'действие локации');

@@ -154,6 +154,12 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; padding: 7px 9px; max-width: 100%; width: max-content; }
 #actions .sep { width: 1px; background: var(--line); margin: 0 3px; }
 #hint { font-size: 13px; color: var(--gold2); text-align: center; padding: 0 10px; text-shadow: 0 1px 4px #000; min-height: 18px; }
+/* Заготовка фазы I: полоса над подсказкой — вход в репетицию и предложение её разыграть */
+#planbar { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 8px; max-width: 100%;
+    background: linear-gradient(#241e17f2, #17130ff2); border-color: var(--line2); box-shadow: 0 6px 20px #0008; }
+#planbar .pb-t { font-family: var(--serif); color: var(--gold2); white-space: nowrap; }
+#planbar .pb-s { font-size: 13px; color: var(--txt); line-height: 1.35; text-align: left; }
+#planbar .whywrap { white-space: nowrap; }
 #hand { display: flex; justify-content: center; align-items: flex-end; padding: 0 10px 8px; min-height: calc(var(--ch) * .78 + 10px); }
 #hand .card { margin: 0 -3px; transition: transform .16s, margin .16s; transform-origin: 50% 120%; }
 /* --hcw/--hch/--hk are set by renderHand: the printed face shrinks so the row fits the space between the panels */

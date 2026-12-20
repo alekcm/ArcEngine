@@ -6,7 +6,7 @@ export const $ = (id) => document.getElementById(id);
 export const S = {
     ws: null, token: Store.get('token', null), name: Store.get('name', ''),
     you: -1, host: false, lobby: null, view: null, options: null, undo: null, chat: [],
-    build: null, board: null, ui: { rowOpen: false, sel: [], pay: null, combo: [], fightSnap: null, fightResult: null, pokerSnap: null, tab: 'log' },
+    build: null, board: null, planCmd: null, ui: { rowOpen: false, sel: [], pay: null, combo: [], fightSnap: null, fightResult: null, pokerSnap: null, tab: 'log' },
     rerender: () => {},
 };
 
@@ -15,6 +15,8 @@ export function send(msg) {
 }
 export function cmd(c, label) {
     sfx('click');
+    // Идёт репетиция фазы I: шаг записывается в заготовку и уходит в приватную копию партии.
+    if (S.planCmd && S.planCmd(c, label)) return;
     send({ t: 'cmd', cmd: c, label });
 }
 export const me = () => (S.view && S.you >= 0 ? S.view.players[S.you] : null);

@@ -11,6 +11,7 @@ import { renderHud, renderChat, startMove, confirmMove, cancelMove, mapTip, phas
 import { renderPrompt, promptKey, initZoom } from './prompt.js';
 import { renderFight, fightKey, fightEvents, fightStarted } from './fight.js';
 import { renderPoker, pokerKey } from './poker.js';
+import { PLAN, renderPlanBar, onPlanState, onPlanStep, planRealState, replayFailed, stepBack } from './plan.js';
 import { sfx } from './sound.js';
 import { MONSTER, LOC } from '/shared/engine/util.mjs';
 import { SCHOOLS, mutagenName, altOn, isMage } from '/shared/data/rules-data.mjs';
@@ -30,6 +31,7 @@ function updateTitle() {
     else if (v.prompt && v.prompt.seat === S.you) t = 'Ждут вашего решения';
     else if (v.fight && v.fight.stage === 'witcher' && v.fight.seat === S.you) t = 'Ваш ход в битве';
     else if (v.fight) t = 'Битва';
+    else if (PLAN.mode) t = 'Заготовка хода';
     else if (S.options && S.options.acting) t = 'Ваш ход';
     else if (v.prompt && v.players[v.prompt.seat]) t = `Ждём: ${v.players[v.prompt.seat].name}`;
     else if (v.turn && v.players[v.turn.seat]) t = `Ходит ${v.players[v.turn.seat].name}`;
@@ -103,7 +105,15 @@ function onMessage(m) {
             // have to construct the full 3D board on demand.
             if (m.phase === 'lobby') ensureBoard();
             break;
-        case 'state': onState(m); break;
+        // Заготовка фазы I: пока идёт репетиция, настоящий стол рисуется только тогда, когда ход
+        // уже мой (или ждут моего решения) — до этого на экране приватная копия.
+        case 'state':
+            if (PLAN.mode && !planRealState(m)) break;
+            onState(m);
+            break;
+        case 'planState': onPlanState(); onState({ ...m, host: S.host, undo: S.undo, chat: null }); break;
+        case 'planOk': onPlanStep(m); break;
+        case 'replayFail': replayFailed(m.err, m.at); break;
         case 'error': toast(m.err); break;
         case 'notice': toast(m.text, 'info'); break;
         case 'chat': S.chat.push(m.msg); renderChat(); if (S.ui.tab !== 'chat') toast(`${m.msg.from}: ${m.msg.text}`, 'info'); break;
@@ -159,6 +169,7 @@ function onState(m) {
     renderPoker(events);
     renderGameOver();
     feedback(events, prev);
+    renderPlanBar();
 }
 
 function feedback(events, prev) {
@@ -243,7 +254,12 @@ window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') { cancelMove(); return; }
     }
     const k = e.key.toLowerCase();
-    if ((k === 'z' || k === 'я') && (e.ctrlKey || !e.altKey)) { send({ t: 'undo' }); return; }
+    if ((k === 'z' || k === 'я') && (e.ctrlKey || !e.altKey)) {
+        // В репетиции отмена относится к заготовке, а не к настоящему столу.
+        if (PLAN.mode) { if (PLAN.cmds.length) stepBack(); return; }
+        send({ t: 'undo' });
+        return;
+    }
     if (k === 'r' || k === 'к') { S.ui.rowOpen = !S.ui.rowOpen; renderRow(S.view); return; }
     if (e.key === 'Home') { board && board.focus(null); return; }
     if (e.key === ' ') { e.preventDefault(); const p = S.view.turn ? S.view.players[S.view.turn.seat] : me(); if (p && board) board.focus(p.loc, 7.5); return; }

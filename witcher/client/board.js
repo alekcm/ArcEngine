@@ -350,6 +350,39 @@ export class Board {
         else { this.activeRing.setEnabled(true); this.activeRing.position = this.ground(badgeWorld(activeLoc).add(new BABYLON.Vector3(0, 0.13, 0))); }
     }
 
+    /**
+     * Фантомный путь заготовки хода: золотая линия по локациям маршрута и точка на каждой
+     * остановке. Пустой список убирает путь. Чисто показ — правила здесь не считаются.
+     */
+    setPhantomPath(locs) {
+        for (const node of this.phantom || []) node.dispose(false, true);
+        this.phantom = [];
+        const list = (Array.isArray(locs) ? locs : []).filter(n => Number.isFinite(Number(n)));
+        if (!list.length) return;
+        const spot = (n) => this.ground((PINS[n] != null ? badgeWorld(n) : pinWorld(n)).add(new BABYLON.Vector3(0, 0.22, 0)));
+        const points = list.map(spot);
+        if (points.length > 1) {
+            const line = BABYLON.MeshBuilder.CreateLines('phantomPath', { points }, this.scene);
+            line.color = new BABYLON.Color3(1, 0.8, 0.32);
+            line.alpha = 0.9;
+            line.isPickable = false;
+            this.phantom.push(line);
+        }
+        for (const point of points) {
+            const dot = BABYLON.MeshBuilder.CreateDisc('phantomDot', { radius: 0.15, tessellation: 24 }, this.scene);
+            const mat = new BABYLON.StandardMaterial('phantomDotMat', this.scene);
+            mat.emissiveColor = new BABYLON.Color3(1, 0.82, 0.35);
+            mat.diffuseColor = new BABYLON.Color3(0, 0, 0);
+            mat.disableLighting = true;
+            mat.alpha = 0.8;
+            dot.material = mat;
+            dot.position = point;
+            dot.rotation.x = Math.PI / 2;      // диск лежит на доске
+            dot.isPickable = false;
+            this.phantom.push(dot);
+        }
+    }
+
     /** Non-moving navigation hints for the currently selected location action. */
     setSearchTargets(list) {
         for (const n of this.searchTargets) if (this.searchRings && this.searchRings[n]) this.searchRings[n].setEnabled(false);
