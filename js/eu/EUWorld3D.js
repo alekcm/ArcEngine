@@ -1763,11 +1763,12 @@ const EUWorld3D = {
         if (typeof BABYLON.DynamicTexture !== 'undefined') {
             const texture = new BABYLON.DynamicTexture(key + ':face', { width: 128, height: 128 }, this.scene, false);
             const ctx = texture.getContext();
-            ctx.clearRect(0, 0, 128, 128);
-            ctx.beginPath(); ctx.arc(64, 64, 57, 0, Math.PI * 2); ctx.fillStyle = kind === 'gold' ? '#d7a52e' : '#bc4b28'; ctx.fill();
-            ctx.lineWidth = 8; ctx.strokeStyle = kind === 'gold' ? '#fff0a3' : '#251815'; ctx.stroke();
+            // The cylinder's top and sides sample this texture right to its
+            // edges. Transparent corners become black when sampled on the rim.
+            ctx.fillStyle = kind === 'gold' ? '#d7a52e' : '#bc4b28';
+            ctx.fillRect(0, 0, 128, 128);
             ctx.fillStyle = kind === 'gold' ? '#fff0a3' : '#fff1da'; ctx.font = 'bold 58px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(glyph, 64, 66);
-            texture.update(); mat.diffuseTexture = texture; mat.emissiveColor = BABYLON.Color3.FromHexString(kind === 'gold' ? '#4c3510' : '#35150d');
+            texture.update(); mat.diffuseTexture = texture; mat.diffuseColor = BABYLON.Color3.White(); mat.emissiveColor = BABYLON.Color3.FromHexString(kind === 'gold' ? '#4c3510' : '#35150d');
             mat.backFaceCulling = false;
         }
         return mat;
