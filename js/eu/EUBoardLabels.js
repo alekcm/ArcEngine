@@ -15,7 +15,6 @@ const EUBoardLabels = {
         this.statusMat = null;
         this.seats = new Map();
         this.areaGeometry = new Map();
-        this.borderGrid = null;
         this.pickLabels = [];
         this.pickShields = [];
     },
@@ -359,9 +358,8 @@ const EUBoardLabels = {
                 face.faces.push(meta,meta);
             }
         };
-        // Build one board-space occupancy grid for visible city discs, Area
-        // tokens and inscriptions. The preferred city position remains just
-        // south of its disc; only collisions move it to the nearest free spot.
+        // Reserve city discs, tokens and fixed city captions so Area labels
+        // can avoid them without moving the city captions themselves.
         const cells = new Map(), cellSize = 128, occupied = [];
         const cellKeys = box => {
             const keys=[];
@@ -422,48 +420,17 @@ const EUBoardLabels = {
             const extra=rec.province ? height*.9*icons+(st.seat && st.seat.name ? height*3+3 : 0) : 0;
             entries.push({rec,x,z,width,height,extra,showLabel,important});
         }
-        const ordered=entries.filter(e=>e.showLabel && (e.rec.province || e.rec.areaLabel))
-            .sort((a,b)=>Number(!!b.important)-Number(!!a.important) || Number(!!b.rec.province)-Number(!!a.rec.province)
-                || Number(!!b.rec.capital)-Number(!!a.rec.capital) || a.rec.index-b.rec.index);
-        // Border strokes can sit above the map plane (especially highlighted
-        // boundaries). Keep each city plaque clear of every Area edge, rather
-        // than relying on draw order or z-bias at one camera angle.
-        const borderCellSize=256;
-        if (!this.borderGrid) {
-            this.borderGrid=new Map();
-            for (const [area,rings] of Object.entries(w._atlas?.areas || {})) {
-                if (w._colonial && w._colonial.has(area)) continue;
-                for (const ring of rings) for(let i=0;i<ring.length;i++) {
-                    const a=ring[i], b=ring[(i+1)%ring.length];
-                    if (!a || !b || !Number.isFinite(a[0]+a[1]+b[0]+b[1])) continue;
-                    const edge={ax:a[0],az:a[1],bx:b[0],bz:b[1]};
-                    for(let x=Math.floor(Math.min(a[0],b[0])/borderCellSize);x<=Math.floor(Math.max(a[0],b[0])/borderCellSize);x++)
-                        for(let z=Math.floor(Math.min(a[1],b[1])/borderCellSize);z<=Math.floor(Math.max(a[1],b[1])/borderCellSize);z++) {
-                            const key=x+':'+z;
-                            if(!this.borderGrid.has(key)) this.borderGrid.set(key,[]);
-                            this.borderGrid.get(key).push(edge);
-                        }
-                }
-            }
+        const layoutBoxes=[];
+        // City names always remain immediately south of their own city, even
+        // when a border, another label or a token overlaps that position.
+        for(const e of entries) if(e.showLabel && e.rec.province) {
+            const box={l:e.x-e.width/2-4,r:e.x+e.width/2+e.extra+4,b:e.z-e.height/2-4,t:e.z+e.height/2+4,
+                kind:'cityLabel',id:e.rec.province};
+            reserve(box); layoutBoxes.push(box);
         }
-        const crossesBorder = box => {
-            const seen=new Set();
-            for(let x=Math.floor(box.l/borderCellSize);x<=Math.floor(box.r/borderCellSize);x++)
-                for(let z=Math.floor(box.b/borderCellSize);z<=Math.floor(box.t/borderCellSize);z++)
-                    for(const e of this.borderGrid.get(x+':'+z) || []) {
-                        if(seen.has(e)) continue; seen.add(e);
-                        const dx=e.bx-e.ax, dz=e.bz-e.az;
-                        let lo=0,hi=1;
-                        for(const [p,q] of [[-dx,e.ax-box.l],[dx,box.r-e.ax],[-dz,e.az-box.b],[dz,box.t-e.az]]) {
-                            if(!p) { if(q<0) {lo=2;break;} continue; }
-                            const t=q/p;
-                            if(p<0) lo=Math.max(lo,t); else hi=Math.min(hi,t);
-                        }
-                        if(lo<=hi) return true;
-                    }
-            return false;
-        };
-        const layoutBoxes=[], offsets=[[0,0]];
+        const ordered=entries.filter(e=>e.showLabel && e.rec.areaLabel)
+            .sort((a,b)=>Number(!!b.important)-Number(!!a.important) || a.rec.index-b.rec.index);
+        const offsets=[[0,0]];
         for(let d=8;d<=600;d+=8) for(let i=0;i<16;i++) {
             const a=2*Math.PI*i/16;
             offsets.push([Math.cos(a)*d,Math.sin(a)*d]);
@@ -479,7 +446,6 @@ const EUBoardLabels = {
                     const box={l:x-e.width/2-4,r:x+e.width/2+e.extra+4,b:z-e.height/2-4,t:z+e.height/2+4,
                         kind:e.rec.province ? 'cityLabel' : 'areaLabel',id:e.rec.province || e.rec.area};
                     if(!isFree(box)) continue;
-                    if(e.rec.province && crossesBorder(box)) continue;
                     if(withinArea && ![[box.l,box.b],[box.r,box.b],[box.l,box.t],[box.r,box.t]].every(p=>w._insideArea(e.rec.area,p[0],p[1]))) continue;
                     e.x=x;e.z=z;reserve(box);layoutBoxes.push(box);placed=true;break;
                 }
