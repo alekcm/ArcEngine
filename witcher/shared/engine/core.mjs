@@ -1,7 +1,7 @@
 // Command entry point: apply(state, seat, cmd) validates a player's command against the rules
 // and runs the step machine; options(state, seat) lists what that seat may do right now, with
 // the reason for everything that is not allowed (the UI shows those reasons on disabled buttons).
-import { STEPS, push, run, ask } from './flow.mjs';
+import { STEPS, push, run, ask, activate, drive, focus, spawn, withSeat, actingSeats, fightsOf, ctxs } from './flow.mjs';
 import { vtElixirTopError, vtActs, vtActError } from './vtoken.mjs';
 import { CARDS, LOC, ADJ, MONSTER, log, fx, removeFrom, potionOf, d6, homeOf, rowOf, allRowCards } from './util.mjs';
 import { LOC_ACTIONS, LOC_ACTION_TEXT, SKILL_NAME, SCHOOLS, TERRAIN_NAME, skillName, altOn } from '../data/rules-data.mjs';
@@ -22,14 +22,8 @@ export { createGame } from './setup.mjs';
 const ok = () => ({ ok: true });
 const err = (e) => ({ ok: false, err: e });
 
-/** Who must act now (prompt owner, fighting witcher or active player). */
-export function actingSeat(state) {
-    if (state.stage === 'over') return null;
-    if (state.prompt) return state.prompt.seat;
-    if (state.fight && state.fight.stage === 'witcher') return state.fight.seat;
-    if (state.turn && state.turn.phase === 1) return state.turn.seat;
-    return null;
-}
+/** Who must act now (prompt owner, fighting witcher or phase-I player) — see flow.mjs. */
+export { actingSeat, actingSeats } from './flow.mjs';
 
 // ---------------------------------------------------------------------------------------------
 // Location action availability
@@ -90,8 +84,13 @@ export function locActionInfo(state, p) {
 // Options for the UI
 // ---------------------------------------------------------------------------------------------
 export function options(state, seat) {
+    // У игрока может быть свой ход в работе, пока остальные ходят: считаем по его контексту.
+    return withSeat(state, seat, () => optionsFor(state, seat));
+}
+
+function optionsFor(state, seat) {
     const p = state.players[seat];
-    const o = { acting: actingSeat(state) === seat, moves: [], loc: null, phase2: [], fight: null };
+    const o = { acting: actingSeats(state).includes(seat), moves: [], loc: null, phase2: [], fight: null };
     if (state.stage === 'over' || !p) return o;
     if (state.prompt) return o;
     const t = state.turn;
@@ -190,6 +189,8 @@ export function apply(state, seat, cmd) {
     state.events = [];
     const p = state.players[seat];
     if (!p) return err('Нет такого места');
+    // Команда может относиться к отложенному ходу (например, к бою, который идёт параллельно).
+    if (!activate(state, seat) && !(state.prompt && state.prompt.seat === seat)) return err('Сейчас не ваш ход');
     let r;
     if (cmd.t === 'answer') r = answer(state, seat, cmd);
     else if (state.prompt) return err('Сначала нужно ответить на запрос: ' + (state.prompt.title || ''));
@@ -197,6 +198,10 @@ export function apply(state, seat, cmd) {
     else r = turnCmd(state, p, cmd);
     if (!r.ok) return r;
     run(state);
+    // Игроки не ждут друг друга: прогоняем все ходы, у которых нет запроса, и возвращаем
+    // «главный» ход (фазу I) на место state.turn.
+    drive(state);
+    focus(state);
     return r;
 }
 
