@@ -1051,7 +1051,7 @@ const EUHud = {
             detail = L('phase.' + d.phase) !== 'phase.' + d.phase ? L('phase.' + d.phase) : d.phase;
         }
         const publicSteps = new Set(['develop', 'province', 'unrest', 'claim', 'influence', 'faith', 'rebels', 'dnpr', 'removeHoldings', 'moveCapital', 'blockade', 'townToDnpr', 'botDevelop', 'selection']);
-        const stepPlace = (d.steps || []).filter(step => publicSteps.has(step.op)).flatMap(step => Array.isArray(step.targets) ? step.targets : [step.province || step.area || step.town].filter(Boolean))[0];
+        const stepPlace = (Array.isArray(d.steps) ? d.steps : []).filter(step => step && publicSteps.has(step.op)).flatMap(step => Array.isArray(step.targets) ? step.targets : [step.province || step.area || step.town].filter(Boolean))[0];
         const rawPlace = (d.provinces || [])[0]?.name || stepPlace || d.area || d.where || (kind !== 'religion' ? d.to : null);
         const place = typeof rawPlace === 'string' ? rawPlace.replace(/^\d+:(?:v:\d+:|c:)?/, '').replace(/^occupied:/, '') : '';
         const city = place && geography?.provinceName?.(place, year), area = place && geography?.areaName?.(place, year), sea = place && geography?.seaName?.(place);

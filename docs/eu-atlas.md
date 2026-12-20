@@ -332,15 +332,16 @@ City names are low 3D cartouches and Area and sea-zone names are printed flat
 on the map, not DOM labels. `EUBoardLabels` packs their pre-rendered text into
 shared atlases and builds geographically culled batches. A board-space spatial
 grid places visible city and Area names around the city discs, harbours and
-Area influence, claim and core tokens. A city label starts just south of its
-city and moves only when that position is occupied; Area names prefer their own
+Area influence, claim and core tokens. City plaques also avoid Area boundary
+strokes. A city label starts just south of its city and moves only when that
+position is obstructed; Area names prefer their own
 outline. In crowded places a label or token may move outside its Area, and a
 label without a free nearby position is hidden rather than stacked. Layout is
 recomputed when visibility or game state changes, not on each camera movement;
 perspective at steep camera angles can still cause apparent screen-space
 overlap. The city plaques and heraldic shields keep a fixed world orientation.
 An overlord uses the main shield, with the vassal represented by a smaller
-shield below. A neutral Realm's alliance or marriage marker remains on the city
+shield at its lower-right. A neutral Realm's alliance or marriage marker remains on the city
 disc with harbour and resource tokens. Clicking a city/Area plaque selects it;
 clicking a shield opens its Realm. Language changes repaint the name atlas;
 game state changes replace the appropriate shield/marker geometry.
