@@ -339,8 +339,9 @@ outline. In crowded places a label or token may move outside its Area, and a
 label without a free nearby position is hidden rather than stacked. Layout is
 recomputed when visibility or game state changes, not on each camera movement;
 perspective at steep camera angles can still cause apparent screen-space
-overlap. The city plaques and heraldic shields keep a fixed world orientation.
-An overlord uses the main shield, with the vassal represented by a smaller
+overlap. The city plaques and heraldic shields keep a fixed world orientation. Each
+shield rests on a small batched 3D saddle at the roof apex rather than sinking
+into the building. An overlord uses the main shield, with the vassal represented by a smaller
 shield at its lower-right. A neutral Realm's alliance or marriage marker remains on the city
 disc with harbour and resource tokens. Clicking a city/Area plaque selects it;
 clicking a shield opens its Realm. Language changes repaint the name atlas;
