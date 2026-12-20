@@ -335,7 +335,7 @@ const EURules = {
         if (scenarioRefusal) return { ok: false, reason: scenarioRefusal, changed: false };
         const def = this.INTENTS[name];
         if (!def) return { ok: false, reason: 'неизвестная команда: ' + String(name), changed: false };
-        if (state.contentEvent && !['answerEvent', 'withdrawDiplomacy', 'say', 'undo'].includes(name) && !(state.contentEvent.waitingBattle && ['fight', 'retreat', 'useDisplay'].includes(name))) {
+        if (state.contentEvent && !['answerEvent', 'withdrawDiplomacy', 'say', 'undo'].includes(name) && !(state.contentEvent.waitingBattle && ['fight', 'retreat', 'useDisplay'].includes(name)) && !(name === 'playCard' && mercenaryReactionAllowed(state, ctx?.seat, cmd.instance))) {
             return { ok: false, reason: 'сначала завершите решения общего события', changed: false };
         }
         if (!state.contentEvent && state.trade?.seat != null && state.trade.cards?.length && !['tradePay', 'say', 'undo'].includes(name)) {
@@ -1624,6 +1624,28 @@ function collectForBots(state) {
         EURules.apply(state, { t: 'collect' }, { seat });
     }
 }
+
+/** Drive deterministic end-of-round procedures until a player decision is needed.
+ * Income stays open for each player to cut costs or collect; the last collection
+ * resumes cleanup automatically. Calls go through the normal transaction road. */
+EURules.autoAdvanceRound = function(state) {
+    const host = state.seats.find(s => s.host)?.seat;
+    if (!Number.isInteger(host)) return;
+    for (let i = 0; i < 64; i++) {
+        if (state.phase !== 'play' || state.contentEvent || battleAt(state) || state.trade?.cards?.length) return;
+        let command = null, actor = host;
+        if (state.turn.phase === 'income' && state.turn.step !== 'collected') {
+            const bot = state.seats.find(s => state.mats[s.seat]?.bot && !state.round.some(r => r.age === state.turn.age && r.round === state.turn.round && r.seat === s.seat));
+            if (bot) { command = 'collect'; actor = bot.seat; }
+        }
+        if (state.turn.phase === 'peace') command = state.turn.step === 'I' && state.peace?.I ? 'nextPhase' : 'peaceStep';
+        else if (state.turn.phase === 'income' && state.turn.step === 'collected') command = 'nextPhase';
+        else if (state.turn.phase === 'cleanup') command = 'nextPhase';
+        if (!command) return;
+        const result = EURules.apply(state, { t: command }, { seat: actor });
+        if (!result.ok || !result.changed) return;
+    }
+};
 
 EURules.add('nextPhase', {
     hint: 'следующая фаза раунда',
@@ -10297,8 +10319,13 @@ function scriptBattleEffect(state, task) {
     const { choices, cursor, usedTypes } = battleCasualtyChoices(state, battle, seat, s);
     if (!s.hits || !choices.length) return true;
     const selected = s.pick || (choices.length === 1 ? choices[0].id : null);
-    if (!selected) { scriptQuestion(state, task, 'choice', choices.map(c => ({ id: c.id, label: 'Потеря: ' + c.label,
-        steps: [{ ...s, pick: c.id }] }))); return true; }
+    if (!selected) {
+        const names = { infantry: 'Пехота', cavalry: 'Кавалерия', artillery: 'Артиллерия', lightShip: 'Лёгкий корабль', heavyShip: 'Тяжёлый корабль', galley: 'Галера' };
+        scriptQuestion(state, { ...task, step: { ...s, label: 'Распределение потерь · осталось попаданий: ' + s.hits } }, 'choice', choices.map(c => ({ id: c.id,
+            label: (names[c.type] || c.type) + (c.allied ? ' · союзный' : c.mercenary ? ' · наёмник' : ' · регулярный')
+                + (c.health === 'healthy' ? ' · целый' : c.health === 'damaged' ? ' · повреждённый' : ''),
+            steps: [{ ...s, pick: c.id }] }))); return true;
+    }
     const row = choices.find(c => c.id === selected);
     if (!row) throw new Error('недопустимый тип потери или нарушен порядок категорий');
     const loss = battle.resolution.losses[seat];
@@ -17554,7 +17581,7 @@ function scriptView(state, seat) {
             count: q.count, repeated: q.repeated, optional: q.optional, minimum: q.minimum || 0, options: q.choices.map(c => c.id), labels: Object.fromEntries(q.choices.map(c => [c.id, c.label])) }] }]
             : q.kind === 'legacy' ? [{ id: 'resolve', label, choices: q.targets }]
                 : scriptSpecialView(state, q);
-    return { ...out, decision: { token: q.token, text: label, variants } };
+    return { ...out, decision: { token: q.token, text: label, variants, ...(q.task.step.op === 'battleCasualties' ? { kind: 'battleCasualties', remaining: q.task.step.hits } : {}) } };
 }
 function diplomaticDealLog(offer) {
     if (offer.contract !== 1) return offer;
@@ -22198,10 +22225,24 @@ function selectNewAllianceCubes(state, task, selected) {
     scriptQueue(state, [{ ...s, stage: s.stage === 'add' ? 'gain' : 'add' }], task);
 }
 
+// Mercenaries is a Reaction even outside the owner's Turn; it cannot interrupt
+// Battle rounds. A saved decision may only be interrupted by its own recipient.
+function mercenaryReactionAllowed(state, seat, instance) {
+    if (state.phase !== 'play' || !Number.isInteger(seat)) return false;
+    const card = cardInHand(state, seat, instance), mat = state.mats[seat];
+    if (!card?.paid || !mat || cardById(card.id)?.group !== 'MIL-04') return false;
+    const battle = battleAt(state);
+    const beforeFirstRoll = battle && battle.round === 1 && !battle.prepared && !battle.window
+        && ([battle.attacker, battle.defender].includes(seat) || (battle.sides || []).some(side => side.factions?.some(f => f.seat === seat)));
+    const appointWindow = battle && battle.round === 1 && battle.window === 'appoint' && battle.windowSeat === seat;
+    if (battle && !beforeFirstRoll && !appointWindow) return false;
+    if (state.contentEvent && state.contentEvent.question?.seat !== seat && !(state.contentEvent.waitingBattle && beforeFirstRoll)) return false;
+    return true;
+}
 // Private card forms are constructed by the rule engine, not by the browser.
 EURules.canPlayCard = function canPlayCard(state, seat, card) {
     const mat = state.mats[seat], face = cardById(card.id);
-    return !!(card.paid && mat && face && (face.type !== 'Battle Action' || face.group === 'MIL-10') && isActive(state, seat) && !state.contentEvent && !battleAt(state) && payAbility(mat, relationCardFace(mat, face)).ok);
+    return !!(card.paid && mat && face && (face.type !== 'Battle Action' || face.group === 'MIL-10') && ((isActive(state, seat) && !state.contentEvent && !battleAt(state)) || mercenaryReactionAllowed(state, seat, card.instance)) && payAbility(mat, relationCardFace(mat, face)).ok);
 };
 EURules.cardDecisions = function cardDecisions(state, seat, face) {
     const mat = state.mats[seat];
@@ -22266,9 +22307,10 @@ EURules.add('playCard', {
         // The hand comes first: a card that is not yours says nothing about the clock.
         const card = cardInHand(state, ctx.seat, cmd.instance);
         if (!card) return { ok: false, reason: 'такой карты нет в руке' };
-        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        if (!isActive(state, ctx.seat) && !mercenaryReactionAllowed(state, ctx.seat, cmd.instance)) return { ok: false, reason: 'сейчас не ваш ход' };
         if (!card.paid) return { ok: false, reason: 'за карту не заплачено: сбросьте её' };
         const face = cardById(card.id);
+        if (face?.group === 'MIL-04' && !mercenaryReactionAllowed(state, ctx.seat, cmd.instance)) return { ok: false, reason: 'наёмников нельзя сыграть между раундами боя или во время чужого решения' };
         if (!face) return { ok: false, reason: 'неизвестная карта' };
         if (face.type === 'Battle Action' && face.group !== 'MIL-10') return { ok: false, reason: 'боевое действие можно сыграть только в окне боя' };
         const mat = gate.mat;

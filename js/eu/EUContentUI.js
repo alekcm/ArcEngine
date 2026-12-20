@@ -94,8 +94,9 @@ const EUContentUI = {
         const fmtPlain = s => this._eventPlain(eventId, missionLabel(s), optKey);
         // 153B's three printed-identical A variants choose different power types.
         const variantLabel = v => fmt(v.label || 'Без дополнительного действия') + (eventId === '153B' && /^A-(adm|dip|mil)$/.test(v.id) ? ' · ' + this._chip(v.id.slice(2), '+1') : '');
-        return `<form class="content-choice" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}>
+        return `<form class="content-choice ${decision.kind === 'battleCasualties' ? 'battle-loss-choice' : ''}" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}>
             ${decision.text ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
+            ${decision.kind === 'battleCasualties' ? '<p class="battle-loss-help">Выберите один отряд для текущего попадания. Доступные варианты учитывают обязательный порядок потерь; после подтверждения появится следующее попадание.</p>' : ''}
             ${variants.length > 1 ? `<div class="content-variant-list" role="group" aria-label="Выберите действие">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${variantLabel(v)}</strong></button>`).join('')}</div>` : ''}
             ${variants.map((v, index) => `<fieldset data-content-variant="${esc(v.id)}" ${index ? 'hidden' : ''}>
                 ${variants.length === 1 ? `<legend>${fmt(v.label || 'Без дополнительного действия')}</legend>` : ''}

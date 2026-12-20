@@ -1764,3 +1764,8 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 /* Realm dossiers are a central workspace, not a narrow map inspector. */
 #eu-card-dialog.realm-dossier-wide { width: calc(100vw - 36px); max-width: none; max-height: calc(100vh - 36px); }
 .realm-dossier-content { padding: 28px clamp(20px, 5vw, 72px); max-width: 1400px; margin: auto; }
+
+.battle-loss-choice { border-left: 3px solid #d89569; padding-left: 14px; }
+.battle-loss-choice .content-variant-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.battle-loss-choice [data-content-pick] { flex: 1 1 180px; min-height: 46px; text-align: left; }
+.battle-loss-help { color: #c9c1a9; font-size: .9em; line-height: 1.4; }

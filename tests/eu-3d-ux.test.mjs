@@ -746,3 +746,10 @@ test('province diplomacy shortcut is not offered for non-player realms', () => {
     const pr = c.game._areaActions('AUSTRIA', p, { owner: 'austria' });
     assert.ok(pr.some(a => a.act === 'openDiplo'));
 });
+
+test('a playable live Mercenaries reaction is sent rather than saved as a draft', () => {
+    const c=makeController(); c.game.applyView(sampleActionView({turn:{age:1,round:1,phase:'action',seat:1},hand:[{instance:'merc',id:'MIL-04-1',paid:true,canPlay:true}]}));
+    c.game.view.planningMode=true;
+    c.game._order({t:'playCard',instance:'merc',reward:'resolve',targets:{area:['SEINE']}});
+    assert.equal(c.sent.length,1); assert.equal(c.sent[0].instance,'merc');
+});

@@ -27,6 +27,10 @@ test('Land Battle: owner chooses type inside Mercenary → Regular → Allied ro
     const b = battle(P); P.env.get("rollDie = () => 'infantry'");
     success(P.run({ t: 'fight' })); const q = P.s.contentEvent.question;
     assert.equal(q.seat, 1); assert.ok(q.choices.every(c => JSON.parse(c.id)[1]));
+    const decision = P.View.build(P.s, 1).eventResolution.decision;
+    assert.equal(decision.kind, 'battleCasualties'); assert.ok(decision.remaining > 0);
+    const html = P.get('EUContentUI').event(P.View.build(P.s, 1));
+    assert.match(html, /battle-loss-choice/); assert.match(html, /Кавалерия/); assert.match(html, /порядок потерь/);
     assert.equal(P.View.build(P.s, 0).eventResolution.decision, undefined);
     reject(P, { t: 'fight' });
     const id = q.choices.find(c => JSON.parse(c.id)[0] === 'cavalry').id;

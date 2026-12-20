@@ -420,3 +420,21 @@ test('undo immediately restores stability and the spent power', async () => {
         assert.equal(back.view.mats[0].stability,0); assert.equal(back.view.mats[0].monarch.adm,10);
     } finally { a.close(); }
 });
+
+test('server advances deterministic peace steps as one undoable command, stopping for decisions', async () => {
+    const { contentTable } = await import('./eu-content-support.mjs');
+    const P=contentTable(['england','france']);
+    P.s.turn.phase='peace'; P.s.turn.step='A'; P.s.turn.seat=null; P.s.peace={}; P.s.wars=[];
+    for(const m of Object.values(P.s.mats)) { m.hasPassed=true; m.stability=0; m.armies=[]; m.units=[]; }
+    const a=client(); await a.open(); a.send({t:'create',name:'А'}); const join=await a.next('joined'); await a.next('view');
+    const b=client(); await b.open(); b.send({t:'join',code:join.code,name:'Б'}); await b.next('joined');
+    try {
+        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do { ack=await a.next('ack'); } while(ack.cmd!=='load');
+        const start=await a.act({t:'say',text:'начать'}); assert.equal(start.ok,true,start.reason);
+        assert.ok(start.view.turn.phase==='income' || start.view.eventResolution, 'automatic progress stops at a player decision');
+        assert.ok(start.view.log.some(row=>row.kind==='peaceStep'));
+        const back=await a.act({t:'undo',steps:1}); assert.equal(back.ok,true,back.reason);
+        assert.equal(back.view.turn.phase,'peace'); assert.equal(back.view.turn.step,'A');
+        assert.ok(!back.view.log.some(row=>row.kind==='peaceStep'), 'entire automatic chain is undone');
+    } finally { a.close(); b.close(); }
+});

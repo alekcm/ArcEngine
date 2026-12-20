@@ -28,6 +28,9 @@ const EUGame3D = {
     _canPrepare() { return !!(this.view?.planningMode && this.player && Number.isInteger(this.playerSeat)); },
     _canInteract() { return this._isActive() || this._canPrepare(); },
     _order(command) {
+        // A live Reaction is not a draft, even when planning another Turn.
+        const liveCard = command?.t === 'playCard' && this._liveView?.hand?.find(c => c.instance === command.instance);
+        if (liveCard?.id?.startsWith('MIL-04-') && liveCard.canPlay) return this.client.send(command);
         if (!this._canPrepare()) return this.client.send(command);
         if (typeof EUPlanning === 'undefined' || !EUPlanning.allowedCustom.has(command?.t)) {
             this.hud.toast('Это действие нельзя заготовить; дождитесь своего хода'); return false;
@@ -685,7 +688,7 @@ const EUGame3D = {
 
     applyView(view) {
         if (!view || view.rooms) return;
-        this.view = view;
+        this.view = view; this._liveView = view;
         if (view.phase !== 'lobby' && this._pendingStart) this._cancelStart();
         const year = Number(view.opts?.startYear || 1444);
         if (this.map.year !== year) {

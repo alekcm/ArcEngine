@@ -266,6 +266,8 @@ function applyIntent(clientId, room, cmd, n) {
         return;
     }
     if (res.changed) {
+        // Automatic procedures are part of the same undoable user command.
+        Rules.autoAdvanceRound(room.state);
         room.history.push(before);
         if (room.history.length > MAX_HISTORY) room.history.shift();
     }
