@@ -37,14 +37,8 @@
         setProgress(88);
         EUHud.init();
         EUGame3D.init({ map, world: EUWorld3D, hud: EUHud, client: EUClient });
-        let previousQuality = 0;
-        EUWorld3D._onQualityChange = level => {
-            const was = previousQuality; previousQuality = level;
-            if (level === 0) EUHud.toast(EUI18n.lang === 'en' ? 'Graphics quality was restored after performance improved.' : 'Быстродействие восстановилось: обычное качество графики снова включено.');
-            else if (level === 1 && level > was) EUHud.toast(EUI18n.lang === 'en'
-                ? 'Graphics were automatically simplified on this device to improve camera movement.'
-                : 'Для плавного движения камеры графика на этом устройстве автоматически облегчена.');
-        };
+        // Quality scaling remains automatic, but is intentionally silent so it does not interrupt play.
+        EUWorld3D._onQualityChange = () => {};
 
         setProgress(100);
         let last = performance.now();

@@ -147,6 +147,8 @@ test('NPR Manpower badge updates and disappears alongside other city statuses', 
     w._syncCityLabel(label, 'poland', {nprManpower:2, unrest:true});
     assert.match(el.innerHTML, /\+2<svg/);
     assert.match(el.innerHTML, /cb-unrest/);
+    assert.match(el.innerHTML, /cb-fire/);
+    assert.match(el.innerHTML, /<svg viewBox="0 0 16 20"/);
     w._syncCityLabel(label, 'poland', null);
     assert.doesNotMatch(el.innerHTML, /cb-npr-manpower/);
 });
@@ -168,16 +170,38 @@ test('the map places the NPR Manpower badge only on the cities supplied by the v
     assert.match(labels[1].el.innerHTML, /cb-npr-manpower/);
 });
 
-test('gold marker appears on marked cities and territories, without replacing other badges', () => {
+test('gold and NPR manpower become separate offset 3D city coin meshes and disappear with their state', () => {
+    const w = app(), previous = globalThis.BABYLON, meshes = [];
+    globalThis.BABYLON = { MeshBuilder: { CreateCylinder(name, options) {
+        const mesh = { name, options, position: { set(x,y,z) { this.x=x; this.y=y; this.z=z; } },
+            rotation: { z: 0, y: 0 }, dispose() { this.disposed = true; } };
+        meshes.push(mesh); return mesh;
+    } } };
+    try {
+        w._map = { provinces: [{ name: 'Rudohori', x: 12, z: 18, gold: true }] };
+        w._cityRadii = { Rudohori: 10 }; w._portTokens = { Rudohori: { position: { x: 22, z: 18 } } };
+        w._resourceTokens = new Map(); w._materials = {}; w.scene = {};
+        w._mat = () => ({}); w._resourceTokenMaterial = kind => ({ kind });
+        w._syncCityResourceTokens({ nprManpower: { Rudohori: 2 } });
+        assert.deepEqual([...w._resourceTokens.keys()].sort(), ['Rudohori|gold', 'Rudohori|manpower']);
+        const gold = w._resourceTokens.get('Rudohori|gold'), power = w._resourceTokens.get('Rudohori|manpower');
+        assert.equal(gold.isPickable, false); assert.equal(power.isPickable, false);
+        assert.ok(Math.hypot(gold.position.x - power.position.x, gold.position.z - power.position.z) > gold.options.diameter,
+            'coins remain separated from one another and the port token');
+        w._syncCityResourceTokens({ nprManpower: {} });
+        assert.deepEqual([...w._resourceTokens.keys()], ['Rudohori|gold']);
+        assert.equal(power.disposed, true);
+    } finally { if (previous === undefined) delete globalThis.BABYLON; else globalThis.BABYLON = previous; }
+});
+
+test('gold and NPR manpower use separate 3D city tokens; territories keep their atlas marker', () => {
     const w = app(); P.icon = glyph => `<svg data-icon="${glyph}"></svg>`;
     const el = {innerHTML:'', classList:{toggle(){}}, querySelector(){return null;}};
     const label = {el, province:'Rudohori', gold:true};
     w._syncCityLabel(label, 'ottomans', {nprManpower:1});
-    assert.match(el.innerHTML, /data-map-hint="goldProvince" data-term="goldProvince"/);
-    assert.match(el.innerHTML, /data-icon="goldBar"/);
+    assert.doesNotMatch(el.innerHTML, /map-gold-marker|goldBar/);
     assert.match(el.innerHTML, /cb-npr-manpower/);
-    label.gold = false; w._syncCityLabel(label, 'ottomans', {nprManpower:1});
-    assert.doesNotMatch(el.innerHTML, /map-gold-marker/);
-    assert.match(w._territoryLabelHtml({gold:true, territory:3}, 'Минaс'), /data-term="goldProvince"/);
-    assert.doesNotMatch(w._territoryLabelHtml({gold:false, territory:3}, 'Территория'), /map-gold-marker/);
+    assert.equal(typeof w._syncCityResourceTokens, 'function');
+    assert.match(w._territoryLabelHtml({gold:true, territory:3}, 'Minas'), /data-term="goldProvince"/);
+    assert.doesNotMatch(w._territoryLabelHtml({gold:false, territory:3}, 'Territory'), /map-gold-marker/);
 });

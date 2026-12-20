@@ -468,14 +468,15 @@ test('EUHud init renders translated stat/phase labels, power pills, 6 tabs, and 
     assert.match(html, /data-i18n-placeholder="lobby\.codePlaceholder"/);
 
     hud.showRealm({ id: 'byzantium', isPr: false, badges: [], actions: [], cities: [], allies: [] }, true);
-    assert.equal(hud._els.dialog.open, true);
+    assert.equal(hud._els.dialog.open, false, 'NPR dossiers stay in the compact right inspector');
+    assert.match(hud._els.info.innerHTML, /realm-compact/);
+    hud.showRealm({ id: 'byzantium', isPr: true, badges: [], actions: [], cities: [], armies: [], wars: [], allies: [], marriages: [], ideas: [], missionsDone: [], milestones: [], mat: { towns: [], vassals: [], interest: [] } }, true, true);
+    assert.equal(hud._els.dialog.open, true, 'only an explicit full dossier request opens the modal');
     assert.match(hud._els.dialogBody.innerHTML, /realm-dossier-content/);
     assert.equal(hud._dialogKind, 'realm');
-    hud.showRealm({ id: 'byzantium', isPr: false, badges: [], actions: [], cities: [], allies: [] }, false);
-    assert.equal(hud._els.dialog.open, true);
     hud.closeDialog();
     assert.equal(hud._els.dialog.open, false);
-    hud.showRealm({ id: 'byzantium', isPr: false, badges: [], actions: [], cities: [], allies: [] }, false);
+    hud.showRealm({ id: 'byzantium', isPr: true, badges: [], actions: [], cities: [], armies: [], wars: [], allies: [], marriages: [], ideas: [], missionsDone: [], milestones: [], mat: { towns: [], vassals: [], interest: [] } }, false);
     assert.equal(hud._els.dialog.open, false, 'background updates do not reopen a closed dossier');
 
     // openRecruit binds listeners on the fresh .recruit-dialog child, never stacking on dialogBody.

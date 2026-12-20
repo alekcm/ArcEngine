@@ -96,6 +96,7 @@ const EUHud = {
                     <button role="tab" id="eu-tab-events" data-tab="events" aria-controls="eu-events" aria-selected="true"><span data-i18n="hud.tabs.events">${esc(L('hud.tabs.events'))}</span><b data-event-count>0</b><i class="tab-alert-dot" data-event-alert hidden></i></button>
                     <button role="tab" id="eu-tab-missions" data-tab="missions" aria-controls="eu-missions" aria-selected="false"><span data-i18n="hud.tabs.missions">${esc(L('hud.tabs.missions'))}</span><i class="tab-ready-dot" data-mission-alert hidden></i></button>
                     <button role="tab" id="eu-tab-diplo" data-tab="diplo" aria-controls="eu-diplo" aria-selected="false"><span data-i18n="hud.tabs.diplo">${esc(L('hud.tabs.diplo'))}</span></button>
+                    <button role="tab" id="eu-tab-minors" data-tab="minors" aria-controls="eu-minors" aria-selected="false"><span data-i18n="hud.tabs.minors">${esc(L('hud.tabs.minors'))}</span></button>
                     <button role="tab" id="eu-tab-realm" data-tab="realm" aria-controls="eu-realm-panel" aria-selected="false"><span data-i18n="hud.tabs.realm">${esc(L('hud.tabs.realm'))}</span></button>
                     <button role="tab" id="eu-tab-info" data-tab="info" aria-controls="eu-info" aria-selected="false"><span data-i18n="hud.tabs.info">${esc(L('hud.tabs.info'))}</span></button>
                     <button role="tab" id="eu-tab-log" data-tab="log" aria-controls="eu-log" aria-selected="false" data-i18n-title="hud.tabs.log" title="${esc(L('hud.tabs.log'))}" aria-label="${esc(L('hud.tabs.log'))}">${icon('book')}</button>
@@ -103,6 +104,7 @@ const EUHud = {
                 <div id="eu-events" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-events"><div class="section-heading"><span data-i18n="hud.eventsHeading">${esc(L('hud.eventsHeading'))}</span><small data-events-note data-i18n="hud.eventsNote">${esc(L('hud.eventsNote'))}</small></div><div data-content-event></div><div data-event-cards></div></div>
                 <div id="eu-missions" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-missions" hidden></div>
                 <div id="eu-diplo" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-diplo" hidden></div>
+                <div id="eu-minors" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-minors" hidden></div>
                 <div id="eu-realm-panel" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-realm" hidden></div>
                 <div id="eu-info" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-info" hidden><div class="empty-inspector">${icon('compass')}<h3 data-i18n="hud.infoEmptyTitle">${esc(L('hud.infoEmptyTitle'))}</h3><p data-i18n="hud.infoEmptyNote">${esc(L('hud.infoEmptyNote'))}</p></div></div>
                 <div id="eu-log" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-log" hidden><div class="section-heading"><span data-i18n="hud.logHeading">${esc(L('hud.logHeading'))}</span></div><small>Последние 400 записей партии</small><ol data-log></ol></div>
@@ -485,6 +487,9 @@ const EUHud = {
         if (d.seaGo && this._onViewAction) {
             this._onViewAction('sea', d.seaGo); this._els.results.hidden = true; this._els.search.value = '';
         }
+        if (d.realmDetails && this._onViewAction) {
+            this._onViewAction('realmDetails', d.realmDetails); return;
+        }
         if (d.realmGo && this._onViewAction) {
             this._onViewAction('realm', d.realmGo); this._els.results.hidden = true; this._els.search.value = '';
         }
@@ -660,7 +665,9 @@ const EUHud = {
             const rStr = mat.bot ? (mat.botPower != null ? ` · ${P.esc(L('roster.botPower'))} ${Math.max(0, (mat.botPower || 0) - (mat.botSpent || 0))}` : '')
                 : mp ? ` · ${mp.adm ?? 0}/${mp.dip ?? 0}/${mp.mil ?? 0}` : '';
             const roleStr = s.you ? L('roster.you') : mat.bot ? L('roster.bot') : s.name;
-            return `<button class="realm-row ${active ? 'current' : ''}" data-realm-go="${P.esc(s.realm)}" title="${P.esc(L('realm.dossier'))}: ${P.esc(P.realm(s.realm))}">${P.shield(s.realm)}<span><b>${P.esc(P.realm(s.realm))}</b><small>${P.esc(roleStr)}${P.esc(rStr)}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="${P.esc(L('stat.prestige'))}">${mat.prestige == null ? '—' : mat.prestige}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button>`;
+            const playable = !!(view.mats && view.mats[s.seat]);
+            const detailed = playable && (mat.towns || []).length > 1;
+            return `<div class="realm-row-wrap"><button class="realm-row ${active ? 'current' : ''}" data-realm-go="${P.esc(s.realm)}" title="${P.esc(L('realm.dossier'))}: ${P.esc(P.realm(s.realm))}">${P.shield(s.realm)}<span><b>${P.esc(P.realm(s.realm))}</b><small>${P.esc(roleStr)}${P.esc(rStr)}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="${P.esc(L('stat.prestige'))}">${mat.prestige == null ? '—' : mat.prestige}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button>${detailed ? `<button type="button" class="realm-row-details" data-realm-details="${P.esc(s.realm)}">${P.esc(L('realm.detailsButton'))}</button>` : ''}</div>`;
         }).join('');
         this.root.querySelector('[data-seats-count]').textContent = String(seats.filter(s => s.realm).length).padStart(2, '0');
         const mine = seats.find(s => s.you), mat = mine && view.mats && view.mats[mine.seat];
@@ -1873,7 +1880,7 @@ const EUHud = {
         if (this.root.classList && this.root.classList.add) this.root.classList.add('drawer-open');
         const toggle = this.root.querySelector('#eu-drawer-toggle');
         if (toggle && toggle.setAttribute) toggle.setAttribute('aria-expanded', 'true');
-        const map = { events: '#eu-events', missions: '#eu-missions', diplo: '#eu-diplo', realm: '#eu-realm-panel', info: '#eu-info', log: '#eu-log' };
+        const map = { events: '#eu-events', missions: '#eu-missions', diplo: '#eu-diplo', minors: '#eu-minors', realm: '#eu-realm-panel', info: '#eu-info', log: '#eu-log' };
         for (const [key, sel] of Object.entries(map)) {
             const panel = this.root.querySelector(sel);
             if (panel) panel.hidden = tab !== key;
@@ -2035,6 +2042,7 @@ const EUHud = {
         if (missions && hasCUI) missions.innerHTML = EUContentUI.missions(view);
         const diplomacy = this.root.querySelector('#eu-diplo');
         if (diplomacy && hasCUI) diplomacy.innerHTML = this._renderWarsBlock(view) + EUContentUI.diplomacy(view);
+        this._renderMinorRealms(view);
         this._renderRealmPanel(view);
         const send = command => { if (this._onContent) this._onContent(command); };
         if (hasCUI) {
@@ -2106,6 +2114,17 @@ const EUHud = {
             ${provinces.length ? `<p class="muted small-note">${P.esc(label('Провинции с маркерами', 'Marked Provinces'))}: ${provinces.map(a => P.esc(P.entity(a))).join(', ')}</p>` : ''}
             ${notices}
         </section>`;
+    },
+    _renderMinorRealms(view) {
+        const el = this.root && this.root.querySelector('#eu-minors');
+        if (!el) return;
+        const P = EUPresentation, ru = !P._isRu || P._isRu();
+        const npr = view?.npr || {}, active = new Map();
+        for (const realm of [...(npr.others || []), ...(npr.enemies || [])]) if (realm?.id) active.set(realm.id, { ...(active.get(realm.id) || {}), ...realm });
+        const rows = [...active.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+        const html = `<section class="minor-realms-panel"><header><span class="eyebrow">${ru ? 'Державы без игрока · NPR' : 'Non-Player Realms · NPR'}</span><h3>${ru ? 'Малые державы' : 'Minor Realms'}</h3><p>${ru ? 'Это самостоятельные державы без человеческого игрока, не игровые фракции под управлением ботов.' : 'Independent realms without a human player; distinct from playable factions controlled by bots.'}</p></header>
+            ${rows.length ? `<div class="minor-realm-list">${rows.map(r => `<button type="button" class="minor-realm-row" data-realm-go="${P.esc(r.id)}">${P.shield(r.id)}<span><b>${P.esc(r.name || P.realm(r.id))}</b><small>${r.strength != null ? (ru ? 'Сила ' : 'Strength ') + P.esc(r.strength) + ' · ' : ''}${r.provinces != null ? P.esc(r.provinces) + (ru ? ' провинций' : ' provinces') : ru ? 'Малая держава' : 'Minor realm'}</small></span>${r.areas ? `<strong>${P.esc(r.areas.length)}</strong>` : ''}</button>`).join('')}</div>` : `<p class="muted">${ru ? 'Малые державы появятся здесь по мере открытия в сценарии.' : 'Minor realms will be listed here when present in this scenario.'}</p>`}</section>`;
+        if (el.innerHTML !== html) el.innerHTML = html;
     },
     _renderRealmPanel(view) {
         const el = this._els.realmPanel;
@@ -2758,7 +2777,7 @@ const EUHud = {
         if (meta.open !== false) this.setTab('info');
     },
     /** Open-information dossier for any Player Realm (PR) or Non-Player Realm (NPR). */
-    showRealm(data, open = true) {
+    showRealm(data, open = true, full = false) {
         if (!data || !data.id || !this._els.info) return;
         const P = EUPresentation, L = k => t(k), ru = !P._isRu || P._isRu();
         const id = data.id;
@@ -2834,12 +2853,32 @@ const EUHud = {
         const html = `<div class="province-heading dossier-heading">${P.shield(id, 'dossier-shield')}<div><span class="eyebrow">${P.esc(data.isPr ? L('realm.dossier') : L('realm.nprEyebrow'))}</span><h3>${P.esc(title)}</h3>${data.subtitle ? `<small>${P.esc(data.subtitle)}</small>` : ''}</div></div>
             ${badges ? `<div class="inspector-badges">${badges}</div>` : ''}
             ${quickBtns}${actions}${body}${citiesHtml}`;
-        if (open || (this._dialogKind === 'realm' && this._els.dialog.open)) {
+        if (full && data.isPr && open) {
             this._els.dialogBody.innerHTML = `<div class="realm-dossier-content" id="eu-dialog-title">${html}</div>`;
             this._dialogKind = 'realm'; this._dialogCard = null;
             this._els.dialog.classList.add('realm-dossier-wide');
             if (!this._els.dialog.open) { this._lastFocus = document.activeElement; this._els.dialog.showModal(); }
+            return;
         }
+        if (!full && this._dialogKind === 'realm' && this._els.dialog.open) this.closeDialog();
+        const miniStat = (label, value) => `<div><small>${P.esc(label)}</small><b>${P.esc(value == null ? '—' : value)}</b></div>`;
+        const links = values => values && values.length ? values.map(linkRealm).join('') : `<span class="muted">${ru ? 'Нет' : 'None'}</span>`;
+        const relationHtml = `<section class="realm-compact-relations"><h4>${P.esc(L('hud.tabs.diplo'))}</h4>
+            ${data.overlord ? `<p><b>${P.esc(L('info.overlord'))}:</b> ${linkRealm(data.overlord)}</p>` : ''}
+            <p><b>${ru ? 'Вассалы' : 'Vassals'}:</b> ${links(data.isPr ? (data.mat?.vassals || []).map(v => typeof v === 'string' ? v : v.realm).filter(Boolean) : [])}</p>
+            <p><b>${ru ? 'Союзы' : 'Alliances'}:</b> ${links(data.allies || [])}</p>
+            <p><b>${ru ? 'Династические браки' : 'Royal marriages'}:</b> ${links(data.marriages || [])}</p>
+            <small>${ru ? '<b>Сюзерен</b> управляет вассалом, который остаётся отдельной державой. <b>Брак</b> — династическая связь, не союз и не подчинение.' : '<b>Suzerain</b> governs a vassal, which remains a separate realm. A <b>royal marriage</b> is a dynastic tie, not an alliance or subordination.'}</small></section>`;
+        const compactCities = (data.cities || []).slice(0, 8).map(c => `<button type="button" data-province-go="${P.esc(c.name)}">${P.shield(id, 'mini-shield')}<span>${P.esc(P.city(c.name))}<small>${P.esc(P.area(c.area))}</small></span>${P.icon('arrow')}</button>`).join('');
+        const stats = data.isPr ? [miniStat(L('stat.prestige'), data.mat?.prestige), miniStat(L('stat.stability'), data.mat?.stability), miniStat(L('stat.ducats'), data.mat?.ducats), miniStat(L('stat.provinces'), data.cities.length)]
+            : [miniStat(ru ? 'Общий налог' : 'Total tax', data.totalTax), miniStat(ru ? 'Беспорядки' : 'Unrest', data.unrestCount), miniStat(L('fact.religion'), data.religion ? L('faith.' + data.religion) : '—'), miniStat(L('stat.provinces'), data.cities.length)];
+        this._els.info.innerHTML = `<div class="realm-compact" data-compact-realm="${P.esc(id)}"><header class="province-heading dossier-heading">${P.shield(id, 'dossier-shield')}<div><span class="eyebrow">${P.esc(data.isPr ? L('realm.dossier') : L('realm.nprEyebrow'))}</span><h3>${P.esc(title)}</h3>${badges ? `<div class="inspector-badges">${badges}</div>` : ''}</div></header>
+            ${actions}<div class="realm-compact-stats">${stats.join('')}</div>${relationHtml}
+            <section class="realm-compact-cities"><h4>${P.esc(L('realm.citiesOwned'))} · ${(data.cities || []).length}</h4>${compactCities || `<p class="muted">${ru ? 'Нет городов на карте сценария.' : 'No cities on this scenario map.'}</p>`}</section>
+            ${data.isPr ? `<button type="button" class="primary" data-realm-details="${P.esc(id)}">${ru ? 'Подробнее' : 'Full dossier'}</button>` : ''}</div>`;
+        this._dialogKind = null;
+        this._els.dialog.classList.remove('realm-dossier-wide');
+        if (open) this.setTab('info');
     },
     activeEventVariant(decision, command = 'answerEvent') {
         for (const form of this.root.querySelectorAll('[data-content-form]')) {
@@ -2871,16 +2910,33 @@ const EUHud = {
         });
         if (!dialog.open) dialog.showModal();
     },
+    setMapTargetFields(keys = []) {
+        const wanted = new Set(keys || []);
+        for (const select of this.root.querySelectorAll('[data-content-target],select[data-action-value]')) {
+            const key = select.dataset.contentTarget || select.closest('[data-action-field]')?.dataset.actionField;
+            const wrap = select.closest('.content-targets') || select.closest('[data-action-field]');
+            if (wrap) {
+                const mapOnly = wanted.has(key);
+                wrap.classList.toggle('map-only-target', mapOnly);
+                if (mapOnly) {
+                    const hint = typeof EUI18n !== 'undefined' && EUI18n.lang === 'en' ? 'choose the highlighted map location' : 'выберите подсвеченное место на карте';
+                    if (wrap.matches && wrap.matches('label')) wrap.dataset.mapHint = hint;
+                    wrap.querySelectorAll('label').forEach(label => { label.dataset.mapHint = hint; });
+                }
+            }
+        }
+    },
     /** Fill a pending Event target, but leave the final confirmation to the player. */
-    pickEventProvince(name, decision, targets = [], command = 'answerEvent') {
+    pickEventProvince(name, decision, targets = [], command = 'answerEvent', contentId = null) {
         const forms = this.root.querySelectorAll('[data-content-form]');
         for (const form of forms) {
-            if (form.dataset.contentForm !== command) continue;
+            if (form.dataset.contentForm !== command || (contentId != null && form.dataset.contentId !== String(contentId))) continue;
             const token = form.dataset.contentDecision;
             if (decision == null ? token != null : Number(token) !== Number(decision)) continue;
-            const selects = Array.from(form.querySelectorAll('[data-content-target]')).filter(el => !el.disabled && !el.closest('[hidden]'));
+            const selects = Array.from(form.querySelectorAll('[data-content-target],select[data-action-value]')).filter(el => !el.disabled && !el.closest('[hidden]'));
             const matches = selects.flatMap(el => {
-                const id = targets.find(t => t.key === el.dataset.contentTarget)?.options?.[name];
+                const key = el.dataset.contentTarget || el.closest('[data-action-field]')?.dataset.actionField;
+                const id = targets.find(t => t.key === key)?.options?.[name];
                 return id != null && Array.from(el.options).some(option => option.value === id) ? [{ el, id }] : [];
             });
             const field = matches.find(item => !item.el.value) || matches[0];

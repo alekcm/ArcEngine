@@ -31,7 +31,7 @@ const EUWorld3D = {
     _selection: null, _selectionArea: null, _hoverName: null, _moveMarks: [], _moveNames: new Set(), _movePreview: false,
     _navalMarks: [], _navalLabels: [], _pulseMeshes: [], _selectedTokenKey: null, _canAct: false, _canvas: null,
     _focusTween: null, _homeView: null, _homeInitialized: false, _labelRoot: null, _labels: [],
-    _occupationMarks: new Map(), _landTexture: null, _distantOverviewCities: {},
+    _occupationMarks: new Map(), _siegeLadders: new Map(), _resourceTokens: new Map(), _landTexture: null, _distantOverviewCities: {},
     _political: true, _layer: 'political', _view: null, _hreRoot: null, _hreFills: {}, _labelsOn: true, _time: 0, _lastPose: '', _lobby: true,
     _reducedMotion: false,
 
@@ -795,12 +795,13 @@ const EUWorld3D = {
                 const disc = BABYLON.MeshBuilder.CreateCylinder('influence:' + up + ':' + inf.realm + ':' + idx,
                     { diameter: d, height: h, tessellation: 24, faceUV }, this.scene);
                 disc.position.set(x, baseY + h * .5, z);
+                disc.rotation.z = -0.34;
                 disc.material = this._crestMat(inf.realm); disc.parent = this._influenceRoot;
                 disc.isPickable = true;
                 disc.metadata = { kind: 'area', name, influence: { realm: inf.realm, value: inf.value } };
                 const edge = BABYLON.MeshBuilder.CreateCylinder('influenceRim:' + up + ':' + idx,
                     { diameter: d * 1.08, height: h * .8, tessellation: 24 }, this.scene);
-                edge.position.set(x, baseY + h * .4, z); edge.material = inf.mine ? gold : rim; edge.parent = this._influenceRoot; edge.isPickable = false;
+                edge.position.set(x, baseY + h * .4, z); edge.rotation.z = -0.34; edge.material = inf.mine ? gold : rim; edge.parent = this._influenceRoot; edge.isPickable = false;
             });
             cores.forEach((c, idx) => {
                 const { x, z } = spots[discs.length + claims.length + idx];
@@ -1326,6 +1327,8 @@ const EUWorld3D = {
         if (shadowMap) shadowMap.renderList = [];
         this._materials = {}; this._tiles = {}; this._areaTiles = {}; this._cityRadii = {}; this._cityTemplates = {};
         this._hreFills = {}; this._hreRoot = null; this._occupationMarks = new Map();
+        for (const root of this._siegeLadders.values()) root.dispose(false, false);
+        this._siegeLadders.clear();
         this._colonial = new Set(); this._colonialMarkers = new Map(); this._roads = []; this._seaBoundaries = [];
         this._seaBoundaryMat = null; this._seaBoundaryLine = null; this._seaTicks = null;
         this._cityParts = []; this._portTokens = {}; this._distantOverviewCities = {};
@@ -1683,6 +1686,83 @@ const EUWorld3D = {
     /** The harbour of a port town: a small anchor token set into the edge of the
      *  town's disc, on the side facing the water and jutting out past the rim,
      *  so it reads as that town's port rather than as an interface icon. */
+    /** Keep siege ladders as scene geometry, not screen-space badges. */
+    _syncSiegeLadders(view, atWar) {
+        if (!this._siegeLadders) this._siegeLadders = new Map();
+        const besieged = new Set();
+        for (const army of view.sieges?.armies || []) {
+            const area = String(army.where || '').toLowerCase();
+            for (const row of view.sieges?.provinces || []) {
+                if (String(row.area || '').toLowerCase() !== area || !row.owner || row.owner === army.realm) continue;
+                if (!atWar.has([army.realm, row.owner].sort().join('|'))) continue;
+                besieged.add(row.name);
+            }
+        }
+        for (const name of besieged) {
+            if (this._siegeLadders.has(name)) continue;
+            const p = this._map?.provinceByName?.[name];
+            if (!p || typeof BABYLON === 'undefined' || !this.scene) continue;
+            const root = new BABYLON.TransformNode('siegeLadder:' + name, this.scene);
+            const radius = this._cityRadii[name] || 16;
+            root.position.set(p.x + radius * .72, 38, p.z - radius * .2);
+            root.rotation.y = -.55;
+            const wood = this._mat('siegeLadderWood', '#714322');
+            const rung = this._mat('siegeLadderRung', '#b8874e');
+            for (const side of [-1, 1]) {
+                const rail = BABYLON.MeshBuilder.CreateBox('siegeLadderRail:' + name + ':' + side, { width: 1.5, height: 25, depth: 1.6 }, this.scene);
+                rail.parent = root; rail.position.set(side * 3.2, 12, 0); rail.rotation.z = -.23; rail.material = wood; rail.isPickable = false;
+            }
+            for (let i = 0; i < 8; i++) {
+                const step = BABYLON.MeshBuilder.CreateBox('siegeLadderStep:' + name + ':' + i, { width: 7.2, height: 1.25, depth: 1.6 }, this.scene);
+                step.parent = root; step.position.set(0, 3 + i * 2.65, -i * .62); step.rotation.z = -.23; step.material = rung; step.isPickable = false;
+            }
+            root.setEnabled(!this._schematic);
+            this._siegeLadders.set(name, root);
+        }
+        for (const [name, root] of this._siegeLadders) if (!besieged.has(name)) { root.dispose(false, false); this._siegeLadders.delete(name); }
+    },
+    _resourceTokenMaterial(kind, glyph) {
+        const key = 'cityResource:' + kind;
+        if (this._materials[key]) return this._materials[key];
+        const mat = this._mat(key, kind === 'gold' ? '#d7a52e' : '#bb7522');
+        if (typeof BABYLON.DynamicTexture !== 'undefined') {
+            const texture = new BABYLON.DynamicTexture(key + ':face', { width: 128, height: 128 }, this.scene, false);
+            const ctx = texture.getContext();
+            ctx.clearRect(0, 0, 128, 128);
+            ctx.beginPath(); ctx.arc(64, 64, 57, 0, Math.PI * 2); ctx.fillStyle = kind === 'gold' ? '#d7a52e' : '#bc4b28'; ctx.fill();
+            ctx.lineWidth = 8; ctx.strokeStyle = kind === 'gold' ? '#fff0a3' : '#251815'; ctx.stroke();
+            ctx.fillStyle = kind === 'gold' ? '#fff0a3' : '#fff1da'; ctx.font = 'bold 58px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(glyph, 64, 66);
+            texture.update(); mat.diffuseTexture = texture; mat.emissiveColor = BABYLON.Color3.FromHexString(kind === 'gold' ? '#4c3510' : '#35150d');
+            mat.backFaceCulling = false;
+        }
+        return mat;
+    },
+    _syncCityResourceTokens(view) {
+        if (typeof BABYLON === 'undefined' || !this.scene) return;
+        if (!this._resourceTokens) this._resourceTokens = new Map();
+        const desired = new Map();
+        for (const p of this._map?.provinces || []) {
+            if (p.gold) desired.set(p.name + '|gold', { province: p, kind: 'gold', glyph: '¤' });
+            const count = Math.max(0, Number(view?.nprManpower?.[p.name]) || 0);
+            if (count) desired.set(p.name + '|manpower', { province: p, kind: 'manpower', glyph: '+' + count });
+        }
+        for (const [key, item] of desired) {
+            if (this._resourceTokens.has(key)) continue;
+            const { province: p, kind, glyph } = item;
+            const radius = this._cityRadii[p.name] || 16;
+            const port = this._portTokens && this._portTokens[p.name];
+            const baseAngle = port ? Math.atan2(port.position.z - p.z, port.position.x - p.x) : 0;
+            const angle = baseAngle + (kind === 'gold' ? Math.PI / 2 : -Math.PI / 2);
+            const diameter = Math.max(10, radius * .82);
+            const coin = BABYLON.MeshBuilder.CreateCylinder('cityResource:' + key, { diameter, height: 3.2, tessellation: 32 }, this.scene);
+            coin.position.set(p.x + Math.cos(angle) * radius * 1.52, 47, p.z + Math.sin(angle) * radius * 1.52);
+            coin.rotation.z = Math.PI / 2 - .32; coin.rotation.y = angle;
+            coin.material = this._resourceTokenMaterial(kind, glyph);
+            coin.isPickable = false; coin.receiveShadows = true;
+            this._resourceTokens.set(key, coin);
+        }
+        for (const [key, mesh] of this._resourceTokens) if (!desired.has(key)) { mesh.dispose(false, false); this._resourceTokens.delete(key); }
+    },
     _buildPortToken(p, radius, island) {
         const info = this._portInfo(p.name);
         if (!info) return;
@@ -1786,7 +1866,19 @@ const EUWorld3D = {
         if (extra.province) {
             el.setAttribute('type', 'button'); el.setAttribute('aria-label', 'Город: ' + text);
             el.dataset.province = extra.province;
-            el.addEventListener('click', event => { event.stopPropagation(); if (this._selectCb) this._selectCb({ kind: 'province', name: extra.province }); });
+            el.addEventListener('click', event => {
+                const flag = event.target && event.target.closest ? event.target.closest('[data-city-realm]') : null;
+                event.stopPropagation();
+                if (!this._selectCb) return;
+                if (flag) this._selectCb({ kind: 'realm', id: flag.dataset.cityRealm });
+                else this._selectCb({ kind: 'province', name: extra.province });
+            });
+            el.addEventListener('keydown', event => {
+                const flag = event.target && event.target.closest ? event.target.closest('[data-city-realm]') : null;
+                if (!flag || (event.key !== 'Enter' && event.key !== ' ')) return;
+                event.preventDefault(); event.stopPropagation();
+                if (this._selectCb) this._selectCb({ kind: 'realm', id: flag.dataset.cityRealm });
+            });
         }
         this._labelRoot.appendChild(el);
         const rec = { el, x, z, y: 38, ...extra }; this._labels.push(rec); return rec;
@@ -1870,6 +1962,7 @@ const EUWorld3D = {
         const badges = status ? [
             status.nprManpower ? 'M:' + status.nprManpower : '',
             status.war ? 'W' : '',
+            status.siege ? 'S' : '',
             status.occupiedBy ? 'O:' + status.occupiedBy : '',
             status.rebel ? 'R' : status.unrest ? 'U' : '',
             status.overlord ? 'V:' + status.overlord : '',
@@ -1886,18 +1979,21 @@ const EUWorld3D = {
                 parts.push(`<i class="cb cb-npr-manpower" title="${P.esc(tip)}" aria-label="${P.esc(tip)}">+${P.esc(status.nprManpower)}${P.icon('reserve')}</i>`);
             }
             if (status.war) parts.push(`<i class="cb cb-war" title="${P.esc(this._t('info.atWar', 'Война'))}">⚔</i>`);
+            if (status.siege) parts.push(`<i class="cb cb-siege" aria-label="${P.esc(this._t('action.siege', 'Осада'))}" title="${P.esc(this._t('action.siege', 'Осада'))}"></i>`);
             if (status.occupiedBy) parts.push(`<i class="cb cb-occ" style="--bc:${P.esc(this.colorForRealm(status.occupiedBy))}" title="${P.esc(this._t('info.occupied', 'Оккупация'))}: ${P.esc(P.realm(status.occupiedBy))}">⚑</i>`);
-            if (status.rebel) parts.push(`<i class="cb cb-unrest" title="${P.esc(this._t('info.rebel', 'Мятежники'))}">!</i>`);
-            else if (status.unrest) parts.push(`<i class="cb cb-unrest" title="${P.esc(this._t('info.unrest', 'Беспорядки'))}">!</i>`);
+            if (status.rebel) parts.push(`<i class="cb cb-unrest cb-fire" aria-hidden="true" title="${P.esc(this._t('info.rebel', 'Мятежники'))}"><svg viewBox="0 0 16 20" focusable="false"><path d="M8 1c1 4-2 4-1 7 1-.7 2-1.8 2-3 4 3 5 6 4 9a5 5 0 0 1-10 0c0-3 2-5 5-8-.4 2-.1 3 0 4C10 7 8 4 8 1Z"/></svg></i>`);
+            else if (status.unrest) parts.push(`<i class="cb cb-unrest cb-fire" aria-hidden="true" title="${P.esc(this._t('info.unrest', 'Беспорядки'))}"><svg viewBox="0 0 16 20" focusable="false"><path d="M8 1c1 4-2 4-1 7 1-.7 2-1.8 2-3 4 3 5 6 4 9a5 5 0 0 1-10 0c0-3 2-5 5-8-.4 2-.1 3 0 4C10 7 8 4 8 1Z"/></svg></i>`);
             if (status.overlord) parts.push(`<i class="cb cb-vassal" style="--bc:${P.esc(this.colorForRealm(status.overlord))}" title="${P.esc(this._t('info.overlord', 'Сюзерен'))}: ${P.esc(P.realm(status.overlord))}">♛</i>`);
             if (status.seat) parts.push(`<i class="cb cb-seat${status.seat.bot ? ' bot' : ''}" title="${P.esc(status.seat.bot ? this._t('lobby.botTag', 'бот') : this._t('lobby.player', 'Игрок'))}">${P.esc(status.seat.name)}</i>`);
-            if (status.ally) parts.push(`<i class="cb cb-ally${status.allyMine ? ' mine' : ''}" style="--bc:${P.esc(this.colorForRealm(status.ally))}" title="${P.esc(this._t('info.allies', 'Союзник'))}: ${P.esc(P.realm(status.ally))}">★</i>`);
+            if (status.ally) parts.push(`<i class="cb cb-ally${status.allyMine ? ' mine' : ''}" data-city-realm="${P.esc(status.ally)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(status.ally))}" style="--bc:${P.esc(this.colorForRealm(status.ally))}" title="${P.esc(this._t('info.allies', 'Союзник'))}: ${P.esc(P.realm(status.ally))}">★</i>`);
         }
-        const coat = owner && typeof P.shield === 'function' ? `<span class="city-coat">${P.shield(owner, 'city-shield')}</span>` : '';
+        const authority = status && status.overlord && owner
+            ? `<span class="city-authority"><span class="city-coat" data-city-realm="${P.esc(status.overlord)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(status.overlord))}">${P.shield(status.overlord, 'city-shield')}</span><span class="city-vassal" data-city-realm="${P.esc(owner)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(owner))}">${P.shield(owner, 'city-vassal-shield')}</span></span>` : '';
+        const coat = !authority && owner && typeof P.shield === 'function' ? `<span class="city-coat" data-city-realm="${P.esc(owner)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(owner))}">${P.shield(owner, 'city-shield')}</span>` : '';
         // The harbour is a token set into the town disc on the board (see
         // _buildPortToken); the label carries no port icon.
-        el.innerHTML = `${coat}<span class="city-name">${P.esc(name)}</span>${label.gold ? this._goldMarkerHtml() : ''}${parts.length ? `<span class="city-badges">${parts.join('')}</span>` : ''}`;
-        const hasCoat = !!coat;
+        el.innerHTML = `${authority || coat}<span class="city-name">${P.esc(name)}</span>${parts.length ? `<span class="city-badges">${parts.join('')}</span>` : ''}`;
+        const hasCoat = !!(coat || authority);
         if (label._hasCoat !== hasCoat && el.classList && typeof el.classList.toggle === 'function') {
             el.classList.toggle('has-coat', hasCoat);
             label._hasCoat = hasCoat;
@@ -2656,9 +2752,14 @@ const EUWorld3D = {
         for (const arr of infByArea.values()) arr.sort((a, b) => (b.mine - a.mine) || (b.value - a.value) || a.realm.localeCompare(b.realm));
         for (const [npr, ov] of Object.entries(view.nprOverlords || {})) if (ov) vassalOf.set(npr, ov);
         const enemyRealms = new Set();
+        const activeWarPairs = new Set();
         for (const w of (view.diplo && view.diplo.wars) || []) {
-            if (w && !w.ended && myId && (w.attacker === myId || w.defender === myId)) enemyRealms.add(w.attacker === myId ? w.defender : w.attacker);
+            if (!w || w.ended || !w.attacker || !w.defender) continue;
+            activeWarPairs.add([w.attacker, w.defender].sort().join('|'));
+            if (myId && (w.attacker === myId || w.defender === myId)) enemyRealms.add(w.attacker === myId ? w.defender : w.attacker);
         }
+        this._syncSiegeLadders(view, activeWarPairs);
+        this._syncCityResourceTokens(view);
         for (const e of (view.npr && view.npr.enemies) || []) if (e && e.id) enemyRealms.add(e.id);
         const nprAllies = new Map();
         for (const mat of Object.values(view.mats || {})) {
@@ -2727,11 +2828,12 @@ const EUWorld3D = {
                     overlord,
                     ally,
                     allyMine: !!(ally && ally === myId),
+                    siege: !!(owner && (view.sieges && view.sieges.armies || []).some(a => String(a.where).toLowerCase() === String(label.area).toLowerCase() && activeWarPairs.has([a.realm, owner].sort().join('|')))),
                 };
                 const shown = this._displayOwnerOf(label.province, owner);
                 const lobbyCapital = this._lobby && this._preview && (this._preview.capitals ? this._preview.capitals.has(label.province) : label.capital);
                 if (lobbyCapital && shown !== 'inactive' && this._preview.seats[shown]) st.seat = this._preview.seats[shown];
-                if (st.nprManpower || st.war || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally || st.seat) cityStatus.set(label.province, st);
+                if (st.nprManpower || st.war || st.siege || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally || st.seat) cityStatus.set(label.province, st);
                 label.el.style.setProperty('--city-owner', this.colorForRealm(shown));
                 if (label.el.classList && typeof label.el.classList.toggle === 'function') {
                     label.el.classList.toggle('inactive', shown === 'inactive');

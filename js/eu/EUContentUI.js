@@ -94,8 +94,24 @@ const EUContentUI = {
         const fmtPlain = s => this._eventPlain(eventId, missionLabel(s), optKey);
         // 153B's three printed-identical A variants choose different power types.
         const variantLabel = v => fmt(v.label || 'Без дополнительного действия') + (eventId === '153B' && /^A-(adm|dip|mil)$/.test(v.id) ? ' · ' + this._chip(v.id.slice(2), '+1') : '');
+        const provinceName = raw => {
+            const map = typeof EUMap !== 'undefined' && EUMap.provinceByName ? EUMap : null;
+            if (!map) return '';
+            const text = String(raw || '').split(' · ')[0].trim();
+            if (map.provinceByName[text]) return text;
+            const key = Object.keys(map.provinceByName).find(name => name.toLocaleLowerCase() === text.toLocaleLowerCase());
+            return key || '';
+        };
+        const targetOptions = c => c.options.map(o => {
+            const raw = c.labels && c.labels[o] ? this._entity(c.labels[o]) : this._entity(o);
+            const mapName = provinceName(o) || provinceName(raw);
+            const mapArea = !mapName && typeof EUMap !== 'undefined' && EUMap.areaByName
+                ? (EUMap.areaByName[o] ? o : EUMap.areaByName[raw] ? raw : '') : '';
+            const label = c.labels && c.labels[o] ? fmtPlain(this._entity(c.labels[o]) !== c.labels[o] ? this._entity(c.labels[o]) : c.labels[o]) : this._entity(o);
+            return `<option value="${esc(o)}"${mapName ? ` data-map-name="${esc(mapName)}"` : mapArea ? ` data-map-area="${esc(mapArea)}"` : ''}>${esc(label)}</option>`;
+        }).join('');
         return `<form class="content-choice ${decision.kind === 'battleCasualties' ? 'battle-loss-choice' : ''}" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}>
-            ${decision.text ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
+            ${decision.text && command !== 'scoreMission' ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
             ${decision.kind === 'battleCasualties' ? '<p class="battle-loss-help">Выберите один отряд для текущего попадания. Доступные варианты учитывают обязательный порядок потерь; после подтверждения появится следующее попадание.</p>' : ''}
             ${variants.length > 1 ? `<div class="content-variant-list" role="group" aria-label="Выберите действие">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${variantLabel(v)}</strong></button>`).join('')}</div>` : ''}
             ${variants.map((v, index) => `<fieldset data-content-variant="${esc(v.id)}" ${index ? 'hidden' : ''}>
@@ -103,7 +119,7 @@ const EUContentUI = {
                 ${(v.choices || []).map(c => `<div class="content-targets" ${c.when ? `data-content-when="${esc(c.when.key)}" data-content-when-value="${esc(c.when.value)}"` : ''}><span>${fmt(c.label)}</span>${Array.from({ length: c.count }, (_, n) =>
                     `<label>${c.count > 1 ? `Цель ${n + 1}` : 'Цель'}<select data-content-target="${esc(c.key)}" ${index ? 'disabled' : ''} ${!c.optional || n < (c.minimum || 0) ? 'required' : ''}>
                     ${c.optional || c.options.length > 1 ? `<option value="">${c.optional ? 'Не выбирать' : 'Выберите…'}</option>` : ''}
-                    ${c.options.map(o => `<option value="${esc(o)}">${esc((c.labels && c.labels[o] ? fmtPlain(this._entity(c.labels[o]) !== c.labels[o] ? this._entity(c.labels[o]) : c.labels[o]) : this._entity(o)))}</option>`).join('')}</select></label>`).join('')}
+                    ${targetOptions(c)}</select></label>`).join('')}
                     ${!c.count ? '<small>Нет применимых целей.</small>' : ''}</div>`).join('')}
                 ${v.action ? `<div class="content-action" data-action-command="${esc(v.action.command)}"><div data-action-group>${v.action.fields.map(f => this.actionField(f)).join('')}</div></div>` : ''}
             </fieldset>`).join('')}
@@ -116,12 +132,21 @@ const EUContentUI = {
     actionField(field) {
         const esc = v => this.escape(v), label = field.label || ({ lines: 'Отряды', type: 'Тип', where: 'Место', count: 'Количество', mercenary: 'Наёмники', from: 'Откуда', to: 'Куда', realm: 'Держава', area: 'Область', rerolls: 'Перебросы', ship: 'Движение корабля' })[field.name] || field.name;
         const attr = `data-action-field="${esc(field.name)}" data-action-kind="${esc(field.kind || 'select')}"`;
+        const optionMarkup = o => {
+            const labelText = field.labels && field.labels[o] ? this._entity(field.labels[o]) : this._entity(o);
+            const map = typeof EUMap !== 'undefined' && EUMap.provinceByName ? EUMap : null;
+            const rawName = String(o || '').split(' · ')[0].trim();
+            const labelName = String(labelText || '').split(' · ')[0].trim();
+            const mapName = map && (map.provinceByName[rawName] ? rawName : map.provinceByName[labelName] ? labelName : Object.keys(map.provinceByName).find(n => n.toLowerCase() === labelName.toLowerCase()));
+            const mapArea = !mapName && map && map.areaByName ? (map.areaByName[rawName] ? rawName : map.areaByName[labelName] ? labelName : '') : '';
+            return `<option value="${esc(o)}"${mapName ? ` data-map-name="${esc(mapName)}"` : mapArea ? ` data-map-area="${esc(mapArea)}"` : ''}>${esc(labelText)}</option>`;
+        };
         if (field.kind === 'rows') return `<div ${attr}><span>${esc(label)}</span><div data-action-rows><div data-action-row><div data-action-group>${field.columns.map(f => this.actionField(f)).join('')}</div><button type="button" data-action-remove>Убрать строку</button></div></div><button type="button" data-action-add>Добавить строку</button></div>`;
         if (field.kind === 'optionalObject') return `<div ${attr}><label><input type="checkbox" data-action-enabled>${esc(label)}</label><div data-action-group>${field.columns.map(f => this.actionField(f)).join('')}</div></div>`;
-        if (field.kind === 'set') return `<label ${attr}>${esc(label)}<select data-action-value multiple ${field.optional ? '' : 'required'}>${(field.options || []).map(o => `<option value="${esc(o)}">${esc((field.labels && field.labels[o]) ? this._entity(field.labels[o]) : this._entity(o))}</option>`).join('')}</select></label>`;
+        if (field.kind === 'set') return `<label ${attr}>${esc(label)}<select data-action-value multiple ${field.optional ? '' : 'required'}>${(field.options || []).map(optionMarkup).join('')}</select></label>`;
         if (field.kind === 'bool') return `<label ${attr}><input type="checkbox" data-action-value>${esc(label)}</label>`;
         if (field.kind === 'number') return `<label ${attr}>${esc(label)}<input data-action-value type="number" step="1" min="${esc(field.min)}" ${field.max == null ? '' : `max="${esc(field.max)}"`} value="${esc(field.value ?? field.min ?? 0)}" required></label>`;
-        return `<label ${attr}>${esc(label)}<select data-action-value required>${(field.options || []).length > 1 ? '<option value="">Выберите…</option>' : ''}${(field.options || []).map(o => `<option value="${esc(o)}">${esc((field.labels && field.labels[o]) ? this._entity(field.labels[o]) : this._entity(o))}</option>`).join('')}</select></label>`;
+        return `<label ${attr}>${esc(label)}<select data-action-value required>${(field.options || []).length > 1 ? '<option value="">Выберите…</option>' : ''}${(field.options || []).map(optionMarkup).join('')}</select></label>`;
     },
     readAction(group) {
         const out = {};
@@ -147,7 +172,7 @@ const EUContentUI = {
             ${missions.hand.map(m => {
                 const loc = P && P.mission ? P.mission(m) : { title: m.title, req: m.requirement, rew: m.reward && m.reward.text };
                 return `<article class="content-mission"><h4>${esc(loc.title)} <span>${this._chip('prestige', '+' + m.prestige)}</span></h4>
-                <p>${this._rich(loc.req)}</p><p class="content-reward"><b>Награда:</b> ${this._rich(loc.rew)}</p>
+                <p>${this._rich(loc.req)}</p><p class="content-reward"><b><i>Награда:</i></b> ${this._rich(loc.rew)}</p>
                 <p>${m.met === true ? 'Условия выполнены сейчас' : m.met === false ? 'Условия ещё не выполнены' : 'Проверка условия пока недоступна'}</p>
                 ${m.reward && m.reward.supported ? `<details><summary>Выбрать награду</summary>${this.form(m.reward, 'scoreMission', m.id, !missions.canScore || m.met !== true)}</details>` : '<p>Полная награда пока не поддерживается.</p>'}
             </article>`;

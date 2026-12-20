@@ -175,6 +175,7 @@ const EUGame3D = {
             } else if (action === 'pickArea' && payload) {
                 this._startAreaPick(payload);
             } else if (action === 'realm') this._focusRealm(payload);
+            else if (action === 'realmDetails') this._showRealm(payload, true, true);
             else if (action === 'mapLink' && payload) {
                 const ok = world.highlightEntity && world.highlightEntity(payload);
                 // A Realm link is a request to look at that Realm: the camera
@@ -721,6 +722,7 @@ const EUGame3D = {
 
     applyView(view) {
         if (!view || view.rooms) return;
+        const previousNotice = this._noticeKey || '';
         this.view = view; this._liveView = view;
         const draftSeat = (view.seats || []).find(s => s.you);
         if (this._eventDraft && (this._eventDraft.event !== view.eventResolution?.id
@@ -796,6 +798,16 @@ const EUGame3D = {
         }
         const mark = `${view.turn && view.turn.age}.${view.turn && view.turn.round}`;
         const drawTaken = mat.drawnFor === mark;
+        const pendingDecision = view.eventResolution && view.eventResolution.decision;
+        let notice = '';
+        if (pendingDecision) notice = `decision:${pendingDecision.token || view.eventResolution.id || mark}`;
+        else if (turnPhase === 'draw' && !drawTaken && Number(view.turn?.seat) === Number(this.playerSeat)) notice = `draw:${mark}`;
+        else if (turnPhase === 'action' && Number(view.turn?.seat) === Number(this.playerSeat) && !mat.hasPassed) notice = `turn:${mark}:${view.turn.seat}`;
+        if (notice && notice !== previousNotice) {
+            this.hud.toast(pendingDecision ? 'Примите решение — оно ожидает вашего выбора.' : turnPhase === 'draw' ? 'Начало раунда: возьмите карты.' : 'До вас дошёл ход.');
+            if (typeof Sound3D !== 'undefined' && Sound3D.play) Sound3D.play('assets/sounds/step.wav');
+        }
+        this._noticeKey = notice;
         const isHost = !!(seat && seat.host);
         const battles = view.battles || [];
         const ownBattle = battles.find(b => b.open && b.mine);
@@ -825,6 +837,7 @@ const EUGame3D = {
         this.hud.setDrawTaken(drawTaken);
         if (this.hud.setContent) this.hud.setContent(this._eventContentView(view));
         this._syncEventMapTargets(view);
+        this._syncGenericMapTargets();
         this.hud.setControls({
             canAct: !!canAct, phase: turnPhase, isHost,
             canDraw: turnPhase === 'draw' && !drawTaken,
@@ -1079,6 +1092,7 @@ const EUGame3D = {
             return { key: c.key, options: Object.fromEntries([...grouped].filter(([, ids]) => ids.length === 1).map(([name, ids]) => [name, ids[0]])) };
         }).filter(t => Object.keys(t.options).length);
         const names = [...new Set(targets.flatMap(t => Object.keys(t.options)))];
+        if (this.hud.setMapTargetFields) this.hud.setMapTargetFields(targets.map(t => t.key));
         const key = names.length ? JSON.stringify([view.eventResolution.id, command, decision.token, names, targets]) : '';
         if (key === this._eventMapKey) return;
         if (this._eventMapKey && this.world.showMoveTargets) this.world.showMoveTargets([]);
@@ -1090,12 +1104,76 @@ const EUGame3D = {
         }
     },
 
+    _syncGenericMapTargets() {
+        const root = this.hud && this.hud.root;
+        if (!root || !root.querySelectorAll) return;
+        const fields = [];
+        for (const form of root.querySelectorAll('[data-content-form]')) {
+            for (const select of form.querySelectorAll('[data-content-target],select[data-action-value]')) {
+                if (select.disabled || select.closest('[hidden]')) continue;
+                const targetKey = select.dataset.contentTarget || select.closest('[data-action-field]')?.dataset.actionField;
+                if (!targetKey) continue;
+                const options = {}, areas = new Set();
+                for (const option of Array.from(select.options || [])) {
+                    const name = option.dataset && (option.dataset.mapName || option.dataset.mapArea);
+                    if (!name || !option.value) continue;
+                    if (option.dataset.mapArea) areas.add(name);
+                    // If two legal game tokens share one printed place, do not guess.
+                    if (Object.hasOwn(options, name)) { delete options[name]; continue; }
+                    options[name] = option.value;
+                }
+                if (!Object.keys(options).length) continue;
+                fields.push({ command: form.dataset.contentForm, id: form.dataset.contentId,
+                    decision: form.dataset.contentDecision == null ? null : Number(form.dataset.contentDecision), areas,
+                    targets: [{ key: targetKey, options }] });
+            }
+        }
+        const key = JSON.stringify(fields);
+        const old = this._genericMapKey || '';
+        this._genericMapKey = key;
+        const names = new Set();
+        for (const field of fields) for (const place of Object.keys(field.targets[0].options)) {
+            if (field.areas.has(place)) {
+                const city = this.map.provinces.find(p => String(p.area).toLowerCase() === String(place).toLowerCase());
+                if (city) names.add(city.name);
+            } else names.add(place);
+        }
+        this._genericMapTargets = fields.length ? { fields, names } : null;
+        const mapKeys = [...(this._eventMapTargets?.targets || []).map(t => t.key), ...fields.map(f => f.targets[0].key)];
+        if (this.hud.setMapTargetFields) this.hud.setMapTargetFields(mapKeys);
+        if (key !== old) {
+            const names = new Set([...(this._eventMapTargets?.names || []), ...(this._genericMapTargets?.names || [])]);
+            if (this.world.showMoveTargets) this.world.showMoveTargets([...names], null, { provinceTargets: true });
+        }
+    },
     select(meta) {
         if (!meta) return;
+        if (meta.kind === 'realm' && meta.id) { this._focusRealm(meta.id); return; }
         if (this._lobbyPickFromBoard(meta)) return;
         if (this._eventMapTargets && ['eventProvince', 'province'].includes(meta.kind) && this._eventMapTargets.names.has(meta.name)) {
+            const cityName = EUPresentation.city(meta.name);
+            const ask = EUI18n.lang === 'en' ? `Select ${cityName} as the target?` : `Выбрать город «${cityName}» целью?`;
+            if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return;
             if (this.hud.pickEventProvince?.(meta.name, this._eventMapTargets.decision, this._eventMapTargets.targets, this._eventMapTargets.command)) this.hud.toast('Цель выбрана. Сохраните или подтвердите решение в окне события.');
             else this.hud.toast('Выберите подходящий вариант события перед выбором города.');
+            return;
+        }
+        if (this._genericMapTargets && ['eventProvince', 'province', 'area'].includes(meta.kind)) {
+            const province = meta.kind === 'area' ? this.map.provinces.find(p => String(p.area).toLowerCase() === String(meta.name).toLowerCase()) : this.map.provinceByName[meta.name];
+            const cityName = province?.name || '';
+            const areaName = meta.kind === 'area' ? meta.name : province?.area || '';
+            let logical = meta.kind === 'area' ? areaName : cityName;
+            let candidate = this._genericMapTargets.fields.find(f => Object.hasOwn(f.targets[0].options, logical));
+            if (!candidate && areaName) {
+                candidate = this._genericMapTargets.fields.find(f => f.areas.has(areaName) && Object.hasOwn(f.targets[0].options, areaName));
+                if (candidate) logical = areaName;
+            }
+            if (!candidate || (meta.kind !== 'area' && !this._genericMapTargets.names.has(cityName))) return;
+            const label = candidate.areas.has(logical) ? EUPresentation.area(logical) : EUPresentation.city(logical);
+            const ask = EUI18n.lang === 'en' ? `Select ${label} for this choice?` : `Выбрать «${label}» для этого решения?`;
+            if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return;
+            const ok = this.hud.pickEventProvince?.(logical, candidate.decision, candidate.targets, candidate.command, candidate.id);
+            if (ok) this.hud.toast(EUI18n.lang === 'en' ? 'Target selected. Confirm the choice in the card.' : 'Цель выбрана. Подтвердите выбор в карточке.');
             return;
         }
         if (meta.kind === 'empty') {
@@ -1163,6 +1241,10 @@ const EUGame3D = {
         // clicked on the map receives it and the pick ends.
         if (this.pendingAreaAct) {
             const act = this.pendingAreaAct;
+            const spec = this._areaPickSpec(act);
+            const label = EUPresentation.area(province.area);
+            const ask = EUI18n.lang === 'en' ? `Choose ${label} for ${spec?.label || act}?` : `Выбрать область «${label}» для действия «${spec?.label || act}»?`;
+            if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return;
             this._exitModes();
             this._refreshGuide();
             this._runAreaAct(act, province.area);
@@ -1192,6 +1274,9 @@ const EUGame3D = {
             const route=(this.view?.movement||[]).find(r=>r.from===sourceArea&&r.to===province.area);
             if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) return this.hud.toast('Область вне игры по выбранному сценарию');
             if (route && province.area !== sourceArea) {
+                const dest = EUPresentation.area(province.area);
+                const ask = EUI18n.lang === 'en' ? `March this army to ${dest}?` : `Отправить войско маршем в область «${dest}»?`;
+                if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return;
                 this._order({ t: 'move', from: sourceArea, to: province.area,...(route.via?{via:route.via}:{}) });
                 if (!this._canPrepare()) this.hud.toast('Марш отправлен · войско следует к цели');
                 this._exitModes();
@@ -1260,7 +1345,12 @@ const EUGame3D = {
         if (!spec) return;
         if (!this._canInteract()) return this.hud.toast(this._T('action.notYourTurn', null, 'Сейчас действие недоступно: ход не ваш'));
         const selectedArea = this.selectedArea || (this.selected && this.map.provinceByName[this.selected]?.area) || '';
-        if (selectedArea) return this._runAreaAct(act, selectedArea);
+        if (selectedArea) {
+            const label = EUPresentation.area(selectedArea);
+            const ask = EUI18n.lang === 'en' ? `Choose ${label} for ${spec.label}?` : `Выбрать область «${label}» для действия «${spec.label}»?`;
+            if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return;
+            return this._runAreaAct(act, selectedArea);
+        }
         this._exitModes();
         this.pendingAreaAct = act;
         if (this.world.setTargetCursor) this.world.setTargetCursor('pick');
@@ -1565,8 +1655,12 @@ const EUGame3D = {
         if (province.gold) rows.push([this._T('info.goldProvince', null, 'Золотая провинция'), this._T('info.goldPresent', null, 'Есть'), 'goldProvince']);
         const nprManpower = Math.max(0, Number(this.view?.nprManpower?.[province.name]) || 0);
         if (nprManpower) rows.push([this._T('info.nprManpowerToken', null, 'Жетон военной мощи малой державы'), '+' + nprManpower, 'nprManpowerToken']);
-        if (st.overlord) rows.push([this._T('info.overlord', null, 'Сюзерен'), EUPresentation.realm(st.overlord)]);
+        if (st.overlord) rows[0] = [this._T('info.overlord', null, 'Сюзерен'), EUPresentation.realm(st.overlord)];
+        if (st.overlord) rows.push([this._T('info.vassal', null, 'Вассал'), EUPresentation.realm(owner)]);
         if (st.allies && st.allies.length) rows.push([this._T('info.allies', null, 'Союзник'), st.allies.map(a => EUPresentation.realm(a)).join(', ')]);
+        const ownerMat = Object.values(this.view?.mats || {}).find(m => m?.id === owner);
+        const marriedTo = (ownerMat?.marriages || []).map(m => typeof m === 'object' ? m.realm : m).filter(Boolean);
+        if (marriedTo.length) rows.push([this._T('info.marriage', null, 'Династический брак'), marriedTo.map(id => EUPresentation.realm(id)).join(', ')]);
         const armies = this.view && this.view.sieges && this.view.sieges.armies.filter(a =>
             String(a.where).toLocaleLowerCase('ru') === String(province.area).toLocaleLowerCase('ru')) || [];
         const tags = [];
@@ -1581,8 +1675,12 @@ const EUGame3D = {
         if (atWar) tags.push(this._T('info.atWar', null, 'Вы в состоянии войны с этой державой'));
         for (const army of armies) tags.push((army.mine ? 'Ваше войско' : EUPresentation.realm(army.realm)) + ' · сила ' + army.strength);
         if (!armies.length) tags.push('Войск в области нет');
+        const relText = EUI18n.lang === 'en'
+            ? '<p><b>Suzerain:</b> a realm that governs this vassal realm; the vassal remains a distinct realm.</p><p><b>Royal marriage:</b> a dynastic diplomatic tie. It is not an alliance and does not make either realm the other’s subject.</p>'
+            : '<p><b>Сюзерен:</b> держава, которой подчинён вассал; вассал остаётся отдельной державой.</p><p><b>Брак:</b> династическая дипломатическая связь. Это не союз и не подчинение одной державы другой.</p>';
         this.hud.showInfo(province.name, rows, tags, {
-            owner, area: province.area, open,
+            owner: st.overlord || owner, area: province.area, open,
+            extraHtml: st.overlord || marriedTo.length ? `<section class="province-relations">${relText}</section>` : '',
             actions: this._areaActions(province.area, province, row),
             badges: this._areaBadges(province.area),
         });
@@ -1719,7 +1817,7 @@ const EUGame3D = {
         this._showRealm(id, true);
     },
 
-    _showRealm(id, open = true) {
+    _showRealm(id, open = true, full = false) {
         const v = this.view, P = EUPresentation, T = (k, vars, fb) => this._T(k, vars, fb);
         if (!v || !id || !this.hud || typeof this.hud.showRealm !== 'function') return;
         this.selected = null; this.selectedArea = null; this.selectedArmy = null;
@@ -1783,7 +1881,7 @@ const EUGame3D = {
                 deployedUnits, armies, wars, allies, marriages, ideas,
                 missionsDone: mat.missionsDone || [], missionCount: mat.missionCount ?? 0,
                 missionTitles, milestones, handCount, cubes,
-            }, open);
+            }, open, full);
         } else {
             const overlord = P.overlordOf ? P.overlordOf(v, id) : null;
             const allies = (P.alliesOf ? P.alliesOf(v, id) : []).filter(a => a !== overlord);
@@ -1798,7 +1896,7 @@ const EUGame3D = {
             this.hud.showRealm({
                 id, isPr: false, isMine: false, cities, badges, actions,
                 overlord, allies, religion, totalTax, unrestCount, manpower,
-            }, open);
+            }, open, full);
         }
     },
 
