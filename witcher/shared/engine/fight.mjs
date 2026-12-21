@@ -270,7 +270,7 @@ function hitMonster(state, n, src, opts = {}) {
     if (capped) log(state, `Голем: за ход битвы нельзя нанести больше 5 урона (${capped} урона пропадает)`);
     if (k) {
         log(state, `${p.name} наносит ${k} урона${src ? ' (' + src + ')' : ''}: у монстра осталось ${f.life.length}`);
-        fx(state, { k: 'monsterHit', n: k, left: f.life.length });
+        fx(state, { k: 'monsterHit', seat: f.seat, n: k, left: f.life.length });
     }
     if (f.life.length === 0) { endFight(state, 'win'); return k; }
     if (k > 0 && !opts.noTrigger) onOpponentDiscarded(state, p);
@@ -366,7 +366,7 @@ STEPS.viperDo = (state, step) => {
     }
     for (const id of step.ids) { removeFrom(f.life, id); f.monDiscard.push(id); }
     log(state, `Отравленный клинок: в сброс монстра отправлено ${step.ids.length}, осталось ${f.life.length}`);
-    fx(state, { k: 'monsterHit', n: step.ids.length, left: f.life.length });
+    fx(state, { k: 'monsterHit', seat: f.seat, n: step.ids.length, left: f.life.length });
     if (!f.life.length) endFight(state, 'win');
 };
 
@@ -466,7 +466,7 @@ STEPS.witcherTurn = (state) => {
         f.cur.kitBefore = f.usedElixirs.length + (f.usedBombs || []).length;
         if (r.armorPlus) log(state, `Броня легендарного монстра в этот ход +${r.armorPlus} (${f.cur.armor})`);
     }
-    fx(state, { k: 'fightTurn', who: 'witcher', n: f.wTurns });
+    fx(state, { k: 'fightTurn', who: 'witcher', seat: p.seat, n: f.wTurns });
     if (r.skip) {
         log(state, `${p.name} пропускает свой ход битвы (особая атака)`);
         push(state, F('afterWitcherTurn'));
@@ -763,7 +763,7 @@ STEPS.northWindDo = (state, step) => {
     if (!f.life.includes(id)) return;
     removeFrom(f.life, id); f.monDiscard.push(id);
     log(state, `Северный ветер: карта монстра отправлена в сброс, осталось ${f.life.length}`);
-    fx(state, { k: 'monsterHit', n: 1, left: f.life.length });
+    fx(state, { k: 'monsterHit', seat: f.seat, n: 1, left: f.life.length });
     if (!f.life.length) { endFight(state, 'win'); return; }
     // «…а остальные верните назад в любом порядке»: with 2 left, the player picks the top one.
     const rest = (step.top || []).filter(x => x !== id && f.life.indexOf(x) >= 0 && f.life.indexOf(x) < 2);
@@ -1765,7 +1765,7 @@ STEPS.monsterTurn = (state) => {
     f.nextM = null;
     f.stage = 'busy';
     f.poolAtStart = f.life.length;
-    fx(state, { k: 'fightTurn', who: 'monster', n: f.mTurns });
+    fx(state, { k: 'fightTurn', who: 'monster', seat: f.seat, n: f.mTurns });
     if (!f.life.length) { endFight(state, 'win'); return; }
     if (f.mTurns === 1 && ab(f) === 'MON-04') { push(state, F('monsterAttack', { type: 'auto' })); return; }
     // Discard abilities / special attacks: the type is chosen after the card is revealed.
@@ -1797,7 +1797,7 @@ STEPS.oscarDo = (state, step) => {
     const id = step.ids[0];
     removeFrom(f.life, id); f.monDiscard.push(id);
     log(state, `Оскар: карта монстра отправлена в сброс, осталось ${f.life.length}`);
-    fx(state, { k: 'monsterHit', n: 1, left: f.life.length });
+    fx(state, { k: 'monsterHit', seat: f.seat, n: 1, left: f.life.length });
     if (!f.life.length) endFight(state, 'win');
 };
 /** The more dangerous of the monster's top cards (for bots): the larger worst-case card loss. */
@@ -1834,7 +1834,7 @@ STEPS.monsterAttack = (state, step) => {
     if (isSpecial(top)) {
         const n = Number(top.slice(-1));
         f.lastAttack = { id: top, type: 'special', n, name: specialName(f.mon, n) };
-        fx(state, { k: 'monsterAttack', id: top, type: 'special', left: f.life.length });
+        fx(state, { k: 'monsterAttack', seat: f.seat, id: top, type: 'special', left: f.life.length });
         if (f.vuln && vtM1(f, 'choose')) { f.vt.chooseUsed = true; push(state, F('vtSpChoose', { n })); return; }
         if (f.vuln) { push(state, F('spAttack', { n })); return; }
         log(state, `${MONSTER[f.mon].name}: особая боевая карта без большой карты монстра — атаки нет`);
@@ -1872,7 +1872,7 @@ function attackTyped(state, top, type) {
     }
     f.lastAttack = { id: top, type };
     log(state, `${MONSTER[f.mon].name}: ${type === 'strike' ? 'удар' : 'укус'} — ${type === 'strike' ? card.strikeText : card.biteText}`, { kind: 'attack' });
-    fx(state, { k: 'monsterAttack', id: top, type, left: f.life.length });
+    fx(state, { k: 'monsterAttack', seat: f.seat, id: top, type, left: f.life.length });
     // Trophy Кащей... (expansion) / Гнилец etc. not here. Trophy «Пряха»? no. Trophy MON-15: may change the type once.
     if (f.moonDust) {
         f.moonDust = false;

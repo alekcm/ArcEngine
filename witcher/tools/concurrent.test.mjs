@@ -8,6 +8,7 @@ import { activate, contextOf, ctxs, drive, allBoxes, fightsAll, push, run, promp
 import { phase3Blockers } from '../shared/engine/turn.mjs';
 import { viewFor } from '../shared/view.mjs';
 import { STEPS as STEPS_ALL, ask } from '../shared/engine/flow.mjs';
+import { CARDS } from '../shared/engine/util.mjs';
 
 const ok = (r) => assert.ok(r.ok, r.err);
 
@@ -186,4 +187,57 @@ test('чужой запрос: решает только тот, кого спр
     assert.equal(bad.ok, false, 'нельзя ответить за другого');
     ok(apply(st, 1, { t: 'answer', choice: 'a' }));
     assert.equal(promptsOf(st).length, 0, 'запрос закрыт');
+});
+
+test('параллельные бои: событие удара не уходит в вид чужого боя (удар по монстру не трясёт дуэлянтов)', () => {
+    const st = game(3);
+    const slot = st.slots.find(s => s.mon);
+    st.players[0].loc = slot.token;
+    activate(st, 0);
+    ok(apply(st, 0, { t: 'fight' }));
+    assert.equal(fightsAll(st).length, 1);
+    // P1 дуэлирует с P2, пока P0 дерётся с монстром в своём ходе.
+    st.players[1].loc = st.players[2].loc = 5;
+    activate(st, 1);
+    const t1 = contextOf(st, 1).turn;
+    if (t1) t1.moved = true;
+    ok(apply(st, 1, { t: 'duel', seat: 2 }));
+    for (let i = 0; i < 80; i++) {
+        const df = fightsAll(st).find(f => f.kind === 'duel');
+        if (df && df.stage === 'witcher') break;
+        const pr = promptsOf(st)[0];
+        assert.ok(pr, 'ждём запрос подготовки дуэли');
+        answerOwn(st, pr.seat);
+    }
+    assert.equal(fightsAll(st).length, 2, 'идут два боя сразу');
+    assert.equal(viewFor(st, 1).fight?.kind, 'duel');
+    assert.equal(viewFor(st, 0).fight?.kind, 'monster');
+    const hitCard = (seat) => {
+        const p = st.players[seat];
+        let id = p.hand.find(x => (CARDS[x].fx.dmg || 0) >= 1);
+        if (!id) {
+            const donor = Object.values(CARDS).find(c => (c.fx.dmg || 0) >= 2 && st.actionDeck.includes(c.id));
+            st.actionDeck.splice(st.actionDeck.indexOf(donor.id), 1);
+            p.discard.push(...p.hand.splice(0, 1));
+            p.hand.push(donor.id);
+            id = donor.id;
+        }
+        return id;
+    };
+    const fightEvents = (seat) => (viewFor(st, seat).events || []).filter(e => ['monsterHit', 'monsterAttack', 'witcherHit', 'combo', 'fightTurn'].includes(e.k));
+    // P0 бьёт монстра: событие помечено его местом и видно только ему.
+    activate(st, 0);
+    ok(apply(st, 0, { t: 'combo', ids: [hitCard(0)] }));
+    const mh = fightEvents(0).find(e => e.k === 'monsterHit');
+    assert.ok(mh && mh.seat === 0, 'удар по монстру помечен местом бьющегося');
+    assert.ok(!fightEvents(1).some(e => e.k === 'monsterHit'), 'дуэлянт-атакующий не получает чужой monsterHit');
+    assert.ok(!fightEvents(2).some(e => e.k === 'monsterHit'), 'дуэлянт-защищающийся не получает чужой monsterHit');
+    assert.ok(!fightEvents(1).some(e => e.k === 'monsterAttack'), 'атака чужого монстра дуэлянтам не видна');
+    // Обратно: удар в дуэли не уходит в монстровый бой.
+    activate(st, 1);
+    ok(apply(st, 1, { t: 'combo', ids: [hitCard(1)] }));
+    const wh = (st.events || []).find(e => e.k === 'witcherHit');
+    assert.ok(wh && wh.seat === 2, 'дуэльный удар помечен жертвой');
+    assert.ok(fightEvents(1).some(e => e.k === 'witcherHit' && e.seat === 2), 'участники дуэли видят её удар');
+    assert.ok(!fightEvents(0).some(e => e.k === 'witcherHit'), 'бой с монстром не получает дуэльный witcherHit');
 });

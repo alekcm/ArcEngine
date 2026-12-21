@@ -430,9 +430,16 @@ export function fightEvents(events, prev) {
     const ownName = me()?.name;
     const battleFeedback = ownName && S.view?.log ? S.view.log.filter(l => l.i > oldLogId && l.t.startsWith(ownName + ':') && /(Молнии|Полиморфизм|Левитация|Телепортация|Некромантия|Прыть|Магия|энергия −|энергия \+)/i.test(l.t)) : [];
     for (const line of battleFeedback) toast(line.t, 'info');
-    const currentCombo = S.view && S.view.fight && S.view.fight.lastCombo;
+    // Parallel fights run side by side (concurrent turns) and their visual events arrive in one
+    // broadcast: an event may animate only on the screen of the fight it belongs to — a monster
+    // hit from a parallel fight must not shake the defender panel of my duel (the server also
+    // filters these out per view; this guards the fight actually on screen).
+    const f = S.view && S.view.fight;
+    const inShownFight = (ev) => !!f && (ev.seat === f.seat || ev.seat === f.att || ev.seat === f.def);
+    const currentCombo = f && f.lastCombo;
     const previousCombo = prev && prev.fight && prev.fight.lastCombo;
-    if (currentCombo && JSON.stringify(currentCombo.ids) !== JSON.stringify(previousCombo && previousCombo.ids)) {
+    const sameFight = !!(f && prev && prev.fight && prev.fight.kind === f.kind && prev.fight.seat === f.seat && prev.fight.mon === f.mon && prev.fight.att === f.att && prev.fight.def === f.def);
+    if (f && f.kind !== 'duel' && sameFight && currentCombo && JSON.stringify(currentCombo.ids) !== JSON.stringify(previousCombo && previousCombo.ids)) {
         const wit = $('fWit');
         if (wit) { wit.classList.remove('combo-resolve'); void wit.offsetWidth; wit.classList.add('combo-resolve'); }
         const handDraw = $('fight')?.querySelector('.next-draw-stat');
@@ -443,10 +450,20 @@ export function fightEvents(events, prev) {
     for (const e of events) {
         // Store the monotonic log id rather than an object: every WebSocket view is deserialized
         // into new objects, so object identity cannot locate this entry in the next snapshot.
-        if (e.k === 'fightStart' || (e.k === 'fightTurn' && e.who === 'witcher')) S.ui.turnMark = prev && prev.log && prev.log.length ? prev.log[prev.log.length - 1].i : null;
-        if (e.k === 'monsterHit') { floatNum('fMonCard', '−' + e.n); const c = $('fMonCard'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } const wit = $('fWit'); if (wit) { wit.classList.remove('combo-resolve'); void wit.offsetWidth; wit.classList.add('combo-resolve'); } sfx('hit'); }
-        if (e.k === 'witcherHit') { const id = S.view && S.view.fight && S.view.fight.kind === 'duel' && e.seat !== focusSeat ? 'fMonCard' : 'fWit'; floatNum(id, '−' + e.n); const c = $(id); if (c) { c.classList.remove('flash-red'); void c.offsetWidth; c.classList.add('flash-red'); } sfx('hit', 0.1); }
-        if (e.k === 'monsterAttack') sfx('roar');
+        if (e.k === 'fightStart' || (e.k === 'fightTurn' && e.who === 'witcher')) {
+            const mine = e.k === 'fightTurn' ? inShownFight(e) : !!f && (e.seat === f.seat || e.seat === f.att || e.seat === f.def || e.vs === f.att || e.vs === f.def);
+            if (mine) S.ui.turnMark = prev && prev.log && prev.log.length ? prev.log[prev.log.length - 1].i : null;
+        }
+        // Duel combo glow follows the combo's seat (the lastCombo change above is monster-only:
+        // in a duel either witcher may have played it, and the panels must not swap roles).
+        if (e.k === 'combo' && f && f.kind === 'duel' && inShownFight(e)) {
+            const panel = $(e.seat === focusSeat ? 'fWit' : 'fMonCard');
+            if (panel) { panel.classList.remove('combo-resolve'); void panel.offsetWidth; panel.classList.add('combo-resolve'); }
+            if (e.seat === S.you) { const hd = $('fight')?.querySelector('.next-draw-stat'); if (hd) { hd.classList.remove('draw-resolve'); void hd.offsetWidth; hd.classList.add('draw-resolve'); } }
+        }
+        if (e.k === 'monsterHit' && f && f.kind !== 'duel' && e.seat === f.seat) { floatNum('fMonCard', '−' + e.n); const c = $('fMonCard'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } const wit = $('fWit'); if (wit) { wit.classList.remove('combo-resolve'); void wit.offsetWidth; wit.classList.add('combo-resolve'); } sfx('hit'); }
+        if (e.k === 'witcherHit' && inShownFight(e)) { const id = f.kind === 'duel' && e.seat !== focusSeat ? 'fMonCard' : 'fWit'; floatNum(id, '−' + e.n); const c = $(id); if (c) { c.classList.remove('flash-red'); void c.offsetWidth; c.classList.add('flash-red'); } sfx('hit', 0.1); }
+        if (e.k === 'monsterAttack' && f && f.kind !== 'duel' && e.seat === f.seat) sfx('roar');
     }
 }
 function floatNum(id, text, cls = '') {

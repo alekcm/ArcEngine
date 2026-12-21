@@ -83,6 +83,18 @@ export function viewFor(state, seat) {
         const pk = s.poker;
         s.poker = { seat: pk.seat, vs: pk.vs, vsSeat: pk.vsSeat ?? null, opp: pk.opp, done: pk.done, winner: pk.winner, res: pk.res, pot: pk.pot, reward: pk.reward ?? null, stake: pk.stake, foreign: true };
     }
+    // Fight-scoped visual events belong to one parallel fight only (concurrent turns): a hit in
+    // somebody else's monster fight must not animate on my duel screen (and vice versa). The
+    // client re-checks against the fight it actually displays; this keeps other tables' hits
+    // out of the view entirely. Global announcements (fightStart/fightEnd…) stay.
+    if (Array.isArray(s.events)) {
+        const myFights = fightsOf(state).map(x => x.fight).filter(f => f && (f.seat === seat || f.att === seat || f.def === seat));
+        s.events = s.events.filter(ev => {
+            if (ev.k === 'monsterHit' || ev.k === 'monsterAttack') return myFights.some(f => f.kind !== 'duel' && f.seat === ev.seat);
+            if (ev.k === 'witcherHit' || ev.k === 'combo' || ev.k === 'fightTurn') return myFights.some(f => ev.seat === f.seat || ev.seat === f.att || ev.seat === f.def);
+            return true;
+        });
+    }
     if (!s.prompt) {
         // Подсказка о чужом решении — только из хода, в котором место участвует: параллельные
         // ходы не должны показывать чужие запросы.
