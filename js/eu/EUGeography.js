@@ -161,7 +161,7 @@ const EUGeography = {
      * The board side a printed calendar year is played on: the latest side the
      * book has that is not after the year, else the earliest (a 1783 Scenario is
      * the 1618 map, whose board covers every later Age of the box).
-     * @param {number} year
+     * @param {number|string} year
      * @returns {number}
      */
     sideOfYear(year) {

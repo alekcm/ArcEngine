@@ -788,6 +788,7 @@ const EUPresentation = {
         // The booklet's event swaps follow the seat list automatically; the player does not need to
         // read about them here, and every printed expansion is already part of the game.
         if (!facts.length) facts.push(v.group === 'bots' ? (ru ? 'Боты встают на место NPR по книге' : 'Bots replace NPRs as the booklet prints') : ru ? 'Меняет раскладку по книге сценариев' : 'Changes the table as the booklet prints');
+        /** @type {Array<[RegExp, (m: RegExpExecArray) => string]>} */
         const titles = [
             [/^(\d)-Player Variant.*$/i, m => ru ? `На ${m[1]} игроков` : `${m[1]} players`],
             [/^(\d)-player variant: (.+)$/i, m => ru ? `На ${m[1]} игроков: ${m[2].replace(/›/g, '')}` : `${m[1]} players: ${m[2]}`],

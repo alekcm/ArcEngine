@@ -11,6 +11,7 @@ declare const EUContentUI: typeof import('./js/eu/EUContentUI');
 declare const EUHud: typeof import('./js/eu/EUHud');
 declare const EUClient: typeof import('./js/eu/EUClient');
 declare const EUGame3D: typeof import('./js/eu/EUGame3D');
+declare const EUPlanning: typeof import('./EUPlanning');
 interface Window {
     EUGlossary: typeof EUGlossary;
     EUMap: typeof EUMap;

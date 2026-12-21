@@ -774,7 +774,9 @@ const EUWorld3D = {
     /** The influence discs and the claim shields on the Area itself, laid side by
      *  side next to the printed Area name: one disc per token (grouped by Realm,
      *  never stacked), each with the owner's coat of arms and a dark rim. Shown on
-     *  the Realms layer only. */
+     *  the Realms layer only.
+     *  @this {any}
+     */
     _refreshInfluenceTokens(infByArea, claimsByArea = new Map(), coresByArea = this._areaCores || new Map()) {
         if (!this._atlas || !this._atlas.areaLabels || typeof BABYLON === 'undefined' || !BABYLON.MeshBuilder) return;
         const key = JSON.stringify([!!this._schematic, [...infByArea].map(([a, arr]) => [a, arr.map(i => i.realm + ':' + i.value + (i.mine ? '*' : ''))]),
@@ -1940,15 +1942,18 @@ const EUWorld3D = {
             el.setAttribute('type', 'button'); el.setAttribute('aria-label', 'Город: ' + text);
             el.dataset.province = extra.province;
             el.addEventListener('click', event => {
-                const flag = event.target && event.target.closest ? event.target.closest('[data-city-realm]') : null;
+                const target = /** @type {HTMLElement | null} */ (event.target);
+                const flag = target && target.closest ? /** @type {HTMLElement | null} */ (target.closest('[data-city-realm]')) : null;
                 event.stopPropagation();
                 if (!this._selectCb) return;
                 if (flag) this._selectCb({ kind: 'realm', id: flag.dataset.cityRealm });
                 else this._selectCb({ kind: 'province', name: extra.province });
             });
             el.addEventListener('keydown', event => {
-                const flag = event.target && event.target.closest ? event.target.closest('[data-city-realm]') : null;
-                if (!flag || (event.key !== 'Enter' && event.key !== ' ')) return;
+                const target = /** @type {HTMLElement | null} */ (event.target);
+                const flag = target && target.closest ? /** @type {HTMLElement | null} */ (target.closest('[data-city-realm]')) : null;
+                const key = /** @type {KeyboardEvent} */ (event).key;
+                if (!flag || (key !== 'Enter' && key !== ' ')) return;
                 event.preventDefault(); event.stopPropagation();
                 if (this._selectCb) this._selectCb({ kind: 'realm', id: flag.dataset.cityRealm });
             });

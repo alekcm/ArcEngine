@@ -61,6 +61,19 @@ const EURules = {
     setupPowerOf: null,
     cardDecisions: null,
     siegeTargets: null,
+    /** Helpers assigned to the singleton below; declared so the type is complete. */
+    incomePreview: null,
+    incomePowerPreview: null,
+    autoAdvanceRound: null,
+    canPlaceCardinal: null,
+    eventsNeeded: null,
+    placeCoreToken: null,
+    exploreOptions: null,
+    colonizeCostOf: null,
+    leaderBanner: null,
+    lawfulWars: null,
+    tradeRefusal: null,
+    moveBlocked: null,
     canPlayCard: null,
     relationSupply: null,
     diplomacyOptions: null,
@@ -2445,7 +2458,7 @@ EURules.resolveUnpicked = null;
  *   rounds?:number, rules?:Record<string,any>, missions?:{picks?:number,noReplace?:boolean,
  *     decks?:Record<string,any[]>,completed?:Record<string,string[]>,printed?:Record<string,string[]>,
  *     substitutions?:Array<{realm:string,remove:string,add:string}>},
- *   dynamicNprs?:any[], variant?:any, replaced?:{out:string,in:string,card:any}, powerStruggles?:any[],
+ *   dynamicNprs?:any[], curia?:any[], variant?:any, replaced?:{out:string,in:string,card:any}, powerStruggles?:any[],
  *   variants?:any[], optionalEventDecks?:any[], picked?:string[], added?:any[], notes?:any[], players?:number}|null}
  */
 function scenarioOf(state) {
@@ -10080,7 +10093,7 @@ function leaderDice(mat, sea) {
 /**
  * The kind of the Battle Dice a General's banner prints ("2 cavalry" is a
  * cavalry die). Plain "Battle Dice" are rolled as Infantry dice, the base die.
- * @returns {'infantry'|'cavalry'|'artillery'}
+ * @returns {'infantry'|'cavalry'|'artillery'|'any'}
  */
 function leaderDieKind(mat, sea) {
     const g = mat && (sea ? mat.admiral || mat.general : mat.general);
@@ -22491,6 +22504,7 @@ function discardDisplay(state, mat, id) {
 function cardRecruitFields(state, mat, opts = {}) {
     // Recruiting happens in your own Areas (and a vassal's): the form lists those.
     const areas = opts.where || scriptAreas(state, mat.id).filter(a => !EURules.isOffLimits(state, a));
+    /** @type {Array<Record<string, any>>} */
     const fields = [{ name: 'lines', kind: 'rows', min: 1, columns: [
         { name: 'type', options: opts.sea ? EURulesData.ARMY.SEA : EURulesData.ARMY.LAND },
         { name: 'where', options: areas },
@@ -23627,7 +23641,7 @@ function applyCovertEffect(state, seat, covert) {
  * Announce a Covert Action: every Opponent that holds Counterespionage is asked
  * before the board changes. With no opponent able to answer, the Action simply
  * happens.
- * @param {object} covert plain data describing the Action
+ * @param {any} covert plain data describing the Action
  * @param {{advanceTurn?:boolean, actionCard?:object, displayCard?:string, extra?:object}} [meta]
  */
 function beginCovertWindow(state, actorSeat, covert, meta = {}) {
@@ -26036,7 +26050,7 @@ function rollUnifiedBattle(state,b) {
         && rolls[i].rolls.length);
     if(reroll.length)return battleProcedure(state,b,reroll.map(i=>({who:state.mats[sides[i].commander].id,
         scope:'root',step:{op:'battleWindowChoice',battle:b.id,stage:'mil02',side:i}})).concat(
-        [{who:state.mats[b.attacker].id,scope:'root',step:{op:'battleWindowChoice',battle:b.id,stage:'mil02done'}}]));
+        /** @type {any[]} */ ([{who:state.mats[b.attacker].id,scope:'root',step:{op:'battleWindowChoice',battle:b.id,stage:'mil02done'}}])));
     return resolveBattleRoll(state,b);
 }
 

@@ -239,7 +239,7 @@ const EUHud = {
         hud.querySelectorAll('[data-act]').forEach(el => { const button = /** @type {HTMLButtonElement} */ (el); this._actions[button.dataset.act] = button; });
         hud.addEventListener('click', event => this._click(event));
         hud.addEventListener('change', async event => {
-            const input = event.target;
+            const input = /** @type {HTMLInputElement} */ (event.target);
             if (!input?.matches?.('[data-save-file]')) return;
             const file = input.files?.[0]; input.value = '';
             if (!file) return;

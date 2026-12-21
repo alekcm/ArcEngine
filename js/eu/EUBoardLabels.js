@@ -505,7 +505,7 @@ const EUBoardLabels = {
                 // Gold and manpower are physical tokens on the city disc, not
                 // duplicated as floating badges next to its name.
                 const icons = [st.war && 0, st.siege && 1, st.occupiedBy && 2,
-                    (st.unrest || st.rebel) && (st.rebel ? 4 : 3)].filter(v => v !== false && v != null);
+                    (st.unrest || st.rebel) && (st.rebel ? 4 : 3)].filter(v => v !== /** @type {any} */ (false) && v != null);
                 if (showLabel) icons.forEach((icon, j) => {
                     const size = height * .9, cx = x + width / 2 + size * (.55 + j);
                     addQuad('cityStatus', this.statusMat, rec, cx, z, size, size, surfaceY + 2.7,
