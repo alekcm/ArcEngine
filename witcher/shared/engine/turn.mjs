@@ -796,6 +796,19 @@ STEPS.p3buyPay = (state, step) => {
 // Dice poker (База.md p. 14, p. 35; solo table p. 33)
 // ---------------------------------------------------------------------------------------------
 export const POKER_NAMES = ['Ничего', 'Пара', 'Две пары', 'Тройка', 'Малый стрит', 'Большой стрит', 'Фул-хаус', 'Каре', 'Покер'];
+/** One illustrative roll per hand rank, in the same order as POKER_NAMES — the client's
+ *  combination hint draws these faces instead of only naming the ranks. */
+export const POKER_EXAMPLES = [
+    [6, 4, 3, 2, 1], // ничего: нет пары и нет стрита
+    [5, 5, 4, 2, 1], // пара пятёрок
+    [6, 6, 3, 3, 1], // две пары: шестёрки и тройки
+    [6, 6, 6, 4, 2], // тройка шестёрок
+    [5, 4, 3, 2, 1], // малый стрит 1–5
+    [6, 5, 4, 3, 2], // большой стрит 2–6
+    [5, 5, 5, 3, 3], // фул-хаус: тройка пятёрок и пара троек
+    [4, 4, 4, 4, 1], // каре четвёрок
+    [6, 6, 6, 6, 6], // покер: пять шестёрок
+];
 export const SOLO_POKER = [0, 0, 1, 2, 3, 3, 4, 5, 6];
 /** Hand value as a comparable array: [rank, ...tie-breakers]. */
 export function pokerValue(dice) {

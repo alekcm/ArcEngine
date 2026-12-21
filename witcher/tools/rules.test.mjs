@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, apply, options, actingSeat } from '../shared/engine/core.mjs';
 import { movePaymentError } from '../shared/engine/turn.mjs';
-import { pokerValue, comparePoker, POKER_NAMES } from '../shared/engine/turn.mjs';
+import { pokerValue, comparePoker, POKER_NAMES, POKER_EXAMPLES } from '../shared/engine/turn.mjs';
 import { comboError, comboTotals, linkIndex } from '../shared/engine/fight.mjs';
 import { viewFor } from '../shared/view.mjs';
 import { CARDS, LOC, ADJ } from '../shared/engine/util.mjs';
@@ -88,6 +88,29 @@ test('покер (с. 14): пара < две пары < тройка < 1–5 < 2
     hands.forEach((h, i) => assert.equal(POKER_NAMES[pokerValue(h)[0]], names[i], h.join('')));
     for (let i = 1; i < hands.length; i++) assert.ok(comparePoker(hands[i], hands[i - 1]) > 0, `${names[i]} старше ${names[i - 1]}`);
     assert.ok(comparePoker([5, 5, 1, 2, 3], [4, 4, 1, 2, 6]) > 0, 'пара пятёрок старше пары четвёрок');
+    // The pictured hint examples (client draws POKER_EXAMPLES faces) must each be the rank
+    // they are labelled with, in strictly ascending strength.
+    assert.equal(POKER_EXAMPLES.length, POKER_NAMES.length, 'примеров на картинках-подсказках — по числу комбинаций');
+    POKER_EXAMPLES.forEach((h, i) => assert.equal(POKER_NAMES[pokerValue(h)[0]], POKER_NAMES[i], `пример «${POKER_NAMES[i]}»: ${h.join('')}`));
+    for (let i = 1; i < POKER_EXAMPLES.length; i++) assert.ok(comparePoker(POKER_EXAMPLES[i], POKER_EXAMPLES[i - 1]) > 0, `пример «${POKER_NAMES[i]}» старше предыдущего`);
+});
+
+test('вид: чужой покер не показывается никому, кроме двух мест за столом (бот, человек — без разницы)', () => {
+    const st = game(3);
+    st.poker = { seat: 0, vs: 'witcher', vsSeat: 1, opp: 'P1', a: [6, 6, 6, 4, 2], b: [1, 2, 3, 4, 5], pot: 3, stake: 1, done: true, winner: 'a', res: 'P0 выигрывает 3 золота', rerolledA: [0], rerolledB: [1, 2] };
+    const third = viewFor(st, 2);
+    assert.equal(third.poker.a, undefined, 'третий игрок не получает костей активного');
+    assert.equal(third.poker.b, undefined, 'третий игрок не получает костей соперника');
+    assert.equal(third.poker.rerolledA, undefined, 'перебросы активного тоже скрыты');
+    assert.equal(third.poker.rerolledB, undefined, 'перебросы соперника тоже скрыты');
+    assert.equal(third.poker.res, 'P0 выигрывает 3 золота', 'публичная строка итога остаётся — по ней клиент объявляет результат');
+    assert.deepEqual(viewFor(st, 0).poker.a, [6, 6, 6, 4, 2], 'участник (активный) видит свои кости');
+    assert.deepEqual(viewFor(st, 1).poker.b, [1, 2, 3, 4, 5], 'участник (соперник) видит свои кости');
+    // Town poker: only the seat at the table sees the dice; everybody else gets the summary.
+    st.poker = { seat: 1, vs: 'town', opp: 'Горожане', a: [5, 5, 4, 2, 1], b: [6, 6, 3, 3, 1], pot: 3, stake: 1, done: false, winner: null, res: '', rerolledA: [], rerolledB: [4] };
+    assert.equal(viewFor(st, 0).poker.a, undefined, 'покер с горожанами другого игрока скрыт');
+    assert.equal(viewFor(st, 2).poker.b, undefined, 'кости горожан третьему игроку не отдаются');
+    assert.deepEqual(viewFor(st, 1).poker.b, [6, 6, 3, 3, 1], 'сам играющий видит кости горожан');
 });
 
 test('комбинация (с. 22): следующая карта совпадает по цвету со связкой предыдущей', () => {

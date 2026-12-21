@@ -2,7 +2,7 @@
 // client only animates towards the faces it receives.
 import { S, $, cmd, btn, toast } from './ctx.js';
 import { esc } from './cards.js';
-import { pokerValue, POKER_NAMES, SOLO_POKER } from '/shared/engine/turn.mjs';
+import { pokerValue, POKER_NAMES, POKER_EXAMPLES, SOLO_POKER } from '/shared/engine/turn.mjs';
 import { sfx } from './sound.js';
 
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -10,12 +10,13 @@ const FACE_ROT = { 1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [90, 0], 
 const spins = { a: [0, 0, 0, 0, 0], b: [0, 0, 0, 0, 0] };
 let closedKey = null, sel = [];
 let lastDice = { a: null, b: null };
-// Collapsed watcher's window, plus per-round flags: the round was already shown, its result
+// Collapsed window (only while I wait inside my own poker), plus per-round flags: the result
 // was already toasted. Keyed off done-transitions, not off the log: the result log line would
 // change a log-based key exactly when the round finishes.
-let min = false, donePrev = false, shownRound = false, annRound = false;
+let min = false, donePrev = false, annRound = false;
 
-// Short result notice shown instead of the window: a bot's dice poker must not take the screen.
+// Short result notice shown instead of the window: somebody else's dice poker — a bot's or a
+// human's — is never shown; only the outcome is announced.
 function announce(v, p, pk) {
     const pot = pk.pot ? ` — ${pk.pot} золота` : '';
     if (pk.winner === 'a') return `${p.name} выиграл в покер${pot || (pk.res && pk.res.includes('+') ? ` (${pk.res})` : '')}`;
@@ -30,28 +31,40 @@ function die(side, i, val, pickable, isSel, dark) {
     const s = spins[side][i];
     return `<div class="die ${pickable ? 'pick' : ''} ${isSel ? 'sel' : ''} ${dark ? 'dark' : ''}" data-i="${i}" style="transform:rotateX(${rx + s * 360}deg) rotateY(${ry + s * 720}deg)">${[1, 2, 3, 4, 5, 6].map(face).join('')}</div>`;
 }
+/** One flat die face for the hint examples (the 3D cube faces above are for the table itself). */
+function flatFace(n) {
+    return `<span class="pk-face" role="img" aria-label="куб ${n}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+/** The combination hint: every rank weakest→strongest with a pictured example roll, not just
+ *  names. `curRank` (my current hand, -1 when unknown) is highlighted so the hint also shows
+ *  where my dice sit in the hierarchy. */
+export function pokerHintHtml(curRank = -1) {
+    return `<div class="poker-hints" aria-label="Комбинации покера на костях">${POKER_EXAMPLES.map((dice, r) => `<div class="ph-item${r === curRank ? ' cur' : ''}" title="${esc(POKER_NAMES[r])}: ${dice.join('–')}"><span class="ph-name">${esc(POKER_NAMES[r])}</span><span class="ph-dice">${dice.map(flatFace).join('')}</span></div>`).join('')}</div>`;
+}
 
 export function renderPoker(events = []) {
     const v = S.view, el = $('poker');
     const pk = v && v.poker;
-    if (!pk) { el.classList.add('hidden'); el.classList.remove('folded'); min = false; donePrev = shownRound = annRound = false; return; }
+    if (!pk) { el.classList.add('hidden'); el.classList.remove('folded'); min = false; donePrev = annRound = false; return; }
     const key = pokerStateKey(v, pk);
-    const startKey = pk.seat + ':' + JSON.stringify(pk.rerolledB) + (pk.done ? '' : JSON.stringify(pk.a));
     if (pk.done && closedKey === key) { el.classList.add('hidden'); return; }
     const p = v.players[pk.seat];
     const mine = pk.seat === S.you;
-    const myPrompt = v.prompt && !v.prompt.foreign && v.prompt.kind === 'dice';
+    const iAmOpp = pk.vs === 'witcher' && pk.vsSeat === S.you;
+    // Only the two seats at this table ever see it — a bot's or another human's poker is never
+    // shown (the server sends non-participants a dice-less summary, announced on completion).
+    const participant = mine || iAmOpp;
+    const myPrompt = participant && v.prompt && !v.prompt.foreign && v.prompt.kind === 'dice';
     const wasDone = donePrev;
     donePrev = pk.done;
-    if (!pk.done && wasDone) { min = false; shownRound = false; annRound = false; } // a fresh round starts unfolded
+    if (!pk.done && wasDone) { min = false; annRound = false; } // a fresh round starts unfolded
     if (myPrompt || (pk.done && mine)) min = false; // my own decision and my own result stay on screen
-    const iAmOpp = pk.vs === 'witcher' && pk.vsSeat === S.you;
-    // A bot's table that does not concern me never takes the screen; a round that was already
-    // shown (I had to act or had a stake) stays until it finishes.
-    const show = mine || !p.bot || iAmOpp || shownRound;
-    if (show) shownRound = true;
-    if ((!show || min) && pk.done && !annRound) { annRound = true; toast(announce(v, p, pk)); }
-    if (!show) { el.classList.add('hidden'); el.classList.remove('folded'); return; }
+    if (!participant) {
+        if (pk.done && !annRound) { annRound = true; toast(announce(v, p, pk)); }
+        el.classList.add('hidden'); el.classList.remove('folded');
+        return;
+    }
+    if (min && pk.done && !annRound) { annRound = true; toast(announce(v, p, pk)); }
     if (min) { // collapsed watcher: a pill instead of the table, Enter/Esc or click brings it back
         el.classList.remove('hidden');
         el.classList.add('folded');
@@ -86,7 +99,7 @@ export function renderPoker(events = []) {
         <div class="foot">${myPrompt ? btn({ id: 'pkGo', label: sel.length ? `Перебросить ${sel.length}` : 'Оставить как есть', primary: true, key: 'Enter' }) : ''}
             ${!myPrompt && !pk.done ? btn({ id: 'pkMin', label: 'Свернуть', key: 'Esc' }) : ''}
             ${pk.done ? btn({ id: 'pkClose', label: 'Закрыть', primary: true, key: 'Enter' }) : ''}</div>
-        <div class="ranks">Пара &lt; две пары &lt; тройка &lt; малый стрит 1–5 &lt; большой стрит 2–6 &lt; фул-хаус &lt; каре &lt; покер. ${pk.vs === 'fixed' ? 'Нужна комбинация строго лучше.' : pk.vs === 'witcher' ? 'Банк: по 1 золоту от игроков и 1 из запаса. Первым перебрасывает соперник; при полной ничьей побеждает активный игрок.' : v.solo ? 'Одиночная игра: выплата по комбинации.' : 'Ничья — в пользу игрока.'}</div></div>`;
+        <div class="ranks"><div class="ranks-head">Комбинации — от слабейшей к сильнейшей (подсвечена ваша):</div>${pokerHintHtml(iAmOpp ? vb : va)}<div class="ranks-rule">${pk.vs === 'fixed' ? 'Нужна комбинация строго лучше.' : pk.vs === 'witcher' ? 'Банк: по 1 золоту от игроков и 1 из запаса. Первым перебрасывает соперник; при полной ничьей побеждает активный игрок.' : v.solo ? 'Одиночная игра: выплата по комбинации.' : 'Ничья — в пользу игрока.'}</div></div></div>`;
     if (myPrompt) for (const d of el.querySelectorAll(side === 'b' ? '#pkB .die' : '#pkA .die')) d.onclick = () => {
         const i = Number(d.dataset.i);
         if (sel.includes(i)) sel.splice(sel.indexOf(i), 1); else sel.push(i);

@@ -15,6 +15,7 @@ import { CARDS, LOC, MONSTER, POTION } from '/shared/engine/util.mjs';
 import { movePaymentError } from '/shared/engine/turn.mjs';
 import { isMuted, setMuted, sfx } from './sound.js';
 import { schoolInfoHtml } from './character-info.js';
+import { pokerHintHtml } from './poker.js';
 
 const WIN = TROPHIES_TO_WIN || 4;
 const skillIc = { combat: 'combat', defense: 'defense', alchemy: 'alchemy', spec: 'spec' };
@@ -611,6 +612,9 @@ export function openHelp() {
     el.innerHTML = `<div class="box"><h2>Справка ${btn({ id: 'hClose', label: '', icon: icon('close'), small: true, key: 'Esc' })}</h2>
     <p>Цель — первым собрать <b>${WIN} трофея</b>; последний должен быть получен в битве. Ход: <b>I.</b> переместиться (оплата картой местности, двумя любыми картами или картой + золото) и выполнить действие локации; <b>II.</b> битва, медитация или исследование; <b>III.</b> добор до 3 карт и покупка карты из ряда.</p>
     <p>Битва: жизнь ведьмака — его колода и рука, жизнь монстра — его колода атаки. В свой ход разыграйте комбинацию: каждая следующая карта должна совпадать по цвету с одной из связок предыдущей.</p>
+    <h3 style="margin:12px 0 4px;color:var(--gold2)">Покер на костях — комбинации от слабейшей к сильнейшей</h3>
+    <p style="color:var(--dim);font-size:12.5px;margin:0 0 6px">Каждая комбинация показана примером броска из пяти костей; в покере с ведьмаком первым перебрасывает соперник, при полной ничьей побеждает активный игрок.</p>
+    ${pokerHintHtml()}
     <table>
     <tr><td><kbd>ЛКМ</kbd> по локации</td><td>переместиться (подсвечены доступные)</td></tr>
     <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>сдвигать камеру по столу</td></tr>

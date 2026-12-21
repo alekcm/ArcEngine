@@ -76,6 +76,13 @@ export function viewFor(state, seat) {
         delete s.fight.life;
         if (s.fight.cur && s.fight.seat !== seat) delete s.fight.cur.forcedFirst;
     }
+    // Another seat's dice poker is not shown at all — neither the bot's nor a human's table:
+    // a non-participant keeps only the public summary (who played whom, and the result line
+    // the client announces), never the dice faces or which dice were rerolled.
+    if (s.poker && seat !== s.poker.seat && seat !== s.poker.vsSeat) {
+        const pk = s.poker;
+        s.poker = { seat: pk.seat, vs: pk.vs, vsSeat: pk.vsSeat ?? null, opp: pk.opp, done: pk.done, winner: pk.winner, res: pk.res, pot: pk.pot, reward: pk.reward ?? null, stake: pk.stake, foreign: true };
+    }
     if (!s.prompt) {
         // Подсказка о чужом решении — только из хода, в котором место участвует: параллельные
         // ходы не должны показывать чужие запросы.
