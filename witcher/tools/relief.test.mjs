@@ -227,6 +227,21 @@ test('рельеф: озёра у Цинтры и залив у Каэр Сер�
     assert.ok(!seaAt(1450, 350), 'flat land north of Kaer Seren stays land (calmed by zone, not sea)');
 });
 
+test('authored regional relief overrides reach the height field in crop-local coordinates', async () => {
+    globalThis.BABYLON ||= { MaterialPluginBase: class {} };
+    const { REGIONS, regionHeightOverrides } = await import('../client/relief.js');
+    const north = regionHeightOverrides(REGIONS.find(r => r.id === 'north'), 1950, 0);
+    assert.deepEqual(north.boost[0], { x: 770, y: 380, rx: 110, ry: 110, angle: 0, k: 0.75 });
+
+    const southEast = regionHeightOverrides(REGIONS.find(r => r.id === 'south-east'), 2901, 2199);
+    assert.deepEqual(southEast.calm[0], { x: 659, y: 321, rx: 200, ry: 55, angle: 0.65, k: 0.85 });
+
+    const skellige = regionHeightOverrides(REGIONS.find(r => r.id === 'skellige'), 150, 1520);
+    assert.equal(skellige.landLift, 0.045);
+    assert.deepEqual(skellige.boost[1], { x: 550, y: 1370, rx: 85, ry: 110, angle: 0, k: 0.85 });
+    assert.ok(skellige.boost.every(z => z.x < 720 && z.y < 1460), 'Skellige boost zones are local to the island crop');
+});
+
 test('рельеф: подставки Стигги и Гортур Гваэда не достают до табличек с названиями', async () => {
     globalThis.BABYLON ||= { MaterialPluginBase: class {} };
     const { REGIONS } = await import('../client/relief.js');

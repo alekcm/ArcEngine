@@ -250,6 +250,16 @@ export const REGIONS = [{
     ],
 }];
 
+/** Region-specific authored corrections to the painted height field, translated into its crop. */
+export function regionHeightOverrides(reg, px0, py0) {
+    const localize = (zones) => (zones || []).map(z => ({ ...z, x: z.x - px0, y: z.y - py0 }));
+    return {
+        boost: localize(reg.boost),
+        calm: localize(reg.calm),
+        ...(reg.landLift == null ? {} : { landLift: reg.landLift }),
+    };
+}
+
 /**
  * Sharp rock on the terrain's faces. The painting is laid on the terrain from above, so on a steep
  * face a pixel of it covers a long strip and blurs into streaks. Over those faces (and, fainter,
@@ -549,6 +559,7 @@ export class Relief {
         const all = REGIONS.flatMap(r => r.buildings), bridges = REGIONS.flatMap(r => r.props.filter(p => p.kind === 'bridge'));
         const flat = this.flatZones();
         const opt = {
+            ...regionHeightOverrides(reg, px0, py0),
             maxH: reg.maxH, flat: flat.map(at),
             open: Object.fromEntries(Object.entries(sides).map(([k, v]) => [k, v === 'board'])),
             none: Object.fromEntries(Object.entries(sides).map(([k, v]) => [k, v === 'shared'])),
