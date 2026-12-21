@@ -129,14 +129,14 @@ test('комбинация (с. 22): следующая карта совпад�
     assert.equal(t.dmg, exp, 'урон = свойства карт + бонус связки');
 });
 
-test('вид: чужая рука и порядок колоды скрыты, состав колод открыт, служебные данные не уходят клиенту', () => {
+test('вид: чужая рука, колода и их составы скрыты по зонам, служебные данные не уходят клиенту', () => {
     const st = game(3);
     const v = viewFor(st, 1);
     const opponent = st.players[0];
     assert.equal(v.players[0].hand, undefined, 'состав чужой руки скрыт');
     assert.equal(v.players[0].handCount, opponent.hand.length, 'видно только число карт в чужой руке');
-    assert.deepEqual(v.players[0].deckIds, [...opponent.deck].sort(), 'состав чужой колоды открыт');
-    assert.deepEqual(v.players[0].cardIds, [...opponent.deck, ...opponent.hand, ...opponent.discard].sort(), 'общий состав включает колоду, руку и сброс без указания зон');
+    assert.equal(v.players[0].deckIds, undefined, 'состав чужой колоды скрыт: вместе с cardIds и публичным сбросом он арифметически раскрывал бы точный состав чужой руки');
+    assert.equal(JSON.stringify(v.players[0].cardIds), JSON.stringify([...opponent.deck, ...opponent.hand, ...opponent.discard].sort()), 'общий состав известен, но распределение по зонам (рука/колода) из вида не выводится');
     assert.equal(v.players[0].deck, undefined, 'порядок добора не раскрывается');
     assert.deepEqual(v.players[1].hand, st.players[1].hand, 'своя рука доступна владельцу');
     assert.deepEqual(v.players[1].deckIds, [...st.players[1].deck].sort(), 'состав своей колоды доступен владельцу');

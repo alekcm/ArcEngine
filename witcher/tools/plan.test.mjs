@@ -189,3 +189,22 @@ test('заготовка: отложенные ходы других (бои, о
     assert.equal(plan.prompt, null);
     assert.equal(plan.queue.length, 0);
 });
+
+test('заготовка: розыгрыш с шагом начала боя откатывается целиком', () => {
+    const st = game();
+    const seat = st.turn.seat;
+    const p = st.players[seat];
+    const slot = st.slots.find(s => s.mon);
+    assert.ok(slot, 'на поле есть монстр');
+    p.loc = slot.token;
+    p.trackTokens[slot.terrain] = st.locPiles[slot.terrain].pop();
+    st.turn.moved = true;
+    const before = JSON.stringify(st);
+    // Шаг {t:'fight'} репетиция никогда не примет (applyPlanStep), но список шагов приходит
+    // от клиента — replayPlan обязан отказать сам и вернуть стол как был.
+    const walk = replayPlan(st, seat, [{ t: 'fight' }]);
+    assert.equal(walk.ok, false);
+    assert.match(walk.err, /фазы I|фазы II/i);
+    assert.equal(JSON.stringify(st), before, 'бой не начался, стол нетронут');
+    assert.equal(st.fight, null);
+});

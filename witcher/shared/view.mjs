@@ -56,8 +56,10 @@ export function viewFor(state, seat) {
         // Public character-sheet composition combines draw pile, hand and discard; no zone or
         // draw order is disclosed. Removed cards are not part of the deck composition.
         p.cardIds = [...p.deck, ...p.hand, ...(p.discard || [])].sort();
-        // Keep the legacy deck list for the own-deck viewer; draw order is not disclosed.
-        p.deckIds = [...p.deck].sort();
+        // The deck list goes only to its owner (own-deck viewer; draw order is not disclosed
+        // even to them). For everyone else it would, together with the public cardIds union
+        // and the face-up discard, arithmetically reveal the exact contents of their hand.
+        if (p.seat === seat) p.deckIds = [...p.deck].sort();
         delete p.deck;
         if (p.seat !== seat) delete p.hand;
         // Track tokens lie face down: their location number is secret, only the terrain is known.

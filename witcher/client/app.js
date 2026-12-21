@@ -141,7 +141,9 @@ function onState(m) {
     const events = v.events || [];
     // Fight bookkeeping (the engine clears state.fight at the end; keep a result screen).
     if (v.fight && (!prev || !prev.fight)) fightStarted(v);
-    for (const e of events) if (e.k === 'fightEnd') S.ui.fightResult = e.vs != null ? { kind: 'duel', result: e.result, seat: e.seat, vs: e.vs, winner: e.winner } : { result: e.result, mon: e.mon, seat: e.seat };
+    // Итоговый экран боя — только участнику: чужой fightEnd приходит всем (объявление), но
+    // всплывающая панель результатов у не-участника перекрывала бы его собственную игру.
+    for (const e of events) if (e.k === 'fightEnd' && (e.seat === S.you || e.vs === S.you)) S.ui.fightResult = e.vs != null ? { kind: 'duel', result: e.result, seat: e.seat, vs: e.vs, winner: e.winner } : { result: e.result, mon: e.mon, seat: e.seat };
     if (S.ui.pay && (!S.options || !S.options.moves.some(x => x.to === S.ui.pay.to))) S.ui.pay = null;
 
     b.syncWitchers(v.players, v.fight);

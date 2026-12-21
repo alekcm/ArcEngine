@@ -29,3 +29,8 @@ test('ui: кнопка отмены в репетиции шагает заго�
     assert.match(hud, /import \{ PLAN, stepBack \} from '\.\/plan\.js'/);
     assert.match(hud, /if \(PLAN\.mode\) \{ if \(PLAN\.cmds\.length\) stepBack\(\); \} else send\(\{ t: 'undo' \}\)/);
 });
+
+test('ui: экран результатов боя всплывает только участнику боя, а не всем по fightEnd', () => {
+    const app = read('app.js');
+    assert.match(app, /e\.k === 'fightEnd' && \(e\.seat === S\.you \|\| e\.vs === S\.you\)/);
+});

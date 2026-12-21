@@ -60,6 +60,11 @@ function restore(state, json) {
  */
 export function replayPlan(state, seat, cmds) {
     if (!Array.isArray(cmds) || !cmds.length) return { ok: false, at: 0, err: 'Заготовка пуста' };
+    // Розыгрыш — только в свою фазу I: список шагов приходит от клиента, поэтому те же
+    // проверки, что держит репетиция (applyPlanStep), повторяются здесь на настоящем столе.
+    if (!state || state.stage !== 'turn' || !state.turn || state.turn.seat !== seat || state.turn.phase !== 1) {
+        return { ok: false, at: 0, err: 'Разыграть заготовку можно только в свою фазу I' };
+    }
     // Не отбрасываем повреждённые элементы молча: иначе розыгрыш может незаметно
     // выполнить только часть сохранённой пользователем последовательности.
     if (cmds.length > 100) return { ok: false, at: 0, err: 'В заготовке слишком много шагов' };
@@ -77,6 +82,12 @@ export function replayPlan(state, seat, cmds) {
         if (!r || !r.ok) {
             restore(state, snapshot);
             return { ok: false, at: i, err: (r && r.err) || 'шаг заготовки недоступен' };
+        }
+        // Шаг увёл стол из фазы I играющего (бой, конец фазы, чужой ход) — заготовка обещала
+        // только фазу I, поэтому такой шаг заставляет весь розыгрыш откатиться.
+        if (state.stage !== 'turn' || !state.turn || state.turn.seat !== seat || state.turn.phase !== 1 || state.fight) {
+            restore(state, snapshot);
+            return { ok: false, at: i, err: 'Заготовка может содержать только фазу I: фазы II и III играются в свой ход' };
         }
     }
     return { ok: true, snapshot };
