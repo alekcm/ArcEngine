@@ -376,7 +376,7 @@ STEPS.viperDo = (state, step) => {
 /** The alternative balance at the start of a fight, once the pools are formed: the Cat's
  *  sequential mulligan (replacing «Прыть»), its level-4 bonus card, and the combat draw. */
 const CAT_MULLIGAN = [1, 2, 3, 3, 3];  // by specialization level I..V
-const COMBAT_PRE = [0, 0, 1, 2, 3, 3]; // by combat skill level: 0/1/2/3/3
+const COMBAT_PRE = [0, 0, 1, 2, 3, 3]; // by combat skill level: hand target 0/0/1/2/3/3 (draw up to)
 STEPS.altStart = (state, step) => {
     if (!altOn(state) || !state.fight || state.fight.over) return;
     const p = state.players[step.seat];
@@ -395,14 +395,23 @@ STEPS.altStart = (state, step) => {
     seq.push(F('altCombatDraw', { seat: p.seat }));
     push(state, ...seq);
 };
-/** The combat skill draw before the battle: 0/1/2/3/3 cards by skill level. */
+/** The combat skill top-up before the battle: draw up to the hand target 0/0/1/2/3/3 by skill
+ *  level, only if the hand at the start of the battle is smaller than that target. The hand is
+ *  measured here — after the Cat mulligan and its level-4 card, which are also at the start of
+ *  the battle — so the hand never grows past the target from this skill. */
 STEPS.altCombatDraw = (state, step) => {
     if (!altOn(state) || !state.fight || state.fight.over) return;
     const p = state.players[step.seat];
-    const n = COMBAT_PRE[Math.max(0, Math.min(5, p.skills.combat))] || 0;
-    if (!n) return;
-    const got = drawCards(state, p, n);
-    log(state, `${p.name}: навык Сражения ${p.skills.combat} — ${got} карт(ы) перед сражением`, { kind: 'draw' });
+    const target = COMBAT_PRE[Math.max(0, Math.min(5, p.skills.combat))] || 0;
+    if (!target) return;
+    const before = p.hand.length;
+    const need = target - before;
+    if (need <= 0) {
+        log(state, `${p.name}: навык Сражения ${p.skills.combat} — рука ${before} уже не меньше ${target}, добора нет`, { kind: 'draw' });
+        return;
+    }
+    const got = drawCards(state, p, need);
+    log(state, `${p.name}: навык Сражения ${p.skills.combat} — добирает до ${target} карт(ы) в руке (было ${before}, взято ${got}) перед сражением`, { kind: 'draw' });
 };
 /** «Прыть» IV (alt): one extra card at the start of the battle. */
 STEPS.altCatDraw = (state, step) => {

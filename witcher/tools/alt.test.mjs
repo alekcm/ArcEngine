@@ -102,26 +102,54 @@ test('альт: уровень персонажа не даёт ни карт, �
 });
 
 // ---------------------------------------------------------------------------------------------
-// Points 1–2: the combat skill gives cards before the fight, and the fight draw equals the level
+// Points 1–2: the combat skill tops the hand up before the fight, and the fight draw equals the level
 // ---------------------------------------------------------------------------------------------
-test('альт: «Сражение» раздаёт 0/1/2/3/3 карт перед сражением по уровню навыка', () => {
-    const st = fightScenario();
-    st.balance = 'alt';
-    const p = st.players[0];
-    p.skills.combat = 3;
-    const hand = p.hand.length;
-    ok(apply(st, 0, { t: 'fight' }));
-    assert.equal(drive(st), 'stop', 'дошли до хода ведьмака');
-    assert.equal(p.hand.length, hand + 2, 'Сражение 3 → 2 карты до первого хода');
-    assert.ok(st.log.some(l => /навык Сражения 3 — 2 карт\(ы\) перед сражением/.test(l.t)));
-    // Classic balance: the same skill draws nothing before the fight.
-    const c = fightScenario();
-    const cp = c.players[0];
-    cp.skills.combat = 3;
-    const chand = cp.hand.length;
-    ok(apply(c, 0, { t: 'fight' }));
-    assert.equal(drive(c), 'stop');
-    assert.equal(cp.hand.length, chand, 'в классике карты перед сражением нет');
+test('альт: «Сражение» в начале битвы добирает до 0/1/2/3 карт в руке, если в руке меньше', () => {
+    /** Fight with a quiet monster (MON-07: shield loss only, the hand is untouched before altStart)
+     *  and the given combat skill / starting hand size; returns the state at the witcher turn. */
+    const runCase = (combat, handSize, balance = 'alt') => {
+        const st = fightScenario();
+        st.balance = balance;
+        const p = st.players[0];
+        const slot = st.slots.find(s => s.mon);
+        slot.mon = 'MON-07';
+        p.skills.combat = combat;
+        const extra = p.hand.slice(handSize);
+        p.hand = p.hand.slice(0, handSize);
+        p.discard.push(...extra);
+        ok(apply(st, 0, { t: 'fight' }));
+        assert.equal(drive(st), 'stop', 'дошли до хода ведьмака');
+        return st;
+    };
+    // Сражение III → цель 2: рука 0 → 2, рука 1 → 2, рука 2 → 2 (без добора), рука 5 → 5 (без добора).
+    {
+        const st = runCase(3, 0);
+        assert.equal(st.players[0].hand.length, 2, 'Сражение 3, рука 0 → добирает до 2');
+        assert.ok(st.log.some(l => /навык Сражения 3 — добирает до 2 карт\(ы\) в руке \(было 0, взято 2\) перед сражением/.test(l.t)));
+    }
+    {
+        const st = runCase(3, 1);
+        assert.equal(st.players[0].hand.length, 2, 'Сражение 3, рука 1 → добирает до 2');
+        assert.ok(st.log.some(l => /навык Сражения 3 — добирает до 2 карт\(ы\) в руке \(было 1, взято 1\) перед сражением/.test(l.t)));
+    }
+    {
+        const st = runCase(3, 2);
+        assert.equal(st.players[0].hand.length, 2, 'Сражение 3, рука 2 → уже 2, добора нет');
+        assert.ok(st.log.some(l => /навык Сражения 3 — рука 2 уже не меньше 2, добора нет/.test(l.t)));
+    }
+    {
+        const st = runCase(3, 5);
+        assert.equal(st.players[0].hand.length, 5, 'Сражение 3, рука 5 → больше цели, добора нет');
+        assert.ok(st.log.some(l => /навык Сражения 3 — рука 5 уже не меньше 2, добора нет/.test(l.t)));
+    }
+    // Остальные уровни: II → до 1, IV–V → до 3, I → до 0 (никогда не добирает).
+    assert.equal(runCase(2, 0).players[0].hand.length, 1, 'Сражение 2, рука 0 → до 1');
+    assert.equal(runCase(4, 1).players[0].hand.length, 3, 'Сражение 4, рука 1 → до 3');
+    assert.equal(runCase(5, 0).players[0].hand.length, 3, 'Сражение 5, рука 0 → до 3');
+    assert.equal(runCase(1, 0).players[0].hand.length, 0, 'Сражение 1 → цель 0, добора нет');
+    // Classic balance: the same skill draws nothing before the fight, even with an empty hand.
+    const c = runCase(3, 0, 'classic');
+    assert.equal(c.players[0].hand.length, 0, 'в классике карты перед сражением нет');
 });
 
 test('альт: добор в конце хода битвы равен уровню персонажа, а не навыку Сражения', () => {
