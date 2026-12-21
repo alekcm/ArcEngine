@@ -227,6 +227,45 @@ test('рельеф: озёра у Цинтры и залив у Каэр Сер�
     assert.ok(!seaAt(1450, 350), 'flat land north of Kaer Seren stays land (calmed by zone, not sea)');
 });
 
+test('manual sculpt layer interpolates across the edit grid and moves only touched mesh vertices', async () => {
+    globalThis.BABYLON ||= { MaterialPluginBase: class {} };
+    globalThis.BABYLON.VertexBuffer ||= { PositionKind: 'position', NormalKind: 'normal' };
+    const { Relief } = await import('../client/relief.js');
+    const relief = Object.create(Relief.prototype);
+    relief.sculptStep = 6; relief.sculptGridW = 4; relief.sculptGridH = 4;
+    relief.sculptEdits = new Map([[0, 0.1], [1, 0.2], [4, 0.3], [5, 0.4]]);
+    relief.parts = [{ reg: { px: [0, 0, 12, 12] }, field: new Float32Array(12 * 12).fill(0.1), w: 12, h: 12 }];
+    assert.ok(Math.abs(relief.heightPx(3, 3) - 0.35) < 1e-6, 'offset is bilinearly interpolated between brush grid points');
+
+    const part = relief.parts[0], positions = new Float32Array(12), calls = [];
+    part.mesh = { updateVerticesDataDirectly: (...args) => calls.push(args) };
+    part.positions = positions; part.indices = new Uint32Array(); part.xs = [0, 6]; part.ys = [0, 6];
+    relief.updateSculptMesh({ x0: 0, y0: 0, x1: 1, y1: 1 });
+    assert.ok(Math.abs(positions[1] - 0.2) < 1e-6, 'first vertex receives the offset');
+    assert.equal(positions[4], 0, 'vertices outside the brush bounds are not touched');
+    assert.equal(calls.length, 1, 'only the intersecting mesh row is uploaded');
+});
+
+test('manual height layer survives a local-storage save and reload', async () => {
+    globalThis.BABYLON ||= { MaterialPluginBase: class {} };
+    const { Relief } = await import('../client/relief.js');
+    const previous = globalThis.localStorage, store = new Map();
+    globalThis.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+    try {
+        const saved = Object.create(Relief.prototype);
+        Object.assign(saved, { imgW: 24, imgH: 24, sculptStep: 6, sculptGridW: 4, sculptGridH: 4, sculptEdits: new Map([[5, 0.1234], [11, -0.08]]) });
+        assert.equal(saved.saveSculpt(), true);
+        const loaded = Object.create(Relief.prototype);
+        Object.assign(loaded, { imgW: 24, imgH: 24, sculptStep: 6, sculptGridW: 4, sculptGridH: 4, sculptEdits: new Map() });
+        loaded.loadSculpt();
+        assert.ok(Math.abs(loaded.sculptEdits.get(5) - 0.1234) < 1e-6);
+        assert.ok(Math.abs(loaded.sculptEdits.get(11) + 0.08) < 1e-6);
+    } finally {
+        if (previous === undefined) delete globalThis.localStorage;
+        else globalThis.localStorage = previous;
+    }
+});
+
 test('authored regional relief overrides reach the height field in crop-local coordinates', async () => {
     globalThis.BABYLON ||= { MaterialPluginBase: class {} };
     const { REGIONS, regionHeightOverrides } = await import('../client/relief.js');

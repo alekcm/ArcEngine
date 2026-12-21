@@ -9,6 +9,7 @@ import { markerOffset, shipOffset, specDecal } from './marker-positions.mjs';
 import { Relief, BOARD_TOON, REGIONS } from './relief.js';
 import { boardScaling, reliefStepForAdapter } from './render-performance.mjs';
 import { disposeOwned } from './scene-resources.mjs';
+import { TerrainEditor } from './terrain-editor.mjs';
 
 // Board pins: pixel coordinates of the location number badges on Игровой стол.jpg.
 const PINS = {
@@ -171,6 +172,7 @@ export class Board {
         // read the board is flat, then resnap() lifts what already stands on it.
         this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, url: 'assets/continent.jpg', terrainStep: this.reliefStep, pins: Object.entries(PINS).map(([n, p]) => [...pxImage(p), BANNER_RIGHT.has(+n), +n]) });
         this.relief.ready.then(() => { this.resnap(); this.invalidateShadows(); });
+        this.terrainEditor = new TerrainEditor(this);
         this.witchers = {};   // seat -> { root, school }
         this.monsters = {};   // slot -> { root, mon, loc }
         this.markers = {};    // track/hunt markers
@@ -245,6 +247,7 @@ export class Board {
     dispose() {
         if (this.disposed) return;
         this.disposed = true;
+        this.terrainEditor?.dispose();
         clearTimeout(this.shadowRefreshTimer);
         this.engine.stopRenderLoop();
         this.cam.detachControl();
@@ -338,6 +341,7 @@ export class Board {
     }
 
     onPointer(pi) {
+        if (this.terrainEditor?.active && this.terrainEditor.handlePointer(pi)) return;
         if (pi.type === BABYLON.PointerEventTypes.POINTERMOVE) {
             const pick = this.scene.pick(this.scene.pointerX, this.scene.pointerY, m => !!(m.metadata && (m.metadata.loc != null || m.metadata.monSlot != null || m.metadata.monLegend)));
             let loc = pick && pick.hit ? pick.pickedMesh.metadata.loc : null;

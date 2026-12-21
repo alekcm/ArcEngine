@@ -17,6 +17,7 @@ import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllip
 import { toonMaterial } from './toon.js';
 import { axisSamples } from './relief-grid.mjs';
 import { SHIELD_OFFSETS } from './marker-positions.mjs';
+import { Store } from './store.js';
 
 /** Lighting of everything painted on the board (soft bands, no hard glint, a faint rim). */
 export const BOARD_TOON = { bands: 4, soft: 0.07, low: 0.5, spec: 0, specSize: 0.075, rim: 0.1, rimWidth: 0.2 };
@@ -347,8 +348,10 @@ export class Relief {
      */
     constructor(scene, shadows, o) {
         this.scene = scene; this.shadows = shadows; this.o = o;
-        this.parts = [];   // { reg, field, w, h }
+        this.parts = [];   // { reg, field, w, h, mesh, positions, indices }
         this.meshes = []; this.buildings = {};
+        this.sculptStep = 6;
+        this.sculptEdits = new Map();
         this.ready = this.load().catch((e) => { console.error('relief', e); this.error = String(e && e.stack || e); });
     }
 
@@ -357,6 +360,9 @@ export class Relief {
         img.src = this.o.url;
         await img.decode();
         this.imgW = img.naturalWidth; this.imgH = img.naturalHeight;
+        this.sculptGridW = Math.floor((this.imgW - 1) / this.sculptStep) + 1;
+        this.sculptGridH = Math.floor((this.imgH - 1) / this.sculptStep) + 1;
+        this.loadSculpt();
         this.mats = this.makeMaterials();
         // courtyard floors lie just over the levelled terrace: drawn in front of it at any depth precision
         for (const f of ['yard', 'vengGrass', 'hengGrass']) this.mats[f].zOffset = -2;
@@ -367,6 +373,7 @@ export class Relief {
         for (const p of preps) this.buildRegion(await p);
         for (const wk of this.workers || []) if (wk) wk.terminate();
         this.workers = null;
+        this.loaded = true;
     }
 
     /** Image pixel -> world (the map plane spans the whole image). */
@@ -382,13 +389,102 @@ export class Relief {
         const [ix, iy] = this.pixel(x, z);
         return this.heightPx(ix, iy);
     }
-    /** Terrain height at an image pixel. */
+    /** Terrain height at an image pixel, including the hand-painted sparse offset layer. */
     heightPx(ix, iy) {
-        for (const p of this.parts) {
-            const lx = ix - p.reg.px[0], ly = iy - p.reg.px[1];
-            if (lx >= 0 && ly >= 0 && lx <= p.w - 1 && ly <= p.h - 1) return sample(p.field, p.w, p.h, lx, ly);
+        const p = this.partAt(ix, iy);
+        return p ? sample(p.field, p.w, p.h, ix - p.reg.px[0], iy - p.reg.px[1]) + this.sculptDeltaAt(ix, iy) : 0;
+    }
+
+    /** The procedural height before manual sculpting. */
+    baseHeightPx(ix, iy) {
+        const p = this.partAt(ix, iy);
+        return p ? sample(p.field, p.w, p.h, ix - p.reg.px[0], iy - p.reg.px[1]) : 0;
+    }
+
+    partAt(ix, iy) {
+        return this.parts.find(p => {
+            const [x, y] = p.reg.px;
+            return ix >= x && iy >= y && ix <= x + p.w - 1 && iy <= y + p.h - 1;
+        }) || null;
+    }
+
+    sculptDeltaAt(ix, iy) {
+        if (!this.sculptGridW || !this.sculptGridH) return 0;
+        const gx = Math.max(0, Math.min(this.sculptGridW - 1, ix / this.sculptStep));
+        const gy = Math.max(0, Math.min(this.sculptGridH - 1, iy / this.sculptStep));
+        const x0 = Math.floor(gx), y0 = Math.floor(gy), x1 = Math.min(this.sculptGridW - 1, x0 + 1), y1 = Math.min(this.sculptGridH - 1, y0 + 1);
+        const fx = gx - x0, fy = gy - y0, at = (x, y) => this.sculptEdits.get(y * this.sculptGridW + x) || 0;
+        const a = at(x0, y0) * (1 - fx) + at(x1, y0) * fx;
+        const b = at(x0, y1) * (1 - fx) + at(x1, y1) * fx;
+        return a * (1 - fy) + b * fy;
+    }
+
+    loadSculpt() {
+        const saved = Store.get('terrainSculpt', null);
+        if (!saved || saved.v !== 1 || saved.step !== this.sculptStep || saved.width !== this.imgW || saved.height !== this.imgH || typeof saved.data !== 'string') return;
+        try {
+            const binary = atob(saved.data), bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            const values = new Float32Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 4));
+            const count = Math.min(values.length, this.sculptGridW * this.sculptGridH);
+            for (let key = 0; key < count; key++) if (Number.isFinite(values[key]) && Math.abs(values[key]) > 0.00001 && Math.abs(values[key]) <= 2) this.sculptEdits.set(key, values[key]);
+        } catch { this.sculptEdits.clear(); }
+    }
+
+    saveSculpt() {
+        let data = null;
+        if (this.sculptEdits.size) {
+            const values = new Float32Array(this.sculptGridW * this.sculptGridH);
+            for (const [key, value] of this.sculptEdits) values[key] = value;
+            const bytes = new Uint8Array(values.buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, Math.min(bytes.length, i + 0x8000)));
+            data = btoa(binary);
         }
-        return 0;
+        return Store.set('terrainSculpt', { v: 1, step: this.sculptStep, width: this.imgW, height: this.imgH, data });
+    }
+
+    /** Reposition the changed mesh vertices from the base field plus the global sculpt layer. */
+    updateSculptMesh(bounds) {
+        const start = (values, target) => {
+            let lo = 0, hi = values.length;
+            while (lo < hi) { const mid = (lo + hi) >>> 1; if (values[mid] < target) lo = mid + 1; else hi = mid; }
+            return lo;
+        };
+        for (const p of this.parts) {
+            if (!p.mesh || !p.positions) continue;
+            const [x0, y0] = p.reg.px, gw = p.xs.length;
+            const j0 = bounds ? start(p.ys, Math.max(0, Math.floor(bounds.y0 - y0))) : 0;
+            const j1 = bounds ? Math.min(p.ys.length, start(p.ys, Math.ceil(bounds.y1 - y0) + 1)) : p.ys.length;
+            const i0 = bounds ? start(p.xs, Math.max(0, Math.floor(bounds.x0 - x0))) : 0;
+            const i1 = bounds ? Math.min(gw, start(p.xs, Math.ceil(bounds.x1 - x0) + 1)) : gw;
+            if (i0 >= i1 || j0 >= j1) continue;
+            const direct = typeof p.mesh.updateVerticesDataDirectly === 'function';
+            for (let j = j0; j < j1; j++) {
+                const row = j * gw;
+                for (let i = i0; i < i1; i++) {
+                    const x = x0 + p.xs[i], y = y0 + p.ys[j], k = row + i;
+                    p.positions[k * 3 + 1] = p.field[p.ys[j] * p.w + p.xs[i]] + this.sculptDeltaAt(x, y);
+                }
+                if (direct) {
+                    const k = (row + i0) * 3;
+                    p.mesh.updateVerticesDataDirectly(BABYLON.VertexBuffer.PositionKind, p.positions.subarray(k, (row + i1) * 3), k);
+                }
+            }
+            if (!direct) p.mesh.updateVerticesData(BABYLON.VertexBuffer.PositionKind, p.positions, false, false);
+        }
+    }
+
+    refreshSculptNormals(bounds) {
+        for (const p of this.parts) {
+            if (!p.mesh || !p.positions) continue;
+            const [x0, y0, w, h] = p.reg.px;
+            if (bounds && (x0 + w < bounds.x0 || x0 > bounds.x1 || y0 + h < bounds.y0 || y0 > bounds.y1)) continue;
+            const normals = new Float32Array(p.positions.length);
+            BABYLON.VertexData.ComputeNormals(p.positions, p.indices, normals);
+            p.mesh.updateVerticesData(BABYLON.VertexBuffer.PositionKind, p.positions, true, false);
+            p.mesh.updateVerticesData(BABYLON.VertexBuffer.NormalKind, normals, false, false);
+        }
     }
 
     // ---------------------------------------------------------------------------------------
@@ -599,7 +695,8 @@ export class Relief {
         const S = this.scene;
         const [x0, y0, w, h] = reg.px;
         this.stitch(reg, field, w, h);
-        this.parts.push({ reg, field, w, h });
+        const part = { reg, field, w, h, positions: null, indices: null, mesh: null };
+        this.parts.push(part);
         const tcv = document.createElement('canvas');
         tcv.width = w; tcv.height = h;
         const tg = tcv.getContext('2d');
@@ -612,7 +709,7 @@ export class Relief {
         const pos = new Float32Array(gw * gh * 3), uv = new Float32Array(gw * gh * 2);
         for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
             const lx = xs[i], ly = ys[j], k = j * gw + i;
-            const p = this.world(x0 + lx, y0 + ly, field[ly * w + lx]);
+            const p = this.world(x0 + lx, y0 + ly, field[ly * w + lx] + this.sculptDeltaAt(x0 + lx, y0 + ly));
             pos[k * 3] = p.x; pos[k * 3 + 1] = p.y; pos[k * 3 + 2] = p.z;
             uv[k * 2] = lx / (w - 1); uv[k * 2 + 1] = 1 - ly / (h - 1);
         }
@@ -632,7 +729,8 @@ export class Relief {
         const vd = new BABYLON.VertexData();
         vd.positions = pos; vd.indices = idx; vd.normals = nrm; vd.uvs = uv;
         const mesh = new BABYLON.Mesh('relief_' + reg.id, S);
-        vd.applyToMesh(mesh);
+        vd.applyToMesh(mesh, true);
+        part.mesh = mesh; part.positions = pos; part.indices = idx; part.xs = xs; part.ys = ys;
         const tex = new BABYLON.DynamicTexture('reliefTex_' + reg.id, tcv, S, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
         tex.update();
         tex.anisotropicFilteringLevel = 8;
