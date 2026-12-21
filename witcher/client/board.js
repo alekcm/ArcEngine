@@ -33,7 +33,7 @@ export const dagonSpot = track => {
     return spot;
 };
 // School crests, measured on continent.jpg in image pixels.
-const SCHOOL_CREST = { 0: [3718, 1580], 1: [1435, 347], 3: [3757, 132], 10: [2536, 1736], 15: [3959, 2329], 17: [3155, 2923] };   // printed medallion centres, measured on continent.jpg (circle-overlay fit)
+const SCHOOL_CREST = { 0: [3718, 1580], 1: [1435, 347], 3: [3763, 144], 10: [2536, 1736], 15: [3959, 2329], 17: [3141, 2909] };   // printed medallion centres, measured on continent.jpg (circle-overlay fit)
 const imageWorld = ([x, y]) => new BABYLON.Vector3((x / 4096 - 0.5) * MAP_W, 0, (0.5 - y / 3370) * MAP_H);
 // City hit areas must be anchored to the actual 3D city footprints, not the printed number pins.
 // The number pins can be 100s of pixels away (Glenmore is the clearest example).

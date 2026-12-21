@@ -39,9 +39,10 @@ test('mage home crest remains at the chosen school after the player moves', () =
     const view = { players: [{ seat: 0, mage: true, home: 3, loc: 7, school: 'alzur' }], closedTavern: null };
     const marker = specialLocationMarkers(view).find(m => m.mageHome);
     assert.equal(marker.loc, 3);
-    // The medallion at Kaer Morhen shows the WOLF crest, not the mage's own token (alzur.png),
-    // and the ability decal gets the mage id (in the state p.mage is just `true`).
-    assert.equal(markerArtwork(marker), 'wolf');
+    // The medallion carries the MAGE's own token (alzur.png at Kaer Morhen — the player chose
+    // Alzur and this home), and the ability decal gets the mage id (in the state p.mage is
+    // just `true`, the id lives in p.school).
+    assert.equal(markerArtwork(marker), 'alzur');
     assert.equal(marker.mage, 'alzur');
     view.players[0].home = null;
     assert.equal(specialLocationMarkers(view).length, 0);
@@ -83,20 +84,22 @@ test('board scan keeps its full lower edge without stretching the bottom-row loc
     assert.deepEqual(size, [4096, 3370]);
 });
 
-test('mage home marker splits crest school (by home) from mage id (real state shape)', () => {
+test('mage home marker: medallion token and ability decal both keyed by mage id (real state shape)', () => {
     // Real game-state shape: p.mage is the boolean true, p.school holds the mage id.
     const view = { legend: null, players: [{ seat: 0, mage: true, home: 17, school: 'alzur' }, { seat: 1, school: 'wolf' }], closedTavern: null };
     const markers = specialLocationMarkers(view);
     const home = markers.find(m => m.mageHome);
     assert.equal(home.loc, 17);
     assert.equal(home.mage, 'alzur', 'marker carries the mage id for the ability decal');
-    assert.equal(home.school, 'cat', 'marker carries the crest school of the home (Stigga = cat)');
+    assert.equal(home.school, 'alzur', 'medallion token is the mage own token, not the home school crest');
+    assert.equal(markerArtwork(home), 'alzur');
     assert.ok(specDecal(home.loc, home.mage), 'ability decal geometry exists for the marker mage');
-    // The hardcoded home->crest map must match the school homes in the data.
-    for (const [id, s] of Object.entries(SCHOOLS)) {
-        if (s.mage || id === 'ciri' || s.home == null) continue;
-        const v = { legend: null, players: [{ seat: 0, mage: true, home: s.home, school: 'alzur' }], closedTavern: null };
-        assert.equal(specialLocationMarkers(v).find(m => m.mageHome).school, id, `crest at loc ${s.home} is ${id}`);
+    // Every mage id draws their own medallion token at whichever home they chose.
+    for (const id of Object.keys(SCHOOLS).filter(k => SCHOOLS[k].mage)) {
+        const v = { legend: null, players: [{ seat: 0, mage: true, home: 3, school: id }], closedTavern: null };
+        const mk = specialLocationMarkers(v).find(m => m.mageHome);
+        assert.equal(markerArtwork(mk), id, `${id} token at Kaer Morhen`);
+        assert.ok(specDecal(3, mk.mage), `${id} ability decal at loc 3`);
     }
 });
 
