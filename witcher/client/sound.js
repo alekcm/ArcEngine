@@ -13,8 +13,14 @@ function ac() {
         ctx = new C();
         master = ctx.createGain(); master.gain.value = 0.45; master.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state === 'suspended') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); }
     return ctx;
+}
+/** Create/resume the context from a user gesture (pointer/key): browsers keep a context that
+ *  was first created by a server-triggered sound suspended, so the first "your turn" chime
+ *  would be silent until some click happened to unlock it. Called on every gesture — cheap. */
+export function unlockAudio() {
+    if (!muted) ac();
 }
 function noise(dur) {
     const c = ctx, n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
@@ -51,7 +57,12 @@ const FX = {
         burst(t, 0.8, 300, 0.8, 0.25, 'lowpass');
     },
     dice: (t) => { for (let i = 0; i < 7; i++) burst(t + i * 0.055 + Math.random() * 0.03, 0.04, 1800 + Math.random() * 1600, 4, 0.35); },
-    turn: (t) => { tone('sine', 523, 0, t, 0.25, 0.16); tone('sine', 784, 0, t + 0.12, 0.4, 0.16); },
+    // Turn notification: a two-stroke bell (fundamental + quiet octave partial), loud and long
+    // enough to notice from a background tab — not a quiet blip in passing.
+    turn: (t) => {
+        tone('sine', 880, 0, t, 0.5, 0.22); tone('sine', 1760, 0, t, 0.35, 0.08);
+        tone('sine', 1174.66, 0, t + 0.17, 0.6, 0.22); tone('sine', 2349.32, 0, t + 0.17, 0.4, 0.08);
+    },
     win: (t) => { [523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, 0, t + i * 0.13, 0.5, 0.2)); },
     lose: (t) => { [392, 330, 262].forEach((f, i) => tone('triangle', f, 0, t + i * 0.18, 0.5, 0.18)); },
     trophy: (t) => { [659, 880, 1175].forEach((f, i) => tone('sine', f, 0, t + i * 0.09, 0.6, 0.16)); burst(t, 0.6, 6000, 2, 0.08); },

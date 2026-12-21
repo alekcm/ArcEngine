@@ -12,7 +12,7 @@ import { renderPrompt, promptKey, initZoom } from './prompt.js';
 import { renderFight, fightKey, fightEvents, fightStarted } from './fight.js';
 import { renderPoker, pokerKey } from './poker.js';
 import { PLAN, renderPlanBar, onPlanState, onPlanDisconnect, onPlanStep, planRealState, replayFailed, stepBack } from './plan.js';
-import { sfx } from './sound.js';
+import { sfx, unlockAudio } from './sound.js';
 import { MONSTER, LOC } from '/shared/engine/util.mjs';
 import { SCHOOLS, mutagenName, altOn, isMage } from '/shared/data/rules-data.mjs';
 import { EVENTS } from '/shared/data/events-data.mjs';
@@ -20,6 +20,10 @@ import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { RUIN } from '/shared/data/legend-data.mjs';
 
 let board = null;
+// WebAudio unlock: the first sound may be server-triggered (your first turn right after
+// pressing Start); browsers only allow playback from a context resumed inside a gesture.
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('keydown', unlockAudio);
 // The tab title follows the game: a human keeps this tab in the background and reads the
 // title to see whether the table is waiting for them.
 const TITLE0 = document.title;
