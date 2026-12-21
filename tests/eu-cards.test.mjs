@@ -282,3 +282,26 @@ test('Superior Tactics can recruit outside battle using up to three exhausted ma
     assert.equal(state.hands[0].length,0); assert.ok(state.decks.MIL.discard.includes('MIL-10-1'));
     assert.equal(state.log.at(-1).data.card,'MIL-10-1');
 });
+
+test('MIL-09 Siege Assault: only the card price stays paid — the §9.8 action cost comes back', () => {
+    const P = page(), state = party(P), mat = state.mats[0];
+    state.turn.phase = 'action'; state.turn.seat = 0; state.turn.final = false;
+    state.wars.push({ id: 'w', attacker: 'castile', defender: 'france' });
+    state.mats[1].armies = state.mats[1].armies.filter(a => a.where !== 'AQUITAINE');
+    mat.armies = [{ id: 'a1', where: 'AQUITAINE', units: [{ type: 'infantry', count: 3 }] }];
+    mat.monarch = { adm: 5, dip: 5, mil: 9 };
+    state.hands[0] = [{ id: 'MIL-09-1', instance: 'm9', paid: true }];
+    const face = P.Players.card('MIL-09-1');
+    const variant = P.Rules.cardDecisions(state, 0, face).variants.find(v => v.id.includes('AQUITAINE'));
+    assert.ok(variant, 'вариант штурма AQUITAINE есть');
+    const result = P.Rules.apply(state, { t: 'playCard', instance: 'm9', reward: variant.id }, { seat: 0 });
+    assert.equal(result.ok, true, result.reason);
+    // −1 for the card, −3 for three Infantry, +3 back: «at no extra Military Power cost».
+    assert.equal(mat.monarch.mil, 8, 'net −1: карта, не осада');
+    assert.equal(state.hands[0].length, 0, 'карта ушла из руки');
+    assert.ok(state.decks.MIL.discard.includes('MIL-09-1'), 'и легла в сброс колоды');
+    const log = state.log.at(-1);
+    assert.equal(log.data.card, 'MIL-09-1');
+    assert.equal(log.data.provinces.length, 3, 'взяты все три вражеские провинции области');
+    assert.equal(log.data.tax, 3);
+});

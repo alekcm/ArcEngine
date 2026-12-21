@@ -23501,7 +23501,7 @@ function playCardEffect(state, cmd, ctx, card, face) {
         if (!siege.ok) { refundCard(mat, priced); hand.push(card); state.decks[deckOf(face)].discard.pop(); return siege; }
         mat.monarch.mil = (mat.monarch.mil || 0) + (siege.log.data.power || 0);  // "at no extra Military Power cost"
         const taken = siege.log.data.provinces || [];
-        const tax = taken.reduce((n, p) => n + EUSiege.taxValue(EUSiege.byName(state, p.name) || p), 0);
+        const tax = taken.reduce((n, p) => n + EUSiege.taxValue(EUSiege.province(state, p.name) || p), 0);
         const rolls = Array.from({ length: tax * EURulesData.CARD.SIEGE_ASSAULT_DICE }, () => rollDie(state, 'artillery'));
         const hits = rolls.filter(r => r === 'artillery').length;
         const lost = hits ? applyCasualties(state, mat, where, hits).removed : 0;
