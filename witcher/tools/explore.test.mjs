@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options } from '../shared/engine/core.mjs';
 import { ensureExplore } from '../shared/engine/explore.mjs';
+import { push, run } from '../shared/engine/flow.mjs';
 import { viewFor } from '../shared/view.mjs';
 import { ADJ, LOC } from '../shared/engine/util.mjs';
 import { EVENTS, EXPLORE_DECKS } from '../shared/data/events-data.mjs';
@@ -263,4 +264,19 @@ test('все сгенерированные карты исследования 
         n++;
     }
     assert.ok(n >= 60, `разыграно ${n} вариантов`);
+});
+
+test('квест (с. 17): продолжение истории несёт предыдущую карту цепочки (prev) до последствий', () => {
+    const st = solo();
+    st.players[0].quests.push({ id: 'CONT81-15', terrain: 'water', loc: 14, event: 'CONT79-41' });
+    push(st, { op: 'questDone', seat: 0, i: 0 }); run(st);
+    assert.ok(st.prompt, 'продолжение показано запросом');
+    assert.equal(st.prompt.card, 'CONT79-41', 'открыта карта продолжения');
+    assert.equal(st.prompt.prev, 'CONT81-15', 'prev — карта, выдавшая квест');
+    if (st.prompt.stage === 'choose') {
+        ok(apply(st, 0, { t: 'answer', choice: 'a' }));
+        assert.equal(st.prompt.card, 'CONT79-41');
+        assert.equal(st.prompt.prev, 'CONT81-15', 'prev сохранён и в окне последствий');
+        assert.equal(st.prompt.stage, 'outcome');
+    }
 });

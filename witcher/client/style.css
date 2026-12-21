@@ -593,6 +593,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .evcard.gear .evb, .evcard .eff .evb { width: 1.1em; height: .85em; vertical-align: -1px; }
 .evcard.small { zoom: .42; }
 #modal .box.evbox-wrap { display: flex; gap: 22px; align-items: center; max-width: 900px; }
+#modal .evbox-wrap .evprev { zoom: .5; opacity: .55; filter: saturate(.55) brightness(.78); transform: rotate(-2deg); margin-right: -64px; flex: none; position: relative; z-index: 0; }
 #modal .evside { display: flex; flex-direction: column; gap: 10px; min-width: 260px; max-width: 360px; }
 #modal .evside h2 { margin: 0 0 4px; }
 #modal .evside .opts { display: flex; flex-direction: column; gap: 8px; }

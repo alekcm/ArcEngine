@@ -227,7 +227,10 @@ function renderEvent(el, pr) {
     const sub = pr.stage === 'outcome' ? `<p class="eff" style="color:var(--gold2)">${esc(pr.effect || '')}</p>`
         : pr.stage === 'roll' ? `<div style="display:flex;align-items:center;gap:12px"><span class="evdice">${pr.dice}</span><span style="color:var(--dim)">${pr.rollKind === 'sea' ? 'Скеллиге: результат сравнивается с делением Дагона на шкале' : pr.rollKind === 'combo' ? 'Исход по урону комбинации' : pr.sum != null ? `Выпало ${pr.dice}, сумма ${pr.sum}` : `Выпало ${pr.dice}`} — исход подсвечен на карте</span></div>`
         : choose ? `<p style="color:var(--dim)">Выберите вариант: щёлкните строку на карте или кнопку.${open ? ' Эффекты последствий открыты (правило стола), описание — после выбора.' : ''}</p>` : '';
-    el.innerHTML = `<div class="box evbox-wrap">${card}<div class="evside"><h2>${esc(pr.title || 'Событие')}</h2>${sub}<div class="opts">${opts}</div><div class="foot">${S.view?.fight ? btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') }) : ''}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div></div>`;
+    // «Продолжение истории» по квесту: предыдущая карта цепочки (та, что выдала квест)
+    // — слева, поменьше и приглушённая, под краем главной карты.
+    const prevCard = pr.prev && pr.prev !== pr.card ? `<div class="evprev" title="Предыдущая карта цепочки">${eventCard(pr.prev, { stage: 'full', mage: isMage(S.view.players[pr.seat]) })}</div>` : '';
+    el.innerHTML = `<div class="box evbox-wrap">${prevCard}${card}<div class="evside"><h2>${esc(pr.title || 'Событие')}</h2>${sub}<div class="opts">${opts}</div><div class="foot">${S.view?.fight ? btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') }) : ''}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div></div>`;
     const deckB = $('pDeck'); if (deckB) deckB.onclick = () => openMyDeck();
     $('pFold').onclick = () => { S.ui.folded = true; renderPrompt(); };
     for (const o of pr.options) if (o.disabled) { const line = el.querySelector(`.evopt[data-c="${o.id}"]`); if (line) { line.classList.add('dis'); line.title = o.hint || ''; } }

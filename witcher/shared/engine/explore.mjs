@@ -84,7 +84,7 @@ export function askChoose(state, p, id, title, extra = {}) {
     const mage = extra.mage ?? isMage(p);
     const ev = eventFor(id, mage);
     ask(state, {
-        seat: p.seat, kind: 'choice', ui: 'event', stage: 'choose', card: id, title,
+        seat: p.seat, kind: 'choice', ui: 'event', stage: 'choose', card: id, prev: extra.prev, title,
         options: ['a', 'b'].map(k => {
             const e = optionCostError(p, ev[k]);
             return { id: k, label: `${k === 'a' ? 'А' : 'Б'}. ${ev[k].label}`, disabled: !!e, hint: e || undefined };
@@ -105,7 +105,7 @@ STEPS.exploreStart = (state, step) => {
         fx(state, { k: 'explore', seat: p.seat, deck: step.deck, id: k.card });
         push(state,
             ...(k.gold ? [{ op: 'eventFx', seat: p.seat, e: { gold: k.gold }, card: k.card }] : []),
-            ...(k.event ? [{ op: 'takeEvent', seat: p.seat, id: k.event }] : []),
+            ...(k.event ? [{ op: 'takeEvent', seat: p.seat, id: k.event, prev: k.card }] : []),
             { op: 'exploreDone', seat: p.seat, id: k.card, explore: true, mage });
         return;
     }
@@ -131,7 +131,7 @@ STEPS.exploreChoice = (state, step) => {
     if (c.gold) p.gold -= c.gold;
     log(state, `${p.name} выбирает ${step.choice === 'a' ? 'А' : 'Б'}: «${opt.label}»`, { kind: 'explore' });
     // Costs paid with a chosen elixir / card of the hand (printed in the option line).
-    const args = { seat: p.seat, id: step.id, deck: step.deck, explore: step.explore, choice2: step.choice, mage: step.mage };
+    const args = { seat: p.seat, id: step.id, deck: step.deck, explore: step.explore, choice2: step.choice, mage: step.mage, prev: step.prev };
     if (c.elixir) {
         if (p.elixirs.length <= c.elixir) { push(state, { op: 'explorePay', ...args, from: 'elixirs', ids: p.elixirs.slice(0, c.elixir) }); return; }
         ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ids: p.elixirs.slice(), min: c.elixir, max: c.elixir, title: 'Оплата', text: `Сбросьте ${c.elixir} эликсир(а).`, op: 'explorePay', args: { ...args, from: 'elixirs' } });
@@ -153,22 +153,22 @@ STEPS.explorePay = (state, step) => {
         else if (removeFrom(p.hand, id)) p.discard.push(id);
     }
     if ((step.ids || []).length) log(state, step.from === 'elixirs' ? `${p.name} сбрасывает эликсир: ${step.ids.map(id => potionOf(id).name).join(', ')}` : `${p.name} сбрасывает «${step.ids.map(id => CARDS[id].name).join('», «')}»`);
-    push(state, { op: 'exploreOutcome', seat: step.seat, id: step.id, deck: step.deck, explore: step.explore, choice2: step.choice2, mage: step.mage });
+    push(state, { op: 'exploreOutcome', seat: step.seat, id: step.id, deck: step.deck, explore: step.explore, choice2: step.choice2, mage: step.mage, prev: step.prev });
 };
 STEPS.exploreOutcome = (state, step) => {
     const p = state.players[step.seat];
     const opt = eventFor(step.id, step.mage)[step.choice2];
     step = { ...step, choice: step.choice2 };
     ask(state, {
-        seat: p.seat, kind: 'choice', ui: 'event', stage: 'outcome', pick: step.choice, card: step.id, title: 'Последствия', effect: opt.effect,
-        options: [{ id: 'ok', label: 'Продолжить' }], op: 'exploreApply', args: { seat: p.seat, id: step.id, deck: step.deck, explore: step.explore, pick: step.choice, mage: step.mage },
+        seat: p.seat, kind: 'choice', ui: 'event', stage: 'outcome', pick: step.choice, card: step.id, prev: step.prev, title: 'Последствия', effect: opt.effect,
+        options: [{ id: 'ok', label: 'Продолжить' }], op: 'exploreApply', args: { seat: p.seat, id: step.id, deck: step.deck, explore: step.explore, pick: step.choice, mage: step.mage, prev: step.prev },
     });
 };
 
 STEPS.exploreApply = (state, step) => {
     const p = state.players[step.seat];
     const opt = eventFor(step.id, step.mage)[step.pick];
-    push(state, ...effectSteps(p.seat, opt.fx, { card: step.id }), { op: 'exploreDone', seat: p.seat, id: step.id, explore: step.explore, mage: step.mage });
+    push(state, ...effectSteps(p.seat, opt.fx, { card: step.id, prev: step.prev }), { op: 'exploreDone', seat: p.seat, id: step.id, explore: step.explore, mage: step.mage });
 };
 
 STEPS.exploreDone = (state, step) => {
@@ -185,7 +185,7 @@ function used(state, id, mage = false) {
 
 /** Effect list → steps (applied in order, each «as far as possible»). */
 export function effectSteps(seat, list, ctx = {}) {
-    return (list || []).map(e => ({ op: 'eventFx', seat, e, card: ctx.card }));
+    return (list || []).map(e => ({ op: 'eventFx', seat, e, card: ctx.card, prev: ctx.prev }));
 }
 
 STEPS.eventFx = (state, step) => {
@@ -316,7 +316,7 @@ STEPS.eventFx = (state, step) => {
         // «Возьмите N карт из своей колоды и немедленно разыграйте комбинацию» — then the table by damage.
         const n = drawCards(state, p, e.comboDraw);
         log(state, `${p.name} берёт ${n} карт(ы) и разыгрывает комбинацию`, { kind: 'explore' });
-        push(state, { op: 'eventComboAsk', seat: p.seat, card: step.card, e });
+        push(state, { op: 'eventComboAsk', seat: p.seat, card: step.card, prev: step.prev, e });
         return;
     }
     if (e.roll) {
@@ -326,14 +326,14 @@ STEPS.eventFx = (state, step) => {
             const die = d6(state); fx(state, { k: 'd6', v: die, seat: p.seat });
             r = p.skills[e.by] * 2 + die;
             log(state, `${p.name}: навык ${skillGen(p, e.by)} ${p.skills[e.by]} × 2 + кубик ${die} = ${r}`, { kind: 'explore' });
-            show = { op: 'eventRollShow', seat: p.seat, r, card: step.card, by: e.by, x2: p.skills[e.by], die };
+            show = { op: 'eventRollShow', seat: p.seat, r, card: step.card, prev: step.prev, by: e.by, x2: p.skills[e.by], die };
         } else {
             if (!e.by) { r = d6(state); fx(state, { k: 'd6', v: r, seat: p.seat }); log(state, `${p.name} бросает кубик: ${r}`, { kind: 'explore' }); }
             else { r = e.by === 'level' ? p.level : p.skills[e.by]; log(state, `${p.name}: ${e.by === 'level' ? 'уровень ведьмака' : 'навык ' + skillGen(p, e.by)} ${r}`, { kind: 'explore' }); }
-            show = { op: 'eventRollShow', seat: p.seat, r, card: step.card, by: e.by || null };
+            show = { op: 'eventRollShow', seat: p.seat, r, card: step.card, prev: step.prev, by: e.by || null };
         }
         const br = e.roll.find(b => r >= b.from && r <= b.to) || (r < e.roll[0].from ? e.roll[0] : e.roll[e.roll.length - 1]);
-        push(state, show, ...effectSteps(p.seat, br.fx, { card: step.card }));
+        push(state, show, ...effectSteps(p.seat, br.fx, { card: step.card, prev: step.prev }));
     }
 };
 /** Locations reachable within `range` steps (not stopping on the way), the start excluded. */
@@ -352,7 +352,7 @@ function within(state, from, range) {
 STEPS.eventElixirTableAsk = (state, step) => {
     const p = state.players[step.seat];
     if (!p.elixirs.length) { push(state, { op: 'eventElixirTableDo', seat: p.seat, card: step.card, e: step.e, ids: [] }); return; }
-    ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ids: p.elixirs.slice(), min: 1, max: p.elixirs.length, card: step.card, title: 'Сброс эликсиров', text: 'Сбросьте любое количество эликсиров (не менее 1). Эффект — по числу сброшенных.', op: 'eventElixirTableDo', args: { seat: p.seat, card: step.card, e: step.e } });
+    ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ids: p.elixirs.slice(), min: 1, max: p.elixirs.length, card: step.card, title: 'Сброс эликсиров', text: 'Сбросьте любое количество эликсиров (не менее 1). Эффект — по числу сброшенных.', op: 'eventElixirTableDo', args: { seat: p.seat, card: step.card, prev: step.prev, e: step.e } });
 };
 STEPS.eventElixirTableDo = (state, step) => {
     const p = state.players[step.seat];
@@ -360,15 +360,15 @@ STEPS.eventElixirTableDo = (state, step) => {
     const r = step.ids.length;
     log(state, `${p.name} сбрасывает эликсиров: ${r}`, { kind: 'explore' });
     const br = step.e.roll.find(b => r >= b.from && r <= b.to) || step.e.roll[step.e.roll.length - 1];
-    push(state, { op: 'eventRollShow', seat: p.seat, r, card: step.card, by: 'elixirs' }, ...effectSteps(p.seat, br.fx, { card: step.card }));
+    push(state, { op: 'eventRollShow', seat: p.seat, r, card: step.card, prev: step.prev, by: 'elixirs' }, ...effectSteps(p.seat, br.fx, { card: step.card, prev: step.prev }));
 };
 STEPS.eventComboAsk = (state, step) => {
     const p = state.players[step.seat];
-    if (!p.hand.length) { push(state, { op: 'eventComboDo', seat: p.seat, card: step.card, e: step.e, ids: [] }); return; }
+    if (!p.hand.length) { push(state, { op: 'eventComboDo', seat: p.seat, card: step.card, prev: step.prev, e: step.e, ids: [] }); return; }
     ask(state, {
         seat: p.seat, kind: 'cards', from: 'hand', ui: 'combo', ids: p.hand.slice(), min: 1, max: p.hand.length, card: step.card,
         title: 'Комбинация', text: `Разыграйте комбинацию из руки: выбирайте карты по порядку, каждая следующая — по цвету связи предыдущей. ${step.e.dmgOnly ? 'Применяется только урон.' : 'Применяются только щиты и урон.'}`,
-        op: 'eventComboDo', args: { seat: p.seat, card: step.card, e: step.e },
+        op: 'eventComboDo', args: { seat: p.seat, card: step.card, prev: step.prev, e: step.e },
     });
 };
 STEPS.eventComboDo = (state, step) => {
@@ -385,7 +385,7 @@ STEPS.eventComboDo = (state, step) => {
     if (t.shield && !step.e.dmgOnly) { p.shield += t.shield; clampShield(state, p); }
     const r = t.dmg, e = step.e;
     const br = e.roll.find(b => r >= b.from && r <= b.to) || e.roll[e.roll.length - 1];
-    push(state, { op: 'eventRollShow', seat: p.seat, r, card: step.card, by: 'combo' }, ...effectSteps(p.seat, br.fx, { card: step.card }));
+    push(state, { op: 'eventRollShow', seat: p.seat, r, card: step.card, prev: step.prev, by: 'combo' }, ...effectSteps(p.seat, br.fx, { card: step.card, prev: step.prev }));
 };
 /** Why `ids` (in order) is not a chain of links, or null (event combos outside a fight). */
 export function eventComboError(ids) {
@@ -398,7 +398,7 @@ export function eventComboError(ids) {
 STEPS.eventRollShow = (state, step) => {
     const rp = state.players[step.seat];
     const title = step.by === 'combo' ? `Урон комбинации: ${step.r}` : step.by === 'elixirs' ? `Сброшено эликсиров: ${step.r}` : step.x2 != null ? `${skillName(rp, step.by)} ${step.x2} × 2 + кубик ${step.die} = ${step.r}` : !step.by ? `Бросок кубика: ${step.r}` : step.by === 'level' ? `Уровень ${isMage(rp) ? 'чародея' : 'ведьмака'}: ${step.r}` : `Навык ${skillGen(rp, step.by)}: ${step.r}`;
-    ask(state, { seat: step.seat, kind: 'choice', ui: 'event', stage: 'roll', card: step.card, title, dice: step.x2 != null ? step.die : step.r, sum: step.x2 != null ? step.r : undefined, rollKind: step.by === 'combo' || step.by === 'elixirs' ? step.by : undefined, options: [{ id: 'ok', label: 'Продолжить' }], op: 'noop', args: {} });
+    ask(state, { seat: step.seat, kind: 'choice', ui: 'event', stage: 'roll', card: step.card, prev: step.prev, title, dice: step.x2 != null ? step.die : step.r, sum: step.x2 != null ? step.r : undefined, rollKind: step.by === 'combo' || step.by === 'elixirs' ? step.by : undefined, options: [{ id: 'ok', label: 'Продолжить' }], op: 'noop', args: {} });
 };
 STEPS.noop = () => {};
 
@@ -581,12 +581,12 @@ STEPS.takeEvent = (state, step) => {
     fx(state, { k: 'questDone', seat: p.seat, id: step.id });
     if (ev.gear) { push(state, { op: 'eventFx', seat: p.seat, e: { gear: step.id } }); return; }
     log(state, `${p.name} берёт событие ${ev.num}`, { kind: 'explore' });
-    if (ev.a) { askChoose(state, p, step.id, `Событие ${ev.num}`, { mage: isMage(p) }); return; }
-    ask(state, { seat: p.seat, kind: 'choice', ui: 'event', stage: 'event', card: step.id, title: `Событие ${ev.num}`, options: [{ id: 'ok', label: 'Продолжить' }], op: 'eventApply', args: { seat: p.seat, id: step.id, mage: isMage(p) } });
+    if (ev.a) { askChoose(state, p, step.id, `Событие ${ev.num}`, { mage: isMage(p), prev: step.prev }); return; }
+    ask(state, { seat: p.seat, kind: 'choice', ui: 'event', stage: 'event', card: step.id, prev: step.prev, title: `Событие ${ev.num}`, options: [{ id: 'ok', label: 'Продолжить' }], op: 'eventApply', args: { seat: p.seat, id: step.id, mage: isMage(p), prev: step.prev } });
 };
 STEPS.eventApply = (state, step) => {
     used(state, step.id, !!step.mage);
-    push(state, ...effectSteps(step.seat, eventFor(step.id, step.mage).fx, { card: step.id }));
+    push(state, ...effectSteps(step.seat, eventFor(step.id, step.mage).fx, { card: step.id, prev: step.prev }));
 };
 
 // ---- quests ------------------------------------------------------------------------------------
@@ -630,7 +630,7 @@ STEPS.questDone = (state, step) => {
     // The quest card itself goes back to the box.
     used(state, q.id, isMage(p));
     log(state, `${p.name} выполняет задание «${questLabel(q)}»`, { kind: 'explore' });
-    push(state, ...(q.cards ? [{ op: 'eventDiscardHand', seat: p.seat, n: q.cards }] : []), { op: 'takeEvent', seat: p.seat, id: q.event });
+    push(state, ...(q.cards ? [{ op: 'eventDiscardHand', seat: p.seat, n: q.cards }] : []), { op: 'takeEvent', seat: p.seat, id: q.event, prev: q.id });
 };
 
 // ---- quest tokens that spring on others, secret cards («Цири и доп. события») ----------------

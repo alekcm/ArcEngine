@@ -666,17 +666,33 @@ export class Board {
         const keep = new Set(), stacks = new Map();
         for (const mk of list) {
             const key = mk.key; keep.add(key);
-            // Hunting quests: a round token; event quests: a square token.
+            // Quest and hunt tokens are chunky round chips (the printed artwork is round):
+            // a thick body over a wider dark base disc, with a lighter cap under the face —
+            // a physical 3D piece on the board, not a flat sticker.
             let c = this.markers[key];
             if (!c) {
-                const diameter = mk.ruin ? 0.36 : mk.tavern || mk.quest ? 0.30 : 0.48;
-                const height = mk.ruin ? 0.09 : mk.vuln ? 0.08 : 0.05;
-                c = BABYLON.MeshBuilder.CreateCylinder('mk' + key, { diameter, height, tessellation: mk.quest ? 4 : 32 }, this.scene);
+                const diameter = mk.ruin ? 0.36 : mk.tavern || mk.quest ? 0.34 : 0.48;
+                const height = mk.ruin ? 0.09 : mk.quest ? 0.13 : mk.vuln ? 0.08 : 0.09;
+                c = BABYLON.MeshBuilder.CreateCylinder('mk' + key, { diameter, height, tessellation: 32 }, this.scene);
                 const m = new BABYLON.StandardMaterial('mkm' + key, this.scene);
                 m.diffuseColor = BABYLON.Color3.FromHexString(mk.color); m.emissiveColor = BABYLON.Color3.FromHexString(mk.color).scale(0.25);
                 c.material = m; c.isPickable = false;
                 const token = markerArtwork(mk);
                 if (token) this.tokenFace(c, token, diameter, height);
+                if (mk.quest || (!mk.ruin && !mk.tavern && !mk.vuln && !mk.mageHome)) {
+                    const baseH = height * 0.38;
+                    const base = BABYLON.MeshBuilder.CreateCylinder('mkbase' + key, { diameter: diameter * 1.07, height: baseH, tessellation: 32 }, this.scene);
+                    base.parent = c; base.position.y = -height / 2 + baseH / 2; base.isPickable = false;
+                    const bm = new BABYLON.StandardMaterial('mkmb' + key, this.scene);
+                    bm.diffuseColor = BABYLON.Color3.FromHexString(mk.color).scale(0.45);
+                    bm.specularColor = BABYLON.Color3.Black(); base.material = bm;
+                    const cap = BABYLON.MeshBuilder.CreateCylinder('mkcap' + key, { diameter: diameter * 0.95, height: 0.03, tessellation: 32 }, this.scene);
+                    cap.parent = c; cap.position.y = height / 2 - 0.015; cap.isPickable = false;
+                    const cm = new BABYLON.StandardMaterial('mkmt' + key, this.scene);
+                    cm.diffuseColor = BABYLON.Color3.FromHexString(mk.color).scale(1.15);
+                    cm.emissiveColor = BABYLON.Color3.FromHexString(mk.color).scale(0.18);
+                    cm.specularColor = BABYLON.Color3.Black(); cap.material = cm;
+                }
                 this.addShadowCaster(c);
                 this.markers[key] = c;
             }
@@ -685,8 +701,8 @@ export class Board {
             const onBadge = !mk.ruin && !mk.quest && !mk.tavern && !mk.mageHome;
             const stackKey = `${mk.loc}:badge`;
             const stack = onBadge ? (stacks.get(stackKey) || 0) : 0;
-            if (onBadge) stacks.set(stackKey, stack + (mk.vuln ? 0.08 : 0.05));
-            const dy = mk.ruin ? 0.045 : mk.vuln ? 0.04 + stack : onBadge ? 0.03 + stack : 0.03 + (mk.quest ? (mk.i || 0) * 0.05 : 0);
+            if (onBadge) stacks.set(stackKey, stack + (mk.vuln ? 0.08 : 0.09));
+            const dy = mk.ruin ? 0.045 : mk.vuln ? 0.04 + stack : onBadge ? 0.03 + stack : 0.03 + (mk.quest ? (mk.i || 0) * 0.15 : 0);
             c.metadata = { dy };
             let pos;
             if (mk.mageHome && SCHOOL_CREST[mk.loc]) pos = imageWorld(SCHOOL_CREST[mk.loc]);

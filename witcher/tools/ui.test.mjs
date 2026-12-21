@@ -34,3 +34,23 @@ test('ui: экран результатов боя всплывает тольк
     const app = read('app.js');
     assert.match(app, /e\.k === 'fightEnd' && \(e\.seat === S\.you \|\| e\.vs === S\.you\)/);
 });
+
+test('ui: личные жетоны целей — только свои (поле и панели); жетон задания объёмный; предыдущая карта цепочки слева', () => {
+    const app = read('app.js');
+    assert.match(app, /const mp = v\.players\[S\.you\];/);
+    assert.match(app, /mp\.hunts\.forEach/);
+    assert.match(app, /tr\.owner === S\.you/);
+    const hud = read('hud.js');
+    assert.match(hud, /p\.seat === S\.you && p\.quests\.length/);
+    assert.match(hud, /p\.seat === S\.you && p\.hunts\.length/);
+    assert.match(hud, /\$\{own && quests \?/);
+    const prompt = read('prompt.js');
+    assert.match(prompt, /pr\.prev && pr\.prev !== pr\.card/);
+    assert.match(prompt, /class="evprev"/);
+    const css = read('style.css');
+    assert.match(css, /\.evprev \{[^}]*opacity: \.55/);
+    const board = read('board.js');
+    assert.match(board, /mk\.quest \? 0\.13/);
+    assert.match(board, /mkbase/);
+    assert.doesNotMatch(board, /tessellation: mk\.quest \? 4/);
+});
