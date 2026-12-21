@@ -386,8 +386,8 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #viewer.deck-viewer { z-index: 85; background: transparent; pointer-events: none; overflow: hidden; box-sizing: border-box; align-items: flex-start; justify-content: flex-end; padding: 58px 12px 12px; }
 #viewer.deck-viewer .box { pointer-events: auto; width: min(420px, 30vw); max-width: 420px; max-height: calc(100vh - 72px); }
 /* Keep the center choice visible alongside the deck drawer. */
-#modal:not(.map-pick):has(~ #viewer.deck-viewer:not(.hidden)) .box { max-width: 65vw; transform: translateX(-14vw); }
-#modal:not(.map-pick):has(~ #viewer.deck-viewer:not(.hidden)) .box.rowbox { max-width: 65vw; }
+#modal:not(.map-pick):not(.rowpick):has(~ #viewer.deck-viewer:not(.hidden)) .box { max-width: 65vw; transform: translateX(-14vw); }
+#modal:not(.map-pick):not(.rowpick):has(~ #viewer.deck-viewer:not(.hidden)) .box.rowbox { max-width: 65vw; }
 /* Player sheets and legendary cards get enough viewport to read their printed text. */
 #viewer.player-viewer { z-index: 84; }
 #viewer.player-viewer .box { width: min(1700px, 98vw); max-width: 1700px; max-height: 96vh; }
@@ -614,6 +614,27 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #modal .buycap { font-size: 13px; color: var(--gold2); }
 #modal .buyslot.dis .buycap { color: var(--dim); }
 #modal p.zoomhint { color: var(--dim); font-size: 12.5px; text-align: center; margin: 4px 0 0; }
+/* Phase III purchase pinned to the top (in place of the centre modal): compact cards, the map
+   stays visible in the middle, the hand at the bottom; the deck drawer on the right shrinks
+   the bar to the free space instead of covering it. */
+#modal.rowpick { background: transparent; pointer-events: none; align-items: flex-start; padding-top: 52px; }
+#modal.rowpick .box { pointer-events: auto; width: min(1060px, 96vw); min-width: 0; max-width: 96vw; max-height: 48vh; overflow: visible; padding: 8px 12px 6px; background: #17130fe8; }
+#modal.rowpick h2 { font-size: 16px; margin: 0; }
+#modal.rowpick p { margin: 2px 0 0; font-size: 12.5px; }
+#modal.rowpick .buyrow { margin: 6px 0 2px; gap: 5px; }
+#modal.rowpick .card.action.buy { --cw: 118px; --ch: 184px; --k: .2038; }
+#modal.rowpick .buycap { font-size: 11.5px; }
+#modal.rowpick p.zoomhint { margin: 0; font-size: 11.5px; }
+#modal.rowpick .foot { margin-top: 2px; }
+#modal.rowpick:has(~ #viewer.deck-viewer:not(.hidden)) { justify-content: flex-start; padding-left: 10px; }
+#modal.rowpick:has(~ #viewer.deck-viewer:not(.hidden)) .box { width: min(1060px, 66vw); }
+@media (max-width: 900px) {
+    #modal.rowpick { padding-top: 46px; }
+    #modal.rowpick .box { width: 98vw; max-height: 54vh; }
+    #modal.rowpick .card.action.buy { --cw: 92px; --ch: 143px; --k: .1589; }
+    #modal.rowpick .buyrow { flex-wrap: wrap; }
+    #modal.rowpick:has(~ #viewer.deck-viewer:not(.hidden)) .box { width: 98vw; }
+}
 /* Alt + hover: the card itself grows in place (prompt.js initZoom). */
 .altzoom { transform: var(--zt) !important; transform-origin: 0 0 !important; z-index: 900 !important; transition: transform .12s ease-out; box-shadow: 0 24px 60px #000e !important; }
 .zoomhost { overflow: visible !important; }

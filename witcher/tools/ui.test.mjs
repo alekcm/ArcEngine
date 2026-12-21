@@ -1,0 +1,25 @@
+// Client layout wiring (source-level, same style as mage-extra): the turn-start note is a
+// small top toast, and the phase III purchase is a top-pinned row bar — not a centre modal —
+// so the map (middle), the hand (bottom) and the deck drawer (right) stay visible together.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (p) => readFileSync(new URL('../client/' + p, import.meta.url), 'utf8');
+
+test('ui: «Ваш ход» — небольшая всплывашка сверху (тост), звук хода сохранён', () => {
+    const app = read('app.js');
+    assert.match(app, /toast\(`Ваш ход · раунд \$\{v\.round\}`, 'info'\); sfx\('turn'\)/);
+    assert.doesNotMatch(app, /banner\('Ваш ход'/, 'центральный баннер хода убран');
+});
+
+test('ui: покупка фазы III — верхняя панель ряда (rowpick), колода всегда доступна, карта и рука видны', () => {
+    const prompt = read('prompt.js');
+    const rowFn = prompt.slice(prompt.indexOf('function renderRow'));
+    assert.match(rowFn, /el\.className = 'rowpick'/, 'покупка фазы III вешается сверху, не по центру');
+    assert.match(rowFn, /btn\(\{ id: 'pDeck', label: 'Колода'/, 'кнопка колоды в панели покупки есть всегда');
+    const css = read('style.css');
+    assert.match(css, /#modal\.rowpick \{ background: transparent; pointer-events: none; align-items: flex-start;/, 'панель прозрачна для карты мира и прижата к верху');
+    assert.match(css, /#modal\.rowpick \.card\.action\.buy \{ --cw: 118px;/, 'карты компактные — ряд не закрывает середину экрана');
+    assert.match(css, /#modal\.rowpick:has\(~ #viewer\.deck-viewer:not\(\.hidden\)\) \.box \{ width: min\(1060px, 66vw\); \}/, 'ящик колоды справа сжимает панель, а не перекрывает её');
+});

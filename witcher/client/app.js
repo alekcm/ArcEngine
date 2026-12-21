@@ -182,7 +182,7 @@ function feedback(events, prev) {
     for (const e of events) {
         switch (e.k) {
             case 'turn':
-                if (e.seat === S.you) { banner('Ваш ход', `Раунд ${v.round}`); sfx('turn'); }
+                if (e.seat === S.you) { toast(`Ваш ход · раунд ${v.round}`, 'info'); sfx('turn'); }
                 // Never steal the camera for a bot: a human keeps their own view of the table.
                 else if (board && prev && !v.players[e.seat].bot) board.focus(v.players[e.seat].loc, 9);
                 break;

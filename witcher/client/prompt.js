@@ -140,6 +140,10 @@ export function renderPrompt() {
 // it (mouse only — no number keys). Unaffordable cards are dimmed with the reason under them.
 // Alt + hover enlarges any card (see initZoom).
 function renderRow(el, pr) {
+    // Phase III purchase hangs at the top (where the R row viewer sits) instead of a centre
+    // modal: the world map stays visible in the middle, the hand stays at the bottom, and the
+    // own-deck drawer opens on the right via the foot button (see #modal.rowpick in style.css).
+    el.className = 'rowpick';
     const v = S.view;
     // «Чародеи»: a mage in a mixed game buys from the mage row (prompt.row = 'mrow').
     const row = pr.row === 'mrow' && v.mrow ? v.mrow : v.row;
@@ -153,8 +157,8 @@ function renderRow(el, pr) {
     }).join('');
     el.innerHTML = `<div class="box rowbox"><h2>${esc(pr.title || 'Выбор')}</h2>${pr.text ? `<p>${esc(pr.text)}</p>` : ''}
         <div class="buyrow">${cards}</div>
-        <p class="zoomhint">Щёлкните карту, чтобы взять её. Alt + наведение — увеличить карту.</p>
-        <div class="foot">${S.view?.fight ? btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') }) : ''}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div>`;
+        <p class="zoomhint">Ряд — сверху, ваша рука — снизу, колода — кнопкой справа. Alt + наведение — увеличить карту.</p>
+        <div class="foot">${btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') })}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div>`;
     for (const b of el.querySelectorAll('.buyslot:not(.dis)')) b.onclick = () => cmd({ t: 'answer', choice: b.dataset.c }, pr.title);
     const deckB = $('pDeck'); if (deckB) deckB.onclick = () => openMyDeck();
     const foldB = $('pFold'); if (foldB) foldB.onclick = () => { S.ui.folded = true; renderPrompt(); };
