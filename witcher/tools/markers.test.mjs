@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { specialLocationMarkers, markerArtwork } from '../client/markers.mjs';
 import { specDecal, MAGE_SPEC_CELLS, SPEC_INK, shipOffset } from '../client/marker-positions.mjs';
 import { MONSTERS } from '../shared/data/gen-data.mjs';
@@ -113,6 +114,50 @@ test('hunt tokens are per-monster (monster face + gold coin), with a generic coi
         assert.ok(existsSync(new URL(`../client/assets/tokens/hunt-${id}.png`, import.meta.url)), `hunt-${id}.png exists`);
     }
     assert.ok(existsSync(new URL('../client/assets/tokens/hunt.png', import.meta.url)), 'generic hunt coin exists');
+});
+
+// Minimal PNG alpha reader (8-bit RGBA, non-interlaced) for the roundness checks below.
+function pngAlphas(path) {
+    const buf = readFileSync(path);
+    assert.equal(buf.subarray(0, 8).toString('latin1'), '\x89PNG\r\n\x1a\n', 'PNG signature');
+    const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+    assert.equal(buf[24], 8, '8-bit channels'); assert.equal(buf[25], 6, 'RGBA colour type'); assert.equal(buf[28], 0, 'non-interlaced');
+    const idat = [];
+    for (let o = 8; o < buf.length;) {
+        const len = buf.readUInt32BE(o), type = buf.subarray(o + 4, o + 8).toString('latin1');
+        if (type === 'IDAT') idat.push(buf.subarray(o + 8, o + 8 + len));
+        o += 12 + len;
+        if (type === 'IEND') break;
+    }
+    const raw = inflateSync(Buffer.concat(idat)), stride = w * 4, out = Buffer.alloc(h * stride);
+    for (let y = 0; y < h; y++) {
+        const f = raw[y * (stride + 1)], row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+        for (let x = 0; x < stride; x++) {
+            const a = x >= 4 ? out[y * stride + x - 4] : 0;
+            const b = y > 0 ? out[(y - 1) * stride + x] : 0;
+            const c = y > 0 && x >= 4 ? out[(y - 1) * stride + x - 4] : 0;
+            let v = row[x];
+            if (f === 1) v += a;
+            else if (f === 2) v += b;
+            else if (f === 3) v += (a + b) >> 1;
+            else if (f === 4) {
+                const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c);
+                v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+            } else assert.equal(f, 0, 'filter type');
+            out[y * stride + x] = v & 255;
+        }
+    }
+    return { w, h, alpha: (x, y) => out[(y * w + x) * 4 + 3] };
+}
+
+test('hunt tokens are fully round: transparent corners, opaque centre (monster and coin)', () => {
+    for (let i = 1; i <= 30; i++) {
+        const id = 'MON-' + String(i).padStart(2, '0');
+        const img = pngAlphas(new URL(`../client/assets/tokens/hunt-${id}.png`, import.meta.url));
+        for (const [x, y] of [[2, 2], [img.w - 3, 2], [2, img.h - 3], [img.w - 3, img.h - 3]])
+            assert.ok(img.alpha(x, y) < 8, `${id} corner (${x},${y}) transparent — token is round, not square`);
+        assert.ok(img.alpha(img.w >> 1, img.h >> 1) > 250, `${id} centre opaque`);
+    }
 });
 
 test('ciri gets her Elder Blood decal marker at her home (Kaer Morhen)', () => {

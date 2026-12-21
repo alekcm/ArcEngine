@@ -33,7 +33,7 @@ export const dagonSpot = track => {
     return spot;
 };
 // School crests, measured on continent.jpg in image pixels.
-const SCHOOL_CREST = { 0: [3712, 1578], 1: [1447, 345], 3: [3762, 141], 10: [2533, 1747], 15: [3944, 2312], 17: [3162, 2930] };
+const SCHOOL_CREST = { 0: [3712, 1568], 1: [1447, 340], 3: [3772, 121], 10: [2533, 1735], 15: [3944, 2322], 17: [3167, 2925] };
 const imageWorld = ([x, y]) => new BABYLON.Vector3((x / 4096 - 0.5) * MAP_W, 0, (0.5 - y / 3370) * MAP_H);
 // City hit areas must be anchored to the actual 3D city footprints, not the printed number pins.
 // The number pins can be 100s of pixels away (Glenmore is the clearest example).
@@ -281,6 +281,7 @@ export class Board {
         if (this.sk?.mini?.root) lift(this.sk.mini.root);
         for (const ship of this.sk?.ships || []) lift(ship.node);
         for (const c of Object.values(this.markers)) lift(c, c.metadata ? c.metadata.dy : 0.03);
+        for (const s of Object.values(this.mageSpecs || {})) lift(s, 0.012);   // ability decals ride the relief too
         if (this.activeRing) lift(this.activeRing, 0.13);
         for (const r of Object.values(this.searchRings || {})) lift(r, 0.13);
     }
@@ -316,6 +317,14 @@ export class Board {
         // actual foundation height under their city center; off-board Skellige pins stay here.
         disc.position.set(hitCenter.x, 0.006, hitCenter.z + (hitShape.shiftZ || 0));
         disc.visibility = 0.0001; disc.isPickable = true; disc.metadata = { loc: n };
+        // Invisible picking surfaces must not write depth: at visibility 0.0001 they still render,
+        // and their depth (above the flat decals) hid school crests and ability decals under them.
+        if (!this.pinMat) {
+            this.pinMat = new BABYLON.StandardMaterial('pinMat', scene);
+            this.pinMat.alpha = 0; this.pinMat.disableDepthWrite = true;
+            this.pinMat.diffuseColor = new BABYLON.Color3(0, 0, 0);
+        }
+        disc.material = this.pinMat;
         this.pins[n] = disc;
         const ring = BABYLON.MeshBuilder.CreateTorus('ring' + n, { diameter: 0.62, thickness: 0.05, tessellation: 40 }, scene);
         ring.position = badgeWorld(n).add(new BABYLON.Vector3(0, 0.13, 0));
@@ -698,9 +707,9 @@ export class Board {
                 this.markers[key] = c;
             }
             if (!c && mk.mageHome) {
-                // Mage school crests lie flat on the printed board — a decal over the disc at the
-                // home location, not a standing chip: no body, just the printed crest on top.
-                c = BABYLON.MeshBuilder.CreateGround('mk' + key, { width: 0.66, height: 0.66 }, this.scene);
+                // Mage school crests lie flat on the printed board — a decal inside the printed
+                // metal rim of the school medallion, not a standing chip: the rim stays visible.
+                c = BABYLON.MeshBuilder.CreateGround('mk' + key, { width: 0.36, height: 0.36 }, this.scene);
                 const fm = new BABYLON.StandardMaterial('mkfm' + key, this.scene);
                 fm.diffuseTexture = new BABYLON.Texture('assets/tokens/' + markerArtwork(mk) + '.png', this.scene);
                 fm.diffuseTexture.hasAlpha = true; fm.useAlphaFromDiffuseTexture = true;
@@ -753,7 +762,7 @@ export class Board {
             const stackKey = `${mk.loc}:badge`;
             const stack = onBadge ? (stacks.get(stackKey) || 0) : 0;
             if (onBadge) stacks.set(stackKey, stack + (mk.vuln ? 0.08 : 0.09));
-            const dy = mk.mageHome || mk.ciriSpec ? 0.012 : mk.ruin ? 0.045 : mk.vuln ? 0.04 + stack : onBadge ? 0.03 + stack : 0.03 + (mk.quest ? (mk.i || 0) * 0.15 : 0);
+            const dy = mk.ciriSpec ? 0.02 : mk.mageHome ? 0.012 : mk.ruin ? 0.045 : mk.vuln ? 0.04 + stack : onBadge ? 0.03 + stack : 0.03 + (mk.quest ? (mk.i || 0) * 0.15 : 0);
             c.metadata = { dy };
             let pos;
             if (mk.mageHome && SCHOOL_CREST[mk.loc]) pos = imageWorld(SCHOOL_CREST[mk.loc]);
@@ -767,6 +776,10 @@ export class Board {
             const target = this.ground(pos.add(new BABYLON.Vector3(0, dy, 0)));
             if (!c.position.equalsWithEpsilon(target)) this.invalidateShadows();
             c.position = target;
+            if (mk.mageHome && this.mageSpecs && this.mageSpecs[key]) {
+                const sp = specDecal(mk.loc, mk.mage);
+                if (sp) this.mageSpecs[key].position = this.ground(imageWorld([sp.x, sp.y]).add(new BABYLON.Vector3(0, 0.012, 0)));
+            }
         }
         for (const k of Object.keys(this.markers)) if (!keep.has(k)) {
             disposeOwned(this.markers[k]); delete this.markers[k];
