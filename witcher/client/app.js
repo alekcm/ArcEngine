@@ -164,7 +164,7 @@ function onState(m) {
     // только их владельцу — чужие токены другим игрокам не выводятся.
     const mp = v.players[S.you];
     if (mp) {
-        mp.hunts.forEach((h, i) => markers.push({ key: `h${mp.seat}-${h.loc}`, loc: h.loc, color: SCHOOLS[mp.school].color, school: mp.school, i }));
+        mp.hunts.forEach((h, i) => markers.push({ key: `h${mp.seat}-${h.loc}`, loc: h.loc, color: SCHOOLS[mp.school].color, school: mp.school, hunt: true, mon: (v.slots || []).find(s => s.terrain === h.terrain)?.mon, i }));
         (mp.quests || []).forEach((q, i) => { for (const loc of q.locs || [q.loc]) markers.push({ key: `q${mp.seat}-${q.id}-${loc}`, loc, color: SCHOOLS[mp.school].color, school: mp.school, i: i + mp.hunts.length, quest: true }); });
     }
     // Quest tokens that spring on the other players («Цири и доп. события»): только свои (на меня).

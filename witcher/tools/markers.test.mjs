@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { specialLocationMarkers, markerArtwork } from '../client/markers.mjs';
-import { specDecal, MAGE_SPEC_CELLS, SPEC_INK } from '../client/marker-positions.mjs';
+import { specDecal, MAGE_SPEC_CELLS, SPEC_INK, shipOffset } from '../client/marker-positions.mjs';
 import { MONSTERS } from '../shared/data/gen-data.mjs';
 import { createGame } from '../shared/engine/core.mjs';
 import { viewFor } from '../shared/view.mjs';
@@ -55,7 +55,9 @@ test('map markers use measured terrain and port symbols, including the bottom ro
     }
     for (const loc of [5, 6, 9, 12, 13]) assert.ok(markerOffset(loc, true)[0] > 300, `duel shield, not anchor, at port ${loc}`);
     for (const loc of [1, 5, 6, 9, 12, 13, 19, 20, 21, 31, 32, 33, 34, 35]) {
-        assert.ok(Math.abs(SHIP_OFFSETS[loc][0]) >= 160, `ship clears badge at ${loc}`);
+        // Ships were pulled closer to their cities, but must still clear the terrain badge disc.
+        const [sx, sy] = SHIP_OFFSETS[loc], [bx, by] = markerOffset(loc);
+        assert.ok(Math.hypot(sx - bx, sy - by) >= 130, `ship clears badge at ${loc}`);
     }
 });
 
@@ -95,9 +97,36 @@ test('mage ability decal: ink stays inside its school cell, clear of the slash a
             assert.ok(icx + iw / 2 <= cell.right - 6, `${loc}/${mage}: right of ink clears the plate edge`);
             assert.ok(Math.abs(icy - cell.midY) < 1, `${loc}/${mage}: centred on the symbols row`);
             assert.ok(ih <= cell.plateH * 0.85, `${loc}/${mage}: ink height fits the plate`);
-            assert.ok(existsSync(new URL(`../client/assets/tokens/spec-${mage}.png`, import.meta.url)), `spec-${mage}.png exists`);
+            const art = mage === 'ciri' ? 'ciri-elderblood' : `spec-${mage}`;
+            assert.ok(existsSync(new URL(`../client/assets/tokens/${art}.png`, import.meta.url)), `${art}.png exists`);
         }
     }
     assert.equal(specDecal(2, 'alzur'), null, 'no cell for a non-school location');
     assert.equal(specDecal(17, 'geralt'), null, 'no ink data for an unknown mage');
+});
+
+test('hunt tokens are per-monster (monster face + gold coin), with a generic coin fallback', () => {
+    assert.equal(markerArtwork({ hunt: true, mon: 'MON-07' }), 'hunt-MON-07');
+    assert.equal(markerArtwork({ hunt: true }), 'hunt');
+    for (let i = 1; i <= 30; i++) {
+        const id = 'MON-' + String(i).padStart(2, '0');
+        assert.ok(existsSync(new URL(`../client/assets/tokens/hunt-${id}.png`, import.meta.url)), `hunt-${id}.png exists`);
+    }
+    assert.ok(existsSync(new URL('../client/assets/tokens/hunt.png', import.meta.url)), 'generic hunt coin exists');
+});
+
+test('ciri gets her Elder Blood decal marker at her home (Kaer Morhen)', () => {
+    const view = { legend: null, players: [{ seat: 0, school: 'ciri', home: 3 }, { seat: 1, school: 'wolf', home: 3 }], closedTavern: null };
+    const markers = specialLocationMarkers(view);
+    const ciri = markers.find(m => m.ciriSpec);
+    assert.ok(ciri && ciri.loc === 3, 'ciri-spec marker at Kaer Morhen');
+    assert.equal(markers.filter(m => m.ciriSpec).length, 1, 'only for the Ciri player');
+    const d = specDecal(3, 'ciri');
+    assert.ok(d && d.size > 0, 'ciri decal geometry exists');
+});
+
+test('ships sit closer to their cities than before', () => {
+    for (const loc of [1, 5, 9, 12, 13]) assert.ok(Math.abs(shipOffset(loc)[0]) <= 130, `loc ${loc} ship pulled in`);
+    for (const loc of [19, 20, 21]) assert.ok(Math.abs(shipOffset(loc)[0]) <= 125, `loc ${loc} ship pulled in`);
+    assert.ok(Math.abs(shipOffset(31)[0]) <= 205, 'island ships pulled in');
 });

@@ -687,6 +687,16 @@ export class Board {
             // a thick body over a wider dark base disc, with a lighter cap under the face —
             // a physical 3D piece on the board, not a flat sticker.
             let c = this.markers[key];
+            const ciriCell = mk.ciriSpec ? specDecal(mk.loc, 'ciri') : null;
+            if (!c && mk.ciriSpec && ciriCell) {
+                c = BABYLON.MeshBuilder.CreateGround('mk' + key, { width: ciriCell.size / 256, height: ciriCell.size / 256 }, this.scene);
+                const fm = new BABYLON.StandardMaterial('mkfm' + key, this.scene);
+                fm.diffuseTexture = new BABYLON.Texture('assets/tokens/ciri-elderblood.png', this.scene);
+                fm.diffuseTexture.hasAlpha = true; fm.useAlphaFromDiffuseTexture = true;
+                fm.specularColor = BABYLON.Color3.Black();
+                c.material = fm; c.isPickable = false; c.receiveShadows = true;
+                this.markers[key] = c;
+            }
             if (!c && mk.mageHome) {
                 // Mage school crests lie flat on the printed board — a decal over the disc at the
                 // home location, not a standing chip: no body, just the printed crest on top.
@@ -739,17 +749,20 @@ export class Board {
             }
             // Hunt and vulnerability markers share the printed terrain disc. Stack them vertically
             // rather than shifting later tokens away from the symbol or covering the action plate.
-            const onBadge = !mk.ruin && !mk.quest && !mk.tavern && !mk.mageHome;
+            const onBadge = !mk.ruin && !mk.quest && !mk.tavern && !mk.mageHome && !mk.ciriSpec;
             const stackKey = `${mk.loc}:badge`;
             const stack = onBadge ? (stacks.get(stackKey) || 0) : 0;
             if (onBadge) stacks.set(stackKey, stack + (mk.vuln ? 0.08 : 0.09));
-            const dy = mk.mageHome ? 0.012 : mk.ruin ? 0.045 : mk.vuln ? 0.04 + stack : onBadge ? 0.03 + stack : 0.03 + (mk.quest ? (mk.i || 0) * 0.15 : 0);
+            const dy = mk.mageHome || mk.ciriSpec ? 0.012 : mk.ruin ? 0.045 : mk.vuln ? 0.04 + stack : onBadge ? 0.03 + stack : 0.03 + (mk.quest ? (mk.i || 0) * 0.15 : 0);
             c.metadata = { dy };
             let pos;
             if (mk.mageHome && SCHOOL_CREST[mk.loc]) pos = imageWorld(SCHOOL_CREST[mk.loc]);
+            else if (ciriCell) pos = imageWorld([ciriCell.x, ciriCell.y]);
             else if ((onBadge || mk.tavern) && PINS[mk.loc]) {
                 const [x, y] = pxImage(PINS[mk.loc]), [dx, dyPx] = markerOffset(mk.loc, !!mk.tavern);
-                pos = imageWorld([x + dx, y + dyPx]);
+                // Hunt tokens sit slightly aside from the printed terrain disc so the type stays visible.
+                const [hx, hy] = mk.hunt ? [58, 42] : [0, 0];
+                pos = imageWorld([x + dx + hx, y + dyPx + hy]);
             } else pos = pinWorld(mk.loc).add(mk.ruin ? new BABYLON.Vector3(0.05, 0, 0.45) : mk.quest ? new BABYLON.Vector3(-0.42 + (mk.i || 0) * 0.14, 0, -0.05) : BABYLON.Vector3.Zero());
             const target = this.ground(pos.add(new BABYLON.Vector3(0, dy, 0)));
             if (!c.position.equalsWithEpsilon(target)) this.invalidateShadows();

@@ -21,11 +21,11 @@ export function markerOffset(loc, shield = false) {
 // Port ships sit in the painted water beside the location, never over the action banner. The
 // island-event tiles are off the board and use the same right-hand offset as Skellige ports.
 export const SHIP_OFFSETS = Object.freeze({
-    1: [-170, 20], 5: [-170, 25], 6: [-180, -120], 9: [-170, 25],
-    12: [-170, 25], 13: [-170, 25], 19: [165, 20], 20: [165, 20], 21: [165, 20],
-    30: [230, 20], 31: [275, 20], 32: [275, 20], 33: [275, 20], 34: [275, 20], 35: [275, 20],
+    1: [-122, 20], 5: [-122, 25], 6: [-140, -84], 9: [-122, 25],
+    12: [-122, 25], 13: [-122, 25], 19: [119, 20], 20: [119, 20], 21: [119, 20],
+    30: [166, 20], 31: [198, 20], 32: [198, 20], 33: [198, 20], 34: [198, 20], 35: [198, 20],
 });
-export function shipOffset(loc) { return SHIP_OFFSETS[loc] || [-170, 25]; }
+export function shipOffset(loc) { return SHIP_OFFSETS[loc] || [-122, 25]; }
 
 // The mage's special-ability icon replaces the fourth (rightmost) symbol printed on the school's
 // parchment skill plate. Geometry measured on continent.jpg per school location: the slash before
@@ -46,6 +46,7 @@ export const SPEC_INK = Object.freeze({
     ardea: { fw: 0.85, fh: 0.85, cx: 0.563, cy: 0.45 },        // Levitation
     otar: { fw: 0.725, fh: 0.744, cx: 0.494, cy: 0.497 },      // Teleportation
     gehira: { fw: 0.831, fh: 0.819, cx: 0.422, cy: 0.572 },    // Necromancy
+    ciri: { fw: 0.713, fh: 0.719, cx: 0.494, cy: 0.509 },       // Elder Blood (Kaer Morhen cell)
 });
 /** Flat decal (image px) for a mage's ability icon in a school cell: the ink must stay inside the
  *  cell — clear of the slash on the left and the plate edge on the right — and within the plate. */
