@@ -55,8 +55,13 @@ function restore(state, json) {
  * { ok: false, at, err } — и тогда состояние уже восстановлено.
  */
 export function replayPlan(state, seat, cmds) {
-    const list = Array.isArray(cmds) ? cmds.filter(c => c && typeof c === 'object') : [];
-    if (!list.length) return { ok: false, at: 0, err: 'Заготовка пуста' };
+    if (!Array.isArray(cmds) || !cmds.length) return { ok: false, at: 0, err: 'Заготовка пуста' };
+    // Не отбрасываем повреждённые элементы молча: иначе розыгрыш может незаметно
+    // выполнить только часть сохранённой пользователем последовательности.
+    if (cmds.length > 100) return { ok: false, at: 0, err: 'В заготовке слишком много шагов' };
+    const invalid = cmds.findIndex(c => !c || typeof c !== 'object' || Array.isArray(c) || typeof c.t !== 'string');
+    if (invalid >= 0) return { ok: false, at: invalid, err: 'Повреждённый шаг заготовки' };
+    const list = cmds;
     const snapshot = JSON.stringify(state);
     for (let i = 0; i < list.length; i++) {
         let r;

@@ -68,6 +68,17 @@ test('битва ведьмаков: запасы жизней, нападающ
     assert.equal(d.deck.length, deck0 - Math.max(0, dmg - 1));
     assert.equal(st.fight.seat, 1, 'теперь ходит защищающийся');
     assert.equal(st.fight.stage, 'witcher');
+    // После передачи хода обе стороны должны по-прежнему видеть ту же дуэль;
+    // меняются только активный участник и доступность его действий.
+    for (const seat of [0, 1]) {
+        const v = viewFor(st, seat);
+        assert.equal(v.fight?.kind, 'duel', `игрок ${seat} остаётся в окне боя`);
+        assert.equal(v.fight?.att, 0);
+        assert.equal(v.fight?.def, 1);
+        assert.equal(v.fight?.seat, 1);
+    }
+    assert.equal(options(st, 0).fight, null, 'атакующий не получает кнопки хода защищающегося');
+    assert.ok(options(st, 1).fight, 'защищающийся получает доступ к своему ходу');
 });
 
 test('битва ведьмаков до конца: трофей, золото по репутации, карта 0, закрытая корчма', () => {

@@ -13,6 +13,7 @@ export const PLAN = {
     cmds: [],         // шаги заготовки: { cmd, label }
     key: '',          // партия, к которой относится заготовка
     asking: false,    // предложение «разыграть?» показано в этом ходу
+    startLoc: null,   // начало маршрута; не зависит от того, чей ход сейчас отображает стол
 };
 
 /** Партия определяется составом стола: новая игра или загрузка сейва даёт другой ключ. */
@@ -27,22 +28,27 @@ function load(v) {
     const saved = Store.get('plan', null);
     PLAN.asking = false;
     if (saved && saved.key === key && Array.isArray(saved.cmds)) {
-        PLAN.cmds = saved.cmds;
+        // localStorage may outlive a client version or be partially corrupted. Keep only
+        // well-formed step records so rendering/replay never crashes on stale data.
+        PLAN.cmds = saved.cmds.slice(0, 100).filter(x => x && typeof x === 'object' && x.cmd && typeof x.cmd === 'object' && typeof x.cmd.t === 'string');
+        PLAN.startLoc = saved.startLoc != null && Number.isFinite(Number(saved.startLoc)) ? Number(saved.startLoc) : null;
         PLAN.key = key;
     } else {
         PLAN.cmds = [];                        // другая партия — старая заготовка не нужна
+        PLAN.startLoc = null;
         PLAN.key = key;
     }
 }
 
 function save() {
     PLAN.key = PLAN.key || gameKey(S.view);
-    Store.set('plan', { key: PLAN.key, cmds: PLAN.cmds });
+    Store.set('plan', { key: PLAN.key, cmds: PLAN.cmds, startLoc: PLAN.startLoc });
 }
 
 export function clearPlan() {
     PLAN.cmds = [];
     PLAN.asking = false;
+    PLAN.startLoc = null;
     PLAN.key = '';
     Store.set('plan', { key: '', cmds: [] });
 }
@@ -54,6 +60,7 @@ const PHASE2_TEXT = 'Фазу II заготовить нельзя: она на�
 /** Хук из ctx.cmd: пока идёт репетиция, команды не уходят на настоящий стол. */
 export function planCmd(c, label) {
     if (PHASE2.has(c.t)) { toast(PHASE2_TEXT); return; }
+    if (PLAN.cmds.length >= 100) { toast('В заготовке максимум 100 шагов'); return; }
     send({ t: 'planCmd', cmd: c, label });
 }
 
@@ -65,9 +72,15 @@ export function onPlanStep(m) {
     renderPlanBar();
 }
 
+/** A reconnect drops the server-side rehearsal copy; leave rehearsal mode but retain saved steps. */
+export function onPlanDisconnect() {
+    PLAN.mode = false;
+}
+
 export function startPlan() {
     if (!S.view || S.view.stage !== 'turn') return;
     const cmds = PLAN.cmds.map(x => x.cmd);
+    if (S.you >= 0 && S.view.players[S.you]) PLAN.startLoc = S.view.players[S.you].loc;
     PLAN.asking = false;
     send({ t: 'plan', on: true });
     // Продолжаем с уже собранного: сервер заново наполнит черновик этими шагами.
@@ -75,7 +88,12 @@ export function startPlan() {
 }
 
 /** Черновик репетиции пришёл с сервера: дальше рисуем его как обычный стол. */
-export function onPlanState() { PLAN.mode = true; }
+export function onPlanState(m) {
+    PLAN.mode = true;
+    const loc = m && m.view && m.view.turn && m.view.turn.startLoc;
+    if (loc != null && Number.isFinite(Number(loc))) PLAN.startLoc = Number(loc);
+    save();
+}
 
 /** Настоящий стол пришёл, пока шла репетиция: возвращаемся, если ход уже мой. */
 export function planRealState(m) {
@@ -143,7 +161,7 @@ export function syncPhantom() {
     if (!S.board) return;
     const v = S.view;
     // Путь рисуется от начала фазы I: за время репетиции ведьмак уже сдвинулся, а маршрут — тот же.
-    const start = v && v.turn && v.turn.startLoc != null ? v.turn.startLoc
+    const start = PLAN.startLoc != null ? PLAN.startLoc
         : v && S.you >= 0 && v.players[S.you] ? v.players[S.you].loc : null;
     const path = PLAN.cmds.length && start != null ? planPath(PLAN.cmds.map(x => x.cmd), start) : [];
     if (S.board.setPhantomPath) S.board.setPhantomPath(path);

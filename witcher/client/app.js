@@ -11,7 +11,7 @@ import { renderHud, renderChat, startMove, confirmMove, cancelMove, mapTip, phas
 import { renderPrompt, promptKey, initZoom } from './prompt.js';
 import { renderFight, fightKey, fightEvents, fightStarted } from './fight.js';
 import { renderPoker, pokerKey } from './poker.js';
-import { PLAN, renderPlanBar, onPlanState, onPlanStep, planRealState, replayFailed, stepBack } from './plan.js';
+import { PLAN, renderPlanBar, onPlanState, onPlanDisconnect, onPlanStep, planRealState, replayFailed, stepBack } from './plan.js';
 import { sfx } from './sound.js';
 import { MONSTER, LOC } from '/shared/engine/util.mjs';
 import { SCHOOLS, mutagenName, altOn, isMage } from '/shared/data/rules-data.mjs';
@@ -85,6 +85,7 @@ function connect() {
     ws.onopen = () => { retry = 0; send({ t: 'join', token: S.token, name: S.name }); };
     ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch { return; } onMessage(m); };
     ws.onclose = () => {
+        onPlanDisconnect();
         S.ws = null;
         toast('Соединение потеряно — переподключаюсь…', 'info');
         setTimeout(connect, Math.min(5000, 500 * ++retry));
@@ -111,7 +112,7 @@ function onMessage(m) {
             if (PLAN.mode && !planRealState(m)) break;
             onState(m);
             break;
-        case 'planState': onPlanState(); onState({ ...m, host: S.host, undo: S.undo, chat: null }); break;
+        case 'planState': onPlanState(m); onState({ ...m, host: S.host, undo: S.undo, chat: null }); break;
         case 'planOk': onPlanStep(m); break;
         case 'replayFail': replayFailed(m.err, m.at); break;
         case 'error': toast(m.err); break;

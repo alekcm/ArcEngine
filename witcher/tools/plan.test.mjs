@@ -118,10 +118,23 @@ test('заготовка: чужой ход — розыгрыш не прохо
     assert.equal(JSON.stringify(st), before);
 });
 
-test('заготовка: пустой список шагов отвергается', () => {
+test('заготовка: пустой и повреждённый список шагов отвергается без изменений', () => {
     const st = game();
     const before = JSON.stringify(st);
     assert.equal(replayPlan(st, 0, []).ok, false);
+    const malformed = replayPlan(st, 0, [{ t: 'loc' }, null]);
+    assert.equal(malformed.ok, false);
+    assert.equal(malformed.at, 1);
+    assert.match(malformed.err, /Повреждённый шаг/);
+    assert.equal(JSON.stringify(st), before);
+});
+
+test('заготовка: ограничивает чрезмерно длинные списки', () => {
+    const st = game();
+    const before = JSON.stringify(st);
+    const result = replayPlan(st, 0, Array(101).fill({ t: 'loc' }));
+    assert.equal(result.ok, false);
+    assert.match(result.err, /слишком много шагов/);
     assert.equal(JSON.stringify(st), before);
 });
 

@@ -469,7 +469,14 @@ function onMessage(sock, m) {
             if (idx < 0 || !room.state) return;
             const st = planStateOf(room.state, idx);
             if (!st) return;
-            for (const c of Array.isArray(m.cmds) ? m.cmds : []) { const r = apply(st, idx, c); if (!r.ok) break; }
+            const cmds = Array.isArray(m.cmds) ? m.cmds : [];
+            if (cmds.length > 100) { sock.send({ t: 'error', err: 'В заготовке слишком много шагов' }); return; }
+            for (let i = 0; i < cmds.length; i++) {
+                const r = applyPlanStep(st, idx, cmds[i]);
+                if (!r.ok) { sock.send({ t: 'error', err: `Не удалось восстановить шаг ${i + 1}: ${r.err}` }); return; }
+                // applyPlanStep возвращает изолированную копию, следующий шаг идёт по ней.
+                Object.assign(st, r.state);
+            }
             room.plans.set(idx, st);
             sendPlanState(sock, idx);
             break;
