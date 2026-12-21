@@ -70,7 +70,7 @@ export const REGIONS = [{
     id: 'north',
     px: [1950, 0, 952, 2200],
     boost: [
-        { x: 2720, y: 380, rx: 120, ry: 120, angle: 0, k: 0.9 },       // hollow in the mountains east of Hengfors («сплющенные горы»)
+        { x: 2720, y: 380, rx: 110, ry: 110, angle: 0, k: 0.75 },       // hollow in the mountains east of Hengfors («сплющенные горы»)
     ],
     step: 3, maxH: 0.3,
     open: { top: true },
@@ -200,7 +200,7 @@ export const REGIONS = [{
     buildings: [
         { kind: 'gorthurGvaed', x: 3850, y: 2440, foot: 0.5, footY: 0.24, h: 0.05, scale: 0.8, rot: 0, hole: { x: 3852, y: 2420, rx: 102, ry: 66 } },   // north of the name banner (the podium ate «ГОРТУР ГВАЭД»)
         { kind: 'stygga', x: 3030, y: 3008, foot: 0.48, footY: 0.26, h: 0.06, scale: 0.8, rot: 0, hole: { x: 3020, y: 2988, rx: 92, ry: 50 } },   // clear of the «СТИГГА» banner below the icon
-        { kind: 'ardModron', x: 3752, y: 3060, foot: 0.72, footY: 0.48, h: 0.07, mound: 0.003, scale: 0.8, rot: 0, hole: { x: 3752, y: 3060, rx: 116, ry: 76 } },   // terrace covers the whole hamlet bench (houses stood on the raw slope)
+        { kind: 'ardModron', x: 3752, y: 3060, foot: 0.5, footY: 0.3, h: 0.07, mound: 0.003, scale: 0.8, rot: 0, hole: { x: 3752, y: 3060, rx: 116, ry: 76 } },
     ],
     props: [
         { kind: 'bridge', x: 3642, y: 2972, angle: -1.0, len: 30, width: 14 },
@@ -218,7 +218,7 @@ export const REGIONS = [{
     landLift: 0.045,   // the islands barely cleared the painted water
     boost: [
         { x: 690, y: 2760, rx: 85, ry: 95, angle: 0, k: 0.45 },         // Eyina cliff, north part (lower)
-        { x: 645, y: 2880, rx: 120, ry: 150, angle: 0, k: 1 },        // Eyina cliff, south part (higher: «чем южнее, тем выше утёс»)
+        { x: 700, y: 2890, rx: 85, ry: 110, angle: 0, k: 0.85 },        // Eyina cliff, south part (higher: «чем южнее, тем выше утёс»)
     ],
     step: 3, maxH: 0.3,
     sea: [[[140, 1510], [880, 1510], [880, 2990], [140, 2990]]],
@@ -557,10 +557,6 @@ export class Relief {
             sea: REGIONS.flatMap(r => r.sea || []).map(poly => poly.map(([x, y]) => [x - px0, y - py0])),
             land: REGIONS.flatMap(r => r.land || []).map(poly => poly.map(([x, y]) => [x - px0, y - py0])),
             carve: bridges.map(p => at({ x: p.x, y: p.y, len: p.width + 10, width: p.len * 0.62, angle: p.angle + Math.PI / 2 })),
-            // hand-authored rock zones and the island lift, from every region (so the seams agree too)
-            boost: REGIONS.flatMap(r => r.boost || []).map(at),
-            calm: REGIONS.flatMap(r => r.calm || []).map(at),
-            landLift: Math.max(0, ...REGIONS.map(r => r.landLift || 0)),
         };
         const fieldJob = this.job('field', { rgba: prgba.slice(), w: pw, h: ph, opt }, [], lane);
         const rgba = new Uint8ClampedArray(w * h * 4);
@@ -1808,15 +1804,7 @@ export class Relief {
         for (const [px, py, w, d, hh, ry, roof] of [[3668, 3026, 36, 30, 0.09, 0.3, 'amRoof'], [3692, 3072, 26, 20, 0.07, 0.1, 'amRoof'], [3740, 3058, 40, 22, 0.08, -0.2, 'amRoof'],
             [3800, 3040, 30, 22, 0.08, 0.2, 'slate'], [3830, 3078, 26, 20, 0.07, -0.1, 'amRoof'], [3782, 3092, 28, 20, 0.07, 0.3, 'slate'], [3722, 3108, 26, 20, 0.07, 0, 'amRoof'],
             [3684, 3110, 22, 18, 0.06, 0.2, 'slate'], [3850, 3102, 22, 18, 0.06, -0.3, 'amRoof'], [3760, 3082, 18, 14, 0.05, 0, 'amRoof']]) {
-            const [x, z] = L(px, py), Wd = S(w), D = S(d);
-            // ground on the lowest corner of the house footprint, not the centre: on a slope the
-            // centre height leaves the downhill wall floating in mid-air
-            let g = Math.min(0, G(px, py));
-            for (const [ox, oy] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) {
-                const c2 = Math.cos(ry), s2 = Math.sin(ry);
-                g = Math.min(g, G(px + ox * c2 - oy * s2, py + ox * s2 + oy * c2));
-            }
-            g = Math.min(0, g);
+            const [x, z] = L(px, py), g = Math.min(0, G(px, py)), Wd = S(w), D = S(d);
             this.townHouse(k, x, z, Wd, D, hh, W, roof, ry, null, 1.05, g);
             // crossed boards over both gable ends
             const c = Math.cos(ry), sn = Math.sin(ry);
@@ -1888,20 +1876,6 @@ export class Relief {
                 for (const sx of [-0.45, 0, 0.45]) for (const sz of [-1, 1]) k.box(0.006, 0.02, 0.006, sx * L, 0.01, sz * W / 2, 'wood');
             }
             return k.done();
-        }
-        if (p.kind === 'hut' || p.kind === 'house' || p.kind === 'hall' || p.kind === 'longhouse') {
-            // Ground the prop on the lowest corner of its footprint: at the centre height the
-            // downhill side floats in mid-air on a slope (the crate-on-a-cliff look). A slope
-            // steeper than the prop is tall — skip the prop instead of burying it.
-            const hole = p.hole || this.holeOf(p), rot = p.rot || 0, ca = Math.cos(rot), sa = Math.sin(rot);
-            let lo = Infinity, hi = -Infinity;
-            for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) {
-                const dx = sx * hole.rx, dy = sy * hole.ry;
-                const h = this.heightPx(p.x + dx * ca - dy * sa, p.y + dx * sa + dy * ca);
-                lo = Math.min(lo, h); hi = Math.max(hi, h);
-            }
-            if (hi - lo > 0.045) return null;
-            at.y = this.world(p.x, p.y, lo).y - 0.004;
         }
         if (p.kind === 'hut') {
             const s = 0.075 * (p.size || 1);

@@ -241,25 +241,3 @@ test('рельеф: подставки Стигги и Гортур Гваэда
     const sw = REGIONS.find(r => r.id === 'south-west');
     assert.ok(sw.props.some(pr => pr.kind === 'hut' && pr.x === 2755 && pr.y === 2920), 'hut west of Stigga is built');
 });
-
-test('рельеф: prepareRegion пробрасывает boost/calm/landLift в поле высот (иначе зоны из REGIONS — мёртвые данные)', async () => {
-    globalThis.BABYLON ||= { MaterialPluginBase: class {} };
-    const { REGIONS } = await import('../client/relief.js');
-    const { readFileSync } = await import('node:fs');
-    assert.ok(REGIONS.some(r => (r.boost || []).length), 'в REGIONS есть boost-зоны');
-    assert.ok(REGIONS.some(r => (r.calm || []).length), 'в REGIONS есть calm-зоны');
-    assert.ok(Math.max(0, ...REGIONS.map(r => r.landLift || 0)) > 0, 'в REGIONS есть landLift');
-    const src = readFileSync(new URL('../client/relief.js', import.meta.url), 'utf8');
-    assert.match(src, /boost: REGIONS\.flatMap\(r => r\.boost \|\| \[\]\)\.map\(at\)/, 'opt получает boost из всех регионов');
-    assert.match(src, /calm: REGIONS\.flatMap\(r => r\.calm \|\| \[\]\)\.map\(at\)/, 'opt получает calm из всех регионов');
-    assert.match(src, /landLift: Math\.max\(0, \.\.\.REGIONS\.map\(r => r\.landLift \|\| 0\)\)/, 'opt получает landLift');
-});
-
-test('рельеф: boost-зона побеждает плоскую зону локации на скале, но не поднимает пергамент', () => {
-    // boost core over the rock massif + a flat zone on the same spot: the mountain stays up
-    const f1 = heightField(painting(), W, H, { edge: 30, flat: [{ x: 50, y: 30, rx: 40, ry: 40 }], boost: [{ x: 50, y: 30, rx: 55, ry: 55, k: 0.9 }] });
-    assert.ok(sample(f1, W, H, 50, 30) > BASE + 0.06, `boost wins over flat on rock: ${sample(f1, W, H, 50, 30)}`);
-    // the same boost over the parchment plate inside the massif: the plate stays level
-    const f2 = heightField(painting(), W, H, { edge: 30, flat: [{ x: 55, y: 75, rx: 40, ry: 40 }], boost: [{ x: 55, y: 75, rx: 55, ry: 55, k: 0.9 }] });
-    assert.ok(Math.abs(sample(f2, W, H, 55, 75) - BASE) < 0.01, `plate stays level under boost: ${sample(f2, W, H, 55, 75)}`);
-});
