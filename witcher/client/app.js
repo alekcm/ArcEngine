@@ -55,10 +55,12 @@ function ensureBoard() {
         onMonster: (kind, slot) => {
             const v = S.view;
             if (!v) return;
-            if (kind === 'dagon') board.focusDagonTrack(v.sk?.track ?? 0, 7.5);
-            else if (kind === 'legend' && v.legend) board.focusCity(v.legend.loc, 7.5);
-            else if (kind === 'slot' && v.slots[slot]) board.focusCity(v.slots[slot].token, 7.5);
             openMonsterCard(kind, slot);
+            try {
+                if (kind === 'dagon') board.focusDagonTrack(v.sk?.track ?? 0, 7.5);
+                else if (kind === 'legend' && v.legend) board.focusCity(v.legend.loc, 7.5);
+                else if (kind === 'slot' && v.slots[slot]) board.focusCity(v.slots[slot].token, 7.5);
+            } catch { /* the card is already open; the camera is best-effort */ }
         },
         onClick: (loc) => {
             if (!S.view || S.view.fight) return;

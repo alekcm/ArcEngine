@@ -54,3 +54,18 @@ test('ui: личные жетоны целей — только свои (пол
     assert.match(board, /mkbase/);
     assert.doesNotMatch(board, /tessellation: mk\.quest \? 4/);
 });
+
+test('ui: панель монстров открывает карточку до фокуса камеры; Board.focusCity/focusDagonTrack существуют', () => {
+    const board = read('board.js');
+    assert.match(board, /focusCity\(loc, radius = 7\.5\) \{ this\.focus\(loc, radius\); \}/, 'Board.focusCity определён (раньше панель звала несуществующий метод — клик падал исключением до открытия карточки)');
+    assert.match(board, /focusDagonTrack\(track, radius = 7\.5\)/, 'Board.focusDagonTrack определён');
+    assert.match(board, /specDecal\(mk\.loc, mk\.mage\)/, 'иконка способности чародея ставится в клетку школы');
+    const hud = read('hud.js');
+    const handler = hud.slice(hud.indexOf("panel.onclick = (event) => {"));
+    const openAt = handler.indexOf('openMonsterCard(kind, Number(card.dataset.slot))');
+    const focusAt = handler.indexOf('S.board?.focusCity(loc, 7.5)');
+    assert.ok(openAt > 0 && focusAt > openAt, 'в панели карточка открывается раньше камеры');
+    const app = read('app.js');
+    const onMonster = app.slice(app.indexOf('onMonster: (kind, slot) => {'));
+    assert.ok(onMonster.indexOf('openMonsterCard(kind, slot)') < onMonster.indexOf('board.focusCity'), 'клик по модели: карточка тоже открывается раньше камеры');
+});

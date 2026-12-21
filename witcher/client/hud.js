@@ -192,9 +192,13 @@ function renderMonsters(v) {
         if (!card) return;
         const loc = Number(card.dataset.monsterLoc);
         const kind = card.dataset.monsterCard;
-        if (kind === 'dagon') S.board?.focusDagonTrack(v.sk?.track ?? 0, 7.5);
-        else S.board?.focusCity(loc, 7.5);
+        // Open the card first: a camera failure must never swallow the click (the panel called
+        // non-existent focusCity/focusDagonTrack before, throwing before the card could open).
         openMonsterCard(kind, Number(card.dataset.slot));
+        try {
+            if (kind === 'dagon') S.board?.focusDagonTrack(v.sk?.track ?? 0, 7.5);
+            else S.board?.focusCity(loc, 7.5);
+        } catch { /* the card is already open; the camera is best-effort */ }
     };
     panel.onkeydown = (event) => {
         if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('[data-focus-city], [data-focus-trace-token]') && event.target.closest('[data-monster-card]')) {

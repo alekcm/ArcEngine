@@ -26,3 +26,39 @@ export const SHIP_OFFSETS = Object.freeze({
     30: [230, 20], 31: [275, 20], 32: [275, 20], 33: [275, 20], 34: [275, 20], 35: [275, 20],
 });
 export function shipOffset(loc) { return SHIP_OFFSETS[loc] || [-170, 25]; }
+
+// The mage's special-ability icon replaces the fourth (rightmost) symbol printed on the school's
+// parchment skill plate. Geometry measured on continent.jpg per school location: the slash before
+// the fourth symbol, the plate's right edge, the symbols row's middle and the plate height (px).
+export const MAGE_SPEC_CELLS = Object.freeze({
+    0: { slash: 3959, right: 4052, midY: 1850, plateH: 99 },    // Becheltnar
+    1: { slash: 1687, right: 1762, midY: 622, plateH: 101 },    // Kaer Seren
+    3: { slash: 3713, right: 3811, midY: 418, plateH: 106 },    // Kaer Morhen
+    10: { slash: 2454, right: 2551, midY: 2022, plateH: 109 },  // Haern Caduch
+    15: { slash: 3913, right: 4028, midY: 2610, plateH: 109 },  // Gorthur Gwaed
+    17: { slash: 3100, right: 3204, midY: 3178, plateH: 100 },  // Stigga
+});
+// Ink bounding box of each processed ability icon (assets/tokens/spec-<mage>.png) as fractions
+// of the square tile: size {fw, fh} and ink-centre {cx, cy} (0.5 = tile centre).
+export const SPEC_INK = Object.freeze({
+    alzur: { fw: 0.719, fh: 0.838, cx: 0.497, cy: 0.488 },     // Thunder
+    philippa: { fw: 0.919, fh: 0.906, cx: 0.472, cy: 0.534 },  // Polymorph
+    ardea: { fw: 0.85, fh: 0.85, cx: 0.563, cy: 0.45 },        // Levitation
+    otar: { fw: 0.725, fh: 0.744, cx: 0.494, cy: 0.497 },      // Teleportation
+    gehira: { fw: 0.831, fh: 0.819, cx: 0.422, cy: 0.572 },    // Necromancy
+});
+/** Flat decal (image px) for a mage's ability icon in a school cell: the ink must stay inside the
+ *  cell — clear of the slash on the left and the plate edge on the right — and within the plate. */
+export function specDecal(loc, mage) {
+    const cell = MAGE_SPEC_CELLS[loc];
+    const ink = SPEC_INK[mage];
+    if (!cell || !ink) return null;
+    const availW = Math.min(58, cell.right - cell.slash - 18);
+    const size = Math.min(availW / ink.fw, (cell.plateH * 0.82) / ink.fh);
+    const inkCx = cell.slash + 9 + size * ink.fw / 2;
+    return {
+        x: inkCx - (ink.cx - 0.5) * size,
+        y: cell.midY - (ink.cy - 0.5) * size,
+        size,
+    };
+}

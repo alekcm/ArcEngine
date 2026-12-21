@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { specialLocationMarkers, markerArtwork } from '../client/markers.mjs';
+import { specDecal, MAGE_SPEC_CELLS, SPEC_INK } from '../client/marker-positions.mjs';
 import { MONSTERS } from '../shared/data/gen-data.mjs';
 import { createGame } from '../shared/engine/core.mjs';
 import { viewFor } from '../shared/view.mjs';
@@ -73,4 +74,30 @@ test('board scan keeps its full lower edge without stretching the bottom-row loc
         i += 2 + length;
     }
     assert.deepEqual(size, [4096, 3370]);
+});
+
+test('mage home marker carries the mage id (for the ability decal)', () => {
+    const view = { legend: null, players: [{ seat: 0, mage: 'alzur', home: 17, school: 'cat' }, { seat: 1, school: 'wolf' }], closedTavern: null };
+    const markers = specialLocationMarkers(view);
+    const home = markers.find(m => m.mageHome);
+    assert.equal(home.loc, 17);
+    assert.equal(home.mage, 'alzur');
+});
+
+test('mage ability decal: ink stays inside its school cell, clear of the slash and the plate edge', () => {
+    for (const [loc, cell] of Object.entries(MAGE_SPEC_CELLS)) {
+        for (const [mage, ink] of Object.entries(SPEC_INK)) {
+            const d = specDecal(Number(loc), mage);
+            assert.ok(d && d.size > 0, `${loc}/${mage} decal exists`);
+            const iw = d.size * ink.fw, ih = d.size * ink.fh;
+            const icx = d.x + (ink.cx - 0.5) * d.size, icy = d.y + (ink.cy - 0.5) * d.size;
+            assert.ok(icx - iw / 2 >= cell.slash + 6, `${loc}/${mage}: left of ink clears the slash`);
+            assert.ok(icx + iw / 2 <= cell.right - 6, `${loc}/${mage}: right of ink clears the plate edge`);
+            assert.ok(Math.abs(icy - cell.midY) < 1, `${loc}/${mage}: centred on the symbols row`);
+            assert.ok(ih <= cell.plateH * 0.85, `${loc}/${mage}: ink height fits the plate`);
+            assert.ok(existsSync(new URL(`../client/assets/tokens/spec-${mage}.png`, import.meta.url)), `spec-${mage}.png exists`);
+        }
+    }
+    assert.equal(specDecal(2, 'alzur'), null, 'no cell for a non-school location');
+    assert.equal(specDecal(17, 'geralt'), null, 'no ink data for an unknown mage');
 });

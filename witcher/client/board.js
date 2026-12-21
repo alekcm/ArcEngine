@@ -5,7 +5,7 @@ import { SCHOOLS } from '/shared/data/rules-data.mjs';
 import { MONSTER, LOC } from '/shared/engine/util.mjs';
 import { toonMaterial } from './toon.js';
 import { markerArtwork } from './markers.mjs';
-import { markerOffset, shipOffset } from './marker-positions.mjs';
+import { markerOffset, shipOffset, specDecal } from './marker-positions.mjs';
 import { Relief, BOARD_TOON, REGIONS } from './relief.js';
 import { boardScaling, reliefStepForAdapter } from './render-performance.mjs';
 import { disposeOwned } from './scene-resources.mjs';
@@ -697,6 +697,19 @@ export class Board {
                 fm.specularColor = BABYLON.Color3.Black();
                 c.material = fm; c.isPickable = false; c.receiveShadows = true;
                 this.markers[key] = c;
+                // The mage's ability replaces the fourth symbol of the school's printed skill
+                // plate: a flat decal sized to the cell so its ink never covers the slashes.
+                const spec = specDecal(mk.loc, mk.mage);
+                if (spec) {
+                    const sm = BABYLON.MeshBuilder.CreateGround('mkspec' + key, { width: spec.size / 256, height: spec.size / 256 }, this.scene);
+                    const sMat = new BABYLON.StandardMaterial('mkspecm' + key, this.scene);
+                    sMat.diffuseTexture = new BABYLON.Texture('assets/tokens/spec-' + mk.mage + '.png', this.scene);
+                    sMat.diffuseTexture.hasAlpha = true; sMat.useAlphaFromDiffuseTexture = true;
+                    sMat.specularColor = BABYLON.Color3.Black();
+                    sm.material = sMat; sm.isPickable = false; sm.receiveShadows = true;
+                    sm.position = this.ground(imageWorld([spec.x, spec.y]).add(new BABYLON.Vector3(0, 0.012, 0)));
+                    (this.mageSpecs ||= {})[key] = sm;
+                }
             }
             if (!c) {
                 const diameter = mk.ruin ? 0.36 : mk.tavern || mk.quest ? 0.34 : 0.48;
@@ -742,7 +755,11 @@ export class Board {
             if (!c.position.equalsWithEpsilon(target)) this.invalidateShadows();
             c.position = target;
         }
-        for (const k of Object.keys(this.markers)) if (!keep.has(k)) { disposeOwned(this.markers[k]); delete this.markers[k]; this.invalidateShadows(); }
+        for (const k of Object.keys(this.markers)) if (!keep.has(k)) {
+            disposeOwned(this.markers[k]); delete this.markers[k];
+            if (this.mageSpecs && this.mageSpecs[k]) { disposeOwned(this.mageSpecs[k]); delete this.mageSpecs[k]; }
+            this.invalidateShadows();
+        }
     }
 
     /** WASD (any keyboard layout: physical keys) pans the camera over the table, RTS style. */
@@ -773,14 +790,21 @@ export class Board {
     }
 
     focus(loc, radius = 7.5) {
+        if (loc == null) this.flyTo(this.camHome.target.clone(), this.camHome.radius, this.camHome.alpha, this.camHome.beta);
+        else this.flyTo(this.ground(pinWorld(loc).add(new BABYLON.Vector3(0, 0, 0.3))), radius, this.cam.alpha, Math.min(this.cam.beta, 0.95));
+    }
+
+    /** Camera asked for by the monster panel / board monster click: fly to a city (or the Dagon track). */
+    focusCity(loc, radius = 7.5) { this.focus(loc, radius); }
+
+    focusDagonTrack(track, radius = 7.5) {
+        this.flyTo(this.ground(dagonSpot(track)), radius, this.cam.alpha, Math.min(this.cam.beta, 0.95));
+    }
+
+    flyTo(target, radius, alpha, beta) {
         // Own tween: assigning cam.target would recompute alpha/beta/radius from the position.
         const cam = this.cam;
-        const to = {
-            target: loc == null ? this.camHome.target.clone() : this.ground(pinWorld(loc).add(new BABYLON.Vector3(0, 0, 0.3))),
-            radius: loc == null ? this.camHome.radius : radius,
-            alpha: loc == null ? this.camHome.alpha : cam.alpha,
-            beta: loc == null ? this.camHome.beta : Math.min(cam.beta, 0.95),
-        };
+        const to = { target, radius, alpha, beta };
         const from = { target: cam.target.clone(), radius: cam.radius, alpha: cam.alpha, beta: cam.beta };
         if (this.focusObs) this.scene.onBeforeRenderObservable.remove(this.focusObs);
         let t = 0;
