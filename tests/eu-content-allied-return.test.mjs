@@ -215,7 +215,9 @@ test('310-1A: a passed Castile chooses, then the actor receives the later reward
 test('14A-3: printed Disloyal Ally defers its CB and the next recipient until the owner returns the cubes', () => {
     const P = table(), m = P.s.mats[0]; m.influence = [];
     for (const seat of [1, 2]) P.s.mats[seat].alliances = [];
-    P.s.turn.age = 3; beginEvent(P, '14A-3'); success(answer(P, 'portugal'));
+    P.s.turn.age = 3; beginEvent(P, '14A-3');
+    // The printed Disloyal Ally is the only candidate (§16.3): the pick resolved
+    // itself; what waits is the owner returning the Allied Units.
     assert.equal(P.s.contentEvent.question.task.step.op, 'returnAlliedUnits');
     assert.equal((m.casusBelli || []).includes('portugal'), false);
     success(P.run(command(P))); finishChoices(P);
@@ -309,7 +311,10 @@ test('separate White Peace with an Active NPR requires real Total Victory; owner
 test('414-1A Keep Board Peace uses the same all-Allied deactivation, then continues the printed reward', () => {
     const P = table(['venice', 'france', 'castile']), m = P.s.mats[0], dip = m.monarch.dip;
     P.s.turn.age = 4; beginEvent(P, '414-1', 'A'); success(answer(P, 'yes'));
-    assert.equal(P.s.contentEvent.question.task.step.op, 'peaceBoard'); success(answer(P, 'main')); finishChoices(P);
+    // Peace is the printed answer alone (§16.3): the board-peace question resolved
+    // itself and the printed reward ran with it.
+    assert.equal(P.s.contentEvent, null);
+    finishChoices(P);
     assert.equal(P.s.wars.length, 0); assert.equal(black(m), 0); assert.equal(m.activeAllies.length, 0);
     assert.equal(m.alliances.length, 2); assert.equal(m.monarch.dip, dip, 'pay 1, then gain 1'); consistent(m);
 });

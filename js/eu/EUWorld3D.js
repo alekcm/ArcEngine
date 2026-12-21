@@ -967,9 +967,11 @@ const EUWorld3D = {
         }
         for (let i = 0; i < total; i++) {
             const free = s => placed.every(q => Math.hypot(q.x - s.x, q.z - s.z) >= gap);
-            // A cramped Area may require a marker just outside its outline;
-            // never stack markers or put them on a town as a fallback.
+            // Prefer a spot where the whole token fits inside, then a spot whose
+            // centre at least stays on the Area; only a cramped Area with no room
+            // at all lets a marker sit outside its outline — never on a town.
             let pick = candidates.find(s => this._insideArea(up, s.x, s.z, margin) && clear(s) && free(s))
+                || candidates.find(s => this._insideArea(up, s.x, s.z, 0) && clear(s) && free(s))
                 || candidates.find(s => clear(s) && free(s));
             if (!pick) {
                 for (let r=15; !pick; r++) for (let a=0; a<r*6; a++) {
@@ -1966,6 +1968,9 @@ const EUWorld3D = {
         return this._t('map.sea.' + slug, zoneName);
     },
     _addAtlasLabels() {
+        // The browser page loads EUBoardLabels.js before this file; headless
+        // tests build the same map without it and must still get their meshes.
+        if (typeof EUBoardLabels === 'undefined') return;
         for (const [key, fallback, lon, lat] of [
             ['map.realm.england', 'АНГЛИЯ', -2.3, 53.6], ['map.realm.france', 'ФРАНЦИЯ', 2.2, 46.2],
             ['map.realm.castile', 'КАСТИЛИЯ', -4.4, 40.2], ['map.realm.portugal', 'ПОРТУГАЛИЯ', -8.1, 39.5],

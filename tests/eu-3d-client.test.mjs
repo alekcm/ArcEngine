@@ -10,6 +10,7 @@ const EU_DATA = { realms: { realms: [
 ] } };
 globalThis.EU_DATA = EU_DATA;
 globalThis.EUPresentation = require('../js/eu/EUPresentation.js');
+globalThis.EUI18n = require('../js/eu/EUI18n.js');
 globalThis.EUNet = { seat: 0, code: 'TEST' };
 const EUGame3D = require('../js/eu/EUGame3D.js');
 

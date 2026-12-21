@@ -198,6 +198,8 @@ const EUHud = {
             </section>
             <aside id="eu-plan-notice" class="plan-notice" role="status" hidden></aside>
             <aside id="eu-bot-feed" class="eu-bot-feed" aria-live="polite" hidden></aside>
+            <div id="eu-decision" class="eu-decision" role="dialog" aria-modal="true" aria-label="Ваше решение" hidden></div>
+            <aside id="eu-wait-bar" class="eu-wait-bar" role="status" aria-live="polite" hidden><span class="eu-wait-pulse" aria-hidden="true"></span><span data-wait-text></span></aside>
             <aside id="eu-codex-tip" class="eu-codex-tip" role="tooltip" hidden></aside>
             <div id="eu-return-card" class="eu-return-card" hidden></div>
             <button type="button" id="eu-plan-restore" data-plan-restore hidden>Показать заготовленный ход</button>
@@ -221,6 +223,7 @@ const EUHud = {
             toast: q('#eu-toast'), roster: q('[data-roster]'), search: q('[data-search]'), results: q('[data-search-results]'),
             planRestore: q('#eu-plan-restore'), planNotice: q('#eu-plan-notice'), planConfirm: q('#eu-plan-confirm'), planConfirmBody: q('[data-plan-confirm-body]'), planButton: q('[data-plan-open]'), dialog: q('#eu-card-dialog'), dialogBody: q('[data-dialog-body]'), referenceCard: q('#eu-reference-card'), referenceBody: q('[data-reference-body]'), hover: q('#eu-hover'),
             codexTip: q('#eu-codex-tip'), returnCard: q('#eu-return-card'), botFeed: q('#eu-bot-feed'),
+            decision: q('#eu-decision'), waitBar: q('#eu-wait-bar'),
             realmRuler: q('[data-realm-ruler]'),
         };
         // Share the existing per-browser name with the classic lobby. Store
@@ -260,6 +263,11 @@ const EUHud = {
         hud.addEventListener('mouseout', event => { this._activityPointer(event, false); this._codexOut(event); });
         if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => this._positionActivityFeed());
         if (typeof ResizeObserver !== 'undefined' && this._els.guide) { this._activityResize = new ResizeObserver(() => this._positionActivityFeed()); this._activityResize.observe(this._els.guide); }
+        // The 10-second countdown of a top notification only runs while the tab is
+        // actually being looked at: hidden or in the background — time stands still.
+        if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => {
+            for (const item of this._botFeedItems || []) document.hidden ? this._pauseActivity(item.id) : this._resumeActivity(item.id);
+        });
         hud.addEventListener('keydown', event => {
             if (event.key !== 'Enter' && event.key !== ' ') return;
             const tEl = /** @type {any} */ (event.target);
@@ -1233,10 +1241,11 @@ const EUHud = {
         el.hidden = false; this._positionActivityFeed();
     },
     _positionActivityFeed() {
-        const feed = this._els?.botFeed, guide = this._els?.guide;
+        const feed = this._els?.botFeed, guide = this._els?.guide, waitBar = this._els?.waitBar;
         if (!feed || !feed.style) return;
         const bottom = guide && !guide.hidden && typeof guide.getBoundingClientRect === 'function' ? guide.getBoundingClientRect().bottom : 0;
-        feed.style.top = Math.max(96, Math.ceil(bottom + 8)) + 'px';
+        const waitBottom = waitBar && !waitBar.hidden && typeof waitBar.getBoundingClientRect === 'function' ? waitBar.getBoundingClientRect().bottom : 0;
+        feed.style.top = Math.max(96, Math.ceil(bottom + 8), Math.ceil(waitBottom + 8)) + 'px';
         feed.style.maxHeight = `min(44vh, calc(100vh - ${Math.max(96, Math.ceil(bottom + 8)) + 12}px))`;
     },
 
@@ -2119,7 +2128,12 @@ const EUHud = {
         const event = this.root.querySelector('[data-content-event]');
         const missions = this.root.querySelector('#eu-missions');
         const hasCUI = typeof EUContentUI !== 'undefined';
-        if (event && hasCUI) event.innerHTML = EUContentUI.battles(view) + EUContentUI.event(view) + EUContentUI.trade(view) + EUContentUI.peace(view);
+        const pending = view.eventResolution, decision = pending && pending.decision;
+        const center = this._els && this._els.decision;
+        // A decision the player must take is shown in the CENTER of the screen,
+        // never buried in the right drawer; everything else stays in the drawer.
+        if (event && hasCUI) event.innerHTML = EUContentUI.battles(view) + (decision ? '' : EUContentUI.event(view)) + EUContentUI.trade(view) + EUContentUI.peace(view);
+        if (center && hasCUI) { center.innerHTML = decision ? EUContentUI.event(view) : ''; center.hidden = !decision; }
         // The revealed Trade Cards are laid out in the middle of the table, as cards.
         const tradeBox = this.root.querySelector('#eu-trade-table'), tradeBody = this.root.querySelector('[data-trade-table]');
         if (tradeBox && tradeBody && hasCUI && EUContentUI.tradeTable) {
@@ -2135,12 +2149,26 @@ const EUHud = {
         const send = command => { if (this._onContent) this._onContent(command); };
         if (hasCUI) {
             if (event) EUContentUI.bind(event, send);
+            if (center && decision) EUContentUI.bind(center, send);
             if (tradeBody && tradeBody.innerHTML) EUContentUI.bind(tradeBody, send);
             if (missions) EUContentUI.bind(missions, send);
             if (diplomacy) EUContentUI.bind(diplomacy, send);
         }
+        // A decision with nothing left to choose (single variant, every target
+        // forced by the card) is answered once, right here — no confirm click.
+        // A saved draft that still matches waits for its own confirm button.
+        if (decision && hasCUI && center && !(view.preparedEvent && view.preparedEvent.event === pending.id && view.preparedEvent.matches)) {
+            const autoKey = decision.token != null ? 't' + decision.token : 'l' + pending.id + ':' + (decision.variants || []).map(v => v.id).join('|');
+            if (this._autoAnswered !== autoKey) {
+                const auto = EUContentUI.autoAnswer(decision);
+                if (auto) {
+                    this._autoAnswered = autoKey;
+                    send({ t: 'answerEvent', event: pending.id, ...(decision.token == null ? {} : { decision: Number(decision.token) }), ...auto });
+                }
+            }
+        }
         const ownBattle = (view.battles || []).some(b => b.open && b.mine);
-        if (view.eventResolution?.decision || view.eventResolution?.preview || view.eventResolution?.canWithdraw || view.trade?.pending?.length || ownBattle) this.setTab('events');
+        if ((decision && !center) || view.eventResolution?.preview || view.eventResolution?.canWithdraw || view.trade?.pending?.length || ownBattle) this.setTab('events');
         if (newDecision && this._els.events) this._els.events.scrollTop = 0;
         const eventsNeeded = Number(view.events?.perRound) || 1;
         const eventsTaken = Number(seat != null && view.action?.events?.[seat]) || 0;
@@ -2151,6 +2179,28 @@ const EUHud = {
         const msDot = this.root.querySelector('[data-mission-alert]'); if (msDot) msDot.hidden = !missionReady;
         const drDot = this.root.querySelector('[data-drawer-alert]'); if (drDot) drDot.hidden = !(eventAlert || missionReady);
         if (this.root.classList) this.root.classList.toggle('needs-event', eventAlert);
+        this.setWaitBar(this._waitText(view));
+    },
+    /** The top window while another seat answers: a status, not a toast — it
+     *  stays until the decision is made. */
+    setWaitBar(text) {
+        const bar = this._els && this._els.waitBar;
+        if (!bar) return;
+        const value = text || '';
+        const span = bar.querySelector && bar.querySelector('[data-wait-text]');
+        if (span && span.textContent !== value) span.textContent = value;
+        bar.hidden = !value;
+        this._positionActivityFeed();
+    },
+    _waitText(view) {
+        const pending = view && view.eventResolution;
+        if (!pending || pending.waitingBattle || pending.decision) return '';
+        const mySeat = this._mySeat(view);
+        if (mySeat != null && Number(pending.seat) === Number(mySeat)) return '';
+        const seat = (view.seats || []).find(s => Number(s.seat) === Number(pending.seat));
+        const name = (seat && seat.name) || 'Игрок';
+        const what = pending.wait || pending.title || '';
+        return 'Ожидание: ' + name + ' принимает решение' + (what ? ': ' + what : '');
     },
     _renderWarsBlock(view) {
         const P = EUPresentation, L = (k, v) => t(k, v);

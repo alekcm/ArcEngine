@@ -260,8 +260,10 @@ for (const discount of [false, true]) test('DIP-03 New Alliance resolves removal
     const expected = discount ? 3 : 4;
     assert.equal(view(P, 0).hand[0].price.power.dip, expected);
     success(P.run({ ...cmd, reward: 'bavaria' })); assert.equal(P.s.mats[0].monarch.dip, 8 - expected); assert.equal(P.s.mats[0].ducats, 28);
-    assert.equal(P.s.turn.seat, 0); assert.equal(P.s.contentEvent.question.task.step.stage, 'remove');
-    success(answer(P, 'resolve', { pick: [JSON.stringify(['france', 'BAVARIA & SWABIA']), JSON.stringify(['france', 'BAVARIA & SWABIA'])] }));
+    assert.equal(P.s.turn.seat, 0);
+    // The removal takes every cube the stage states (§16.3), so it resolved
+    // with the play itself; what waits is the placement.
+    assert.equal(P.s.contentEvent.question.task.step.stage, 'add');
     const Q = reload(P); const finish = X => success(answer(X, 'resolve', { pick: ['BAVARIA & SWABIA', 'BAVARIA & SWABIA'] })); finish(P); finish(Q);
     assert.deepEqual(plain(P.s), plain(Q.s)); assert.equal(P.s.contentEvent, null); assert.equal(P.s.turn.seat, 1);
     assert.deepEqual(plain(P.s.mats[0].alliances), ['bavaria']); assert.deepEqual(plain(P.s.mats[1].alliances), []);
@@ -281,7 +283,9 @@ for (const mode of ['war', 'full', 'tie', 'active']) test('DIP-03 still resolves
 });
 
 test('DIP-03 choices reject foreign seats, excess cubes, unrelated Areas and stale cube counts atomically', () => {
-    const P = table(), cmd = card(P, 'DIP-03-1'); inf(P, 1, 'BAVARIA & SWABIA', 2);
+    // One cube beyond the card's cost keeps the removal a form to reject (§16.3
+    // resolves only the saturated answer).
+    const P = table(), cmd = card(P, 'DIP-03-1'); inf(P, 1, 'BAVARIA & SWABIA', 3);
     success(P.run({ ...cmd, realm: 'bavaria' }));
     const pick = Array(2).fill(JSON.stringify(['france', 'BAVARIA & SWABIA']));
     reject(P, command(P, 'resolve', { targets: { pick } }), 1);
@@ -365,7 +369,9 @@ test('DIP-04 foreign Vassal/full supply and New Alliance shared cube limits are 
     reject(P, { ...cmd, realm: 'bavaria' }); assert.ok(!view(P, 0).hand[0].play.variants.some(v => v.id === 'bavaria'));
     const Q = table(), next = card(Q, 'DIP-03-1'); inf(Q, 0, 'BAVARIA & SWABIA', 3); inf(Q, 1, 'BAVARIA & SWABIA', 2);
     success(Q.run({ ...next, realm: 'bavaria' })); success(answer(Q, 'resolve', { pick: Array(2).fill(JSON.stringify(['france', 'BAVARIA & SWABIA'])) }));
-    assert.equal(Q.s.contentEvent.question.count, 2); success(answer(Q, 'resolve', { pick: ['BAVARIA & SWABIA', 'BAVARIA & SWABIA'] }));
+    // Both remaining free slots in the area take the placement (§16.3), so the
+    // rest of the card resolved with the removal itself.
+    assert.equal(Q.s.contentEvent, null);
     assert.equal(cubes(Q, 0, 'BAVARIA & SWABIA'), 5); assert.equal(cubes(Q, 1, 'BAVARIA & SWABIA'), 0);
 });
 

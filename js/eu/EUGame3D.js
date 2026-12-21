@@ -813,7 +813,12 @@ const EUGame3D = {
         else if (turnPhase === 'action' && Number(view.turn?.seat) === Number(this.playerSeat) && !mat.hasPassed) notice = `turn:${mark}:${view.turn.seat}`;
         if (notice && notice !== previousNotice) {
             this.hud.toast(pendingDecision ? 'Примите решение — оно ожидает вашего выбора.' : turnPhase === 'draw' ? 'Начало раунда: возьмите карты.' : 'До вас дошёл ход.');
-            if (typeof Sound3D !== 'undefined' && Sound3D.play) Sound3D.play('assets/sounds/step.wav');
+            // One chime when the turn starts, a different one for a mandatory
+            // popup (an event answer, a ruler swap) — never the same signal.
+            if (typeof Sound3D !== 'undefined' && Sound3D.play) {
+                if (pendingDecision) Sound3D.play('assets/sounds/decision.wav');
+                else Sound3D.play('assets/sounds/turn.wav');
+            }
         }
         this._noticeKey = notice;
         const isHost = !!(seat && seat.host);
@@ -1028,7 +1033,8 @@ const EUGame3D = {
             if (ownBattle.retreatOptions?.length) btns.push({ label: T('action.retreat', null, 'Отступить'), act: 'retreat' });
             banner = { tone: 'urgent', icon: 'swords', text: T('guide.battle', { where: EUPresentation.area(ownBattle.where) }), buttons: btns };
         } else if (v.eventResolution?.decision) {
-            banner = { tone: 'urgent', icon: 'book', text: T('guide.eventDecision'), buttons: [{ label: T('guide.openEvents'), openTab: 'events', primary: true }] };
+            // The decision itself is a centered dialog — the banner only reminds.
+            banner = { tone: 'urgent', icon: 'book', text: T('guide.eventDecision') };
         } else if (v.trade?.pending?.length) {
             banner = { tone: 'urgent', icon: 'coin', text: T('guide.tradePending'), buttons: [{ label: T('guide.openTrade'), openTab: 'events', primary: true }] };
         } else if (v.eventResolution?.canWithdraw) {

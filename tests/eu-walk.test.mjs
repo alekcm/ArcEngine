@@ -441,6 +441,10 @@ test('обход: четыре раунда всеми командами, ка�
                 act(2, { t: 'takeLoan' }, { must: false });
                 act(2, { t: 'repayLoan' }, { must: false });
                 act(2, { t: 'cutCosts', kind: 'unit', index: 0, count: 1 }, { must: false });
+                // The income preference itself: the walk keeps auto-collection
+                // off, so its manual collect and the Phase 4 cuts above stay the
+                // road every Round takes.
+                act(0, { t: 'setAutoIncome', enabled: false }, { must: false });
             }
             act(0, { t: 'nextPhase' });
         }

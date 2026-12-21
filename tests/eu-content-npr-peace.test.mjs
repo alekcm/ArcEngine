@@ -259,9 +259,10 @@ test('Influence displacement refreshes each saved choice and cannot remove a fou
     P.s.mats[0].influence = []; P.s.mats[1].influence = [{ area: 'SJÆLLAND & FYN', value: 3 }]; P.s.mats[2].influence = [{ area: 'SJÆLLAND & FYN', value: 2 }];
     success(settle(P, 'succession')); success(answer(P, 'yes'));
     for (let i = 0; i < 3; i++) success(answer(P, 'france'));
-    assert.deepEqual(plain(P.s.contentEvent.question.choices.map(c => c.id)), ['castile']);
+    // France's last cube exhausted the owner, so the only remaining owner's
+    // cube displaced itself (§16.3): a fourth 'france' is no longer offered.
     reject(P, { t: 'answerEvent', event: P.s.contentEvent.id, decision: P.s.contentEvent.question.token, reward: 'france' });
-    success(answer(P, 'castile')); finishChoices(P);
+    success(answer(P, 'yes')); finishChoices(P);
     assert.equal(Object.values(P.s.mats).flatMap(m => m.influence).filter(i => i.area.toUpperCase() === 'SJÆLLAND & FYN').reduce((n, i) => n + i.value, 0), 5);
 });
 test('Intro scenario forbids Advanced Peace Terms in BOTH the shared eligibility and the command', () => {

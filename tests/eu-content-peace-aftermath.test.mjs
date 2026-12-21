@@ -232,8 +232,10 @@ test('D4 waits for consent and ALL players\' Remaining Wars, then sees the final
 for (const source of ['peace', 'election', 'alliedReturn']) test('saved ' + source + ' decision is not overwritten by ready D4 work', () => {
     const P = table(); tie(P);
     P.s.peace.resolution = { age: P.s.turn.age, round: P.s.turn.round, order: [0, 1, 2], index: 3, stage: 'done', botHandled: [] };
+    // Two options keep the synthetic decision a decision — §16.3 would resolve
+    // a single-answer question on the spot.
     P.s.contentEvent = { version: P.get('EURulesData').EVENT.SCRIPT_VERSION, source, id: 'PENDING:' + source, title: source,
-        actor: 0, tasks: [{ who: 'austria', scope: 'root', step: { op: 'choice', choices: [{ id: 'finish', steps: [] }] } }],
+        actor: 0, tasks: [{ who: 'austria', scope: 'root', step: { op: 'choice', choices: [{ id: 'finish', steps: [] }, { id: 'hold', steps: [] }] } }],
         qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [] };
     success(P.get('scriptRun')(P.s)); const id = P.s.contentEvent.id;
     success(P.run({ t: 'say', text: 'waiting' })); assert.equal(P.s.contentEvent.id, id);

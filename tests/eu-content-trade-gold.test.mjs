@@ -64,16 +64,23 @@ for (const payment of ['adm', 'interest']) test('T11-1: the active recipient cho
 });
 
 test('without ADM only Interest is legal; wrong, forged, foreign and stale answers are atomic', () => {
-    const P = table(); P.s.mats[0].monarch.adm = 0; gold(P);
+    // Without ADM the payment has exactly one legal answer, so it resolved
+    // itself (§16.3) — no form was ever left to answer wrong.
+    const A = table(); A.s.mats[0].monarch.adm = 0; gold(A);
+    assert.equal(A.s.contentEvent, null);
+    assert.equal(A.s.mats[0].monarch.adm, 0); assert.equal(A.s.mats[0].interest.length, 1);
+    // With ADM the decision is real, and the wrong, forged, foreign and stale
+    // answers stay atomic there.
+    const P = table(); gold(P);
     const p = P.s.contentEvent, q = p.question;
-    assert.deepEqual(plain(q.choices.map(c => c.id)), ['interest']);
+    assert.ok(q.choices.some(c => c.id === 'interest'));
     const cmd = { t: 'answerEvent', event: p.id, decision: q.token, reward: 'interest' };
-    reject(P, { ...cmd, reward: 'adm' }); reject(P, { ...cmd, reward: 'no' }); reject(P, cmd, 1);
+    reject(P, { ...cmd, reward: 'no' }); reject(P, cmd, 1);
     reject(P, { ...cmd, targets: { tax: [100] } }); reject(P, { ...cmd, action: { t: 'takeLoan' } });
     const Q = reload(P), rng = P.s.rng;
     for (const R of [P, Q]) success(R.run(cmd));
     assert.equal(JSON.stringify(P.s), JSON.stringify(Q.s)); assert.equal(P.s.rng, rng);
-    assert.equal(P.s.mats[0].monarch.adm, 0); assert.equal(P.s.mats[0].interest.length, 1); reject(P, cmd);
+    assert.equal(P.s.mats[0].monarch.adm, 3); assert.equal(P.s.mats[0].interest.length, 1); reject(P, cmd);
 });
 
 for (const tax of [19, 20, 21]) test('strict Gold threshold uses Base Tax, not Authority or Treasury (' + tax + ' tax, 10 income)', () => {

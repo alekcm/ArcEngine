@@ -199,9 +199,12 @@ test('Industrial Revolution: when all pass, a free Trade (any Merchant, from the
     success(Q.run({ t: 'pass' }, 0));
     const q2 = t.contentEvent.question;
     success(Q.run({ t: 'answerEvent', event: t.contentEvent.id, decision: q2.token, reward: 'trade' }, 0));
-    assert.equal(t.contentEvent?.question?.kind, 'action'); assert.deepEqual([...t.trade.cards].sort(), ['T-05', 'T-06', 'T-07']);
+    // Every Merchant is already activated, so no card is offered and the
+    // printed decline is the only legal answer (§16.3): the free Trade
+    // resolved itself and the cards went back to the discard pile.
+    assert.equal(t.contentEvent, null);
+    assert.deepEqual([...t.tradeDeck.discard].sort(), ['T-05', 'T-06', 'T-07']);
     assert.equal(n.monarch.dip, 0, 'бесплатное действие');
-    success(Q.run({ t: 'answerEvent', event: t.contentEvent.id, decision: t.contentEvent.question.token, reward: 'decline' }, 0));
     assert.equal(t.turn.phase, 'peace');
 });
 
@@ -211,7 +214,9 @@ test('Instant effects: Free Trade / Trade Privileges take a free Trade Action, S
     // Free Trade: the question is the Trade Action's table, no DIP spent.
     let P = fresh(), s = P.s, m = s.mats[0], fx = P.get('ideaInstantEffect'), run = P.get('runRuleProcedures');
     m.monarch.dip = 0; fx(s, m, faceOf(P, 'Free Trade')); success(run(s));
-    assert.equal(s.contentEvent?.question?.kind, 'action'); assert.equal(s.trade.cards.length, 3); assert.equal(m.monarch.dip, 0);
+    // The table offers no card here, so the printed decline is the only legal
+    // answer (§16.3): the free Trade resolved itself without spending DIP.
+    assert.equal(s.contentEvent, null); assert.equal(m.monarch.dip, 0);
     // Trade Privileges: an exhausted Merchant is refreshed first.
     P = fresh(); s = P.s; m = s.mats[0]; fx = P.get('ideaInstantEffect'); run = P.get('runRuleProcedures');
     const mark = s.turn.age + '.' + s.turn.round, mine = P.R.merchantTable(s)[0]; for (const mc of mine) mc.usedRound = mark;

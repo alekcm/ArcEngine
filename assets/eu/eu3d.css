@@ -1467,6 +1467,19 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .bot-feed-item.is-urgent { border-color: #f0c85e; background: #2d2512f2; color: #fff3cc; }
 .bot-feed-item em { font-style: normal; color: #d8c89e; }
 
+/* ── The mandatory decision, in the CENTER of the screen ───────────────────── */
+#eu-decision { position: fixed; inset: 0; z-index: 55; display: flex; align-items: center; justify-content: center; padding: 24px; background: #061318a6; pointer-events: auto; }
+#eu-decision[hidden] { display: none; }
+#eu-decision .content-event { width: min(760px, 100%); max-height: min(84vh, 900px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8c9c7633 transparent; padding: 18px 22px 20px; background: #10232bf7; border: 1px solid #d8bc7b99; border-radius: 4px; box-shadow: 0 24px 70px #000c, inset 0 0 0 5px #0e1b2033; }
+#eu-decision .content-event > :last-child { margin-bottom: 0; }
+
+/* ── Waiting on ANOTHER player's decision: a top window, not a toast ───────── */
+#eu-wait-bar { position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 19; display: flex; align-items: center; gap: 9px; max-width: min(720px, calc(100vw - 40px)); padding: 8px 16px; border-radius: 3px; background: #142a30f5; border: 1px solid #b5a36f99; box-shadow: 0 6px 18px #051216a0; color: #f3ead0; font: 500 11.5px/1.4 var(--sans); pointer-events: none; }
+#eu-wait-bar[hidden] { display: none; }
+#eu-wait-bar .eu-wait-pulse { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: #e8c66a; animation: eu-wait-pulse 1.6s ease-in-out infinite; }
+@keyframes eu-wait-pulse { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #eu-wait-bar .eu-wait-pulse { animation: none; } }
+
 
 
 

@@ -221,7 +221,9 @@ test('309-1A: Military Reforms from the discard replaces a chosen Display, costs
     m.display = [{ id: 'DIP-05-1', uses: 4 }, { id: 'ADM-01-1', uses: 3 }];
     P.s.decks.MIL.draw = P.s.decks.MIL.draw.filter(id => id !== 'MIL-05-1'); P.s.decks.MIL.discard = ['MIL-05-1'];
     const ducats = m.ducats, stability = m.stability, mil = m.monarch.mil;
-    beginEvent(P, '309-1', 'A'); success(answer(P, 'yes')); success(answer(P, '0')); success(answer(P, 'MIL-05-1'));
+    beginEvent(P, '309-1', 'A'); success(answer(P, 'yes')); success(answer(P, '0'));
+    // The only available Reform card (MIL-05-1) was a single legal pick: §16.3
+    // makes it no choice, so it resolved itself — what waits is the real one.
     assert.deepEqual(plain(P.s.contentEvent.question.choices.map(c => c.id)), ['DIP-05-1', 'ADM-01-1']);
     assert.equal(P.View.build(P.s, 1).eventResolution.decision, undefined);
     success(answer(P, 'ADM-01-1')); finishChoices(P);
@@ -293,8 +295,9 @@ test('204-1A: mandatory free Declare War cannot be declined or retargeted and do
     for (const seat of [0, 1]) { units(P, seat, []); P.s.mats[seat].alliances = []; }
     const mil = m.monarch.mil, mp = m.manpowerAvailable;
     beginEvent(P, '204-1', 'A');
-    assert.deepEqual(plain(P.s.contentEvent.question.choices.map(c => c.id)), ['yes']);
-    reject(P, decision(P, 'no')); success(answer(P, 'yes'));
+    // The printed step offers only "yes": §16.3 resolves it without a click, and
+    // the mandatory Declare War stays — the target realm is a real choice.
+    assert.deepEqual(plain(P.s.contentEvent.question.choices.map(c => c.id)), ['perform']);
     assert.equal(P.R.pendingEventView(P.s, 0).decision.variants.some(v => v.id === 'decline'), false);
     reject(P, decision(P, 'perform', { t: 'declareWar', realm: 'austria' }));
     success(answer(P, 'perform', null, { t: 'declareWar', realm: 'venice' })); finishChoices(P);

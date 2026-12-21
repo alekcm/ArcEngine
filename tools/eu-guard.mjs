@@ -199,7 +199,7 @@ gates.push({
         // coordinates and sizes, checked by the geometry test of EUIcons.
         const VISUAL = new Set(['EUIcons.js', 'EUApp.js', 'EUView.js', 'EUNet.js', 'EUState.js',
             'EUAtlasData.js', 'EUCardArt.js', 'EUPresentation.js',
-            'EUMap.js', 'EUWorld3D.js', 'EUHud.js', 'EUClient.js', 'EUGame3D.js', 'main_eu3d.js']);
+            'EUMap.js', 'EUBoardLabels.js', 'EUWorld3D.js', 'EUHud.js', 'EUClient.js', 'EUGame3D.js', 'main_eu3d.js']);
         for (const raw of sources(files)) {
             if (raw.name === 'EURulesData.js' || raw.name === 'EUData.js' || VISUAL.has(raw.name)) continue;
             const f = { ...raw, src: noText(raw.src) };

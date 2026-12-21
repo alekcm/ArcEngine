@@ -215,6 +215,24 @@ const EUContentUI = {
         const html = row('Атака', d.attacker, d.atkHits) + row('Оборона', d.defender, d.defHits);
         return html ? `<div class="battle-dice">${html}</div>` : '';
     },
+    /** The answer for a decision with a single variant and no free picks: every
+     *  target is forced by the card, so there is nothing left to click. Returns
+     *  null when the player still has a real choice (or a draft to confirm). */
+    autoAnswer(decision) {
+        if (!decision || decision.action || (decision.variants || []).length !== 1) return null;
+        const variant = decision.variants[0];
+        if (variant.action) return null;
+        const targets = {};
+        for (const c of variant.choices || []) {
+            const options = c.options || [];
+            if (!c.count || !options.length) continue;
+            if (c.when) return null;
+            if (options.length <= 1) continue;
+            if (c.optional || c.repeated || c.count < options.length) return null;
+            targets[c.key] = options.slice();
+        }
+        return { reward: variant.id, targets };
+    },
     event(view) {
         const pending = view && view.eventResolution;
         if (!pending) return '';
@@ -533,6 +551,19 @@ const EUContentUI = {
         for (const button of root.querySelectorAll('[data-confirm-event-draft]')) button.addEventListener('click', () => send({ t: 'confirmEventDraft' }));
         for (const button of root.querySelectorAll('[data-discard-event-draft]')) button.addEventListener('click', () => send({ t: 'discardEventDraft' }));
         for (const form of root.querySelectorAll('[data-content-form]')) {
+            const submitForm = () => {
+                const reward = form.querySelector('[data-content-reward]').value, targets = {};
+                for (const input of form.querySelectorAll('[data-content-target]')) {
+                    if (input.disabled || !input.value) continue;
+                    (targets[input.dataset.contentTarget] = targets[input.dataset.contentTarget] || []).push(input.value);
+                }
+                const t = form.dataset.contentForm, id = form.dataset.contentId;
+                const active = Array.from(form.querySelectorAll('[data-content-variant]')).find(field => !field.hidden);
+                const action = active && active.querySelector('[data-action-command]');
+                send({ t, ...(t === 'answerEvent' ? { event: id } : t === 'playCard' ? { instance: id } : { id }), reward, targets,
+                    ...(form.dataset.contentDecision == null ? {} : { decision: Number(form.dataset.contentDecision) }),
+                    ...(action ? { action: { t: action.dataset.actionCommand, ...this.readAction(action.querySelector('[data-action-group]')) } } : {}) });
+            };
             const change = () => {
                 const reward = form.querySelector('[data-content-reward]').value;
                 for (const button of form.querySelectorAll('[data-content-pick]')) button.setAttribute('aria-pressed', String(button.dataset.contentPick === reward));
@@ -555,25 +586,21 @@ const EUContentUI = {
                 if (button.hasAttribute('data-content-pick')) {
                     form.querySelector('[data-content-reward]').value = button.dataset.contentPick; change();
                     if (['answerEvent', 'prepareEventAnswer'].includes(form.dataset.contentForm)) send({ t: 'eventMapVariantChanged' });
+                    // Picking a variant that needs no further input IS the answer:
+                    // one click instead of pick + confirm (never for a saved draft).
+                    if (form.dataset.contentForm === 'answerEvent' && !form.closest('.content-event')?.querySelector('[data-confirm-event-draft]')) {
+                        const active = Array.from(form.querySelectorAll('[data-content-variant]')).find(field => !field.hidden);
+                        const needsUser = active && (active.querySelector('[data-action-command]')
+                            || Array.from(active.querySelectorAll('[data-content-target]')).some(select => !select.disabled && (select.options.length > 1 || !select.value)));
+                        const submit = form.querySelector('[type="submit"]');
+                        if (active && !needsUser && submit && !submit.disabled) submitForm();
+                    }
                 }
                 if (button.hasAttribute('data-action-add')) { const list = button.parentElement.querySelector('[data-action-rows]'); list.appendChild(list.firstElementChild.cloneNode(true)); change(); }
                 if (button.hasAttribute('data-action-remove')) { const row = button.closest('[data-action-row]'); if (row.parentElement.children.length > 1) row.remove(); }
             });
             change();
-            form.addEventListener('submit', event => {
-                event.preventDefault();
-                const reward = form.querySelector('[data-content-reward]').value, targets = {};
-                for (const input of form.querySelectorAll('[data-content-target]')) {
-                    if (input.disabled || !input.value) continue;
-                    (targets[input.dataset.contentTarget] = targets[input.dataset.contentTarget] || []).push(input.value);
-                }
-                const t = form.dataset.contentForm, id = form.dataset.contentId;
-                const active = Array.from(form.querySelectorAll('[data-content-variant]')).find(field => !field.hidden);
-                const action = active && active.querySelector('[data-action-command]');
-                send({ t, ...(t === 'answerEvent' ? { event: id } : t === 'playCard' ? { instance: id } : { id }), reward, targets,
-                    ...(form.dataset.contentDecision == null ? {} : { decision: Number(form.dataset.contentDecision) }),
-                    ...(action ? { action: { t: action.dataset.actionCommand, ...this.readAction(action.querySelector('[data-action-group]')) } } : {}) });
-            });
+            form.addEventListener('submit', event => { event.preventDefault(); submitForm(); });
         }
         for (const form of root.querySelectorAll('[data-mission-replace]')) form.addEventListener('submit', event => {
             event.preventDefault();

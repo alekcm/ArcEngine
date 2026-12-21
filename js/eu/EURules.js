@@ -17598,6 +17598,50 @@ function scriptBotDecision(state, q) {
     throw new Error('нет автоматического ответа на ' + q.kind);
 }
 
+/** §16.3 "you must pick the other option": an event question whose every legal
+ * answer is the same single outcome is not a decision. Returns the answer command
+ * for it, or null when the seat genuinely decides (the question stays pending).
+ * Deliberately conservative — an unknown shape, an optional count or an unbounded
+ * row always falls back to asking the player. */
+function scriptForcedAnswer(state, q0) {
+    const q = relationGainQuestion(state, q0), base = { decision: q.token };
+    if (q.kind === 'choice') return q.choices.length === 1 ? { ...base, reward: q.choices[0].id } : null;
+    if (q.kind === 'botOrder') return q.count === 1 && q.choices.length === 1 ? { ...base, targets: { pick: [q.choices[0].id] } } : null;
+    if (q.kind === 'targets') {
+        if (q.optional && (q.minimum || 0) < q.count) return null;
+        if (!q.count || !q.choices.length) return null;
+        let pick;
+        if (!q.repeated) {
+            if (q.count !== q.choices.length) return null;
+            pick = q.choices.map(c => c.id);
+        } else {
+            // One saturated answer: every row states how much it takes and all of
+            // it is taken (Influence placement fills every free slot).
+            if (!q.choices.every(c => c.limit != null) || q.count !== q.choices.reduce((n, c) => n + c.limit, 0)) return null;
+            pick = q.choices.flatMap(c => Array(c.limit).fill(c.id));
+        }
+        // The alliance/relation and return forms read `reward: 'resolve'` from
+        // every targets answer, including this automatic one.
+        return { ...base, reward: 'resolve', targets: { pick } };
+    }
+    if (q.kind === 'legacy') {
+        const targets = {};
+        for (const c of q.targets || []) {
+            if (!c.count || c.options.length <= 1) continue;
+            if (c.repeated || c.count < c.options.length) return null;
+            targets[c.key] = c.options.slice();
+        }
+        return { ...base, reward: 'resolve', targets };
+    }
+    if (q.kind === 'action') {
+        if (q.choices.length !== 1) return null;
+        const only = q.choices[0];
+        if (only.command) return { ...base, reward: only.id, action: only.command };
+        return only.id === 'decline' ? { ...base, reward: 'decline' } : null;
+    }
+    return null;
+}
+
 const SCRIPT_SELECTOR_OPS = ['select', 'unrest', 'claim', 'removeClaim', 'influence', 'develop', 'faith', 'rebels', 'relation', 'province', 'succession', 'expand', 'dnpr', 'war', 'removeHoldings', 'crusade', 'truce', 'endAlliance', 'cb', 'removeTruce', 'removeOpponentTokens', 'removeInfluenceOf'];
 function scriptRun(state) {
     let iterations = 0;
@@ -17609,7 +17653,14 @@ function scriptRun(state) {
         if (!p.question && !p.waitingBattle && state.alliedReturnQueue?.length) p.tasks.unshift(...state.alliedReturnQueue.splice(0));
         if (p.question) {
             const bot = state.mats[p.question.seat]?.bot;
-            if (!bot) return { ok: true, log: { kind: 'eventPending', data: { event: p.id, seat: p.question.seat } } };
+            if (!bot) {
+                // §16.3: a question with exactly one legal answer is no choice at
+                // all — it resolves here, so the player never faces a form whose
+                // every field is already decided for them.
+                const forced = scriptForcedAnswer(state, p.question);
+                if (forced) { scriptAnswer(state, forced, true); continue; }
+                return { ok: true, log: { kind: 'eventPending', data: { event: p.id, seat: p.question.seat } } };
+            }
             scriptAnswer(state, scriptBotDecision(state, p.question), true);
             continue;
         }
@@ -17810,18 +17861,27 @@ function scriptChoiceLabel(steps) {
         return contentStepLabel(step);
     }).filter(Boolean).join('; ') || 'Без дополнительного действия';
 }
+/** The public one-line summary of what a pending decision asks — never the
+ * private targets, only the printed question, for other players' wait bars. */
+function waitLabel(label) {
+    return String(Array.isArray(label) ? label.join(' · ') : label || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+}
 function scriptView(state, seat) {
     const p = state.contentEvent, q = relationGainQuestion(state, p.question), card = eventById(p.id) || { title: p.title, text: p.title, options: [] };
-    const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle, ...(p.option ? { option: p.option } : {}) };
+    const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle, ...(p.option ? { option: p.option } : {}),
+        wait: /** @type {string|undefined} */ (undefined) };
     if (p.source === 'diplomacy' && p.actor === seat && !p.offer.accepted) {
         Object.assign(out, { canWithdraw: true, summary: p.offer.contract === 1 ? diplomaticDealLabel(state, p.offer) : q?.task.step.label });
     }
+    const label = (p.source === 'peaceOffer' && !p.offer.accepted ? peaceOfferLabel(state, p.offer)
+        : q && (q.task.step.label || card.options?.find(o => o.key === p.option)?.text)) || card.text || card.title;
     if (!q || seat !== q.seat) {
+        // A waiting player is told WHAT is being decided at the top of the screen,
+        // while the private targets stay with the seat that answers.
+        if (q && !p.waitingBattle) out.wait = waitLabel(label);
         const preview = scriptGroupPreview(state, seat);
         return preview ? { ...out, preview } : out;
     }
-    const label = p.source === 'peaceOffer' && !p.offer.accepted ? peaceOfferLabel(state, p.offer)
-        : q.task.step.label || card.options?.find(o => o.key === p.option)?.text || card.text || card.title;
     const short = q.task.step.op === 'realmReligion' ? { marriage: 'Снять один брак', remove: 'Снять влияние', place: 'Разместить влияние', unrest: 'Добавить беспокойство' }[q.task.step.stage]
         : q.task.step.op === 'realmCutTies' ? 'Снять влияние бывшего союзника' : null;
     const variants = q.kind === 'choice' ? q.choices.map(c => ({ id: c.id,
@@ -21129,7 +21189,8 @@ function pendingEventView(state, seat) {
     if (!pending) return null;
     if (pending.version === EURulesData.EVENT.SCRIPT_VERSION) return scriptView(state, seat);
     const card = eventById(pending.id), recipient = pending.queue[0];
-    const publicPart = { id: pending.id, title: card.title, seat: recipient, actor: pending.actor };
+    const publicPart = { id: pending.id, title: card.title, seat: recipient, actor: pending.actor,
+        wait: waitLabel((card.options || []).map(o => o.text).filter(Boolean).join(' / ') || card.title) };
     if (!pending.queue.includes(seat) || !state.mats[seat] || state.mats[seat].bot) return publicPart;
     const mat = state.mats[seat];
     const decision = { group: 'legacy:' + pending.id, text: card.text, variants: recipientEventVariants(state, card, mat).map(v => ({
@@ -21170,7 +21231,7 @@ function beginCollectiveEvent(state, card, slot, seat, cmd) {
         state.contentEvent.steps.push(...result.steps.map(s => ({ ...s, who: state.mats[recipient].id })));
     }
     if (!state.contentEvent.queue.length) return endCollectiveEvent(state, card);
-    const automatic = drainEventBots(state);
+    const automatic = drainEventBots(state) || drainEventForced(state);
     return automatic || { ok: true, log: { kind: 'eventPending', data: { event: card.id, title: card.title, seat: state.contentEvent.queue[0] } } };
 }
 
@@ -21236,6 +21297,44 @@ function drainEventBots(state) {
     return null;
 }
 
+/** A legacy recipient with a single printed variant and no free target picks has
+ * nothing to decide: one option, every target already forced by the card (§16.3).
+ * Returns their answerEvent command, or null when the player genuinely decides. */
+function forcedLegacyAnswer(state) {
+    const pending = state.contentEvent;
+    if (!pending || pending.version === EURulesData.EVENT.SCRIPT_VERSION || !pending.queue?.length) return null;
+    const seat = pending.queue[0], mat = state.mats[seat];
+    if (!mat || mat.bot) return null;
+    const card = eventById(pending.id);
+    const variants = recipientEventVariants(state, card, mat);
+    if (variants.length !== 1) return null;
+    const targets = {};
+    for (const [i, step] of variants[0].steps.entries()) {
+        if (!step.selector) continue;
+        const c = contentChoice(state, mat, step, String(i));
+        if (!c.count || c.options.length <= 1) continue;
+        if (c.repeated || c.count < c.options.length) return null;
+        targets[c.key] = c.options.slice();
+    }
+    const cmd = { reward: variants[0].id, targets };
+    const plan = contentPlan(state, mat, variants, cmd);
+    if (!plan.ok) return null;
+    const draft = EUState.clone(state);
+    if (!applyContentPlan(draft, draft.mats[seat], plan.steps).ok) return null;
+    return cmd;
+}
+
+/** Drain every forced legacy answer in the queue; a free human choice stops it. */
+function drainEventForced(state) {
+    while (state.contentEvent && state.contentEvent.version !== EURulesData.EVENT.SCRIPT_VERSION) {
+        const cmd = forcedLegacyAnswer(state);
+        if (!cmd) return null;
+        const result = resolveEventAnswer(state, cmd);
+        if (!result.ok || !state.contentEvent) return result;
+    }
+    return null;
+}
+
 EURules.add('answerEvent', {
     hint: 'ответить на свою часть общего события',
     fields: { event: 'string', reward: 'string', targets: 'object?', decision: 'int?', action: 'object?' },
@@ -21249,7 +21348,7 @@ EURules.add('answerEvent', {
         if (pending.queue[0] !== ctx.seat) return { ok: false, reason: 'сейчас решение принимает другой игрок' };
         const result = resolveEventAnswer(state, cmd);
         if (!result.ok || !state.contentEvent) return result;
-        return drainEventBots(state) || { ok: true, log: { kind: 'eventPending', data: {
+        return drainEventBots(state) || drainEventForced(state) || { ok: true, log: { kind: 'eventPending', data: {
             event: pending.id, title: eventById(pending.id).title, seat: pending.queue[0] } } };
     },
 });

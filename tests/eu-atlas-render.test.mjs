@@ -771,11 +771,28 @@ test('influence discs and claim shields stay on their own Area and never overlap
     const env = scene(), map = prepareMap();
     try {
         const d = 30;
+        // Distance from a point to the printed outline rings (0 when on the Area).
+        const distToArea = (up, x, z) => {
+            if (world._insideArea(up, x, z, 0)) return 0;
+            let best = Infinity;
+            for (const ring of world._atlas.areas[up] || []) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+                const [xi, zi] = ring[i], [xj, zj] = ring[j];
+                const dx = xj - xi, dz = zj - zi, len2 = dx * dx + dz * dz || 1;
+                let t = ((x - xi) * dx + (z - zi) * dz) / len2; t = Math.max(0, Math.min(1, t));
+                best = Math.min(best, Math.hypot(x - (xi + t * dx), z - (zi + t * dz)));
+            }
+            return best;
+        };
         for (const [up, p] of Object.entries(atlas.areaLabels)) {
             if (p.board && p.board !== 'europe') continue;
             const spots = world._fitTokensInArea(up, p, d, 5, 2);
             assert.equal(spots.length, 7);
-            for (const s of spots) assert.ok(world._insideArea(up, s.x, s.z, 0), up + ' token outside its Area');
+            // A cramped Area may rest a marker just outside its outline, but
+            // never off its own Area: at most one token width from the border.
+            for (const s of spots) assert.ok(distToArea(up, s.x, s.z) <= d, up + ' token outside its Area');
+            // Where the Area has room the tokens never overlap each other.
+            spots.forEach((a, i) => spots.slice(i + 1).forEach(b =>
+                assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= d, up + ' tokens overlap')));
         }
         // Burgundy's name sits by its western border: the naive row would hang
         // over Champagne, the fitted one keeps full-size tokens apart.
