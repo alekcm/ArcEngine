@@ -69,3 +69,8 @@ test('ui: панель монстров открывает карточку до
     const onMonster = app.slice(app.indexOf('onMonster: (kind, slot) => {'));
     assert.ok(onMonster.indexOf('openMonsterCard(kind, slot)') < onMonster.indexOf('board.focusCity'), 'клик по модели: карточка тоже открывается раньше камеры');
 });
+
+test('ui: у легендарного монстра в панели нет иконки типа локации', () => {
+    const hud = read('hud.js');
+    assert.match(hud, /const terrainMark = terrain && kind !== 'legend'/, 'terrain glyph suppressed for the legend panel');
+});

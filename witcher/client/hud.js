@@ -127,7 +127,8 @@ function monsterPanel({ kind, id, name, level = '', loc, terrain, slotIndex = nu
     const place = cityLabel || LOC[loc]?.name || 'место неизвестно';
     const levelBadge = level ? `<span class="lvb">${esc(level)}</span>` : '';
     const sideBadge = side ? `<span class="lvb">${esc(side)}</span>` : '';
-    const terrainMark = terrain ? `<span class="terrain-glyph" title="${esc(TERRAIN_NAME[terrain] || '')}">${icon(terrain, 'c-' + terrain)}</span>` : '';
+    // The legendary monster's panel shows no terrain icon (its location button already names the place).
+    const terrainMark = terrain && kind !== 'legend' ? `<span class="terrain-glyph" title="${esc(TERRAIN_NAME[terrain] || '')}">${icon(terrain, 'c-' + terrain)}</span>` : '';
     const traces = traceCount == null ? '' : `<span class="monster-traces" title="Жетоны следа игроков">${icon('track')} ${traceCount}</span>`;
     const locButton = dagonTrack == null
         ? `<button class="monster-city" type="button" data-focus-city="${loc}" title="Переместить камеру к городу: ${esc(place)}">${esc(place)}</button>`
