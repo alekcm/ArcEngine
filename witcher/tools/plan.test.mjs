@@ -5,6 +5,7 @@ import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options } from '../shared/engine/core.mjs';
 import { planStateOf, applyPlanStep, replayPlan, planPath, planSummary } from '../shared/plan.mjs';
 import { LOC, ADJ } from '../shared/engine/util.mjs';
+import { viewFor } from '../shared/view.mjs';
 
 function game({ seed = 11, players = 3 } = {}) {
     const st = createGame({ seed, exp: {}, players: Array.from({ length: players }, (_, i) => ({ name: 'P' + i, school: ['wolf', 'cat', 'bear'][i], bot: 0 })) });
@@ -154,4 +155,37 @@ test('подпись заготовки считает перемещения и
     assert.equal(s.acts, 2);
     assert.equal(s.text, 'перемещений: 1, действий: 2');
     assert.equal(planSummary([]).text, 'пусто');
+});
+
+test('заготовка: собранный в репетиции след остаётся у остальных, пока заготовка не разыграна', () => {
+    const st = game();
+    // Куда P1 может сходить первым шагом — туда на настоящем столе лежит его задание на след.
+    const probe = planStateOf(st, 1);
+    const mv = options(probe, 1).moves.find(m => !m.err);
+    assert.ok(mv, 'у P1 есть первое перемещение');
+    const terrain = LOC[mv.to].terrain;
+    st.players[1].hunts.push({ terrain, loc: mv.to, gold: 1 });
+    const before = JSON.stringify(st);
+    const pilesBefore = JSON.stringify(viewFor(st, 0).locPiles);
+    // Репетиция: приход в локацию задания собирает жетон следа — только в копии.
+    const plan = planStateOf(st, 1);
+    const p = plan.players[1];
+    const cards = mv.cards && mv.cards.length ? mv.cards : p.hand.slice(0, 2);
+    const r = applyPlanStep(plan, 1, { t: 'move', to: mv.to, cards, gold: mv.gold || 0 });
+    assert.ok(r.ok, r.err);
+    assert.equal(r.state.players[1].trackTokens[terrain], mv.to, 'в копии след собран');
+    assert.equal(r.state.players[1].hunts.length, 0, 'в копии задание выполнено');
+    assert.equal(JSON.stringify(st), before, 'настоящий стол неизменен — жетон не забран у остальных');
+    assert.equal(st.players[1].trackTokens[terrain], null);
+    assert.equal(JSON.stringify(viewFor(st, 0).locPiles), pilesBefore, 'стопки жетонов для остальных те же');
+});
+
+test('заготовка: отложенные ходы других (бои, очереди, запросы) в копию не переезжают', () => {
+    const st = game();
+    st.ctxs = [{ seat: 0, turn: { seat: 0, phase: 2 }, fight: { kind: 'monster', seat: 0 }, queue: [{ op: 'witcherTurn', fight: 1 }], prompt: { seat: 0, kind: 'choice' } }];
+    const plan = planStateOf(st, 1);
+    assert.deepEqual(plan.ctxs, [], 'чужие контексты не копируются');
+    assert.equal(plan.fight, null);
+    assert.equal(plan.prompt, null);
+    assert.equal(plan.queue.length, 0);
 });

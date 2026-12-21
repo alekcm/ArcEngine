@@ -16,6 +16,10 @@ export function planStateOf(state, seat) {
     st.prompt = null;
     st.queue = [];
     st.events = [];
+    // Parked turns of the others (their fights/queues/prompts frozen mid-step) must not ride
+    // along either: apply() would resume their queued steps inside the copy (the copy is a deep
+    // clone, so the real table is safe — but the rehearsal would diverge from its stated rules).
+    st.ctxs = [];
     st.turn = {
         seat, phase: 1, moved: false, startLoc: st.players[seat].loc, usedLoc: [], pokered: [],
         drawDelta: 0, p3fixed: null, doubleMoveUsed: false,

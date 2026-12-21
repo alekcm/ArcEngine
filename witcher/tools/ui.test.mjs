@@ -23,3 +23,9 @@ test('ui: покупка фазы III — верхняя панель ряда (
     assert.match(css, /#modal\.rowpick \.card\.action\.buy \{ --cw: 118px;/, 'карты компактные — ряд не закрывает середину экрана');
     assert.match(css, /#modal\.rowpick:has\(~ #viewer\.deck-viewer:not\(\.hidden\)\) \.box \{ width: min\(1060px, 66vw\); \}/, 'ящик колоды справа сжимает панель, а не перекрывает её');
 });
+
+test('ui: кнопка отмены в репетиции шагает заготовку, а не настоящий стол для всех', () => {
+    const hud = read('hud.js');
+    assert.match(hud, /import \{ PLAN, stepBack \} from '\.\/plan\.js'/);
+    assert.match(hud, /if \(PLAN\.mode\) \{ if \(PLAN\.cmds\.length\) stepBack\(\); \} else send\(\{ t: 'undo' \}\)/);
+});

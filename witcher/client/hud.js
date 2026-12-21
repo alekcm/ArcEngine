@@ -1,7 +1,7 @@
 // Table HUD: participants, phase bar, monsters, card row, actions with reasons, hand, own
 // tableau, log/chat, move payment and the map tooltip.
 import { S, $, cmd, send, me, btn, toast, askText, askConfirm } from './ctx.js';
-import { PLAN } from './plan.js';
+import { PLAN, stepBack } from './plan.js';
 import { bombOf } from '/shared/data/bombs-data.mjs';
 import { icon, TERRAIN_COLOR, SKILL_ICON } from './icons.js';
 import { actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, monsterText, bigMonsterCard, bigMonsterBack, monsterDetails, legendCard, legendDetails } from './cards.js';
@@ -101,7 +101,7 @@ function renderTools() {
     $('tools').innerHTML = [
         btn({ id: 'tSide', label: '', icon: icon('chat'), small: true, title: 'Открыть или закрыть журнал и чат' }),
         btn({ id: 'tRow', label: '', icon: icon('card'), small: true, key: 'R', title: 'Ряд карт' }),
-        btn({ id: 'tUndo', label: '', icon: icon('undo'), small: true, key: 'Z', title: `Отменить: ${u.label || ''}`, why: canUndo ? null : (u.depth ? 'Отменить чужое или открывшее скрытое действие может только хозяин стола' : 'Нечего отменять') }),
+        btn({ id: 'tUndo', label: '', icon: icon('undo'), small: true, key: 'Z', title: PLAN.mode ? 'Отменить шаг заготовки' : `Отменить: ${u.label || ''}`, why: PLAN.mode ? (PLAN.cmds.length ? null : 'В заготовке нет шагов') : canUndo ? null : (u.depth ? 'Отменить чужое или открывшее скрытое действие может только хозяин стола' : 'Нечего отменять') }),
         S.host ? btn({ id: 'tSave', label: '', icon: icon('save'), small: true, title: 'Сохранить партию' }) : '',
         S.host ? btn({ id: 'tLobby', label: 'Лобби', small: true, title: 'Завершить партию и вернуться в лобби (сохраните её перед этим)' }) : '',
         btn({ id: 'tSound', label: '', icon: icon(isMuted() ? 'mute' : 'sound'), small: true, title: 'Звук' }),
@@ -111,7 +111,9 @@ function renderTools() {
     on('tSide', () => { const side = $('side'); side.classList.toggle('hidden'); $('tSide').setAttribute('aria-expanded', String(!side.classList.contains('hidden'))); });
     $('tSide').setAttribute('aria-expanded', String(!$('side').classList.contains('hidden')));
     on('tRow', () => { S.ui.rowOpen = !S.ui.rowOpen; renderRow(S.view); });
-    on('tUndo', () => send({ t: 'undo' }));
+    // In rehearsal the undo button steps the draft back (like Z) — a real undo here would
+    // restore a snapshot on the shared table for everyone.
+    on('tUndo', () => { if (PLAN.mode) { if (PLAN.cmds.length) stepBack(); } else send({ t: 'undo' }); });
     on('tSave', () => { askText('Название сохранения', '', 'Сохранить').then(n => { if (n !== null) send({ t: 'save', name: n }); }); });
     on('tLobby', () => { askConfirm('Вернуться в лобби?', 'Несохранённая партия будет потеряна (автосохранение — в списке сохранений).', 'В лобби').then(ok => { if (ok) send({ t: 'newGame' }); }); });
     on('tSound', () => { setMuted(!isMuted()); renderTools(); });
