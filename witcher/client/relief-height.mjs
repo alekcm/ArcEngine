@@ -213,7 +213,19 @@ export function heightField(rgba, w, h, opt = {}) {
     // boost cores are remembered: a hand-authored mountain zone must win over a location flat
     // zone where they overlap (the flat zone is for the plate/badge under the zone, not the peaks)
     const boostCore = new Float32Array(n);
-    for (const z of opt.boost || []) applyZone(z, (i, k) => { rock[i] = Math.max(rock[i], k * (z.k ?? 0.9)); boostCore[i] = Math.max(boostCore[i], k * (z.k ?? 0.9)); });
+    for (const z of opt.boost || []) applyZone(z, (i, k) => {
+        // Lift only where the painting already looks like mountain: painted rock, or the dark
+        // low-saturation massif the colour test misses. A zone must raise the painted ridges,
+        // not dome over valleys, roads and the coastline (the clay-blob look).
+        const pr = rock[i];
+        const r = rgba[i * 4] / 255, g = rgba[i * 4 + 1] / 255, b = rgba[i * 4 + 2] / 255;
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx > 0 ? (mx - mn) / mx : 0;
+        const darkRock = smooth(0.34, 0.22, lum[i]) * (1 - smooth(0.3, 0.45, sat));
+        const paint = Math.min(1, Math.max(pr * 1.15, darkRock * 1.3));
+        const add = k * (z.k ?? 0.9) * (0.12 + 0.88 * paint);
+        rock[i] = Math.min(1, Math.max(pr, pr + add));
+        boostCore[i] = Math.max(boostCore[i], add);
+    });
     for (const z of opt.calm || []) applyZone(z, (i, k) => { rock[i] *= 1 - k * (z.k ?? 1); });
     const river = blur(riverMask(rgba, w, h), w, h, 2);
     for (let i = 0; i < n; i++) rock[i] *= 1 - smooth(0.1, 0.4, river[i]);   // a river is never a mountain
@@ -317,7 +329,7 @@ export function heightField(rgba, w, h, opt = {}) {
             // …unless a boost zone core says "mountain here": keep the raise on real rock,
             // but never on parchment (a plate under the zone stays level)
             const bi = y * w + x;
-            if (boostCore[bi] > 0.5 && rock[bi] > 0.3) k = Math.max(k, smooth(0.5, 0.85, boostCore[bi]));
+            if (boostCore[bi] > 0.2 && rock[bi] > 0.3) k = Math.max(k, smooth(0.2, 0.55, boostCore[bi]));
             out[bi] = base + (out[bi] - base) * k;
         }
     }
@@ -336,7 +348,7 @@ export function heightField(rgba, w, h, opt = {}) {
     // region border: the relief sinks into the flat board (and sooner at the printed frame)
     const open = opt.open || {}, none = opt.none || {};
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const d = (side, dist) => (none[side] ? 1 : open[side] ? smooth(14, 64, dist) : smooth(0, edge, dist));
+        const d = (side, dist) => (none[side] ? 1 : open[side] ? smooth(10, 170, dist) : smooth(0, edge, dist));
         out[y * w + x] = Math.max(0, out[y * w + x] * d('left', x) * d('right', w - 1 - x) * d('top', y) * d('bottom', h - 1 - y));
     }
     return out;
