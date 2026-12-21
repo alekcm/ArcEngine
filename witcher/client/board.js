@@ -33,7 +33,10 @@ export const dagonSpot = track => {
     return spot;
 };
 // School crests, measured on continent.jpg in image pixels.
-const SCHOOL_CREST = { 0: [3718, 1580], 1: [1435, 347], 3: [3763, 144], 10: [2536, 1736], 15: [3959, 2329], 17: [3141, 2909] };   // printed medallion centres, measured on continent.jpg (circle-overlay fit)
+const SCHOOL_CREST = { 0: [3718, 1580], 1: [1438, 350], 3: [3763, 144], 10: [2536, 1736], 15: [3959, 2329], 17: [3141, 2909] };   // printed medallion centres, measured on continent.jpg (circle-overlay fit)
+// Mage token decal diameter per school (world units): the printed rim just outside the token
+// (rim outer Ø 89–103 image px; token Ø = rim Ø − 12 px so the rim stroke stays visible).
+const SCHOOL_CREST_SIZE = { 0: 0.340, 1: 0.301, 3: 0.316, 10: 0.328, 15: 0.355, 17: 0.336 };
 const imageWorld = ([x, y]) => new BABYLON.Vector3((x / 4096 - 0.5) * MAP_W, 0, (0.5 - y / 3370) * MAP_H);
 // City hit areas must be anchored to the actual 3D city footprints, not the printed number pins.
 // The number pins can be 100s of pixels away (Glenmore is the clearest example).
@@ -709,7 +712,8 @@ export class Board {
             if (!c && mk.mageHome) {
                 // Mage school crests lie flat on the printed board — a decal inside the printed
                 // metal rim of the school medallion, not a standing chip: the rim stays visible.
-                c = BABYLON.MeshBuilder.CreateGround('mk' + key, { width: 0.36, height: 0.36 }, this.scene);
+                const crestSize = SCHOOL_CREST_SIZE[mk.loc] || 0.36;
+                c = BABYLON.MeshBuilder.CreateGround('mk' + key, { width: crestSize, height: crestSize }, this.scene);
                 const fm = new BABYLON.StandardMaterial('mkfm' + key, this.scene);
                 fm.diffuseTexture = new BABYLON.Texture('assets/tokens/' + markerArtwork(mk) + '.png', this.scene);
                 fm.diffuseTexture.hasAlpha = true; fm.useAlphaFromDiffuseTexture = true;

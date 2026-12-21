@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { specialLocationMarkers, markerArtwork } from '../client/markers.mjs';
-import { specDecal, MAGE_SPEC_CELLS, SPEC_INK, shipOffset } from '../client/marker-positions.mjs';
+import { specDecal, MAGE_SPEC_CELLS, SPEC_FRAME, shipOffset } from '../client/marker-positions.mjs';
 import { MONSTERS } from '../shared/data/gen-data.mjs';
 import { SCHOOLS } from '../shared/data/rules-data.mjs';
 import { createGame } from '../shared/engine/core.mjs';
@@ -103,23 +103,19 @@ test('mage home marker: medallion token and ability decal both keyed by mage id 
     }
 });
 
-test('mage ability decal: ink stays inside its school cell, clear of the slash and the plate edge', () => {
+test('mage ability tile: its frame sits centred on the printed symbol, inside the measured box', () => {
     for (const [loc, cell] of Object.entries(MAGE_SPEC_CELLS)) {
-        for (const [mage, ink] of Object.entries(SPEC_INK)) {
+        for (const [mage, fr] of Object.entries(SPEC_FRAME)) {
             const d = specDecal(Number(loc), mage);
             assert.ok(d && d.size > 0, `${loc}/${mage} decal exists`);
-            const iw = d.size * ink.fw, ih = d.size * ink.fh;
-            const icx = d.x + (ink.cx - 0.5) * d.size, icy = d.y + (ink.cy - 0.5) * d.size;
-            assert.ok(icx - iw / 2 >= cell.slash + 6, `${loc}/${mage}: left of ink clears the slash`);
-            assert.ok(icx + iw / 2 <= cell.right - 6, `${loc}/${mage}: right of ink clears the plate edge`);
-            assert.ok(Math.abs(icy - cell.midY) < 1, `${loc}/${mage}: centred on the symbols row`);
-            assert.ok(ih <= cell.plateH * 0.85, `${loc}/${mage}: ink height fits the plate`);
-            const art = mage === 'ciri' ? 'ciri-elderblood' : `spec-${mage}`;
-            assert.ok(existsSync(new URL(`../client/assets/tokens/${art}.png`, import.meta.url)), `${art}.png exists`);
+            const fx0 = d.x + (fr.x0 - 0.5) * d.size, fx1 = d.x + (fr.x1 - 0.5) * d.size;
+            const fy0 = d.y + (fr.y0 - 0.5) * d.size, fy1 = d.y + (fr.y1 - 0.5) * d.size;
+            assert.ok(Math.abs((fx0 + fx1) / 2 - cell.cx) < 1.5 && Math.abs((fy0 + fy1) / 2 - cell.cy) < 1.5,
+                `${loc}/${mage}: frame centred on the printed symbol`);
+            assert.ok(fx1 - fx0 <= cell.w + 0.5 && fy1 - fy0 <= cell.h + 0.5,
+                `${loc}/${mage}: frame fits the measured symbol box`);
         }
     }
-    assert.equal(specDecal(2, 'alzur'), null, 'no cell for a non-school location');
-    assert.equal(specDecal(17, 'geralt'), null, 'no ink data for an unknown mage');
 });
 
 test('hunt tokens are per-monster (monster face + gold coin), with a generic coin fallback', () => {

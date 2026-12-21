@@ -27,39 +27,40 @@ export const SHIP_OFFSETS = Object.freeze({
 });
 export function shipOffset(loc) { return SHIP_OFFSETS[loc] || [-122, 25]; }
 
-// The mage's special-ability icon replaces the fourth (rightmost) symbol printed on the school's
-// parchment skill plate. Geometry measured on continent.jpg per school location: the slash before
-// the fourth symbol, the plate's right edge, the symbols row's middle and the plate height (px).
+// The mage's special-ability tile replaces the fourth (rightmost) symbol printed on the school's
+// parchment skill plate. The tile's FRAME is fitted onto the printed symbol: centre = the
+// symbol's bbox centre, frame box = the symbol's bbox plus a small even margin. Centres/sizes
+// measured on the rendered board (printed glyph ink vs the projected cell point, per school).
 export const MAGE_SPEC_CELLS = Object.freeze({
-    0: { slash: 3959, right: 4052, midY: 1850, plateH: 99 },    // Becheltnar
-    1: { slash: 1687, right: 1762, midY: 622, plateH: 101 },    // Kaer Seren
-    3: { slash: 3713, right: 3811, midY: 418, plateH: 106 },    // Kaer Morhen
-    10: { slash: 2454, right: 2551, midY: 2022, plateH: 109 },  // Haern Caduch
-    15: { slash: 3913, right: 4028, midY: 2610, plateH: 109 },  // Gorthur Gwaed
-    17: { slash: 3100, right: 3204, midY: 3178, plateH: 100 },  // Stigga
+    0: { cx: 3981, cy: 1834, w: 48, h: 50 },    // Becheltnar (flask)
+    1: { cx: 1713, cy: 612, w: 49, h: 47 },     // Kaer Seren (diamond)
+    3: { cx: 3728, cy: 395, w: 47, h: 48 },     // Kaer Morhen (grid)
+    10: { cx: 2485, cy: 1993, w: 46, h: 46 },   // Haern Caduch (armour)
+    15: { cx: 3935, cy: 2585, w: 47, h: 47 },   // Gorthur Gwaed (key)
+    17: { cx: 3128, cy: 3168, w: 48, h: 49 },   // Stigga (quill)
 });
-// Ink bounding box of each processed ability icon (assets/tokens/spec-<mage>.png) as fractions
-// of the square tile: size {fw, fh} and ink-centre {cx, cy} (0.5 = tile centre).
-export const SPEC_INK = Object.freeze({
-    alzur: { fw: 0.719, fh: 0.838, cx: 0.497, cy: 0.488 },     // Thunder
-    philippa: { fw: 0.919, fh: 0.906, cx: 0.472, cy: 0.534 },  // Polymorph
-    ardea: { fw: 0.85, fh: 0.85, cx: 0.563, cy: 0.45 },        // Levitation
-    otar: { fw: 0.725, fh: 0.744, cx: 0.494, cy: 0.497 },      // Teleportation
-    gehira: { fw: 0.831, fh: 0.819, cx: 0.422, cy: 0.572 },    // Necromancy
-    ciri: { fw: 0.713, fh: 0.719, cx: 0.494, cy: 0.509 },       // Elder Blood (Kaer Morhen cell)
+// Frame border of each ability tile sprite (assets/tokens/spec-<mage>.png) as fractions of the
+// square tile, measured from the alpha lines (rows/columns carrying the border stroke): the
+// frame is the outermost rectangle (the sprite's inner glyph may overflow it — philippa).
+export const SPEC_FRAME = Object.freeze({
+    alzur: { x0: 0.150, x1: 0.838, y0: 0.169, y1: 0.844 },     // Thunder
+    philippa: { x0: 0.163, x1: 0.819, y0: 0.181, y1: 0.838 },  // Polymorph
+    ardea: { x0: 0.150, x1: 0.838, y0: 0.169, y1: 0.856 },     // Levitation
+    otar: { x0: 0.144, x1: 0.838, y0: 0.163, y1: 0.850 },      // Teleportation
+    gehira: { x0: 0.156, x1: 0.819, y0: 0.175, y1: 0.825 },    // Necromancy
+    ciri: { x0: 0.144, x1: 0.825, y0: 0.206, y1: 0.850 },      // Elder Blood (Kaer Morhen cell)
 });
-/** Flat decal (image px) for a mage's ability icon in a school cell: the ink must stay inside the
- *  cell — clear of the slash on the left and the plate edge on the right — and within the plate. */
+/** Flat decal (image px) for a mage's ability tile in a school cell: the tile's FRAME is fitted
+ *  into the measured symbol box — frame centre on the printed symbol's centre, frame size within
+ *  the box — so the tile covers the printed symbol exactly, clear of the slash and plate edge. */
 export function specDecal(loc, mage) {
     const cell = MAGE_SPEC_CELLS[loc];
-    const ink = SPEC_INK[mage];
-    if (!cell || !ink) return null;
-    const availW = Math.min(58, cell.right - cell.slash - 18);
-    const size = Math.min(availW / ink.fw, (cell.plateH * 0.82) / ink.fh);
-    const inkCx = cell.slash + 9 + size * ink.fw / 2;
+    const fr = SPEC_FRAME[mage];
+    if (!cell || !fr) return null;
+    const size = Math.min(cell.w / (fr.x1 - fr.x0), cell.h / (fr.y1 - fr.y0));
     return {
-        x: inkCx - (ink.cx - 0.5) * size,
-        y: cell.midY - (ink.cy - 0.5) * size,
+        x: cell.cx - ((fr.x0 + fr.x1) / 2 - 0.5) * size,
+        y: cell.cy - ((fr.y0 + fr.y1) / 2 - 0.5) * size,
         size,
     };
 }
