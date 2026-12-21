@@ -8,7 +8,7 @@ import { createGame, apply, options, actingSeat } from '../shared/engine/core.mj
 import { push, run } from '../shared/engine/flow.mjs';
 import { viewFor } from '../shared/view.mjs';
 import { botCommand, bestCombo, cardValue } from '../shared/bots.mjs';
-import { CARDS, maxShield } from '../shared/engine/util.mjs';
+import { CARDS, LOC, ADJ, maxShield } from '../shared/engine/util.mjs';
 import { comboError, comboTotals } from '../shared/engine/fight.mjs';
 import { MAGE_COMMON, MAGE_START, MAGES, MAGE_TROPHIES } from '../shared/data/mages-data.mjs';
 import { SCHOOLS, SPEC_TABLE, START_RES, wtrophyCards, normalizeExp, skillName } from '../shared/data/rules-data.mjs';
@@ -178,21 +178,36 @@ test('мудрость и энергия: максимум вне битвы —
     st.fight.turn = 'witcher';
 });
 
-test('Портал: карта даёт добор +2 и выполняет три перемещения, действие только в конце маршрута', () => {
+test('Портал: карта даёт добор +2 и выполняет до трёх перемещений; после Портала ход продолжается', () => {
     const st = game({ schools: ['alzur', 'wolf'], seed: 21 });
     const p = st.players[0];
     setHand(p, ['M-PORTAL-01']);
     const routeMove = options(st, 0).moves.find(m => m.portalPath && m.portalPath.length === 3);
     assert.ok(routeMove, 'показывается достижимый пункт после трёх соседних перемещений');
+    assert.ok(options(st, 0).moves.some(m => m.portalPath && m.portalPath.length === 2), 'маршрут в два перемещения тоже предлагается');
     const from = p.loc;
     ok(apply(st, 0, { t: 'move', to: routeMove.to, route: routeMove.portalPath, cards: ['M-PORTAL-01'], gold: 0 }));
     assert.equal(p.loc, routeMove.to);
     assert.notEqual(p.loc, from);
     assert.ok(p.discard.includes('M-PORTAL-01'));
     const after = options(st, 0);
-    assert.equal(after.moves.length, 0, 'после Портала нельзя продолжить перемещение');
-    assert.ok(after.phase2.length, 'появляются обычные действия следующей фазы');
+    assert.ok(after.moves.length > 0, 'после Портала перемещение другими картами продолжается в том же ходу');
+    const nb = (ADJ[p.loc] || [])[0];
+    const tc = Object.values(CARDS).find(c => c.terrain === LOC[nb].terrain && !c.burn && !c.special);
+    assert.ok(tc, 'нашлась карта местности для продолжения хода');
+    p.hand.push(tc.id);
+    ok(apply(st, 0, { t: 'move', to: nb, cards: [tc.id], gold: 0 }));
+    assert.equal(p.loc, nb);
     assert.equal(CARDS['M-PORTAL-01'].fx.draw, 2);
+});
+
+test('Портал: соседняя локация платится самой картой Портал', () => {
+    const st = game({ schools: ['alzur', 'wolf'], seed: 21 });
+    const p = st.players[0];
+    setHand(p, ['M-PORTAL-01']);
+    const nb = (ADJ[p.loc] || [])[0];
+    ok(apply(st, 0, { t: 'move', to: nb, cards: ['M-PORTAL-01'], gold: 0 }));
+    assert.equal(p.loc, nb);
 });
 
 test('новые карты с фото: Молнии Альзура наносят 4 урона и обнуляют энергию; Контратака даёт добор и энергию', () => {

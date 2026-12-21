@@ -118,27 +118,31 @@ function optionsFor(state, seat) {
         o.phase2.push({ id: 'endExplore', label: 'Завершить → фаза III', err: null });
         return o;
     }
-    // Portal allows a route of up to three land moves; only the destination action is available.
-    if (!t.portalMove) for (const n of ADJ[p.loc] || []) {
+    for (const n of ADJ[p.loc] || []) {
         if (!canEnter(state, n)) continue;
         o.moves.push({ to: n, terrain: LOC[n].terrain });
     }
-    if (!t.portalMove && p.hand.some(id => CARDS[id]?.special === 'portal')) {
-        const walk = (at, path) => {
-            if (path.length === 3) {
-                const to = path[path.length - 1];
-                if (!o.moves.some(m => m.to === to && !m.portalPath)) o.moves.push({ to, terrain: LOC[to].terrain, portalPath: path.slice() });
-                return;
+    if (p.hand.some(id => CARDS[id]?.special === 'portal')) {
+        // Портал: маршрут до 3 соседних перемещений (кратчайший путь к каждой достижимой
+        // локации). Соседние конечные точки предлагаются обычным ходом (порталом тоже
+        // платятся), портал-маршрут нужен только не-соседним. Действие — только в конце.
+        const plain = new Set(o.moves.map(m => m.to));
+        const found = new Map();
+        let frontier = [[p.loc, []]];
+        for (let depth = 1; depth <= 3 && frontier.length; depth++) {
+            const next = [];
+            for (const [at, path] of frontier) for (const n of ADJ[at] || []) {
+                if (!canEnter(state, n) || path.includes(n) || n === p.loc || found.has(n)) continue;
+                const np = [...path, n];
+                found.set(n, np);
+                next.push([n, np]);
             }
-            for (const n of ADJ[at] || []) {
-                if (!canEnter(state, n) || path.includes(n) || n === p.loc) continue;
-                walk(n, [...path, n]);
-            }
-        };
-        walk(p.loc, []);
+            frontier = next;
+        }
+        for (const [to, path] of found) if (!plain.has(to)) o.moves.push({ to, terrain: LOC[to].terrain, portalPath: path });
     }
     // Выносливость: two moves for one card (the first location is passed through).
-    if (!t.portalMove && p.hand.some(id => CARDS[id].endurance)) {
+    if (p.hand.some(id => CARDS[id].endurance)) {
         for (const n of ADJ[p.loc] || []) {
             if (!canEnter(state, n)) continue;
             for (const m of ADJ[n] || []) {
@@ -148,7 +152,7 @@ function optionsFor(state, seat) {
         }
     }
     // «Скеллиге»: ship routes (the client shows them on the map like the land moves).
-    if (!t.portalMove) for (const m of sailMoves(state, p)) o.moves.push(m);
+    for (const m of sailMoves(state, p)) o.moves.push(m);
     o.loc = locActionInfo(state, p);
     if (hasGift(p, 'DAGON-GIFT-02')) o.gift02 = { err: gift02Error(state, p) };
     o.gearMoves = Object.keys(GEAR_MOVES).filter(k => k === 'CONT79-16' ? hasGear(p, k) : (p.keeps || []).some(x => x.id === k))
@@ -316,7 +320,6 @@ function turnCmd(state, p, cmd) {
                 fx(state, { k: 'move', seat: p.seat, from: prev, to: next, cards: prev === from ? cards : [] });
             }
             t.moved = true;
-            if (portal) t.portalMove = true;
             const routeNames = [from, ...path].map(loc => LOC[loc].name).join(' → ');
             log(state, `${p.name}: ${routeNames}${portal ? ' (Портал)' : via != null ? ' (Выносливость)' : gold ? ' (1 карта + 1 золото)' : cards.length === 2 ? ' (2 карты)' : ''}`, { kind: 'move' });
             push(state, { op: 'arrive', seat: p.seat });
@@ -332,7 +335,6 @@ function turnCmd(state, p, cmd) {
                 mark();
                 push(state, { op: 'skLocAction', seat: p.seat, kind: info.kind });
                 if (t.skP3After && info.kind !== 'skHunt') state.queue.push({ op: 'skP3Now', seat: p.seat });
-                if (t.portalMove) { t.portalMove = false; t.phase = 2; endPhase1(state, p); }
                 return ok();
             }
             switch (info.kind) {
@@ -369,7 +371,6 @@ function turnCmd(state, p, cmd) {
                     break;
                 }
             }
-            if (t.portalMove && !state.prompt && !state.queue.length) { t.portalMove = false; t.phase = 2; endPhase1(state, p); }
             return ok();
         }
         case 'skFight': {

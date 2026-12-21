@@ -25,6 +25,16 @@ function announce(v, p, pk) {
 }
 
 function pokerStateKey(v, pk) { return `${pk.seat}:${v.round}:${v.log.length > 0 ? v.log.filter(l => l.kind === 'poker').length : 0}`; }
+/** My own finished poker result is still on screen (not closed yet): phase III waits for it. */
+export function myPokerResultOpen(v) {
+    const pk = v && v.poker;
+    return !!(pk && pk.done && pk.seat === S.you && closedKey !== pokerStateKey(v, pk));
+}
+/** Highlight reroll picks in place (no re-render: the die must not be rebuilt/squash on select). */
+function toggleSelDom(root) {
+    for (const d of root.querySelectorAll('.die.pick')) d.classList.toggle('sel', sel.includes(Number(d.dataset.i)));
+    const go = $('pkGo'); if (go) go.textContent = sel.length ? `Перебросить ${sel.length}` : 'Оставить как есть';
+}
 function face(n) { return `<div class="f f${n}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'on' : ''}"></i>`).join('')}</div>`; }
 function die(side, i, val, pickable, isSel, dark) {
     const [rx, ry] = FACE_ROT[val];
@@ -38,8 +48,18 @@ function flatFace(n) {
 /** The combination hint: every rank weakest→strongest with a pictured example roll, not just
  *  names. `curRank` (my current hand, -1 when unknown) is highlighted so the hint also shows
  *  where my dice sit in the hierarchy. */
+/** Only the dice that form the combination (пара — 2, тройка — 3, каре — 4, …): no extras. */
+function comboDice(dice, rank) {
+    const cnt = {};
+    dice.forEach(d => { cnt[d] = (cnt[d] || 0) + 1; });
+    if (rank === 0) return [Math.max(...dice)];
+    if (rank === 1 || rank === 2) return dice.filter(d => cnt[d] === 2);
+    if (rank === 3) return dice.filter(d => cnt[d] === 3);
+    if (rank === 7) return dice.filter(d => cnt[d] === 4);
+    return dice.slice();
+}
 export function pokerHintHtml(curRank = -1) {
-    return `<div class="poker-hints" aria-label="Комбинации покера на костях">${POKER_EXAMPLES.map((dice, r) => `<div class="ph-item${r === curRank ? ' cur' : ''}" title="${esc(POKER_NAMES[r])}: ${dice.join('–')}"><span class="ph-name">${esc(POKER_NAMES[r])}</span><span class="ph-dice">${dice.map(flatFace).join('')}</span></div>`).join('')}</div>`;
+    return `<div class="poker-hints" aria-label="Комбинации покера на костях">${POKER_EXAMPLES.map((dice, r) => `<div class="ph-item${r === curRank ? ' cur' : ''}" title="${esc(POKER_NAMES[r])}: ${dice.join('–')}"><span class="ph-name">${esc(POKER_NAMES[r])}</span><span class="ph-dice">${comboDice(dice, r).map(flatFace).join('')}</span></div>`).join('')}</div>`;
 }
 
 export function renderPoker(events = []) {
@@ -104,10 +124,10 @@ export function renderPoker(events = []) {
         const i = Number(d.dataset.i);
         if (sel.includes(i)) sel.splice(sel.indexOf(i), 1); else sel.push(i);
         sfx('click');
-        renderPoker();
+        toggleSelDom(el);
     };
     const go = $('pkGo'); if (go) go.onclick = () => { cmd({ t: 'answer', ids: sel.slice().sort() }, 'переброс'); sel = []; };
-    const cl = $('pkClose'); if (cl) cl.onclick = () => { closedKey = key; el.classList.add('hidden'); };
+    const cl = $('pkClose'); if (cl) cl.onclick = () => { closedKey = key; el.classList.add('hidden'); import('./prompt.js').then(m => m.renderPrompt()).catch(() => {}); };
     const mn = $('pkMin'); if (mn) mn.onclick = () => { min = true; renderPoker(); };
     if (pk.done && !mine) setTimeout(() => {
         const live = S.view, livePoker = live && live.poker;
@@ -131,6 +151,6 @@ export function pokerKey(e) {
         else if (!b) { min = true; renderPoker(); } // waiting on another player: collapse
         return true;
     }
-    if (/^[1-5]$/.test(e.key) && $('pkGo')) { const i = Number(e.key) - 1; if (sel.includes(i)) sel.splice(sel.indexOf(i), 1); else sel.push(i); renderPoker(); return true; }
+    if (/^[1-5]$/.test(e.key) && $('pkGo')) { const i = Number(e.key) - 1; if (sel.includes(i)) sel.splice(sel.indexOf(i), 1); else sel.push(i); toggleSelDom($('poker')); return true; }
     return false;
 }

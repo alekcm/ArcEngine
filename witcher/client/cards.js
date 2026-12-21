@@ -108,6 +108,8 @@ const GLYPH_SVG = {
     stack: () => svgI('0 0 48 30', '<path d="M4 8l20-6 20 6-20 6z"/><path d="M4 15l20 6 20-6"/><path d="M4 22l20 6 20-6"/>', 'g stack'),
     energy: () => svgI('0 0 52 52', '<path d="M13 25a13 13 0 1 0 14-13"/><path d="M9 22a18 18 0 1 0 17-15"/><circle cx="8" cy="12" r="1.4" fill="#f4efe3" stroke="none"/><circle cx="45" cy="10" r="1.4" fill="#f4efe3" stroke="none"/><circle cx="7" cy="34" r="1.4" fill="#f4efe3" stroke="none"/>', 'g energy'),
     dice: () => svgI('0 0 52 52', '<path d="M26 4 46 14 46 37 26 48 6 37 6 14Z M6 14l20 11 20-11M26 25v23"/><circle cx="25" cy="13" r="2" fill="#f4efe3" stroke="none"/><circle cx="15" cy="25" r="2" fill="#f4efe3" stroke="none"/><circle cx="37" cy="31" r="2" fill="#f4efe3" stroke="none"/>', 'g dice'),
+    // Barrier ward (mage cards): a hexagon with a triangle ward inside — NOT the shield badge.
+    barrier: () => svgI('0 0 52 52', '<path d="M26 4 45 15v22L26 48 7 37V15Z"/><path d="M26 18l8 13H18Z"/>', 'g barrier'),
     top: () => svgI('0 0 44 76', '<rect x="10" y="3" width="24" height="30" rx="2"/><path d="M15 8v20l14-20v20"/><path d="M22 37v10m-5-5l5 5 5-5"/>' + HAND, 'g top'),
     ret: () => svgI('0 0 44 76', '<rect x="8" y="3" width="24" height="32" rx="2"/><path d="M20 10v12m0 6v.5"/><path d="M36 46a12 12 0 0 1-8 14"/><path d="M27 55l1 5 5-1"/>' + HAND, 'g ret'),
 };
@@ -118,7 +120,7 @@ function fxGlyphs(f, opts = {}) {
     for (let i = 0; i < (f.dmg || 0); i++) out.push(img('glyph-slash', 'g slash'));
     if (opts.dice) out.push(GLYPH_SVG.dice());
     if (f.shield) for (let i = 0; i < f.shield; i++) out.push(img('glyph-shield', 'g shield'));
-    if (f.barrier) for (let i = 0; i < f.barrier; i++) out.push(img('glyph-shield', 'g shield'));
+    if (f.barrier) for (let i = 0; i < f.barrier; i++) out.push(GLYPH_SVG.barrier());
     if (f.draw) out.push(`<div class="g draw"><b>${f.draw > 0 ? '+' : '−'}${Math.abs(f.draw)}</b>${Math.abs(f.draw) > 1 ? GLYPH_SVG.stack() : GLYPH_SVG.tray()}</div>`);
     if (f.energy) for (let i = 0; i < f.energy; i++) out.push(GLYPH_SVG.energy());
     if (f.top) out.push(GLYPH_SVG.top());

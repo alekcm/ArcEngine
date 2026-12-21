@@ -227,7 +227,7 @@ test('Скрытый: +урон за руины в первый ход и у о�
     }
 });
 
-test('боты: «Прогнать», пока к битве не готовы; соло — монстр туда, где больше свободных соседей', () => {
+test('боты: «Прогнать», пока к битве не готовы; соло — монстр случайно уходит в свободную соседнюю локацию', () => {
     for (const players of [2, 1]) {
         const st = game({ exp: players === 1 ? ['legendary', 'legendary:solo:normal'] : ['legendary', 'legendary:mon:kayran'], players });
         const p = st.players[0], L = st.legend;
@@ -239,12 +239,12 @@ test('боты: «Прогнать», пока к битве не готовы; 
         assert.deepEqual(cmd, { t: 'chase' }, `${players} игрок(а): руины за 1 карту вместо безнадёжной битвы`);
         if (players === 1) {
             const from = L.loc;
-            const free = (n) => freeNeighbours(st, n).filter(x => x !== from).length;
-            const best = Math.max(...freeNeighbours(st, from).map(free));
+            const opts = freeNeighbours(st, from);
+            assert.ok(opts.length > 1, 'есть несколько подходящих локаций');
             p.bot = 1;
             ok(apply(st, 0, cmd));
             assert.ok(L.ruins[from] != null);
-            assert.equal(free(L.loc), best, 'выбрана соседняя локация с наибольшим числом свободных соседей');
+            assert.ok(opts.includes(L.loc) && L.loc !== from, 'монстр случайно выбрал одну из подходящих локаций — не игрок и не бот');
         }
     }
 });

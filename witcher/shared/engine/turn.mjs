@@ -513,7 +513,7 @@ export function movePaymentError(state, p, to, cards, gold, via, route = null) {
     if (gold > p.gold) return 'Не хватает золота';
     if (cards.length === 1 && CARDS[cards[0]].special === 'portal' && !gold && via == null) {
         const path = route || ((ADJ[p.loc] || []).includes(to) ? [to] : null);
-        if (path && path.length === 3 && path[path.length - 1] === to) {
+        if (path && path.length >= 1 && path.length <= 3 && path[path.length - 1] === to) {
             let from = p.loc;
             const valid = path.every(next => { const ok = (ADJ[from] || []).includes(next) && canEnter(state, next); from = next; return ok; });
             if (valid) return null;
@@ -737,7 +737,7 @@ STEPS.p3buyAsk = (state) => {
     if (!opts.some(o => o.ok)) { log(state, `${p.name} не может оплатить ни одну карту ряда`); push(state, { op: 'endTurn' }); return; }
     ask(state, {
         seat: p.seat, kind: 'choice', ui: 'row', title: 'Фаза III: новая карта',
-        text: 'Обязательно возьмите 1 карту из ряда, сбросив из руки карты по её стоимости (с учётом ячейки).',
+        text: 'Обязательно возьмите 1 карту из ряда, сбросив из руки карты по её стоимости.',
         options: opts.map(o => ({ id: String(o.slot), label: `${CARDS[o.id].name} — ${o.burn ? 'убрать 1 карту' : o.cost}`, cost: o.cost, burn: !!o.burn, disabled: !o.ok, hint: o.ok ? '' : o.burn ? 'Нужна карта в руке, чтобы убрать её из игры' : 'Мало карт в руке' })),
         op: 'p3buyPick', args: {}, row: rowKey(state, p),
     });
@@ -757,7 +757,7 @@ STEPS.p3buyPick = (state, step) => {
     if (cost === 0) { push(state, { op: 'p3buyPay', slot, ids: [] }); return; }
     ask(state, {
         seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: cost, max: cost,
-        title: `Оплата: ${cost}`, text: `Сбросьте из руки ${cost} карт(ы), чтобы взять «${CARDS[rowOf(state, p)[slot]].name}».`,
+        title: `Оплата: ${cost}`, text: `Чтобы взять «${CARDS[rowOf(state, p)[slot]].name}».`,
         op: 'p3buyPay', args: { slot },
     });
 };
@@ -807,7 +807,7 @@ export const POKER_EXAMPLES = [
     [6, 5, 4, 3, 2], // большой стрит 2–6
     [5, 5, 5, 3, 3], // фул-хаус: тройка пятёрок и пара троек
     [4, 4, 4, 4, 1], // каре четвёрок
-    [6, 6, 6, 6, 6], // покер: пять шестёрок
+    [6, 6, 6, 6, 6], // покер: пять шестёров
 ];
 export const SOLO_POKER = [0, 0, 1, 2, 3, 3, 4, 5, 6];
 /** Hand value as a comparable array: [rank, ...tie-breakers]. */

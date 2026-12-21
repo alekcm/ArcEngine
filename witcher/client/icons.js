@@ -3,6 +3,7 @@
 const P = {
     sword: '<path d="M19.5 2.5 21.5 4.5 10 16l-1.5-.5L8 15l-.5-1.5Z" fill="currentColor"/><path d="m5 13.5 5.5 5.5-1.5 1.5-1.8-1.8L4.6 21.3 2.7 19.4l2.6-2.6-1.8-1.8Z" fill="currentColor"/>',
     shield: '<path d="M12 2 20 5v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5Z" fill="currentColor"/><path d="M12 5.2 17 7v4c0 3.3-2 6.3-5 7.7Z" fill="#fff" opacity=".22"/>',
+    barrier: '<path d="M12 2.5 20 7v10L12 21.5 4 17V7Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8l3.6 6.2H8.4Z" fill="currentColor"/>',
     draw: '<rect x="4" y="4" width="11" height="15" rx="2" fill="currentColor" opacity=".55"/><rect x="9" y="6" width="11" height="15" rx="2" fill="currentColor"/><path d="M14.5 10v7M11 13.5h7" stroke="#111" stroke-width="2"/>',
     card: '<rect x="5" y="3" width="14" height="18" rx="2.2" fill="currentColor"/><rect x="7.5" y="5.5" width="9" height="7" rx="1" fill="#000" opacity=".25"/>',
     deck: '<rect x="6" y="5" width="13" height="16" rx="2" fill="currentColor" opacity=".45"/><rect x="4" y="3" width="13" height="16" rx="2" fill="currentColor"/>',

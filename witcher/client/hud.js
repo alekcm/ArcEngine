@@ -16,6 +16,7 @@ import { movePaymentError } from '/shared/engine/turn.mjs';
 import { isMuted, setMuted, sfx } from './sound.js';
 import { schoolInfoHtml } from './character-info.js';
 import { pokerHintHtml } from './poker.js';
+import { renderPrompt } from './prompt.js';
 
 const WIN = TROPHIES_TO_WIN || 4;
 const skillIc = { combat: 'combat', defense: 'defense', alchemy: 'alchemy', spec: 'spec' };
@@ -348,17 +349,30 @@ function renderHand(v) {
     el.style.setProperty('--hch', Math.round(hcw * 199 / 128) + 'px');
     el.style.setProperty('--hk', (hcw / 579).toFixed(4));
     const pay = S.ui.pay;
+    // A cards prompt paid from my hand (phase III buy/discard, …): pick right here.
+    const pr = v.prompt;
+    const hp = !pay && pr && pr.kind === 'cards' && !pr.foreign && !pr.recipe && !pr.ordered && pr.ui !== 'combo'
+        && (v.players[pr.seat] && v.players[pr.seat].hand || []).length && pr.ids.every(id => p.hand.includes(id)) ? pr : null;
     el.innerHTML = p.hand.map(id => {
         let cls = '';
         if (pay) {
             cls = 'pick';
-            if (!movePaymentError(v, p, pay.to, [id], 0, pay.via, pay.route)) cls += ' can';
-        }
-        return actionCard(id, { sel: pay && pay.cards.includes(id), cls });
+            if (pay.route ? CARDS[id]?.special === 'portal' : !movePaymentError(v, p, pay.to, [id], 0, pay.via, null)) cls += ' can';
+        } else if (hp) cls = hp.ids.includes(id) ? 'pick' : 'dim';
+        return actionCard(id, { sel: (pay && pay.cards.includes(id)) || (hp && S.ui.sel.includes(id)), cls });
     }).join('');
     for (const c of el.querySelectorAll('.card')) c.onclick = () => {
-        if (!S.ui.pay) { inspectHandCard(c.dataset.id); return; }
-        const id = c.dataset.id, pc = S.ui.pay.cards;
+        const id = c.dataset.id;
+        if (hp && hp.ids.includes(id)) {
+            const sel = S.ui.sel;
+            if (sel.includes(id)) sel.splice(sel.indexOf(id), 1); else { sel.push(id); if (sel.length > hp.max) sel.shift(); }
+            sfx('card');
+            renderHand(S.view); renderPrompt();
+            return;
+        }
+        if (!S.ui.pay) { inspectHandCard(id); return; }
+        if (S.ui.pay.route && CARDS[id]?.special !== 'portal') return; // a portal route is paid by Portal only
+        const pc = S.ui.pay.cards;
         if (pc.includes(id)) pc.splice(pc.indexOf(id), 1); else { pc.push(id); if (pc.length > 2) pc.shift(); }
         sfx('card');
         // A single matching card pays at once on double click.
@@ -430,8 +444,14 @@ export function startMove(to) {
     // A single matching card in hand: suggest it, but let the player choose.
     const mv = o.moves.find(m => m.to === to);
     S.ui.pay = { to, cards: [], gold: 0, via: mv.via, route: mv.portalPath || null };
-    const singles = p.hand.filter(id => !movePaymentError(v, p, to, [id], 0, mv.via, mv.portalPath || null));
-    if (singles.length === 1 && p.hand.length >= 1) S.ui.pay.cards = [singles[0]];
+    if (mv.portalPath) {
+        // Portal route: only the Portal card pays — preselect it when it's the only one.
+        const portals = p.hand.filter(id => CARDS[id]?.special === 'portal');
+        if (portals.length === 1) S.ui.pay.cards = [portals[0]];
+    } else {
+        const singles = p.hand.filter(id => !movePaymentError(v, p, to, [id], 0, mv.via, null));
+        if (singles.length === 1 && p.hand.length >= 1) S.ui.pay.cards = [singles[0]];
+    }
     renderHand(v); renderPay(v); renderActions(v);
     return true;
 }
@@ -454,7 +474,7 @@ function renderPay(v) {
     const sea = mv.sail === 'island' ? `На корабле на остров (1 раз за ход): бросок кубика и карта исследования Скеллиге. ${mv.terrain === 'joker' ? 'Оплата: 1 карта любой местности, 2 любые карты или 1 карта + 1 золото.' : `Оплата: карта «${TERRAIN_NAME[mv.terrain].toLowerCase()}» или джокер, 2 любые карты или 1 карта + 1 золото.`}`
         : mv.sail === 'dagon' ? 'На корабле в локацию Дагона: 1 карта любой местности (или 2 любые / карта + золото). Битва начнётся сразу.'
         : mv.sail === 'return' ? (mv.free ? 'Обратно на Континент — бесплатно (событие); можно и не платить.' : `Обратно на Континент, без карты исследования. Оплата: карта «${TERRAIN_NAME[mv.terrain].toLowerCase()}» или джокер, 2 любые карты или 1 карта + 1 золото.`)
-        : pay.route ? `Портал: перемещения по маршруту ${pay.route.map(n => LOC[n].name).join(' → ')}. Выберите карту «Портал»; действие будет доступно только в конечной локации.` : null;
+        : pay.route ? `Переместиться в «${LOC[pay.to].name}» с помощью карты «Портал»? Маршрут: ${pay.route.map(n => LOC[n].name).join(' → ')}.` : null;
     el.innerHTML = `<span class="t">${icon('move')} ${esc(dest.name)} <span class="c-${dest.terrain}">${icon(dest.terrain)}</span></span>
         <span style="color:var(--dim);font-size:12.5px;max-width:330px">${sea ? esc(sea) : pay.via != null ? `Два перемещения через ${esc(LOC[pay.via].name)} (её действие пропускается): оплата — карта «Выносливость».` : `Оплата: карта «${TERRAIN_NAME[dest.terrain].toLowerCase()}» или джокер (подсвечены), 2 любые карты, или 1 карта + 1 золото. Выберите карты в руке.`}</span>
         ${pay.via != null || pay.route ? '' : `<label class="check" ${goldOk ? '' : 'style="opacity:.4"'}><input type="checkbox" id="payGold" ${pay.gold ? 'checked' : ''} ${goldOk ? '' : 'disabled'}> +1 золото</label>`}

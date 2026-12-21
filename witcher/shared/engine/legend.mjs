@@ -58,8 +58,6 @@ export function stepOptions(state, dest) {
     const near = free.filter(n => (d[n] ?? 99) === best);
     return near.length ? near : free;
 }
-/** The last player (to the right of the first one) reveals movement cards and breaks ties. */
-const lastSeat = (state) => state.players.length - 1;
 
 /** Reveal the top movement card; `pts` = the player-count column, or `one` (Прогнать). */
 STEPS.legendMove = (state, step) => {
@@ -90,15 +88,11 @@ STEPS.legendStep = (state, step) => {
     if (!opts.length) { log(state, `${LEGEND[L.mon].name}: во всех соседних локациях руины — перемещение закончено`); return; }
     const next = { ...step, toSecond };
     if (opts.length === 1) { push(state, { op: 'legendGo', to: opts[0], next }); return; }
-    const cp = state.players[lastSeat(state)];
-    if (cp.bot || cp.away) { push(state, { op: 'legendGo', to: botStepPick(state, opts), next }); return; }
-    ask(state, {
-        seat: cp.seat, kind: 'choice', ui: 'map', title: 'Перемещение легендарного монстра',
-        text: `${LEGEND[L.mon].name} может пойти в несколько одинаково подходящих локаций (к локации ${dest}). Последний игрок выбирает, куда.`,
-        options: opts.map(n => ({ id: String(n), label: `${n}. ${LOC[n].name}`, loc: n })), op: 'legendGoChosen', args: { next },
-    });
+    // Несколько одинаково подходящих локаций: монстр выбирает случайно сам, не игрок.
+    const to = opts[randInt(state, opts.length)];
+    log(state, `${LEGEND[L.mon].name}: подходящих локаций несколько — монстр случайно идёт в ${LOC[to].name}`, { kind: 'move' });
+    push(state, { op: 'legendGo', to, next });
 };
-STEPS.legendGoChosen = (state, step) => { push(state, { op: 'legendGo', to: Number(step.choice), next: step.next }); };
 STEPS.legendGo = (state, step) => {
     moveLegend(state, step.to);
     if (step.next && step.next.left > 1) push(state, { op: 'legendStep', ...step.next, left: step.next.left - 1 });
@@ -111,12 +105,6 @@ function moveLegend(state, to) {
     L.loc = to;
     log(state, `${LEGEND[L.mon].name}: ${LOC[from].name} → ${LOC[to].name}; в покинутой локации — жетон руин`, { kind: 'move' });
     fx(state, { k: 'legendMove', from, to });
-}
-/** Bots breaking a tie: keep the monster away from the other players, near themselves. */
-function botStepPick(state, opts) {
-    const me = state.players[lastSeat(state)];
-    const d = distTo(me.loc);
-    return opts.slice().sort((a, b) => (d[a] ?? 99) - (d[b] ?? 99) || a - b)[0];
 }
 STEPS.legendLost = (state) => {
     state.winner = null;
@@ -157,15 +145,10 @@ STEPS.chaseDo = (state, step) => {
     if (!state.solo) { push(state, { op: 'legendMove', one: true }); return; }
     // Solo: no movement card — the player picks a neighbour without ruins.
     const opts = freeNeighbours(state, state.legend.loc);
-    if (opts.length === 1 || p.bot) { push(state, { op: 'legendGo', to: p.bot ? botChaseSolo(state, p, opts) : opts[0] }); return; }
-    ask(state, { seat: p.seat, kind: 'choice', ui: 'map', title: 'Прогнать легендарного монстра', text: 'Выберите соседнюю локацию без руин, куда уйдёт монстр.', options: opts.map(n => ({ id: String(n), label: `${n}. ${LOC[n].name}`, loc: n })), op: 'legendGoChosen', args: { next: null } });
+    const to = opts.length === 1 ? opts[0] : opts[randInt(state, opts.length)];
+    log(state, `${LEGEND[state.legend.mon].name} случайно уходит в ${LOC[to].name}`);
+    push(state, { op: 'legendGo', to });
 };
-/** Solo bot: the ruin stays where the bot stands; send the monster where it can be chased again
- *  (most free neighbours besides the bot's location), ties — the lowest number. */
-function botChaseSolo(state, p, opts) {
-    const free = (n) => freeNeighbours(state, n).filter(x => x !== p.loc).length;
-    return opts.slice().sort((a, b) => free(b) - free(a) || a - b)[0];
-}
 
 // ---------------------------------------------------------------------------------------------
 // Ruin tokens (pp. 5–6)

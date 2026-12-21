@@ -8,6 +8,7 @@ import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { CARDS, ATTACK, MONSTER } from '/shared/engine/util.mjs';
 import { ROW_MODS, POTION_UP_TEXT, isMage } from '/shared/data/rules-data.mjs';
 import { openMyDeck } from './hud.js';
+import { myPokerResultOpen } from './poker.js';
 import { sfx } from './sound.js';
 import { comboTotals } from '/shared/engine/fight.mjs';
 import { eventComboError } from '/shared/engine/explore.mjs';
@@ -25,6 +26,8 @@ export function renderPrompt() {
         lastKey = '';
         return;
     }
+    // My finished poker result is still on screen: phase III prompts wait until I close it.
+    if (pr.kind !== 'dice' && myPokerResultOpen(v)) { el.classList.add('hidden'); return; }
     const key = JSON.stringify([pr.title, pr.ids, pr.options, pr.text, pr.card, pr.stage]);
     if (key !== lastKey) { S.ui.sel = []; S.ui.folded = false; lastKey = key; sfx('card'); }
     // Folded: only a small bar — the board underneath stays visible and clickable (the server
@@ -91,6 +94,21 @@ export function renderPrompt() {
     const need = chainErr || (pr.min === pr.max ? `Выберите ${pr.min}` : `Выберите от ${pr.min} до ${pr.max}`);
     const tot = combo && n ? comboTotals(v, v.players[S.you], sel) : null;
     const comboInfo = combo ? `<div class="combosum">${n ? `${sel.map((id, i) => `<b>${i + 1}</b> ${esc(CARDS[id].name)}`).join(' → ')} · урон <b>${tot.dmg}</b> · щит <b>+${tot.shield}</b>` : 'Щёлкайте карты по порядку цепочки'}</div>` : '';
+    // Payment/discard from my own hand: no duplicate card window — pick right in the hand
+    // panel below (renderHand wires the clicks); this slim bar only confirms.
+    const myHand = (v.players[pr.seat] && v.players[pr.seat].hand) || [];
+    const handPick = !combo && !pr.recipe && !pr.ordered && myHand.length > 0 && pr.ids.every(id => myHand.includes(id));
+    if (handPick) {
+        el.innerHTML = `<div class="box slim"><h2>${esc(pr.title || 'Выбор карт')}</h2>${pr.text ? `<p>${esc(pr.text)}</p>` : ''}
+            <div class="foot"><span class="cnt">${need}. Выбрано: ${n}</span>
+            ${btn({ id: 'pFold', label: 'Свернуть', small: true })}
+            ${pr.min === 0 && n === 0 ? btn({ id: 'pSkip', label: pr.skipLabel || 'Пропустить', key: 'Esc' }) : ''}
+            ${btn({ id: 'pOk', label: 'Готово', primary: true, why: okCount ? null : need, key: 'Enter' })}</div></div>`;
+        const ok2 = $('pOk'); if (ok2) ok2.onclick = () => cmd({ t: 'answer', ids: sel.slice() }, pr.title);
+        const skip2 = $('pSkip'); if (skip2) skip2.onclick = () => cmd({ t: 'answer', ids: [] }, pr.title);
+        const fold2 = $('pFold'); if (fold2) fold2.onclick = () => { S.ui.folded = true; renderPrompt(); };
+        return;
+    }
     el.innerHTML = `<div class="box${pr.big ? ' rowbox' : ''}"><h2>${esc(pr.title || 'Выбор карт')}</h2>${pr.text ? `<p>${esc(pr.text)}</p>` : ''}
         <div class="${combo ? 'comborow' : ''}">${pr.card && combo ? `<div class="combocard">${eventCard(pr.card, { stage: 'full', mage: isMage(v.players[pr.seat]) })}</div>` : ''}
         <div class="${combo ? 'combopick' : ''}"><div class="cards${pr.big ? ' bigrow' : ''}">${cardsHtml || '<span style="color:var(--dim)">Нет подходящих карт</span>'}</div>${comboInfo}</div></div>
@@ -153,14 +171,12 @@ function renderRow(el, pr) {
         const cost = o.cost != null ? o.cost : Math.max(0, CARDS[id].cost + ROW_MODS[slot]);
         return `<div class="buyslot ${o.disabled ? 'dis' : ''}" data-c="${esc(o.id)}" ${o.disabled ? `title="${esc(o.hint || 'Недоступно')}"` : ''}>
             ${actionCard(id, { cls: 'buy ' + (o.disabled ? 'no' : 'pick'), cost })}
-            <div class="buycap">${o.disabled ? esc(o.hint || 'Недоступно') : o.burn ? 'убрать из игры 1 карту' : `сбросить ${cost}`}</div></div>`;
+            <div class="buycap">${o.disabled ? esc(o.hint || 'Недоступно') : o.burn ? 'убрать из игры 1 карту' : ''}</div></div>`;
     }).join('');
     el.innerHTML = `<div class="box rowbox"><h2>${esc(pr.title || 'Выбор')}</h2>${pr.text ? `<p>${esc(pr.text)}</p>` : ''}
         <div class="buyrow">${cards}</div>
-        <p class="zoomhint">Ряд — сверху, ваша рука — снизу, колода — кнопкой справа. Alt + наведение — увеличить карту.</p>
-        <div class="foot">${btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') })}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div>`;
+        <div class="foot">${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div>`;
     for (const b of el.querySelectorAll('.buyslot:not(.dis)')) b.onclick = () => cmd({ t: 'answer', choice: b.dataset.c }, pr.title);
-    const deckB = $('pDeck'); if (deckB) deckB.onclick = () => openMyDeck();
     const foldB = $('pFold'); if (foldB) foldB.onclick = () => { S.ui.folded = true; renderPrompt(); };
 }
 

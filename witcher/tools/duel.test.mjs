@@ -224,7 +224,7 @@ test('трофей Мантикоры: сбросить эликсир — 1 у�
 
 test('партии ботов с частыми битвами ведьмаков: без зависаний и незаконных команд', () => {
     const homes = new Set(Object.values(SCHOOLS).map(s => s.home));
-    let duels = 0;
+    let duels = 0, pokers = 0;
     for (let g = 1; g <= 9; g++) {
         const players = 2 + (g % 3);
         const st = createGame({ seed: 900 + g, exp: g % 2 ? ['trail', 'ciri', 'vuln', 'bombs'] : [], players: Array.from({ length: players }, (_, i) => ({ name: 'Б' + i, school: ['wolf', 'cat', 'bear', 'viper', 'griffin'][(i + g) % 5], bot: 1 })) });
@@ -244,6 +244,9 @@ test('партии ботов с частыми битвами ведьмако�
             ok(apply(st, seat, cmd));
         }
         duels += st.log.filter(l => /нападает на ведьмака/.test(l.t)).length;
+        pokers += st.log.filter(l => /играет в покер с ведьмаком/.test(l.t)).length;
     }
-    assert.ok(duels >= 5, 'битв ведьмаков: ' + duels);
+    // Боты при встрече чаще выбирают покер, чем дуэль; обе формы взаимодействия должны встречаться.
+    assert.ok(duels >= 1, 'битв ведьмаков: ' + duels);
+    assert.ok(duels + pokers >= 5, 'взаимодействий ведьмак–ведьмак (дуэли + покер): ' + (duels + pokers));
 });
