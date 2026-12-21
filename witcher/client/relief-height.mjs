@@ -210,7 +210,10 @@ export function heightField(rgba, w, h, opt = {}) {
                 if (k > 0) fn(y * w + x, k);
             }
     };
-    for (const z of opt.boost || []) applyZone(z, (i, k) => { rock[i] = Math.max(rock[i], k * (z.k ?? 0.9)); });
+    // boost cores are remembered: a hand-authored mountain zone must win over a location flat
+    // zone where they overlap (the flat zone is for the plate/badge under the zone, not the peaks)
+    const boostCore = new Float32Array(n);
+    for (const z of opt.boost || []) applyZone(z, (i, k) => { rock[i] = Math.max(rock[i], k * (z.k ?? 0.9)); boostCore[i] = Math.max(boostCore[i], k * (z.k ?? 0.9)); });
     for (const z of opt.calm || []) applyZone(z, (i, k) => { rock[i] *= 1 - k * (z.k ?? 1); });
     const river = blur(riverMask(rgba, w, h), w, h, 2);
     for (let i = 0; i < n; i++) rock[i] *= 1 - smooth(0.1, 0.4, river[i]);   // a river is never a mountain
@@ -310,8 +313,12 @@ export function heightField(rgba, w, h, opt = {}) {
         const y0 = Math.max(0, Math.floor(f.y - f.ry * 1.8)), y1 = Math.min(h - 1, Math.ceil(f.y + f.ry * 1.8));
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
             if (plats.some(pl => pd(pl, x, y) <= pl.r + 2)) continue;
-            const k = smooth(1, 1.8, Math.hypot((x - f.x) / f.rx, (y - f.y) / f.ry));
-            out[y * w + x] = base + (out[y * w + x] - base) * k;
+            let k = smooth(1, 1.8, Math.hypot((x - f.x) / f.rx, (y - f.y) / f.ry));
+            // …unless a boost zone core says "mountain here": keep the raise on real rock,
+            // but never on parchment (a plate under the zone stays level)
+            const bi = y * w + x;
+            if (boostCore[bi] > 0.5 && rock[bi] > 0.3) k = Math.max(k, smooth(0.5, 0.85, boostCore[bi]));
+            out[bi] = base + (out[bi] - base) * k;
         }
     }
     let keep = null;

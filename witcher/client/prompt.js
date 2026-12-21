@@ -160,7 +160,7 @@ export function renderPrompt() {
 function renderRow(el, pr) {
     // Phase III purchase hangs at the top (where the R row viewer sits) instead of a centre
     // modal: the world map stays visible in the middle, the hand stays at the bottom, and the
-    // own-deck drawer opens on the right via the foot button (see #modal.rowpick in style.css).
+    // own deck opens from the top panel's deck button (see #modal.rowpick in style.css).
     el.className = 'rowpick';
     const v = S.view;
     // «Чародеи»: a mage in a mixed game buys from the mage row (prompt.row = 'mrow').

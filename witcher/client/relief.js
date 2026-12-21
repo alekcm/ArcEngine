@@ -70,7 +70,7 @@ export const REGIONS = [{
     id: 'north',
     px: [1950, 0, 952, 2200],
     boost: [
-        { x: 2720, y: 380, rx: 110, ry: 110, angle: 0, k: 0.75 },       // hollow in the mountains east of Hengfors («сплющенные горы»)
+        { x: 2720, y: 380, rx: 120, ry: 120, angle: 0, k: 0.9 },       // hollow in the mountains east of Hengfors («сплющенные горы»)
     ],
     step: 3, maxH: 0.3,
     open: { top: true },
@@ -218,7 +218,7 @@ export const REGIONS = [{
     landLift: 0.045,   // the islands barely cleared the painted water
     boost: [
         { x: 690, y: 2760, rx: 85, ry: 95, angle: 0, k: 0.45 },         // Eyina cliff, north part (lower)
-        { x: 700, y: 2890, rx: 85, ry: 110, angle: 0, k: 0.85 },        // Eyina cliff, south part (higher: «чем южнее, тем выше утёс»)
+        { x: 695, y: 2875, rx: 105, ry: 135, angle: 0, k: 1 },        // Eyina cliff, south part (higher: «чем южнее, тем выше утёс»)
     ],
     step: 3, maxH: 0.3,
     sea: [[[140, 1510], [880, 1510], [880, 2990], [140, 2990]]],
@@ -557,6 +557,10 @@ export class Relief {
             sea: REGIONS.flatMap(r => r.sea || []).map(poly => poly.map(([x, y]) => [x - px0, y - py0])),
             land: REGIONS.flatMap(r => r.land || []).map(poly => poly.map(([x, y]) => [x - px0, y - py0])),
             carve: bridges.map(p => at({ x: p.x, y: p.y, len: p.width + 10, width: p.len * 0.62, angle: p.angle + Math.PI / 2 })),
+            // hand-authored rock zones and the island lift, from every region (so the seams agree too)
+            boost: REGIONS.flatMap(r => r.boost || []).map(at),
+            calm: REGIONS.flatMap(r => r.calm || []).map(at),
+            landLift: Math.max(0, ...REGIONS.map(r => r.landLift || 0)),
         };
         const fieldJob = this.job('field', { rgba: prgba.slice(), w: pw, h: ph, opt }, [], lane);
         const rgba = new Uint8ClampedArray(w * h * 4);
