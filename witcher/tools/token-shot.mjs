@@ -29,7 +29,7 @@ const PRESETS = {
     haern: {
         loc: 10, radius: 3.4,
         markers: [
-            { key: 'mage-home-0-10', loc: 10, color: '#a89a80', school: 'viper', mage: 'alzur', mageHome: true },
+            { key: 'mage-home-0-10', loc: 10, color: '#a89a80', school: 'bear', mage: 'alzur', mageHome: true },
             { key: 'h0-10', loc: 10, color: '#7a8a9a', school: 'wolf', hunt: true, mon: 'MON-07', i: 0 },
         ],
     },
@@ -37,7 +37,7 @@ const PRESETS = {
         loc: 3, radius: 3.4,
         markers: [
             { key: 'ciri-spec', loc: 3, color: '#d9dde6', ciriSpec: true },
-            { key: 'mage-home-1-3', loc: 3, color: '#a89a80', school: 'wolf', mage: 'otar', mageHome: true },
+            { key: 'mage-home-1-3', loc: 3, color: '#a89a80', school: 'wolf', mage: 'alzur', mageHome: true },
         ],
     },
     stigga: {

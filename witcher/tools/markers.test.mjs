@@ -5,6 +5,7 @@ import { inflateSync } from 'node:zlib';
 import { specialLocationMarkers, markerArtwork } from '../client/markers.mjs';
 import { specDecal, MAGE_SPEC_CELLS, SPEC_INK, shipOffset } from '../client/marker-positions.mjs';
 import { MONSTERS } from '../shared/data/gen-data.mjs';
+import { SCHOOLS } from '../shared/data/rules-data.mjs';
 import { createGame } from '../shared/engine/core.mjs';
 import { viewFor } from '../shared/view.mjs';
 
@@ -38,7 +39,10 @@ test('mage home crest remains at the chosen school after the player moves', () =
     const view = { players: [{ seat: 0, mage: true, home: 3, loc: 7, school: 'alzur' }], closedTavern: null };
     const marker = specialLocationMarkers(view).find(m => m.mageHome);
     assert.equal(marker.loc, 3);
-    assert.equal(markerArtwork(marker), 'alzur');
+    // The medallion at Kaer Morhen shows the WOLF crest, not the mage's own token (alzur.png),
+    // and the ability decal gets the mage id (in the state p.mage is just `true`).
+    assert.equal(markerArtwork(marker), 'wolf');
+    assert.equal(marker.mage, 'alzur');
     view.players[0].home = null;
     assert.equal(specialLocationMarkers(view).length, 0);
 });
@@ -79,12 +83,21 @@ test('board scan keeps its full lower edge without stretching the bottom-row loc
     assert.deepEqual(size, [4096, 3370]);
 });
 
-test('mage home marker carries the mage id (for the ability decal)', () => {
-    const view = { legend: null, players: [{ seat: 0, mage: 'alzur', home: 17, school: 'cat' }, { seat: 1, school: 'wolf' }], closedTavern: null };
+test('mage home marker splits crest school (by home) from mage id (real state shape)', () => {
+    // Real game-state shape: p.mage is the boolean true, p.school holds the mage id.
+    const view = { legend: null, players: [{ seat: 0, mage: true, home: 17, school: 'alzur' }, { seat: 1, school: 'wolf' }], closedTavern: null };
     const markers = specialLocationMarkers(view);
     const home = markers.find(m => m.mageHome);
     assert.equal(home.loc, 17);
-    assert.equal(home.mage, 'alzur');
+    assert.equal(home.mage, 'alzur', 'marker carries the mage id for the ability decal');
+    assert.equal(home.school, 'cat', 'marker carries the crest school of the home (Stigga = cat)');
+    assert.ok(specDecal(home.loc, home.mage), 'ability decal geometry exists for the marker mage');
+    // The hardcoded home->crest map must match the school homes in the data.
+    for (const [id, s] of Object.entries(SCHOOLS)) {
+        if (s.mage || id === 'ciri' || s.home == null) continue;
+        const v = { legend: null, players: [{ seat: 0, mage: true, home: s.home, school: 'alzur' }], closedTavern: null };
+        assert.equal(specialLocationMarkers(v).find(m => m.mageHome).school, id, `crest at loc ${s.home} is ${id}`);
+    }
 });
 
 test('mage ability decal: ink stays inside its school cell, clear of the slash and the plate edge', () => {
