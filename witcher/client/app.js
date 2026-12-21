@@ -7,7 +7,7 @@ import { Store } from './store.js';
 import { Board } from './board.js';
 import { loadArtIndex, esc } from './cards.js';
 import { renderLobby, closeLobbyPreview } from './lobby.js';
-import { renderHud, renderChat, startMove, confirmMove, cancelMove, mapTip, phase2, doLocAction, renderRow, openHelp, openPlayer } from './hud.js';
+import { renderHud, renderChat, startMove, confirmMove, cancelMove, mapTip, phase2, doLocAction, renderRow, openHelp, openPlayer, openMonsterCard } from './hud.js';
 import { renderPrompt, promptKey, initZoom } from './prompt.js';
 import { renderFight, fightKey, fightEvents, fightStarted } from './fight.js';
 import { renderPoker, pokerKey } from './poker.js';
@@ -51,6 +51,15 @@ function ensureBoard() {
     board = S.board = new Board($('scene'), {
         onHover: (loc, x, y) => mapTip(loc, x, y),
         onPlayer: (seat) => openPlayer(seat),
+        // Clicking a monster miniature opens its detailed card (the same window as the panel).
+        onMonster: (kind, slot) => {
+            const v = S.view;
+            if (!v) return;
+            if (kind === 'dagon') board.focusDagonTrack(v.sk?.track ?? 0, 7.5);
+            else if (kind === 'legend' && v.legend) board.focusCity(v.legend.loc, 7.5);
+            else if (kind === 'slot' && v.slots[slot]) board.focusCity(v.slots[slot].token, 7.5);
+            openMonsterCard(kind, slot);
+        },
         onClick: (loc) => {
             if (!S.view || S.view.fight) return;
             const prompt = S.view.prompt;

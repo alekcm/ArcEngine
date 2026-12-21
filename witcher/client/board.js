@@ -46,7 +46,13 @@ const CITY_BUILDING_BY_LOC = {
 const CITY_BUILDINGS = new Map(REGIONS.flatMap(r => r.buildings.map(b => [b.kind, b])));
 // Glenmore's action strip lies south of the city roofs. Keep its pick oval compact and
 // biased toward the printed city/panel instead of catching the forest above it.
-const CITY_HIT_OVERRIDES = { 12: { rx: 0.65, rz: 0.96, shiftZ: -0.18 } };
+const CITY_HIT_OVERRIDES = {
+    12: { rx: 0.65, rz: 0.96, shiftZ: -0.18 },
+    // Ban Ard's default oval stretched north over Kaer Morhen's (clicks there hit Ban Ard):
+    // a smaller oval pulled south of the fortress, clear of the Wolf school's own hit area.
+    4: { rx: 0.8, rz: 0.9, shiftZ: -0.38 },
+    3: { rx: 0.88, rz: 1.18, shiftZ: 0.14 },
+};
 function cityHitWorld(n) {
     const building = CITY_BUILDINGS.get(CITY_BUILDING_BY_LOC[n]);
     return building ? imageWorld([building.x, building.y]) : pinWorld(n);
@@ -321,18 +327,26 @@ export class Board {
 
     onPointer(pi) {
         if (pi.type === BABYLON.PointerEventTypes.POINTERMOVE) {
-            const pick = this.scene.pick(this.scene.pointerX, this.scene.pointerY, m => !!(m.metadata && m.metadata.loc != null));
-            const loc = pick && pick.hit ? pick.pickedMesh.metadata.loc : null;
+            const pick = this.scene.pick(this.scene.pointerX, this.scene.pointerY, m => !!(m.metadata && (m.metadata.loc != null || m.metadata.monSlot != null || m.metadata.monLegend)));
+            let loc = pick && pick.hit ? pick.pickedMesh.metadata.loc : null;
+            if (loc == null && pick && pick.hit) {
+                const md = pick.pickedMesh.metadata;
+                loc = md.monSlot != null ? (this.monsters[md.monSlot] || {}).loc : md.monLegend ? (this.legend || {}).loc : null;
+            }
             if (loc !== this.hover) {
                 this.hover = loc;
                 this.scene.getEngine().getRenderingCanvas().style.cursor = loc != null && (this.moveTargets.has(loc) || this.searchTargets.has(loc)) ? 'pointer' : '';
             }
             this.h.onHover && this.h.onHover(loc, pi.event.clientX, pi.event.clientY);
         } else if (pi.type === BABYLON.PointerEventTypes.POINTERTAP && pi.event.button === 0) {
-            const pick = this.scene.pick(this.scene.pointerX, this.scene.pointerY, m => !!(m.metadata && (m.metadata.loc != null || m.metadata.seat != null)));
+            const pick = this.scene.pick(this.scene.pointerX, this.scene.pointerY, m => !!(m.metadata && (m.metadata.loc != null || m.metadata.seat != null || m.metadata.monSlot != null || m.metadata.monLegend || m.metadata.monDagon)));
             if (pick && pick.hit) {
-                if (pick.pickedMesh.metadata.seat != null) this.h.onPlayer && this.h.onPlayer(pick.pickedMesh.metadata.seat);
-                else this.h.onClick && this.h.onClick(pick.pickedMesh.metadata.loc);
+                const md = pick.pickedMesh.metadata;
+                if (md.seat != null) this.h.onPlayer && this.h.onPlayer(md.seat);
+                else if (md.monSlot != null) this.h.onMonster && this.h.onMonster('slot', md.monSlot);
+                else if (md.monLegend) this.h.onMonster && this.h.onMonster('legend');
+                else if (md.monDagon) this.h.onMonster && this.h.onMonster('dagon');
+                else this.h.onClick && this.h.onClick(md.loc);
             }
         }
     }
@@ -497,6 +511,7 @@ export class Board {
                 const made = await this.makeModel(s.mon, '#8a7a6a', [0, 0.48, 0.65, 0.82][MONSTER[s.mon].level] || 0.65, 'm' + i);
                 if (this.monsters[i] !== m) { disposeOwned(made.root); continue; }
                 Object.assign(m, made, { loading: false, baseRot: Math.PI * 1.85 });
+                if (made.model) { made.model.isPickable = true; made.model.metadata = { monSlot: i }; }
                 const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
                 made.root.position = battling ? this.combatSpot(loc, 1) : this.ground(figureSpot(loc, MONSTER[s.mon].level));
                 made.root.rotation.y = battling ? Math.PI / 2 : m.baseRot;
@@ -531,6 +546,7 @@ export class Board {
         const made = await this.makeModel(L.mon, '#8a6a3a', 1.25, 'legend');
         if (this.legend !== m) { disposeOwned(made.root); return; }
         Object.assign(m, made, { loading: false, baseRot: Math.PI * 1.85 });
+        if (made.model) { made.model.isPickable = true; made.model.metadata = { monLegend: true }; }
         made.root.position = at();
         made.root.rotation.y = battling ? Math.PI / 2 : Math.PI * 1.85;
         this.appear(made.root);
@@ -599,6 +615,7 @@ export class Board {
             const made = await this.makeModel('DAGON', '#3a6a6a', 1.2, 'skmini');
             if (st.mini !== m) { disposeOwned(made.root); return; }
             Object.assign(m, made, { loading: false });
+            if (made.model) { made.model.isPickable = true; made.model.metadata = { monDagon: true }; }
             made.root.position = target(st.desiredTrack);
             made.root.rotation.y = fightingDagon ? Math.PI / 2 : Math.PI * 1.85;
             made.root.setEnabled(st.active);
@@ -670,6 +687,17 @@ export class Board {
             // a thick body over a wider dark base disc, with a lighter cap under the face —
             // a physical 3D piece on the board, not a flat sticker.
             let c = this.markers[key];
+            if (!c && mk.mageHome) {
+                // Mage school crests lie flat on the printed board — a decal over the disc at the
+                // home location, not a standing chip: no body, just the printed crest on top.
+                c = BABYLON.MeshBuilder.CreateGround('mk' + key, { width: 0.66, height: 0.66 }, this.scene);
+                const fm = new BABYLON.StandardMaterial('mkfm' + key, this.scene);
+                fm.diffuseTexture = new BABYLON.Texture('assets/tokens/' + markerArtwork(mk) + '.png', this.scene);
+                fm.diffuseTexture.hasAlpha = true; fm.useAlphaFromDiffuseTexture = true;
+                fm.specularColor = BABYLON.Color3.Black();
+                c.material = fm; c.isPickable = false; c.receiveShadows = true;
+                this.markers[key] = c;
+            }
             if (!c) {
                 const diameter = mk.ruin ? 0.36 : mk.tavern || mk.quest ? 0.34 : 0.48;
                 const height = mk.ruin ? 0.09 : mk.quest ? 0.13 : mk.vuln ? 0.08 : 0.09;
@@ -702,7 +730,7 @@ export class Board {
             const stackKey = `${mk.loc}:badge`;
             const stack = onBadge ? (stacks.get(stackKey) || 0) : 0;
             if (onBadge) stacks.set(stackKey, stack + (mk.vuln ? 0.08 : 0.09));
-            const dy = mk.ruin ? 0.045 : mk.vuln ? 0.04 + stack : onBadge ? 0.03 + stack : 0.03 + (mk.quest ? (mk.i || 0) * 0.15 : 0);
+            const dy = mk.mageHome ? 0.012 : mk.ruin ? 0.045 : mk.vuln ? 0.04 + stack : onBadge ? 0.03 + stack : 0.03 + (mk.quest ? (mk.i || 0) * 0.15 : 0);
             c.metadata = { dy };
             let pos;
             if (mk.mageHome && SCHOOL_CREST[mk.loc]) pos = imageWorld(SCHOOL_CREST[mk.loc]);

@@ -194,25 +194,7 @@ function renderMonsters(v) {
         const kind = card.dataset.monsterCard;
         if (kind === 'dagon') S.board?.focusDagonTrack(v.sk?.track ?? 0, 7.5);
         else S.board?.focusCity(loc, 7.5);
-        let title, html, viewClass = 'monster-viewer';
-        if (kind === 'legend') {
-            const monster = v.legend;
-            const armor = ARMOR[monster.side] || ARMOR.B;
-            const myArmor = p ? armor[Math.max(0, Math.min(4, p.track))] : null;
-            const ruins = p ? (p.ruins || []) : [];
-            title = `${MONSTER[monster.mon]?.name || 'Легендарный монстр'} — подробная карта`;
-            html = legendDetails(monster.mon, { side: monster.side, loc: monster.loc, armor: myArmor, move: monster.lastMove, life: Math.max(0, 20 - (v.solo ? Math.floor(ruins.length / 2) : ruins.length)), owner: p })
-                || `<div class="legview">${legendCard(monster.mon, { big: true })}<p>Победив этого монстра, вы побеждаете в игре.</p></div>`;
-        } else if (kind === 'dagon') {
-            title = 'Дагон — подробная карта';
-            html = monsterDetails('DAGON', { owner: p, players: v.players, exp: v.exp });
-        } else {
-            const slot = v.slots[Number(card.dataset.slot)];
-            if (!slot?.mon) return;
-            title = `${MONSTER[slot.mon].name} — подробная карта`;
-            html = BIG[slot.mon] ? monsterDetails(slot.mon, { have: myVulns(v, slot.terrain), owner: p }) : monsterCard(slot.mon, { big: true, trophy: true, owner: p });
-        }
-        openViewer(title, html, viewClass);
+        openMonsterCard(kind, Number(card.dataset.slot));
     };
     panel.onkeydown = (event) => {
         if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('[data-focus-city], [data-focus-trace-token]') && event.target.closest('[data-monster-card]')) {
@@ -648,3 +630,30 @@ window.addEventListener('resize', () => {
     });
 });
 export { fxText };
+
+/** Monster detail window: from the side panel cards and from clicking the miniature on the board. */
+export function openMonsterCard(kind, slotIndex) {
+    const v = S.view;
+    if (!v) return;
+    const p = me();
+    let title, html;
+    if (kind === 'legend') {
+        const monster = v.legend;
+        if (!monster) return;
+        const armor = ARMOR[monster.side] || ARMOR.B;
+        const myArmor = p ? armor[Math.max(0, Math.min(4, p.track))] : null;
+        const ruins = p ? (p.ruins || []) : [];
+        title = `${MONSTER[monster.mon]?.name || 'Легендарный монстр'} — подробная карта`;
+        html = legendDetails(monster.mon, { side: monster.side, loc: monster.loc, armor: myArmor, move: monster.lastMove, life: Math.max(0, 20 - (v.solo ? Math.floor(ruins.length / 2) : ruins.length)), owner: p })
+            || `<div class="legview">${legendCard(monster.mon, { big: true })}<p>Победив этого монстра, вы побеждаете в игре.</p></div>`;
+    } else if (kind === 'dagon') {
+        title = 'Дагон — подробная карта';
+        html = monsterDetails('DAGON', { owner: p, players: v.players, exp: v.exp });
+    } else {
+        const slot = v.slots[slotIndex];
+        if (!slot?.mon) return;
+        title = `${MONSTER[slot.mon].name} — подробная карта`;
+        html = BIG[slot.mon] ? monsterDetails(slot.mon, { have: myVulns(v, slot.terrain), owner: p }) : monsterCard(slot.mon, { big: true, trophy: true, owner: p });
+    }
+    openViewer(title, html, 'monster-viewer');
+}

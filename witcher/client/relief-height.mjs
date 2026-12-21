@@ -180,6 +180,12 @@ export function limitSlope(f, w, h, s, keep = null) {
  *        sea: [[[x, y]…]] — outlines of the painted sea: level water a little under the land, never
  *             rock (the sea is wide and blue-grey: the colour tests alone took its waves for mountains),
  *        land: [[[x, y]…]] — islands cut out of the sea outlines,
+ *        landLift: extra height (world units) added inside the land outlines (islands that would
+ *             otherwise barely clear the water),
+ *        boost: [{x, y, rx, ry, angle?, k?}] — ellipses where the rock mask is raised to k (default
+ *             0.9) before the blurs: painted mountains the colour test misses (dark forested massifs)
+ *        calm: [{x, y, rx, ry, angle?, k?}] — ellipses where the rock mask is scaled down by k
+ *             (default 1: fully calmed): pale flatland, shores and roads the test took for rock,
  *        carve: [{x, y, len, width, angle}] — river beds under painted bridges (angle — of the RIVER, radians),
  *        edge: falloff in px at the region border, open: {top, right, bottom, left} board-edge sides,
  *        none: sides with no falloff at all (another region continues there) }
@@ -189,6 +195,23 @@ export function heightField(rgba, w, h, opt = {}) {
     const hillsH = opt.hills ?? 0.028, depth = opt.riverDepth ?? 0.04, slopeMax = opt.slope ?? 0.0065;
     const n = w * h;
     const { rock, plate, lum } = classify(rgba, w, h);
+    // hand-authored rock zones (see the opt doc): ellipses in field pixels, soft falloff at the rim
+    const zoneK = (z, x, y) => {
+        const ca = Math.cos(z.angle || 0), sa = Math.sin(z.angle || 0);
+        const dx = x - z.x, dy = y - z.y;
+        const a = dx * ca + dy * sa, b = -dx * sa + dy * ca;
+        return 1 - smooth(0.55, 1, Math.hypot(a / z.rx, b / (z.ry || z.rx)));
+    };
+    const applyZone = (z, fn) => {
+        const R = Math.max(z.rx, z.ry || z.rx) + 2;
+        for (let y = Math.max(0, Math.floor(z.y - R)); y < Math.min(h, z.y + R); y++)
+            for (let x = Math.max(0, Math.floor(z.x - R)); x < Math.min(w, z.x + R); x++) {
+                const k = zoneK(z, x, y);
+                if (k > 0) fn(y * w + x, k);
+            }
+    };
+    for (const z of opt.boost || []) applyZone(z, (i, k) => { rock[i] = Math.max(rock[i], k * (z.k ?? 0.9)); });
+    for (const z of opt.calm || []) applyZone(z, (i, k) => { rock[i] *= 1 - k * (z.k ?? 1); });
     const river = blur(riverMask(rgba, w, h), w, h, 2);
     for (let i = 0; i < n; i++) rock[i] *= 1 - smooth(0.1, 0.4, river[i]);   // a river is never a mountain
     const slope = blur2(rock, w, h, 7);
@@ -215,9 +238,9 @@ export function heightField(rgba, w, h, opt = {}) {
         out[i] = v;
     }
     // the sea: level, a little under the land, the coast softened over a few pixels
-    let seaSoft = null;
+    let seaSoft = null, landSoft = null;
     if (opt.sea && opt.sea.length) {
-        const sea = new Uint8Array(n);
+        const sea = new Uint8Array(n), landArr = new Uint8Array(n);
         // scanline fill of an outline: the crossings of each row with it, filled pairwise
         const fill = (poly, v) => {
             const ys = poly.map(p => p[1]), ya = Math.max(0, Math.floor(Math.min(...ys))), yb = Math.min(h - 1, Math.ceil(Math.max(...ys)));
@@ -233,9 +256,27 @@ export function heightField(rgba, w, h, opt = {}) {
         };
         for (const poly of opt.sea) fill(poly, 1);
         for (const poly of opt.land || []) fill(poly, 0);   // islands in the sea
+        if (opt.land && opt.land.length) {
+            const fillLand = (poly) => {
+                const ys = poly.map(q => q[1]), ya = Math.max(0, Math.floor(Math.min(...ys))), yb = Math.min(h - 1, Math.ceil(Math.max(...ys)));
+                for (let y = ya; y <= yb; y++) {
+                    const xs = [];
+                    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                        const [xi, yi] = poly[i], [xj, yj] = poly[j];
+                        if ((yi > y) !== (yj > y)) xs.push(xi + (y - yi) * (xj - xi) / (yj - yi));
+                    }
+                    xs.sort((a, b) => a - b);
+                    for (let q = 0; q + 1 < xs.length; q += 2) for (let x = Math.max(0, Math.ceil(xs[q])); x <= Math.min(w - 1, Math.floor(xs[q + 1])); x++) landArr[y * w + x] = 1;
+                }
+            };
+            for (const poly of opt.land) fillLand(poly);
+            landSoft = blur2(Float32Array.from(landArr), w, h, 6);
+        }
         seaSoft = blur2(Float32Array.from(sea), w, h, 6);
         const level = base - 0.012;
         for (let i = 0; i < n; i++) if (seaSoft[i] > 0) out[i] = out[i] + (level - out[i]) * smooth(0, 0.6, seaSoft[i]);
+        // islands stand a little higher than the bare sea level (a painted island is land, not a wave)
+        if (opt.landLift && landSoft) for (let i = 0; i < n; i++) if (landSoft[i] > 0) out[i] += opt.landLift * smooth(0, 0.6, landSoft[i]);
     }
     // river beds: the painted rivers, and the stretch hidden under a painted bridge
     const bed = river.slice();

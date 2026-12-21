@@ -1,7 +1,7 @@
 // Relief of the board (client/relief-height.mjs): the height field read from the painting.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail } from '../client/relief-height.mjs';
+import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail, classify } from '../client/relief-height.mjs';
 import { axisSamples } from '../client/relief-grid.mjs';
 
 const W = 240, H = 160, BASE = 0.045;
@@ -167,4 +167,77 @@ test('printed duel shields have a level area for the closed-tavern marker', asyn
     const zones = Relief.prototype.flatZones.call({ o: { pins: [[1000, 1000, true, 9], [1500, 1500, false, 7]] } });
     assert.ok(zones.some(z => z.x === 1315 && z.y === 1076 && z.rx >= 40), 'Cintra duel symbol, not the anchor');
     assert.ok(zones.some(z => z.x === 1502 && z.y === 1584 && z.rx >= 40), 'Vizima duel symbol');
+});
+
+test('рельеф: boost-зона поднимает тёмный горный массив, пропущенный классификатором по цвету', () => {
+    // A dark forested massif (greenish-dark: the colour test reads it as forest) and plain grass.
+    const px = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const c = x < 120 ? [58, 74, 54] : [70, 110, 50];
+        px.set([...c, 255], (y * W + x) * 4);
+    }
+    const plain = heightField(px, W, H, { maxH: 0.3, edge: 30 });
+    const boosted = heightField(px, W, H, { maxH: 0.3, edge: 30, boost: [{ x: 60, y: 80, rx: 55, ry: 55, k: 0.9 }] });
+    assert.ok(sample(plain, W, H, 60, 80) < BASE + 0.03, `without boost the dark massif stays low: ${sample(plain, W, H, 60, 80)}`);
+    assert.ok(sample(boosted, W, H, 60, 80) > BASE + 0.12, `with boost it rises as mountains: ${sample(boosted, W, H, 60, 80)}`);
+    assert.ok(Math.abs(sample(boosted, W, H, 200, 80) - BASE) < 0.035, 'the plain outside the zone is unchanged');
+});
+
+test('рельеф: calm-зона гасит ложные «горы» (светлая равнина и дорога)', () => {
+    const f0 = heightField(painting(), W, H, { maxH: 0.3, edge: 30 });
+    const f1 = heightField(painting(), W, H, { maxH: 0.3, edge: 30, calm: [{ x: 50, y: 30, rx: 60, ry: 40, k: 1 }] });
+    assert.ok(sample(f0, W, H, 50, 30) > BASE + 0.08, `the massif rises before calming: ${sample(f0, W, H, 50, 30)}`);
+    assert.ok(Math.abs(sample(f1, W, H, 50, 30) - BASE) < 0.03, `calmed to the plain: ${sample(f1, W, H, 50, 30)}`);
+    assert.ok(sample(f1, W, H, 200, 80) < BASE + 0.02, 'the rest of the map is untouched');
+});
+
+test('рельеф: landLift приподнимает остров над уровнем моря внутри его контура', () => {
+    const sea = { sea: [[[10, 10], [230, 10], [230, 150], [10, 150]]], land: [[[90, 50], [150, 50], [150, 110], [90, 110]]] };
+    const flat = heightField(painting(), W, H, { maxH: 0.3, edge: 30, ...sea });
+    const lifted = heightField(painting(), W, H, { maxH: 0.3, edge: 30, ...sea, landLift: 0.05 });
+    const open = Math.abs(sample(flat, W, H, 200, 80) - (BASE - 0.012)) < 0.004;
+    assert.ok(open, `open sea is level: ${sample(flat, W, H, 200, 80)}`);
+    const d = sample(lifted, W, H, 120, 80) - sample(flat, W, H, 120, 80);
+    assert.ok(Math.abs(d - 0.05) < 0.01, `island lifted by landLift: +${d}`);
+    const dOut = sample(lifted, W, H, 40, 80) - sample(flat, W, H, 40, 80);
+    assert.ok(Math.abs(dOut) < 0.002, 'sea outside the island is not lifted');
+});
+
+test('рельеф: озёра у Цинтры и залив у Каэр Серена — море; горы и город остаются землёй', async () => {
+    globalThis.BABYLON ||= { MaterialPluginBase: class {} };
+    const { REGIONS } = await import('../client/relief.js');
+    const inside = (poly, x, y) => {
+        let hit = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            const [xi, yi] = poly[i], [xj, yj] = poly[j];
+            if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) hit = !hit;
+        }
+        return hit;
+    };
+    const west = REGIONS.find(r => r.id === 'west');
+    const seaAt = (x, y) => west.sea.some(poly => inside(poly, x, y));
+    // lake centres read off the painting (blue water blobs): above and below Cintra, the inlet NE of Kaer Seren
+    assert.ok(seaAt(1495, 1485), 'lake above Cintra is sea');
+    assert.ok(seaAt(1650, 1900), 'lake below Cintra is sea');
+    assert.ok(seaAt(1765, 200), 'inlet NE of Kaer Seren is sea');
+    // the mountains and the city themselves must stay land
+    assert.ok(!seaAt(1520, 1700), 'land between Cintra and its lake stays land');
+    assert.ok(!seaAt(1555, 1585), 'Cintra stays land');
+    assert.ok(!seaAt(1580, 442), 'Kaer Seren stays land');
+    assert.ok(!seaAt(1450, 350), 'flat land north of Kaer Seren stays land (calmed by zone, not sea)');
+});
+
+test('рельеф: подставки Стигги и Гортур Гваэда не достают до табличек с названиями', async () => {
+    globalThis.BABYLON ||= { MaterialPluginBase: class {} };
+    const { REGIONS } = await import('../client/relief.js');
+    const se = REGIONS.find(r => r.id === 'south-east');
+    const holeOf = kind => [].concat(se.buildings.find(b => b.kind === kind).hole);
+    // banner tops measured on the painting (parchment name plates south of the castle icons)
+    const stigga = holeOf('stygga')[0];
+    assert.ok(stigga.y + stigga.ry < 3045, `Stigga podium bottom ${stigga.y + stigga.ry} above the banner (3045)`);
+    const gorthur = holeOf('gorthurGvaed')[0];
+    assert.ok(gorthur.y + gorthur.ry < 2500, `Gorthur podium bottom ${gorthur.y + gorthur.ry} above the banner (2500)`);
+    // and the painted house west of Stigga got its 3D hut (south-west region, by the river bend)
+    const sw = REGIONS.find(r => r.id === 'south-west');
+    assert.ok(sw.props.some(pr => pr.kind === 'hut' && pr.x === 2755 && pr.y === 2920), 'hut west of Stigga is built');
 });
