@@ -82,6 +82,7 @@ function makeController(opts = {}) {
         hideInfo: () => calls.push(['hideInfo']),
         toast: msg => toasts.push(msg),
         ...(opts.withRecruit !== false ? { openRecruit: (v, o) => calls.push(['openRecruit', o]) } : {}),
+        openSiege: (v, o) => calls.push(['openSiege', o]),
         openCatalog: (v, c) => calls.push(['openCatalog', c]),
     };
     const world = {
@@ -706,6 +707,110 @@ test('EUGame3D catalog picks: an area order goes out at once with a selected are
     c.game._clearSelection();
     c.handlers.viewAct('pickArea', 'influence');
     assert.equal(c.game.pendingAreaAct, null);
+});
+
+test('EUGame3D siege: my Army in the Area opens the window, a foreign Area still sends the plain order', () => {
+    const c = makeController();
+    c.game.applyView(sampleActionView());
+    c.calls.length = 0; c.sent.length = 0;
+
+    // Context action on my own Army's Area: the window opens, nothing is sent.
+    c.game.select({ kind: 'province', name: 'Selanik' });
+    c.handlers.viewAct('infoAct', { act: 'siege', area: 'MACEDONIA & THRACE' });
+    const opened = c.calls.findLast(x => x[0] === 'openSiege');
+    assert.ok(opened, 'окно осады открылось');
+    assert.equal(opened[1].where, 'MACEDONIA & THRACE');
+    assert.equal(opened[1].provinces, null);
+    assert.deepEqual(c.sent, []);
+
+    // The HUD «Осада» button takes the same path for the selected Area.
+    c.handlers.act('siege');
+    assert.equal(c.calls.filter(x => x[0] === 'openSiege').length, 2);
+    assert.deepEqual(c.sent, []);
+
+    // An Area where no Army of mine stands: the plain order goes to the server.
+    c.game.select({ kind: 'province', name: 'Wien' });
+    c.handlers.viewAct('infoAct', { act: 'siege', area: 'AUSTRIA' });
+    assert.deepEqual(c.sent.at(-1), { t: 'siege', where: 'AUSTRIA' });
+});
+
+test('EUHud siege window: −/+ steppers move the live price and the submit sends the selection', () => {
+    const registry = new Map();
+    let dialogChild = null;
+    class El {
+        constructor(tag = 'div') {
+            this.tagName = tag; this.children = []; this.value = ''; this.dataset = {}; this.style = {};
+            this.innerHTML = ''; this.textContent = ''; this.hidden = false; this.disabled = false; this.open = false;
+            this.listeners = [];
+            this.classList = { toggle() {}, add() {}, remove() {}, contains() { return false; } };
+        }
+        get options() { return this.children; }
+        appendChild(el) { this.children.push(el); return el; }
+        querySelector(sel) {
+            if (sel === '.siege-dialog') {
+                const child = new El('div');
+                child.addEventListener = (ev, fn) => child.listeners.push([ev, fn]);
+                dialogChild = child;
+                return child;
+            }
+            if (!registry.has(sel)) registry.set(sel, new El());
+            return registry.get(sel);
+        }
+        querySelectorAll() { return []; }
+        addEventListener(ev, fn) { this.listeners.push([ev, fn]); }
+        setAttribute() {} removeAttribute() {} focus() {} showModal() { this.open = true; } close() { this.open = false; }
+        closest() { return null; } scrollIntoView() {}
+    }
+    const document = { body: new El(), activeElement: null, createElement: tag => new El(tag), addEventListener() {} };
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js'], {
+        document, EUNet: { code: 'TEST', state: 'on' },
+    });
+    const hud = env.get('EUHud');
+    hud.init();
+    const sent = [];
+    hud.onContent(cmd => sent.push(cmd));
+    const v = sampleActionView();
+    v.mats['0'].monarch.mil = 5;
+
+    // No Army of mine, or no Unit data on the row: the window declines.
+    assert.equal(hud.openSiege(v, { where: 'AUSTRIA' }), false);
+    assert.equal(hud.openSiege(v, { where: 'MACEDONIA & THRACE' }), false, 'без данных об отрядах окно не открывается');
+
+    v.sieges.armies = [{ where: 'MACEDONIA & THRACE', realm: 'ottomans', mine: true, strength: 3,
+        units: { infantry: 3, cavalry: 0, artillery: 0 }, power: 3,
+        targets: [
+            { name: 'Durres', tax: 1, size: 'small', capital: false, blocked: null },
+            { name: 'Creta', tax: 1, size: 'small', capital: false, blocked: 'островная провинция Creta требует 1+ корабль в её море' },
+        ] }];
+    assert.equal(hud.openSiege(v, { where: 'MACEDONIA & THRACE' }), true);
+    assert.equal(hud._els.dialog.open, true);
+    const html = hud._els.dialogBody.innerHTML;
+    assert.match(html, /data-siege-step="-1" data-siege-type="infantry"/);
+    assert.match(html, /data-siege-prov="Durres"/);
+    assert.match(html, /disabled title="островная провинция Creta/);
+    // The live totals open at the whole stack: 3 Participants, Strength 3, Tax 1.
+    assert.equal(registry.get('[data-siege-units]').textContent, '3');
+    assert.equal(registry.get('[data-siege-strength]').textContent, '3');
+    assert.equal(registry.get('[data-siege-tax]').textContent, '1');
+    assert.match(registry.get('[data-siege-price]').innerHTML, /<b>3<\/b>/);
+    assert.equal(registry.get('[data-siege-warn]').textContent, '');
+
+    // − on the stepper: the price follows the Participants, no typed numbers anywhere.
+    const click = dialogChild.listeners.find(([ev]) => ev === 'click')[1];
+    click({ target: { closest: sel => sel === '[data-siege-step]' ? { dataset: { siegeStep: '-1', siegeType: 'infantry' } } : null } });
+    assert.equal(registry.get('[data-siege-units]').textContent, '2');
+    assert.match(registry.get('[data-siege-price]').innerHTML, /<b>2<\/b>/);
+    assert.equal(registry.get('[data-siege-warn]').textContent, '');
+
+    // Submit sends exactly the selection: two Participants, the open Province.
+    const submitBtn = { disabled: false };
+    click({ target: { closest: sel => sel === '[data-siege-submit]' ? submitBtn : null } });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].t, 'siege');
+    assert.equal(sent[0].where, 'MACEDONIA & THRACE');
+    assert.equal(JSON.stringify(sent[0].units), '{"infantry":2}');
+    assert.equal(JSON.stringify(sent[0].provinces), '["Durres"]');
+    assert.equal(hud._els.dialog.open, false, 'окно закрылось');
 });
 
 test('claim body matches the face orientation and has a front-facing top', () => {

@@ -257,8 +257,15 @@ const EUView = {
                             strength: EUSiege.strength(a),
                             power: EUSiege.powerFor((a.units || [])
                                 .filter(u => EURulesData.ARMY.LAND.includes(u.type))
-                                .reduce((n, u) => n + (u.count || 0), 0)) }))),
+                                .reduce((n, u) => n + (u.count || 0), 0)),
+                            // The Siege window's choices: which Provinces of this
+                            // Area that Realm may siege right now (§9.8), with the
+                            // printed Tax Value of each and the Island refusal.
+                            targets: EURules.siegeTargets(state, m, a.where).map(p => ({ name: p.name,
+                                tax: EUSiege.taxValue(p), size: p.size, capital: !!p.capital,
+                                blocked: p.blocked || null })) }))),
                     strengthOf: EURulesData.SIEGE.STRENGTH,
+                    actionPower: EURulesData.SIEGE.ACTION_POWER,
                 };
             })(),
             // Non-Player Realms at War (V18, §13.4): who has no seat at the table

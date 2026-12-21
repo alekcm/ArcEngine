@@ -1122,6 +1122,17 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 .recruit-footer-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .recruit-footer-btns button { min-height: 36px; padding: 7px 14px; border: 1px solid #8f9e8366; background: #233b37; border-radius: 2px; font-size: 11px; }
 
+/* The Siege window: unit steppers on the left, Province chips on the right,
+   the printed price and the Strength/Tax gate in the strip above them. */
+.siege-dialog { max-width: 740px; padding: 26px 28px; }
+.siege-dialog h3 { margin: 2px 0 8px; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.siege-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 6px; }
+.siege-prov-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.siege-prov { padding: 6px 9px; border: 1px solid #8f9e8355; background: #102329; border-radius: 2px; font-size: 10.5px; color: #d9dfcb; }
+.siege-prov em { font-style: normal; color: #deca97; margin-left: 5px; }
+.siege-prov[aria-pressed="true"] { border-color: #cfbd86; background: #34443a; color: #f0e1ba; }
+.siege-prov:disabled { opacity: .45; cursor: help; }
+
 .catalog-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 14px; }
 .catalog-grid > section { display: grid; gap: 7px; }
 .catalog-grid > section h3 { margin: 2px 0; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
@@ -1143,9 +1154,9 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 .help-shortcuts span { display: inline-flex; align-items: center; gap: 5px; }
 
 @media (max-width: 760px) {
-    .recruit-cols, .catalog-grid { grid-template-columns: 1fr; }
+    .recruit-cols, .catalog-grid, .siege-cols { grid-template-columns: 1fr; }
     .recruit-cols { grid-template-columns: 1fr; }
-    .recruit-dialog, .catalog-dialog { padding: 18px; }
+    .recruit-dialog, .catalog-dialog, .siege-dialog { padding: 18px; }
     .lang-switch button { min-width: 24px; height: 24px; font-size: 8px; }
 }
 

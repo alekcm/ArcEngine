@@ -2635,6 +2635,138 @@ const EUHud = {
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
 
+    /**
+     * The Siege window (§9.8): which of the Army's Land Units take part and
+     * which Provinces they go after. The printed price — the Action cost plus
+     * 1 MP per Participant beyond the first — and the Strength/Tax gate update
+     * live as the −/+ steppers and the Province chips move; counts never take
+     * a typed number, the same as every other stepper in this dialog. Returns
+     * false when the window has nothing to show (no Army of mine stands
+     * there), so the caller may fall back to the plain command.
+     * @param {any} view
+     * @param {{where?: string, provinces?: string[]|null}} [opts]
+     * @returns {boolean}
+     */
+    openSiege(view, opts = {}) {
+        const v = view || this._view;
+        const seat = this._mySeat(v), mat = seat != null && v?.mats?.[seat];
+        const area = opts.where;
+        const row = (v?.sieges?.armies || []).find(a => a.mine && a.where === area);
+        if (!mat || !area || !row || !row.units) return false;
+        const P = EUPresentation, L = (k, x) => t(k, x);
+        const active = this._isActiveTurn(v);
+        const mil = Number(mat.monarch?.mil) || 0;
+        const strengthOf = v.sieges?.strengthOf || { infantry: 1, cavalry: 0.5, artillery: 2 };
+        const actionPower = Number(v.sieges?.actionPower) || 1;
+        const avail = Object.fromEntries(Object.keys(row.units).map(type => [type, Math.max(0, Number(row.units[type]) || 0)]));
+        const types = Object.keys(avail).filter(type => avail[type] > 0);
+        const open = (row.targets || []).filter(x => !x.blocked);
+        const blocked = (row.targets || []).filter(x => x.blocked);
+        const counts = { ...avail };
+        const asked = (Array.isArray(opts.provinces) ? opts.provinces : []).filter(n => open.some(x => x.name === n));
+        const sel = new Set(asked.length ? asked : open.map(x => x.name));
+        this._lastFocus = typeof document !== 'undefined' ? document.activeElement : null;
+        this._dialogCard = null; this._dialogKind = null;
+        this._els.dialogBody.innerHTML = `<div class="help-content siege-dialog">
+            <span class="eyebrow">Основное действие</span>
+            <h2 id="eu-dialog-title">Осада: ${P.esc(P.area(area))}</h2>
+            <p class="recruit-note">В осаде участвуют выбранные отряды: ${P.mpChip('mil', actionPower)} за первый и ${P.mpChip('mil', actionPower)} за каждый следующий. Сила осады должна покрывать налог выбранных провинций.</p>
+            ${!active ? `<p class="area-closed">${P.esc(L('recruit.notActive'))}</p>` : ''}
+            <div class="recruit-summary-strip">
+                <div data-term="mil"><small>${P.icon('swords')} ${P.esc(L('stat.mil'))}</small><b>${mil}</b></div>
+                <div><small>Участвует отрядов</small><b data-siege-units>0</b></div>
+                <div><small>Сила осады</small><b data-siege-strength>0</b></div>
+                <div><small>Налог провинций</small><b data-siege-tax>0</b></div>
+                <div data-term="mil"><small>Стоимость осады</small><b data-siege-price></b></div>
+            </div>
+            <div class="siege-cols">
+                <div class="siege-units">
+                    <h3>Отряды в осаде</h3>
+                    ${types.map(type => `<div class="recruit-row">
+                        <div class="recruit-row-name"><b>${P.esc(L('recruit.' + type))}</b><small>сила ${strengthOf[type] ?? ''} · в области ${avail[type]}</small></div>
+                        <div class="recruit-stepper"><button type="button" data-siege-step="-1" data-siege-type="${P.esc(type)}" aria-label="−" disabled>−</button><output data-siege-count="${P.esc(type)}" aria-label="${P.esc(L('recruit.' + type))}">${counts[type]}</output><button type="button" data-siege-step="1" data-siege-type="${P.esc(type)}" aria-label="+">+</button></div>
+                    </div>`).join('')}
+                </div>
+                <div class="siege-provs">
+                    <h3>Провинции для осады</h3>
+                    <div class="siege-prov-list">${open.map(x => `<button type="button" class="siege-prov" data-siege-prov="${P.esc(x.name)}" aria-pressed="${sel.has(x.name)}">${P.esc(x.name)}<em>${x.tax}</em></button>`).join('')}${blocked.map(x => `<button type="button" class="siege-prov" disabled title="${P.esc(x.blocked)}">${P.esc(x.name)}<em>✕</em></button>`).join('')}</div>
+                </div>
+            </div>
+            <div class="recruit-footer">
+                <div class="recruit-total"><span>Итого к оплате:</span><b data-siege-total></b><small data-siege-warn></small></div>
+                <div class="recruit-footer-btns">
+                    <button type="button" data-dialog-close>Отмена</button>
+                    <button type="button" class="primary" data-siege-submit disabled>Начать осаду</button>
+                </div>
+            </div>
+        </div>`;
+        const body = this._els.dialogBody;
+        const update = () => {
+            let units = 0, strength = 0, tax = 0;
+            for (const type of types) {
+                const n = counts[type];
+                units += n;
+                strength += (Number(strengthOf[type]) || 0) * n;
+                const out = body.querySelector(`[data-siege-count="${type}"]`);
+                if (out) out.textContent = String(n);
+                const minus = body.querySelector(`[data-siege-step="-1"][data-siege-type="${type}"]`);
+                if (minus) minus.disabled = n <= 0;
+                const plus = body.querySelector(`[data-siege-step="1"][data-siege-type="${type}"]`);
+                if (plus) plus.disabled = n >= avail[type];
+            }
+            strength = Math.floor(strength);
+            for (const name of sel) {
+                const target = open.find(x => x.name === name);
+                if (target) tax += Number(target.tax) || 0;
+            }
+            const price = units > 0 ? Math.max(0, units - 1) + actionPower : 0;
+            const put = (key, value) => { const el = body.querySelector(`[data-siege-${key}]`); if (el) el.textContent = String(value); };
+            put('units', units); put('strength', strength); put('tax', tax);
+            const priceEl = body.querySelector('[data-siege-price]');
+            if (priceEl) priceEl.innerHTML = P.mpChip('mil', price);
+            const totalEl = body.querySelector('[data-siege-total]');
+            if (totalEl) totalEl.innerHTML = P.mpChip('mil', price);
+            const warn = body.querySelector('[data-siege-warn]');
+            const submit = body.querySelector('[data-siege-submit]');
+            const err = !active ? L('recruit.notActive')
+                : !units ? 'Выберите хотя бы один отряд для осады'
+                : !sel.size ? 'Выберите провинции для осады'
+                : strength < tax ? `Сила осады ${strength} меньше цены выбранных провинций ${tax}`
+                : price > mil ? `Не хватает военной власти: нужно ${price}, у вас ${mil}`
+                : '';
+            if (warn) warn.textContent = err;
+            if (submit) submit.disabled = !!err;
+        };
+        const dlg = body.querySelector('.siege-dialog') || body;
+        dlg.addEventListener('click', ev => {
+            const step = ev.target.closest('[data-siege-step]');
+            if (step) {
+                const type = step.dataset.siegeType;
+                if (type in counts) counts[type] = Math.max(0, Math.min(avail[type], counts[type] + Number(step.dataset.siegeStep)));
+                update();
+                return;
+            }
+            const prov = ev.target.closest('[data-siege-prov]');
+            if (prov) {
+                const name = prov.dataset.siegeProv;
+                if (sel.has(name)) sel.delete(name); else sel.add(name);
+                prov.setAttribute('aria-pressed', sel.has(name) ? 'true' : 'false');
+                update();
+                return;
+            }
+            const submit = /** @type {HTMLElement | null} */ (ev.target.closest('[data-siege-submit]'));
+            if (submit) {
+                if (/** @type {HTMLButtonElement} */ (submit).disabled) return;
+                const unitsSel = Object.fromEntries(Object.keys(counts).filter(type => counts[type] > 0).map(type => [type, counts[type]]));
+                if (this._onContent) this._onContent({ t: 'siege', where: area, provinces: [...sel], units: unitsSel });
+                this.closeDialog();
+            }
+        });
+        update();
+        if (!this._els.dialog.open) this._els.dialog.showModal();
+        return true;
+    },
+
     openRecruit(view, opts = {}) {
         const v = view || this._view;
         const seat = this._mySeat(v), mat = seat != null && v?.mats?.[seat];

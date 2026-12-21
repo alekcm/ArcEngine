@@ -1454,7 +1454,14 @@ const EUGame3D = {
             }
             return;
         }
-        if (act === 'siege' && area) { this._order({ t: 'siege', where: area, ...(province ? { provinces: [province] } : {}) }); return; }
+        if (act === 'siege' && area) {
+            // The Siege window picks the Participants and the Provinces; only a
+            // plain order without it goes out for an Area with no Army of mine.
+            const besieged = (this.view?.sieges?.armies || []).find(a => a.mine && a.where === area);
+            if (besieged && this.hud.openSiege) { this.hud.openSiege(this.view, { where: area, provinces: province ? [province] : null }); return; }
+            this._order({ t: 'siege', where: area, ...(province ? { provinces: [province] } : {}) });
+            return;
+        }
         if (act === 'sailFrom' && area) {
             const fleet = this._myNavies().find(n => n.where === area);
             if (fleet) {
@@ -1763,7 +1770,11 @@ const EUGame3D = {
         }
         if (action === 'siege') {
             const area = this.selectedArea || this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;
-            if (area) return this._order({ t: 'siege', where: area });
+            if (area) {
+                const besieged = (this.view?.sieges?.armies || []).find(a => a.mine && a.where === area);
+                if (besieged && this.hud.openSiege) { this.hud.openSiege(this.view, { where: area }); return; }
+                return this._order({ t: 'siege', where: area });
+            }
             return this._startAreaPick('siege');
         }
         if (action === 'naval') {

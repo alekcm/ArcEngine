@@ -60,6 +60,7 @@ const EURules = {
     provinceChoiceOf: null,
     setupPowerOf: null,
     cardDecisions: null,
+    siegeTargets: null,
     canPlayCard: null,
     relationSupply: null,
     diplomacyOptions: null,
@@ -25007,9 +25008,50 @@ function ownerOfProvince(state, name) {
  * The Siege is a Turn's Action, like any other Land Activation.
  *   {where, provinces?: [names]}
  */
+/** Enemy Provinces of an Area a Siege may take (§9.8 "Owned by an Enemy"): the
+ * Lawful Owner is at War with the besieging Realm and the Province is not mine.
+ * An Island Province with no Ship of mine in a facing Sea Zone carries the
+ * printed refusal as `blocked` — the panel shows it, the command repeats it.
+ * @param {any} state
+ * @param {any} mat the besieging mat
+ * @param {string} where the Area as the board names it
+ * @returns {Array<any>} `EUSiege.provinces` rows plus `blocked`
+ */
+function siegeTargets(state, mat, where) {
+    const seat = daySeat(state, mat);
+    return EUSiege.provinces(state)
+        .filter(p => p.area === where && p.owner !== mat.id && p.occupiedBy !== seat)
+        .filter(p => p.owner === 'npr'
+            ? warBetween(state, mat.id, p.npr)          // an NPR's land: War on it
+            : warBetween(state, mat.id, p.owner))
+        .map(p => ({ ...p, blocked: siegeBlockReason(state, mat, p) }));
+}
+
+/** Why one Province cannot be sieged right now: the printed Island rule (§9.8
+ * step 3) needs 1+ Ships of mine in a Sea Zone its Port faces; null — it can. */
+function siegeBlockReason(state, mat, row) {
+    const port = EUGeography.port(String(row.name), state);
+    if (!port || !port.island) return null;
+    const facing = (port.seas || []).some(zone => shipCount(mat, zone, null) > 0);
+    return facing ? null : `островная провинция ${row.name} требует 1+ корабль в её море`;
+}
+
+/** Why a `units` selection cannot stand (§9.8 step 2): unknown kinds, counts
+ * that are not whole numbers, more Units than the Area holds, or none at all. */
+function siegeUnitsReason(sel, available) {
+    for (const [type, n] of Object.entries(sel)) {
+        if (!(type in available)) return `недопустимый тип отряда: ${type}`;
+        if (!Number.isInteger(n) || n < 0) return 'недопустимое число отрядов в осаде';
+        if (n > available[type]) return `отрядов типа ${type} в области только ${available[type]}`;
+    }
+    if (!Object.values(sel).reduce((n, c) => n + c, 0)) return 'в осаде должен участвовать хотя бы один отряд';
+    return null;
+}
+EURules.siegeTargets = siegeTargets;
+
 EURules.add('siege', {
     hint: 'осада: занять вражеские провинции области силой осады (стоит хода)',
-    fields: { where: 'string', provinces: 'array?' },
+    fields: { where: 'string', provinces: 'array?', units: 'object?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -25032,11 +25074,7 @@ EURules.add('siege', {
         }
         // Enemy Provinces of the Area: Owned by a Realm I am at War with — a seat's
         // as much as an NPR's (§9.8 "Owned by an Enemy"), and not already mine.
-        const rows = EUSiege.provinces(state)
-            .filter(p => p.area === where && p.owner !== mat.id && p.occupiedBy !== ctx.seat)
-            .filter(p => p.owner === 'npr'
-                ? warBetween(state, mat.id, p.npr)          // an NPR's land: War on it
-                : warBetween(state, mat.id, p.owner));
+        const rows = siegeTargets(state, mat, where);
         if (cmd.provinces?.length && (new Set(cmd.provinces).size !== cmd.provinces.length
             || cmd.provinces.some(n => typeof n !== 'string' || !rows.some(p => p.name.toLowerCase() === n.toLowerCase())))) {
             return { ok: false, reason: 'недопустимый список провинций для осады' };
@@ -25046,25 +25084,30 @@ EURules.add('siege', {
             : rows;
         if (!named.length) return { ok: false, reason: 'в области нет вражеских провинций для осады' };
         // §9.8 step 3: "If you wish to Siege an Island Province (blue Port), you
-        // need to have 1+ Ships in a Sea Zone that the Port is facing." An island
-        // Province of the Area with no Ship of mine in a Zone its Port faces
-        // cannot be sieged at all — the Army stands on the mainland side.
-        const islandPort = row => {
-            const port = EUGeography.port(/** @type {string} */ (row.name), state);
-            return port && port.island ? port : null;
-        };
-        const facingShip = port => (port.seas || []).some(zone => shipCount(mat, zone, null) > 0);
-        const noFleet = named.filter(row => { const port = islandPort(row); return port && !facingShip(port); });
+        // need to have 1+ Ships in a Sea Zone that the Port is facing." — carried
+        // by each row as `blocked`, the printed refusal itself.
+        const noFleet = named.filter(row => row.blocked);
         if (noFleet.length) {
-            return { ok: false, reason: `островная провинция ${noFleet[0].name} требует 1+ корабль в её море` };
+            return { ok: false, reason: noFleet[0].blocked };
         }
 
-        // Steps 2-3: the price of the Units and the printed Strength limit.
+        // Steps 2-3: the price of the Units and the printed Strength limit. §9.8
+        // step 2 prices "the Units you wish to use": `cmd.units` names a subset
+        // of the Army's Land Units and only those take part — without it the
+        // whole stack does, which is what the screen has always sent.
         const land = (army.units || []).filter(u => EURulesData.ARMY.LAND.includes(u.type));
-        const units = land.reduce((n, u) => n + (u.count || 0), 0);
-        if (!units) return { ok: false, reason: 'в области нет сухопутных отрядов' };
+        const available = Object.fromEntries(EURulesData.ARMY.LAND.map(type => [type, 0]));
+        for (const u of land) available[u.type] = (available[u.type] || 0) + (u.count || 0);
+        if (!Object.values(available).reduce((n, c) => n + c, 0)) return { ok: false, reason: 'в области нет сухопутных отрядов' };
+        let part = available;
+        if (cmd.units != null) {
+            const bad = siegeUnitsReason(cmd.units, available);
+            if (bad) return { ok: false, reason: bad };
+            part = Object.fromEntries(EURulesData.ARMY.LAND.map(type => [type, cmd.units[type] || 0]));
+        }
+        const units = Object.values(part).reduce((n, c) => n + c, 0);
         const power = EUSiege.powerFor(units);
-        const strength = EUSiege.strength(army);
+        const strength = EUSiege.strength({ units: EURulesData.ARMY.LAND.filter(type => part[type] > 0).map(type => ({ type, count: part[type] })) });
         const tax = named.reduce((n, p) => n + EUSiege.taxValue(p), 0);
         if (strength < tax) {
             return { ok: false, reason: `сила осады ${strength} меньше цены провинций ${tax}` };
@@ -25146,6 +25189,7 @@ EURules.add('siege', {
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'siege', data: {
             seat: ctx.seat, where, power, strength, provinces: taken,
+            units: Object.fromEntries(EURulesData.ARMY.LAND.filter(type => part[type] > 0).map(type => [type, part[type]])),
             npr: taken.filter(t => t.owner === 'npr').length, harbour, defensive, failed,
             next: moved.data.seat === undefined ? null : moved.data.seat } } };
     },
