@@ -218,7 +218,7 @@ export const REGIONS = [{
     landLift: 0.045,   // the islands barely cleared the painted water
     boost: [
         { x: 690, y: 2760, rx: 85, ry: 95, angle: 0, k: 0.45 },         // Eyina cliff, north part (lower)
-        { x: 695, y: 2875, rx: 105, ry: 135, angle: 0, k: 1 },        // Eyina cliff, south part (higher: «чем южнее, тем выше утёс»)
+        { x: 645, y: 2880, rx: 120, ry: 150, angle: 0, k: 1 },        // Eyina cliff, south part (higher: «чем южнее, тем выше утёс»)
     ],
     step: 3, maxH: 0.3,
     sea: [[[140, 1510], [880, 1510], [880, 2990], [140, 2990]]],
