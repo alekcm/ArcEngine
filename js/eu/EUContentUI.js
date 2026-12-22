@@ -100,6 +100,9 @@ const EUContentUI = {
         };
         const fmt = s => this._eventRules(eventId, missionLabel(s), optKey);
         const fmtPlain = s => this._eventPlain(eventId, missionLabel(s), optKey);
+        // Target-style events echo the same sentence into the instruction, the
+        // single-variant legend and the target row; show each sentence once.
+        const shownText = decision.text && command !== 'scoreMission' ? String(decision.text) : '';
         // 153B's three printed-identical A variants choose different power types.
         const variantLabel = v => fmt(v.label || 'Без дополнительного действия') + (eventId === '153B' && /^A-(adm|dip|mil)$/.test(v.id) ? ' · ' + this._chip(v.id.slice(2), '+1') : '');
         const provinceName = raw => {
@@ -123,16 +126,20 @@ const EUContentUI = {
             return `<option value="${esc(o)}"${mapAttr}>${esc(label)}</option>`;
         }).join('');
         return `<form class="content-choice ${decision.kind === 'battleCasualties' ? 'battle-loss-choice' : ''}" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}>
-            ${decision.text && command !== 'scoreMission' ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
+            ${shownText ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
             ${decision.kind === 'battleCasualties' ? '<p class="battle-loss-help">Выберите один отряд для текущего попадания. Доступные варианты учитывают обязательный порядок потерь; после подтверждения появится следующее попадание.</p>' : ''}
             ${variants.length > 1 ? `<div class="content-variant-list" role="group" aria-label="Выберите действие">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${variantLabel(v)}</strong></button>`).join('')}</div>` : ''}
             ${variants.map((v, index) => `<fieldset data-content-variant="${esc(v.id)}" ${index ? 'hidden' : ''}>
-                ${variants.length === 1 ? `<legend>${fmt(v.label || 'Без дополнительного действия')}</legend>` : ''}
-                ${(v.choices || []).map(c => `<div class="content-targets" ${c.when ? `data-content-when="${esc(c.when.key)}" data-content-when-value="${esc(c.when.value)}"` : ''}><span>${fmt(c.label)}</span>${Array.from({ length: c.count }, (_, n) =>
+                ${variants.length === 1 && String(v.label || 'Без дополнительного действия') !== shownText ? `<legend>${fmt(v.label || 'Без дополнительного действия')}</legend>` : ''}
+                ${(v.choices || []).map(c => {
+                    const label = String(c.label || '');
+                    const echo = label && (label === shownText || (variants.length === 1 && label === String(v.label || '')));
+                    return `<div class="content-targets" ${c.when ? `data-content-when="${esc(c.when.key)}" data-content-when-value="${esc(c.when.value)}"` : ''}>${echo ? '' : `<span>${fmt(c.label)}</span>`}${Array.from({ length: c.count }, (_, n) =>
                     `<label>${c.count > 1 ? `Цель ${n + 1}` : 'Цель'}<select data-content-target="${esc(c.key)}" ${index ? 'disabled' : ''} ${!c.optional || n < (c.minimum || 0) ? 'required' : ''}>
                     ${c.optional || c.options.length > 1 ? `<option value="">${c.optional ? 'Не выбирать' : 'Выберите…'}</option>` : ''}
                     ${targetOptions(c)}</select></label>`).join('')}
-                    ${!c.count ? '<small>Нет применимых целей.</small>' : ''}</div>`).join('')}
+                    ${!c.count ? '<small>Нет применимых целей.</small>' : ''}</div>`;
+                }).join('')}
                 ${v.action ? `<div class="content-action" data-action-command="${esc(v.action.command)}"><div data-action-group>${v.action.fields.map(f => this.actionField(f)).join('')}</div></div>` : ''}
             </fieldset>`).join('')}
             <select hidden aria-hidden="true" tabindex="-1" data-content-reward ${variants.length ? '' : 'disabled'}>${variants.map(v =>

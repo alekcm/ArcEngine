@@ -6778,6 +6778,15 @@ function contentStability(state, mat, amount, payment = []) {
     return { ok: true, before, after };
 }
 
+/** How a faith is named in a step label — «смена религии: протестантизм». */
+const FAITH_NAMES = { catholic: 'католицизм', 'counter-reformed': 'контрреформация', diverse: 'разнообразие',
+    muslim: 'ислам', orthodox: 'православие', protestant: 'протестантизм', shia: 'шиизм', sunni: 'суннизм',
+    state: 'государственная религия' };
+/** What a metric behind a resource gain counts — «+6 дукатов за кардинала». */
+const METRIC_NAMES = { added: 'добавленного', authority: 'имперской власти', cardDucats: 'казны',
+    cardinals: 'кардинала', count: 'штук', exhausted: 'истощённого', income: 'дохода', influenceIn: 'влияния',
+    lightShips: 'лёгкого корабля', ownUnrestAdded: 'беспокойства', piratesIn: 'пирата', replaced: 'заменённого',
+    spentQuarter: 'потраченного', tax: 'налога', unrest: 'беспокойства' };
 function contentStepLabel(step) {
     const names = { adm: 'управления', dip: 'дипломатии', mil: 'военного дела', ducats: 'дукатов',
         stability: 'стабильности', colonists: 'колонистов', cardinal: 'кардинал', authority: 'имперской власти',
@@ -6785,7 +6794,28 @@ function contentStepLabel(step) {
         claim: 'претензия', core: 'Core', influence: 'влияние', unrest: 'снять беспокойство',
         ships: 'корабли', develop: 'развитие города', alliance: 'союз', marriage: 'династический брак',
         faith: 'смена религии', leaveHre: 'выход из СРИ', authorityZero: 'имперская власть → 0',
-        coresIfOwned: 'Core в полностью принадлежащих областях', draw: 'карта действий' };
+        coresIfOwned: 'Core в полностью принадлежащих областях', draw: 'карта действий',
+        // Ops that used to print their raw script name on the button.
+        removeClaim: 'снятие претензии', appoint: 'назначение правителя', expand: 'расширение торговли',
+        removePirate: 'очистка от пиратов', reject: 'отказ', townToVassal: 'превращение города в вассала',
+        militaryReforms: 'военные реформы', botCards: 'карты бота', loseMerchant: 'потеря купца',
+        war: 'объявление войны', gain: 'прирост', addUnrest: 'беспорядок', select: 'выбор цели',
+        vassalsToTowns: 'вассалы → города', townToDnpr: 'город → DNPR',
+        stateFaith: 'смена государственной веры', capitalFaith: 'вера столицы' };
+    if (step.op === 'eventLeader') {
+        const role = step.role === 'admiral' ? 'адмиралом' : step.role === 'any' ? 'генералом или адмиралом' : 'генералом';
+        return 'назначить ' + role;
+    }
+    if (step.op === 'action') {
+        const actionNames = { activate: 'активация', recruit: 'набор', war: 'объявление войны',
+            explore: 'исследование', naval: 'морская активация', convert: 'переход', alliance: 'союз',
+            trade: 'торговля', siege: 'осада' };
+        return actionNames[step.action] || 'действие: ' + (step.action || step.op);
+    }
+    const faithWord = step.op === 'capitalFaith' ? step.faith : step.religion;
+    if ((step.op === 'faith' || step.op === 'stateFaith' || step.op === 'capitalFaith') && faithWord) {
+        return (step.op === 'capitalFaith' ? 'вера столицы: ' : 'смена религии: ') + (FAITH_NAMES[faithWord] || faithWord);
+    }
     return (step.amount !== undefined ? String(step.amount) + ' ' : '') + (names[step.field || step.op] || step.op)
         + (step.area ? ' · ' + step.area : '') + (step.type ? ' · ' + step.type : '');
 }
@@ -17863,9 +17893,18 @@ function scriptChoiceLabel(steps) {
     const names = { adm: 'ADM', dip: 'DIP', mil: 'MIL', ducats: 'дукатов', stability: 'стабильности', prestige: 'престижа', authority: 'имперской власти' };
     return (steps || []).map(step => {
         if (step.label) return step.label;
-        if (['pay', 'gain'].includes(step.op) && step.values && Object.entries(step.values).every(([, value]) => typeof value === 'number')) {
-            const parts = Object.entries(step.values).filter(([, value]) => value !== 0).map(([key, value]) =>
-                (step.op === 'gain' && value > 0 ? '+' : '') + value + ' ' + (names[key] || key));
+        // A resource that scales with a metric counts per unit of it —
+        // «+6 дукатов за кардинала», not a raw object on the button.
+        const money = (key, value) => {
+            if (value && typeof value === 'object') {
+                const per = METRIC_NAMES[value.metric] || value.metric;
+                return (step.op === 'gain' ? '+' : '') + (value.factor || 1) + ' ' + (names[key] || key) + ' за ' + per;
+            }
+            return (step.op === 'gain' && value > 0 ? '+' : '') + value + ' ' + (names[key] || key);
+        };
+        if (['pay', 'gain'].includes(step.op) && step.values && Object.entries(step.values)
+            .every(([, value]) => typeof value === 'number' || (value && typeof value === 'object' && typeof value.metric === 'string'))) {
+            const parts = Object.entries(step.values).filter(([, value]) => value !== 0).map(([key, value]) => money(key, value));
             if (parts.length) return (step.op === 'pay' ? 'Заплатить ' : '') + parts.join(', ');
         }
         if (step.op === 'unrest') {
@@ -20014,7 +20053,12 @@ function scriptSecondary(state, task) {
         if (!rows.length) return result({ rows: progress.placed });
         if (!s.chosen) {
             if (auto) { const row = spreadAuto(state, rows, progress); q({ ...s, progress, chosen: row.id }); return true; }
-            return choice(rows.map(r => ({ id: r.id, label: r.faith + ' · ' + r.area, steps: [{ ...s, progress, chosen: r.id }] })));
+            // One button per destination: several clusters may border the same
+            // Area, but the player picks where the idea goes — not which
+            // cluster books it, so equal faith·area pairs collapse into one.
+            const seen = new Set();
+            const unique = rows.filter(r => { const k = r.faith + ':' + r.area; if (seen.has(k)) return false; seen.add(k); return true; });
+            return choice(unique.map(r => ({ id: r.id, label: r.faith + ' · ' + r.area, steps: [{ ...s, progress, chosen: r.id }] })));
         }
         const row = rows.find(r => r.id === s.chosen); if (!row) throw new Error('недопустимая область распространения');
         if (s.revolution) { state.revolution ||= {}; state.revolution[row.area] = true; }
@@ -21198,6 +21242,17 @@ function scriptRevolutionaryEffect(state, task) {
 }
 
 
+/** The label of one legacy variant. A printed option that pays out as several
+ *  mechanical variants (A-pay / B-unrest) used to hand its own text to every
+ *  one of them, so two buttons read alike; the shared text belongs to the
+ *  exact-id variant only, and the split ones are named by what they do. */
+function legacyVariantLabel(card, v) {
+    const opt = (card.options || []).find(o => o.key === v.id.split('-')[0]);
+    if (opt && opt.key === v.id) return opt.text;
+    const fromSteps = scriptChoiceLabel(v.steps);
+    return fromSteps !== 'Без дополнительного действия' ? fromSteps : ((opt && opt.text) || fromSteps);
+}
+
 function pendingEventView(state, seat) {
     const pending = state.contentEvent;
     if (!pending) return null;
@@ -21208,7 +21263,7 @@ function pendingEventView(state, seat) {
     if (!pending.queue.includes(seat) || !state.mats[seat] || state.mats[seat].bot) return publicPart;
     const mat = state.mats[seat];
     const decision = { group: 'legacy:' + pending.id, text: card.text, variants: recipientEventVariants(state, card, mat).map(v => ({
-        id: v.id, label: v.label || (card.options.find(o => o.key === v.id.split('-')[0]) || {}).text || v.steps.map(contentStepLabel).join('; '),
+        id: v.id, label: v.label || legacyVariantLabel(card, v),
         choices: v.steps.flatMap((s, i) => s.selector ? [contentChoice(state, mat, s, String(i))] : []),
     })) };
     return seat === recipient ? { ...publicPart, decision } : { ...publicPart, preview: decision };
