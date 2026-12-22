@@ -17990,10 +17990,14 @@ function scriptView(state, seat) {
     }
     const label = (p.source === 'peaceOffer' && !p.offer.accepted ? peaceOfferLabel(state, p.offer)
         : q && (q.task.step.label || card.options?.find(o => o.key === p.option)?.text)) || card.text || card.title;
+    // A target choice may carry its own staged instruction ("pick your Area…");
+    // it rides as `goal` so the card text stays the decision's explanation.
+    const goal = q && q.kind === 'targets' && q.task.step.op === 'select' ? (q.task.step.label || null) : null;
+    const text = goal ? (card.text || card.title) : label;
     if (!q || seat !== q.seat) {
         // A waiting player is told WHAT is being decided at the top of the screen,
         // while the private targets stay with the seat that answers.
-        if (q && !p.waitingBattle) out.wait = waitLabel(label);
+        if (q && !p.waitingBattle) out.wait = waitLabel(text);
         const preview = scriptGroupPreview(state, seat);
         return preview ? { ...out, preview } : out;
     }
@@ -18001,13 +18005,13 @@ function scriptView(state, seat) {
         : q.task.step.op === 'realmCutTies' ? 'Снять влияние бывшего союзника' : null;
     const variants = q.kind === 'choice' ? q.choices.map(c => ({ id: c.id,
         label: c.label || (q.task.step.main ? (card.options.find(o => o.key === c.id)?.text || c.id) : c.id === 'yes' ? 'Выполнить' : c.id === 'no' ? 'Отказаться' : scriptChoiceLabel(c.steps)), choices: [] }))
-        : q.kind === 'targets' ? [{ id: 'resolve', label: q.task.step.op === 'returnAlliedUnits' ? 'Вернуть союзные отряды' : q.task.step.op === 'peaceLostClaims' ? 'Послевоенные претензии' : short || label,
-            choices: [{ key: 'pick', label: q.task.step.op === 'returnAlliedUnits' ? 'Отряды к возврату: ' + q.count : q.task.step.op === 'peaceLostClaims' ? 'Области: до ' + q.count : short ? 'Выберите: ' + q.count : label,
-            count: q.count, repeated: q.repeated, optional: q.optional, minimum: q.minimum || 0, options: q.choices.map(c => c.id), labels: Object.fromEntries(q.choices.map(c => [c.id, c.label])) }] }]
+        : q.kind === 'targets' ? [{ id: 'resolve', label: q.task.step.op === 'returnAlliedUnits' ? 'Вернуть союзные отряды' : q.task.step.op === 'peaceLostClaims' ? 'Послевоенные претензии' : short || text,
+            choices: [{ key: 'pick', label: q.task.step.op === 'returnAlliedUnits' ? 'Отряды к возврату: ' + q.count : q.task.step.op === 'peaceLostClaims' ? 'Области: до ' + q.count : short ? 'Выберите: ' + q.count : (goal || label),
+            count: q.count, repeated: q.repeated, optional: q.optional, minimum: q.minimum || 0, options: q.choices.map(c => c.id), labels: Object.fromEntries(q.choices.map(c => [c.id, c.label])), ...(goal ? { goal } : {}) }] }]
             : q.kind === 'legacy' ? [{ id: 'resolve', label, choices: q.targets }]
                 : scriptSpecialView(state, q);
     const group = String(q.task?.scope || '').match(/^(.*\/\d+)-\d+$/)?.[1];
-    return { ...out, decision: { token: q.token, text: label, variants, ...(group ? { group } : {}), ...(q.task.step.op === 'battleCasualties' ? { kind: 'battleCasualties', remaining: q.task.step.hits } : {}) } };
+    return { ...out, decision: { token: q.token, text, variants, ...(group ? { group } : {}), ...(q.task.step.op === 'battleCasualties' ? { kind: 'battleCasualties', remaining: q.task.step.hits } : {}) } };
 }
 function diplomaticDealLog(offer) {
     if (offer.contract !== 1) return offer;
@@ -19783,12 +19787,15 @@ function scriptComplexEffect(state, task) {
     }
     if (s.op === 'plaguePath') {
         const own = s.america ? { kind: 'areas', continents: ['Америка'], nearClaimOrTown: true } : { kind: 'areas', owner: 'self', hasOwnTown: true };
-        if (!s.stage) { q(pick('disease', own), { ...s, stage: 'next', left: n.base + Math.floor(p.collected / n.ducatsPerArea) - 1 }); return true; }
+        const firstGoal = s.america
+            ? 'Выберите область с претензией или городом — первый жетон чумы'
+            : 'Выберите свою область с городом — первый жетон чумы';
+        if (!s.stage) { q(pick('disease', own, 1, { label: firstGoal }), { ...s, stage: 'next', left: n.base + Math.floor(p.collected / n.ducatsPerArea) - 1 }); return true; }
         const path = mem.disease || [];
         if (s.stage === 'append') { mem.disease = path.concat(mem.nextDisease || []); q({ ...s, stage: 'next' }); return true; }
         if (s.left > 0 && path.length) {
             const next = scriptAdjacent(state, [path[path.length - 1]], true).filter(a => !path.includes(a) && !EURules.isOffLimits(state, a) && (!s.america || EUGeography.area(a, state)?.region === 'Америка'));
-            if (next.length) { q(pick('nextDisease', areas(...next)), { ...s, stage: 'append', left: s.left - 1 }); return true; }
+            if (next.length) { q(pick('nextDisease', areas(...next), 1, { label: 'Выберите соседнюю область для следующего жетона чумы' }), { ...s, stage: 'append', left: s.left - 1 }); return true; }
         }
         q(fx('illHealth', { areas: path, casualties: !!s.casualties }), ...(s.reduce ? [fx('reduceTown', { selector: { kind: 'towns', owner: 'any', large: true, areas: path }, count: 1 })] : [])); return true;
     }

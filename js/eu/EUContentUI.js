@@ -125,7 +125,11 @@ const EUContentUI = {
                     : mapRealm ? ` data-map-realm="${esc(mapRealm)}"` : '';
             return `<option value="${esc(o)}"${mapAttr}>${esc(label)}</option>`;
         }).join('');
-        return `<form class="content-choice ${decision.kind === 'battleCasualties' ? 'battle-loss-choice' : ''}" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}>
+        // A decision the player answers by clicking the map needs no button:
+        // every target filled (or a forced single answer) submits itself.
+        const autoOk = command === 'answerEvent' && variants.length > 0
+            && !variants.some(v => v.action || (v.choices || []).some(c => c.optional));
+        return `<form class="content-choice ${decision.kind === 'battleCasualties' ? 'battle-loss-choice' : ''}" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}${autoOk ? ' data-content-auto="1"' : ''}>
             ${shownText ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
             ${decision.kind === 'battleCasualties' ? '<p class="battle-loss-help">Выберите один отряд для текущего попадания. Доступные варианты учитывают обязательный порядок потерь; после подтверждения появится следующее попадание.</p>' : ''}
             ${variants.length > 1 ? `<div class="content-variant-list" role="group" aria-label="Выберите действие">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${variantLabel(v)}</strong></button>`).join('')}</div>` : ''}
@@ -134,8 +138,9 @@ const EUContentUI = {
                 ${(v.choices || []).map(c => {
                     const label = String(c.label || '');
                     const echo = label && (label === shownText || (variants.length === 1 && label === String(v.label || '')));
-                    return `<div class="content-targets" ${c.when ? `data-content-when="${esc(c.when.key)}" data-content-when-value="${esc(c.when.value)}"` : ''}>${echo ? '' : `<span>${fmt(c.label)}</span>`}${Array.from({ length: c.count }, (_, n) =>
-                    `<label>${c.count > 1 ? `Цель ${n + 1}` : 'Цель'}<select data-content-target="${esc(c.key)}" ${index ? 'disabled' : ''} ${!c.optional || n < (c.minimum || 0) ? 'required' : ''}>
+                    const goal = c.goal ? fmt(c.goal) : '';
+                    return `<div class="content-targets" ${c.when ? `data-content-when="${esc(c.when.key)}" data-content-when-value="${esc(c.when.value)}"` : ''}><span class="ct-goal">${goal || (echo ? '' : fmt(c.label))}</span>${Array.from({ length: c.count }, (_, n) =>
+                    `<label><span class="ct-key">${c.count > 1 ? `Цель ${n + 1}` : 'Цель'}</span><select data-content-target="${esc(c.key)}" ${index ? 'disabled' : ''} ${!c.optional || n < (c.minimum || 0) ? 'required' : ''}>
                     ${c.optional || c.options.length > 1 ? `<option value="">${c.optional ? 'Не выбирать' : 'Выберите…'}</option>` : ''}
                     ${targetOptions(c)}</select></label>`).join('')}
                     ${!c.count ? '<small>Нет применимых целей.</small>' : ''}</div>`;
@@ -144,7 +149,7 @@ const EUContentUI = {
             </fieldset>`).join('')}
             <select hidden aria-hidden="true" tabindex="-1" data-content-reward ${variants.length ? '' : 'disabled'}>${variants.map(v =>
                 `<option value="${esc(v.id)}">${esc(fmtPlain(v.label) || 'Без дополнительного действия')}</option>`).join('')}</select>
-            <button type="submit" class="primary" ${disabled || !variants.length ? 'disabled' : ''}>${command === 'playCard' ? 'Сыграть карту' : command === 'useDisplay' ? 'Выполнить действие' : 'Подтвердить выбор'}</button>
+            ${autoOk ? '' : `<button type="submit" class="primary" ${disabled || !variants.length ? 'disabled' : ''}>${command === 'playCard' ? 'Сыграть карту' : command === 'useDisplay' ? 'Выполнить действие' : 'Подтвердить выбор'}</button>`}
             <small class="content-error" role="status" aria-live="polite"></small>
         </form>`;
     },
@@ -565,6 +570,17 @@ const EUContentUI = {
                     (targets[input.dataset.contentTarget] = targets[input.dataset.contentTarget] || []).push(input.value);
                 }
                 const t = form.dataset.contentForm, id = form.dataset.contentId;
+                // An answerEvent with unfilled required targets must not go out:
+                // the server would reject it as an invalid target.
+                if (t === 'answerEvent') {
+                    const missing = Array.from(form.querySelectorAll('[data-content-target]'))
+                        .some(input => !input.disabled && input.required && !input.value);
+                    if (missing) {
+                        const error = form.querySelector('.content-error');
+                        if (error) error.textContent = 'Сначала выберите цель на карте или в списке';
+                        return;
+                    }
+                }
                 const active = Array.from(form.querySelectorAll('[data-content-variant]')).find(field => !field.hidden);
                 const action = active && active.querySelector('[data-action-command]');
                 send({ t, ...(t === 'answerEvent' ? { event: id } : t === 'playCard' ? { instance: id } : { id }), reward, targets,
@@ -583,6 +599,12 @@ const EUContentUI = {
                         for (const input of target.querySelectorAll('select, input')) input.disabled = field.hidden || target.hidden;
                     }
                     for (const object of field.querySelectorAll('[data-action-kind="optionalObject"]')) { const enabled=object.querySelector('[data-action-enabled]'); for (const input of object.querySelector('[data-action-group]').querySelectorAll('select, input')) input.disabled=field.hidden||enabled.disabled||!enabled.checked; }
+                }
+                // A map-driven decision submits itself the moment every required
+                // target has a value — the confirm click lives in the chip.
+                if (form.dataset.contentAuto) {
+                    const needed = Array.from(form.querySelectorAll('[data-content-target]')).filter(input => input.required && !input.disabled);
+                    if (needed.every(input => input.value) && typeof form.requestSubmit === 'function') form.requestSubmit();
                 }
             };
             form.querySelector('[data-content-reward]').addEventListener('change', change);
@@ -606,8 +628,8 @@ const EUContentUI = {
                 if (button.hasAttribute('data-action-add')) { const list = button.parentElement.querySelector('[data-action-rows]'); list.appendChild(list.firstElementChild.cloneNode(true)); change(); }
                 if (button.hasAttribute('data-action-remove')) { const row = button.closest('[data-action-row]'); if (row.parentElement.children.length > 1) row.remove(); }
             });
-            change();
             form.addEventListener('submit', event => { event.preventDefault(); submitForm(); });
+            change();
         }
         for (const form of root.querySelectorAll('[data-mission-replace]')) form.addEventListener('submit', event => {
             event.preventDefault();

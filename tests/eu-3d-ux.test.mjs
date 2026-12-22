@@ -322,7 +322,7 @@ test('EUGame3D infoAct dispatches server intents and contextual actions stay las
     assert.deepEqual(c.sent.at(-1), { t: 'trade' });
 });
 
-test('EUGame3D autobot starts only when canStep and stops on reject, disconnect, or human turn', () => {
+test('EUGame3D autobot starts only when canStep, stops on reject/disconnect, and pauses through the human turn', () => {
     const c = makeController();
     const botView = sampleActionView({ turn: { age: 1, round: 1, phase: 'action', seat: 1 }, bots: { canStep: true } });
     c.game.applyView(botView);
@@ -335,10 +335,17 @@ test('EUGame3D autobot starts only when canStep and stops on reject, disconnect,
 
     c.handlers.viewAct('autobot');
     assert.equal(c.game._autoBot, true);
+    // The human's turn only pauses the chain: the flag survives, nothing runs.
+    const sent = c.sent.length;
     c.game.applyView(sampleActionView({ bots: { canStep: false } }));
-    assert.equal(c.game._autoBot, false);
+    assert.equal(c.game._autoBot, true, 'the toggle survives the human turn');
+    assert.equal(c.game._autoBotTimer, 0, 'a paused view schedules no bot step');
+    assert.equal(c.sent.length, sent, 'a paused view sends nothing');
 
+    // …and the next bot-ready view resumes the chain by itself.
     c.game.applyView(botView);
+    assert.equal(c.game._autoBot, true);
+    assert.ok(c.game._autoBotTimer, 'a ready view re-arms the timer');
     c.handlers.viewAct('autobot');
     c.client.cbs.onDisconnect();
     assert.equal(c.game._autoBot, false);
@@ -949,18 +956,22 @@ test('event province targets are highlighted and map clicks fill the decision wi
     assert.equal(c.game._eventMapTargets, null);
 });
 
-test('map confirmation is an in-game chip above the province: it blocks nothing and closes on any other press', async () => {
+test('map confirmation is a window above the cursor: it blocks nothing and closes on any other press', async () => {
     const listeners = {};
     const body = { children: [], appendChild(el) { el.parentNode = body; body.children.push(el); }, removeChild(el) { body.children = body.children.filter(c => c !== el); el.parentNode = null; } };
     const doc = {
         body,
-        createElement: () => ({
-            style: {}, textContent: '', className: '', type: '', parentNode: null, listeners: {},
-            addEventListener(kind, fn) { (this.listeners[kind] || (this.listeners[kind] = [])).push(fn); },
-            remove() { if (this.parentNode) this.parentNode.removeChild(this); },
-            contains(other) { return other === this; },
-            fire(kind, ev = {}) { for (const fn of this.listeners[kind] || []) fn(ev); },
-        }),
+        createElement: () => {
+            const el = {
+                style: {}, textContent: '', className: '', type: '', parentNode: null, listeners: {}, children: [],
+                appendChild(child) { this.children.push(child); child.parentNode = el; return child; },
+                addEventListener(kind, fn) { (this.listeners[kind] || (this.listeners[kind] = [])).push(fn); },
+                remove() { if (this.parentNode) this.parentNode.removeChild(this); },
+                contains(other) { return other === this || this.children.some(c => typeof c.contains === 'function' && c.contains(other)); },
+                fire(kind, ev = {}) { for (const fn of this.listeners[kind] || []) fn(ev); },
+            };
+            return el;
+        },
         addEventListener(kind, fn) { (listeners[kind] || (listeners[kind] = [])).push(fn); },
         removeEventListener(kind, fn) { listeners[kind] = (listeners[kind] || []).filter(f => f !== fn); },
     };
@@ -969,29 +980,32 @@ test('map confirmation is an in-game chip above the province: it blocks nothing 
     c.world.project = (x, z, y) => { projected.push([x, z, y]); return { x: x + 400, y: z + 300, visible: true }; };
     c.game.applyView(sampleActionView());
 
-    // A waiting catalog order asks through the chip; nothing is sent yet.
+    // A waiting catalog order asks through the window; nothing is sent yet.
     c.handlers.viewAct('pickArea', 'influence');
     c.game.select({ kind: 'province', name: 'Wien' });
-    assert.equal(c.sent.length, 0, 'the order waits for the chip, not a browser dialog');
+    assert.equal(c.sent.length, 0, 'the order waits for the window, not a browser dialog');
     const chip = body.children.at(-1);
     assert.equal(chip.className, 'eu-map-confirm');
-    assert.match(chip.textContent, /Выбрать область/);
-    assert.deepEqual(projected[0], [20, 20, 46], 'the chip is anchored on the picked province');
+    assert.equal(chip.children.length, 2, 'the window holds its question and a Confirm button');
+    assert.match(chip.children[0].textContent, /Подтвердите/);
+    assert.equal(chip.children[1].textContent, 'Подтвердить');
+    assert.match(chip.children[1].className, /emc-go/);
+    assert.deepEqual(projected[0], [20, 20, 46], 'without a cursor the window falls back to the picked province');
     assert.equal(chip.style.left, '420px');
     assert.equal(chip.style.top, '320px');
     await new Promise(resolve => setTimeout(resolve, 5)); // outside-press watchers attach after the opening click
 
-    // A press somewhere else closes the chip and sends nothing.
+    // A press somewhere else closes the window and sends nothing.
     for (const fn of listeners.pointerdown || []) fn({ target: {} });
-    assert.equal(body.children.length, 0, 'the chip closed itself');
-    assert.equal(c.sent.length, 0, 'a dismissed chip sends nothing');
+    assert.equal(body.children.length, 0, 'the window closed itself');
+    assert.equal(c.sent.length, 0, 'a dismissed window sends nothing');
 
-    // Pressing the chip itself confirms: the order goes out and the chip leaves.
+    // Pressing the inner Confirm button sends the order and the window leaves.
     c.game.select({ kind: 'province', name: 'Wien' });
     const chip2 = body.children.at(-1);
-    chip2.fire('click', { stopPropagation() {} });
+    chip2.children[1].fire('click', { stopPropagation() {} });
     assert.deepEqual(c.sent.at(-1), { t: 'influence', area: 'AUSTRIA', count: 1 });
-    assert.equal(body.children.length, 0, 'the chip removes itself after confirming');
+    assert.equal(body.children.length, 0, 'the window removes itself after confirming');
     assert.equal(c.game.pendingAreaAct, null);
 });
 

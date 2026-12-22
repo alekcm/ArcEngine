@@ -130,6 +130,12 @@ const EUGame3D = {
     init({ map, world, hud, client }) {
         this.map = map; this.world = world; this.hud = hud; this.client = client;
         if (hud.bindMapHints && world._labelRoot) hud.bindMapHints(world._labelRoot);
+        // The confirm popup opens under the cursor: remember where the pointer
+        // is, so the window never has to guess from a stale province anchor.
+        if (typeof document !== 'undefined' && document.addEventListener && !this._pointerBound) {
+            this._pointerBound = true;
+            document.addEventListener('pointermove', ev => { this._pointer = { x: ev.clientX, y: ev.clientY }; }, { passive: true });
+        }
         this.selected = null; this.selectedArea = null; this.selectedArmy = null;
         this.selectedNavy = null; this.selectedTradeNode = null; this.selectedSea = null;
         this._eventDraft = null;
@@ -731,6 +737,8 @@ const EUGame3D = {
 
     applyView(view) {
         if (!view || view.rooms) return;
+        // Any open confirm window belonged to the previous decision state.
+        this._closeMapConfirm();
         const previousNotice = this._noticeKey || '';
         this.view = view; this._liveView = view;
         const draftSeat = (view.seats || []).find(s => s.you);
@@ -817,8 +825,8 @@ const EUGame3D = {
             // One chime when the turn starts, a different one for a mandatory
             // popup (an event answer, a ruler swap) — never the same signal.
             if (typeof Sound3D !== 'undefined' && Sound3D.play) {
-                if (pendingDecision) Sound3D.play('assets/sounds/decision.wav');
-                else Sound3D.play('assets/sounds/turn.wav');
+                if (pendingDecision) Sound3D.play('assets/sounds/decision.wav', { volume: 0.35 });
+                else Sound3D.play('assets/sounds/turn.wav', { volume: 0.35 });
             }
         }
         this._noticeKey = notice;
@@ -882,14 +890,13 @@ const EUGame3D = {
         if (!this._entered) { this._entered = true; if (this.world.resetView) this.world.resetView(); }
         if (this.hud.setConnection) this.hud.setConnection(this.client.connected);
         clearTimeout(this._autoBotTimer); this._autoBotTimer = 0;
-        if (this._autoBot) {
-            if (canBot && !active && !view.eventResolution && !ownBattle && !view.trade?.pending?.length) {
-                this._autoBotTimer = setTimeout(() => {
-                    if (this._autoBot && this.client.connected) this.client.send({ t: 'botTurn' });
-                }, 750);
-            } else {
-                this._stopAutoBot();
-            }
+        // While the toggle is on but the table is not ready for a bot step
+        // (the human's turn, an open decision, a battle or a trade), just
+        // pause: the flag survives and the next ready view resumes the chain.
+        if (this._autoBot && canBot && !active && !view.eventResolution && !ownBattle && !view.trade?.pending?.length) {
+            this._autoBotTimer = setTimeout(() => {
+                if (this._autoBot && this.client.connected) this.client.send({ t: 'botTurn' });
+            }, 750);
         }
     },
 
@@ -1193,12 +1200,23 @@ const EUGame3D = {
     _mapConfirm(anchorName, ask, proceed) {
         if (typeof document === 'undefined' || !document.createElement || !document.body) { proceed(); return; }
         this._closeMapConfirm();
-        const chip = document.createElement('button');
-        chip.type = 'button';
+        // A small window: the question, then a real Confirm button inside it.
+        const chip = document.createElement('div');
         chip.className = 'eu-map-confirm';
-        chip.textContent = ask;
+        const line = document.createElement('span');
+        line.className = 'emc-text';
+        line.textContent = ask;
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'emc-go primary';
+        go.textContent = EUI18n.lang === 'en' ? 'Confirm' : 'Подтвердить';
+        if (typeof chip.appendChild === 'function') { chip.appendChild(line); chip.appendChild(go); }
+        else chip.textContent = ask;
         let x = null, y = null;
-        const province = this._mapAnchor(anchorName);
+        // Anchor at the pointer where the click happened; the province is only
+        // a fallback for keyboard/programmatic picks with no cursor position.
+        if (this._pointer && this._pointer.x != null) { x = this._pointer.x; y = this._pointer.y; }
+        const province = x == null ? this._mapAnchor(anchorName) : null;
         const canvas = this.world && this.world.engine && typeof this.world.engine.getRenderingCanvas === 'function' ? this.world.engine.getRenderingCanvas() : null;
         const rect = canvas && typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
         if (province && this.world && typeof this.world.project === 'function') {
@@ -1208,10 +1226,10 @@ const EUGame3D = {
         const vw = typeof innerWidth !== 'undefined' ? innerWidth : 1920;
         const vh = typeof innerHeight !== 'undefined' ? innerHeight : 1080;
         if (x == null) { x = vw / 2; y = vh - 140; }
-        // Keep the chip on screen even when its province sits off the frame.
+        // Keep the window on screen even when its anchor sits off the frame.
         chip.style.left = Math.min(Math.max(x, 130), vw - 130) + 'px';
         chip.style.top = Math.min(Math.max(y, 96), vh - 104) + 'px';
-        chip.addEventListener('click', ev => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._closeMapConfirm(); proceed(); });
+        (go.addEventListener ? go : chip).addEventListener('click', ev => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._closeMapConfirm(); proceed(); });
         document.body.appendChild(chip);
         this._mapConfirmChip = chip;
         // The click that opened the chip is still bubbling: watch for outside
@@ -1248,10 +1266,10 @@ const EUGame3D = {
         if (!candidate) return false;
         const text = label || (candidate.realms.has(logical) ? EUPresentation.realm(logical)
             : candidate.areas.has(logical) ? EUPresentation.area(logical) : EUPresentation.city(logical));
-        const ask = EUI18n.lang === 'en' ? `Select ${text} for this choice?` : `Выбрать «${text}» для этого решения?`;
+        const ask = EUI18n.lang === 'en' ? `Confirm: ${text}` : `Подтвердите: ${text}`;
         this._mapConfirm(logical, ask, () => {
             const ok = this.hud.pickEventProvince?.(logical, candidate.decision, candidate.targets, candidate.command, candidate.id);
-            if (ok) this.hud.toast(EUI18n.lang === 'en' ? 'Target selected. Confirm the choice in the card.' : 'Цель выбрана. Подтвердите выбор в карточке.');
+            if (ok) this.hud.toast(EUI18n.lang === 'en' ? 'Target selected.' : 'Цель выбрана.');
         });
         return true;
     },
@@ -1266,9 +1284,9 @@ const EUGame3D = {
         if (this._lobbyPickFromBoard(meta)) return;
         if (this._eventMapTargets && ['eventProvince', 'province'].includes(meta.kind) && this._eventMapTargets.names.has(meta.name)) {
             const cityName = EUPresentation.city(meta.name);
-            const ask = EUI18n.lang === 'en' ? `Select ${cityName} as the target?` : `Выбрать город «${cityName}» целью?`;
+            const ask = EUI18n.lang === 'en' ? `Confirm: ${cityName}` : `Подтвердите: ${cityName}`;
             this._mapConfirm(meta.name, ask, () => {
-                if (this.hud.pickEventProvince?.(meta.name, this._eventMapTargets.decision, this._eventMapTargets.targets, this._eventMapTargets.command)) this.hud.toast('Цель выбрана. Сохраните или подтвердите решение в окне события.');
+                if (this.hud.pickEventProvince?.(meta.name, this._eventMapTargets.decision, this._eventMapTargets.targets, this._eventMapTargets.command)) this.hud.toast('Цель выбрана.');
                 else this.hud.toast('Выберите подходящий вариант события перед выбором города.');
             });
             return;
@@ -1284,11 +1302,13 @@ const EUGame3D = {
             if (meta.kind !== 'area' && cityName) {
                 const row = this.view?.sieges?.provinces?.find(p => p.name === cityName);
                 const owner = row ? EUPresentation.owner(row) : province?.owner;
+                // A city click answers an Area option with that Area — the exact
+                // picked city names the confirmation, never the owning realm.
+                if (areaName && this._genericMapTargets.fields.some(field => field.areas.has(areaName))) {
+                    this._pickGenericMapTarget(areaName, EUPresentation.city(cityName)); return;
+                }
                 if (owner && this._genericMapTargets.fields.some(field => field.realms.has(owner))) {
                     this._pickGenericMapTarget(owner, EUPresentation.realm(owner)); return;
-                }
-                if (areaName && this._genericMapTargets.fields.some(field => field.areas.has(areaName))) {
-                    this._pickGenericMapTarget(areaName, EUPresentation.area(areaName)); return;
                 }
             }
         }
@@ -1359,7 +1379,7 @@ const EUGame3D = {
             const act = this.pendingAreaAct;
             const spec = this._areaPickSpec(act);
             const label = EUPresentation.area(province.area);
-            const ask = EUI18n.lang === 'en' ? `Choose ${label} for ${spec?.label || act}?` : `Выбрать область «${label}» для действия «${spec?.label || act}»?`;
+            const ask = EUI18n.lang === 'en' ? `Confirm: ${label} for ${spec?.label || act}` : `Подтвердите: ${label} — ${spec?.label || act}`;
             this._mapConfirm(province.name || province.area, ask, () => {
                 this._exitModes();
                 this._refreshGuide();
@@ -1461,7 +1481,7 @@ const EUGame3D = {
         const selectedArea = this.selectedArea || (this.selected && this.map.provinceByName[this.selected]?.area) || '';
         if (selectedArea) {
             const label = EUPresentation.area(selectedArea);
-            const ask = EUI18n.lang === 'en' ? `Choose ${label} for ${spec.label}?` : `Выбрать область «${label}» для действия «${spec.label}»?`;
+            const ask = EUI18n.lang === 'en' ? `Confirm: ${label} for ${spec.label}` : `Подтвердите: ${label} — ${spec.label}`;
             this._mapConfirm(this.selected || selectedArea, ask, () => this._runAreaAct(act, selectedArea));
             return;
         }

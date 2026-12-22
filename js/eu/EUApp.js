@@ -2157,7 +2157,7 @@ const EUApp = {
             const step = document.createElement('button');
             step.type = 'button';
             step.className = 'eu-btn primary';
-            step.textContent = 'Весь ход бота';
+            step.textContent = 'Следующий ход';
             step.disabled = !b.canStep;
             step.title = b.canStep ? 'весь ход по напечатанной схеме, одним нажатием'
                 : 'ход бота — в фазе действий, когда ход у бота';

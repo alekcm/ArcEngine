@@ -594,7 +594,7 @@ const EUGlossary = {
         },
         'act.bot': {
             icon: 'play', tone: 'muted', cat: ['Боты', 'Bots'],
-            title: ['Весь ход бота', 'Whole Bot Turn'],
+            title: ['Следующий ход', 'Next Turn'],
             summary: ['Просит сервер выполнить весь ход текущей державы-бота: шаги идут, пока ход не потребует решения человека.', 'Asks the server to run the whole turn of the active bot realm: steps continue until a human decision is needed.'],
             rules: [
                 ['Все решения бота рассчитываются на сервере и записываются в хроники.', 'All bot decisions are computed on the server and logged.'],

@@ -140,7 +140,7 @@ const EUHud = {
                         ['draw', 'act.draw', `<button data-act="draw" class="primary">Взять карты ${icon('arrow')}</button>`],
                         ['collect', 'act.collect', `<button data-act="collect" class="primary">Собрать доход ${icon('arrow')}</button>`],
                         ['autobot', 'act.autobot', `<button data-view-act="autobot" class="autobot-btn" data-i18n-title="action.autobotTitle" title="${esc(L('action.autobotTitle'))}" aria-pressed="false" hidden>${icon('play')}<span data-i18n="action.autobot">${esc(L('action.autobot'))}</span></button>`, true],
-                        ['bot', 'act.bot', `<button data-act="bot" class="primary">Весь ход бота ${icon('arrow')}</button>`],
+                        ['bot', 'act.bot', `<button data-act="bot" class="primary">Следующий ход ${icon('arrow')}</button>`],
                         ['end', 'act.end', `<button data-act="end" class="primary">Завершить ход ${icon('arrow')}</button>`],
                     ].map(([k, term, html, hid]) => `<span class="act-wrap" data-wrap-for="${k}"${hid ? ' hidden' : ''}>${html}${P.helpBtn ? P.helpBtn(term, 'eu-help-dock') : ''}</span>`).join('')}
                 </div>
@@ -3194,6 +3194,8 @@ const EUHud = {
                     const hint = typeof EUI18n !== 'undefined' && EUI18n.lang === 'en' ? 'choose the highlighted map location' : 'выберите подсвеченное место на карте';
                     if (wrap.matches && wrap.matches('label')) wrap.dataset.mapHint = hint;
                     wrap.querySelectorAll('label').forEach(label => { label.dataset.mapHint = hint; });
+                    const goal = wrap.querySelector('.ct-goal');
+                    if (goal && !goal.textContent.trim()) goal.textContent = hint;
                 }
             }
         }
