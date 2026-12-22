@@ -181,10 +181,18 @@ export function renderFight() {
     const handN = p ? p.hand.filter(id => !combo.includes(id)).length : 0;
     const handW = window.innerWidth <= 900 ? 82 : 110;
     const overlap = handN > 1 ? Math.max(0, (handN * (handW + 8) - Math.min(window.innerWidth - 40, 1500)) / (handN - 1)) : 0;
+    // A hand-pick prompt during a fight (e.g. the deck is empty and the monster's attack must
+    // remove a card from the hand): the prompt's slim bar confirms, but the cards themselves
+    // are picked right here — without this branch every hand card rendered as inactive.
+    const handPrompt = v.prompt && v.prompt.kind === 'cards' && v.prompt.ui === 'hand' && !v.prompt.foreign && v.prompt.seat === S.you ? v.prompt : null;
     const hand = p ? p.hand.map((id, i) => {
         if (combo.includes(id)) return '';
         let ok = myStage;
         let why = '';
+        if (handPrompt) {
+            ok = handPrompt.ids.includes(id);
+            why = ok ? '' : 'Карта не подходит для этого выбора';
+        }
         if (ok && combo.length) {
             const lastC = CARDS[combo[combo.length - 1]];
             // «Пурга»: the printed effect frees the last card only; the enhanced recipe frees
@@ -196,7 +204,7 @@ export function renderFight() {
         if (!mine && duel) { ok = false; why = 'Сейчас ход противника'; }
         if (ok) { const re = restrictError(f, p, [...combo, id]); if (re) { ok = false; why = re; } }
         if (ok && !combo.length && f.cur && f.cur.forcedFirst && p.hand.includes(f.cur.forcedFirst) && id !== f.cur.forcedFirst) { ok = false; why = 'Первой должна быть «' + CARDS[f.cur.forcedFirst].name + '»'; }
-        return `<div class="hslot" style="margin-right:${-overlap}px" ${why ? `title="${esc(why)}"` : ''}>${actionCard(id, { cls: (ok ? 'pick can' : 'no') + ' huge' })}<kbd>${i + 1}</kbd></div>`;
+        return `<div class="hslot" style="margin-right:${-overlap}px" ${why ? `title="${esc(why)}"` : ''}>${actionCard(id, { cls: (ok ? 'pick can' : 'no') + ' huge', sel: handPrompt ? S.ui.sel.includes(id) : false })}<kbd>${i + 1}</kbd></div>`;
     }).join('') : `<span style="color:var(--dim)">Рука ${esc(fighter.name)}: ${fighter.handCount} карт</span>`;
 
     const flog = v.log.filter(l => l.i >= logFrom).slice(-14).map(l => `<div>${esc(l.t)}</div>`).join('');
@@ -261,7 +269,18 @@ export function renderFight() {
         monCard.onclick = showMonster;
         monCard.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showMonster(); } };
     }
-    for (const c of el.querySelectorAll('.fhand .card.pick')) c.onclick = () => addCard(c.dataset.id);
+    for (const c of el.querySelectorAll('.fhand .card.pick')) c.onclick = () => {
+        if (handPrompt && handPrompt.ids.includes(c.dataset.id)) {
+            const sel = S.ui.sel;
+            if (sel.includes(c.dataset.id)) sel.splice(sel.indexOf(c.dataset.id), 1);
+            else { sel.push(c.dataset.id); if (sel.length > handPrompt.max) sel.shift(); }
+            sfx('card');
+            renderFight();
+            import('./prompt.js').then(m => m.renderPrompt()).catch(() => {});
+            return;
+        }
+        addCard(c.dataset.id);
+    };
     if (!oppCombo) for (const c of el.querySelectorAll('#fCombo .card')) c.onclick = () => { const i = S.ui.combo.indexOf(c.dataset.id); S.ui.combo = S.ui.combo.slice(0, i); S.ui.mpay = (S.ui.mpay || []).filter(x => x < i); if (typeof S.ui.blood === 'number' && S.ui.blood >= i) S.ui.blood = null; if (typeof S.ui.wlink === 'number' && S.ui.wlink >= i) S.ui.wlink = null; sfx('card'); renderFight(); };
     for (const b of el.querySelectorAll('[data-blood]')) b.onclick = () => { toggleBlood(); };
     for (const b of el.querySelectorAll('[data-wlink]')) b.onclick = () => { toggleWlink(); };

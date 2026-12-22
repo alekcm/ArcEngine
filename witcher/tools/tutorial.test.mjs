@@ -47,7 +47,14 @@ function offered(state) {
 function follow(state, pick = (list) => list[0], randomBattle = false) {
     const p = state.players[0], step = tutorialStep(state), view = viewFor(state, 0), o = options(state, 0);
     const lesson = tutorialLesson(view);
-    assert.ok(lesson.title && lesson.basis && lesson.why && lesson.task && !/undefined|NaN/.test(JSON.stringify(lesson)), JSON.stringify(lesson));
+    // Neutral narration: rule and purpose in a single `explain`, `task` describing the screen —
+    // no textbook `basis`/`why` pair, no `undefined`/`NaN`, no second person and no commands
+    // in the prose (quoted button labels in `button` are the game's own UI).
+    assert.ok(lesson.title && lesson.explain && lesson.task && lesson.explain !== lesson.task
+        && !('basis' in lesson) && !('why' in lesson) && !/undefined|NaN/.test(JSON.stringify(lesson)), JSON.stringify(lesson));
+    assert.ok(!/\b(ты|тебя|тебе|тобой|твой|твоя|твоё|твои|твоим|твоей|твою|твоих)\b/i.test(JSON.stringify(lesson)), `на «ты» в уроке: ${JSON.stringify(lesson)}`);
+    assert.ok(!/\b(нажми|выбери|иди|жми|разыграй|повысь|убери|смотри|посмотри|прочитай|продолжай|сбрось|собирай|раскрой|сделай|осмотри|поиграй)\b/i
+        .test(JSON.stringify([lesson.explain, lesson.task, lesson.note])), `приказной тон в уроке: ${JSON.stringify(lesson)}`);
     assert.equal(lesson.turn, p.turns);
     if (state.prompt) {
         if (state.prompt.ui === 'poker') return must(state, { t: 'answer', ids: state.prompt.min ? [0] : [] });

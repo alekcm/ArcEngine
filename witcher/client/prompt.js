@@ -13,6 +13,8 @@ import { sfx } from './sound.js';
 import { comboTotals } from '/shared/engine/fight.mjs';
 import { eventComboError } from '/shared/engine/explore.mjs';
 
+// Pip layout of a rolled die face (3×3 grid), for the Skellige / combo roll display.
+const EV_PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 let lastKey = '';
 export function renderPrompt() {
     const v = S.view, el = $('modal');
@@ -241,7 +243,7 @@ function renderEvent(el, pr) {
     const card = eventCard(pr.card, { stage: choose ? (open ? 'open' : 'choose') : pr.stage === 'outcome' ? 'outcome' : 'full', pick: pr.pick, dice: pr.sum != null ? pr.sum : pr.dice, choose, open, mage: isMage(S.view.players[pr.seat]) });
     const opts = pr.options.map((o, i) => btn({ label: esc(o.label), why: o.disabled ? (o.hint || 'Недоступно') : null, data: `data-c="${esc(o.id)}"`, key: String(i + 1), primary: !choose && i === 0 })).join('');
     const sub = pr.stage === 'outcome' ? `<p class="eff" style="color:var(--gold2)">${esc(pr.effect || '')}</p>`
-        : pr.stage === 'roll' ? `<div style="display:flex;align-items:center;gap:12px"><span class="evdice">${pr.dice}</span><span style="color:var(--dim)">${pr.rollKind === 'sea' ? 'Скеллиге: результат сравнивается с делением Дагона на шкале' : pr.rollKind === 'combo' ? 'Исход по урону комбинации' : pr.sum != null ? `Выпало ${pr.dice}, сумма ${pr.sum}` : `Выпало ${pr.dice}`} — исход подсвечен на карте</span></div>`
+        : pr.stage === 'roll' ? `<div style="display:flex;align-items:center;gap:12px"><span class="evdie" role="img" aria-label="куб ${pr.dice}">${Array.from({ length: 9 }, (_, i) => `<i class="${EV_PIPS[pr.dice]?.includes(i) ? 'on' : ''}"></i>`).join('')}</span><span style="color:var(--dim)">${pr.rollKind === 'sea' ? 'Скеллиге: результат сравнивается с делением Дагона на шкале' : pr.rollKind === 'combo' ? 'Исход по урону комбинации' : pr.sum != null ? `Выпало ${pr.dice}, сумма ${pr.sum}` : `Выпало ${pr.dice}`} — исход подсвечен на карте</span></div>`
         : choose ? `<p style="color:var(--dim)">Выберите вариант: щёлкните строку на карте или кнопку.${open ? ' Эффекты последствий открыты (правило стола), описание — после выбора.' : ''}</p>` : '';
     // «Продолжение истории» по квесту: предыдущая карта цепочки (та, что выдала квест)
     // — слева, поменьше и приглушённая, под краем главной карты.

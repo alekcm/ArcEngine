@@ -43,7 +43,8 @@ const ATLAS = {
     MUT: 'Доп колоды/Мутагены.jpg',
     EV1: 'События/Ивенты 1.jpg',
     EV2: 'События/Ивенты 2.jpg',
-    LEG: 'Легендарные монстры/Легендарные монстры.jpg',
+    // The illustration-only legendary cards (no attack columns): the 29AF… scan.
+    LEG: 'Легендарные монстры/29AF9C88C882690F92A56A6CFBA6861F1086FA4F_httpcloud3steamusercontentcomugc203398436920798075357E44F29EA2D9630C22CB5500520B12653C47A06.jpg',
     LATK: 'Легендарные монстры/Атаки.jpg',
     LMOVE: 'Легендарные монстры/Движение.jpg',
     MA: 'Маги/7E05E2AB2CAF8FB1603B57D484E25690532621B4_httpcloud3steamusercontentcomugc2031733202613567955910710BBF7AEDE6A9683CBA640F9184C7B1698B2.jpg',

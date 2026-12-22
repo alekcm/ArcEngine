@@ -265,6 +265,8 @@ export function monsterDetails(id, opts = {}) {
         const mine = holder && ownerOf(opts)?.seat === holder.seat;
         return `<li data-monster-id="${esc(mon.id)}" class="${holder ? 'taken' : 'available'}${mine ? ' mine' : ''}"><span>${esc(mon.name)} · ${['', 'I', 'II', 'III'][mon.level]}</span><small>${holder ? (mine ? 'У вас' : `Взято: ${esc(holder.name)}`) : 'Не у игроков'}</small></li>`;
     }).join('') : '';
+    // Dagon's window shows only the trophy pool — the random-trophy list and who holds what.
+    if (id === 'DAGON') return `<div class="monster-details dagon-details"><div class="md-dagon-trophies"><h3>Трофеи Дагона</h3><p>Все монстры, которые могут выпасть как случайный трофей в этой партии. Серым отмечены трофеи, находящиеся у других игроков.</p><ul>${trophyRows}</ul></div></div>`;
     return `<div class="monster-details">
         <section class="md-portrait">
             <div class="md-passive"><b>Особая способность</b><p>${lines(monsterText(data.ability, mage))}</p></div>
@@ -320,9 +322,6 @@ const levels = (cells) => `<div class="arow lv">${cells.map((c, i) => `<span cla
 export function legendDetails(id, opts = {}) {
     const l = LEGEND[id];
     if (!l) return '';
-    const side = opts.side || 'B';
-    const armor = ARMOR[side] || ARMOR.B;
-    const move = opts.move && LEG_MOVE[opts.move];
     const mage = isMage(ownerOf(opts));
     return `<div class="monster-details legend-details">
         <section class="md-portrait">
@@ -331,10 +330,7 @@ export function legendDetails(id, opts = {}) {
                 <div class="md-heading"><h3>${esc(l.name)}</h3><span>Легендарный монстр · локация ${esc(LOC[opts.loc] ? LOC[opts.loc].name : '—')}</span></div></div>
             <div class="md-trophy"><b>Трофей</b><p>Победив этого монстра, вы побеждаете в игре.</p></div></section>
         <section class="md-rules"><h3>Особые атаки</h3>${(l.attacks || []).map((a, i) => `<article><b>${claws(i + 1)} ${VROMAN[i]} · ${esc(a.name)}</b><p>${lines(monsterText(a.text, mage))}</p></article>`).join('')}</section>
-        <section class="md-vulns"><h3>Уязвимости</h3><article class="no-vulnerabilities"><b>Уязвимостей нет</b><span>Легендарные монстры не используют жетоны уязвимостей.</span></article>
-            <h3>Броня и перемещение</h3><article><b>Броня · сторона ${esc(side)}</b><p>По вашей шкале трофеев броня: ${armor.join(' / ')}; сейчас для вас — ${opts.armor == null ? '—' : opts.armor}. Каждый пункт брони снижает урон от комбинации.</p></article>
-            <article><b>Запас здоровья</b><p>${opts.life == null ? '20 карт здоровья' : `${opts.life} карт здоровья для вас`}; каждый жетон руин уменьшает его.</p></article>
-            ${move ? `<article><b>Последний открытый маршрут</b><p>${esc(LOC[move.main]?.name || '')} → ${esc(LOC[move.second]?.name || '')}. Следующая карта перемещения скрыта до открытия.</p></article>` : '<article><b>Перемещение</b><p>Следующая карта перемещения пока скрыта и будет открыта перед ходом монстра.</p></article>'}</section>
+        <section class="md-vulns"><h3>Уязвимости</h3><article class="no-vulnerabilities"><b>Уязвимостей нет</b><span>Легендарные монстры не используют жетоны уязвимостей.</span></article></section>
     </div>`;
 }
 
@@ -342,9 +338,10 @@ export function legendCard(id, opts = {}) {
     const L = LEGEND[id];
     if (!L) return '';
     const title = `${L.name}. Начальная локация ${L.start}. ${L.ability}\n` + L.attacks.map((a, i) => `${VROMAN[i]} «${a.name}»: ${a.text}`).join('\n');
+    // The art is the illustration-only cut (tools/art.mjs, atlas 29AF…): no attack columns to
+    // highlight, so the card carries only the life and armor badges.
     return `<div class="card legendbig ${opts.big || opts.cls ? '' : 'small'} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc(title)}" style="background-image:${artCss(id, '#3a2420', 'skull')}">
         ${opts.life != null ? `<div class="life">${icon('card')}<b>${opts.life}</b></div>` : ''}
-        ${opts.hi ? `<div class="lg-hi" style="top:${[4, 27, 50, 74][opts.hi - 1]}%"></div>` : ''}
         ${opts.armor != null ? `<div class="lg-armor" title="Броня легендарного монстра в этом ходу битвы">${icon('shield')}<b>${opts.armor}</b></div>` : ''}
     </div>`;
 }
@@ -393,9 +390,9 @@ export function elixirCard(inst, opts = {}) {
         : mageAlt && id === 'POTION-04'
             ? `${up ? 'Без потери энергии' : 'Понизьте энергию на 1'}, затем возьмите 2 карты из своей колоды.`
             : e.text;
-    return `<div class="card elixir ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(nm + ': ' + effect + (up ? ' (улучшенный рецепт)' : ''))}">
+    return `<div class="card elixir ${opts.small ? 'small' : ''} ${up ? 'upgraded' : ''} ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(nm + ': ' + effect + (up ? ' (улучшенный рецепт)' : ''))}">
         <div class="art" style="background-image:${artCss(mageAlt ? id.replace('POTION-', 'MAGE-POTION-') : id, '#2c5a4a', 'potion')}"></div>
-        <div class="name">${esc(nm)}</div><div class="txt">${effect}</div></div>`;
+        <div class="name">${esc(nm)}</div><div class="txt">${effect}</div>${up ? '<div class="upg">улучш.</div>' : ''}</div>`;
 }
 
 /** Bomb card («По следу монстра»): art cut from Бомбы.jpg, name and effect. */
@@ -403,7 +400,7 @@ export function bombCard(inst, opts = {}) {
     const b = bombOf(inst);
     if (!b) return '';
     const id = b.id;
-    return `<div class="card elixir bomb ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(b.name + ': ' + b.text)}">
+    return `<div class="card elixir bomb ${opts.small ? 'small' : ''} ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(b.name + ': ' + b.text)}">
         <div class="art" style="background-image:${artCss(id, '#5a3a2a', 'bomb')}"></div>
         <div class="name">${esc(b.name)}</div><div class="txt">${esc(b.text)}</div></div>`;
 }
@@ -444,7 +441,7 @@ export function trophyLabel(t, mage = false) {
 // Equipment cards are art + a parchment box, the art is swappable like any other (art/<ID>.*).
 const STAR = '<svg class="evq" viewBox="0 0 24 24"><path d="M12 1.5l2.3 7.2 7.2 2.3-7.2 2.3L12 20.5l-2.3-7.2L2.5 11l7.2-2.3z" fill="#2a2420"/><path d="M12 6.5l1.2 3.6 3.6 1.2-3.6 1.2L12 16.1l-1.2-3.6-3.6-1.2 3.6-1.2z" fill="#e9dcc3"/></svg>';
 const BOOK = '<svg class="evb" viewBox="0 0 26 20"><path d="M1 3c4-1.6 8-1.4 11.4.8V19C8.6 17 5 16.8 1 18.2zM25 3c-4-1.6-8-1.4-11.4.8V19c3.8-2 7.4-2.2 11.4-.8z" fill="#2a2420"/></svg>';
-const para = (t) => t.split('\n').map(l => `<p class="${/^«/.test(l) ? 'q' : ''}">${esc(l)}</p>`).join('');
+const para = (t) => (t || '').split('\n').map(l => `<p class="${/^«/.test(l) ? 'q' : ''}">${esc(l)}</p>`).join('');
 const disc = (k) => `<b class="evd">${k === 'a' ? 'А' : 'Б'}</b>`;
 function effectHtml(o) {
     const q = o.fx && o.fx.find(e => e.quest);
@@ -477,6 +474,7 @@ export function eventCard(id, opts = {}) {
             <div class="evname">${esc(ev.name)}</div>${ev.story && !opts.small ? `<p class="evstory">${br(ev.story)}</p>` : ''}<p class="eff">${gearText(ev.text)}</p></div></div>`;
     }
     let body = para(ev.intro);
+    if (ev.text && !ev.a && !ev.fx && !ev.effect) body += `<p class="eff">${br(ev.text)}</p>`; // Skellige island events: bare text only
     if (ev.a) {
         const line = (k) => `<div class="evopt ${opts.pick === k ? 'on' : ''}" ${opts.choose ? `data-c="${k}"` : ''}>${disc(k)}<span>${esc(ev[k].label)}</span></div>`;
         if (st === 'choose') {
@@ -496,7 +494,7 @@ export function eventCard(id, opts = {}) {
         }
     } else if (ev.fx && ev.fx.some(e => e.roll)) {
         const r = ev.fx.find(e => e.roll);
-        const head = !r.by ? 'Бросьте кубик:' : r.by === 'combo' ? esc(ev.effect.split('\n').find(l => /разыграйте комбинацию/.test(l)) || '') : r.x2 ? `Умножьте уровень своего навыка ${SKILL_GEN_C[r.by]} на 2. Затем бросьте кубик и прибавьте выпавшее значение к результату. Выполните эффект согласно получившейся сумме:` : r.by === 'level' ? 'По уровню ведьмака:' : `По навыку ${SKILL_GEN_C[r.by]}:`;
+        const head = !r.by ? 'Бросьте кубик:' : r.by === 'combo' ? esc(ev.effect.split('\n').find(l => /разыграйте комбинацию/.test(l)) || '') : r.x2 ? `Умножьте уровень своего навыка ${SKILL_GEN_C[r.by]} на 2. Затем бросьте кубик и прибавьте выпавшее значение к результату. Выполните эффект согласно получившейся сумме:` : r.by === 'level' ? 'По уровню ведьмака:' : r.by === 'elixirs' ? 'По количеству сброшенных эликсиров:' : `По навыку ${SKILL_GEN_C[r.by]}:`;
         const preL = (ev.effect || '').split('\n').filter(l => l && !/^(Бросьте кубик:|При любом результате|Умножьте уровень|Если навык|Если уровень|По навыку|\d)/.test(l) && !/разыграйте комбинацию/.test(l));
         if (preL.length) body += `<p class="eff">${br(preL.join('\n'))}</p>`;
         body += `<p class="eff">${head}</p>` + r.roll.map(b => `<div class="evroll ${opts.dice != null ? (opts.dice >= b.from && opts.dice <= b.to ? 'on' : 'off') : ''}"><b class="rng">${b.to >= 99 ? b.from + '+' : b.from === b.to ? b.from : b.from + '–' + b.to}${r.by === 'combo' ? ' урона' : ''}:</b><div>${b.text && opts.dice != null && opts.dice >= b.from && opts.dice <= b.to ? `<p>${esc(b.text)}</p>` : ''}${b.effect ? `<p class="eff">${br(b.effect)}</p>` : ''}</div></div>`).join('');

@@ -43,7 +43,8 @@ test('ui: личные жетоны целей — только свои (пол
     const hud = read('hud.js');
     assert.match(hud, /p\.seat === S\.you && p\.quests\.length/);
     assert.match(hud, /p\.seat === S\.you && p\.hunts\.length/);
-    assert.match(hud, /\$\{own && quests \?/);
+    assert.match(hud, /class="gear quests"/, 'свои задания рисуются в окне игрока');
+    assert.match(hud, /data-qcard=/, 'задание кликабельно — открывает свою карту');
     const prompt = read('prompt.js');
     assert.match(prompt, /pr\.prev && pr\.prev !== pr\.card/);
     assert.match(prompt, /class="evprev"/);

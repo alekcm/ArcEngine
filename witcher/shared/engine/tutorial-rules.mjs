@@ -71,7 +71,7 @@ function road(state, p, turn) {
 /** One card of the location's terrain for one step: the hand is dealt exactly like that. */
 export function tutorialPayError(p, to, cards, gold) {
     const t = LOC[to].terrain;
-    return cards.length === 1 && !gold && CARDS[cards[0]].terrain === t ? null : `Обучение: заплати одной картой с символом «${TERRAIN_NAME[t].toLowerCase()}» — она у тебя в руке`;
+    return cards.length === 1 && !gold && CARDS[cards[0]].terrain === t ? null : `Обучение: оплата — одна карта с символом «${TERRAIN_NAME[t].toLowerCase()}» — такая карта есть в руке`;
 }
 /** Phase I: the hand is exactly the cards of the road, no more and no less; the rest is in the deck. */
 export function tutorialRoadHand(state, p) {

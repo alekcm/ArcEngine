@@ -26,9 +26,8 @@ export function renderTutorial() {
             <div class="tutorial-bar"><i style="width:${Math.round(100 * (lesson.turn - 1 + (lesson.n - 1) / lesson.total) / lesson.turns)}%"></i></div>
             <h3>${esc(lesson.title)}</h3>
             ${lesson.story ? `<p class="tutorial-story">${esc(lesson.story)}</p>` : ''}
-            <p class="tutorial-basis"><b>Основа</b> ${esc(lesson.basis)}</p>
-            <p class="tutorial-why"><b>Зачем сейчас</b> ${esc(lesson.why)}</p>
-            <p class="tutorial-task"><b>Как сделать</b> ${esc(lesson.task)}</p>
+            <p class="tutorial-explain">${esc(lesson.explain)}</p>
+            <p class="tutorial-task">${esc(lesson.task)}</p>
             ${lesson.action ? `<button type="button" class="tutorial-continue">${esc(lesson.button)}</button>` : ''}
             ${lesson.note ? `<p class="tutorial-note">${esc(lesson.note)}</p>` : ''}
             ${lesson.attacks ? `<details><summary>Особые атаки вампира</summary>${lesson.attacks.map(a => `<p><b>${esc(a.name)}.</b> ${esc(a.text)}</p>`).join('')}</details>` : ''}

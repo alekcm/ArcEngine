@@ -20,7 +20,12 @@ const load = (name, envName) => {
     catch { return require(name); }
 };
 const { chromium: pwChromium } = load('playwright-core', 'PLAYWRIGHT_CORE_PATH');
-const spMod = load('@sparticuz/chromium', 'SPARTICUZ_PATH');
+// @sparticuz/chromium is ESM-only in current versions: import it dynamically, fall back to require.
+let spMod;
+try {
+    const entry = process.env.SPARTICUZ_PATH || require.resolve(path.join(depsDir, '@sparticuz/chromium/package.json'));
+    spMod = entry.endsWith('.js') ? await import(entry) : await import(path.join(path.dirname(entry), 'build', 'index.js'));
+} catch { spMod = load('@sparticuz/chromium', 'SPARTICUZ_PATH'); }
 const sparticuz = spMod.default || spMod;
 if (process.env.TOKEN_SHOT_LIBS) process.env.LD_LIBRARY_PATH = process.env.TOKEN_SHOT_LIBS + ':' + (process.env.LD_LIBRARY_PATH || '');
 else if (fs.existsSync('/tmp/libs')) process.env.LD_LIBRARY_PATH = '/tmp/libs:' + (process.env.LD_LIBRARY_PATH || '');

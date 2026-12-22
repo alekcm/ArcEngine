@@ -35,9 +35,6 @@ export const dagonSpot = track => {
 };
 // School crests, measured on continent.jpg in image pixels.
 const SCHOOL_CREST = { 0: [3718, 1580], 1: [1438, 350], 3: [3763, 144], 10: [2536, 1736], 15: [3959, 2329], 17: [3141, 2909] };   // printed medallion centres, measured on continent.jpg (circle-overlay fit)
-// Mage token decal diameter per school (world units): the printed rim just outside the token
-// (rim outer Ø 89–103 image px; token Ø = rim Ø − 12 px so the rim stroke stays visible).
-const SCHOOL_CREST_SIZE = { 0: 0.340, 1: 0.301, 3: 0.316, 10: 0.328, 15: 0.355, 17: 0.336 };
 const imageWorld = ([x, y]) => new BABYLON.Vector3((x / 4096 - 0.5) * MAP_W, 0, (0.5 - y / 3370) * MAP_H);
 // City hit areas must be anchored to the actual 3D city footprints, not the printed number pins.
 // The number pins can be 100s of pixels away (Glenmore is the clearest example).
@@ -515,7 +512,9 @@ export class Board {
 
     async syncMonsters(slots, fight = null) {
         // A tutorial practice slot is removed after its battle: its figure goes too.
-        for (let i = 0; i < Math.max(slots.length, this.monsters.length); i++) {
+        // this.monsters is a plain object (slot -> entry), so its "length" is the key count,
+        // not an array length — Math.max with undefined would be NaN and skip every figure.
+        for (let i = 0; i < Math.max(slots.length, Object.keys(this.monsters).length); i++) {
             const s = slots[i] || { mon: null };
             const cur = this.monsters[i];
             const loc = s.mon ? s.token : null;
@@ -715,15 +714,17 @@ export class Board {
                 this.markers[key] = c;
             }
             if (!c && mk.mageHome) {
-                // Mage school crests lie flat on the printed board — a decal inside the printed
-                // metal rim of the school medallion, not a standing chip: the rim stays visible.
-                const crestSize = SCHOOL_CREST_SIZE[mk.loc] || 0.36;
-                c = BABYLON.MeshBuilder.CreateGround('mk' + key, { width: crestSize, height: crestSize }, this.scene);
-                const fm = new BABYLON.StandardMaterial('mkfm' + key, this.scene);
-                fm.diffuseTexture = new BABYLON.Texture('assets/tokens/' + markerArtwork(mk) + '.png', this.scene);
-                fm.diffuseTexture.hasAlpha = true; fm.useAlphaFromDiffuseTexture = true;
-                fm.specularColor = BABYLON.Color3.Black();
-                c.material = fm; c.isPickable = false; c.receiveShadows = true;
+                // The mage's token is a volumetric disc standing on the printed medallion, as
+                // before the flat-decal era: a thick body with the mage's own face on top,
+                // centred on the medallion. (The ability sign below stays a flat decal.)
+                const diameter = 0.48, height = 0.09;
+                c = BABYLON.MeshBuilder.CreateCylinder('mk' + key, { diameter, height, tessellation: 32 }, this.scene);
+                const m = new BABYLON.StandardMaterial('mkm' + key, this.scene);
+                m.diffuseColor = BABYLON.Color3.FromHexString(mk.color); m.emissiveColor = BABYLON.Color3.FromHexString(mk.color).scale(0.25);
+                c.material = m; c.isPickable = false;
+                const token = markerArtwork(mk);
+                if (token) this.tokenFace(c, token, diameter, height);
+                this.addShadowCaster(c);
                 this.markers[key] = c;
                 // The mage's ability replaces the fourth symbol of the school's printed skill
                 // plate: a flat decal sized to the cell so its ink never covers the slashes.
@@ -740,7 +741,8 @@ export class Board {
                 }
             }
             if (!c) {
-                const diameter = mk.ruin ? 0.36 : mk.tavern || mk.quest ? 0.34 : 0.48;
+                // Marker frames stay smaller than the city discs they sit next to.
+                const diameter = mk.ruin ? 0.32 : mk.tavern || mk.quest ? 0.30 : 0.38;
                 const height = mk.ruin ? 0.09 : mk.quest ? 0.13 : mk.vuln ? 0.08 : 0.09;
                 c = BABYLON.MeshBuilder.CreateCylinder('mk' + key, { diameter, height, tessellation: 32 }, this.scene);
                 const m = new BABYLON.StandardMaterial('mkm' + key, this.scene);
@@ -771,17 +773,23 @@ export class Board {
             const stackKey = `${mk.loc}:badge`;
             const stack = onBadge ? (stacks.get(stackKey) || 0) : 0;
             if (onBadge) stacks.set(stackKey, stack + (mk.vuln ? 0.08 : 0.09));
-            const dy = mk.ciriSpec ? 0.02 : mk.mageHome ? 0.012 : mk.ruin ? 0.045 : mk.vuln ? 0.04 + stack : onBadge ? 0.03 + stack : 0.03 + (mk.quest ? (mk.i || 0) * 0.15 : 0);
+            const dy = mk.ciriSpec ? 0.02 : mk.mageHome ? 0.045 : mk.ruin ? 0.045 : mk.vuln ? 0.04 + stack : onBadge ? 0.03 + stack : 0.03 + (mk.quest ? (mk.i || 0) * 0.15 : 0);
             c.metadata = { dy };
             let pos;
             if (mk.mageHome && SCHOOL_CREST[mk.loc]) pos = imageWorld(SCHOOL_CREST[mk.loc]);
             else if (ciriCell) pos = imageWorld([ciriCell.x, ciriCell.y]);
             else if ((onBadge || mk.tavern) && PINS[mk.loc]) {
                 const [x, y] = pxImage(PINS[mk.loc]), [dx, dyPx] = markerOffset(mk.loc, !!mk.tavern);
-                // Hunt tokens sit slightly aside from the printed terrain disc so the type stays visible.
-                const [hx, hy] = mk.hunt ? [58, 42] : [0, 0];
+                // Hunt tokens sit well aside from the printed terrain disc (and the city) so the
+                // type stays visible and the miniature is not covered.
+                const [hx, hy] = mk.hunt ? [128, 96] : [0, 0];
                 pos = imageWorld([x + dx + hx, y + dyPx + hy]);
-            } else pos = pinWorld(mk.loc).add(mk.ruin ? new BABYLON.Vector3(0.05, 0, 0.45) : mk.quest ? new BABYLON.Vector3(-0.42 + (mk.i || 0) * 0.14, 0, -0.05) : BABYLON.Vector3.Zero());
+            } else if (mk.ruin && PINS[mk.loc]) {
+                // Ruin (destruction) tokens stand on the ruined-tavern spot: the crossed-swords
+                // shield offset, clear of the city itself.
+                const [x, y] = pxImage(PINS[mk.loc]), [dx, dyPx] = markerOffset(mk.loc, true);
+                pos = imageWorld([x + dx, y + dyPx]);
+            } else pos = pinWorld(mk.loc).add(mk.quest ? new BABYLON.Vector3(-0.42 + (mk.i || 0) * 0.14, 0, -0.05) : BABYLON.Vector3.Zero());
             const target = this.ground(pos.add(new BABYLON.Vector3(0, dy, 0)));
             if (!c.position.equalsWithEpsilon(target)) this.invalidateShadows();
             c.position = target;

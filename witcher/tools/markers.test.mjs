@@ -118,14 +118,10 @@ test('mage ability tile: its frame sits centred on the printed symbol, inside th
     }
 });
 
-test('hunt tokens are per-monster (monster face + gold coin), with a generic coin fallback', () => {
-    assert.equal(markerArtwork({ hunt: true, mon: 'MON-07' }), 'hunt-MON-07');
+test('hunt token is always the gold coin (Coin3_d), whatever monster is hunted', () => {
+    assert.equal(markerArtwork({ hunt: true, mon: 'MON-07' }), 'hunt');
     assert.equal(markerArtwork({ hunt: true }), 'hunt');
-    for (let i = 1; i <= 30; i++) {
-        const id = 'MON-' + String(i).padStart(2, '0');
-        assert.ok(existsSync(new URL(`../client/assets/tokens/hunt-${id}.png`, import.meta.url)), `hunt-${id}.png exists`);
-    }
-    assert.ok(existsSync(new URL('../client/assets/tokens/hunt.png', import.meta.url)), 'generic hunt coin exists');
+    assert.ok(existsSync(new URL('../client/assets/tokens/hunt.png', import.meta.url)), 'gold hunt coin exists');
 });
 
 // Minimal PNG alpha reader (8-bit RGBA, non-interlaced) for the roundness checks below.

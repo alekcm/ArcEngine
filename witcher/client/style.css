@@ -111,6 +111,18 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .pl .stats { display: flex; gap: 10px; margin-top: 5px; font-size: 13px; flex-wrap: wrap; }
 .pl .stats span { display: inline-flex; align-items: center; gap: 3px; }
 .pl .stats .ic { width: 15px; height: 15px; }
+/* Second line of the player window: one cell per terrain — the track token (present or not)
+   and next to it the vulnerability-token count of that terrain, plus the destruction tokens. */
+.pl .stats2 { display: flex; gap: 10px; margin-top: 4px; font-size: 12.5px; flex-wrap: wrap; align-items: center; }
+.pl .stats2 .trk { display: inline-flex; align-items: center; gap: 4px; }
+.pl .stats2 .trk .terrain-token { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; opacity: .25; }
+.pl .stats2 .trk .terrain-token.on { opacity: 1; }
+.pl .stats2 .trk .vuln-n { display: inline-flex; align-items: center; gap: 2px; color: #d9cdb8; }
+.pl .stats2 .trk .vuln-n .ic { width: 13px; height: 13px; color: #b57a6a; }
+.pl .stats2 .trk .vuln-n.has { color: #f0a894; }
+.pl .stats2 .trk .vuln-n.has .ic { color: #f07a62; }
+.pl .stats2 .destr { display: inline-flex; align-items: center; gap: 3px; color: #c8b898; }
+.pl .stats2 .destr .ic { width: 15px; height: 15px; }
 .pl .skills { display: flex; gap: 8px; margin-top: 5px; }
 .pl .skills span { display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; color: #d9cdb8; }
 .pl .skills .ic { width: 14px; height: 14px; color: var(--dim); }
@@ -214,31 +226,51 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.back { background: repeating-linear-gradient(45deg, #2a1f14 0 8px, #241a11 8px 16px); border-color: #6b5a43; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 .card.back .emb .ic { width: 46px; height: 46px; color: #b08a4a; }
 .card.back b { font-size: 12px; color: var(--dim); }
-.card.monster { --cw: 150px; --ch: 210px; border-color: #7a2f26; }
-.card.monster.big { --cw: 230px; --ch: 330px; }
-.card.monster .art { top: 50%; height: 50%; }
+.card.monster { --cw: 150px; --ch: 280px; border-color: #7a2f26; }
+.card.monster.big { --cw: 230px; --ch: 360px; }
+.card.monster .art { top: 52%; height: 48%; }
 .card.monster .lv { position: absolute; left: 5px; top: 5px; background: #000b; color: var(--gold2); font: 700 14px var(--serif); padding: 1px 8px; border-radius: 5px; border: 1px solid var(--line2); }
 .card.monster .life { position: absolute; right: 5px; top: 5px; background: #4a1611e0; display: flex; align-items: center; gap: 2px; padding: 2px 7px; border-radius: 10px; font: 700 14px var(--serif); }
-.card.monster .name { top: 51%; font-size: 15px; z-index: 2; padding: 2px 4px; background: #090705b8; color: var(--gold2); }
-.card.monster .txt.ability { top: 17%; bottom: 53%; overflow: auto; text-align: center; padding: 0 4px; }
+.card.monster .name { top: 52%; font-size: 15px; z-index: 2; padding: 2px 4px; background: #090705b8; color: var(--gold2); }
+.card.monster .txt.ability { top: 11%; bottom: 48%; overflow: auto; text-align: center; padding: 0 4px; font-size: 8.5px; line-height: 1.1; }
 .card.monster .txt.ability b { color: var(--gold2); font-family: var(--serif); }
-.card.monster .txt.trophy { top: auto; bottom: 5px; left: 8px; right: 8px; z-index: 2; text-align: center; padding: 3px 5px; border-radius: 5px; background: #090705c9; color: #f1cf7a; }
-.card.monster.big .txt.ability { top: 15%; bottom: 53%; font-size: 13px; }
+.card.monster .txt.trophy { top: auto; bottom: 5px; left: 8px; right: 8px; z-index: 2; max-height: 40%; overflow: auto; text-align: center; padding: 3px 5px; border-radius: 5px; background: #090705c9; color: #f1cf7a; font-size: 8.5px; line-height: 1.1; }
+.card.monster.big .txt.ability { top: 13%; bottom: 53%; font-size: 12px; line-height: 1.2; }
 .card.monster.big .name { font-size: 19px; top: 51%; }
 .card .txt { position: absolute; left: 7px; right: 7px; top: 56%; font-size: 10.5px; line-height: 1.3; color: #ddd2bd; }
+.card .txt::-webkit-scrollbar { width: 4px; }
+.card .txt::-webkit-scrollbar-thumb { background: #8a7a5a99; border-radius: 2px; }
 .card.monster.big .txt { font-size: 13px; }
 .card .txt.trophy { top: auto; bottom: 6px; color: #f1cf7a; }
+/* Trophy cards: the ability text is hidden, the trophy text stays a bottom block over the
+   art with a dark backing — it can never spill past the frame (scrolls inside if very long). */
+.card.trophy-card { --cw: 150px; --ch: 250px; }
 .card.trophy-card .txt:not(.trophy) { display: none; }
-.card.trophy-card .txt.trophy { top: 56%; bottom: auto; }
-.card.elixir { --cw: 112px; --ch: 160px; border-color: #2e6b5c; }
-.card.elixir .name { top: 45%; left: 7px; right: 7px; font-size: 10.5px; line-height: 1.08; -webkit-line-clamp: 3; }
-.card.elixir .txt { top: 67%; font-size: 9.5px; line-height: 1.22; }
+.card.trophy-card .art { top: 0; height: 44%; }
+.card.trophy-card .name { top: 45%; font-size: 14px; }
+.card.trophy-card .txt.trophy { top: 49%; bottom: 6px; left: 8px; right: 8px; z-index: 2; max-height: 48%; overflow: auto; text-align: center; padding: 3px 5px; border-radius: 5px; background: #090705c9; color: #f1cf7a; font-size: 8.5px; line-height: 1.12; }
+.card.elixir { --cw: 112px; --ch: 210px; border-color: #2e6b5c; }
+/* The art melts into the lower text part (a gradient fade over the bottom of the art), so the
+   name and effect sit on the dark panel, never on the illustration itself. The art is shorter
+   than on generic cards and the text block is tall enough for the longest effects. */
+.card.elixir .art { height: 40%; }
+.card.elixir .art::after { background: linear-gradient(transparent 30%, #17130f 85%); }
+.card.elixir .name { top: 41%; left: 7px; right: 7px; font-size: 10.5px; line-height: 1.08; -webkit-line-clamp: 2; text-shadow: 0 1px 3px #000; }
+.card.elixir .txt { top: 50%; max-height: 48%; overflow: auto; font-size: 8.5px; line-height: 1.15; }
+.card.elixir.small { --cw: 84px; --ch: 168px; }
+.card.elixir.small .name { font-size: 9px; top: 39%; }
+.card.elixir.small .txt { font-size: 7.5px; line-height: 1.12; top: 48%; max-height: 52%; }
+.card.elixir.upgraded .name { color: #7fe08a; }
+.card.elixir .upg { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font: 700 8px var(--font); color: #7fe08a; letter-spacing: .4px; }
 .card.bomb { border-color: #8a4a2a; }
 .card.elixir.big { --cw: 196px; --ch: 320px; }
-.card.elixir.big .name { font-size: 15px; top: 42%; -webkit-line-clamp: 3; }
-.card.elixir.big .txt { font-size: 12px; top: 58%; line-height: 1.28; }
-.card.skilltrophy { border-color: #5a5a8a; }
-.card.skilltrophy .txt { top: 60%; }
+.card.elixir.big .name { font-size: 15px; top: 44%; -webkit-line-clamp: 3; }
+.card.elixir.big .txt { font-size: 12px; top: 58%; max-height: 36%; line-height: 1.28; }
+.card.elixir.big .upg { font-size: 11px; bottom: 6px; }
+.card.skilltrophy { --cw: 128px; --ch: 230px; border-color: #5a5a8a; }
+.card.skilltrophy .art { height: 46%; }
+.card.skilltrophy .name { top: 47%; font-size: 13px; -webkit-line-clamp: 2; }
+.card.skilltrophy .txt { top: 60%; max-height: 38%; overflow: auto; font-size: 9px; line-height: 1.15; }
 
 /* ---------------------------------------------------------------- modal prompt */
 #modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: #0008; }
@@ -353,8 +385,8 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .die { width: 58px; height: 58px; position: relative; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.2, .8, .3, 1.05); cursor: default; }
 .die.pick { cursor: pointer; }
 .die .f { position: absolute; inset: 0; border-radius: 10px; background: linear-gradient(145deg, #f7f0e1, #d9ccb1); border: 1px solid #a8987a; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 7px; box-shadow: inset 0 0 8px #0003; backface-visibility: hidden; }
-.die.dark .f { background: linear-gradient(145deg, #4a2f20, #2a1a10); border-color: #1a0f08; }
-.die.dark .f i { background: #f1cf7a; }
+.die.dark .f { background: linear-gradient(145deg, #7a4a2c, #4a2c16); border-color: #c9974a; }
+.die.dark .f i { background: #ffe9a8; }
 .die .f i { width: 10px; height: 10px; border-radius: 50%; background: #2a1a10; align-self: center; justify-self: center; visibility: hidden; }
 .die .f i.on { visibility: visible; }
 .die .f1 { transform: translateZ(29px); } .die .f6 { transform: rotateY(180deg) translateZ(29px); }
@@ -415,6 +447,18 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .char-levels th, .char-levels td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #ffffff12; vertical-align: top; }
 .char-levels th { width: 44px; color: var(--gold2); font-family: var(--serif); }
 .char-levels tr.current { background: #d8a8451c; box-shadow: inset 3px 0 var(--gold); }
+/* Four skill columns (Сражение / Защита / Алхимия / Специализация), levels V → I like the
+   printed character sheet: the current level is marked, the effect of a level is a
+   cursor-following tooltip, not a text block. */
+.skill-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.skill-col h5 { margin: 0 0 6px; text-align: center; font: 700 12px var(--serif); color: var(--gold2); letter-spacing: .4px; text-transform: uppercase; }
+.skill-cell { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 5px 6px; border: 1px solid #ffffff1c; border-radius: 7px; background: #ffffff08; cursor: help; font: 700 14px var(--serif); color: #e8dcc4; }
+.skill-cell:hover { border-color: var(--gold); background: #d8a84522; }
+.skill-cell .lv-val { font: 600 12px var(--font); color: #b8a888; }
+.skill-cell.current { background: linear-gradient(160deg, #d8a84533, #d8a84514); border-color: var(--gold); box-shadow: inset 0 0 0 1px #d8a84588, 0 0 10px #d8a84544; color: #ffe9b0; }
+.skill-cell.current .lv-val { color: #ffe9b0; }
+#skill-tip { position: fixed; z-index: 300; max-width: 320px; padding: 8px 11px; border-radius: 8px; border: 1px solid var(--gold); background: #171208f2; color: #f3ead8; font: 400 13px/1.35 var(--font); box-shadow: 0 10px 28px #000c; pointer-events: none; }
+#skill-tip b { color: var(--gold2); font-family: var(--serif); }
 .growth-sheet { border-color: #6b5b3a; }
 .growth-skills { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .growth-skills span { padding: 5px 8px; border: 1px solid #ffffff18; border-radius: 6px; }
@@ -493,7 +537,9 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.action .tab i { position: absolute; inset: 0; background-size: 100% 100%; clip-path: polygon(0 1%, 84% 0, 97% 5%, 100% 30%, 96% 58%, 100% 88%, 93% 100%, 0 99%); }
 /* Link icons are centred in the tab as a group: a second or third icon pushes the first one up,
    like on the printed cards. The green tab sticks out above the card: centre in its visible part. */
-.card.action .tab .ic { position: absolute; left: 31px; right: -2px; top: 0; bottom: 0; width: auto; height: auto; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; transform: scale(.86); transform-origin: 50% 50%; }
+/* Link icons sit centred in the tab (the printed tabs are cut along the card's left edge):
+   6px insets keep the widest glyph (a slash, 64px) inside the 80px tab. */
+.card.action .tab .ic { position: absolute; left: 6px; right: 6px; top: 0; bottom: 0; width: auto; height: auto; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; transform: scale(.86); transform-origin: 50% 50%; }
 .card.action .tab .ic.up { top: 14px; }
 .card.action .tab.hi { filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 10px #ffd27a) drop-shadow(0 0 14px #ffd27a); }
 .card.action .nm { left: 246px; top: 822px; width: 250px; height: 36px; display: flex; align-items: center; justify-content: center; font-family: 'WName', var(--font); font-weight: 800; color: #1c1c1c; text-transform: uppercase; white-space: nowrap; letter-spacing: .2px; }
@@ -596,8 +642,10 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #modal .evside { display: flex; flex-direction: column; gap: 10px; min-width: 260px; max-width: 360px; }
 #modal .evside h2 { margin: 0 0 4px; }
 #modal .evside .opts { display: flex; flex-direction: column; gap: 8px; }
-.evdice { display: inline-flex; align-items: center; justify-content: center; width: 54px; height: 54px; border-radius: 10px; background: #efe6d4; color: #2a2420;
-    font: 600 34px/1 'WNum', sans-serif; box-shadow: 0 4px 10px rgba(0,0,0,.5), inset 0 -3px 0 rgba(0,0,0,.18); animation: evroll .6s ease-out; }
+/* A rolled die (pips, not a number chip): the face settles with a tumble animation. */
+.evdie { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: 54px; height: 54px; flex: none; padding: 7px; box-sizing: border-box; border-radius: 10px; background: #efe6d4; border: 1px solid #a8987a; box-shadow: 0 4px 10px rgba(0,0,0,.5), inset 0 -3px 0 rgba(0,0,0,.18); animation: evroll .6s ease-out; }
+.evdie i { width: 10px; height: 10px; border-radius: 50%; background: #2a1a10; align-self: center; justify-self: center; visibility: hidden; }
+.evdie i.on { visibility: visible; }
 @keyframes evroll { 0% { transform: rotate(-200deg) scale(.4); opacity: 0; } 70% { transform: rotate(12deg) scale(1.08); opacity: 1; } 100% { transform: none; } }
 #mine .gear { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
 #mine .gear .el { background: #3a2d1d; border-color: #6b5a43; cursor: pointer; }
@@ -979,7 +1027,8 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #monsters .monster-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; min-width: 0; line-height: 1.25; }
 #monsters .monster-head b { display: inline; font: 700 14px var(--serif); }
 #monsters .monster-head .terrain-glyph { display: inline-flex; align-items: center; flex: none; }
-#monsters .monster-traces { display: inline-flex; align-items: center; gap: 3px; color: var(--gold2); font-size: 11px; white-space: nowrap; }
+#monsters .monster-traces { display: inline-flex; align-items: center; gap: 3px; color: #ffffff55; font-size: 11px; white-space: nowrap; }
+#monsters .monster-traces.on { color: var(--gold2); }
 #monsters .monster-city { border: 0; border-bottom: 1px dotted #b9a16f; background: none; color: #d5c18b; padding: 0; font: 600 11px var(--font); cursor: pointer; }
 #monsters .monster-city:hover, #monsters .monster-city:focus-visible { color: #fff0b5; border-bottom-style: solid; outline: none; }
 #monsters .monster-trace-location { border: 0; border-bottom: 1px dotted #b9a16f; background: none; color: #d5c18b; padding: 0; font: inherit; cursor: pointer; }
@@ -1020,9 +1069,8 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .tutorial-card h3 { color: var(--gold2); margin: 8px 0 4px; font: 600 17px var(--serif); }
 .tutorial-card p { margin: 6px 0; font-size: 13px; line-height: 1.42; }
 .tutorial-card .tutorial-story { color: #cbbda9; font-style: italic; }
-.tutorial-card .tutorial-basis, .tutorial-card .tutorial-why { color: #e1d6c5; }
-.tutorial-card .tutorial-basis b, .tutorial-card .tutorial-why b, .tutorial-card .tutorial-task b { display: block; color: var(--gold2); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; margin-top: 9px; }
-.tutorial-card .tutorial-task { font-size: 14px; font-weight: 600; color: #fff1ce; }
+.tutorial-card .tutorial-explain { color: #e1d6c5; }
+.tutorial-card .tutorial-task { font-size: 14px; font-weight: 600; color: #fff1ce; margin-top: 9px; border-left: 3px solid var(--gold); padding-left: 8px; }
 .tutorial-card .tutorial-note, .tutorial-card details p { color: #cbbda9; font-size: 12.5px; }
 .tutorial-card summary { cursor: pointer; color: var(--gold2); font-size: 13px; }
 .tutorial-tab { padding: 9px 12px; font-size: 13px; box-shadow: 0 5px 18px #0009; }
