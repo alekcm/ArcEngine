@@ -1948,8 +1948,8 @@ EURules.add('warOnNpr', {
 });
 
 /** Is this Province Occupied by anyone, read from the mats (the one record). */
-function occupiedByAnyone(state, name) {
-    return EUSiege.provinces(state).some(p => p.seat >= 0
+function occupiedByAnyone(state, name, rows = null) {
+    return (rows || EUSiege.provinces(state)).some(p => p.seat >= 0
         && String(p.name).toLowerCase() === String(name).toLowerCase() && p.occupiedBy);
 }
 
@@ -2206,12 +2206,13 @@ function nprInvasion(state,id,atWar) {
     const own=EUNpr.allProvinces(state,id), active=Object.values(state.mats).some(m=>(m.activeAllies||[]).some(a=>(a.realm||a)===id));
     if(active||!own.length)return {ok:false,reason:'Active Ally или отсутствующая NPR не вторгается'};
     const hostile=area=>Object.values(state.mats).some(m=>warBetween(state,id,m.id)&&unitsIn(state,seatOfRealm(state,m.id),area,false)>0);
-    const controlled=own.filter(p=>!EUSiege.provinces(state).some(r=>r.name===p.name&&r.occupiedBy));
+    const rows=EUSiege.provinces(state);
+    const controlled=own.filter(p=>!rows.some(r=>r.name===p.name&&r.occupiedBy));
     const sources=controlled.filter(p=>!hostile(p.area));if(!sources.length)return {ok:false,reason:'нет незаблокированных провинций'};
     const areas=[...new Set(sources.map(p=>p.area))],land=new Set(areas.flatMap(a=>[a,...(state.adjacency[a]||[])]));
     const sea=new Set(areas.flatMap(a=>[...EUColonies.seasOfArea(a,state)]).filter(z=>!Object.values(state.mats).some(m=>warBetween(state,id,m.id)&&shipCount(m,z,null)>0)));
     const adjacent=EUGeography.snapshot(state).areas.filter(a=>land.has(a.name)||[...EUColonies.seasOfArea(a.name,state)].some(z=>sea.has(z))).map(a=>a.name);
-    const rows=EUSiege.provinces(state),capital=electionCapitalArea(state,id);
+    const capital=electionCapitalArea(state,id);
     let targets=adjacent.filter(a=>!EURules.isOffLimits(state,a)&&rows.some(r=>r.area===a&&(r.occupiedBy?warBetween(state,id,r.occupiedBy.realm):r.seat>=0&&warBetween(state,id,r.owner)))
         && !Object.values(state.mats).some(m=>m.bot&&m.invadedRound===state.turn.age+':'+state.turn.round&&scriptAreas(state,m.id).includes(a))
         &&!Object.values(state.mats).some(m=>!warBetween(state,id,m.id)&&unitsIn(state,seatOfRealm(state,m.id),a,false)>0));
@@ -4226,8 +4227,9 @@ EURules.add('recruit', {
             if (!home && (rows.some(r => !r.allied) && !grandArmy || !active.length)) {
                 return { ok: false, reason: 'набор вне своих и вассальных областей разрешён только союзным отрядам в областях Активного союзника' };
             }
+            const provRows = EUSiege.provinces(state);
             const sources = override ? [{ name: 'override:' + area, capacity: Number(state.mcOverride[area]) }]
-                : (home ? [mat.id] : active).flatMap(id => EUNpr.mcSources(state, id, area, name => occupiedByAnyone(state, name)));
+                : (home ? [mat.id] : active).flatMap(id => EUNpr.mcSources(state, id, area, name => occupiedByAnyone(state, name, provRows)));
             const count = rows.filter(r => !r.mercenary).reduce((n, r) => n + r.count, 0);
             const selections = lines.filter(l => l.where === area && !l.mercenary).flatMap(l => l.sources || []);
             if (lines.some(l => l.sources != null && (!Array.isArray(l.sources) || l.sources.some(n => typeof n !== 'string')))) return { ok: false, reason: 'источники Military Capacity должны быть списком провинций' };
@@ -4315,7 +4317,10 @@ function allocateRecruitMC(state, requests) {
 EURules.recruitSources = (state, seat) => {
     const mat = state.mats[seat]; if (!mat) return [];
     const realms = [mat.id, ...(mat.activeAllies || []).map(a => a.realm || a)];
-    return [...new Set(realms.flatMap(id => EUNpr.allProvinces(state, id).map(p => p.name)))].filter(name => !occupiedByAnyone(state, name) && !state.turn.recruitMC?.[name]);
+    // One Province table for every candidate name — occupiedByAnyone used to
+    // rebuild it per Province (tens of rebuilds per build).
+    const rows = EUSiege.provinces(state);
+    return [...new Set(realms.flatMap(id => EUNpr.allProvinces(state, id).map(p => p.name)))].filter(name => !occupiedByAnyone(state, name, rows) && !state.turn.recruitMC?.[name]);
 };
 
 /**
@@ -8105,11 +8110,16 @@ function scriptReligion(state, task, selected) {
         for (const area of d.oldAreas) { const r = rollRebelArea(state, mat, area); if (r.ok) d.rebel.push(r); } return;
     }
     const q = religionChoice(state, task); q.count = Math.min(q.count, q.repeated ? Infinity : q.rows.length);
-    if (mat.bot) q.rows.sort((a, b) => {
-        const tax = r => r.tax ?? EUSiege.provinces(state).filter(p => p.area === r.id).reduce((n, p) => n + EUSiege.taxValue(p), 0);
+    if (mat.bot) {
+        // One Province table for the whole sort — the tax lambda below ran per
+        // comparison and rebuilt every Province row each time.
+        const provRows = EUSiege.provinces(state);
+        q.rows.sort((a, b) => {
+        const tax = r => r.tax ?? provRows.filter(p => p.area === r.id).reduce((n, p) => n + EUSiege.taxValue(p), 0);
         return (s.stage === 'marriage' ? Number(EUNpr.isNpr(state, b.id)) - Number(EUNpr.isNpr(state, a.id)) : 0)
             || (s.stage === 'place' ? tax(b) - tax(a) : tax(a) - tax(b)) || a.id.localeCompare(b.id);
-    });
+        });
+    }
     if (selected === undefined) {
         if (q.count && (q.rows.length > 1 && (q.repeated ? q.rows.reduce((n, r) => n + r.limit, 0) > q.count : true))) {
             const labels = { marriage: 'Выберите брак в области прежней религии для удаления (включая Disputed).',
