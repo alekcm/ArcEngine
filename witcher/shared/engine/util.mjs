@@ -6,14 +6,14 @@ import { DAGON, SK_LOCS } from '../data/skellige-data.mjs';
 import { MAGE_START, MAGE_COMMON, MAGE_UNIQUES } from '../data/mages-data.mjs';
 import { MAGE_EXTRA } from '../data/mage-extra-data.mjs';
 import { SCHOOLS, isMage } from '../data/rules-data.mjs';
-import { TUTORIAL_VAMPIRE } from '../data/tutorial-data.mjs';
+import { TUTORIAL_MONSTERS, TUTORIAL_VAMPIRE } from '../data/tutorial-data.mjs';
 
 // «Чародеи»: the mage action cards (printed scans, `mageCard`) share the lookup.
 export const CARDS = Object.fromEntries([...STARTER, ...COMMON, ...MASTERS, ...UNIQUES, ...MAGE_START, ...MAGE_COMMON, ...MAGE_UNIQUES, ...MAGE_EXTRA].map(c => [c.id, c]));
 // «Легендарная охота»: the legendary monsters share the lookup (level III for the level-indexed
 // texts, life = the 20 legendary combat cards) and their combat cards share ATTACK.
 // «Скеллиге»: Dagon (a level II monster card that never lies in a monster stack).
-export const MONSTER = Object.fromEntries([...MONSTERS, ...LEGENDS.map(l => ({ ...l, level: 3, life: LEGATTACKS.length, legend: true })), DAGON, TUTORIAL_VAMPIRE].map(m => [m.id, m]));
+export const MONSTER = Object.fromEntries([...MONSTERS, ...LEGENDS.map(l => ({ ...l, level: 3, life: LEGATTACKS.length, legend: true })), DAGON, TUTORIAL_VAMPIRE, ...TUTORIAL_MONSTERS].map(m => [m.id, m]));
 export const ATTACK = Object.fromEntries([...ATTACKS, ...LEGATTACKS].map(a => [a.id, a]));
 export const POTION = Object.fromEntries(POTIONS.map(p => [p.id, p]));
 // «Скеллиге»: the Dagon location (30) and the islands of the event cards (31–35) — see canEnter.

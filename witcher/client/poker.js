@@ -33,7 +33,7 @@ export function myPokerResultOpen(v) {
 /** Highlight reroll picks in place (no re-render: the die must not be rebuilt/squash on select). */
 function toggleSelDom(root) {
     for (const d of root.querySelectorAll('.die.pick')) d.classList.toggle('sel', sel.includes(Number(d.dataset.i)));
-    const go = $('pkGo'); if (go) go.textContent = sel.length ? `Перебросить ${sel.length}` : 'Оставить как есть';
+    const go = $('pkGo'); if (go) go.textContent = sel.length ? `Перебросить ${sel.length}` : S.view.prompt?.min ? 'Выберите кубики' : 'Оставить как есть';
 }
 function face(n) { return `<div class="f f${n}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'on' : ''}"></i>`).join('')}</div>`; }
 function die(side, i, val, pickable, isSel, dark) {
@@ -116,7 +116,7 @@ export function renderPoker(events = []) {
         ${pk.b ? `<div class="side"><div class="who">${esc(pk.opp || 'Горожане')}<small>${POKER_NAMES[vb]}</small></div><div class="dice" id="pkB">${pk.b.map((d, i) => die('b', i, d, side === 'b', side === 'b' && sel.includes(i), true)).join('')}</div></div>` : ''}
         <div class="side"><div class="who">${esc(p.name)}<small>${POKER_NAMES[va]}</small></div><div class="dice" id="pkA">${pk.a.map((d, i) => die('a', i, d, myPrompt && side === 'a', side === 'a' && sel.includes(i), false)).join('')}</div></div>
         <div class="res">${esc(result)}</div>
-        <div class="foot">${myPrompt ? btn({ id: 'pkGo', label: sel.length ? `Перебросить ${sel.length}` : 'Оставить как есть', primary: true, key: 'Enter' }) : ''}
+        <div class="foot">${myPrompt ? btn({ id: 'pkGo', label: sel.length ? `Перебросить ${sel.length}` : S.view.prompt?.min ? 'Выберите кубики' : 'Оставить как есть', primary: true, key: 'Enter' }) : ''}
             ${!myPrompt && !pk.done ? btn({ id: 'pkMin', label: 'Свернуть', key: 'Esc' }) : ''}
             ${pk.done ? btn({ id: 'pkClose', label: 'Закрыть', primary: true, key: 'Enter' }) : ''}</div>
         <div class="ranks"><div class="ranks-head">Комбинации — от слабейшей к сильнейшей (подсвечена ваша):</div>${pokerHintHtml(iAmOpp ? vb : va)}<div class="ranks-rule">${pk.vs === 'fixed' ? 'Нужна комбинация строго лучше.' : pk.vs === 'witcher' ? 'Банк: по 1 золоту от игроков и 1 из запаса. Первым перебрасывает соперник; при полной ничьей побеждает активный игрок.' : v.solo ? 'Одиночная игра: выплата по комбинации.' : 'Ничья — в пользу игрока.'}</div></div></div>`;

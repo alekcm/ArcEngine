@@ -83,8 +83,8 @@ export const LEG_SPECIAL = {
     'TUT-VAMPIRE': [
         [{ k: 'dmg', n: 3 }, { k: 'next', dmgLess: 2 }],
         [{ k: 'randHand', n: 1, orDeck: true }, { k: 'dmg', n: 2 }],
-        [{ k: 'dmg', n: 4 }, { k: 'next', ban: Y }],
-        [{ k: 'dmg', n: 5 }]],
+        [{ k: 'dmg', n: 3 }, { k: 'next', ban: Y }],
+        [{ k: 'dmg', n: 4 }]],
 };
 
 /** Гюнтер III: damage by the location number; Кейран III: by the terrain (printed tables). */

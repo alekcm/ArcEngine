@@ -13,6 +13,7 @@ import { MUTAGEN, MUTAGEN_GAIN } from '../data/trail-data.mjs';
 import { SKILLTROPHIES } from '../data/gen-data.mjs';
 import { hasTrophy, hasGear, keepOf, elixirCap, trainCost, GEAR_MOVES, takeElixirOfType, availablePotions } from './effects.mjs';
 import { bombOfferError, askElixirOrBomb } from './bombs.mjs';
+import { tutorialPayError, tutorialStackDraw } from './tutorial-rules.mjs';
 import { skCanEnter, skArrived, gift04Pending } from './skellige.mjs';
 
 export const SKILL_GEN = { combat: 'сражения', defense: 'защиты', alchemy: 'алхимии', spec: 'специализации' };
@@ -75,7 +76,7 @@ STEPS.nextPlayer = (state) => {
     if (!t || t.passed) return;
     const n = state.players.length;
     // Одному игроку передавать некому: следующий ход начинается только после конца текущего.
-    if (n === 1) { if (t.phase === 3 && !t.ended) { t.passed = true; spawn(state, t.seat, [{ op: 'startTurn', seat: t.seat }]); } return; }
+    if (n === 1) { if (t.phase === 3 && !t.ended) { t.passed = true; spawn(state, t.seat, [{ op: 'startTurn', seat: t.seat }, ...(state.legend ? [{ op: 'legendMove' }] : [])]); } return; }
     t.passed = true;
     const next = (t.seat + 1) % n;
     if (next === 0) state.round++;
@@ -511,6 +512,7 @@ export function movePaymentError(state, p, to, cards, gold, via, route = null) {
     const dest = LOC[to];
     if (!cards.every(id => p.hand.includes(id)) || new Set(cards).size !== cards.length) return 'Этих карт нет в руке';
     if (gold > p.gold) return 'Не хватает золота';
+    if (state.tutorial) return tutorialPayError(p, to, cards, gold);
     if (cards.length === 1 && CARDS[cards[0]].special === 'portal' && !gold && via == null) {
         const path = route || ((ADJ[p.loc] || []).includes(to) ? [to] : null);
         if (path && path.length >= 1 && path.length <= 3 && path[path.length - 1] === to) {
@@ -719,6 +721,7 @@ STEPS.p3draw = (state) => {
     let n = Math.max(0, PHASE3_HAND - p.hand.length) + t.drawDelta;
     if (t.p3fixed != null) n = t.p3fixed;
     n = Math.max(0, n);
+    tutorialStackDraw(state, p);
     const got = drawCards(state, p, n);
     if (got) log(state, `${p.name} берёт ${got} карт(ы)`);
     push(state, { op: 'p3buyAsk' });

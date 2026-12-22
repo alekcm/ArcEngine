@@ -6,12 +6,13 @@ import { vtElixirTopError, vtActs, vtActError } from './vtoken.mjs';
 import { CARDS, LOC, ADJ, MONSTER, log, fx, removeFrom, potionOf, d6, homeOf, rowOf, allRowCards } from './util.mjs';
 import { LOC_ACTIONS, LOC_ACTION_TEXT, SKILL_NAME, SCHOOLS, TERRAIN_NAME, skillName, altOn } from '../data/rules-data.mjs';
 import { movePaymentError, canEnter, meditationOptions, SKILL_GEN, skillGen, autoReroll, comparePoker, pokerValue, POKER_NAMES, SOLO_POKER, gearMoveError } from './turn.mjs';
-import { monsterFightError, elixirError, specError, activeEffectError, comboError, bloodError, wlinkError, bombError } from './fight.mjs';
+import { monsterFightError, elixirError, specError, activeEffectError, comboError, lessonComboError, bloodError, wlinkError, bombError } from './fight.mjs';
 import { duelError } from './duel.mjs';
 import { ACTIVE_EFFECTS, hasTrophy, hasWitcherTrophy, hasGear, trainCost, GEAR_MOVES } from './effects.mjs';
 import { exploreError, questError, eventComboError, effectSteps } from './explore.mjs';
 import { questLabel } from '../data/events-data.mjs';
 import './setup.mjs';
+import { tutorialActionError, tutorialMoveError, tutorialStay, tutorialStep } from './tutorial-rules.mjs';
 import { chaseError, legendFightError } from './legend.mjs';
 import { LEGEND } from '../data/legend-data.mjs';
 import { sailMoves, skSail, skLocError, skFightError, skLeaving, gift02Error, hasGift } from './skellige.mjs';
@@ -34,7 +35,9 @@ export function locActionInfo(state, p) {
     if (!act) return { kind: null, err: 'В этой локации нет действия' };
     const info = { kind: act.kind, text: LOC_ACTION_TEXT[act.kind], skill: act.skill, err: null, choices: [] };
     if (!t || t.seat !== p.seat || t.phase !== 1) { info.err = 'Только в фазе I своего хода'; return info; }
-    if (!t.moved) { info.err = 'Сначала нужно переместиться хотя бы раз'; return info; }
+    const lesson = tutorialActionError(state, p, 'loc');
+    if (lesson) { info.err = lesson; return info; }
+    if (!t.moved && !tutorialStay(state, p)) { info.err = 'Сначала нужно переместиться хотя бы раз'; return info; }
     if (t.usedLoc.includes(p.loc)) { info.err = 'Действие этой локации уже выполнено в этот ход'; return info; }
     if (state.legend && state.legend.loc === p.loc) { info.err = `${LEGEND[state.legend.mon].name} закрывает действие этой локации — прогоните его`; return info; }
     if (act.kind.startsWith('sk')) { info.err = skLocError(state, p, act.kind); return info; }
@@ -61,7 +64,7 @@ export function locActionInfo(state, p) {
         case 'hunt': {
             for (let i = 0; i < state.slots.length; i++) {
                 const s = state.slots[i];
-                if (!s.mon) continue;
+                if (!s.mon || s.practice) continue;
                 let e = null;
                 if (p.trackTokens[s.terrain] != null) e = 'Уже есть жетон следа этого монстра';
                 else if (p.hunts.some(h => h.terrain === s.terrain)) e = 'Уже есть задание на этого монстра';
@@ -153,6 +156,7 @@ function optionsFor(state, seat) {
     }
     // «Скеллиге»: ship routes (the client shows them on the map like the land moves).
     for (const m of sailMoves(state, p)) o.moves.push(m);
+    if (state.tutorial) o.moves = o.moves.filter(m => !tutorialMoveError(state, p, m.to));
     o.loc = locActionInfo(state, p);
     if (hasGift(p, 'DAGON-GIFT-02')) o.gift02 = { err: gift02Error(state, p) };
     o.gearMoves = Object.keys(GEAR_MOVES).filter(k => k === 'CONT79-16' ? hasGear(p, k) : (p.keeps || []).some(x => x.id === k))
@@ -180,7 +184,8 @@ function optionsFor(state, seat) {
     for (const d of ['city', 'wild']) o.phase2.push({ id: 'explore-' + d, label: d === 'city' ? 'Исследовать город' : 'Исследовать окрестности', err: exploreError(state, p, d) });
     // Phase II is obligatory; when no action is possible here (empty decks, an event forbade
     // exploring, no monster), the player goes to phase III — «as far as possible».
-    if (o.phase2.every(x => x.err)) o.phase2.push({ id: 'skipPhase2', label: 'Нет действий фазы II → фаза III', err: null });
+    if (state.tutorial) for (const x of o.phase2) x.err = tutorialActionError(state, p, x.id) || x.err;
+    if (o.phase2.every(x => x.err) && !tutorialActionError(state, p, 'skipPhase2')) o.phase2.push({ id: 'skipPhase2', label: 'Нет действий фазы II → фаза III', err: null });
     return o;
 }
 
@@ -250,6 +255,7 @@ function turnCmd(state, p, cmd) {
     const t = state.turn;
     if (!t || t.seat !== p.seat) return err('Сейчас не ваш ход');
     if (t.phase !== 1) return err('Сейчас не фаза I');
+    if (state.tutorial && !['move', 'explore', 'endExplore', 'loc'].includes(cmd.t)) { const lesson = tutorialActionError(state, p, cmd.t); if (lesson) return err(lesson); }
     if (t.afterExplore && !['loc', 'endExplore'].includes(cmd.t)) return err('После события: только действие локации, затем фаза III');
     switch (cmd.t) {
         case 'endExplore': {
@@ -283,6 +289,8 @@ function turnCmd(state, p, cmd) {
         }
         case 'move': {
             const to = Number(cmd.to);
+            const lesson = tutorialMoveError(state, p, to);
+            if (lesson) return err(lesson);
             const via = cmd.via == null ? null : Number(cmd.via);
             const route = Array.isArray(cmd.route) ? cmd.route.map(Number) : null;
             const cards = Array.isArray(cmd.cards) ? cmd.cards : [];
@@ -348,6 +356,7 @@ function turnCmd(state, p, cmd) {
                 }
                 case 'hunt': {
                     const c = info.choices.find(x => x.id === String(cmd.slot));
+                    if (state.tutorial && tutorialStep(state) === 'hunt' && (!c || c.err || state.slots[Number(c.id)].terrain !== 'mountain')) return err('Обучение: выберите «Выследить: Главоглаз (горы)» — вместе с заданием вы получите и 1 золото');
                     p.gold += 1; mark();
                     log(state, `${p.name}: +1 золото (${LOC[p.loc].name})`);
                     if (c && !c.err) push(state, { op: 'locHunt', seat: p.seat, slot: Number(c.id) });
@@ -466,6 +475,8 @@ function fightCmd(state, p, cmd) {
             const freeAt = Number.isInteger(cmd.freeAt) ? cmd.freeAt : null;
             const e = comboError(state, p, ids, { free: !!cmd.free, freeAt, blood, wlink, pay });
             if (e) return err(e);
+            const lesson = lessonComboError(state, p, ids, { free: !!cmd.free, freeAt, blood, wlink, pay });
+            if (lesson) return err(lesson);
             const mutOff = Array.isArray(cmd.mutOff) ? cmd.mutOff.filter(x => typeof x === 'string') : [];
             push(state, { op: 'playCombo', fight: 1, ids, free: !!cmd.free, freeAt, links: cmd.links || null, blood, wlink, mutOff, mut8: cmd.mut8 === 'draw' ? 'draw' : 'dmg', pay });
             return ok();

@@ -20,6 +20,9 @@ shared/engine/          правила (чистые функции над JSON-
   fight.mjs effects.mjs битва с монстром, эликсиры, специализации, трофеи, снаряжение/спутники
                         (hasGear, keepOf, GEAR_MOVES, ACTIVE_EFFECTS в effects.mjs)
   explore.mjs           исследование, задания, карты событий (срез: данные в data/events-data.mjs)
+  tutorial-rules.mjs    хуки обучения в правилах (без state.tutorial ничего не делают), список шагов
+shared/tutorial.mjs     обучающая миссия: подготовка партии, прогресс после команды, сюжетные кнопки
+shared/tutorial-lessons.mjs  тексты карточки обучения — чистая функция от вида игрока
 shared/view.mjs         вид для места: скрытая информация вырезается на сервере
 shared/bots.mjs         боты видят только свой вид и действуют через тот же apply()
 client/                 браузер: app.js (связь, события, клавиши), board.js (Babylon: поле,
@@ -32,6 +35,7 @@ client/assets/continent.jpg  поле (вырезано из Witcher/Проче�
 tools/check.mjs         ЕДИНЫЕ ВОРОТА — гонять перед коммитом
 tools/rules.test.mjs    аудит правил со ссылками на страницы + партии ботов 1–5 игроков
 tools/explore.test.mjs  исследование/задания/снаряжение, уникальность карт, карты битвы
+tools/tutorial.test.mjs обучение: ровно 5 ходов при любом выборе, победные бои, поражение чародейки, точная рука для дороги
 tools/modes.test.mjs    режимы партии и правила стола
 tools/gear.test.mjs     снаряжение, спутники, карты «перед собой», «навык × 2», комбинация из события
 tools/events-gen.mjs    md → events-gen.mjs; -v — неподдержанные карты; --check — свежесть (в воротах)

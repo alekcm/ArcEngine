@@ -124,7 +124,7 @@ function renderTools() {
 /** Numbers of my vulnerability tokens of a terrain. */
 const myVulns = (v, terrain) => ((me() || {}).vulns || []).filter(x => x.terrain === terrain).map(x => x.n);
 
-function monsterPanel({ kind, id, name, level = '', loc, terrain, slotIndex = null, description = '', traceCount = null, side = '', cityLabel = null, dagonTrack = null }) {
+function monsterPanel({ kind, id, name, level = '', loc, terrain, slotIndex = null, description = '', traceCount = null, side = '', cityLabel = null, dagonTrack = null, practice = false }) {
     const place = cityLabel || LOC[loc]?.name || 'место неизвестно';
     const levelBadge = level ? `<span class="lvb">${esc(level)}</span>` : '';
     const sideBadge = side ? `<span class="lvb">${esc(side)}</span>` : '';
@@ -134,7 +134,7 @@ function monsterPanel({ kind, id, name, level = '', loc, terrain, slotIndex = nu
     const locButton = dagonTrack == null
         ? `<button class="monster-city" type="button" data-focus-city="${loc}" title="Переместить камеру к городу: ${esc(place)}">${esc(place)}</button>`
         : `<button class="monster-city" type="button" data-focus-dagon="${dagonTrack}" title="Переместить камеру к текущему участку пути Дагона">${esc(place)}</button>`;
-    return `<div class="mslot panel monster-panel ${kind === 'legend' ? 'legend' : ''}" data-monster-card="${kind}" data-monster-id="${esc(id)}" data-monster-loc="${loc}" ${kind === 'regular' ? `data-slot="${slotIndex}"` : ''} style="--tc:${kind === 'legend' ? '#b07a2a' : kind === 'dagon' ? '#2a7f86' : TERRAIN_COLOR[terrain] || '#8a7a6a'}" role="button" tabindex="0" aria-label="Открыть подробности: ${esc(name)}">
+    return `<div class="mslot panel monster-panel ${kind === 'legend' ? 'legend' : ''}" data-monster-card="${kind}" data-monster-id="${esc(id)}" data-monster-loc="${loc}" ${kind === 'regular' ? `data-slot="${slotIndex}"` : ''} ${practice ? 'data-practice' : ''} style="--tc:${kind === 'legend' ? '#b07a2a' : kind === 'dagon' ? '#2a7f86' : TERRAIN_COLOR[terrain] || '#8a7a6a'}" role="button" tabindex="0" aria-label="Открыть подробности: ${esc(name)}">
         <div class="mini" style="background-image:${artCss(id, kind === 'dagon' ? '#1d3a44' : '#5a2a2a', 'skull')}"></div>
         <div class="inf"><div class="monster-head"><b>${esc(name)}</b>${levelBadge}${sideBadge}${terrainMark}${traces}${locButton}</div>
         ${description ? `<small class="monster-description">${description}</small>` : ''}</div></div>`;
@@ -162,9 +162,9 @@ function renderMonsters(v) {
         if (!slot.mon) return `<div class="mslot panel"><div class="mini" style="background:#0005"></div><div class="inf"><div class="monster-head"><b style="color:var(--dim)">Нет монстра</b><span class="terrain-glyph">${icon(slot.terrain, 'c-' + slot.terrain)}</span></div></div></div>`;
         const mon = MONSTER[slot.mon];
         const hunters = (v.players || []).reduce((n, player) => n + (player.trackTokens?.[slot.terrain] || 0), 0);
-        const vuln = (v.vulnBoard || []).find(x => x.terrain === slot.terrain);
+        const vuln = !slot.practice && (v.vulnBoard || []).find(x => x.terrain === slot.terrain);
         const vulnNote = vuln ? ` · <button class="monster-trace-location" type="button" data-focus-trace-token="${vuln.loc}" title="Показать локацию жетона выслеживания">Жетон выслеживания — ${esc(LOC[vuln.loc]?.name || '')}</button>` : '';
-        return monsterPanel({ kind: 'regular', id: slot.mon, name: mon.name, level: ['', 'I', 'II', 'III'][mon.level], loc: slot.token, terrain: slot.terrain,
+        return monsterPanel({ kind: 'regular', practice: slot.practice, id: slot.mon, name: mon.name, level: ['', 'I', 'II', 'III'][mon.level], loc: slot.token, terrain: slot.terrain,
             traceCount: hunters, slotIndex: i, description: `${esc(monsterText(mon.ability, isMage(p)))}${vulnNote}` });
     }).join('');
     $('monsters').innerHTML = legend + dagon + regular;

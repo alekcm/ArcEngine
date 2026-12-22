@@ -138,7 +138,7 @@ function onMessage(m) {
     }
 }
 function hideGameLayers() {
-    for (const id of ['fight', 'poker', 'modal', 'pay', 'gameover']) $(id).classList.add('hidden');
+    for (const id of ['fight', 'poker', 'modal', 'pay', 'gameover', 'tutorial']) $(id).classList.add('hidden');
 }
 
 function onState(m) {

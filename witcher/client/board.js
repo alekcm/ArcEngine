@@ -514,8 +514,9 @@ export class Board {
     }
 
     async syncMonsters(slots, fight = null) {
-        for (let i = 0; i < slots.length; i++) {
-            const s = slots[i];
+        // A tutorial practice slot is removed after its battle: its figure goes too.
+        for (let i = 0; i < Math.max(slots.length, this.monsters.length); i++) {
+            const s = slots[i] || { mon: null };
             const cur = this.monsters[i];
             const loc = s.mon ? s.token : null;
             if (cur && (cur.mon !== s.mon || cur.loc !== loc)) {

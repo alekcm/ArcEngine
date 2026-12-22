@@ -1,6 +1,7 @@
 // Fight with a monster (База.md pp. 20–27), monster abilities (Монстры/Карты монстров.md),
 // elixirs (Доп колоды/Зелья.md), specializations (Ведьмаки/Планшеты.md) and the fight-time
 // trophies. Every fight step is tagged { fight: 1 } so the end of a fight can drop the rest.
+import { tutorialBattleHand, tutorialBattleLife, tutorialComboError } from './tutorial-rules.mjs';
 import { STEPS, push, ask, slotFighter } from './flow.mjs';
 import {
     CARDS, MONSTER, ATTACK, LOC, card, log, fx, drawCards, removeFrom, shuffle, randInt, d6, skillVal, maxShield, clampShield, potionOf, shieldWord,
@@ -60,6 +61,7 @@ STEPS.fightStart = (state, step) => {
         // monster turn left by special attacks and discard abilities, whole-fight effects.
         vuln: vulnOn(state) && !!BIG[mon.id], dice: 0, nextW: null, nextM: null, mCur: null, whole: {},
     };
+    tutorialBattleHand(state, p, state.fight);
     log(state, `${p.name} вступает в битву: ${mon.name} (уровень ${mon.level}, жизнь ${mon.life})`, { kind: 'fight' });
     fx(state, { k: 'fightStart', seat: p.seat, mon: mon.id });
     push(state,
@@ -84,6 +86,7 @@ STEPS.legendFightStart = (state, step) => {
         track: false, pendingHarpy: false, vuln: false, dice: 0, nextW: null, nextM: null, mCur: null, whole: {},
         armorBase: legendArmor(state, p),
     };
+    tutorialBattleHand(state, p, state.fight);
     log(state, `${p.name} вступает в битву с легендарным монстром: ${mon.name} (броня ${state.fight.armorBase})`, { kind: 'fight' });
     fx(state, { k: 'fightStart', seat: p.seat, mon: mon.id });
     push(state, { op: 'trapCheck', seat: p.seat, on: 'fightStart' }, F('mushroomAsk'), F('preLife'), F('formLife'), F('postLife'), F('altStart', { seat: p.seat }), F('firstTurn'));
@@ -162,7 +165,7 @@ STEPS.formLife = (state) => {
     const mon = MONSTER[f.mon];
     if (f.legend) {
         // All 20 legendary combat cards; 1 discarded per ruin token of the attacker (solo: per 2).
-        f.life = shuffle(state, Object.keys(LEG_ATTACK));
+        if (!tutorialBattleLife(state, p, f)) f.life = shuffle(state, Object.keys(LEG_ATTACK));
         const ruins = (p.ruins || []).length;
         const k = Math.min(f.life.length - 1, state.solo ? Math.floor(ruins / 2) : ruins);
         if (k) { f.monDiscard.push(...f.life.splice(0, k)); log(state, `Жетоны руин у ${p.name}: ${ruins} — из запаса жизни легендарного монстра сброшено ${k}`); }
@@ -171,7 +174,7 @@ STEPS.formLife = (state) => {
         return;
     }
     shuffle(state, state.attackDeck);
-    f.life = state.attackDeck.splice(0, vtLife(state, mon.life));
+    if (!tutorialBattleLife(state, p, f)) f.life = state.attackDeck.splice(0, vtLife(state, mon.life));
     log(state, `Запасы жизней: ${p.name} — ${p.deck.length + p.hand.length} карт, ${mon.name} — ${f.life.length}`);
     fx(state, { k: 'lifeFormed', seat: p.seat });
 };
@@ -1264,6 +1267,13 @@ export function comboError(state, p, ids, opts = {}) {
     }
     return null;
 }
+export function lessonComboError(state, p) {
+    if (!state.tutorial || state.fight?.memory) return null;
+    return tutorialComboError(state, {
+        canElixir: p.elixirs.some(id => !elixirError(state, p, id)),
+        canBomb: p.bombs.some(id => !bombError(state, p, id)),
+    });
+}
 /**
  * «Чародеи» (pp. 6–7): a mage's combo, card by card from the first: 1) the base effect, 2) if the
  * card is in `opts.pay` — lower the energy by the printed amount for the additional effect,
@@ -2107,7 +2117,9 @@ STEPS.fightConsequences = (state) => {
     const mon = MONSTER[f.mon];
     if (f.legend) { legendConsequences(state, f, p, mon); return; }
     if (f.sk) { skConsequences(state, f, p, mon); return; }
+    if (f.memory) { memoryConsequences(state, f, p, mon); return; }
     const slot = state.slots[f.slot];
+    if (slot.practice) { practiceConsequences(state, f, p, mon, slot); return; }
     let result;
     const steps = [];
     const vChase = f.over !== 'win' && f.life.length <= 1 && f.vt && f.vt.chaseWin;
@@ -2155,6 +2167,48 @@ STEPS.fightConsequences = (state) => {
     if (result === 'win' && hasGear(p, 'CONT79-50') && f.kind === 'monster') steps.push({ op: 'takeEvent', seat: p.seat, id: 'CONT79-51' });
     steps.push({ op: 'phase3' });
     push(state, ...steps);
+};
+/** Tutorial practice monster: gold for a win, no trophy, no track tokens, no respawn. */
+function practiceConsequences(state, f, p, mon, slot) {
+    f.result = 'win';
+    p.gold += 2;
+    slot.mon = null;
+    log(state, `${p.name} побеждает: ${mon.name}, +2 золота (учебный бой, без трофея)`, { kind: 'victory' });
+    fx(state, { k: 'fightEnd', seat: p.seat, result: 'win', mon: mon.id });
+    push(state, { op: 'fightCleanup' }, { op: 'phase3' });
+}
+/** Tutorial: the sorceress's last battle, played from her side inside the witcher's phase I.
+ *  `hero` replaces the cards and the sheet of the player until the battle is lost. */
+STEPS.memoryFight = (state, step) => {
+    const p = state.players[step.seat], mon = MONSTER[step.mon];
+    state.tutorial.saved = JSON.parse(JSON.stringify(p));
+    Object.assign(p, JSON.parse(JSON.stringify(step.hero)));
+    state.turn.phase = 2;
+    state.fight = {
+        kind: 'monster', memory: true, seat: p.seat, slot: null, mon: mon.id, level: mon.level, terrain: LOC[p.loc].terrain, loc: p.loc,
+        controller: null, chooser: null, life: step.life.slice(), monDiscard: [], turn: null, wTurns: 0, mTurns: 0,
+        elixirsUsed: 0, usedElixirs: [], usedBombs: [], once: { spec: true }, cur: null, lastCombo: null, lastAttack: null, stage: 'busy', over: null,
+        track: true, pendingHarpy: false, vuln: false, dice: 0, nextW: null, nextM: null, mCur: null, whole: {},
+    };
+    log(state, `Воспоминание: ${p.name} выходит против монстра (${mon.name})`, { kind: 'fight' });
+    fx(state, { k: 'fightStart', seat: p.seat, mon: mon.id });
+    push(state, F('witcherTurn'));
+};
+function memoryConsequences(state, f, p, mon) {
+    f.result = 'lose';
+    log(state, `${p.name} погибает: карты в колоде и руке закончились`, { kind: 'defeat' });
+    fx(state, { k: 'fightEnd', seat: p.seat, result: 'lose', mon: mon.id });
+    push(state, { op: 'memoryEnd', seat: p.seat });
+}
+STEPS.memoryEnd = (state, step) => {
+    const p = state.players[step.seat];
+    for (const k of Object.keys(p)) delete p[k];
+    Object.assign(p, state.tutorial.saved);
+    delete state.tutorial.saved;
+    state.fight = null;
+    state.attackDeck = freshAttackDeck(state);
+    state.turn.phase = 1;
+    state.tutorial.practice.lastStand = true;
 };
 /** «Легендарная охота» (p. 7): a win wins the game; otherwise a ruin token from the supply with
  *  its bonus instead of the usual consequences, then the usual end of the fight and phase III. */

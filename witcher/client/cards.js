@@ -66,7 +66,8 @@ function iconBody(name) { return icon(name).replace(/^<svg[^>]*>/, '').replace(/
 /** CSS background for a card's art window: real art if present, else the placeholder. */
 export function artCss(id, base, emblem) {
     const extra = /^(M-(?:PORTAL|ULMA-AVALANCHE|ALZUR-LIGHTNING|CHAOS-CONTROL|COUNTER-ATTACK))-\d+$/.exec(id);
-    const file = ART[id] || (extra && ART[extra[1]]);
+    // Tutorial opponents borrow the art of a printed monster.
+    const file = ART[id] || (extra && ART[extra[1]]) || ART[MONSTER[id]?.art];
     return file ? `url('art/${encodeURI(file)}')` : `url('${placeholder(id, base, emblem)}')`;
 }
 

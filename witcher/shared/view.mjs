@@ -73,6 +73,7 @@ export function viewFor(state, seat) {
     // their owner knows.
     if (s.traps) s.traps = s.traps.map(t => t.owner === seat ? t : { id: t.id, owner: t.owner, loc: t.loc, on: t.on });
     delete s.trapCtx;
+    if (s.tutorial) delete s.tutorial.saved;
     if (s.fight) {
         s.fight.lifeCount = s.fight.life.length;
         delete s.fight.life;

@@ -1,32 +1,40 @@
-// Scripted solo onboarding setup. The mission uses normal engine actions and real cards/data.
+// The solo tutorial mission: setup, progress after every command, story scenes. The mission uses
+// the normal engine actions; its few hooks in the rules are in engine/tutorial-rules.mjs and the
+// lesson texts in tutorial-lessons.mjs.
 import { createGame } from './engine/core.mjs';
 import { TRAIL_PARTS } from './data/trail-data.mjs';
 import { normalizeLobbyExp } from './data/rules-data.mjs';
 import { LEGMOVES, RUINS } from './data/gen-data.mjs';
-import { removeFrom, shuffle } from './engine/util.mjs';
+import { LOC, log, maxShield, removeFrom, shuffle } from './engine/util.mjs';
 import { ensureExplore } from './engine/explore.mjs';
-import { TUTORIAL_VAMPIRE_ID } from './data/tutorial-data.mjs';
+import { ARD_SKELLIG, HENGFORS, KAER_SEREN, NOVIGRAD, tutorialRoadHand, tutorialStep, vampireLoc } from './engine/tutorial-rules.mjs';
+import { run } from './engine/flow.mjs';
+import { TUTORIAL_BATTLES, TUTORIAL_DROWNER_ID, TUTORIAL_SHADOW_ID, TUTORIAL_SHADOW_LIFE, TUTORIAL_SORCERESS, TUTORIAL_VAMPIRE_ID } from './data/tutorial-data.mjs';
 
-export const TUTORIAL_ROUTE_HAND = ['W-START-01', 'W-START-06', 'W-START-04', 'W-START-03'];
+/** The first voyage: calm — +1 card in phase III; danger — lose an elixir (there is none yet). */
+export const TUTORIAL_VOYAGE = 'SK-EX-26';
+const QUEST = 'CITY1-16';
+const story = (state, text) => log(state, text, { kind: 'story' });
+const practiceSlot = (state) => state.slots.find(s => s.practice);
+const toFront = (arr, id) => { if (removeFrom(arr, id)) arr.unshift(id); };
 
-/** Keep the normal mountain marker on the quest's destination so the existing monster is the encounter. */
+/** The mountain monster waits at the quest's destination; if it is already gone, a new one comes. */
 export function stageTutorialVillage(state, quest) {
-    if (!state?.tutorial || quest?.id !== 'CITY1-16' || quest.terrain !== 'mountain') return false;
-    const slot = state.slots.find(s => s.terrain === quest.terrain);
+    if (!state?.tutorial || quest?.id !== QUEST || quest.terrain !== 'mountain') return false;
+    const slot = state.slots.find(s => s.terrain === quest.terrain && !s.practice);
     if (!slot) return false;
     if (slot.token !== quest.loc) {
-        state.locPiles[quest.terrain].push(slot.token);
+        if (slot.token != null) state.locPiles[quest.terrain].push(slot.token);
         slot.token = quest.loc;
     }
+    slot.mon = slot.mon || state.monsterStacks[1].pop() || state.chased[1].pop() || 'MON-01';
     return true;
 }
 
-/** questDone returns the village token to its pile; the active monster still occupies that map spot. */
+/** questDone returns the village token to its pile; the active monster still occupies that spot. */
 export function finishTutorialVillage(state, quest) {
-    if (!state?.tutorial || quest?.id !== 'CITY1-16' || !quest.terrain) return false;
-    const pile = state.locPiles[quest.terrain];
-    const i = pile.indexOf(quest.loc);
-    if (i >= 0) pile.splice(i, 1);
+    if (!state?.tutorial || quest?.id !== QUEST || !quest.terrain) return false;
+    if (state.slots.some(s => s.mon && !s.practice && s.token === quest.loc)) removeFrom(state.locPiles[quest.terrain], quest.loc);
     return true;
 }
 
@@ -36,54 +44,133 @@ export function createTutorialGame(name) {
     const exp = normalizeLobbyExp(['skellige', 'trail', ...TRAIL_PARTS.map(x => 'trail:' + x.id)], 'custom');
     const state = createGame({ seed: 20261221, players: [{ name, school: 'wolf' }], mode: 'custom', exp, balance: 'classic' });
     ensureExplore(state);
-    if (state.explore.city.includes('CITY1-16')) {
-        removeFrom(state.explore.city, 'CITY1-16');
-        state.explore.city.unshift('CITY1-16');
+    toFront(state.explore.city, QUEST);
+    toFront(state.sk.deck, TUTORIAL_VOYAGE);
+    // One guaranteed ship at Каэр Серен, and Новиград stays free for the way back.
+    state.sk.ships = [KAER_SEREN, ...state.sk.ships.filter(n => n !== KAER_SEREN && n !== NOVIGRAD).slice(0, 2)];
+    // No random monster on the route of the first turns.
+    const pile = state.locPiles.mountain;
+    const slot = state.slots.find(s => s.terrain === 'mountain');
+    if ([HENGFORS, 3, 11, ARD_SKELLIG].includes(slot.token)) {
+        const pick = pile.findIndex(n => ![HENGFORS, 3, 11, ARD_SKELLIG].includes(n));
+        [slot.token, pile[pick]] = [pile[pick], slot.token];
     }
-    // The opening itinerary is deterministic, but every move and action is still validated by
-    // the regular engine. One guaranteed ship at the named port makes the sailing lesson reliable.
-    state.sk.ships = [1, ...state.sk.ships.filter(n => n !== 1).slice(0, 2)];
-    // Keep the opening route and island free of a coincidental monster encounter; the scripted
-    // village battle reuses this already-dealt mountain monster later in the mission.
-    const mountainSlot = state.slots.find(s => s.terrain === 'mountain');
-    if (mountainSlot && [1, 2, 3, 6, 19].includes(mountainSlot.token)) {
-        const pick = state.locPiles.mountain.findIndex(n => ![1, 2, 3, 6, 19].includes(n));
-        if (pick >= 0) {
-            const old = mountainSlot.token;
-            mountainSlot.token = state.locPiles.mountain.splice(pick, 1)[0];
-            state.locPiles.mountain.push(old);
-        }
+    // The simplest level-I monster is reserved for the village battle.
+    if (removeFrom(state.monsterStacks[1], 'MON-01')) {
+        state.monsterStacks[2].push(slot.mon);
+        slot.mon = 'MON-01';
     }
-    // A simple level-I monster is reserved for the village battle; no extra monster is spawned.
-    if (mountainSlot && removeFrom(state.monsterStacks[1], 'MON-01')) {
-        state.monsterStacks[2].push(mountainSlot.mon);
-        mountainSlot.mon = 'MON-01';
-    }
+    // The hunting token (drawn from the end of the pile) lies on Ард Скеллиг, where the lessons go anyway.
+    if (removeFrom(pile, ARD_SKELLIG)) pile.push(ARD_SKELLIG);
+    // The first practice fight is an extra slot: it does not touch the three monsters of the game.
+    removeFrom(pile, HENGFORS);
+    state.slots.push({ terrain: 'mountain', token: HENGFORS, mon: TUTORIAL_DROWNER_ID, practice: true });
     const p = state.players[0];
-    const available = [...p.hand, ...p.deck, ...p.discard];
-    if (!TUTORIAL_ROUTE_HAND.every(id => available.includes(id))) throw new Error('Tutorial route cards are missing from the Wolf starter deck');
-    const route = new Set(TUTORIAL_ROUTE_HAND);
-    p.deck = available.filter(id => !route.has(id));
-    p.hand = TUTORIAL_ROUTE_HAND.slice();
+    p.deck.unshift(...p.hand.splice(0));
+    // One step to Хенгфорс — one mountain card, the red one.
+    toFront(p.deck, 'W-START-04');
+    // The cards Ламберт gives before the village battle must not be bought before.
+    for (const id of TUTORIAL_BATTLES['MON-01'].gift) {
+        const i = state.row.indexOf(id);
+        if (i >= 0) state.row[i] = state.actionDeck.shift();
+        removeFrom(state.actionDeck, id);
+    }
     p.discard = [];
-    state.tutorial = { id: 'old-world', version: 1, chapter: 'route', practice: {}, scenes: {} };
-    state.log.push({ text: 'Обучающая миссия: путь начинается в Каэр Морхене. В стартовой руке — 4 карты действий.', kind: 'story' });
+    state.tutorial = { id: 'old-world', version: 4, practice: {} };
+    tutorialRoadHand(state, p);
+    story(state, 'Обучающая миссия: путь начинается в Каэр Морхене.');
     return state;
 }
 
-/** The first real monster victory unlocks a small, legal preparation kit for the later practice fight. */
-export function grantTutorialKit(state, seat) {
-    const p = state.players[seat];
-    if (!p || !state.tutorial || state.tutorial.practice.kitReady) return;
-    const elixir = state.elixirDeck.shift();
-    const bomb = state.bombDeck?.shift();
-    const mutagen = removeFrom(state.mutagenDeck || [], 'MUT-05') ? 'MUT-05' : null;
-    if (elixir) p.elixirs.push(elixir);
-    if (bomb) p.bombs.push(bomb);
-    if (mutagen) p.mutagens.push(mutagen);
-    state.tutorial.practice.kitReady = !!(elixir && bomb && mutagen);
-    state.tutorial.chapter = 'preparation';
-    state.log.push({ text: 'После первой победы: в запас добавлены эликсир, бомба и мутаген для практики перед финалом.', kind: 'story' });
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const skillSum = (p) => Object.values(p.skills).reduce((a, b) => a + b, 0);
+
+/** Progress of the mission after an accepted command; `before` is the state in front of it. */
+export function tutorialAfterCommand(state, before, seat, cmd) {
+    const tut = state.tutorial, p = state.players[seat], old = before.players[seat];
+    if (!tut || !p || !old) return;
+    const done = tut.practice = tut.practice || {};
+    if (p.loc === HENGFORS) done.go = true;
+    if (p.hunts.length > old.hunts.length || p.trackTokens.mountain != null) done.hunt = true;
+    if (cmd?.t === 'combo' && (cmd.ids || []).length >= 2) done.linkedCombo = true;
+    const slot = practiceSlot(state);
+    if (!state.fight && slot && !slot.mon && !done.firstFight) {
+        done.firstFight = true;
+        state.locPiles.mountain.unshift(HENGFORS);
+        state.slots = state.slots.filter(s => !s.practice);
+    }
+    if (cmd?.t === 'loc' && p.loc === KAER_SEREN && skillSum(p) > skillSum(old)) done.training = true;
+    if (p.loc === ARD_SKELLIG) done.island = true;
+    if (p.loc === ARD_SKELLIG && old.loc === ARD_SKELLIG && skillSum(p) > skillSum(old)) done.islandSkill = true;
+    if (p.loc === NOVIGRAD && done.islandSkill) done.novigrad = true;
+    if (p.loc === NOVIGRAD && state.poker?.done && state.lastPoker && !same(state.poker, before.poker)) done.poker = true;
+    // The monster at the village is gone: defeated or driven away, both save the people there.
+    const mark = before.slots.find(s => s.mon && !s.practice && s.token === tut.villageLoc);
+    if (mark && !state.slots.some(s => s.mon === mark.mon && s.token === mark.token)) done.monster = true;
+    const taken = p.quests.find(q => q.id === QUEST), had = old.quests.find(q => q.id === QUEST);
+    if (taken && !had) {
+        done.villageTask = true;
+        tut.villageLoc = taken.loc;
+        stageTutorialVillage(state, taken);
+        story(state, `Кмет просит осмотреть дом в деревне: ${LOC[taken.loc].name}.`);
+    }
+    if (had && !taken) {
+        done.villageFound = true;
+        finishTutorialVillage(state, had);
+        tut.bandage = true;
+    }
+    // The quest event may lower the shield right before the battle; Ламберт patches the witcher up.
+    if (tut.bandage && !state.prompt && !state.fight) {
+        delete tut.bandage;
+        p.shield = Math.max(p.shield, maxShield(state, p));
+        alchemyKit(state, p);
+        p.deck.unshift(...TUTORIAL_BATTLES['MON-01'].gift);
+        story(state, 'Ламберт перевязывает раны, отдаёт сумку (эликсир, бомба, мутаген) и пять сильных карт.');
+    }
+    if (cmd?.t === 'elixir') done.elixir = true;
+    if (cmd?.t === 'bomb') done.bomb = true;
+    if ((state.events || []).some(e => e.k === 'mutagen')) done.mutagen = true;
+    if (p.turns >= 3 && done.novigrad) done.endTurn = true;
+    if (state.stage === 'over' && state.legend?.mon === TUTORIAL_VAMPIRE_ID && state.winner === seat) done.finale = true;
+    tutorialRoadHand(state, p);
+}
+
+/** An elixir, a bomb and a mutagen for the battle ahead, and the skill to use both potions in it. */
+function alchemyKit(state, p) {
+    const give = (deck, own, ids) => {
+        if (own.some(x => ids.includes(x.split('#')[0]))) return;
+        const i = deck.findIndex(x => ids.includes(x.split('#')[0]));
+        own.push(i >= 0 ? deck.splice(i, 1)[0] : ids[0] + '#tut');
+    };
+    give(state.elixirDeck, p.elixirs, ['POTION-01']);
+    give(state.bombDeck, p.bombs, ['BOMB-02', 'BOMB-03']);
+    give(state.mutagenDeck, p.mutagens, ['MUT-05']);
+    p.skills.alchemy = Math.max(2, p.skills.alchemy);
+}
+
+/** Story buttons of the lesson card. They open the fifth turn. */
+export function tutorialScene(state, seat, action) {
+    const p = state.players[seat], step = tutorialStep(state), done = state.tutorial?.practice;
+    if (!p || !state.tutorial || state.prompt || state.fight || state.turn?.phase !== 1) return { ok: false, err: 'Сначала завершите текущее решение.' };
+    if (action === 'continue' && step === 'spirit') {
+        done.spirit = true;
+        state.events = [];
+        state.queue.unshift({ op: 'memoryFight', seat, mon: TUTORIAL_SHADOW_ID, hero: TUTORIAL_SORCERESS, life: TUTORIAL_SHADOW_LIFE });
+        run(state);
+        return { ok: true };
+    }
+    if (action === 'continue' && step === 'defeat') {
+        done.defeat = true;
+        story(state, 'Дух чародейки: её убил монстр, который умел говорить.');
+        return { ok: true };
+    }
+    if (action === 'reveal' && step === 'falseLead') {
+        alchemyKit(state, p);
+        const ok = revealTutorialVampire(state, seat);
+        tutorialRoadHand(state, p);
+        return { ok };
+    }
+    return { ok: false };
 }
 
 /** Start the authored final encounter, using the actual Legendary Hunt combat and movement rules. */
@@ -91,20 +178,12 @@ export function revealTutorialVampire(state, seat) {
     const p = state.players[seat];
     if (!p || !state.tutorial || state.legend) return false;
     state.exp = [...new Set([...(state.exp || []), 'legendary'])];
-    const moveDeck = shuffle(state, LEGMOVES.map(x => x.id)).slice(0, 9);
     state.legend = {
-        mon: TUTORIAL_VAMPIRE_ID,
-        loc: p.loc,
-        side: 'A',
-        solo: 'easy',
-        moveDeck,
-        moveDiscard: [],
-        lastMove: null,
-        ruinPool: shuffle(state, RUINS.map(x => x.id)),
-        ruins: {},
+        mon: TUTORIAL_VAMPIRE_ID, loc: vampireLoc(state) ?? p.loc, side: 'A', solo: 'easy',
+        moveDeck: shuffle(state, LEGMOVES.map(x => x.id)).slice(0, 9), moveDiscard: [], lastMove: null,
+        ruinPool: shuffle(state, RUINS.map(x => x.id)), ruins: {},
     };
-    state.tutorial.chapter = 'finale';
-    state.tutorial.bossRevealed = true;
-    state.log.push({ text: 'Раскрытие: истинный источник бед — высший вампир. Начинается легендарная охота по правилам игры.', kind: 'story' });
+    state.tutorial.practice.falseLead = true;
+    story(state, 'Истинный виновник — высший вампир. Начинается легендарная охота.');
     return true;
 }

@@ -12,6 +12,7 @@
 //     location / the player's school; in phase I, at that location (paying the printed cost) the
 //     player takes the numbered event card;
 //   * equipment / companions are kept for the rest of the game (Кастет is a fight action).
+import { tutorialActionError } from './tutorial-rules.mjs';
 import { STEPS, push, ask, later } from './flow.mjs';
 import { LOC, ADJ, CARDS, MONSTER, log, fx, d6, randInt, shuffle, clampShield, drawCards, removeFrom, potionOf, homeOf, rowOf, rowDeckOf, clearRowCard } from './util.mjs';
 import { keepOf } from './effects.mjs';
@@ -54,7 +55,8 @@ export function ensureExplore(state) {
 
 export function exploreError(state, p, deck) {
     if (deck !== 'city' && deck !== 'wild') return 'Выберите город или окрестности';
-    if (state.tutorial && deck === 'city' && (p.loc !== 6 || !state.tutorial.practice?.novigrad)) return 'Обучающая миссия: сначала отдельным обычным перемещением доберитесь до Новиграда';
+    const lesson = tutorialActionError(state, p, 'explore-' + deck);
+    if (lesson) return lesson;
     const t = state.turn;
     if (!t || t.seat !== p.seat || t.phase !== 1) return 'Только в свой ход вместо битвы/медитации';
     if (t.afterExplore) return 'Исследование уже было в этот ход';
@@ -606,7 +608,8 @@ STEPS.questStart = (state, step) => {
             const occupied = state.slots.find(s => s.terrain === terrain)?.token;
             const candidates = state.locPiles[terrain].filter(n => !LOC[n]?.island && !LOC[n]?.port && ![2, 3].includes(n) && n !== occupied);
             if (candidates.length) {
-                loc = candidates[randInt(state, candidates.length)];
+                // Боклер is two ordinary moves from Новиград: the shortest walk for the lesson.
+                loc = candidates.includes(11) ? 11 : candidates[randInt(state, candidates.length)];
                 removeFrom(state.locPiles[terrain], loc);
             } else loc = state.locPiles[terrain].pop();
         } else loc = state.locPiles[terrain].pop();
@@ -661,7 +664,9 @@ STEPS.trapPlace = (state, step) => {
     if (tr.where === 'here') return put(p.loc);
     if (tr.where === 'school') return put(homeOf(p));
     if (tr.where === 'adj' || tr.where === 'any') {
+        // Ordinary neighbours only: an island has none, and a prompt without options cannot be answered.
         const locs = tr.where === 'adj' ? (ADJ[p.loc] || []).filter(n => canEnter(state, n)) : Object.keys(LOC).map(Number).filter(n => n !== p.loc && !LOC[n].dagon && canEnter(state, n));
+        if (!locs.length) { log(state, `${p.name}: рядом нет доступных локаций — жетон задания не кладётся`); return; }
         ask(state, {
             seat: p.seat, kind: 'choice', ui: 'move', title: 'Жетон задания',
             text: `Куда положить жетон задания? Когда другой игрок ${tr.on === 'move' ? 'придёт туда' : 'закончит там ход'}, вы зачитаете ему событие ${EVENTS[tr.event].num}.`,
