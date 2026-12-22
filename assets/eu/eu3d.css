@@ -1832,7 +1832,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 
 /* Forecasts sit inline with the amount, with the breakdown on the number itself. */
 #eu-top .income-indicator { position: relative; display: inline-block; margin-left: 3px; cursor: help; line-height: 1.2; vertical-align: baseline; }
-#eu-top .income-indicator .income-value { display: inline; border-bottom: 1px dashed currentColor; font-size: .78em; color: #d8c89e; }
+#eu-top .income-indicator .income-value { display: inline; font-size: .78em; color: #d8c89e; }
 #eu-top .income-tooltip { display: none; position: absolute; top: 100%; left: 0; width: 245px; padding: 10px; background: #102429; border: 1px solid #c9b074; color: #f2ead2; z-index: 50; box-shadow: 0 4px 14px #0009; font: 11px/1.4 var(--sans); white-space: normal; text-align: left; }
 #eu-top .income-indicator:hover .income-tooltip, #eu-top .income-indicator:focus .income-tooltip, #eu-top .income-indicator:focus-within .income-tooltip { display: block; }
 #eu-top .income-tooltip .income-row { display: flex; flex-direction: row; justify-content: space-between; gap: 10px; padding-top: 4px; }
