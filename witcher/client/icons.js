@@ -47,6 +47,7 @@ const P = {
     port: '<path d="M12 3v15M7 7h10" stroke="currentColor" stroke-width="2"/><path d="M4 13c0 4 3.6 7 8 7s8-3 8-7" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="4" r="1.6" fill="currentColor"/>',
     school: '<path d="M3 21V9l3-2 3 2V5l3-2 3 2v4l3-2 3 2v12h-6v-5h-6v5Z" fill="currentColor"/>',
     potion: '<path d="M10 2h4v3l3 4v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l3-4Z" fill="currentColor"/>',
+    bolt: '<path d="M13 2 4 14h6l-1 8 9-12h-6Z" fill="currentColor"/>',
     // Destruction (ruin) token: a cracked shield with rubble at its base.
     ruin: '<path d="M12 2 20 5v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 4.5V9l-2.4 2.4 3.2 2.4-2.2 3.2" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 19.5h15M6.5 21h2.4M12 21h2.6M16.5 21h1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
 };

@@ -142,13 +142,13 @@ export function actionCard(id, opts = {}) {
     const cost = opts.cost != null ? opts.cost : c.cost;
     const tabs = c.links.map((l, i) => {
         const [x, y] = TAB[l.color] || TAB.red;
-        return `<div class="tab ${opts.linkHi === i ? 'hi' : ''}" style="left:${x}px;top:${y}px" title="Связка: следующая ${esc(COLOR_NAME[l.color] || 'любая').toLowerCase()} → ${esc(fxText(l.fx))}">
+        return `<div class="tab ${opts.linkHi === i ? 'hi' : ''}" style="left:${x}px;top:${y}px" data-tip="Связка: следующая ${esc(COLOR_NAME[l.color] || 'любая').toLowerCase()} → ${esc(fxText(l.fx))}">
             <i style="background-image:url('${A}tab-${l.color}.webp')"></i>
             <div class="ic ${l.color === 'green' ? 'up' : ''}">${fxGlyphs(l.fx)}</div></div>`;
     }).join('');
     const tip = `${c.name} — ${COLOR_NAME[c.color]}. ${fxText(c.fx)}. Стоимость ${c.cost}. Местность: ${TERRAIN_NAME[terr]}.` + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? `; условие: ${fxText(l.cond.fx)}` : ''}.`).join('') + (c.text ? ` ${c.text}` : '');
     const cc = cost < c.cost ? 'down' : cost > c.cost ? 'up' : '';
-    return `<div class="card action ${c.mageCard ? 'mage-card' : ''} ${c.color === 'grey' && c.illustratedExtra ? 'mage-grey' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${col}" title="${esc(tip)}">
+    return `<div class="card action ${c.mageCard ? 'mage-card' : ''} ${c.color === 'grey' && c.illustratedExtra ? 'mage-grey' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${col}" data-tip="${esc(tip)}">
         <div class="face">
             <div class="art" style="background-image:${artCss(id, col)}"></div>
             ${tabs}
@@ -174,7 +174,7 @@ function printedAction(c, opts) {
         + (c.extra && !c.extra.all ? ` Доп. эффект за ${c.extra.cost} энергии: ${fxText(c.extra.fx)}.` : '')
         + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? ' / при 2 картах этого цвета дальше — ещё урон 3' : ''}.`).join('') + (c.text ? ' ' + c.text : '');
     const cc = !c.burn && cost !== c.cost ? (cost < c.cost ? 'down' : 'up') : '';
-    return `<div class="card action printed ${c.mageCard ? 'mage-card' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(c.id)}" style="--cc:${col}" title="${esc(tip)}">
+    return `<div class="card action printed ${c.mageCard ? 'mage-card' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(c.id)}" style="--cc:${col}" data-tip="${esc(tip)}">
         <div class="face"><div class="art" style="background-image:${artCss(c.id, col)}"></div>${cc ? `<div class="cs over ${cc}">${cost}</div>` : ''}</div>
         ${opts.mod && !opts.hideMod && !c.burn ? `<div class="cmod ${opts.mod < 0 ? 'down' : 'up'}">${opts.mod > 0 ? '+' : '−'}${Math.abs(opts.mod)}</div>` : ''}
         ${opts.order ? `<div class="order">${opts.order}</div>` : ''}
@@ -189,9 +189,9 @@ export function mutagenCard(id, opts = {}) {
     const fx = fxText(m.fx) + (m.alt ? ' или ' + fxText(m.alt) : '');
     if (altOn(S.view) && isMage(ownerOf(opts))) {
         const art = { 'Руна Даждьбог': '01', 'Руна Девана': '02', 'Руна Зоря': '03', 'Руна Марена': '04', 'Руна Стрибог': '05' }[nm];
-        return `<div class="card mutagen mage-rune ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc(`${nm}. ${m.cond} ${fx}. Раз за битву.`)}"><div class="rune-art" style="background-image:${artCss('MAGE-RUNE-' + art)}"></div><div class="rune-name">${esc(nm)}</div><div class="rune-text">${esc(m.cond)} ${esc(fx)}. Раз за битву.</div></div>`;
+        return `<div class="card mutagen mage-rune ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" data-tip="${esc(`${nm}. ${m.cond} ${fx}. Раз за битву.`)}"><div class="rune-art" style="background-image:${artCss('MAGE-RUNE-' + art)}"></div><div class="rune-name">${esc(nm)}</div><div class="rune-text">${esc(m.cond)} ${esc(fx)}. Раз за битву.</div></div>`;
     }
-    return `<div class="card mutagen ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc(`${nm}. ${m.cond} ${fx}. Раз за битву.`)}">
+    return `<div class="card mutagen ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" data-tip="${esc(`${nm}. ${m.cond} ${fx}. Раз за битву.`)}">
         <div class="art" style="background-image:${artCss(id, CARD_COLOR[m.color] || '#555', 'alchemy')}"></div>
     </div>`;
 }
@@ -214,7 +214,7 @@ export function monsterCard(id, opts = {}) {
     const lv = ['', 'I', 'II', 'III'][m.level];
     const ability = monsterText(m.ability, isMage(ownerOf(opts)));
     const trophy = monsterText(m.trophy, isMage(ownerOf(opts)));
-    return `<div class="card monster lv${m.level} ${opts.big ? 'big' : ''} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc(m.name + '. ' + ability)}">
+    return `<div class="card monster lv${m.level} ${opts.big ? 'big' : ''} ${opts.cls || ''}" data-id="${esc(id)}" data-tip="${esc(m.name + '. ' + ability)}">
         <div class="art" style="background-image:${artCss(id, '#5a2a2a', 'skull')}"></div>
         <div class="lv">${lv}</div>
         <div class="life">${icon('card')}<b>${opts.life != null ? opts.life : m.life}</b></div>
@@ -236,11 +236,11 @@ export function bigMonsterCard(id, opts = {}) {
     const mage = isMage(ownerOf(opts));
     return `<div class="card bigmon lv${m.level} ${opts.cls || ''}" data-id="${esc(id)}">
         <div class="bm-left">
-            <div class="bm-disc" title="Способность сброса: срабатывает, когда особая боевая карта сбрасывается из запаса жизни монстра из-за вашего урона"><b>${icon('card')} ${esc(b.discard.name)}</b><span>${esc(monsterText(b.discard.text, mage))}</span></div>
+            <div class="bm-disc" data-tip="Способность сброса: срабатывает, когда особая боевая карта сбрасывается из запаса жизни монстра из-за вашего урона"><b>${icon('card')} ${esc(b.discard.name)}</b><span>${esc(monsterText(b.discard.text, mage))}</span></div>
             <div class="art" style="background-image:${artCss(id, '#5a2a2a', 'skull')}"></div>
             <div class="lv">${lv}</div>
             <div class="life">${icon('card')}<b>${opts.life != null ? opts.life : m.life}</b></div>
-            ${opts.dice ? `<div class="bm-dice" title="Кубики на карте монстра">${icon('dice')}<b>${opts.dice}</b></div>` : ''}
+            ${opts.dice ? `<div class="bm-dice" data-tip="Кубики на карте монстра">${icon('dice')}<b>${opts.dice}</b></div>` : ''}
             <div class="bm-name">${esc(m.name)}</div>
             <div class="bm-ab">${esc(monsterText(m.ability, mage))}</div>
         </div>
@@ -292,7 +292,7 @@ export function specialCard(id, monId, opts = {}) {
     if (!s) return '';
     const b = monId && BIG[monId];
     const a = b ? b.attacks[s.n - 1] : null;
-    return `<div class="card special ${opts.small ? 'small' : ''} ${opts.cls || ''}" data-id="${esc(id)}" title="Особая боевая карта ${VROMAN[s.n - 1]}: открыта при атаке — особая атака ${VROMAN[s.n - 1]}; сброшена вашим уроном — способность сброса">
+    return `<div class="card special ${opts.small ? 'small' : ''} ${opts.cls || ''}" data-id="${esc(id)}" data-tip="Особая боевая карта ${VROMAN[s.n - 1]}: открыта при атаке — особая атака ${VROMAN[s.n - 1]}; сброшена вашим уроном — способность сброса">
         <div class="sp-num">${VROMAN[s.n - 1]}</div>${claws(s.n)}<div class="sp-slash">/</div><div class="sp-disc">${icon('card')}</div>
         ${a ? `<div class="sp-name">${esc(a.name)}</div><div class="sp-txt">${esc(a.text)}</div>` : '<div class="sp-txt">Особая атака по номеру · способность сброса</div>'}
     </div>`;
@@ -340,24 +340,24 @@ export function legendCard(id, opts = {}) {
     const title = `${L.name}. Начальная локация ${L.start}. ${L.ability}\n` + L.attacks.map((a, i) => `${VROMAN[i]} «${a.name}»: ${a.text}`).join('\n');
     // The art is the illustration-only cut (tools/art.mjs, atlas 29AF…): no attack columns to
     // highlight, so the card carries only the life and armor badges.
-    return `<div class="card legendbig ${opts.big || opts.cls ? '' : 'small'} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc(title)}" style="background-image:${artCss(id, '#3a2420', 'skull')}">
+    return `<div class="card legendbig ${opts.big || opts.cls ? '' : 'small'} ${opts.cls || ''}" data-id="${esc(id)}" data-tip="${esc(title)}" style="background-image:${artCss(id, '#3a2420', 'skull')}">
         ${opts.life != null ? `<div class="life">${icon('card')}<b>${opts.life}</b></div>` : ''}
-        ${opts.armor != null ? `<div class="lg-armor" title="Броня легендарного монстра в этом ходу битвы">${icon('shield')}<b>${opts.armor}</b></div>` : ''}
+        ${opts.armor != null ? `<div class="lg-armor" data-tip="Броня легендарного монстра в этом ходу битвы">${icon('shield')}<b>${opts.armor}</b></div>` : ''}
     </div>`;
 }
 export function legendAttackCard(id, type, opts = {}) {
     const a = LEG_ATTACK[id];
     if (!a) return '';
-    return `<div class="card attack printed ${opts.small ? 'small' : ''} ${type ? 'pick-' + type : ''} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc('Удар: ' + a.strikeText + '. Укус: ' + a.biteText + '.')}" style="background-image:${artCss(id, '#2a2a3a', 'skull')}"></div>`;
+    return `<div class="card attack printed ${opts.small ? 'small' : ''} ${type ? 'pick-' + type : ''} ${opts.cls || ''}" data-id="${esc(id)}" data-tip="${esc('Удар: ' + a.strikeText + '. Укус: ' + a.biteText + '.')}" style="background-image:${artCss(id, '#2a2a3a', 'skull')}"></div>`;
 }
 export function legendMoveCard(id, opts = {}) {
     const m = LEG_MOVE[id];
     if (!m) return '';
-    return `<div class="card attack printed ${opts.small ? 'small' : ''} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc(`Перемещение: к локации ${m.main}, затем к ${m.second}; очки по числу игроков 1–5: ${m.pts.join('/')}`)}" style="background-image:${artCss(id, '#2a2a3a', 'spec')}"></div>`;
+    return `<div class="card attack printed ${opts.small ? 'small' : ''} ${opts.cls || ''}" data-id="${esc(id)}" data-tip="${esc(`Перемещение: к локации ${m.main}, затем к ${m.second}; очки по числу игроков 1–5: ${m.pts.join('/')}`)}" style="background-image:${artCss(id, '#2a2a3a', 'spec')}"></div>`;
 }
 export function ruinToken(id, opts = {}) {
     const r = RUIN[id];
-    return `<div class="ruin ${opts.cls || ''}" ${r ? `data-id="${esc(id)}" title="${esc(r.text)}" style="background-image:${artCss(id, '#555', 'skull')}"` : 'title="Жетон руин (лицом вниз)"'}></div>`;
+    return `<div class="ruin ${opts.cls || ''}" ${r ? `data-id="${esc(id)}" data-tip="${esc(r.text)}" style="background-image:${artCss(id, '#555', 'skull')}"` : 'title="Жетон руин (лицом вниз)"'}></div>`;
 }
 
 export function attackCard(id, type, opts = {}) {
@@ -368,7 +368,7 @@ export function attackCard(id, type, opts = {}) {
         const s = attackSide(a[k]);
         return `<div class="sec ${k} ${type === k ? 'on' : type ? 'off' : ''}"><div class="apanel ${s.long ? 'long' : ''}"><span>${s.text}</span></div><div class="icons">${s.icons}</div></div>`;
     };
-    return `<div class="card attack ${opts.small ? 'small' : ''} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc('Удар: ' + a.strikeText + '. Укус: ' + a.biteText + '.')}">
+    return `<div class="card attack ${opts.small ? 'small' : ''} ${opts.cls || ''}" data-id="${esc(id)}" data-tip="${esc('Удар: ' + a.strikeText + '. Укус: ' + a.biteText + '.')}">
         <div class="face">${img('attack-bg', 'frame')}${sec('strike')}${sec('bite')}</div></div>`;
 }
 
@@ -390,7 +390,7 @@ export function elixirCard(inst, opts = {}) {
         : mageAlt && id === 'POTION-04'
             ? `${up ? 'Без потери энергии' : 'Понизьте энергию на 1'}, затем возьмите 2 карты из своей колоды.`
             : e.text;
-    return `<div class="card elixir ${opts.small ? 'small' : ''} ${up ? 'upgraded' : ''} ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(nm + ': ' + effect + (up ? ' (улучшенный рецепт)' : ''))}">
+    return `<div class="card elixir ${opts.small ? 'small' : ''} ${up ? 'upgraded' : ''} ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" data-tip="${esc(nm + ': ' + effect + (up ? ' (улучшенный рецепт)' : ''))}">
         <div class="art" style="background-image:${artCss(mageAlt ? id.replace('POTION-', 'MAGE-POTION-') : id, '#2c5a4a', 'potion')}"></div>
         <div class="name">${esc(nm)}</div><div class="txt">${effect}</div>${up ? '<div class="upg">улучш.</div>' : ''}</div>`;
 }
@@ -400,7 +400,7 @@ export function bombCard(inst, opts = {}) {
     const b = bombOf(inst);
     if (!b) return '';
     const id = b.id;
-    return `<div class="card elixir bomb ${opts.small ? 'small' : ''} ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(b.name + ': ' + b.text)}">
+    return `<div class="card elixir bomb ${opts.small ? 'small' : ''} ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" data-tip="${esc(b.name + ': ' + b.text)}">
         <div class="art" style="background-image:${artCss(id, '#5a3a2a', 'bomb')}"></div>
         <div class="name">${esc(b.name)}</div><div class="txt">${esc(b.text)}</div></div>`;
 }
@@ -413,11 +413,11 @@ export function trophyCard(t, owner = null) {
         const wisdom = !!SCHOOLS[owner?.school]?.mage && sk?.id === 'SKILL-DEFENSE';
         const title = wisdom ? 'Навык мудрости 5-го уровня' : sk?.title;
         const text = wisdom ? 'Один раз за битву: увеличьте свой уровень энергии на 3, если он равен 0.' : sk?.text;
-        return `<div class="card skilltrophy" title="${esc(text || '')}"><div class="art" style="background-image:${artCss(String(t.id).split('#')[0], '#3a3a5a', 'spec')}"></div><div class="name">${esc(title || t.id)}</div><div class="txt">${esc(text || '')}</div></div>`;
+        return `<div class="card skilltrophy" data-tip="${esc(text || '')}"><div class="art" style="background-image:${artCss(String(t.id).split('#')[0], '#3a3a5a', 'spec')}"></div><div class="name">${esc(title || t.id)}</div><div class="txt">${esc(text || '')}</div></div>`;
     }
     if (t.kind === 'witcher') {
         // The printed card (Ведьмаки/Трофеи.md) when cut; otherwise a text card.
-        if (t.card && ART[t.card]) return `<div class="card mutagen" title="${esc(trophyLabel(t) + ': ' + (WITCHERTROPHIES[t.id] || MAGE_TROPHY_TEXT[t.id] || ''))}"><div class="art" style="background-image:${artCss(t.card)}"></div></div>`;
+        if (t.card && ART[t.card]) return `<div class="card mutagen" data-tip="${esc(trophyLabel(t) + ': ' + (WITCHERTROPHIES[t.id] || MAGE_TROPHY_TEXT[t.id] || ''))}"><div class="art" style="background-image:${artCss(t.card)}"></div></div>`;
         return `<div class="card skilltrophy"><div class="name">${esc(trophyLabel(t))}</div><div class="txt">${esc(WITCHERTROPHIES[t.id] || MAGE_TROPHY_TEXT[t.id] || '')}</div></div>`;
     }
     return '';
@@ -465,10 +465,10 @@ export function eventCard(id, opts = {}) {
     const st = opts.stage || 'full';
     if (ev.gear && ART[id]) {
         // Equipment / companion with its printed face available: the card exactly as printed.
-        return `<div class="evcard gear printed ${opts.small ? 'small' : ''} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc(ev.name + ': ' + ev.text)}" style="background-image:${artCss(id)}"></div>`;
+        return `<div class="evcard gear printed ${opts.small ? 'small' : ''} ${opts.cls || ''}" data-id="${esc(id)}" data-tip="${esc(ev.name + ': ' + ev.text)}" style="background-image:${artCss(id)}"></div>`;
     }
     if (ev.gear) {
-        return `<div class="evcard gear ${opts.small ? 'small' : ''} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc(ev.name + ': ' + ev.text)}">
+        return `<div class="evcard gear ${opts.small ? 'small' : ''} ${opts.cls || ''}" data-id="${esc(id)}" data-tip="${esc(ev.name + ': ' + ev.text)}">
             <div class="evart" style="background-image:${artCss(id, '#6a4a2a', 'combat')}"></div>
             <div class="evbox"><div class="evkind">${esc(ev.kind || 'Снаряжение')}</div><p>Положите эту карту перед собой.</p><img class="evdiv" src="${A}event-div.webp" alt="">
             <div class="evname">${esc(ev.name)}</div>${ev.story && !opts.small ? `<p class="evstory">${br(ev.story)}</p>` : ''}<p class="eff">${gearText(ev.text)}</p></div></div>`;

@@ -122,13 +122,13 @@ export function renderFight() {
     const last = f.lastAttack ? `<div class="lastatk"><span>${f.lastAttack.type === 'special' ? 'Особая атака' : 'Последняя атака'}</span>${f.lastAttack.type === 'special' ? specialCard(f.lastAttack.id, f.mon) : attackCard(f.lastAttack.id, f.lastAttack.type)}</div>` : '';
     // «Уязвимости и особые атаки»: restrictions in force now / next turn, monster's next turn, whole fight.
     const rulesNow = (f.vuln || f.legend) ? [
-        ...nextText(f.cur && f.stage === 'witcher' ? f.cur.r : null).map(t => `<span title="Действует в этом ходу битвы">${esc(t)}</span>`),
-        ...nextText(f.nextW).map(t => `<span class="next" title="Следующий ход ведьмака">след. ход: ${esc(t)}</span>`),
+        ...nextText(f.cur && f.stage === 'witcher' ? f.cur.r : null).map(t => `<span data-tip="Действует в этом ходу битвы">${esc(t)}</span>`),
+        ...nextText(f.nextW).map(t => `<span class="next" data-tip="Следующий ход ведьмака">след. ход: ${esc(t)}</span>`),
         ...(f.nextM && f.nextM.chooseType ? ['<span class="next">след. ход монстра: тип атаки выбирается после открытия карты</span>'] : []),
         ...(f.nextM && f.nextM.plus ? [`<span class="next">след. атака монстра: +${f.nextM.plus} урона</span>`] : []),
         ...(f.whole && f.whole.shieldCap != null ? [`<span>до конца битвы: щит растёт не больше чем на ${f.whole.shieldCap} за ход</span>`] : []),
         ...(f.whole && f.whole.defLess ? [`<span>до конца битвы: навык защиты −${f.whole.defLess}</span>`] : []),
-        ...(f.vt && f.vt.ns.length ? [`<span class="vt" title="${esc(f.vt.ns.map(n => ROMAN[n - 1] + ': ' + vulnText(f.mon, n)).join('\n'))}">${icon('skull', 'c-vuln')} уязвимости: ${f.vt.ns.map(n => ROMAN[n - 1]).join(', ')}</span>`] : []),
+        ...(f.vt && f.vt.ns.length ? [`<span class="vt" data-tip="${esc(f.vt.ns.map(n => ROMAN[n - 1] + ': ' + vulnText(f.mon, n)).join('\n'))}">уязвимости: ${f.vt.ns.map(n => ROMAN[n - 1]).join(', ')}</span>`] : []),
         ...(f.cur && f.cur.forcedFirst && f.stage === 'witcher' ? [`<span class="forced-first">Особенность монстра: первой обязательно сыграйте «${esc(CARDS[f.cur.forcedFirst]?.name || 'указанную карту')}»</span>`] : []),
         ...(f.cur && f.cur.onlyOne && f.stage === 'witcher' ? ['<span class="forced-first">Особенность монстра: в этом ходу разрешена только 1 карта</span>'] : []),
         ...(f.cur && f.cur.ign && f.stage === 'witcher' && (f.cur.ign.all || f.cur.ign.half) ? [`<span>монстр игнорирует ${f.cur.ign.all ? 'весь урон' : 'половину урона'}</span>`] : []),
@@ -145,33 +145,33 @@ export function renderFight() {
         + (f.cur.shieldGain ? `<span class="fx shield">${icon('shield')}<b>+${f.cur.shieldGain}</b></span>` : '')
         : combo.length ? combo.map((id, i) => {
         const prev = i > 0 ? CARDS[combo[i - 1]] : null;
-        const arrow = !i ? '' : i === wlink ? `<span class="arrow blood" title="Трофей Цири: связь считается ${esc(COLOR_SHORT[CARDS[id].color])}">${icon('trophy')}</span>` : i === blood ? `<span class="arrow blood" title="Старшая Кровь: ${esc(COLOR_SHORT[CARDS[id].color])} связь">${icon('spec')}</span>` : '<span class="arrow">›</span>';
+        const arrow = !i ? '' : i === wlink ? `<span class="arrow blood" data-tip="Трофей Цири: связь считается ${esc(COLOR_SHORT[CARDS[id].color])}">${icon('trophy')}</span>` : i === blood ? `<span class="arrow blood" data-tip="Старшая Кровь: ${esc(COLOR_SHORT[CARDS[id].color])} связь">${icon('spec')}</span>` : '<span class="arrow">›</span>';
         const card = actionCard(id, { order: i + 1, cls: 'pick', linkHi: i < combo.length - 1 && i + 1 !== blood ? (i + 1 === wlink ? wlinkIndex(CARDS[id]) : linkIndex(CARDS[id], CARDS[combo[i + 1]])) : null });
         // «Чародеи»: the additional effect of the card — paid with energy when switched on.
         const ex = mage && CARDS[id].extra;
-        const payBtn = ex ? `<button class="paytog ${pay.includes(i) ? 'on' : ''}" data-pay="${i}" title="${esc(`Доп. эффект за ${ex.all ? `всю энергию (не меньше ${ex.cost})` : `${ex.cost} энергии`}: ${mageFxText(ex.fx)}. Клик — включить/выключить.`)}">${pay.includes(i) ? '✓ Оплачено' : 'Включить эффект'}: ${esc(mageFxText(ex.fx))} · ${ex.all ? `вся энергия (≥${ex.cost})` : `−${ex.cost} эн.`}</button>` : '';
+        const payBtn = ex ? `<button class="paytog ${pay.includes(i) ? 'on' : ''}" data-pay="${i}" data-tip="${esc(`Доп. эффект за ${ex.all ? `всю энергию (не меньше ${ex.cost})` : `${ex.cost} энергии`}: ${mageFxText(ex.fx)}. Клик — включить/выключить.`)}">${pay.includes(i) ? '✓ Оплачено' : 'Включить эффект'}: ${esc(mageFxText(ex.fx))} · ${ex.all ? `вся энергия (≥${ex.cost})` : `−${ex.cost} эн.`}</button>` : '';
         return arrow + (ex ? `<div class="paycard">${card}${payBtn}</div>` : card);
     }).join('') : oppTurn ? `<span class="empty">${f.stage === 'witcher' ? `${esc(v.players[f.seat].name)} собирает комбинацию…` : 'Ход готовится…'}</span>` : `<span class="empty">${myStage ? 'Кликайте карты руки по порядку: каждая следующая должна совпадать по цвету со связкой предыдущей' + (bOpt === null ? '. «Старшая Кровь» один раз за битву соединит две любые карты' : '') : mine ? 'Подождите…' : `${esc(fighter.name)} сражается`}</span>`;
 
     const fbtns = [];
     if (myStage && o) {
-        for (const e of o.elixirs) { const po = POTION[e.id.split('#')[0]]; const up = (p.recipes || []).includes(e.id.split('#')[0]); fbtns.push(btn({ label: `${esc(potionName(v, p, e.id))}`, icon: icon('elixir', 'c-forest'), why: e.err, data: `data-el="${esc(e.id)}"`, small: true }).replace('<button', `<button title="${esc(po.text + (up ? ' (улучшенный рецепт)' : ''))}"`)); }
-        for (const e of o.vulnElixir || []) { const po = POTION[e.id.split('#')[0]]; fbtns.push(btn({ label: `${esc(po.name)} → верхняя карта сброса`, icon: icon('skull', 'c-vuln'), why: e.err, data: `data-vel="${esc(e.id)}"`, small: true }).replace('<button', `<button title="Уязвимость: сбросьте неиспользованный эликсир, чтобы взять верхнюю карту своего сброса (считается в лимит алхимии)"`)); }
-        for (const b of o.bombs || []) { const bd = bombOf(b.id); fbtns.push(btn({ label: `Бомба: ${esc(bd.name)}`, icon: icon('bomb', 'c-bomb'), why: b.err, data: `data-bomb="${esc(b.id)}"`, small: true }).replace('<button', `<button title="${esc(bd.text)}"`)); }
+        for (const e of o.elixirs) { const po = POTION[e.id.split('#')[0]]; const up = (p.recipes || []).includes(e.id.split('#')[0]); fbtns.push(btn({ label: `${esc(potionName(v, p, e.id))}`, icon: icon('elixir', 'c-forest'), why: e.err, data: `data-el="${esc(e.id)}"`, small: true }).replace('<button', `<button data-tip="${esc(po.text + (up ? ' (улучшенный рецепт)' : ''))}"`)); }
+        for (const e of o.vulnElixir || []) { const po = POTION[e.id.split('#')[0]]; fbtns.push(btn({ label: `${esc(po.name)} → верхняя карта сброса`, why: e.err, data: `data-vel="${esc(e.id)}"`, small: true }).replace('<button', `<button data-tip="Уязвимость: сбросьте неиспользованный эликсир, чтобы взять верхнюю карту своего сброса (считается в лимит алхимии)"`)); }
+        for (const b of o.bombs || []) { const bd = bombOf(b.id); fbtns.push(btn({ label: `Бомба: ${esc(bd.name)}`, icon: icon('bomb', 'c-bomb'), why: b.err, data: `data-bomb="${esc(b.id)}"`, small: true }).replace('<button', `<button data-tip="${esc(bd.text)}"`)); }
         const sc = SCHOOLS[p.school];
-        for (const a of o.vulnActs || []) fbtns.push(btn({ label: esc(a.label), icon: icon('skull', 'c-vuln'), why: a.err, data: `data-vact="${a.i}"`, small: true }).replace('<button', `<button title="${esc(a.text)}"`));
-        if (p.school === 'cat' || p.school === 'griffin' || p.school === 'manticore' || isMage(p)) fbtns.push(btn({ label: `Специализация: ${esc(sc.spec)}`, icon: icon('spec'), why: o.spec, data: 'data-spec="1"', small: true }).replace('<button', `<button title="Нажмите, чтобы использовать особенность ${esc(sc.spec)}. Подробное описание — по кнопке ? рядом с именем персонажа."`));
+        for (const a of o.vulnActs || []) fbtns.push(btn({ label: esc(a.label), why: a.err, data: `data-vact="${a.i}"`, small: true }).replace('<button', `<button data-tip="${esc(a.text)}"`));
+        if (p.school === 'cat' || p.school === 'griffin' || p.school === 'manticore' || isMage(p)) fbtns.push(btn({ label: `Специализация: ${esc(sc.spec)}`, icon: icon('spec'), why: o.spec, data: 'data-spec="1"', small: true }).replace('<button', `<button data-tip="Нажмите, чтобы использовать особенность ${esc(sc.spec)}. Подробное описание — по кнопке ? рядом с именем персонажа."`));
         if (bOpt !== undefined) {
             const bf = bloodFx(p);
             const fxTxt = `${bf.dmg ? `урон ${bf.dmg}, ` : ''}${bf.draw >= 0 ? '+' : ''}${bf.draw} карт(а) в конце хода`;
             const label = blood != null ? 'Старшая Кровь: в комбинации' : armed ? 'Старшая Кровь: выберите карту' : 'Старшая Кровь';
             fbtns.push(btn({ label, icon: icon('spec'), why: blood != null ? null : bOpt, data: 'data-blood="1"', small: true, primary: armed || blood != null })
-                .replace('<button', `<button title="${esc(`Раз за битву: следующая карта комбинации соединяется связью любого цвета (${fxTxt}). Повторный клик — отменить.`)}"`));
+                .replace('<button', `<button data-tip="${esc(`Раз за битву: следующая карта комбинации соединяется связью любого цвета (${fxTxt}). Повторный клик — отменить.`)}"`));
         }
         if (wOpt !== undefined) {
             const label = wlink != null ? 'Трофей Цири: в комбинации' : S.ui.wlink === 'armed' ? 'Трофей Цири: выберите карту' : 'Трофей Цири: связь любого цвета';
             fbtns.push(btn({ label, icon: icon('trophy'), why: wlink != null ? null : wOpt, data: 'data-wlink="1"', small: true, primary: S.ui.wlink != null })
-                .replace('<button', `<button title="${esc('Раз за битву: одна связь последней карты комбинации считается цветом следующей карты (эффект связи — напечатанный). Повторный клик — отменить.')}"`));
+                .replace('<button', `<button data-tip="${esc('Раз за битву: одна связь последней карты комбинации считается цветом следующей карты (эффект связи — напечатанный). Повторный клик — отменить.')}"`));
         }
         for (const a of o.active) fbtns.push(btn({ label: esc(a.label), icon: icon(a.key.startsWith('CONT') ? 'combat' : 'trophy'), why: a.err, data: `data-act="${esc(a.key)}"`, small: true }));
     }
@@ -204,7 +204,7 @@ export function renderFight() {
         if (!mine && duel) { ok = false; why = 'Сейчас ход противника'; }
         if (ok) { const re = restrictError(f, p, [...combo, id]); if (re) { ok = false; why = re; } }
         if (ok && !combo.length && f.cur && f.cur.forcedFirst && p.hand.includes(f.cur.forcedFirst) && id !== f.cur.forcedFirst) { ok = false; why = 'Первой должна быть «' + CARDS[f.cur.forcedFirst].name + '»'; }
-        return `<div class="hslot" style="margin-right:${-overlap}px" ${why ? `title="${esc(why)}"` : ''}>${actionCard(id, { cls: (ok ? 'pick can' : 'no') + ' huge', sel: handPrompt ? S.ui.sel.includes(id) : false })}<kbd>${i + 1}</kbd></div>`;
+        return `<div class="hslot" style="margin-right:${-overlap}px" ${why ? `data-tip="${esc(why)}"` : ''}>${actionCard(id, { cls: (ok ? 'pick can' : 'no') + ' huge', sel: handPrompt ? S.ui.sel.includes(id) : false })}<kbd>${i + 1}</kbd></div>`;
     }).join('') : `<span style="color:var(--dim)">Рука ${esc(fighter.name)}: ${fighter.handCount} карт</span>`;
 
     const flog = v.log.filter(l => l.i >= logFrom).slice(-14).map(l => `<div>${esc(l.t)}</div>`).join('');
@@ -218,10 +218,10 @@ export function renderFight() {
     el.innerHTML = `
     <div class="ftop"><b>${duel ? `Битва ведьмаков: ${esc(v.players[f.att].name)} против ${esc(v.players[f.def].name)}` : `${esc(fighter.name)} против: ${esc(m.name)}`}</b>
         <span class="turnbadge ${f.stage === 'witcher' && (!duel || mine) ? 'me' : ''}">${duel ? `Ходит ${esc(v.players[f.seat].name)} · ход ${Math.max(1, f.wTurns)}` : f.stage === 'witcher' ? `Ход ${isMage(v.players[f.seat]) ? 'чародея' : 'ведьмака'} ${Math.max(1, f.wTurns)}` : 'Ход монстра'}</span>
-        ${duel && (f.bets || []).length ? `<span class="turnbadge" title="Ставки игроков, не участвующих в битве">${icon('coin')} ставки: ${f.bets.map(b => `${esc(v.players[b.seat].name)} → ${esc(v.players[b.on === 'att' ? f.att : f.def].name)}`).join(', ')}</span>` : ''}
+        ${duel && (f.bets || []).length ? `<span class="turnbadge" data-tip="Ставки игроков, не участвующих в битве">${icon('coin')} ставки: ${f.bets.map(b => `${esc(v.players[b.seat].name)} → ${esc(v.players[b.on === 'att' ? f.att : f.def].name)}`).join(', ')}</span>` : ''}
         ${f.track ? `<span class="turnbadge">${icon('track')} жетон следа: ведьмак ходит первым</span>` : ''}
-        ${f.legend ? `<span class="turnbadge" title="Урон за каждый ход битвы игрока снижается на уровень брони (памятка «Легендарной охоты», по шкале трофеев)">${icon('shield')} броня ${f.armorBase}${f.cur && f.turn === 'witcher' && f.cur.armor !== f.armorBase ? ` (в этом ходу ${f.cur.armor})` : ''}</span>` : ''}
-        <span class="turnbadge" title="Лимит по навыку алхимии">${(trailOn(v, 'bombs') ? elixirCategory(v, p) + ' и бомбы' : elixirCategory(v, p))}: ${f.elixirsUsed}</span>
+        ${f.legend ? `<span class="turnbadge" data-tip="Урон за каждый ход битвы игрока снижается на уровень брони (памятка «Легендарной охоты», по шкале трофеев)">${icon('shield')} броня ${f.armorBase}${f.cur && f.turn === 'witcher' && f.cur.armor !== f.armorBase ? ` (в этом ходу ${f.cur.armor})` : ''}</span>` : ''}
+        <span class="turnbadge" data-tip="Лимит по навыку алхимии">${(trailOn(v, 'bombs') ? elixirCategory(v, p) + ' и бомбы' : elixirCategory(v, p))}: ${f.elixirsUsed}</span>
         ${f.noAbility ? '<span class="turnbadge">Чёртов гриб: способность монстра не действует</span>' : ''}${f.moonDust ? '<span class="turnbadge">Лунная пыль: тип следующей атаки можно сменить</span>' : ''}<button class="turnbadge log-toggle" type="button" data-fight-log="1">${logOpen ? 'Скрыть журнал' : 'Журнал боя'}</button></div>
     ${duel ? oppPanel(v, f, opp, monCol) : `<div class="mon" style="grid-column:${monCol};grid-row:2">
         <div id="fMonCard" role="button" tabindex="0" aria-label="Открыть подробную карту монстра">${fightMonsterPortrait(f.mon)}</div>
@@ -229,19 +229,19 @@ export function renderFight() {
     </div>`}
     <div class="center">
         <div class="crow">${last}<div class="combo" id="fCombo">${comboHtml}</div></div>
-        <div class="totals">${tot ? `<span class="fx dmg">${icon('sword')}<b>${tot.dmg}</b></span>${mage ? `<span class="fx shield" title="Энергия до и после комбинации">${icon('wisdom')}<b>${tot.energyStart}→${tot.energyEnd}</b></span><span class="fx barrier" title="Барьер: снижает урон следующего хода противника">${icon('barrier')}<b>${tot.barrier || 0}</b></span>${tot.drawE ? `<span class="fx draw" title="Добор + энергия (на этапе 4)">${icon('draw')}<b>+${tot.drawE}×эн.</b></span>` : ''}` : `<span class="fx shield">${icon('shield')}<b>+${tot.shield}</b></span>`}<span class="fx draw" title="Столько карт будет взято после этого хода битвы — в следующую руку">${icon('draw')}<b>след. ход ${nextDraw}</b></span>${tot.top ? `<span class="fx top">${icon('top')}<b>${tot.top}</b></span>` : ''}${tot.ret.length ? `<span class="fx ret">${icon('ret')}<b>${tot.ret.length}</b></span>` : ''}${tot.dice.length ? `<span class="fx dice" title="Бросок кубика при розыгрыше">${icon('dice')}<b>${tot.dice.length}</b></span>` : ''}${tot.fixedDraw != null ? '<span class="bloodnote">Решающий удар: в конце хода — 0 карт</span>' : ''}${freeAt != null ? `<span style="color:#9ccff0">Пурга: ${f.cur.blizzardAny ? `карта №${freeAt + 1} без связки` : 'последняя карта без связки'}</span>` : ''}${tot.blood ? `<span class="bloodnote">Старшая Кровь: ${esc(COLOR_SHORT[tot.blood.color])} связь${tot.blood.off ? ' (подавлена)' : ''}</span>` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта — любого цвета</span>' : ''}` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта после первой — любого цвета</span>' : ''}</div>
+        <div class="totals">${tot ? `<span class="fx dmg">${icon('sword')}<b>${tot.dmg}</b></span>${mage ? `<span class="fx shield" data-tip="Энергия до и после комбинации">${icon('wisdom')}<b>${tot.energyStart}→${tot.energyEnd}</b></span><span class="fx barrier" data-tip="Барьер: снижает урон следующего хода противника">${icon('barrier')}<b>${tot.barrier || 0}</b></span>${tot.drawE ? `<span class="fx draw" data-tip="Добор + энергия (на этапе 4)">${icon('draw')}<b>+${tot.drawE}×эн.</b></span>` : ''}` : `<span class="fx shield">${icon('shield')}<b>+${tot.shield}</b></span>`}<span class="fx draw" data-tip="Столько карт будет взято после этого хода битвы — в следующую руку">${icon('draw')}<b>след. ход ${nextDraw}</b></span>${tot.top ? `<span class="fx top">${icon('top')}<b>${tot.top}</b></span>` : ''}${tot.ret.length ? `<span class="fx ret">${icon('ret')}<b>${tot.ret.length}</b></span>` : ''}${tot.dice.length ? `<span class="fx dice" data-tip="Бросок кубика при розыгрыше">${icon('dice')}<b>${tot.dice.length}</b></span>` : ''}${tot.fixedDraw != null ? '<span class="bloodnote">Решающий удар: в конце хода — 0 карт</span>' : ''}${freeAt != null ? `<span style="color:#9ccff0">Пурга: ${f.cur.blizzardAny ? `карта №${freeAt + 1} без связки` : 'последняя карта без связки'}</span>` : ''}${tot.blood ? `<span class="bloodnote">Старшая Кровь: ${esc(COLOR_SHORT[tot.blood.color])} связь${tot.blood.off ? ' (подавлена)' : ''}</span>` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта — любого цвета</span>' : ''}` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта после первой — любого цвета</span>' : ''}</div>
         ${rulesNow.length ? `<div class="rules-now">${rulesNow.join('')}</div>` : ''}
         ${myStage ? `<div style="display:flex;gap:8px">${btn({ id: 'fPlay', label: combo.length ? `Разыграть (${combo.length})` : (!p.hand.length ? 'Пропустить (рука пуста)' : !cErr ? 'Пропустить (нет разрешённых карт)' : 'Разыграть'), primary: true, why: cErr, key: 'Enter' })}${combo.length ? btn({ id: 'fClear', label: 'Сбросить выбор', key: 'Backspace' }) : ''}</div>` : ''}
         ${lastCombo}
     </div>
     <div class="me" style="grid-column:${meCol};grid-row:2">
         <div class="wit panel" id="fWit" style="border-color:${SCHOOLS[ps.school].color}">
-            <div class="fchar-head"><span>${esc(ps.name)} · ${esc(SCHOOLS[ps.school].name)}</span><button type="button" class="pl-info" data-fschool="1" aria-label="Подробности о персонаже ${esc(ps.name)}" title="Способность и развитие персонажа">?</button></div>
+            <div class="fchar-head"><span>${esc(ps.name)} · ${esc(SCHOOLS[ps.school].name)}</span><button type="button" class="pl-info" data-fschool="1" aria-label="Подробности о персонаже ${esc(ps.name)}" data-tip="Способность и развитие персонажа">?</button></div>
             <div class="bigstat">
-                ${isMage(ps) ? `<span class="c-shield" title="Энергия: тратится на доп. эффекты карт; урон её не снижает">${icon('wisdom')}${ps.shield}<small>энергия (макс. 4)</small></span><span title="Барьер: снижает урон следующего хода противника">${icon('barrier')}${ps.barrier || 0}<small>барьер</small></span>`
-                    : `<span class="c-shield">${icon('shield')}${ps.shield}<small>щит (макс. ${ps.skills.defense >= 4 ? 4 : ps.skills.defense})</small></span>${ps.barrier ? `<span title="Барьер: снижает урон следующего хода противника">${icon('shield')}${ps.barrier}<small>барьер</small></span>` : ''}`}
+                ${isMage(ps) ? `<span class="c-shield" data-tip="Энергия: тратится на доп. эффекты карт; урон её не снижает">${icon('wisdom')}${ps.shield}<small>энергия (макс. 4)</small></span><span data-tip="Барьер: снижает урон следующего хода противника">${icon('barrier')}${ps.barrier || 0}<small>барьер</small></span>`
+                    : `<span class="c-shield">${icon('shield')}${ps.shield}<small>щит (макс. ${ps.skills.defense >= 4 ? 4 : ps.skills.defense})</small></span>${ps.barrier ? `<span data-tip="Барьер: снижает урон следующего хода противника">${icon('shield')}${ps.barrier}<small>барьер</small></span>` : ''}`}
                 <span>${icon('deck')}${ps.deckCount}<small>колода</small></span>
-                <span class="next-draw-stat" title="Предпросмотр добора в конце текущего хода битвы, с учётом комбинации и ограничений">${icon('draw')}${nextDraw}<small>карт в след. руку</small></span>
+                <span class="next-draw-stat" data-tip="Предпросмотр добора в конце текущего хода битвы, с учётом комбинации и ограничений">${icon('draw')}${nextDraw}<small>карт в след. руку</small></span>
             </div>
             <div class="life-note">${isMage(ps) ? 'Урон не тратит энергию; сначала расходуется барьер, затем карты колоды и руки.' : `Жизнь ведьмака = колода + рука: ${ps.deckCount + ps.handCount}`}</div>
             <div class="fight-spec"><b>Специализация: ${esc(SCHOOLS[ps.school].spec)} · уровень ${ps.skills.spec}</b><span>${esc(schoolAbility(ps.school, v.balance || 'classic') || 'Нет активного эффекта специализации.')}</span></div>
@@ -257,7 +257,7 @@ export function renderFight() {
     const logToggle = el.querySelector('[data-fight-log]'); if (logToggle) logToggle.onclick = () => { S.ui.fightLogOpen = !S.ui.fightLogOpen; renderFight(); };
     for (const b of el.querySelectorAll('[data-fschool]')) b.onclick = (e) => {
         e.stopPropagation();
-        openViewer(`${ps.name} — ${SCHOOLS[ps.school].school}`, schoolInfoHtml(ps.school, { skills: ps.skills, balance: v.balance || 'classic' }));
+        openViewer(`${ps.name} — ${SCHOOLS[ps.school].school}`, schoolInfoHtml(ps.school, { skills: ps.skills, level: ps.level, balance: v.balance || 'classic' }));
     };
     const monCard = el.querySelector('#fMonCard');
     if (monCard && !duel) {
@@ -306,8 +306,8 @@ function oppPanel(v, f, q, col) {
     let turn = '';
     if (onTurn) {
         const chips = [];
-        for (const id of f.usedElixirs || []) { const nm = potionName(v, q, id); chips.push(`<span class="turnbadge" title="${esc(nm)}">${icon('elixir', 'c-forest')} ${esc(nm)}</span>`); }
-        for (const id of f.usedBombs || []) chips.push(`<span class="turnbadge" title="${esc(bombOf(id).text)}">${icon('bomb', 'c-bomb')} ${esc(bombOf(id).name)}</span>`);
+        for (const id of f.usedElixirs || []) { const nm = potionName(v, q, id); chips.push(`<span class="turnbadge" data-tip="${esc(nm)}">${icon('elixir', 'c-forest')} ${esc(nm)}</span>`); }
+        for (const id of f.usedBombs || []) chips.push(`<span class="turnbadge" data-tip="${esc(bombOf(id).text)}">${icon('bomb', 'c-bomb')} ${esc(bombOf(id).name)}</span>`);
         if (f.once && f.once.spec) chips.push(`<span class="turnbadge">${icon('spec')} Специализация</span>`);
         if (f.once && f.once.wCiri) chips.push(`<span class="turnbadge">${icon('trophy')} Трофей Цири</span>`);
         for (const mid of q.mutagens || []) if (f.once && f.once['m' + mid]) chips.push(`<span class="turnbadge">${icon('elixir')} ${esc(mutagenName(v, q, mid))}</span>`);
@@ -322,7 +322,7 @@ function oppPanel(v, f, q, col) {
                 <span class="c-shield">${icon(isMage(q) ? 'wisdom' : 'shield')}${q.shield}<small>${isMage(q) ? 'энергия' : 'щит'}</small></span>${q.barrier ? `<span>${icon('barrier')}${q.barrier}<small>барьер</small></span>` : ''}
                 <span>${icon('deck')}${q.deckCount}<small>колода</small></span>
                 <span>${icon('hand')}${q.handCount}<small>рука</small></span>
-                <span title="${esc(q.elixirs.length ? q.elixirs.map(id => potionName(v, q, id) + ((q.recipes || []).includes(id.split('#')[0]) ? ' (улучш.)' : '')).join(', ') : 'Эликсиров нет')}">${icon('elixir', 'c-forest')}${q.elixirs.length}<small>${esc(elixirCategory(v, q).toLowerCase())}</small></span>
+                <span data-tip="${esc(q.elixirs.length ? q.elixirs.map(id => potionName(v, q, id) + ((q.recipes || []).includes(id.split('#')[0]) ? ' (улучш.)' : '')).join(', ') : 'Эликсиров нет')}">${icon('elixir', 'c-forest')}${q.elixirs.length}<small>${esc(elixirCategory(v, q).toLowerCase())}</small></span>
             </div>
             <div style="font-size:12px;color:var(--dim);text-align:center">Жизнь = колода + рука: ${q.deckCount + q.handCount} · сброс: ${q.discard.length}</div>
             ${tro ? `<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center">${tro}</div>` : ''}

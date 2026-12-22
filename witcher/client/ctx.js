@@ -48,7 +48,7 @@ function attr(s) {
  *  because disabled buttons do not receive pointer events everywhere). title — the tooltip;
  *  for an icon-only button (no label) it is also the aria-label. */
 export function btn({ id, label, why = null, primary = false, small = false, icon = '', key = '', data = '', title = '' }) {
-    const t = title ? ` title="${attr(title)}"` : '';
+    const t = title ? ` data-tip="${attr(title)}"` : '';
     const aria = title && !label ? ` aria-label="${attr(title)}"` : '';
     const b = `<button class="btn ${primary ? 'primary' : ''} ${small ? 'small' : ''}" ${id ? `id="${id}"` : ''} ${data}${t}${aria} ${why ? 'disabled' : ''}>${icon}${label}${key ? ` <kbd>${key}</kbd>` : ''}</button>`;
     return why ? `<span class="whywrap" data-why="${attr(why)}">${b}</span>` : b;

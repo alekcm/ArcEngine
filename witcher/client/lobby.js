@@ -36,7 +36,7 @@ export function renderLobby() {
         const open = sc.base || (L.settings.exp || []).includes(sc.exp);
         const cls = k === mySchool ? 'sel' : (taken.has(k) || !open) ? 'taken' : '';
         const why = !open ? `Включите дополнение ${SCHOOL_NEEDS[sc.exp] || ''}` : taken.has(k) ? 'Уже выбрано другим игроком' : '';
-        return `<div class="school ${cls}" data-school="${k}" style="--sc:${sc.color}" ${why ? `title="${esc(why)}"` : ''}><div class="school-head"><img class="school-token" src="assets/tokens/${k}.png" alt=""><b>${esc(sc.mage ? `${sc.hero} · ${sc.school.toLowerCase()}` : sc.school)}</b><button class="school-info" type="button" data-school-info="${k}" aria-label="Подробнее о ${esc(sc.hero)}" title="Способность и эффекты уровней специализации">?</button></div>${!open ? '<small class="school-locked">Нужно дополнение</small>' : ''}</div>`;
+        return `<div class="school ${cls}" data-school="${k}" style="--sc:${sc.color}" ${why ? `title="${esc(why)}"` : ''}><div class="school-head"><img class="school-token" src="assets/tokens/${k}.png" alt=""><b>${esc(sc.mage ? `${sc.hero} · ${sc.school.toLowerCase()}` : sc.school)}</b><button class="school-info" type="button" data-school-info="${k}" aria-label="Подробнее о ${esc(sc.hero)}" data-tip="Способность и эффекты уровней специализации">?</button></div>${!open ? '<small class="school-locked">Нужно дополнение</small>' : ''}</div>`;
     }).join('');
     const seats = L.seats.map(s => `<div class="seat" style="--sc:${SCHOOLS[s.school].color}"><span class="dot"></span><span class="nm">${s.bot ? icon('bot') + ' ' : ''}${esc(s.name)}</span><span class="tag ${s.host ? 'host' : ''}">${s.host ? 'хозяин' : s.bot ? 'бот' : s.online ? 'в сети' : 'не в сети'} · ${esc(SCHOOLS[s.school].name)}</span>${isHost && s.id !== S.you ? btn({ label: '', icon: icon('close'), small: true, data: `data-kick="${s.id}"` }) : ''}</div>`).join('');
     const solo = L.seats.length === 1;
@@ -56,7 +56,7 @@ export function renderLobby() {
             <div style="color:var(--dim);font-size:13px;margin-bottom:8px">${legendOpts(L.settings.exp) ? (solo ? 'Одиночная «Легендарная охота»: победите легендарного монстра, пока не кончились карты его перемещения.' : `${L.seats.length} игрока(ов): цель — победить легендарного монстра.`) : solo ? 'Одиночная игра (по правилам соло: 3 монстра I–III, победа — убить всех и получить трофей навыка).' : `${L.seats.length} игрока(ов): цель — 4 трофея.`}</div>
             ${balanceHtml(L, isHost)}
             ${modeHtml(L, isHost)}
-            ${isHost ? `<label class="check ${mode === 'mmr' ? 'locked' : ''}" title="${mode === 'mmr' ? 'Первый игрок определяется случайно в MMR' : ''}"><input type="checkbox" id="lRandom" ${mode === 'mmr' || L.settings.randomFirst ? 'checked' : ''} ${mode === 'mmr' ? 'disabled' : ''}> Случайный первый игрок</label>
+            ${isHost ? `<label class="check ${mode === 'mmr' ? 'locked' : ''}" data-tip="${mode === 'mmr' ? 'Первый игрок определяется случайно в MMR' : ''}"><input type="checkbox" id="lRandom" ${mode === 'mmr' || L.settings.randomFirst ? 'checked' : ''} ${mode === 'mmr' ? 'disabled' : ''}> Случайный первый игрок</label>
 ` : '<div style="color:var(--dim)">Настройки выбирает хозяин стола.</div>'}
             <h3>Дополнения</h3>
             <div class="exp">${EXPANSIONS.filter(([id]) => id === 'legendary').map(([id, n, d]) => {
@@ -65,7 +65,7 @@ export function renderLobby() {
                 const mmrLock = mode === 'mmr' && id === 'legendary';
                 const disabled = !ready || !isHost || mmrLock;
                 const title = mmrLock ? 'Легендарная охота обязательна в игре на MMR' : why;
-                return `<label class="check ${mmrLock ? 'locked' : ''}" style="${ready ? '' : 'opacity:.5'}" title="${esc(title)}"><input type="checkbox" data-exp="${id}" ${(L.settings.exp || []).includes(id) ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span><b>${n}</b> — ${d}</span></label>${legendParts(L, isHost, solo)}`;
+                return `<label class="check ${mmrLock ? 'locked' : ''}" style="${ready ? '' : 'opacity:.5'}" data-tip="${esc(title)}"><input type="checkbox" data-exp="${id}" ${(L.settings.exp || []).includes(id) ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span><b>${n}</b> — ${d}</span></label>${legendParts(L, isHost, solo)}`;
             }).join('')}
             <div style="margin-top:4px">«По следу монстра», «Цири и доп. события», «Чародеи» и «Скеллиге» всегда включены.</div></div>
             ${isHost && L.saves && L.saves.length ? `<h3>Сохранённые партии</h3><div class="saves">${L.saves.slice(0, 16).map(n => btn({ label: esc(n), small: true, data: `data-load="${esc(n)}"`, icon: icon('save') })).join('')}</div>` : ''}
@@ -136,7 +136,7 @@ function trailParts(L, isHost) {
     return `<div class="subexp ${on ? '' : 'off'}">${TRAIL_PARTS.map(t => {
         const id = 'trail:' + t.id;
         const why = !on ? 'Сначала включите «По следу монстра»' : !isHost ? 'Дополнения выбирает хозяин стола' : '';
-        return `<label class="check" title="${esc(why)}"><input type="checkbox" data-exp="${id}" ${on && exp.includes(id) ? 'checked' : ''} ${on && isHost ? '' : 'disabled'}><span><b>${esc(t.name)}</b> — ${esc(t.text)}</span></label>`;
+        return `<label class="check" data-tip="${esc(why)}"><input type="checkbox" data-exp="${id}" ${on && exp.includes(id) ? 'checked' : ''} ${on && isHost ? '' : 'disabled'}><span><b>${esc(t.name)}</b> — ${esc(t.text)}</span></label>`;
     }).join('')}</div>`;
 }
 
@@ -149,8 +149,8 @@ function legendParts(L, isHost, solo) {
     const exp = L.settings.exp || [];
     const why = !on ? 'Сначала включите «Легендарную охоту»' : !isHost ? 'Дополнения выбирает хозяин стола' : '';
     const opt = (v, t, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${esc(t)}</option>`;
-    return `<div class="subexp ${on ? '' : 'off'}" title="${esc(mmr ? 'Легендарная охота обязательна в игре на MMR' : why)}">
-        <label class="check ${mmr ? 'locked' : ''}" title="${esc(mmr ? 'В MMR используется стандартный вариант охоты' : '')}"><input type="checkbox" data-exp="legendary:A" ${on && exp.includes('legendary:A') ? 'checked' : ''} ${quickDis}><span><b>Быстрая игра</b> — заменяет соотношение брони к трофеям у Легендарного монстра с ${ARMOR.B.join('/')} на ${ARMOR.A.join('/')}</span></label>
+    return `<div class="subexp ${on ? '' : 'off'}" data-tip="${esc(mmr ? 'Легендарная охота обязательна в игре на MMR' : why)}">
+        <label class="check ${mmr ? 'locked' : ''}" data-tip="${esc(mmr ? 'В MMR используется стандартный вариант охоты' : '')}"><input type="checkbox" data-exp="legendary:A" ${on && exp.includes('legendary:A') ? 'checked' : ''} ${quickDis}><span><b>Быстрая игра</b> — заменяет соотношение брони к трофеям у Легендарного монстра с ${ARMOR.B.join('/')} на ${ARMOR.A.join('/')}</span></label>
         <div class="legsel"><label>Легендарный монстр</label><select data-legsel="mon" ${dis}>${opt('', 'Случайный', !o || !o.mon)}${LEGENDS.map(l => opt(l.key, `${l.name} · старт в локации ${l.start}`, o && o.mon === l.key)).join('')}</select></div>
         ${solo ? `<div class="legsel"><label>Сложность одиночной игры</label><select data-legsel="solo" ${dis}>${Object.keys(SOLO_MOVES).map(k => opt(k, `${SOLO_NAME[k]} — ${SOLO_MOVES[k]} карт перемещения`, (o ? o.solo : 'normal') === k)).join('')}</select></div>` : ''}
     </div>`;
@@ -160,7 +160,7 @@ function legendParts(L, isHost, solo) {
 function magesParts(L, isHost) {
     const exp = L.settings.exp || [];
     const on = exp.includes('mages'), dis = on && isHost ? '' : 'disabled';
-    return `<div class="subexp ${on ? '' : 'off'}" title="${on ? '' : 'Сначала включите «Чародеи»'}">
+    return `<div class="subexp ${on ? '' : 'off'}" data-tip="${on ? '' : 'Сначала включите «Чародеи»'}">
         <label class="check"><input type="checkbox" data-exp="mages:koshchei" ${on && exp.includes('mages:koshchei') ? 'checked' : ''} ${dis}><span><b>Кащей</b> — монстр III уровня: фиолетовые эффекты не действуют; с уязвимостями — своя большая карта</span></label>
     </div>`;
 }
@@ -168,20 +168,20 @@ function magesParts(L, isHost) {
 /** Balance choice: the printed rules or the alternative balance (a separate setting, not a house rule). */
 function balanceHtml(L, isHost) {
     const active = L.settings.balance || 'classic';
-    return `<h3>Баланс</h3><div class="modes">${Object.entries(BALANCES).map(([id, b]) => `<button class="mode ${active === id ? 'on' : ''}" data-balance="${id}" ${isHost ? '' : 'disabled'} title="${esc(b.text)}"><b>${esc(b.name)}</b><small>${esc(b.text)}</small></button>`).join('')}</div>`;
+    return `<h3>Баланс</h3><div class="modes">${Object.entries(BALANCES).map(([id, b]) => `<button class="mode ${active === id ? 'on' : ''}" data-balance="${id}" ${isHost ? '' : 'disabled'} data-tip="${esc(b.text)}"><b>${esc(b.name)}</b><small>${esc(b.text)}</small></button>`).join('')}</div>`;
 }
 
 /** Game creation mode: «Кастомная игра» (house rules toggled freely) or «Игра на MMR» (all on). */
 function modeHtml(L, isHost) {
     const mode = L.settings.mode || 'custom';
     const rules = L.settings.rules || {};
-    const tabs = Object.entries(GAME_MODES).map(([id, m]) => `<button class="mode ${mode === id ? 'on' : ''}" data-mode="${id}" ${isHost ? '' : 'disabled'} title="${esc(m.text)}"><b>${esc(m.name)}</b><small>${esc(m.text)}</small></button>`).join('');
+    const tabs = Object.entries(GAME_MODES).map(([id, m]) => `<button class="mode ${mode === id ? 'on' : ''}" data-mode="${id}" ${isHost ? '' : 'disabled'} data-tip="${esc(m.text)}"><b>${esc(m.name)}</b><small>${esc(m.text)}</small></button>`).join('');
     const alt = (L.settings.balance || 'classic') === 'alt';
     const list = HOUSE_RULES.map(r => {
         const locked = !isHost || mode === 'mmr' || false;
         const why = mode === 'mmr' ? 'В игре на MMR все правила стола включены' : !isHost ? 'Настройки выбирает хозяин стола' : '';
         const on = !!rules[r.id] && !false;
-        return `<label class="check rule ${locked ? 'locked' : ''}" title="${esc(why)}"><input type="checkbox" data-rule="${r.id}" ${on ? 'checked' : ''} ${locked ? 'disabled' : ''}><span><b>${esc(r.name)}</b> — ${esc(r.text)}${r.needsText ? `<em>${esc(r.needsText)}</em>` : ''}</span></label>`;
+        return `<label class="check rule ${locked ? 'locked' : ''}" data-tip="${esc(why)}"><input type="checkbox" data-rule="${r.id}" ${on ? 'checked' : ''} ${locked ? 'disabled' : ''}><span><b>${esc(r.name)}</b> — ${esc(r.text)}${r.needsText ? `<em>${esc(r.needsText)}</em>` : ''}</span></label>`;
     }).join('');
     return `<div class="modes">${tabs}</div><div class="rules">${list}</div>`;
 }

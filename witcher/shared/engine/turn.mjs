@@ -135,7 +135,7 @@ STEPS.levelCheck = (state, step) => {
         // The alternative balance: the character level grants neither cards nor mutagens —
         // the mutagen pick lives on the Alchemy skill (2 of 5), the cards on combat draws.
         if (altOn(state)) {
-            log(state, `${p.name} достигает ${p.level}-го уровня ведьмака — по альтернативному балансу без карт и мутагенов`, { kind: 'level' });
+            log(state, `${p.name} достигает ${p.level}-го уровня ведьмака`, { kind: 'level' });
             fx(state, { k: 'level', seat: p.seat, v: p.level });
             continue;
         }

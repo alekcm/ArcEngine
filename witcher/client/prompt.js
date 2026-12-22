@@ -171,7 +171,7 @@ function renderRow(el, pr) {
         const slot = Number(o.id), id = row[slot];
         if (!id) return '';
         const cost = o.cost != null ? o.cost : Math.max(0, CARDS[id].cost + ROW_MODS[slot]);
-        return `<div class="buyslot ${o.disabled ? 'dis' : ''}" data-c="${esc(o.id)}" ${o.disabled ? `title="${esc(o.hint || 'Недоступно')}"` : ''}>
+        return `<div class="buyslot ${o.disabled ? 'dis' : ''}" data-c="${esc(o.id)}" ${o.disabled ? `data-tip="${esc(o.hint || 'Недоступно')}"` : ''}>
             ${actionCard(id, { cls: 'buy ' + (o.disabled ? 'no' : 'pick'), cost })}
             <div class="buycap">${o.disabled ? esc(o.hint || 'Недоступно') : o.burn ? 'убрать из игры 1 карту' : ''}</div></div>`;
     }).join('');
@@ -247,7 +247,7 @@ function renderEvent(el, pr) {
         : choose ? `<p style="color:var(--dim)">Выберите вариант: щёлкните строку на карте или кнопку.${open ? ' Эффекты последствий открыты (правило стола), описание — после выбора.' : ''}</p>` : '';
     // «Продолжение истории» по квесту: предыдущая карта цепочки (та, что выдала квест)
     // — слева, поменьше и приглушённая, под краем главной карты.
-    const prevCard = pr.prev && pr.prev !== pr.card ? `<div class="evprev" title="Предыдущая карта цепочки">${eventCard(pr.prev, { stage: 'full', mage: isMage(S.view.players[pr.seat]) })}</div>` : '';
+    const prevCard = pr.prev && pr.prev !== pr.card ? `<div class="evprev" data-tip="Предыдущая карта цепочки">${eventCard(pr.prev, { stage: 'full', mage: isMage(S.view.players[pr.seat]) })}</div>` : '';
     el.innerHTML = `<div class="box evbox-wrap">${prevCard}${card}<div class="evside"><h2>${esc(pr.title || 'Событие')}</h2>${sub}<div class="opts">${opts}</div><div class="foot">${S.view?.fight ? btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') }) : ''}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div></div>`;
     const deckB = $('pDeck'); if (deckB) deckB.onclick = () => openMyDeck();
     $('pFold').onclick = () => { S.ui.folded = true; renderPrompt(); };

@@ -20,7 +20,7 @@ export function renderTutorial() {
     root.dataset.lessonKey = key;
     const progress = `Ход ${lesson.turn} из ${lesson.turns} · задание ${lesson.n} из ${lesson.total}`;
     root.innerHTML = folded
-        ? `<button class="tutorial-tab" type="button" aria-expanded="false" title="Показать обучение">${progress} · ${esc(lesson.title)}</button>`
+        ? `<button class="tutorial-tab" type="button" aria-expanded="false" data-tip="Показать обучение">${progress} · ${esc(lesson.title)}</button>`
         : `<section class="tutorial-card" aria-live="polite">
             <header><b>${progress}</b><button type="button" class="tutorial-fold" aria-label="Свернуть обучение" aria-expanded="true">−</button></header>
             <div class="tutorial-bar"><i style="width:${Math.round(100 * (lesson.turn - 1 + (lesson.n - 1) / lesson.total) / lesson.turns)}%"></i></div>

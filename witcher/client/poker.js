@@ -105,7 +105,7 @@ function comboDice(dice, rank) {
     return dice.slice();
 }
 export function pokerHintHtml(curRank = -1) {
-    return `<div class="poker-hints" aria-label="Комбинации покера на костях">${POKER_EXAMPLES.map((dice, r) => `<div class="ph-item${r === curRank ? ' cur' : ''}" title="${esc(POKER_NAMES[r])}: ${dice.join('–')}"><span class="ph-name">${esc(POKER_NAMES[r])}</span><span class="ph-dice">${comboDice(dice, r).map(flatFace).join('')}</span></div>`).join('')}</div>`;
+    return `<div class="poker-hints" aria-label="Комбинации покера на костях">${POKER_EXAMPLES.map((dice, r) => `<div class="ph-item${r === curRank ? ' cur' : ''}" data-tip="${esc(POKER_NAMES[r])}: ${dice.join('–')}"><span class="ph-name">${esc(POKER_NAMES[r])}</span><span class="ph-dice">${comboDice(dice, r).map(flatFace).join('')}</span></div>`).join('')}</div>`;
 }
 
 export function renderPoker(events = []) {
