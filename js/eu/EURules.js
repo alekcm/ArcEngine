@@ -5006,10 +5006,10 @@ EURules.sweepHreAreas = sweepHreAreas;
 EURules.provinceOwners = provinceOwners;
 EURules.provinceOwnerId = provinceOwnerId;
 EURules.areaLeftHre = areaLeftHre;
-EURules.ownsAllProvinces = function ownsAllProvinces(state, realmId, area) {
+EURules.ownsAllProvinces = function ownsAllProvinces(state, realmId, area, allRows = null) {
     const key = String(area || '').toUpperCase();
     if (!key) return false;
-    const rows = EUSiege.provinces(state).filter(p => String(p.area || '').toUpperCase() === key);
+    const rows = (allRows || EUSiege.provinces(state)).filter(p => String(p.area || '').toUpperCase() === key);
     if (!rows.length) return false;
     const seen = new Set();
     for (const row of rows) {
@@ -23057,9 +23057,12 @@ function cardSkillTotal(mat, field) {
 /** The Areas where the Realm Owns every Province — the Areas ADM-02, ADM-04 and
  * ADM-07 are printed to use (§7.6, "Use in Areas where you Own all Provinces"). */
 function cardFullAreas(state, mat) {
+    // One Province table for the whole Area list: asking ownsAllProvinces per
+    // Area used to rebuild every Province row (~150 times) for one card.
+    const rows = EUSiege.provinces(state);
     return EUGeography.snapshot(state).areas
         .map(a => a.name)
-        .filter(a => !EURules.isOffLimits(state, a) && EURules.ownsAllProvinces(state, mat.id, a))
+        .filter(a => !EURules.isOffLimits(state, a) && EURules.ownsAllProvinces(state, mat.id, a, rows))
         .sort();
 }
 
@@ -23206,11 +23209,11 @@ function cardResearch(state, mat, faceIdea, opts) {
  * one more for entering a Hostile or Distant Area or crossing a mountain border
  * (the card's own text). Movement ends at the first such Area, since a Battle is
  * triggered — a route that walks through one is not a route. */
-function forcedMarchRoute(state, mat, from, to) {
-    const start = EUGeography.areaName(from, state), goal = EUGeography.areaName(to, state);
-    if (!start || !goal) return { ok: false, reason: 'такой области на карте нет' };
-    if (start === goal) return { ok: false, reason: 'армия уже там' };
-    const status = peaceAreaStatus(state, mat);
+/** The whole March map from one army in one move: distances and the way back.
+ *  The card asks every Area at once, so the search runs per army, never per
+ *  target — `forcedMarchRoute` reuses it when the caller already has it. */
+function forcedMarchDistances(state, mat, from, status) {
+    const start = EUGeography.areaName(from, state);
     const limit = EURulesData.CARD.FORCED_MARCH_SPACES;
     const dist = new Map([[start, 0]]), prev = new Map();
     const queue = [start];
@@ -23229,13 +23232,26 @@ function forcedMarchRoute(state, mat, from, to) {
             if (cost > limit) continue;
             if (!dist.has(next) || dist.get(next) > cost) {
                 dist.set(next, cost); prev.set(next, area);
-                if (!queue.includes(next) && next !== goal) queue.push(next);
+                if (!queue.includes(next)) queue.push(next);
             }
         }
     }
+    return { dist, prev, start, limit };
+}
+function forcedMarchRoute(state, mat, from, to, status = peaceAreaStatus(state, mat), reach = null) {
+    const start = EUGeography.areaName(from, state), goal = EUGeography.areaName(to, state);
+    if (!start || !goal) return { ok: false, reason: 'такой области на карте нет' };
+    if (start === goal) return { ok: false, reason: 'армия уже там' };
+    const { dist, prev, limit } = reach || forcedMarchDistances(state, mat, from, status);
     if (!dist.has(goal)) return { ok: false, reason: `цель дальше ${limit} переходов форсированного марша` };
     const path = [goal];
-    while (path[0] !== start) path.unshift(prev.get(path[0]));
+    while (path[0] !== start) {
+        const back = prev.get(path[0]);
+        // A broken chain must refuse, never spin: unshift(undefined) would grow
+        // the path forever without ever reaching the start.
+        if (back === undefined) return { ok: false, reason: 'путь марша не найден' };
+        path.unshift(back);
+    }
     // "The Army may not contain more Artillery Units than Cavalry Units."
     const army = armyAt(mat, from);
     if (!army || army.onMap === false) return { ok: false, reason: 'в этой области нет вашей армии' };
@@ -23946,14 +23962,17 @@ EURules.cardDecisions = function cardDecisions(state, seat, face) {
                     unpickedIdeas(state, 'adm').concat(unpickedIdeas(state, 'dip'), unpickedIdeas(state, 'mil')), 1, { optional: true })] });
         }
     } else if (face.group === 'MIL-01') {
+        const names = EUGeography.snapshot(state).areas.map(a => a.name);
+        const status = peaceAreaStatus(state, mat);
         for (const army of mat.armies || []) {
             if (army.onMap === false || !(army.units || []).some(u => EURulesData.ARMY.LAND.includes(u.type) && u.count > 0)) continue;
             const where = EUGeography.areaName(army.where, state);
             if (!where) continue;
             const goals = [];
-            for (const name of EUGeography.snapshot(state).areas.map(a => a.name)) {
+            const reach = forcedMarchDistances(state, mat, where, status);
+            for (const name of names) {
                 if (name === where) continue;
-                if (forcedMarchRoute(state, mat, where, name).ok) goals.push(name);
+                if (forcedMarchRoute(state, mat, where, name, status, reach).ok) goals.push(name);
             }
             if (goals.length) variants.push({ id: 'march:' + where, label: 'Форсированный марш · ' + where,
                 choices: [target('to', 'Куда (до 4 переходов)', goals.sort())] });
@@ -23998,10 +24017,25 @@ EURules.cardDecisions = function cardDecisions(state, seat, face) {
             if (realms.length) variants.push({ id: 'cardinal', label: gift ? 'Подарить кардинала другой католической державе' : 'Получить кардинала', choices: [target('realm', 'Держава', realms.map(m => m.id), 1, { labels: Object.fromEntries(realms.map(m => [m.id, m.name])) })] });
         }
         const areas = EUGeography.snapshot(state).areas.filter(a => !EURules.isOffLimits(state, a.name));
-        const full = areas.filter(a => a.provinces.length && a.provinces.every(n => mat.towns.some(t => t.name === n && !t.occupiedBy))).map(a => a.name);
+        const townBy = new Map((mat.towns || []).map(t => [t.name, t]));
+        const full = areas.filter(a => a.provinces.length && a.provinces.every(n => { const t = townBy.get(n); return t && !t.occupiedBy; })).map(a => a.name);
         if (full.length) variants.push({ id: 'convert', label: 'Обратить свою область в государственную веру', choices: [target('area', 'Область', full)] });
-        const influence = areas.filter(a => !a.distant && scriptFaithMatches(EURules.faithOf(a.name, state), missionRealmFaith(state, mat.id))
-            && Object.values(state.mats).reduce((n, m) => n + influenceIn(m, a.name), 0) < EURulesData.DIPLO.INFLUENCE_MAX && (nprTownsIn(state, a.name).length || EUSiege.provinces(state).some(p => p.area === a.name && p.kind === 'vassal'))).map(a => a.name);
+        // The whole Area list is asked at once: the Province rows and the NPR
+        // town Areas are built once here, not once per Area (a full screen's
+        // worth of rebuilds made this card alone cost tens of milliseconds).
+        const rows = EUSiege.provinces(state);
+        const nprAreas = new Set();
+        if (typeof EUNpr !== 'undefined' && EUNpr) {
+            const seated = new Set(Object.values(/** @type {Record<string, any>} */ (state.mats || {})).filter(Boolean).map(m => m.id));
+            for (const realm of EUNpr.realms(state)) {
+                if (seated.has(realm.id)) continue;
+                for (const province of EUNpr.provinces(state, realm.id)) if (province.area) nprAreas.add(String(province.area).toUpperCase());
+            }
+        }
+        const faith = missionRealmFaith(state, mat.id);
+        const influence = areas.filter(a => !a.distant && scriptFaithMatches(EURules.faithOf(a.name, state), faith)
+            && Object.values(state.mats).reduce((n, m) => n + influenceIn(m, a.name), 0) < EURulesData.DIPLO.INFLUENCE_MAX
+            && (nprAreas.has(String(a.name).toUpperCase()) || rows.some(p => p.area === a.name && p.kind === 'vassal'))).map(a => a.name);
         if (influence.length) variants.push({ id: 'influence', label: 'Получить 2 влияния в области своей религии', choices: [target('area', 'Область', influence)] });
     } else if (face.group === 'MIL-05') {
         if (!mat.display.some(d => cardById(d.id)?.group === 'MIL-05')) {
@@ -25290,14 +25324,23 @@ EURules.navalTargets = function navalTargets(state, seat) {
             for (const key of frontier) {
                 for (const n of spaceNeighbours(state, key)) {
                     if (seen.has(n)) continue;
-                    if (navalRoute(state, seat, mat, start, n)) {
+                    const port = portOfKey(state, n);
+                    if (port) {
+                        // An enemy Port is never entered — not even as a target.
+                        if (!friendlyPort(state, mat, port)) { seen.add(n); continue; }
                         seen.add(n);
                         next.push(n);
-                        const zone = portOfKey(state, n) ? null : n;
-                        const slots = zone ? (EUGeography.sea(zone) || {}).slots || 0 : 0;
-                        out.push({ from: start, to: n, battle: !!zone && hostileZone(state, seat, zone),
-                            slots });
+                        out.push({ from: start, to: n, battle: false,
+                            slots: 0 });
+                        continue;
                     }
+                    seen.add(n);
+                    // One BFS with the navalRoute rules: a Hostile Zone may be
+                    // the destination (the battle), never an intermediate hop.
+                    const hostile = hostileZone(state, seat, n);
+                    const slots = (EUGeography.sea(n) || {}).slots || 0;
+                    out.push({ from: start, to: n, battle: hostile, slots });
+                    if (!hostile) next.push(n);
                 }
             }
             frontier = next;

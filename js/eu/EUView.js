@@ -275,6 +275,9 @@ const EUView = {
                 const mat = state.mats[seat] || {};
                 const enemies = EUNpr.enemiesOf(state, mat.id);
                 const mine = (mat.armies || []).filter(a => a.onMap !== false).map(a => a.where);
+                // One Province table for every defender question: the occupied
+                // callback below used to rebuild all Province rows per Enemy×Area.
+                const provinceRows = enemies.length && mine.length ? EUSiege.provinces(state) : null;
                 const rows = enemies.map(id => ({
                     id,
                     name: (EUNpr.realmById(id) || {}).name || id,
@@ -285,7 +288,7 @@ const EUView = {
                         const realm = EUNpr.realmById(id) || {};
                         const ally = Object.values(state.mats).some(m => (m.activeAllies || []).some(a => (a.realm || a) === id));
                         const d = EUNpr.defenders(state, id, where, {
-                            ally, occupied: name => EUSiege.provinces(state)
+                            ally, occupied: name => (provinceRows || EUSiege.provinces(state))
                                 .some(p => String(p.name).toLowerCase() === String(name).toLowerCase() && p.occupiedBy),
                         });
                         return { units: d.units, mc: d.mc, ally: d.ally,
