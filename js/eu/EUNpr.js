@@ -133,7 +133,14 @@ const EUNpr = {
         const id = typeof stateOrScenario === 'string' ? stateOrScenario
             : (stateOrScenario.opts && stateOrScenario.opts.scenario);
         if (!id || typeof EU_DATA === 'undefined' || !EU_DATA.scenarios) return null;
-        return (EU_DATA.scenarios.scenarios || []).find(x => x.id === id) || null;
+        // The scenario record is data-pure over its id: resolved once, dropped
+        // when EU_DATA itself is replaced (a fresh page loads fresh data).
+        if (this._scnData !== EU_DATA.scenarios) {
+            this._scnData = EU_DATA.scenarios;
+            this._scnCache = new Map();
+        }
+        if (!this._scnCache.has(id)) this._scnCache.set(id, (EU_DATA.scenarios.scenarios || []).find(x => x.id === id) || null);
+        return this._scnCache.get(id);
     },
 
     claimedProvinces(state) {
@@ -153,9 +160,22 @@ const EUNpr = {
     /** @returns {any} */
     realmById(id) {
         if (String(id).startsWith('dnpr-')) return { id, name: 'Independent DNPR · ' + id.slice(5), capitalArea: null, tax1444: null, tax1618: null };
-        return this.realms().find(r => r.id === id)
+        // The printed record never depends on the live State — only on the
+        // imported data — so it is resolved once per id. The entry is dropped
+        // whenever EU_DATA itself is replaced (a fresh page loads fresh data).
+        if (this._rbData !== (typeof EU_DATA !== 'undefined' ? EU_DATA.realms : undefined)
+            || this._rbScnData !== (typeof EU_DATA !== 'undefined' ? EU_DATA.scenarios : undefined)) {
+            this._rbData = typeof EU_DATA !== 'undefined' ? EU_DATA.realms : undefined;
+            this._rbScnData = typeof EU_DATA !== 'undefined' ? EU_DATA.scenarios : undefined;
+            this._rbCache = new Map();
+        }
+        const key = String(id);
+        if (this._rbCache.has(key)) return this._rbCache.get(key);
+        const found = this.realms().find(r => r.id === id)
             || (typeof EU_DATA !== 'undefined' && EU_DATA.scenarios?.scenarios || [])
                 .flatMap(s => s.rules?.asianBoardExtra?.realms || []).find(r => r.id === id) || null;
+        this._rbCache.set(key, found);
+        return found;
     },
 
     /**
@@ -621,8 +641,8 @@ const EUNpr = {
     },
 
     /** The Areas an NPR Owns Provinces in. */
-    areaNames(state, id) {
-        return [...new Set(this.provinces(state, id).map(p => p.area))];
+    areaNames(state, id, context = null) {
+        return [...new Set(this.provinces(state, id, context).map(p => p.area))];
     },
 
     /**

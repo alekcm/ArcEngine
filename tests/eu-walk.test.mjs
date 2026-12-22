@@ -734,6 +734,12 @@ test('обход: четыре раунда всеми командами, ка�
     };
     // A whole Turn of the chart, step by step, until the bot hands the clock over.
     for (let i = 0; i < 6 && state.turn.seat === 2; i++) botTurn({ t: 'botTurn' }, 0);
+    // The host's whole-Tick (botTurnAll) runs the whole Turn in one click; this
+    // walk drives the chart step by step on purpose, so the Tick is reached
+    // with the clock on a human seat — its printed answer there is the refusal.
+    state.turn.seat = 0;
+    act(0, { t: 'botTurnAll' }, { must: false, reached: true });
+    state.turn.seat = 2;
     // The commands of the chart a driven Turn does not always reach: a card of a
     // chart this slice does not carry, the score of node 8, the Event by the die,
     // the Pass that pays Bot Power, the defence and the siege.

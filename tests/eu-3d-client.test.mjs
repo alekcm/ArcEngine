@@ -249,7 +249,7 @@ test('host exposes the bot tick and closes orders after passing, even on a provi
     EUGame3D.select({ kind: 'province', name: 'London' });
     assert.deepEqual(c.calls.enabled.slice(-2), [{ action: 'siege', enabled: false }, { action: 'build', enabled: false }]);
     EUGame3D.action('bot');
-    assert.deepEqual(c.sent, [{ t: 'botTurn' }]);
+    assert.deepEqual(c.sent, [{ t: 'botTurnAll' }]);
 });
 
 test('card purchase and cleanup discard are distinct server intents', () => {

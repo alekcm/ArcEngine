@@ -54,7 +54,7 @@ const EUView = {
             'imperialAuthority', 'raiseAuthority', 'cardinal',
             'warOnNpr', 'defendNpr', 'defendNprSea', 'nprInvade',
             'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria',
-            'retire', 'botSeat', 'botTurn', 'botEvent', 'botCard', 'botScore', 'botSiege',
+            'retire', 'botSeat', 'botTurn', 'botTurnAll', 'botEvent', 'botCard', 'botScore', 'botSiege',
             'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
             'botNaval', 'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
             'botSpendInfluence', 'botMilestone', 'botRaid', 'botCleanseHeresy', 'botExplore', 'botClearUnrest', 'botCore',
@@ -92,6 +92,17 @@ const EUView = {
         const role = EURules.roleOf(state, seat);
         // Seat -1 is the observer: it has no hand, only the counts of the table.
         const own = seat >= 0;
+        // One pass serves both fields: moveOptions fills the blocked list in the
+        // same run it collects the legal targets — moveBlocked IS that list.
+        const movementBlocked = [];
+        const movement = EURules.moveOptions(state, seat, movementBlocked);
+        // warVictory is a pure read of the State and one War: one answer per
+        // War serves the peace panel, the war panel and every Term alike.
+        const victories = new Map();
+        const victoryOf = w => {
+            if (!victories.has(w)) victories.set(w, EURules.warVictory(state, w));
+            return victories.get(w);
+        };
         const result = {
             seq: state.seq,
             phase: state.phase,
@@ -197,7 +208,7 @@ const EUView = {
                                 : phaseCommand === 'nextPhase' ? 'К доходу' : 'Шаг ' + (state.turn.step || 'D'),
                     wars: wars.map(w => {
                         const enemy = w.attacker === mat.id ? w.defender : w.attacker;
-                        const victory = EURules.warVictory(state, w);
+                        const victory = victoryOf(w);
                         return {
                             enemy, name: EUNpr.realmById(enemy)?.name || enemy,
                             attacker: w.attacker,
@@ -207,11 +218,14 @@ const EUView = {
                             winner: victory.winner,
                             negotiations: available ? EURules.negotiatedPeaceOptions(state,w,seat) : [],
                             terms: Object.entries(EURules.PEACE_TERMS).map(([id, def]) => {
-                                const check = EURules.peaceCheck(state, w, mat.id, id);
+                                // Only the resolution seat ever reads the verdict: the
+                                // other seats' panels used to run a full peace check
+                                // (and a war victory) for every Term, every seat.
+                                const check = available ? EURules.peaceCheck(state, w, mat.id, id) : null;
                                 const human = Object.values(state.mats).some(m => m.id === enemy && !m.bot);
                                 const offer = id === 'white' && human && victory.winner !== mat.id;
                                 return { id, title: offer ? 'Предложить белый мир' : def.title, hint: def.hint,
-                                    ok: available && check.ok,
+                                    ok: available && !!check && check.ok,
                                     why: !inD ? 'Мир доступен только в шаге D' : state.contentEvent ? 'Сначала завершите текущее решение'
                                         : !available ? resolution.why || 'Сейчас не ваша очередь разрешать мир' : check.reason || '' };
                             }),
@@ -261,7 +275,7 @@ const EUView = {
                             // The Siege window's choices: which Provinces of this
                             // Area that Realm may siege right now (§9.8), with the
                             // printed Tax Value of each and the Island refusal.
-                            targets: EURules.siegeTargets(state, m, a.where).map(p => ({ name: p.name,
+                            targets: EURules.siegeTargets(state, m, a.where, rows).map(p => ({ name: p.name,
                                 tax: EUSiege.taxValue(p), size: p.size, capital: !!p.capital,
                                 blocked: p.blocked || null })) }))),
                     strengthOf: EURulesData.SIEGE.STRENGTH,
@@ -298,9 +312,12 @@ const EUView = {
                 // The NPRs a PR may still declare War on: every other Realm without
                 // a seat that has Provinces on the map.
                 const seats = new Set(Object.values(state.mats || {}).filter(Boolean).map(m => m.id));
+                // One read context for the whole NPR list: areaNames rebuilt
+                // every Realm's Province rows per row of this filter.
+                const othersRead = EUNpr.liveContext(state);
                 const others = EUNpr.realms(state)
                     .filter(r => !seats.has(r.id))
-                    .filter(r => EUNpr.areaNames(state, r.id).length)
+                    .filter(r => EUNpr.areaNames(state, r.id, othersRead).length)
                     .map(r => ({ id: r.id, name: r.name.replace('*', ''), tax: Number(r.tax1444) || 0 }))
                     .sort((a, b) => a.name.localeCompare(b.name));
                 return {
@@ -660,8 +677,7 @@ const EUView = {
             // The map of the table: the Areas each Realm holds and the battles
             // being fought. Dice and casualties are public, as on a real table.
             battles: (state.battles || []).filter(b => b.open || b.winner !== undefined).slice(-8).map(b => EURules.battleProjection(state,b,seat)),
-            movement: EURules.moveOptions(state,seat),
-            movementBlocked: EURules.moveBlocked(state,seat),
+            movement, movementBlocked,
             adjacency: state.adjacency || {},
             // The sea: Light Ships on Trade Protection slots, and the Final Scoring once
             // the game has ended (§4.7). Ships themselves are in `mats` armies.
@@ -686,7 +702,7 @@ const EUView = {
                 wars: (state.wars || []).map(w => {
                     const atk = Object.values(state.mats).find(m => m && m.id === w.attacker);
                     const def = Object.values(state.mats).find(m => m && m.id === w.defender);
-                    return { ...w, victory: EURules.warVictory(state, w),
+                    return { ...w, victory: victoryOf(w),
                         atkUnits: atk ? atk.armies.reduce((n, a) => n + a.units.filter(u => EURulesData.ARMY.LAND.includes(u.type)).reduce((k, u) => k + u.count, 0), 0) : 0,
                         defUnits: def ? def.armies.reduce((n, a) => n + a.units.filter(u => EURulesData.ARMY.LAND.includes(u.type)).reduce((k, u) => k + u.count, 0), 0) : 0 };
                 }),

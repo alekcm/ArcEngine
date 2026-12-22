@@ -2157,11 +2157,11 @@ const EUApp = {
             const step = document.createElement('button');
             step.type = 'button';
             step.className = 'eu-btn primary';
-            step.textContent = 'Шаг бота';
+            step.textContent = 'Весь ход бота';
             step.disabled = !b.canStep;
-            step.title = b.canStep ? 'один шаг по напечатанной схеме'
-                : 'шаг бота — в фазе действий, когда ход у бота';
-            step.addEventListener('click', () => this.cmd('botTurn'));
+            step.title = b.canStep ? 'весь ход по напечатанной схеме, одним нажатием'
+                : 'ход бота — в фазе действий, когда ход у бота';
+            step.addEventListener('click', () => this.cmd('botTurnAll'));
             bar.appendChild(step);
             wrap.appendChild(bar);
         }

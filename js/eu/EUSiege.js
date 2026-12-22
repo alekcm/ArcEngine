@@ -99,7 +99,10 @@ const EUSiege = {
             const provinces = EUNpr.provinces(state, realm.id, read);
             const setup = EUNpr._scenario(state);
             const named = setup?.rules?.capitals?.[realm.id] || setup?.setups?.[realm.id]?.capital || EUNpr.capitalProvince(realm.id);
-            const marked = provinces.find(p => p.name === EUGeography.provinceName(named, state))
+            // The name resolves ONCE: the predicate used to normalize it for
+            // every Province row of the Realm (an unknown name scanned all).
+            const namedRow = EUGeography.provinceName(named, state);
+            const marked = provinces.find(p => p.name === namedRow)
                 || provinces.find(p => EUGeography.province(p.name, state)?.capital === true);
             // §13: only a KNOWN natural Capital that was lost may be replaced
             // alphabetically (Large first). A Capital Area alone is not a city.

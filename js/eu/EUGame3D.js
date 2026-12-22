@@ -1811,7 +1811,7 @@ const EUGame3D = {
         if (!this.view) return this.hud.toast('Нет соединения с сервером');
         const active = this._canInteract();
         if (action === 'center') return this._center();
-        if (action === 'bot') return this.client.send({ t: 'botTurn' });
+        if (action === 'bot') return this.client.send({ t: 'botTurnAll' });
         if (action === 'draw') return this.client.send({ t: 'drawCards' });
         if (action === 'collect') {
             const power = this._liveView?.income?.power;

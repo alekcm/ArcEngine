@@ -5011,20 +5011,27 @@ EURules.sweepHreAreas = sweepHreAreas;
 EURules.provinceOwners = provinceOwners;
 EURules.provinceOwnerId = provinceOwnerId;
 EURules.areaLeftHre = areaLeftHre;
-EURules.ownsAllProvinces = function ownsAllProvinces(state, realmId, area, allRows = null) {
-    const key = String(area || '').toUpperCase();
-    if (!key) return false;
-    const rows = (allRows || EUSiege.provinces(state)).filter(p => String(p.area || '').toUpperCase() === key);
-    if (!rows.length) return false;
+/** The given Province rows (all one Area) all belong to the Realm — Province
+ * names are the identity, so two rows sharing a name count once (ADM-02/04/07). */
+function provincesOwnedInRows(rows, realmId) {
     const seen = new Set();
     for (const row of rows) {
-        if (seen.has(String(row.name).toLowerCase())) continue;
-        seen.add(String(row.name).toLowerCase());
+        const name = String(row.name).toLowerCase();
+        if (seen.has(name)) continue;
+        seen.add(name);
         const mine = row.owner === realmId
             || (row.owner === 'npr' && row.npr === realmId);
         if (!mine) return false;
     }
     return seen.size > 0;
+}
+
+EURules.ownsAllProvinces = function ownsAllProvinces(state, realmId, area, allRows = null) {
+    const key = String(area || '').toUpperCase();
+    if (!key) return false;
+    const rows = (allRows || EUSiege.provinces(state)).filter(p => String(p.area || '').toUpperCase() === key);
+    if (!rows.length) return false;
+    return provincesOwnedInRows(rows, realmId);
 };
 
 /**
@@ -6610,9 +6617,12 @@ function contentTargets(state, mat, step) {
             .map(t => t.name).sort();
     } else if (s.kind === 'npr') {
         const list = s.areas ? canonical(s.areas) : null;
+        // One read context serves the whole candidate loop: each Realm's
+        // Province rows used to be rebuilt from scratch inside the filter.
+        const read = EUNpr.liveContext(state);
         return EUNpr.realms(state).filter(r => rewardNprEligible(state, mat, r.id, step.op)
             && !(state.retired || []).some(x => x.realm === r.id)
-            && EUNpr.provinces(state, r.id).some(p => (!list || list.includes(p.area))
+            && EUNpr.provinces(state, r.id, read).some(p => (!list || list.includes(p.area))
                 && (!s.influence || effectiveInfluence(state, mat, p.area) >= s.influence)
                 && (!s.distant || (EUGeography.area(p.area, state) || {}).distant)
                 && (!s.adjacent || adjacentMissionAreas(state, mat).includes(p.area))
@@ -7264,10 +7274,10 @@ function matOf(state, realm) {
 
 /** The seat that plays a Realm, or null. */
 function seatOfRealm(state, realm) {
-    const found = Object.values(state.mats).find(m => m && m.id === realm);
-    if (!found) return null;
-    const entry = Object.entries(state.mats).find(([, m]) => m === found);
-    return entry ? Number(entry[0]) : null;
+    // One pass without building intermediate arrays: this runs per Province
+    // row in war/peace readers, where the allocations added up.
+    for (const [key, m] of Object.entries(state.mats)) if (m && m.id === realm) return Number(key);
+    return null;
 }
 
 /** A running War between two Realms, or null. */
@@ -7369,8 +7379,8 @@ EURules.add('influence', {
         return {ok:true,log:{kind:'influence',data:{seat:ctx.seat,lines:totals,area:Object.keys(totals)[0],count:gain,power:costs.power,ducats:costs.ducats,next:turned.data.seat}}};
     },
 });
-function influenceAreaLegal(state,area) {
-    return !EURules.isOffLimits(state,area)&&!EUGeography.area(area,state)?.distant&&EUSiege.provinces(state).some(p=>p.area===area&&(p.owner==='npr'||p.kind==='vassal'));
+function influenceAreaLegal(state,area,rows=null) {
+    return !EURules.isOffLimits(state,area)&&!EUGeography.area(area,state)?.distant&&(rows||EUSiege.provinces(state)).some(p=>p.area===area&&(p.owner==='npr'||p.kind==='vassal'));
 }
 function influenceReach(state,mat) {
     const bases=[...scriptAreas(state,mat.id),...(mat.influence||[]).filter(i=>i.value>0).map(i=>i.area),
@@ -14808,6 +14818,48 @@ EURules.add('botTurn', {
         if (!res.ok) return { ok: false, reason: step.action + ': ' + res.reason };
         return { ok: true, log: { kind: 'bot', data: { seat, action: step.action, why: step.why,
             cmd: step.cmd.t } } };
+    },
+});
+
+/**
+ * The WHOLE turn of the bot in one click: the Tick of `botTurn` is repeated
+ * until the turn passes to the next seat (`advanceTurn`), a question opens for
+ * a human, the bot has no legal move left, or a step is refused — with the
+ * stop conditions re-read after every step, because a step's own hooks may
+ * open a question, hand the turn over, or end the game. The cap keeps a plan
+ * that could ever loop from locking the room.
+ *
+ * `ok:false` only when not a single step ran: after the first step the state
+ * has already changed, and the outer apply would otherwise restore it.
+ *   {}
+ */
+EURules.add('botTurnAll', {
+    hint: 'весь ход бота одним нажатием: шаги, пока ход не потребует решения человека (solo §p. 7-9)',
+    fields: {},
+    roles: ['host'],
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'play' || state.turn.phase !== 'action') {
+            return { ok: false, reason: 'шаги бота — в фазе действий' };
+        }
+        const seat = state.turn.seat;
+        const mat = state.mats[seat];
+        if (!mat || !mat.bot) return { ok: false, reason: 'сейчас ход не бота' };
+        const limit = 200;
+        let steps = 0, stopped = null;
+        while (steps < limit) {
+            if (state.phase !== 'play' || state.turn.phase !== 'action') { stopped = 'фаза изменилась'; break; }
+            if (state.turn.seat !== seat) { stopped = 'ход передан следующему игроку'; break; }
+            if (state.contentEvent) { stopped = 'открыт вопрос, который ждёт ответа'; break; }
+            const step = EUBot.move(state, seat);
+            if (!step) { stopped = 'у бота не осталось законных ходов'; break; }
+            const res = EURules.apply(state, step.cmd, { seat, now: ctx && ctx.now });
+            if (!res.ok) { stopped = step.action + ': ' + res.reason; break; }
+            steps++;
+        }
+        if (!steps) return { ok: false, reason: stopped || 'бот не может сделать ход' };
+        if (steps >= limit) stopped = 'предел шагов: ' + limit;
+        return { ok: true, log: { kind: 'bot', data: { seat, action: 'Turn', steps,
+            why: stopped || 'ход завершён', cmd: 'botTurnAll' } } };
     },
 });
 
@@ -23067,12 +23119,18 @@ function cardSkillTotal(mat, field) {
 /** The Areas where the Realm Owns every Province — the Areas ADM-02, ADM-04 and
  * ADM-07 are printed to use (§7.6, "Use in Areas where you Own all Provinces"). */
 function cardFullAreas(state, mat) {
-    // One Province table for the whole Area list: asking ownsAllProvinces per
-    // Area used to rebuild every Province row (~150 times) for one card.
-    const rows = EUSiege.provinces(state);
+    // One pass groups the Province table by Area: the per-Area check used to
+    // filter (and uppercase) every row of the table once per candidate Area.
+    const byArea = new Map();
+    for (const row of EUSiege.provinces(state)) {
+        const key = String(row.area || '').toUpperCase();
+        const list = byArea.get(key);
+        if (list) list.push(row); else byArea.set(key, [row]);
+    }
     return EUGeography.snapshot(state).areas
         .map(a => a.name)
-        .filter(a => !EURules.isOffLimits(state, a) && EURules.ownsAllProvinces(state, mat.id, a, rows))
+        .filter(a => !EURules.isOffLimits(state, a)
+            && provincesOwnedInRows(byArea.get(String(a).toUpperCase()) || [], mat.id))
         .sort();
 }
 
@@ -23858,11 +23916,17 @@ function relationCardFace(mat, face) {
 }
 EURules.actionCardPrice = (mat, face) => EUBudget.cardCost(relationCardFace(mat, face));
 function relationCardTargets(state, mat, face) {
-    return EUNpr.realms(state).filter(r => EUNpr.isNpr(state, r.id) && scriptAreas(state, r.id).length
-        && !scriptAreas(state, r.id).some(a => EURules.isOffLimits(state, a))
-        && (face.group === 'DIP-04' ? marriageTargetEligible(state, mat, r.id) && !relationSupply(state, mat, 'marriage').needed
+    // One Areas read per candidate: the filter used to rebuild the Realm's
+    // Provinces twice (`.length`, then `.some`) before the group test.
+    return EUNpr.realms(state).filter(r => {
+        if (!EUNpr.isNpr(state, r.id)) return false;
+        const areas = scriptAreas(state, r.id);
+        if (!areas.length || areas.some(a => EURules.isOffLimits(state, a))) return false;
+        return face.group === 'DIP-04' ? marriageTargetEligible(state, mat, r.id) && !relationSupply(state, mat, 'marriage').needed
             && (relationInfluence(state, mat, r.id) >= EURulesData.DIPLO.MARRIAGE_MIN_INFLUENCE
-                || farReachingPartner(state, mat, r.id) && (mat.monarch?.dip || 0) >= EURulesData.DIPLO.MARRIAGE_MIN_INFLUENCE) : scriptIndependent(state, r.id))).map(r => r.id);
+                || farReachingPartner(state, mat, r.id) && (mat.monarch?.dip || 0) >= EURulesData.DIPLO.MARRIAGE_MIN_INFLUENCE)
+            : scriptIndependent(state, r.id);
+    }).map(r => r.id);
 }
 function newAllianceCubes(state, task) {
     const s = task.step, areas = scriptAreas(state, s.realm), add = s.stage === 'add';
@@ -25130,9 +25194,9 @@ function ownerOfProvince(state, name) {
  * @param {string} where the Area as the board names it
  * @returns {Array<any>} `EUSiege.provinces` rows plus `blocked`
  */
-function siegeTargets(state, mat, where) {
+function siegeTargets(state, mat, where, rows = null) {
     const seat = daySeat(state, mat);
-    return EUSiege.provinces(state)
+    return (rows || EUSiege.provinces(state))
         .filter(p => p.area === where && p.owner !== mat.id && p.occupiedBy !== seat)
         .filter(p => p.owner === 'npr'
             ? warBetween(state, mat.id, p.npr)          // an NPR's land: War on it
@@ -26323,7 +26387,9 @@ EURules.cubeSupply = mat => {
 EURules.influenceOptions=(state,seat)=>{
     const mat=state.mats[seat];if(!mat||!isActive(state,seat)||mat.hasPassed||mat.bot||state.contentEvent||battleAt(state))return {areas:[],retrieve:[]};
     const reach=state.turn.reach?.[mat.id]||influenceReach(state,mat);
-    const areas=reach.filter(a=>influenceAreaLegal(state,a)).map(area=>({area,max:Math.max(0,Math.min(2-(state.turn.influencePlaced?.[mat.id]?.[area]||0),5-Object.values(state.mats).reduce((n,m)=>n+influenceIn(m,area),0)))})).filter(r=>r.max>0);
+    // One Province read serves every candidate Area of the reach set.
+    const rows=EUSiege.provinces(state);
+    const areas=reach.filter(a=>influenceAreaLegal(state,a,rows)).map(area=>({area,max:Math.max(0,Math.min(2-(state.turn.influencePlaced?.[mat.id]?.[area]||0),5-Object.values(state.mats).reduce((n,m)=>n+influenceIn(m,area),0)))})).filter(r=>r.max>0);
     return {areas,cubes:EURulesData.DIPLO.SUPPLY_CUBES-supplyCubesUsed(mat),retrieve:[...new Set((mat.influence||[]).filter(i=>!i.imperial&&i.value>0).map(i=>String(i.area).toUpperCase()))].map(area=>({area,max:regularInfluence(mat,area)}))};
 };
 EURules.negotiatedPeaceOptions=(state,war,seat)=>{
@@ -26610,7 +26676,7 @@ EURules.moveOptions=(state,seat,blocked=null)=>{
     const blockedSeas=new Set(EUGeography.book().seas.zones.filter(z=>Object.values(state.mats).some(m=>(m===mat||hasToken(mat,'alliances',m.id))&&shipCount(m,z.name,null)>0)&&hostileZone(state,seat,z.name)).map(z=>z.name));
     const context={rows,status,ports,blockedSeas};
     const bridgePossible=Object.values(state.mats).some(m=>(m===mat||hasToken(mat,'alliances',m.id))&&(m.armies||[]).some(a=>EUGeography.sea(a.where)&&a.units.some(u=>EURulesData.ARMY.SEA.includes(u.type))));
-    const coasts=bridgePossible?[...new Set(portList(state).map(p=>p.area))]:[];
+    const coasts=bridgePossible?[...new Set(ports.map(p=>p.area))]:[];
     for(const army of mat.armies||[]){
         if(army.onMap===false||!EUGeography.area(army.where,state)||!army.units.some(u=>EURulesData.ARMY.LAND.includes(u.type)))continue;
         const from=army.where,near=state.adjacency[from]||[];
