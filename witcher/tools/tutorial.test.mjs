@@ -116,7 +116,7 @@ test('миссия всегда занимает ровно 5 ходов, что
         assert.deepEqual(seen, TUTORIAL_STEPS);
         assert.deepEqual(byTurn, TUTORIAL_TURNS.map(x => x.filter(y => y !== 'lastStand')), `партия ${i}: задания распределены по ходам`);
         for (const k of ['elixir', 'bomb', 'lastStand', 'defeat']) assert.ok(state.tutorial.practice[k], `партия ${i}: ${k}`);
-        assert.equal(tutorialLesson(viewFor(state, 0)).title, 'Миссия завершена');
+        assert.equal(tutorialLesson(viewFor(state, 0)).step, 'complete');
     }
     assert.ok(lost > 0, 'проигранные битвы тоже проверены');
 });

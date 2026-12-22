@@ -78,7 +78,7 @@ export function createTutorialGame(name) {
     p.discard = [];
     state.tutorial = { id: 'old-world', version: 4, practice: {} };
     tutorialRoadHand(state, p);
-    story(state, 'Обучающая миссия: путь начинается в Каэр Морхене.');
+    story(state, 'У ворот Каэр Морхена ждало письмо без подписи. Ламберт предлагает начать поиски в Хенгфорсе.');
     return state;
 }
 
@@ -112,7 +112,7 @@ export function tutorialAfterCommand(state, before, seat, cmd) {
         done.villageTask = true;
         tut.villageLoc = taken.loc;
         stageTutorialVillage(state, taken);
-        story(state, `Кмет просит осмотреть дом в деревне: ${LOC[taken.loc].name}.`);
+        story(state, `Кмет просит осмотреть заросший плющом дом: ${LOC[taken.loc].name}.`);
     }
     if (had && !taken) {
         done.villageFound = true;
@@ -125,7 +125,7 @@ export function tutorialAfterCommand(state, before, seat, cmd) {
         p.shield = Math.max(p.shield, maxShield(state, p));
         alchemyKit(state, p);
         p.deck.unshift(...TUTORIAL_BATTLES['MON-01'].gift);
-        story(state, 'Ламберт перевязывает раны, отдаёт сумку (эликсир, бомба, мутаген) и пять сильных карт.');
+        story(state, 'Ламберт затягивает повязку и подаёт сумку: «Возьми. На площади это пригодится». В ней эликсир, бомба и мутаген; к бою добавлены пять сильных карт.');
     }
     if (cmd?.t === 'elixir') done.elixir = true;
     if (cmd?.t === 'bomb') done.bomb = true;
@@ -161,7 +161,7 @@ export function tutorialScene(state, seat, action) {
     }
     if (action === 'continue' && step === 'defeat') {
         done.defeat = true;
-        story(state, 'Дух чародейки: её убил монстр, который умел говорить.');
+        story(state, 'Воспоминание угасает. Чародейку убило существо, принявшее человеческий облик.');
         return { ok: true };
     }
     if (action === 'reveal' && step === 'falseLead') {
@@ -184,6 +184,6 @@ export function revealTutorialVampire(state, seat) {
         ruinPool: shuffle(state, RUINS.map(x => x.id)), ruins: {},
     };
     state.tutorial.practice.falseLead = true;
-    story(state, 'Истинный виновник — высший вампир. Начинается легендарная охота.');
+    story(state, 'След с площади ведёт к высшему вампиру. Начинается легендарная охота.');
     return true;
 }
