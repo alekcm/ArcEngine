@@ -1478,11 +1478,18 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .bot-feed-item.is-urgent { border-color: #f0c85e; background: #2d2512f2; color: #fff3cc; }
 .bot-feed-item em { font-style: normal; color: #d8c89e; }
 
-/* ── The mandatory decision, in the CENTER of the screen ───────────────────── */
-#eu-decision { position: fixed; inset: 0; z-index: 55; display: flex; align-items: center; justify-content: center; padding: 24px; background: #061318a6; pointer-events: auto; }
+/* ── The mandatory decision: bottom centre, over the hand — never modal ────── */
+/* The choice often asks for a province, so the window must let the map through:
+   only the panel itself takes the pointer; clicks anywhere else land behind it. */
+#eu-decision { position: fixed; left: 0; right: 0; bottom: 84px; top: auto; z-index: 55; display: flex; justify-content: center; padding: 0 16px; background: none; pointer-events: none; }
 #eu-decision[hidden] { display: none; }
-#eu-decision .content-event { width: min(760px, 100%); max-height: min(84vh, 900px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8c9c7633 transparent; padding: 18px 22px 20px; background: #10232bf7; border: 1px solid #d8bc7b99; border-radius: 4px; box-shadow: 0 24px 70px #000c, inset 0 0 0 5px #0e1b2033; }
+#eu-decision .content-event { pointer-events: auto; width: min(760px, 100%); max-height: min(56vh, 620px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8c9c7633 transparent; padding: 18px 22px 20px; background: #10232bf7; border: 1px solid #d8bc7b99; border-radius: 4px; box-shadow: 0 24px 70px #000c, inset 0 0 0 5px #0e1b2033; }
 #eu-decision .content-event > :last-child { margin-bottom: 0; }
+
+/* ── In-game confirm: a chip above the picked province, never a browser dialog ─ */
+.eu-map-confirm { position: fixed; z-index: 58; transform: translate(-50%, -100%); max-width: min(320px, calc(100vw - 24px)); padding: 8px 13px; border: 1px solid #d8bc7b99; border-radius: 3px; background: #142a30f5; box-shadow: 0 6px 18px #051216a0; color: #f3ead0; font: 500 11.5px/1.4 var(--sans); text-align: center; cursor: pointer; pointer-events: auto; }
+.eu-map-confirm:hover, .eu-map-confirm:focus-visible { background: #1b3540f5; border-color: #e3c16e; color: #fff6d9; outline: none; }
+.eu-map-confirm::after { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 6px solid transparent; border-top-color: #d8bc7b99; border-bottom-width: 0; }
 
 /* ── Waiting on ANOTHER player's decision: a top window, not a toast ───────── */
 #eu-wait-bar { position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 19; display: flex; align-items: center; gap: 9px; max-width: min(720px, calc(100vw - 40px)); padding: 8px 16px; border-radius: 3px; background: #142a30f5; border: 1px solid #b5a36f99; box-shadow: 0 6px 18px #051216a0; color: #f3ead0; font: 500 11.5px/1.4 var(--sans); pointer-events: none; }

@@ -108,6 +108,7 @@ function makeController(opts = {}) {
     };
     const env = loadScripts(['js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUGame3D.js'], {
         EUNet: { seat: 0, code: 'T' },
+        ...(opts.document ? { document: opts.document } : {}),
     });
     const game = env.get('EUGame3D');
     game.init({ map, world, hud, client });
@@ -946,6 +947,52 @@ test('event province targets are highlighted and map clicks fill the decision wi
     assert.equal(c.sent.length, 0, 'selection still requires confirmation');
     c.game.applyView(sampleActionView({ eventResolution: null }));
     assert.equal(c.game._eventMapTargets, null);
+});
+
+test('map confirmation is an in-game chip above the province: it blocks nothing and closes on any other press', async () => {
+    const listeners = {};
+    const body = { children: [], appendChild(el) { el.parentNode = body; body.children.push(el); }, removeChild(el) { body.children = body.children.filter(c => c !== el); el.parentNode = null; } };
+    const doc = {
+        body,
+        createElement: () => ({
+            style: {}, textContent: '', className: '', type: '', parentNode: null, listeners: {},
+            addEventListener(kind, fn) { (this.listeners[kind] || (this.listeners[kind] = [])).push(fn); },
+            remove() { if (this.parentNode) this.parentNode.removeChild(this); },
+            contains(other) { return other === this; },
+            fire(kind, ev = {}) { for (const fn of this.listeners[kind] || []) fn(ev); },
+        }),
+        addEventListener(kind, fn) { (listeners[kind] || (listeners[kind] = [])).push(fn); },
+        removeEventListener(kind, fn) { listeners[kind] = (listeners[kind] || []).filter(f => f !== fn); },
+    };
+    const c = makeController({ document: doc });
+    const projected = [];
+    c.world.project = (x, z, y) => { projected.push([x, z, y]); return { x: x + 400, y: z + 300, visible: true }; };
+    c.game.applyView(sampleActionView());
+
+    // A waiting catalog order asks through the chip; nothing is sent yet.
+    c.handlers.viewAct('pickArea', 'influence');
+    c.game.select({ kind: 'province', name: 'Wien' });
+    assert.equal(c.sent.length, 0, 'the order waits for the chip, not a browser dialog');
+    const chip = body.children.at(-1);
+    assert.equal(chip.className, 'eu-map-confirm');
+    assert.match(chip.textContent, /Выбрать область/);
+    assert.deepEqual(projected[0], [20, 20, 46], 'the chip is anchored on the picked province');
+    assert.equal(chip.style.left, '420px');
+    assert.equal(chip.style.top, '320px');
+    await new Promise(resolve => setTimeout(resolve, 5)); // outside-press watchers attach after the opening click
+
+    // A press somewhere else closes the chip and sends nothing.
+    for (const fn of listeners.pointerdown || []) fn({ target: {} });
+    assert.equal(body.children.length, 0, 'the chip closed itself');
+    assert.equal(c.sent.length, 0, 'a dismissed chip sends nothing');
+
+    // Pressing the chip itself confirms: the order goes out and the chip leaves.
+    c.game.select({ kind: 'province', name: 'Wien' });
+    const chip2 = body.children.at(-1);
+    chip2.fire('click', { stopPropagation() {} });
+    assert.deepEqual(c.sent.at(-1), { t: 'influence', area: 'AUSTRIA', count: 1 });
+    assert.equal(body.children.length, 0, 'the chip removes itself after confirming');
+    assert.equal(c.game.pendingAreaAct, null);
 });
 
 test('province diplomacy shortcut is not offered for non-player realms', () => {

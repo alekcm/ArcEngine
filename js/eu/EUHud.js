@@ -198,7 +198,7 @@ const EUHud = {
             </section>
             <aside id="eu-plan-notice" class="plan-notice" role="status" hidden></aside>
             <aside id="eu-bot-feed" class="eu-bot-feed" aria-live="polite" hidden></aside>
-            <div id="eu-decision" class="eu-decision" role="dialog" aria-modal="true" aria-label="Ваше решение" hidden></div>
+            <div id="eu-decision" class="eu-decision" role="dialog" aria-modal="false" aria-label="Ваше решение" hidden></div>
             <aside id="eu-wait-bar" class="eu-wait-bar" role="status" aria-live="polite" hidden><span class="eu-wait-pulse" aria-hidden="true"></span><span data-wait-text></span></aside>
             <aside id="eu-codex-tip" class="eu-codex-tip" role="tooltip" hidden></aside>
             <div id="eu-return-card" class="eu-return-card" hidden></div>
@@ -2130,8 +2130,9 @@ const EUHud = {
         const hasCUI = typeof EUContentUI !== 'undefined';
         const pending = view.eventResolution, decision = pending && pending.decision;
         const center = this._els && this._els.decision;
-        // A decision the player must take is shown in the CENTER of the screen,
-        // never buried in the right drawer; everything else stays in the drawer.
+        // A decision the player must take is shown at the BOTTOM of the screen,
+        // over the hand — never buried in the right drawer — and it lets the map
+        // through, so a "choose a province" choice can be answered by clicking.
         if (event && hasCUI) event.innerHTML = EUContentUI.battles(view) + (decision ? '' : EUContentUI.event(view)) + EUContentUI.trade(view) + EUContentUI.peace(view);
         if (center && hasCUI) { center.innerHTML = decision ? EUContentUI.event(view) : ''; center.hidden = !decision; }
         // The revealed Trade Cards are laid out in the middle of the table, as cards.

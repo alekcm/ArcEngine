@@ -9,6 +9,7 @@ const EUGame3D = {
     selected: null, selectedArea: null, selectedArmy: null, selectedNavy: null, selectedTradeNode: null, selectedSea: null, selectedRealm: null,
     moveMode: false, navalMode: false,
     _pendingStart: null, _entered: false, _worldMode: false, _autoBot: false, _autoBotTimer: 0, _lastLogSeq: 0,
+    _mapConfirmChip: null, _mapConfirmAway: null, _mapConfirmEsc: null,
 
     _T(key, vars, fb) {
         if (typeof EUI18n !== 'undefined' && EUI18n && typeof EUI18n.t === 'function') {
@@ -1173,15 +1174,85 @@ const EUGame3D = {
             if (this.world.showMoveTargets) this.world.showMoveTargets([...names], null, { provinceTargets: true });
         }
     },
+    /** The province a confirm chip hangs over: the picked city itself, else any
+     *  province of the Area, else the Realm's town (its capital first). */
+    _mapAnchor(name) {
+        const map = this.map || {}, key = String(name || '').toLowerCase();
+        if (name && map.provinceByName && map.provinceByName[name]) return map.provinceByName[name];
+        const provinces = map.provinces || [];
+        const inArea = provinces.find(p => String(p.area).toLowerCase() === key);
+        if (inArea) return inArea;
+        const owned = provinces.filter(p => String(p.owner || '').toLowerCase() === key);
+        return owned.find(p => p.capital) || owned[0] || null;
+    },
+    /** The in-game replacement for window.confirm(): a small chip above the
+     *  province that was clicked. It covers only its own pixels — the map and
+     *  the panels behind stay clickable — and any press elsewhere (or Escape)
+     *  closes it without acting. Without a DOM the choice is taken at once,
+     *  the way the old window.confirm-less path always did. */
+    _mapConfirm(anchorName, ask, proceed) {
+        if (typeof document === 'undefined' || !document.createElement || !document.body) { proceed(); return; }
+        this._closeMapConfirm();
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'eu-map-confirm';
+        chip.textContent = ask;
+        let x = null, y = null;
+        const province = this._mapAnchor(anchorName);
+        const canvas = this.world && this.world.engine && typeof this.world.engine.getRenderingCanvas === 'function' ? this.world.engine.getRenderingCanvas() : null;
+        const rect = canvas && typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
+        if (province && this.world && typeof this.world.project === 'function') {
+            const p = this.world.project(province.x, province.z, 46);
+            if (p && p.x != null) { x = rect.left + p.x; y = rect.top + p.y; }
+        }
+        const vw = typeof innerWidth !== 'undefined' ? innerWidth : 1920;
+        const vh = typeof innerHeight !== 'undefined' ? innerHeight : 1080;
+        if (x == null) { x = vw / 2; y = vh - 140; }
+        // Keep the chip on screen even when its province sits off the frame.
+        chip.style.left = Math.min(Math.max(x, 130), vw - 130) + 'px';
+        chip.style.top = Math.min(Math.max(y, 96), vh - 104) + 'px';
+        chip.addEventListener('click', ev => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._closeMapConfirm(); proceed(); });
+        document.body.appendChild(chip);
+        this._mapConfirmChip = chip;
+        // The click that opened the chip is still bubbling: watch for outside
+        // presses only on the next tick, so the opening one never closes it.
+        setTimeout(() => {
+            if (!this._mapConfirmChip) return;
+            this._mapConfirmAway = ev => {
+                const t = ev && ev.target;
+                if (!t || t === this._mapConfirmChip || (typeof this._mapConfirmChip.contains === 'function' && this._mapConfirmChip.contains(t))) return;
+                this._closeMapConfirm();
+            };
+            this._mapConfirmEsc = ev => { if (ev && ev.key === 'Escape') this._closeMapConfirm(); };
+            if (document.addEventListener) {
+                document.addEventListener('pointerdown', this._mapConfirmAway, true);
+                document.addEventListener('keydown', this._mapConfirmEsc, true);
+            }
+        }, 0);
+    },
+    _closeMapConfirm() {
+        if (this._mapConfirmAway && typeof document !== 'undefined' && document.removeEventListener) {
+            document.removeEventListener('pointerdown', this._mapConfirmAway, true);
+            document.removeEventListener('keydown', this._mapConfirmEsc, true);
+        }
+        this._mapConfirmAway = null;
+        this._mapConfirmEsc = null;
+        const chip = this._mapConfirmChip;
+        this._mapConfirmChip = null;
+        if (!chip) return;
+        if (typeof chip.remove === 'function') chip.remove();
+        else if (chip.parentNode && typeof chip.parentNode.removeChild === 'function') chip.parentNode.removeChild(chip);
+    },
     _pickGenericMapTarget(logical, label = '') {
         const candidate = (this._genericMapTargets?.fields || []).find(field => Object.hasOwn(field.targets[0].options, logical));
         if (!candidate) return false;
         const text = label || (candidate.realms.has(logical) ? EUPresentation.realm(logical)
             : candidate.areas.has(logical) ? EUPresentation.area(logical) : EUPresentation.city(logical));
         const ask = EUI18n.lang === 'en' ? `Select ${text} for this choice?` : `Выбрать «${text}» для этого решения?`;
-        if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return true;
-        const ok = this.hud.pickEventProvince?.(logical, candidate.decision, candidate.targets, candidate.command, candidate.id);
-        if (ok) this.hud.toast(EUI18n.lang === 'en' ? 'Target selected. Confirm the choice in the card.' : 'Цель выбрана. Подтвердите выбор в карточке.');
+        this._mapConfirm(logical, ask, () => {
+            const ok = this.hud.pickEventProvince?.(logical, candidate.decision, candidate.targets, candidate.command, candidate.id);
+            if (ok) this.hud.toast(EUI18n.lang === 'en' ? 'Target selected. Confirm the choice in the card.' : 'Цель выбрана. Подтвердите выбор в карточке.');
+        });
         return true;
     },
     select(meta) {
@@ -1196,9 +1267,10 @@ const EUGame3D = {
         if (this._eventMapTargets && ['eventProvince', 'province'].includes(meta.kind) && this._eventMapTargets.names.has(meta.name)) {
             const cityName = EUPresentation.city(meta.name);
             const ask = EUI18n.lang === 'en' ? `Select ${cityName} as the target?` : `Выбрать город «${cityName}» целью?`;
-            if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return;
-            if (this.hud.pickEventProvince?.(meta.name, this._eventMapTargets.decision, this._eventMapTargets.targets, this._eventMapTargets.command)) this.hud.toast('Цель выбрана. Сохраните или подтвердите решение в окне события.');
-            else this.hud.toast('Выберите подходящий вариант события перед выбором города.');
+            this._mapConfirm(meta.name, ask, () => {
+                if (this.hud.pickEventProvince?.(meta.name, this._eventMapTargets.decision, this._eventMapTargets.targets, this._eventMapTargets.command)) this.hud.toast('Цель выбрана. Сохраните или подтвердите решение в окне события.');
+                else this.hud.toast('Выберите подходящий вариант события перед выбором города.');
+            });
             return;
         }
         if (this._genericMapTargets && ['eventProvince', 'province', 'area'].includes(meta.kind)) {
@@ -1288,10 +1360,11 @@ const EUGame3D = {
             const spec = this._areaPickSpec(act);
             const label = EUPresentation.area(province.area);
             const ask = EUI18n.lang === 'en' ? `Choose ${label} for ${spec?.label || act}?` : `Выбрать область «${label}» для действия «${spec?.label || act}»?`;
-            if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return;
-            this._exitModes();
-            this._refreshGuide();
-            this._runAreaAct(act, province.area);
+            this._mapConfirm(province.name || province.area, ask, () => {
+                this._exitModes();
+                this._refreshGuide();
+                this._runAreaAct(act, province.area);
+            });
             return;
         }
 
@@ -1389,8 +1462,8 @@ const EUGame3D = {
         if (selectedArea) {
             const label = EUPresentation.area(selectedArea);
             const ask = EUI18n.lang === 'en' ? `Choose ${label} for ${spec.label}?` : `Выбрать область «${label}» для действия «${spec.label}»?`;
-            if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return;
-            return this._runAreaAct(act, selectedArea);
+            this._mapConfirm(this.selected || selectedArea, ask, () => this._runAreaAct(act, selectedArea));
+            return;
         }
         this._exitModes();
         this.pendingAreaAct = act;
