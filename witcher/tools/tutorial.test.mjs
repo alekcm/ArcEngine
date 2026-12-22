@@ -47,7 +47,7 @@ function offered(state) {
 function follow(state, pick = (list) => list[0], randomBattle = false) {
     const p = state.players[0], step = tutorialStep(state), view = viewFor(state, 0), o = options(state, 0);
     const lesson = tutorialLesson(view);
-    assert.ok(lesson.title && lesson.task && !/undefined|NaN/.test(JSON.stringify(lesson)), JSON.stringify(lesson));
+    assert.ok(lesson.title && lesson.basis && lesson.why && lesson.task && !/undefined|NaN/.test(JSON.stringify(lesson)), JSON.stringify(lesson));
     assert.equal(lesson.turn, p.turns);
     if (state.prompt) {
         if (state.prompt.ui === 'poker') return must(state, { t: 'answer', ids: state.prompt.min ? [0] : [] });

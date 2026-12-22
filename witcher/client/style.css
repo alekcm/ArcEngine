@@ -1020,10 +1020,13 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .tutorial-card h3 { color: var(--gold2); margin: 8px 0 4px; font: 600 17px var(--serif); }
 .tutorial-card p { margin: 6px 0; font-size: 13px; line-height: 1.42; }
 .tutorial-card .tutorial-story { color: #cbbda9; font-style: italic; }
+.tutorial-card .tutorial-basis, .tutorial-card .tutorial-why { color: #e1d6c5; }
+.tutorial-card .tutorial-basis b, .tutorial-card .tutorial-why b, .tutorial-card .tutorial-task b { display: block; color: var(--gold2); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; margin-top: 9px; }
 .tutorial-card .tutorial-task { font-size: 14px; font-weight: 600; color: #fff1ce; }
 .tutorial-card .tutorial-note, .tutorial-card details p { color: #cbbda9; font-size: 12.5px; }
 .tutorial-card summary { cursor: pointer; color: var(--gold2); font-size: 13px; }
 .tutorial-tab { padding: 9px 12px; font-size: 13px; box-shadow: 0 5px 18px #0009; }
+.tutorial-card .tutorial-more { position: sticky; bottom: -8px; display: block; width: 100%; padding: 5px; margin-top: 3px; background: #30271d; font-size: 12px; box-shadow: 0 -4px 10px #17120e; }
 .tutorial-card .tutorial-continue { margin: 4px 0; padding: 8px 14px; color: #fff1ce; background: linear-gradient(#8f6727, #5d4017); font: 600 14px var(--font); }
 #tutorial.in-poker { z-index: 85; width: 256px; }
 #tutorial.in-fight { top: 10px; bottom: auto; }
