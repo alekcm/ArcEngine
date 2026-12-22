@@ -18,6 +18,7 @@ import { SCHOOLS, mutagenName, altOn, isMage } from '/shared/data/rules-data.mjs
 import { EVENTS } from '/shared/data/events-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { RUIN } from '/shared/data/legend-data.mjs';
+import { renderTutorial } from './tutorial.js';
 
 let board = null;
 // WebAudio unlock: the first sound may be server-triggered (your first turn right after
@@ -187,6 +188,7 @@ function onState(m) {
     }
 
     renderHud();
+    renderTutorial();
     renderPrompt();
     renderFight();
     renderPoker(events);

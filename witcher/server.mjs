@@ -23,6 +23,7 @@ import { planStateOf, applyPlanStep, replayPlan } from './shared/plan.mjs';
 import { botCommand } from './shared/bots.mjs';
 import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeLobbyExp, normalizeBalance, normalizeMageName } from './shared/data/rules-data.mjs';
 import { MONSTERS, LEGENDS } from './shared/data/gen-data.mjs';
+import { createTutorialGame, finishTutorialVillage, grantTutorialKit, revealTutorialVampire, stageTutorialVillage } from './shared/tutorial.mjs';
 import { objToMesh, objToTexturedMesh } from './tools/obj.mjs';
 import { writeScenarios, SCENARIO_NAMES } from './tools/scenarios.mjs';
 
@@ -258,12 +259,65 @@ function revealedNothing(before, after) {
     return true;
 }
 
+function tutorialAfterCommand(st, before, seat, cmd) {
+    const tut = st.tutorial;
+    const p = st.players[seat], old = before.players[seat];
+    if (!tut || !p || !old) return;
+    tut.practice = tut.practice || {};
+    if (p.loc === 19) tut.practice.island = true;
+    if ([1, 5, 6, 9, 12, 13].includes(p.loc) && [19, 20, 21].includes(old.loc)) tut.practice.returned = true;
+    if (cmd?.t === 'loc' && p.loc === 2 && p.gold > old.gold) tut.practice.hengforsGold = true;
+    if (cmd?.t === 'loc' && p.loc === 1 && Object.keys(p.skills).some(k => p.skills[k] > old.skills[k])) tut.practice.training = true;
+    if (cmd?.t === 'move' && p.loc === 6) tut.practice.novigrad = true;
+    if (cmd?.t === 'explore' && cmd.deck === 'city') tut.practice.cityResearch = true;
+    if (p.hunts.length > old.hunts.length) tut.practice.tracking = true;
+    if (p.quests.length > old.quests.length) {
+        const villageQuest = p.quests.find(q => q.id === 'CITY1-16');
+        if (villageQuest) {
+            tut.practice.villageTask = true;
+            tut.villageLoc = villageQuest.loc;
+            // Stage the already-present mountain monster at the quest's real destination. The
+            // witcher still travels there through the normal map and pays the normal card cost.
+            stageTutorialVillage(st, villageQuest);
+        }
+    }
+    if (p.quests.length < old.quests.length) {
+        const villageQuest = old.quests.find(q => q.id === 'CITY1-16');
+        if (villageQuest) {
+            tut.practice.villageFound = true;
+            // questDone returns the village token to its pile while the active monster remains
+            // there; remove that duplicate so the normal combat cleanup can return it later.
+            finishTutorialVillage(st, villageQuest);
+            tut.chapter = 'village';
+        }
+    }
+    if (cmd?.t === 'combo' && (cmd.ids || []).length >= 2) tut.practice.linkedCombo = true;
+    if (cmd?.t === 'elixir') tut.practice.elixir = true;
+    if (cmd?.t === 'bomb') tut.practice.bomb = true;
+    if ((st.events || []).some(e => e.k === 'mutagen' && e.id === 'MUT-05')) tut.practice.mutagen = true;
+    if (JSON.stringify(st.lastPoker || null) !== JSON.stringify(before.lastPoker || null) && p.loc === 6) tut.practice.poker = true;
+    if (p.monstersDefeated > old.monstersDefeated && tut.practice.villageFound && old.loc === tut.villageLoc) {
+        tut.practice.monster = true;
+        grantTutorialKit(st, seat);
+        tut.chapter = 'spirit';
+    }
+    if (tut.chapter === 'route' && tut.practice.hengforsGold) tut.chapter = 'caer-seren';
+    if (tut.chapter === 'caer-seren' && tut.practice.training) tut.chapter = 'skellige';
+    if (['route', 'caer-seren', 'skellige', 'island', 'return', 'novigrad'].includes(tut.chapter)) {
+        if (tut.practice.returned && tut.practice.novigrad) tut.chapter = 'novigrad';
+        else if (tut.practice.returned) tut.chapter = 'return';
+        else if (tut.practice.island) tut.chapter = 'island';
+    }
+    if (st.stage === 'over' && st.legend?.mon === 'TUT-VAMPIRE' && st.winner === seat) tut.chapter = 'complete';
+}
+
 function runCommand(seat, cmd, label) {
     const st = room.state;
     const json = JSON.stringify(st);
     const before = JSON.parse(json);
     const r = apply(st, seat, cmd);
     if (!r.ok) return r;
+    tutorialAfterCommand(st, before, seat, cmd);
     room.undo.push({ json, seat, label, self: !room.seats[seat]?.bot && revealedNothing(before, st) });
     if (room.undo.length > UNDO_LIMIT) room.undo.shift();
     if (st.stage === 'over') saveGame('autosave-final');
@@ -401,6 +455,41 @@ function onMessage(sock, m) {
                 if (m.botSchool && room.seats[m.botSchool.id]?.bot && schoolAllowed(m.botSchool.school) && !room.seats.some(o => o.school === m.botSchool.school)) room.seats[m.botSchool.id].school = m.botSchool.school;
             }
             broadcastLobby();
+            break;
+        }
+        case 'tutorialStart': {
+            if (!isHost(sock) || room.phase !== 'lobby') return;
+            const hostSeat = seatOf(sock);
+            // The scripted mission is a solo campaign, not an extra player at the table.
+            if (room.seats.length !== 1 || room.seats.some(s => s.bot)) { sock.send({ t: 'error', err: 'Для обучающей миссии начните одиночный стол без ботов.' }); return; }
+            room.seats = [room.seats[hostSeat]];
+            room.seats[0].school = 'wolf';
+            for (const c of clients) { const i = seatOf(c); c.send({ t: 'welcome', token: i === 0 ? room.seats[0].token : null, seat: i === 0 ? 0 : -1, build: BUILD }); }
+            room.state = createTutorialGame(room.seats[0].name);
+            room.settings.exp = room.state.exp.slice();
+            room.phase = 'playing'; room.undo = []; room.plans.clear();
+            console.log('Tutorial mission started:', room.seats[0].name);
+            broadcastLobby(); broadcastState();
+            break;
+        }
+        case 'tutorialScene': {
+            const idx = seatOf(sock), st = room.state, tut = st?.tutorial;
+            if (idx < 0 || !tut || room.phase !== 'playing') return;
+            const action = String(m.action || '');
+            if (action === 'continue' && tut.chapter === 'spirit') {
+                tut.chapter = 'false-lead';
+                st.log.push({ text: 'Ламберт связывает признание духа с найденными следами; деревня оказывается лишь первым звеном.', kind: 'story' });
+            } else if (action === 'continue' && tut.chapter === 'false-lead') {
+                tut.chapter = 'preparation';
+                st.log.push({ text: 'Низший вампир был ложным источником бед. Перед финалом отработайте боевые карты, эликсир, бомбу и мутаген.', kind: 'story' });
+            } else if (action === 'reveal' && tut.chapter === 'preparation') {
+                if (st.prompt || st.fight || !st.turn || st.turn.seat !== idx || st.turn.phase !== 1) { sock.send({ t: 'error', err: 'Завершите текущее игровое решение, затем откройте финальную сцену.' }); return; }
+                const required = ['hengforsGold', 'training', 'island', 'returned', 'novigrad', 'poker', 'cityResearch', 'villageTask', 'villageFound', 'tracking', 'monster', 'linkedCombo', 'elixir', 'bomb', 'mutagen'];
+                const missing = required.filter(k => !tut.practice?.[k]);
+                if (missing.length) { sock.send({ t: 'error', err: 'Перед финалом завершите отмеченные учебные действия.' }); return; }
+                if (!revealTutorialVampire(st, idx)) return;
+            } else return;
+            broadcastState();
             break;
         }
         case 'start': {

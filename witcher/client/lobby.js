@@ -69,7 +69,7 @@ export function renderLobby() {
             }).join('')}
             <div style="margin-top:4px">«По следу монстра», «Цири и доп. события», «Чародеи» и «Скеллиге» всегда включены.</div></div>
             ${isHost && L.saves && L.saves.length ? `<h3>Сохранённые партии</h3><div class="saves">${L.saves.slice(0, 16).map(n => btn({ label: esc(n), small: true, data: `data-load="${esc(n)}"`, icon: icon('save') })).join('')}</div>` : ''}
-            <div class="lobby-actions">${isHost ? btn({ id: 'lStart', label: 'Начать партию', primary: true, key: 'Enter' }) : '<span style="color:var(--dim)">Ждём, пока хозяин начнёт партию…</span>'}</div>
+            <div class="lobby-actions">${isHost ? btn({ id: 'lStart', label: 'Начать партию', primary: true, key: 'Enter' }) : '<span style="color:var(--dim)">Ждём, пока хозяин начнёт партию…</span>'}${isHost && solo ? btn({ id: 'lTutorial', label: 'Обучающая миссия', icon: icon('book'), small: true }) : ''}</div>
             <div class="lan">Друзья в той же сети подключаются по адресу: ${(L.addresses || []).map(a => `<code>http://${a}:${L.port}/</code>`).join(' ') || '<code>' + location.host + '</code>'}</div>
         </div></div></div>`;
     el.querySelector('.lobby-box').scrollTop = scrollTop;
@@ -94,6 +94,7 @@ export function renderLobby() {
     on('lBot', 'onclick', () => send({ t: 'lobby', addBot: true }));
     on('lRandom', 'onchange', (e) => send({ t: 'lobby', settings: { randomFirst: e.target.checked } }));
     on('lStart', 'onclick', () => send({ t: 'start' }));
+    on('lTutorial', 'onclick', () => send({ t: 'tutorialStart' }));
     for (const b of el.querySelectorAll('[data-mode]')) b.onclick = () => { if (isHost) send({ t: 'lobby', settings: { mode: b.dataset.mode } }); };
     for (const b of el.querySelectorAll('[data-balance]')) b.onclick = () => { if (isHost) send({ t: 'lobby', settings: { balance: b.dataset.balance } }); };
     for (const c of el.querySelectorAll('[data-exp]')) c.onchange = () => {

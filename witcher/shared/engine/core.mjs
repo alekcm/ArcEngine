@@ -568,7 +568,8 @@ STEPS.pokerAsk = (state) => {
         return;
     }
     const second = poker.rerolls === 1 && poker.rerolledA.length && (state.players[poker.seat].keeps || []).some(k => k.kind === 'pokerDice');
-    ask(state, { seat: poker.seat, kind: 'dice', ui: 'poker', ids: [0, 1, 2, 3, 4], min: 0, max: 5, title: 'Покер на костях', text: second ? 'Магические кости: можно перебросить ещё раз.' : 'Выберите кубики для переброса (один раз) или оставьте как есть.', op: 'pokerReroll', args: {} });
+    const tutorialReroll = !!state.tutorial && poker.vs === 'town' && pa.loc === 6 && !state.tutorial.practice?.poker && poker.rerolls > 0;
+    ask(state, { seat: poker.seat, kind: 'dice', ui: 'poker', ids: [0, 1, 2, 3, 4], min: tutorialReroll ? 1 : 0, max: 5, title: 'Покер на костях', text: tutorialReroll ? 'Учебная партия: выберите хотя бы один кубик для обязательного переброса.' : second ? 'Магические кости: можно перебросить ещё раз.' : 'Выберите кубики для переброса (один раз) или оставьте как есть.', op: 'pokerReroll', args: {} });
 };
 STEPS.pokerReroll = (state, step) => {
     const poker = state.poker;

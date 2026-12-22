@@ -13,7 +13,7 @@
 //     player takes the numbered event card;
 //   * equipment / companions are kept for the rest of the game (Кастет is a fight action).
 import { STEPS, push, ask, later } from './flow.mjs';
-import { LOC, ADJ, CARDS, MONSTER, log, fx, d6, shuffle, clampShield, drawCards, removeFrom, potionOf, homeOf, rowOf, rowDeckOf, clearRowCard } from './util.mjs';
+import { LOC, ADJ, CARDS, MONSTER, log, fx, d6, randInt, shuffle, clampShield, drawCards, removeFrom, potionOf, homeOf, rowOf, rowDeckOf, clearRowCard } from './util.mjs';
 import { keepOf } from './effects.mjs';
 import { comboTotals, linkIndex } from './fight.mjs';
 import { TERRAIN_NAME, SKILL_NAME, SCHOOLS, COLOR_NAME, skillName, isMage } from '../data/rules-data.mjs';
@@ -54,6 +54,7 @@ export function ensureExplore(state) {
 
 export function exploreError(state, p, deck) {
     if (deck !== 'city' && deck !== 'wild') return 'Выберите город или окрестности';
+    if (state.tutorial && deck === 'city' && (p.loc !== 6 || !state.tutorial.practice?.novigrad)) return 'Обучающая миссия: сначала отдельным обычным перемещением доберитесь до Новиграда';
     const t = state.turn;
     if (!t || t.seat !== p.seat || t.phase !== 1) return 'Только в свой ход вместо битвы/медитации';
     if (t.afterExplore) return 'Исследование уже было в этот ход';
@@ -87,7 +88,8 @@ export function askChoose(state, p, id, title, extra = {}) {
         seat: p.seat, kind: 'choice', ui: 'event', stage: 'choose', card: id, prev: extra.prev, title,
         options: ['a', 'b'].map(k => {
             const e = optionCostError(p, ev[k]);
-            return { id: k, label: `${k === 'a' ? 'А' : 'Б'}. ${ev[k].label}`, disabled: !!e, hint: e || undefined };
+            const missionChoice = state.tutorial && extra.explore && id === 'CITY1-16' && k === 'a';
+            return { id: k, label: `${k === 'a' ? 'А' : 'Б'}. ${ev[k].label}`, disabled: !!e || !!missionChoice, hint: e || (missionChoice ? 'Для расследования учебной миссии выберите вариант Б; покер уже нужно было сыграть в Новиграде.' : undefined) };
         }),
         op: 'exploreChoice', args: { seat: p.seat, id, ...extra, mage },
     });
@@ -600,7 +602,14 @@ STEPS.questStart = (state, step) => {
         terrain = q.terrain;
         if (!state.locPiles[terrain].length) terrain = Object.keys(state.locPiles).find(k => state.locPiles[k].length);
         if (!terrain) { log(state, `${p.name}: жетоны локаций закончились — задание не может быть начато`); return; }
-        loc = state.locPiles[terrain].pop();
+        if (state.tutorial && step.id === 'CITY1-16' && terrain === 'mountain') {
+            const occupied = state.slots.find(s => s.terrain === terrain)?.token;
+            const candidates = state.locPiles[terrain].filter(n => !LOC[n]?.island && !LOC[n]?.port && ![2, 3].includes(n) && n !== occupied);
+            if (candidates.length) {
+                loc = candidates[randInt(state, candidates.length)];
+                removeFrom(state.locPiles[terrain], loc);
+            } else loc = state.locPiles[terrain].pop();
+        } else loc = state.locPiles[terrain].pop();
     }
     // «Локация вашей школы или школы другого игрока»: any school of the table.
     const locs = q.school === 'any' ? [...new Set(state.players.map(x => homeOf(x)))] : null;

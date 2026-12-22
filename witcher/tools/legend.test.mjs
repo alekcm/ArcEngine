@@ -31,7 +31,8 @@ function settle(st) {
 }
 
 test('данные: 8 легендарных монстров, 20 боевых карт, 12 карт перемещения, 24 жетона руин', () => {
-    assert.equal(Object.keys(LEGEND).length, 8);
+    assert.equal(Object.keys(LEGEND).filter(id => id !== 'TUT-VAMPIRE').length, 8);
+    assert.ok(LEGEND['TUT-VAMPIRE'] && LEG_SPECIAL['TUT-VAMPIRE'], 'сценарный вампир миссии не входит в печатный реестр');
     assert.equal(Object.keys(LEG_ATTACK).length, 20);
     assert.equal(Object.keys(LEG_MOVE).length, 12);
     assert.equal(Object.keys(RUIN).length, 24);

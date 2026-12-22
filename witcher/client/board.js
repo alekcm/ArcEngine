@@ -259,7 +259,7 @@ export class Board {
         clearTimeout(this.shadowRefreshTimer);
         this.shadowRefreshTimer = setTimeout(() => {
             this.shadowRefreshTimer = null;
-            if (!this.scene.isDisposed()) this.shadows.getShadowMap().resetRefreshCounter();
+            if (!this.disposed) this.shadows.getShadowMap().resetRefreshCounter();
         }, 250);
     }
     addShadowCaster(mesh) {

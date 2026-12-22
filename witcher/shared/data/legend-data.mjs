@@ -11,9 +11,10 @@
 //   next { needBlue n }          the next combo deals n less damage unless it has a blue card
 //   next { armorPlus n }         the legendary monster's armor +n in the next witcher turn
 import { LEGENDS, LEGATTACKS, LEGMOVES, RUINS } from './gen-data.mjs';
+import { TUTORIAL_VAMPIRE } from './tutorial-data.mjs';
 
-export const LEGEND = Object.fromEntries(LEGENDS.map(l => [l.id, l]));
-export const LEGEND_BY_KEY = Object.fromEntries(LEGENDS.map(l => [l.key, l]));
+export const LEGEND = Object.fromEntries([...LEGENDS, TUTORIAL_VAMPIRE].map(l => [l.id, l]));
+export const LEGEND_BY_KEY = Object.fromEntries([...LEGENDS, TUTORIAL_VAMPIRE].map(l => [l.key, l]));
 export const LEG_ATTACK = Object.fromEntries(LEGATTACKS.map(a => [a.id, a]));
 export const LEG_MOVE = Object.fromEntries(LEGMOVES.map(m => [m.id, m]));
 export const RUIN = Object.fromEntries(RUINS.map(r => [r.id, r]));
@@ -79,6 +80,11 @@ export const LEG_SPECIAL = {
         [{ k: 'dmg', n: 4 }, { k: 'next', ban: R }],
         [{ k: 'dmgTable', by: 'terrain' }],
         [{ k: 'handToTop', n: 3 }]],
+    'TUT-VAMPIRE': [
+        [{ k: 'dmg', n: 3 }, { k: 'next', dmgLess: 2 }],
+        [{ k: 'randHand', n: 1, orDeck: true }, { k: 'dmg', n: 2 }],
+        [{ k: 'dmg', n: 4 }, { k: 'next', ban: Y }],
+        [{ k: 'dmg', n: 5 }]],
 };
 
 /** Гюнтер III: damage by the location number; Кейран III: by the terrain (printed tables). */
