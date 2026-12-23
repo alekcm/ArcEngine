@@ -47,7 +47,7 @@ const EUHud = {
         const hud = document.createElement('div'); hud.id = 'eu-hud'; hud.className = 'in-lobby';
         hud.innerHTML = `
             <header id="eu-top">
-                <button id="eu-realm" data-view-act="center" data-i18n-title="hud.centerTitle" title="${esc(L('hud.centerTitle'))}">
+                <button id="eu-realm" data-realm-self data-i18n-title="realm.dossier" title="${esc(L('realm.dossier'))}">
                     <span data-swatch>${P.shield('england')}</span><span><small data-i18n="hud.realmLabel">${esc(L('hud.realmLabel'))}</small><strong data-realm>Англия</strong><em class="top-ruler" data-realm-ruler></em></span>
                 </button>
                 <button type="button" class="plan-button" data-plan-open hidden title="Личная заготовка следующего хода">Заготовленный ход</button>
@@ -504,6 +504,10 @@ const EUHud = {
             this._cancelCodexHover(); this._hideCodex(true);
             this._onViewAction('focusRealmMap', d.rosterFocus); return;
         }
+        if ('realmSelf' in d) {
+            const mineRow = ((this._view && this._view.seats) || []).find(s => s.you);
+            if (mineRow && this.openRealmWindow(mineRow.realm)) return;
+        }
         if (d.realmDetails) {
             // The realm click opens the own-Realm «Держава» cards (three columns)
             // or the short read-only set for another Realm — never the old dossier.
@@ -530,6 +534,13 @@ const EUHud = {
             const sel = /** @type {HTMLSelectElement} */ (this.root.querySelector('[data-war-npr-select]'));
             if (sel && sel.value) this.openConfirmWar(sel.value, sel.options[sel.selectedIndex]?.textContent || sel.value, true);
         }
+        if ('crusadeGo' in d && this._onContent) {
+            const scope = document.querySelector('dialog[open]') || this.root;
+            const areaSel = scope.querySelector('[data-crusade-area]');
+            const realmSel = scope.querySelector('[data-crusade-realm]');
+            if (areaSel && areaSel.value) this._onContent({ t: 'papalAction', action: 'crusade', area: areaSel.value, realm: realmSel && realmSel.value ? realmSel.value : undefined });
+            return;
+        }
         if (d.realmCmd && this._onContent) {
             const map = {
                 takeLoan: { t: 'takeLoan' },
@@ -550,6 +561,7 @@ const EUHud = {
         }
         if (d.realmOpen) { this.openRealmCard(d.realmOpen); return; }
         if ('stateReligionOpen' in d) { this.openStateReligion(); return; }
+        if (d.tradeOpen) { this.openDealWindow(d.tradeOpen); return; }
         if ('dealOpen' in d) { this.openDealWindow(); return; }
         if (d.catalogAct) {
             this.closeDialog();
@@ -697,20 +709,15 @@ const EUHud = {
             const name = P.realm(s.realm), locate = L('roster.locate', { realm: name });
             // The whole row is one background: the independent map button is
             // overlaid in its top-left corner, never a second grid column.
-            return `<div class="realm-row-wrap ${active ? 'current' : ''}"><div class="realm-row-main"><button type="button" class="realm-row ${active ? 'current' : ''}" ${playable ? 'data-realm-details' : 'data-realm-go'}="${P.esc(s.realm)}" title="${P.esc(L('realm.dossier'))}: ${P.esc(name)}">${P.shield(s.realm)}<span><b>${P.esc(name)}</b><small>${P.esc(roleStr)}${rHtml}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="${P.esc(L('stat.prestige'))}">${mat.prestige == null ? '—' : P.esc(mat.prestige)}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button><button type="button" class="realm-row-locate" data-roster-focus="${P.esc(s.realm)}" title="${P.esc(locate)}" aria-label="${P.esc(locate)}">${P.icon('search')}</button>${s.you ? `<button type="button" class="realm-row-deal" data-deal-open title="${P.esc(L('deal.open'))}" aria-label="${P.esc(L('deal.open'))}">${P.icon('coin')}</button>` : ''}</div>${diplo}</div>`;
+            return `<div class="realm-row-wrap ${active ? 'current' : ''}"><div class="realm-row-main"><button type="button" class="realm-row ${active ? 'current' : ''}" ${playable ? 'data-realm-details' : 'data-realm-go'}="${P.esc(s.realm)}" title="${P.esc(L('realm.dossier'))}: ${P.esc(name)}">${P.shield(s.realm)}<span><b>${P.esc(name)}</b><small>${P.esc(roleStr)}${rHtml}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="${P.esc(L('stat.prestige'))}">${mat.prestige == null ? '—' : P.esc(mat.prestige)}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button><button type="button" class="realm-row-locate" data-roster-focus="${P.esc(s.realm)}" title="${P.esc(locate)}" aria-label="${P.esc(locate)}">${P.icon('search')}</button>${s.you ? `<button type="button" class="realm-row-deal" data-deal-open title="${P.esc(L('deal.open'))}" aria-label="${P.esc(L('deal.open'))}">${P.icon('coin')}</button>` : (playable && !(mat && mat.bot) ? `<button type="button" class="realm-row-deal realm-row-trade" data-trade-open="${P.esc(s.realm)}" title="${P.esc(L('deal.open'))}: ${P.esc(name)}" aria-label="${P.esc(L('deal.open'))}: ${P.esc(name)}">${P.icon('coin')}</button>` : '')}</div>${diplo}</div>`;
         }).join('') + this._minorRosterHtml(view);
         this.root.querySelector('[data-seats-count]').textContent = String(seats.filter(s => s.realm).length).padStart(2, '0');
         const mine = seats.find(s => s.you), mat = mine && view.mats && view.mats[mine.seat];
         if (this._els.realmRuler) {
             const rl = mat && mat.ruler;
-            if (rl && rl.name && rl.skill) {
-                // Ruler skills as resource icons, not a bare adm/dip/mil slash row.
-                this._els.realmRuler.innerHTML = `${P.esc(P.characterName(rl.name))} ${P.mpChip('adm', rl.skill.adm ?? 0)}${P.mpChip('dip', rl.skill.dip ?? 0)}${P.mpChip('mil', rl.skill.mil ?? 0)}`;
-            } else {
-                this._els.realmRuler.textContent = rl && rl.name
-                    ? `${P.characterName(rl.name)} (—)`
-                    : (mat && mat.interregnum ? (P._isRu() ? 'Междуцарствие' : 'Interregnum') : '');
-            }
+            this._els.realmRuler.textContent = rl && rl.name
+                ? P.characterName(rl.name)
+                : (mat && mat.interregnum ? (P._isRu() ? 'Междуцарствие' : 'Interregnum') : '');
         }
         const power = mat && mat.monarch;
         const objEl = this.root.querySelector('[data-objective]');
@@ -1987,6 +1994,7 @@ const EUHud = {
         this._lastFocus = document.activeElement; this._dialogCard = null;
         this._dialogRealmCard = id;
         this._els.dialogBody.innerHTML = html;
+        if (typeof EUContentUI !== 'undefined') EUContentUI.bind(this._els.dialogBody, cmd => { if (this._onContent) this._onContent(cmd); });
         if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
         if (!this._els.dialog.open) this._els.dialog.showModal();
         return true;
@@ -2037,6 +2045,7 @@ const EUHud = {
             <h2 id="eu-dialog-title" class="visually-hidden">${P.esc(P.realm(id))}</h2>
             ${body}
         </div>`;
+        if (typeof EUContentUI !== 'undefined') EUContentUI.bind(this._els.dialogBody, cmd => { if (this._onContent) this._onContent(cmd); });
         if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
         if (!this._els.dialog.open) this._els.dialog.showModal();
         return true;
@@ -2107,11 +2116,11 @@ const EUHud = {
         </div>`;
     },
     /** The player deal: a centre-screen window with the live offer form. */
-    openDealWindow() {
+    openDealWindow(partner) {
         const view = this._view;
         if (!view) return false;
         this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogRealmCard = null;
-        this._dialogKind = 'deal';
+        this._dialogKind = 'deal'; this._dealPartner = partner || null;
         this._els.dialogBody.innerHTML = this._dealWindowHtml(view);
         if (typeof EUContentUI !== 'undefined') EUContentUI.bind(this._els.dialogBody, cmd => { if (this._onContent) this._onContent(cmd); });
         if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
@@ -2120,15 +2129,11 @@ const EUHud = {
     },
     _dealWindowHtml(view) {
         const P = EUPresentation;
-        const wars = this._renderWarsBlock ? this._renderWarsBlock(view) : '';
-        const body = typeof EUContentUI !== 'undefined'
-            ? EUContentUI.diplomaticTrades(view) + (EUContentUI.relationForms ? EUContentUI.relationForms(view) : '')
-                + EUContentUI.influenceAction(view) + EUContentUI.relationActions(view) : '';
+        const body = typeof EUContentUI !== 'undefined' ? EUContentUI.diplomaticTrades(view, this._dealPartner) : '';
         return `<div class="help-content deal-window" data-deal-window="1">
             <span class="eyebrow">${P.esc(t('deal.open'))}</span>
             <h2 id="eu-dialog-title">${P.esc(t('deal.title'))}</h2>
             ${body || `<p class="muted">${P.esc(t('deal.unavailable'))}</p>`}
-            ${wars}
         </div>`;
     },
     /** Re-render the open deal window on every fresh view: the offer is live. */
@@ -2212,7 +2217,7 @@ const EUHud = {
         const body = this._els.dialogBody;
         if (!body || !body.querySelector || !body.querySelector(`[data-realm-dialog="${id}"]`)) { this._dialogRealmCard = null; return; }
         const html = this._realmCardHtml(id);
-        if (html && html !== body.innerHTML) body.innerHTML = html;
+        if (html && html !== body.innerHTML) { body.innerHTML = html; if (typeof EUContentUI !== 'undefined') EUContentUI.bind(body, cmd => { if (this._onContent) this._onContent(cmd); }); }
     },
     /** The quick realm tools under the top rail: one live figure per card and a
      *  dot when an action there is affordable right now. */
@@ -2556,6 +2561,18 @@ const EUHud = {
         const canConvert = !!view.religion?.canConvert && active;
         const emp = view.empire || {};
         const curia = view.curia || {};
+        const crusadeNow = curia.crusade || null;
+        const muslimIds = new Set((((typeof EU_DATA !== 'undefined' && EU_DATA.realms && EU_DATA.realms.realms) || [])).filter(r => String(r.religion1444 || '').toLowerCase() === 'muslim').map(r => r.id));
+        const muslimByArea = new Map();
+        for (const p of (view.sieges?.provinces || [])) {
+            if (!p.owner || !muslimIds.has(p.owner) || !p.area) continue;
+            const key = String(p.area).toUpperCase();
+            const row = muslimByArea.get(key) || { area: p.area, count: 0, owners: new Set() };
+            row.count += 1; row.owners.add(p.owner); muslimByArea.set(key, row);
+        }
+        const crusadeAreas = [...muslimByArea.values()].filter(r => r.count >= 2).sort((x, y) => String(x.area).localeCompare(String(y.area)));
+        const crusadeRealms = [...new Set(crusadeAreas.flatMap(r => [...r.owners]))].sort();
+        const curiaText = curia.controller ? `${P.realm(curia.controller)} · ${L('realm.curiaControl', { n: curia.most ?? 0 })}` : L('realm.curiaNone');
         const game = typeof EUGame3D !== 'undefined' ? EUGame3D : null;
         const nodeIdOf = name => {
             const list = game?.world?.tradeNodesList ? game.world.tradeNodesList() : [];
@@ -2564,6 +2581,11 @@ const EUHud = {
         };
         const html = `
             ${this._powerStrugglesHtml(view)}
+            <section class="realm-card" data-realm-card="diplomacy">
+                <div class="realm-card-head"><h4>${P.icon('coin')} ${P.esc(L('realm.diplomacy'))}</h4></div>
+                ${typeof EUContentUI !== 'undefined' ? (EUContentUI.relationForms ? EUContentUI.relationForms(view) : '') + EUContentUI.influenceAction(view) + EUContentUI.relationActions(view) : ''}
+                ${this._renderWarsBlock ? this._renderWarsBlock(view) : ''}
+            </section>
             <section class="realm-card" data-realm-card="treasury">
                 <div class="realm-card-head"><h4>${P.icon('coin')} ${P.esc(L('realm.treasury'))} ${P.helpBtn ? P.helpBtn('act.loans', 'eu-help-inline') : ''}</h4><span class="cost-chip minor">${P.esc(L('realm.tagMinor'))}</span></div>
                 <div class="realm-kv"><span>${P.esc(L('stat.ducats'))}</span><b>${ducats}</b></div>
@@ -2652,7 +2674,9 @@ const EUHud = {
                 <div class="realm-kv" data-term="hre"><span>${P.esc(L('realm.emperor'))}</span><b>${emp.emperor?.realm ? P.esc(P.realm(emp.emperor.realm)) : '—'}</b></div>
                 ${emp.emperor ? `<div class="realm-kv" data-term="imperialAuthority"><span>${P.esc(L('realm.authority'))}</span><b>${emp.emperor.authority ?? 0} / ${emp.cap ?? 0}</b></div>` : ''}
                 ${emp.mine?.emperor ? `<div class="realm-btn-row"><button type="button" data-realm-cmd="raiseAuthority" ${active ? '' : 'disabled'}>${P.esc(L('realm.raiseAuth'))}</button>${reasonHtml(!active ? turnReason : '')}</div>` : ''}
-                <div class="realm-kv" data-term="cardinal"><span>${P.esc(L('realm.curia'))}</span><b>${curia.controller ? P.esc(P.realm(curia.controller)) : '—'}</b></div>
+                <div class="realm-kv" data-term="cardinal"><span>${P.esc(L('realm.curia'))}</span><b>${P.esc(curiaText)}</b></div>
+                <div class="realm-kv" data-term="cardinal"><span>${P.esc(L('realm.crusade'))}</span><b>${crusadeNow ? `${P.esc(P.area(crusadeNow.area))} · ${P.esc(P.realm(crusadeNow.by))} · ${P.esc(crusadeNow.round || '')}` : P.esc(L('realm.crusadeNone'))}</b></div>
+                ${curia.mine && !crusadeNow ? `<div class="crusade-declare"><label>${P.esc(L('realm.crusadeArea'))}<select data-crusade-area ${crusadeAreas.length ? '' : 'disabled'}>${crusadeAreas.map(r => `<option value="${P.esc(r.area)}">${P.esc(P.area(r.area))} · ${r.count}</option>`).join('')}</select></label><label>${P.esc(L('realm.crusadeFoe'))}<select data-crusade-realm ${crusadeAreas.length ? '' : 'disabled'}><option value="">${P.esc(L('realm.crusadeNoWar'))}</option>${crusadeRealms.map(id => `<option value="${P.esc(id)}">${P.esc(P.realm(id))}</option>`).join('')}</select></label><button type="button" data-crusade-go ${active && crusadeAreas.length ? '' : 'disabled'}>${P.esc(L('realm.declareCrusade'))}</button>${reasonHtml(!active ? turnReason : (!crusadeAreas.length ? L('realm.crusadeNoAreas') : ''))}</div>` : ''}
                 ${dissent.length ? `<details class="compact-details"><summary>${P.esc(L('realm.dissent'))} (${dissent.length})</summary><ul class="char-list">${dissent.slice(0, 12).map(d => `<li><span><b>${P.esc(P.area(d.area))}</b><small>${P.esc(P.religion(d.faith).label)}</small></span><button type="button" data-realm-cmd="convertArea" data-area="${P.esc(d.area)}" ${canConvert ? '' : 'disabled'}>${P.esc(L('info.convert'))}</button>${reasonHtml(!canConvert ? (!active ? turnReason : 'Обращение области сейчас недоступно по условиям религии.') : '')}</li>`).join('')}</ul></details>` : ''}
             </section>
         `;

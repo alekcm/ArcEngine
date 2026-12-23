@@ -278,7 +278,7 @@ test('Legal projection is pure, private to active seat, filters ownership/Claims
     assert.ok(!partner.provinces.some(p => ['Wien', 'Paris', 'Tirol', 'Salamanca'].includes(p.province)));
     assert.equal(view(P, 1).diplo.transactions.partners.length, 0);
     const UI = P.get('EUContentUI'), html = UI.diplomacy(projected);
-    assert.match(html, /data-diplomatic-deal/); assert.match(html, /data-deal-price/); assert.match(html, /data-deal-marriage/); assert.match(html, /data-deal-up/);
+    assert.match(html, /data-diplomatic-deal/); assert.match(html, /data-deal-price/); assert.doesNotMatch(html, /data-deal-marriage/); assert.doesNotMatch(html, /data-deal-alliance/); assert.match(html, /data-deal-up/);
     assert.match(html, /data-deal-province="Österreich"/); assert.match(html, /min="3" max="15"/);
     success(P.run(support())); assert.match(UI.event(view(P, 0)), /data-withdraw-diplomacy/); assert.doesNotMatch(UI.event(view(P, 1)), /data-withdraw-diplomacy/);
 });

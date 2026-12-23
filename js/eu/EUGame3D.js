@@ -791,18 +791,24 @@ const EUGame3D = {
         const mat = view.mats && view.mats[String(this.playerSeat)] || {};
         const provinces = view.sieges && view.sieges.provinces || [];
         const myProvinces = provinces.filter(p => p.owner === this.player).length;
-        // «Войска 4/8»: land units on the map over that plus the Reserve — Ships
-        // are no part of the troop count the board prints as Army strength.
-        const seaTypes = typeof EURulesData !== 'undefined' ? new Set(EURulesData.ARMY.SEA || []) : new Set();
-        const armyUnits = (mat.armies || []).reduce((sum, army) => sum + (army.units || []).reduce((n, unit) => n + (seaTypes.has(unit.type) ? 0 : (Number(unit.count) || 0)), 0), 0);
-        const reservePool = typeof EUBudget !== 'undefined' ? (EUBudget.reserve(mat).available || 0) : 0;
+        // «Войска 4/8»: land units in armies on the map over that plus the units
+        // standing in Supply and the Reserve available to recruit. Ships are no
+        // part of the troop count the board prints as Army strength. The numbers
+        // come from the server view (view.army) — EURulesData/EUBudget are
+        // server-only modules and do not exist in the browser, which is why the
+        // pill used to read 4/4.
+        const shipTypes = new Set(['lightShip', 'heavyShip', 'galley']);
+        const landUnits = units => (units || []).reduce((n, unit) => n + (shipTypes.has(unit.type) ? 0 : (Number(unit.count) || 0)), 0);
+        const armyUnits = ((view.army && view.army.mine) || mat.armies || []).reduce((sum, army) => sum + landUnits(army.units), 0);
+        const supplyUnits = landUnits(view.army && view.army.supply);
+        const reservePool = (view.army && view.army.reserve && view.army.reserve.available) || 0;
         const stab = mat.stability == null ? '—' : (Number(mat.stability) > 0 ? '+' + mat.stability : mat.stability);
         this.hud.setStats({
             ducats: mat.ducats == null ? '—' : Math.round(mat.ducats),
             manpower: mat.manpowerAvailable == null ? '—' : Math.round(mat.manpowerAvailable),
             stability: stab,
             prestige: mat.prestige == null ? '—' : Math.round(mat.prestige),
-            army: `${armyUnits}/${armyUnits + reservePool}`,
+            army: `${armyUnits}/${armyUnits + supplyUnits + reservePool}`,
             provinces: myProvinces,
             adm: mat.monarch?.adm == null ? '—' : mat.monarch.adm,
             dip: mat.monarch?.dip == null ? '—' : mat.monarch.dip,

@@ -373,7 +373,7 @@ const EUContentUI = {
     },
     /** Monetary/territorial agreements use one partner and one saved consent.
      * All candidates, costs and limits below come from the server projection. */
-    diplomaticTrades(view) {
+    diplomaticTrades(view, partnerId) {
         const d = view.diplo?.transactions, esc = v => this.escape(v), me = view.mats?.[view.you?.seat];
         if (!d || !me) return '';
         const parties = d.partners || [];
@@ -381,7 +381,6 @@ const EUContentUI = {
             const mat = Object.values(view.mats).find(m => m.id === id);
             return this._realm(id, mat && mat.name);
         };
-        const deckOpts = `<option value="ADM">${esc(this._deck('ADM'))}</option><option value="DIP" selected>${esc(this._deck('DIP'))}</option><option value="MIL">${esc(this._deck('MIL'))}</option>`;
         const blockedText = {
             decision: 'Сначала завершите текущее решение — предложение появится после этого.',
             battle: 'Сначала завершите открытый бой.',
@@ -393,8 +392,8 @@ const EUContentUI = {
         const blocked = blockedText[d.blocked] || 'Сделка сейчас недоступна.';
         return `<details class="diplomatic-transactions" ${parties.length ? 'open' : ''}><summary>Деньги и провинции · сделка с игроком ${this._help('act.deals')}</summary>
             ${!parties.length ? `<small>${esc(blocked)}</small>` : `<form data-diplomatic-deal>
-            <label>Другая держава<select data-deal-realm required><option value="">Выберите…</option>${parties.map(p => `<option value="${esc(p.id)}">${esc(this._realm(p.id, p.name))}</option>`).join('')}</select></label>
-            ${parties.map(p => `<fieldset data-deal-party="${esc(p.id)}" hidden disabled><legend>${esc(this._realm(p.id, p.name))}</legend>
+            <label>Другая держава<select data-deal-realm required><option value="">Выберите…</option>${parties.map(p => `<option value="${esc(p.id)}"${partnerId === p.id ? ' selected' : ''}>${esc(this._realm(p.id, p.name))}</option>`).join('')}</select></label>
+            ${parties.map(p => `<fieldset data-deal-party="${esc(p.id)}"${partnerId === p.id ? '' : ' hidden disabled'}><legend>${esc(this._realm(p.id, p.name))}</legend>
                 <label>Транзакция<select data-deal-mode><option value="support">Денежная помощь</option>${p.peace ? `<option value="provinces" ${p.provinces.length ? '' : 'disabled'}>Купить / продать провинции${p.provinces.length ? '' : ' · нет доступных'}</option>` : ''}</select></label>
                 <div data-deal-section="support"><label>Направление<select data-deal-direction>
                     <option value="${esc(me.id)}" data-max="${p.give}">Дать дукаты · до ${p.give}</option>
@@ -407,10 +406,7 @@ const EUContentUI = {
                         <div class="deal-province-price"><label>Цена<input data-deal-price type="number" step="1" min="${d.minPrice}" max="${d.maxPrice}" value="${d.minPrice}" required disabled></label>
                         <button type="button" data-deal-up aria-label="Выше: ${esc(this._city(r.province))}">↑</button><button type="button" data-deal-down aria-label="Ниже: ${esc(this._city(r.province))}">↓</button></div></article>`).join('')}</div>
                     <small>Оккупированные и повстанческие провинции, вассалы и столицы не предлагаются. Передача столицы пока не поддерживается.</small></div>
-                ${p.peace ? `<div class="deal-addons"><small>Можно добавить к той же сделке с ${esc(name(p.id))}:</small>
-                    <label class="relation-combined"><input type="checkbox" data-deal-marriage ${p.marriage ? '' : 'data-unavailable disabled'}>${this._rich('[Royal Marriage]')} Брак · ${this._chip('dip', d.marriagePower)}${p.marriage ? '' : ' · недоступен'}</label>
-                    <label class="relation-combined"><input type="checkbox" data-deal-alliance ${p.alliance ? '' : 'data-unavailable disabled'}>${this._rich('[Alliance]')} Союз · ${this._chip('dip', d.alliancePower)}${p.alliance ? '' : ' · недоступен'}</label>
-                    <label>Тип необязательной карты за брак<select data-deal-deck disabled>${deckOpts}</select></label></div>` : '<small>Одна из держав воюет: только денежная помощь, без брака, союза и продажи провинций.</small>'}
+                ${p.peace ? '' : '<small>Одна из держав воюет: доступна только денежная помощь.</small>'}
             </fieldset>`).join('')}
             <small>Помощь и продажу провинций нельзя объединить. Другая сторона увидит все цены и последствия до согласия; отказ ничего не списывает.</small>
             <button type="submit" data-deal-submit disabled>Предложить соглашение</button><small class="content-error" role="status"></small></form>`}</details>`;
@@ -544,7 +540,6 @@ const EUContentUI = {
                     for (const row of p.querySelectorAll('.deal-province')) row.querySelector('[data-deal-price]').disabled = mode !== 'provinces' || !row.querySelector('[data-deal-province]').checked;
                     const direction = p.querySelector('[data-deal-direction]'), amount = p.querySelector('[data-deal-amount]');
                     amount.max = direction.selectedOptions[0].dataset.max;
-                    const deck = p.querySelector('[data-deal-deck]'); if (deck) deck.disabled = !p.querySelector('[data-deal-marriage]').checked;
                 }
                 const p = current();
                 submit.disabled = !p || (p.querySelector('[data-deal-mode]').value === 'provinces'

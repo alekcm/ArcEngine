@@ -53,7 +53,8 @@ select option { background: #15272e; color: #eee6d2; }
 
 /* Compact, continuous top rail. The resource hierarchy stays stable in every phase. */
 #eu-top { position: absolute; inset: 0 0 auto; height: 76px; padding: 0 22px; display: flex; align-items: center; gap: 16px; background: #101e23f5; border-bottom: 1px solid #8e87614d; box-shadow: 0 4px 25px #06131840; pointer-events: auto; }
-#eu-realm { display: flex; align-items: center; gap: 12px; min-width: 180px; padding: 0; background: none; border: 0; text-align: left; }
+#eu-realm { display: flex; align-items: center; gap: 12px; min-width: 180px; padding: 3px 12px 3px 6px; background: #14292ddc; border: 1px solid #9ca88c29; border-radius: 2px; text-align: left; box-shadow: 0 5px 15px #06151925; cursor: pointer; }
+#eu-realm:hover { border-color: #d3b67988; }
 #eu-realm .realm-shield { width: 37px; height: 44px; }
 #eu-realm small { display: block; color: var(--gold-dim); font-size: 8px; letter-spacing: .18em; margin-bottom: 3px; }
 #eu-realm strong { display: block; font: 600 25px/1 var(--serif); }
@@ -409,8 +410,8 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .hand-card-appoint button > svg, .hand-card-appoint .eu-tok { flex-shrink: 0; }
 /* Auto height instead of the shared fixed 26px: the 24-25px button then sits
    inside the row, and the right/bottom padding keeps a visible inset from the
-   card's edge (8px with the card's own 5px padding). Cards grow to match. */
-.hand-card-appoint { height: auto; padding-right: 3px; padding-bottom: 3px; }
+   card's edge (8px here plus the card's own 5px padding). Cards grow to match. */
+.hand-card-appoint { height: auto; padding-right: 8px; padding-bottom: 8px; }
 .hand-card:has(.hand-card-appoint) { height: 232px; }
 [data-hand-cards:has(.hand-card-appoint)] { max-height: 250px; }
 #eu-hand.collapsed [data-hand-cards] { display: none; }
@@ -1089,6 +1090,11 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 .realm-btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .realm-btn-row button { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 9px; border: 1px solid #8f9e8355; border-radius: 2px; background: #1e3536; color: #ece4ce; font-size: 10px; }
 .realm-btn-row button:hover:not(:disabled) { border-color: var(--gold); background: #2d4642; }
+.crusade-declare { display: grid; gap: 6px; margin-top: 9px; }
+.crusade-declare label { display: grid; gap: 2px; font-size: 9px; color: #adbbb0; }
+.crusade-declare select { min-height: 30px; background: #1e3536; border: 1px solid #8f9e8355; color: #ece4ce; border-radius: 2px; padding: 4px 6px; font-size: 10px; }
+.crusade-declare button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 9px; border: 1px solid #8f9e8355; border-radius: 2px; background: #1e3536; color: #ece4ce; font-size: 10px; }
+.crusade-declare button:hover:not(:disabled) { border-color: var(--gold); background: #2d4642; }
 .reserve-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin: 6px 0 8px; }
 .reserve-grid > div { display: flex; justify-content: space-between; padding: 5px 7px; background: #142a30; border: 1px solid #8f9e8328; font-size: 10px; }
 .reserve-grid b { color: #eed9a0; }
