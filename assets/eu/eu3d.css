@@ -608,9 +608,9 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 #eu-card-dialog:has(.realm-dialog) { width: min(420px, calc(100vw - 36px)); }
 .help-content.realm-window { max-width: none; padding: 22px 24px; }
 .realm-dialog { padding: 15px 17px; max-width: none; }
-.realm-window-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.realm-window-cols .realm-card { margin: 0; }
-@media (max-width: 900px) { .realm-window-cols { grid-template-columns: 1fr; } }
+.realm-window-cols { column-count: 3; column-gap: 12px; }
+.realm-window-cols .realm-card { margin: 0 0 12px; break-inside: avoid; }
+@media (max-width: 900px) { .realm-window-cols { column-count: 1; } }
 .help-content dl { display: grid; grid-template-columns: 170px 1fr; gap: 16px; font-size: 12px; line-height: 1.7; }
 .help-content dt { color: #deca97; }
 .help-content dd { color: #b6c1b0; margin: 0; }
@@ -1114,7 +1114,7 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 .idea-item button { margin-top: 6px; min-height: 28px; padding: 3px 9px; font-size: 9.5px; border: 1px solid #d8bc7b66; background: #243b35; }
 .compact-details summary { cursor: pointer; font-size: 10px; color: var(--gold); padding: 4px 0; }
 .mini-link-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
-.mini-link-list button { padding: 3px 7px; font-size: 9.5px; border: 1px solid #8f9e8344; background: #162c31; border-radius: 2px; }
+.mini-link-list button { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 7px; font-size: 9.5px; border: 1px solid #8f9e8344; background: #162c31; border-radius: 2px; }
 .mini-link-list button:hover { border-color: var(--gold); }
 
 /* Recruit, Catalog, War Confirm, and upgraded Help modals. */
@@ -1871,7 +1871,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .colonize-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 
 /* Save files are full server snapshots, including private hands. */
-.save-game-button { flex: 0 0 auto; white-space: nowrap; }
+.save-game-button { flex: 0 0 auto; white-space: nowrap; margin-left: auto; }
 .lobby-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0; }
 .lobby-save small { flex-basis: 100%; opacity: .8; }
 

@@ -744,7 +744,8 @@ const EUHud = {
         const P = EUPresentation, L = (k, v) => t(k, v);
         const npr = view && view.npr || {};
         const seen = new Map();
-        for (const r of [...(npr.others || []), ...(npr.enemies || [])]) if (r && r.id && !seen.has(r.id)) seen.set(r.id, r);
+        const minorSource = Array.isArray(npr.printed) ? npr.printed : [...(npr.others || []), ...(npr.enemies || [])];
+        for (const r of minorSource) if (r && r.id && !seen.has(r.id)) seen.set(r.id, r);
         const rows = [...seen.values()].sort((a, b) => String(a.name || P.realm(a.id)).localeCompare(String(b.name || P.realm(b.id))));
         if (!rows.length) return '';
         const minorLabel = L('roster.minor');
@@ -2069,7 +2070,12 @@ const EUHud = {
             '2': '+2 дуката при сборе дохода; в фазу мира можно убрать 1 беспокойство.',
             '3': '+2 дуката и +2 власти монарха при сборе дохода; в фазу мира можно убрать 1 беспокойство.',
         };
-        const res = typeof EUBudget !== 'undefined' ? EUBudget.reserve(mat) : {};
+        const shipTypes = new Set(['lightShip', 'heavyShip', 'galley']);
+        const res = {
+            available: Number.isFinite(Number(mat.manpowerAvailable)) ? Math.max(0, Number(mat.manpowerAvailable)) : 0,
+            exhausted: Number.isFinite(Number(mat.manpowerExhausted)) ? Math.max(0, Number(mat.manpowerExhausted)) : 0,
+            deployed: (mat.units || []).filter(u => !shipTypes.has(u.type) && !u.mercenary && !u.allied).reduce((n, u) => n + (Number(u.count) || 0), 0),
+        };
         const merchants = (view.trade?.allMerchants || []).filter(m => m.realm === id);
         const nodeLabel = m => (m.nodeId && P.tradeNode(m.nodeId) !== m.nodeId) ? P.tradeNode(m.nodeId) : P.tradeNode(m.node);
         const chars = view.characters || {};
