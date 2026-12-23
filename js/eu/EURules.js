@@ -20381,12 +20381,15 @@ function spreadChoices(state, progress) {
             && ![...EUColonies.seasOfArea(a.name, state)].some(z => daggerSea(z))).map(a => a.name);
         rows = [...new Set(areas)].map(area => ({ area, faith: revolution ? 'revolutionary' : 'diverse' }));
     } else {
+        const flagAreas = new Set(Object.values(scenarioOf(state)?.rules?.offMapFlags || {}).map(f => f && f.area).filter(Boolean));
         for (const [i, cluster] of clusters.entries()) if (!used.includes(i)) {
             for (const area of scriptAdjacent(state, cluster.areas, true)) {
                 const geography = EUGeography.area(area, state), faith = EURules.faithOf(area, state);
+                const flagTarget = !revolution && geography && geography.flagOf && geography.flagOf !== 'ottomans' && flagAreas.has(area);
                 if (!cluster.areas.includes(area) && (revolution ? !state.revolution?.[area]
-                    : geography && !geography.distant && faith && faith !== cluster.faith
-                        && faith !== 'orthodox' && !scriptFaithMatches(faith, 'muslim'))) {
+                    : (flagTarget ? faith !== cluster.faith && faith !== 'orthodox' && !scriptFaithMatches(faith, 'muslim')
+                        : geography && !geography.distant && faith && faith !== cluster.faith
+                            && faith !== 'orthodox' && !scriptFaithMatches(faith, 'muslim')))) {
                     rows.push({ area, faith: cluster.faith, cluster: i });
                 }
             }
@@ -24621,6 +24624,12 @@ function newTradeDeck(state) {
             if (isRemoved(id)) return false;
             if (forcedAside.has(id)) return false;
             if (forcedKeep.has(id)) return true;
+            if (rules && rules.board === 'hre-italy') {
+                if (id === 'T07-1' || id === 'T20-1' || id === 'T22-1') return false;
+                const c = byId.get(id);
+                if (c && (c.dagger || c.star) && id !== 'T09-1' && id !== 'T27-1') return false;
+                return true;
+            }
             // S2-03 Team Variant: "All Trade Cards are in play from the beginning".
             if (!marks || (rules && rules.tradeAllInPlay)) return true;
             const c = byId.get(id);

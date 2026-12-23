@@ -148897,6 +148897,114 @@ const EU_DATA = {
                   "swap": null
                 }
               }
+            },
+            {
+              "id": "eight-tunis-denmark",
+              "title": "8-Player Variant: ›Tunis & ›Denmark",
+              "group": "players",
+              "source": "dd/dd-variants.md",
+              "requires": "extraPlayerSet",
+              "add": [
+                {
+                  "realm": "tunis",
+                  "colour": "light blue",
+                  "order": 4,
+                  "card": "035-1",
+                  "nativeMissions": "all",
+                  "genericMissions": [
+                    "1A(2)",
+                    "1B(2)",
+                    "2A(2)",
+                    "2H(2)",
+                    "3A",
+                    "3M",
+                    "4O(2)",
+                    "5A(2)"
+                  ]
+                },
+                {
+                  "realm": "denmark",
+                  "colour": "light blue",
+                  "order": 6,
+                  "cardinal": 4,
+                  "card": "008-1",
+                  "nativeMissions": "all"
+                }
+              ],
+              "events": {
+                "1": {
+                  "add": {
+                    "first": [
+                      "135-1",
+                      "151B",
+                      "108-1"
+                    ],
+                    "second": [
+                      "135-2",
+                      "163B",
+                      "108-2",
+                      "167B"
+                    ]
+                  },
+                  "remove": null,
+                  "setAB": null,
+                  "swap": null
+                },
+                "2": {
+                  "add": {
+                    "first": [
+                      "235-1",
+                      "268B",
+                      "208-1"
+                    ],
+                    "second": [
+                      "235-2",
+                      "266B",
+                      "208-2",
+                      "265B"
+                    ]
+                  },
+                  "remove": null,
+                  "setAB": null,
+                  "swap": null
+                },
+                "3": {
+                  "add": {
+                    "first": [
+                      "335-1",
+                      "354B",
+                      "308-1",
+                      "360B"
+                    ],
+                    "second": [
+                      "335-2",
+                      "357B",
+                      "308-2",
+                      "361B"
+                    ]
+                  },
+                  "remove": null,
+                  "setAB": null,
+                  "swap": null
+                },
+                "4": {
+                  "add": {
+                    "first": [
+                      "435-1",
+                      "451B",
+                      "408-1"
+                    ],
+                    "second": [
+                      "435-2",
+                      "457B",
+                      "408-2"
+                    ]
+                  },
+                  "remove": null,
+                  "setAB": null,
+                  "swap": null
+                }
+              }
             }
           ],
           "roundEvents": []
@@ -153867,6 +153975,89 @@ const EU_DATA = {
                       "352B"
                     ],
                     "second": [
+                      "311-2",
+                      "367B"
+                    ]
+                  },
+                  "remove": null,
+                  "setAB": null,
+                  "swap": null
+                }
+              }
+            },
+            {
+              "id": "eight-florence-netherlands",
+              "title": "8-Player Variant: ›Florence & ›Netherlands",
+              "group": "players",
+              "source": "dd/dd-variants.md",
+              "requires": "extraPlayerSet",
+              "add": [
+                {
+                  "realm": "florence",
+                  "colour": "light blue",
+                  "order": 5,
+                  "cardinal": 1,
+                  "card": "022-1"
+                },
+                {
+                  "realm": "netherlands",
+                  "colour": "light blue",
+                  "order": 2,
+                  "cardinal": 5,
+                  "card": "011-1"
+                }
+              ],
+              "rules": {
+                "noMissions": true
+              },
+              "events": {
+                "1": {
+                  "add": {
+                    "first": [
+                      "122-1",
+                      "158B",
+                      "111-1",
+                      "151B"
+                    ],
+                    "second": [
+                      "122-2",
+                      "154B",
+                      "111-2"
+                    ]
+                  },
+                  "remove": null,
+                  "setAB": null,
+                  "swap": null
+                },
+                "2": {
+                  "add": {
+                    "first": [
+                      "222-1",
+                      "274B",
+                      "211-1"
+                    ],
+                    "second": [
+                      "222-2",
+                      "261B",
+                      "211-2",
+                      "257B"
+                    ]
+                  },
+                  "remove": null,
+                  "setAB": null,
+                  "swap": null
+                },
+                "3": {
+                  "add": {
+                    "first": [
+                      "322-1",
+                      "362B",
+                      "311-1",
+                      "352B"
+                    ],
+                    "second": [
+                      "322-2",
+                      "356B",
                       "311-2",
                       "367B"
                     ]
