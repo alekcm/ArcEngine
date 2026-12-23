@@ -2122,8 +2122,9 @@ const EUWorld3D = {
             if (status.seat) parts.push(`<i class="cb cb-seat${status.seat.bot ? ' bot' : ''}" title="${P.esc(status.seat.bot ? this._t('lobby.botTag', 'бот') : this._t('lobby.player', 'Игрок'))}">${P.esc(status.seat.name)}</i>`);
             if (status.ally) parts.push(`<i class="cb cb-ally${status.allyMine ? ' mine' : ''}" data-city-realm="${P.esc(status.ally)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(status.ally))}" style="--bc:${P.esc(this.colorForRealm(status.ally))}" title="${P.esc(this._t('info.allies', 'Союзник'))}: ${P.esc(P.realm(status.ally))}">★</i>`);
         }
-        const authority = status && status.overlord && owner
-            ? `<span class="city-authority"><span class="city-coat" data-city-realm="${P.esc(status.overlord)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(status.overlord))}">${P.shield(status.overlord, 'city-shield')}</span><span class="city-vassal" data-city-realm="${P.esc(owner)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(owner))}">${P.shield(owner, 'city-vassal-shield')}</span></span>` : '';
+        const pair = typeof P.shieldPair === 'function' ? P.shieldPair(owner, status) : { big: owner, small: null };
+        const authority = pair.big && pair.small
+            ? `<span class="city-authority"><span class="city-coat" data-city-realm="${P.esc(pair.big)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(pair.big))}">${P.shield(pair.big, 'city-shield')}</span><span class="city-vassal" data-city-realm="${P.esc(pair.small)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(pair.small))}">${P.shield(pair.small, 'city-vassal-shield')}</span></span>` : '';
         const coat = !authority && owner && typeof P.shield === 'function' ? `<span class="city-coat" data-city-realm="${P.esc(owner)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(owner))}">${P.shield(owner, 'city-shield')}</span>` : '';
         // The harbour is a token set into the town disc on the board (see
         // _buildPortToken); the label carries no port icon.
@@ -3014,7 +3015,11 @@ const EUWorld3D = {
                 const alliance = owner && !prRealms.has(owner) ? (myAllies.has(owner) ? myId : (nprAllies.get(owner) || null)) : null;
                 const marriage = owner && !prRealms.has(owner) ? nprMarriages.get(owner) : null;
                 const ally = alliance || marriage || null;
-                const overlord = (tw && tw.overlord) || (owner ? (vassalOf.has(owner) ? vassalOf.get(owner) : (typeof EUPresentation.overlordOf === 'function' ? EUPresentation.overlordOf(view, owner) : null)) : null);
+                // A vassal Town's row owner is its overlord — suppress the
+                // self-pair (Muscovy reading as its own vassal).
+                const overlordFound = (tw && tw.overlord) || (owner ? (vassalOf.has(owner) ? vassalOf.get(owner) : (typeof EUPresentation.overlordOf === 'function' ? EUPresentation.overlordOf(view, owner) : null)) : null);
+                const overlord = overlordFound && overlordFound !== owner ? overlordFound : null;
+                const vassalRealm = tw && tw.overlord && tw.realm !== tw.overlord ? tw.realm : null;
                 const st = {
                     nprManpower: Math.max(0, Number(view.nprManpower?.[label.province]) || 0),
                     war: !!(owner && !prRealms.has(owner) && enemyRealms.has(owner)),
@@ -3022,6 +3027,7 @@ const EUWorld3D = {
                     unrest: !!((row && row.unrest) || (tw && tw.unrest) || (owner && nprUnrestSet.has(owner + '|' + label.province.toLowerCase()))),
                     rebel: !!((row && row.rebel) || (tw && tw.rebel)),
                     overlord,
+                    vassalRealm,
                     ally,
                     allyKind: alliance ? 'alliance' : marriage ? 'marriage' : null,
                     allyMine: !!(ally && ally === myId),

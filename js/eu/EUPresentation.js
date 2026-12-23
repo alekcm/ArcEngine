@@ -1583,6 +1583,19 @@ const EUPresentation = {
         }
         return [...set].filter(Boolean);
     },
+    /** The coats for one town plate: the overlord's shield large over the
+     *  town's own small one — never the same shield twice. A vassal Town's
+     *  row owner IS its overlord, so the small shield needs the town's own
+     *  Realm (`status.vassalRealm`, the book owner) to read correctly. */
+    shieldPair(owner, status) {
+        if (!owner) return { big: null, small: null };
+        const overlord = status && status.overlord;
+        const vassal = status && status.vassalRealm;
+        const big = overlord || owner;
+        let small = vassal && vassal !== big ? vassal : (overlord && owner !== big ? owner : null);
+        if (small === big) small = null;
+        return { big, small };
+    },
     cityStatus(view, provinceName, owner, row) {
         if (!view || !provinceName) return {};
         const mySeat = view.you && view.you.seat;
@@ -1599,7 +1612,10 @@ const EUPresentation = {
         }
         const nprU = owner && view.nprUnrest && view.nprUnrest[owner];
         const hasNprUnrest = Array.isArray(nprU) && nprU.some(t => String(t).toLowerCase() === pLow);
-        const overlord = twOverlord || (owner ? this.overlordOf(view, owner) : null);
+        const overlordFound = twOverlord || (owner ? this.overlordOf(view, owner) : null);
+        // A vassal Town passed with its effective owner (the overlord itself)
+        // would otherwise read as its own vassal.
+        const overlord = overlordFound && overlordFound !== owner ? overlordFound : null;
         const allies = owner ? this.alliesOf(view, owner) : [];
         const war = !!(owner && myId && owner !== myId && (
             ((view.diplo && view.diplo.wars) || []).some(w => w && !w.ended && ((w.attacker === myId && w.defender === owner) || (w.defender === myId && w.attacker === owner)))
@@ -1611,6 +1627,7 @@ const EUPresentation = {
             unrest: !!((row && row.unrest) || (tw && tw.unrest) || hasNprUnrest),
             rebel: !!((row && row.rebel) || (tw && tw.rebel)),
             overlord,
+            vassalRealm: tw && twOverlord ? (tw.realm || tw.id) : null,
             allies,
             ally: allies.includes(myId) ? myId : (allies[0] || null),
             allyMine: !!(myId && allies.includes(myId)),

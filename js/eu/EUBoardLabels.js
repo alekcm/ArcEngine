@@ -97,9 +97,18 @@ const EUBoardLabels = {
         ctx.lineTo(x+64,y+120); ctx.lineTo(x+18,y+70); ctx.closePath(); ctx.fill();
         schedule();
         if (typeof Image !== 'undefined') {
-            const svg = EUPresentation.shield(realm).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+            // Explicit width/height: a viewBox-only SVG has no intrinsic size
+            // and some rasterizers paint it at 0x0 as an <img> — every coat
+            // then stays a blank silhouette.
+            const svg = EUPresentation.shield(realm).replace('<svg ', '<svg width="40" height="46" xmlns="http://www.w3.org/2000/svg" ');
+            const paintSilhouette = () => {
+                ctx.fillStyle = this.world.colorForRealm(realm);
+                ctx.beginPath(); ctx.moveTo(x+18,y+8); ctx.lineTo(x+110,y+8); ctx.lineTo(x+110,y+70);
+                ctx.lineTo(x+64,y+120); ctx.lineTo(x+18,y+70); ctx.closePath(); ctx.fill();
+            };
             const img = new Image();
             img.onload = () => { if (!page.active) return; ctx.clearRect(x,y,128,128); ctx.drawImage(img,x+8,y+2,112,124); schedule(); };
+            img.onerror = () => { if (!page.active) return; paintSilhouette(); schedule(); };
             img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
         }
         const result = { pageNo, mat: page.mat, uv: [col / 16, 1 - (row + 1) / 16, (col + 1) / 16, 1 - row / 16] };
@@ -488,14 +497,18 @@ const EUBoardLabels = {
                     const radius = overview ? overview.radius : (w._cityRadii[rec.province] || 16);
                     const size = radius * (rec.capital ? .7 : rec.major ? .67 : .62);
                     const roof = (overview ? 46 : 37) + size * 2.1;
-                    const overlord = rec.status && rec.status.overlord;
+                    // Never the same coat twice (a vassal town with its
+                    // overlord as the row owner).
+                    const pair = typeof EUPresentation.shieldPair === 'function'
+                        ? EUPresentation.shieldPair(rec.owner, rec.status)
+                        : { big: rec.owner, small: null };
                     const shieldSize = radius * 1.45;
                     // The main shield is mounted over the city itself, not on a flagpole.
                     const centerY = roof + shieldSize * .12;
-                    addCityShield(rec, overlord || rec.owner, shieldSize, centerY, radius*.16,
-                        {kind:'realm',id:overlord || rec.owner});
-                    if (overlord) addCityShield(rec, rec.owner, shieldSize*.43,
-                        centerY-shieldSize*.40, radius*.30, {kind:'realm',id:rec.owner}, shieldSize*.40);
+                    addCityShield(rec, pair.big, shieldSize, centerY, radius*.16,
+                        {kind:'realm',id:pair.big});
+                    if (pair.small) addCityShield(rec, pair.small, shieldSize*.43,
+                        centerY-shieldSize*.40, radius*.30, {kind:'realm',id:pair.small}, shieldSize*.40);
 
                 }
             }
