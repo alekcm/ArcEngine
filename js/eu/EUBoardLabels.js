@@ -377,8 +377,9 @@ const EUBoardLabels = {
             return true;
         };
         for (const rec of this.labels) if (rec.province) {
-            const overview=w._schematic && w._distantOverviewCities && w._distantOverviewCities[rec.province];
-            const visible=w._schematic ? !!(overview && overview.visible) : !!(w._tiles[rec.province] && w._tiles[rec.province].isVisible);
+            const ovRec=w._distantOverviewCities && w._distantOverviewCities[rec.province];
+            const overview=ovRec && ovRec.visible ? ovRec : null;
+            const visible=w._schematic ? !!overview : (overview ? true : !!(w._tiles[rec.province] && w._tiles[rec.province].isVisible));
             if (!visible) continue;
             const r=(overview ? overview.radius : (w._cityRadii[rec.province] || 16)) + 1;
             reserve({l:rec.x-r,r:rec.x+r,b:rec.z-r,t:rec.z+r,kind:'city',id:rec.province});
@@ -396,11 +397,13 @@ const EUBoardLabels = {
             const important = pinned || rec.province && (rec.province === w._selection || rec.province === w._hoverName || w._moveNames.has(rec.province))
                 || rec.areaLabel && rec.area === w._selectionArea
                 || w._highlight && (w._highlight.labels || []).includes(rec);
-            const lod = rec.seaLabel ? (rec.distant ? radius >= 3200 : radius < (w._layer === 'trade' ? 12500 : 10200))
+            const cityProv = rec.province && w._map && w._map.provinceByName[rec.province];
+            const distantCity = !!(cityProv && cityProv.board && cityProv.board !== 'europe');
+            const lod = distantCity ? true : rec.seaLabel ? (rec.distant ? radius >= 3200 : radius < (w._layer === 'trade' ? 12500 : 10200))
                 : rec.areaLabel ? (rec.distant ? radius < 13500 : radius < (w._schematic ? 8600 : 4800))
                 : rec.capital ? radius < (w._lobby ? 7400 : 5600)
                 : rec.major ? radius < (inArea ? 5800 : 4200) : radius < (inArea ? 4600 : 2300);
-            let showLabel = w._labelsOn && (lod || important) && !(w._schematic && rec.province && !pinned);
+            let showLabel = w._labelsOn && (lod || important) && !(w._schematic && rec.province && !pinned && !distantCity);
             if (w._lobby) {
                 if (!rec.province || !w._preview) showLabel = false;
                 else {
@@ -409,10 +412,13 @@ const EUBoardLabels = {
                     if (!owner || owner === 'inactive' || !w._preview.realms.has(owner)) showLabel=false;
                 }
             }
+            const ovR = distantCity && w._distantOverviewCities && w._distantOverviewCities[rec.province]
+                ? w._distantOverviewCities[rec.province].radius : 0;
             let height = rec.seaLabel ? (rec.distant ? 56 : 31)
-                : rec.areaLabel ? (rec.distant ? 34 : 26) : rec.capital ? 21 : 18;
+                : rec.areaLabel ? (rec.distant ? 34 : 26) : distantCity ? Math.max(34, Math.round(ovR * .5)) : rec.capital ? 21 : 18;
             let width=height*rec.cellWidth/32;
-            let x=rec.x, z=rec.province ? rec.z-(w._cityRadii[rec.province] || 16)-height/2-2 : rec.z;
+            const southR = ovR || (w._cityRadii[rec.province] || 16);
+            let x=rec.x, z=rec.province ? rec.z-southR-height/2-2 : rec.z;
             if (rec.areaLabel && showLabel) {
                 const key=[rec.text,x,z,width,height].join(':');
                 if(rec.layoutKey!==key) { rec.layoutKey=key; rec.layout=this.fitInArea(rec,x,z,width,height); }
@@ -475,8 +481,9 @@ const EUBoardLabels = {
                     page.mat, rec, x, z, width, height, surfaceY + (rec.province ? 2.63 : 0), uv, meta);
             }
             if (rec.province && rec.owner) {
-                const overview = w._schematic && w._distantOverviewCities && w._distantOverviewCities[rec.province];
-                const visible = w._schematic ? !!(overview && overview.visible) : !!(w._tiles[rec.province] && w._tiles[rec.province].isVisible);
+                const ovRec = w._distantOverviewCities && w._distantOverviewCities[rec.province];
+                const overview = ovRec && ovRec.visible ? ovRec : null;
+                const visible = w._schematic ? !!overview : (overview ? true : !!(w._tiles[rec.province] && w._tiles[rec.province].isVisible));
                 if (visible) {
                     const radius = overview ? overview.radius : (w._cityRadii[rec.province] || 16);
                     const size = radius * (rec.capital ? .7 : rec.major ? .67 : .62);
@@ -492,14 +499,16 @@ const EUBoardLabels = {
 
                 }
             }
-            if (rec.province && !w._schematic && w._tiles[rec.province] && w._tiles[rec.province].isVisible) {
+            { const ovRec2 = w._distantOverviewCities && w._distantOverviewCities[rec.province];
+              const ov2 = ovRec2 && ovRec2.visible ? ovRec2 : null;
+            if (rec.province && (!w._schematic || ov2) && w._tiles[rec.province] && w._tiles[rec.province].isVisible) {
                 for (const slot of w._cityDiscLayout(rec) || []) {
                     if (!slot.realm) continue;
                     const role = slot.kind === 'overlord' ? 6 : slot.kind === 'ally' ? 7 : slot.kind === 'marriage' ? 9 : null;
                     const coat = this.coatMaterial(slot.realm), coatMeta = { kind: 'realm', id: slot.realm };
-                    addQuad('c' + coat.pageNo, coat.mat, rec, slot.x, slot.z, slot.diameter, slot.diameter, 37.18, coat.uv, coatMeta);
+                    addQuad('c' + coat.pageNo, coat.mat, rec, slot.x, slot.z, slot.diameter, slot.diameter, ov2 ? 46.4 : 37.18, coat.uv, coatMeta);
                     if (role != null) addQuad('status', this.statusMat, rec, slot.x + slot.diameter * .34, slot.z - slot.diameter * .34,
-                        slot.diameter * .42, slot.diameter * .42, 37.26, [role / 16, 0, (role + 1) / 16, 1], coatMeta);
+                        slot.diameter * .42, slot.diameter * .42, ov2 ? 46.48 : 37.26, [role / 16, 0, (role + 1) / 16, 1], coatMeta);
                 }
                 const st = rec.status || {};
                 // Gold and manpower are physical tokens on the city disc, not
@@ -517,6 +526,7 @@ const EUBoardLabels = {
                     addQuad('citySeat:' + st.seat.name + ':' + !!st.seat.bot, seatMat, rec,
                         cx, z, seatWidth, height * .8, surfaceY + 2.7, [0,0,1,1], meta);
                 }
+            }
             }
         }
         for (const [key, g] of groups) {

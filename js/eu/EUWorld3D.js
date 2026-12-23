@@ -1255,10 +1255,16 @@ const EUWorld3D = {
 
     /** Hide the town miniatures (and their labels) while the camera shows the schema. */
     _applySchematic() {
-        for (const [name, mesh] of Object.entries(this._tiles)) if (mesh) mesh.setEnabled(!this._schematic);
+        for (const [name, mesh] of Object.entries(this._tiles)) if (mesh) {
+            const prov = this._map && this._map.provinceByName && this._map.provinceByName[name];
+            mesh.setEnabled(!this._schematic && !(prov && prov.board && prov.board !== 'europe'));
+        }
         for (const mesh of this._cityParts) mesh.setEnabled(!this._schematic);
-        for (const mesh of this._resourceTokens.values()) mesh.setEnabled(!this._schematic);
-        for (const rec of Object.values(this._distantOverviewCities || {})) rec.root.setEnabled(this._schematic && rec.visible);
+        for (const [key, mesh] of this._resourceTokens) {
+            const prov = this._map && this._map.provinceByName && this._map.provinceByName[key.split('|')[0]];
+            mesh.setEnabled(!this._schematic || !!(prov && prov.board && prov.board !== 'europe'));
+        }
+        for (const rec of Object.values(this._distantOverviewCities || {})) rec.root.setEnabled(rec.visible);
         for (const marker of (this._colonialMarkers || new Map()).values()) this._scaleTerritoryPort(marker);
         for (const rec of this._tokens || []) this._scaleUnitForOverview(rec);
         this._refreshInfluenceTokens(this._areaInfluence || new Map(), this._areaClaims || new Map());
@@ -1660,6 +1666,14 @@ const EUWorld3D = {
             // a ring of shallows make the city read as an island at any zoom.
             const island = p.name === 'Venezia' || (typeof EUGeography !== 'undefined' && typeof EUGeography.port === 'function'
                 && (EUGeography.port(p.name, this._map.year) || {}).island === true);
+            // Distant cities always use the large overview marker (see
+            // _buildDistantOverviewCities); the small merged town models,
+            // island pads and owner tile stay off for them at every zoom.
+            if (p.board && p.board !== 'europe') {
+                this.setProvinceOwner(p.name, p.owner);
+                this._buildPortToken(p, radius, island);
+                continue;
+            }
             if (island) {
                 const lagoon = BABYLON.MeshBuilder.CreateCylinder('lagoon:' + p.name,
                     { diameter: radius * 4.4, height: 2, tessellation: 32 }, this.scene);
@@ -1765,7 +1779,7 @@ const EUWorld3D = {
         const key = closed ? 'closed' : realm || 'neutral';
         rec.face.material = this._mat('cityOwner:' + key, closed ? '#69756a' : this.colorForRealm(realm), true);
         rec.visible = !(this._lobby && this._preview && (realm === 'inactive' || !realm));
-        rec.root.setEnabled(!!this._schematic && rec.visible);
+        rec.root.setEnabled(rec.visible);
     },
 
     /** The harbour of a port town: a small anchor token set into the edge of the
@@ -1829,7 +1843,8 @@ const EUWorld3D = {
     _cityDiscLayout(label) {
         const p = this._map && this._map.provinceByName[label.province];
         if (!p) return null;
-        const radius = this._cityRadii[p.name] || 16;
+        const ov = this._distantOverviewCities && this._distantOverviewCities[p.name];
+        const radius = ov && ov.visible ? ov.radius : (this._cityRadii[p.name] || 16);
         const status = label.status || {};
         const entries = [];
         if (status.ally) entries.push({ kind: status.allyKind === 'marriage' ? 'marriage' : 'ally', realm: status.ally });
@@ -1870,7 +1885,8 @@ const EUWorld3D = {
                 this._resourceTokens.set(key, coin);
             }
             coin.material = this._resourceTokenMaterial(item.slot.kind, item.glyph);
-            coin.position.set(item.slot.x, 38.3, item.slot.z);
+            const coinProv = this._map && this._map.provinceByName[item.label.province];
+            coin.position.set(item.slot.x, coinProv && coinProv.board && coinProv.board !== 'europe' ? 46.6 : 38.3, item.slot.z);
             coin.scaling.set(item.slot.diameter, 1, item.slot.diameter);
             coin.isVisible = !!(this._tiles[item.label.province] && this._tiles[item.label.province].isVisible);
             coin.setEnabled(!this._schematic);
@@ -1899,9 +1915,10 @@ const EUWorld3D = {
         token.material = this._portMat(!!info.island);
         token.isPickable = true; token.metadata = { kind: 'province', name: p.name };
         token.receiveShadows = true;
-        this._cityParts.push(token);
+        const distantPort = p.board && p.board !== 'europe';
+        if (distantPort) token.setEnabled(false); else this._cityParts.push(token);
         this._portTokens[p.name] = token;
-        token.isVisible = this._tiles[p.name] ? this._tiles[p.name].isVisible : true;
+        token.isVisible = !distantPort && (this._tiles[p.name] ? this._tiles[p.name].isVisible : true);
     },
     /** Port token enamel: a black anchor on a pale disc (light blue for an island harbour). */
     _portMat(island) {
@@ -3101,14 +3118,14 @@ const EUWorld3D = {
         // The lobby board draws only the towns of the Realms at the table.
         const visible = !(this._lobby && this._preview && (realm === 'inactive' || !realm));
         const old = this._tiles[name];
-        if (old && old.sourceMesh === template) { old.isVisible = visible; if (this._portTokens && this._portTokens[name]) this._portTokens[name].isVisible = visible; return; }
+        if (old && old.sourceMesh === template) { old.isVisible = visible; if (this._portTokens && this._portTokens[name]) this._portTokens[name].isVisible = visible && !(p.board && p.board !== 'europe'); return; }
         if (old) old.dispose();
         const pad = template.createInstance('city:' + name);
         pad.position.set(p.x, 36, p.z); pad.scaling.set(radius * 1.72, 1, radius * 1.72);
         pad.isPickable = true; pad.metadata = { kind: 'province', name };
-        pad.setEnabled(!this._schematic); pad.isVisible = visible;
+        pad.setEnabled(!this._schematic && !(p.board && p.board !== 'europe')); pad.isVisible = visible;
         this._tiles[name] = pad;
-        if (this._portTokens && this._portTokens[name]) this._portTokens[name].isVisible = visible;
+        if (this._portTokens && this._portTokens[name]) this._portTokens[name].isVisible = visible && !(p.board && p.board !== 'europe');
     },
     clearTokens() {
         for (const rec of this._tokens) { rec.root.dispose(); rec.label.remove(); }
