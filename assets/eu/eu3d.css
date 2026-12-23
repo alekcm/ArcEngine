@@ -422,7 +422,11 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
    grow to fit it; the label ellipsizes at narrow card widths. */
 .hand-card-apt-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; }
 .hand-card-appoint button > svg, .hand-card-appoint .eu-tok { flex-shrink: 0; }
-.hand-card:has(.hand-card-appoint) { height: 227px; }
+/* Auto height instead of the shared fixed 26px: the 24-25px button then sits
+   inside the row, and the right/bottom padding keeps a visible inset from the
+   card's edge (8px with the card's own 5px padding). Cards grow to match. */
+.hand-card-appoint { height: auto; padding-right: 3px; padding-bottom: 3px; }
+.hand-card:has(.hand-card-appoint) { height: 232px; }
 [data-hand-cards:has(.hand-card-appoint)] { max-height: 250px; }
 #eu-hand.collapsed [data-hand-cards] { display: none; }
 #eu-hand.collapsed .hand-heading > svg:last-child { transform: rotate(-90deg); }
@@ -667,7 +671,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
     #eu-hud.has-guide #eu-layer-legend, #eu-hud.has-guide #eu-toast { top: 172px; }
     #eu-hand { bottom: 77px; }
     .hand-card { height: 176px; width: 142px; flex-basis: 142px; }
-    .hand-card:has(.hand-card-appoint) { height: 201px; }
+    .hand-card:has(.hand-card-appoint) { height: 206px; }
     .card-face { height: 136px; }
     .card-art { height: 47px; flex-basis: 47px; }
     .card-name { font-size: 16px; min-height: 35px; }
@@ -774,7 +778,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
     #eu-hand { left: 10px; right: 10px; bottom: 102px; }
     .hand-heading { font-size: 10px; }
     .hand-card { width: 132px; flex-basis: 132px; height: 150px; }
-    .hand-card:has(.hand-card-appoint) { height: 175px; }
+    .hand-card:has(.hand-card-appoint) { height: 182px; }
     .card-face { height: 111px; }
     .card-band { height: 20px; }
     .card-band small { font-size: 6px; }
@@ -837,7 +841,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
     #eu-hand [data-hand-cards] { min-height: 0; flex: 1; padding-top: 3px; padding-bottom: 4px; }
     #eu-hand .hand-heading { flex: 0 0 auto; }
     .hand-card { width: 124px; flex-basis: 124px; height: 112px; }
-    .hand-card:has(.hand-card-appoint) { height: 137px; }
+    .hand-card:has(.hand-card-appoint) { height: 144px; }
     .card-face { height: 73px; }
     .card-art { display: none; }
     #eu-layer-legend { width: 190px; }
