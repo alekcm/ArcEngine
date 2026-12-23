@@ -10,12 +10,11 @@ import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { ARMOR, LEG_MOVE } from '/shared/data/legend-data.mjs';
 import { GIFT, GIFT_SECOND, TRACK_TOP, calmRange, dangerRange } from '/shared/data/skellige-data.mjs';
 import { EVENTS, questLabel } from '/shared/data/events-data.mjs';
-import { SCHOOLS, SKILLS, SKILL_NAME, skillName, isMage, TERRAIN_NAME, COLOR_NAME, ROW_MODS, LOC_ACTION_TEXT, LOC_ACTIONS, TROPHIES_TO_WIN, GAME_MODES, HOUSE_RULES, trailOn, potionName, mutagenName, elixirCategory, mutagenCategory, altOn, normalizeBalance } from '/shared/data/rules-data.mjs';
+import { SCHOOLS, SKILLS, SKILL_NAME, skillName, isMage, TERRAIN_NAME, COLOR_NAME, ROW_MODS, LOC_ACTION_TEXT, LOC_ACTIONS, TROPHIES_TO_WIN, GAME_MODES, HOUSE_RULES, trailOn, potionName, mutagenName, elixirCategory, mutagenCategory, altOn } from '/shared/data/rules-data.mjs';
 import { CARDS, LOC, MONSTER, POTION } from '/shared/engine/util.mjs';
 import { movePaymentError } from '/shared/engine/turn.mjs';
 import { isMuted, setMuted, sfx } from './sound.js';
 import { schoolInfoHtml } from './character-info.js';
-import { pokerHintHtml } from './poker.js';
 import { renderPrompt } from './prompt.js';
 
 const WIN = TROPHIES_TO_WIN || 4;
@@ -59,13 +58,7 @@ function renderPlayers(v) {
             const vulns = (p.vulns || []).filter(x => x.terrain === t);
             return `<span class="trk c-${t}" data-tip="${esc(TERRAIN_NAME[t])}: жетон следа ${p.trackTokens[t] ? 'есть' : 'нет'}${vulns.length ? ` · уязвимости: ${vulns.map(x => VROMAN[x.n - 1]).join(', ')}` : ''}"><img class="terrain-token ${p.trackTokens[t] ? 'on' : ''}" src="assets/tokens/${t}.png" alt=""><span class="vuln-n${vulns.length ? ' has' : ''}">${vulns.length}</span></span>`;
         }).join('');
-        const extras = [
-            (p.mutagens || []).length ? `${mutagenCategory(v, p)}: ${p.mutagens.map(m => mutagenName(v, p, m)).join(', ')}` : '',
-            (p.gifts || []).length ? `Дары Дагона: ${p.gifts.map(g => GIFT[g].text).join('; ')}` : '',
-            p.skToken ? 'Жетон следа Дагона: в битве с Дагоном вы ходите первым' : '',
-            p.secretCount ? `Тайных событий: ${p.secretCount}` : '',
-        ].filter(Boolean).join('\n');
-        return `<div class="pl panel ${p.seat === act ? 'active' : ''} ${p.seat === S.you ? 'me' : ''}" style="--sc:${sc.color}" data-seat="${p.seat}" data-tip="Нажмите, чтобы посмотреть информацию о персонаже${extras ? '\n' + extras : ''}">
+        return `<div class="pl panel ${p.seat === act ? 'active' : ''} ${p.seat === S.you ? 'me' : ''}" style="--sc:${sc.color}" data-seat="${p.seat}" data-tip="Нажмите, чтобы посмотреть информацию о персонаже">
             <div class="hd">${p.bot ? icon('bot') : ''}<span class="nm">${esc(p.name)}</span><small style="color:var(--dim)">${esc(sc.name)} · ур. ${p.level}</small><button type="button" class="pl-info" data-player-info="${p.seat}" aria-label="Информация о персонаже ${esc(p.name)}" data-tip="Способность и уровни специализации">?</button></div>
             <div class="stats">
                 <span class="c-gold" data-tip="Золото">${icon('coin')}${p.gold}</span>
@@ -104,8 +97,7 @@ function renderTop(v) {
 function modeTag(v) {
     if (!v.mode) return '';
     const on = HOUSE_RULES.filter(r => v.rules && v.rules[r.id]).map(r => '• ' + r.name).join('\n');
-    const bal = normalizeBalance(v.balance) === 'alt' ? `<span class="modetag" data-tip="${esc('Альтернативный баланс: Сражение и Алхимия по новым правилам, добор по уровню, трофей Дагона считается')}">Альт-баланс</span>` : '';
-    return `<span class="modetag" data-tip="${esc(GAME_MODES[v.mode].name + (on ? '\nПравила стола:\n' + on : '\nБез правил стола'))}">${v.mode === 'mmr' ? 'MMR' : 'Кастомная'}</span>${bal}`;
+    return `<span class="modetag" data-tip="${esc(GAME_MODES[v.mode].name + (on ? '\nПравила стола:\n' + on : '\nБез правил стола'))}">${v.mode === 'mmr' ? 'MMR' : 'Кастомная'}</span>`;
 }
 
 function renderTools() {
@@ -419,11 +411,9 @@ function renderMine(v) {
             ${btn({ id: 'zDeck', label: `Колода ${p.deckCount}`, small: true, icon: icon('deck') })}
             ${btn({ id: 'zDiscard', label: `Сброс ${p.discard.length}`, small: true, icon: icon('card') })}
             ${btn({ id: 'zTroph', label: `Трофеи ${p.trophies.length}`, small: true, icon: icon('trophy') })}
-            ${btn({ id: 'zRemoved', label: `Убраны ${p.removed.length}`, small: true })}
         </div>`;
     $('zDeck').onclick = () => openMyDeck();
     $('zDiscard').onclick = () => openViewer('Ваш сброс — сверху первая', p.discard.slice().reverse().map(id => actionCard(id, { small: true })).join('') || 'Пусто');
-    $('zRemoved').onclick = () => openViewer('Убраны из игры', p.removed.map(id => actionCard(id, { small: true })).join('') || 'Пусто');
     $('zTroph').onclick = () => openPlayer(p.seat);
     for (const g of el.querySelectorAll('[data-vterrain]')) g.onclick = () => { const sl = v.slots.find(s2 => s2.terrain === g.dataset.vterrain && s2.mon); if (sl && BIG[sl.mon]) openViewer(`${MONSTER[sl.mon].name} — уязвимости`, monsterDetails(sl.mon, { have: myVulns(v, sl.terrain), owner: p })); };
     for (const g of el.querySelectorAll('[data-secret]')) g.onclick = () => openViewer(`Событие ${EVENTS[g.dataset.secret].num} — зачитаете другому игроку`, `<div style="display:flex;gap:14px;justify-content:center">${eventCard(g.dataset.secret, { stage: 'full' })}</div>`);
@@ -519,7 +509,7 @@ export function mapTip(loc, x, y) {
     el.innerHTML = `<b>${loc}. ${esc(L.name)}</b> <span class="c-${L.terrain}">${icon(L.terrain)}</span> ${esc(TERRAIN_NAME[L.terrain])}${L.island ? ' · остров' : L.port ? ` · ${icon('port')} порт` : ''}
         ${L.school ? `<div>${icon('school')} ${esc(SCHOOLS[L.school] ? SCHOOLS[L.school].school : 'Школа')}</div>` : ''}
         ${act ? `<div style="color:#d8ccb7">${esc(LOC_ACTION_TEXT[act.kind])}</div>` : ''}
-        ${slot ? `<div class="c-red">${icon('skull')} ${esc(MONSTER[slot.mon].name)} (ур. ${MONSTER[slot.mon].level})</div>` : ''}
+        ${slot ? `<div class="c-red">${esc(MONSTER[slot.mon].name)} (ур. ${MONSTER[slot.mon].level})</div>` : ''}
         ${here ? `<div>${icon('meditate')} ${here}</div>` : ''}
         ${can ? '<div class="ok">Клик — переместиться сюда</div>' : why ? `<div class="why">${why}</div>` : ''}`;
     el.classList.remove('hidden');
@@ -605,9 +595,6 @@ export function openPlayer(seat) {
         ${p.gear.length ? `<section><h3>Снаряжение и спутники</h3><div class="player-inline-cards">${p.gear.map(id => eventCard(id, { small: true, mage: isMage(p) })).join('')}</div></section>` : ''}
         ${(p.keeps || []).length ? `<section><h3>Карты перед собой (${p.keeps.length})</h3><div class="player-inline-cards">${keepsHtml}</div></section>` : ''}
         ${(p.gifts || []).length ? `<section><h3>Дары Дагона (${p.gifts.length})</h3><div class="player-inline-cards">${p.gifts.map(g => giftCard(g)).join('')}</div></section>` : ''}
-        ${own && (p.secrets || []).length ? `<section><h3>Тайные события</h3><div class="player-inline-cards">${p.secrets.map(id => eventCard(id, { small: true, stage: 'full', mage: isMage(p) })).join('')}</div></section>` : ''}
-        ${own && (S.view.traps || []).some(t => t.owner === seat && t.event) ? `<section><h3>События жетонов заданий</h3><div class="player-inline-cards">${S.view.traps.filter(t => t.owner === seat && t.event).map(t => eventCard(t.event, { small: true, stage: 'full', mage: isMage(p) })).join('')}</div></section>` : ''}
-        ${own && (p.removed || []).length ? `<section><h3>Убраны из игры</h3><div class="player-inline-cards">${p.removed.map(id => actionCard(id, { small: true })).join('')}</div></section>` : ''}
     </div>`, 'player-viewer');
     for (const b of $('viewer').querySelectorAll('[data-loc-search]')) b.onclick = (e) => {
         e.stopPropagation();
@@ -630,9 +617,6 @@ export function openHelp() {
     el.innerHTML = `<div class="box"><h2>Справка ${btn({ id: 'hClose', label: '', icon: icon('close'), small: true, key: 'Esc' })}</h2>
     <p>Цель — первым собрать <b>${WIN} трофея</b>; последний должен быть получен в битве. Ход: <b>I.</b> переместиться (оплата картой местности, двумя любыми картами или картой + золото) и выполнить действие локации; <b>II.</b> битва, медитация или исследование; <b>III.</b> добор до 3 карт и покупка карты из ряда.</p>
     <p>Битва: жизнь ведьмака — его колода и рука, жизнь монстра — его колода атаки. В свой ход разыграйте комбинацию: каждая следующая карта должна совпадать по цвету с одной из связок предыдущей.</p>
-    <h3 style="margin:12px 0 4px;color:var(--gold2)">Покер на костях — комбинации от слабейшей к сильнейшей</h3>
-    <p style="color:var(--dim);font-size:12.5px;margin:0 0 6px">Каждая комбинация показана примером броска из пяти костей; в покере с ведьмаком первым перебрасывает соперник, при полной ничьей побеждает активный игрок.</p>
-    ${pokerHintHtml()}
     <table>
     <tr><td><kbd>ЛКМ</kbd> по локации</td><td>переместиться (подсвечены доступные)</td></tr>
     <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>сдвигать камеру по столу</td></tr>
@@ -649,7 +633,7 @@ export function openHelp() {
     <tr><td><kbd>Alt</kbd> + наведение</td><td>увеличить карту (ряд, рука, битва)</td></tr>
     <tr><td>Покупка карты (фаза III)</td><td>только мышью: щёлкните карту ряда</td></tr>
     </table>
-    <p style="color:var(--dim);font-size:12px">Арт карт — заглушки. Чтобы поставить свой, положите файл <code>witcher/client/art/&lt;ID карты&gt;.jpg</code> (или .png/.webp) — ID видны в подсказках к картам в режиме разработчика (Ctrl+Shift+I → data-id).</p></div>`;
+</div>`;
     el.classList.remove('hidden');
     $('hClose').onclick = () => el.classList.add('hidden');
     el.onclick = (e) => { if (e.target === el) el.classList.add('hidden'); };

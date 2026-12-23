@@ -15,7 +15,7 @@ import { onceOf } from '/shared/engine/duel.mjs';
 import { COLOR_SHORT } from '/shared/data/rules-data.mjs';
 import { sfx } from './sound.js';
 import { openViewer } from './hud.js';
-import { schoolInfoHtml, schoolAbility } from './character-info.js';
+import { schoolInfoHtml } from './character-info.js';
 
 let logFrom = 0;
 export function fightStarted(v) { logFrom = v.log.length ? v.log[v.log.length - 1].i - 8 : 0; S.ui.fightLogOpen = false; S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null; S.ui.mutOff = []; S.ui.mut8 = 'dmg'; S.ui.turnMark = null; }
@@ -244,7 +244,6 @@ export function renderFight() {
                 <span class="next-draw-stat" data-tip="Предпросмотр добора в конце текущего хода битвы, с учётом комбинации и ограничений">${icon('draw')}${nextDraw}<small>карт в след. руку</small></span>
             </div>
             <div class="life-note">${isMage(ps) ? 'Урон не тратит энергию; сначала расходуется барьер, затем карты колоды и руки.' : `Жизнь ведьмака = колода + рука: ${ps.deckCount + ps.handCount}`}</div>
-            <div class="fight-spec"><b>Специализация: ${esc(SCHOOLS[ps.school].spec)} · уровень ${ps.skills.spec}</b><span>${esc(schoolAbility(ps.school, v.balance || 'classic') || 'Нет активного эффекта специализации.')}</span></div>
             ${isMage(ps) ? '<div class="mage-fight-note">Энергия оплачивает дополнительные эффекты карт: включите их кнопкой «−N эн.» под картой. Входящий урон снимает барьер, но не энергию.</div>' : ''}
         </div>
         <div class="fbtns">${fbtns.join('')}</div>
