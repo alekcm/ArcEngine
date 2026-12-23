@@ -1794,6 +1794,23 @@ const EUHud = {
         let areas = (sc.offLimitsAreas || []).slice();
         for (const id of picked) {
             const v = (sc.variants || []).find(x => x.id === id); if (!v || v.manual) continue;
+            // Mirror of the engine merge: adding a Realm opens its homeland
+            // (and its printed Vassals' lands) on the preview board too.
+            if ((v.add || []).length && typeof EUGeography !== 'undefined' && typeof EU_DATA !== 'undefined') {
+                const yr = typeof EUGeography.sideOfYear === 'function'
+                    ? EUGeography.sideOfYear(sc.startYear || sc.edition || 1444) : (Number(sc.startYear) >= 1618 ? 1618 : 1444);
+                const areaOf = {};
+                for (const a2 of EUGeography.snapshot(yr).areas || []) for (const p of a2.provinces || []) areaOf[p] = a2.name;
+                const owned = (EU_DATA['holdings' + yr] || {}).provinces || {};
+                const allRealms = (EU_DATA.realms && EU_DATA.realms.realms) || [];
+                const open = new Set();
+                for (const a of v.add) {
+                    const kin = [a.realm, ...allRealms.filter(r => r['overlordId' + yr] === a.realm).map(r => r.id)];
+                    for (const [prov, owner] of Object.entries(owned))
+                        if (kin.includes(owner) && areaOf[prov]) open.add(areaOf[prov]);
+                }
+                if (open.size) areas = areas.filter(x => !open.has(x));
+            }
             if (v.openAreas === 'all') areas = []; else if (Array.isArray(v.openAreas)) areas = areas.filter(a => !v.openAreas.includes(a));
             if (v.board && Array.isArray(v.board.areas)) areas = v.board.areas.slice();
             for (const a of v.closeAreas || []) if (!areas.includes(a)) areas.push(a);

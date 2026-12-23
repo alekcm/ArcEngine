@@ -2620,6 +2620,24 @@ function applyVariants(base, picked) {
             }
             if (a.startingMissions) sc.missions.printed[a.realm] = a.startingMissions.slice();
         }
+        // Adding a Realm widens the playable map: the Areas holding its
+        // Provinces — and its printed Vassals' Provinces — open even when the
+        // base page closed them (S2-01's Muscovy, S1-06's Poland, S3-03's
+        // Ottomans). Explicit openAreas/board/closeAreas below still win.
+        if ((v.add || []).length && typeof EUGeography !== 'undefined') {
+            const addYear = EUGeography.sideOfYear(sc.startYear || sc.edition || 1444);
+            const areaOf = {};
+            for (const a2 of EUGeography.snapshot(addYear).areas || []) for (const p of a2.provinces || []) areaOf[p] = a2.name;
+            const owned = (typeof EU_DATA !== 'undefined' && EU_DATA['holdings' + addYear] || {}).provinces || {};
+            const allRealms = (typeof EU_DATA !== 'undefined' && EU_DATA.realms && EU_DATA.realms.realms) || [];
+            const open = new Set();
+            for (const a of v.add) {
+                const kin = [a.realm, ...allRealms.filter(r => r['overlordId' + addYear] === a.realm).map(r => r.id)];
+                for (const [prov, owner] of Object.entries(owned))
+                    if (kin.includes(owner) && areaOf[prov]) open.add(areaOf[prov]);
+            }
+            if (open.size) sc.offLimitsAreas = sc.offLimitsAreas.filter(x => !open.has(x));
+        }
         if (Array.isArray(v.order) && v.order.length) sc.realms = v.order.filter(id => sc.realms.includes(id)).concat(sc.realms.filter(id => !v.order.includes(id)));
         for (const [age, spec] of Object.entries(v.events || {})) {
             const d = deckOf(age);
