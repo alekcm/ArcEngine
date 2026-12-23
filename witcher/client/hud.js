@@ -3,7 +3,7 @@
 import { S, $, cmd, send, me, btn, toast, askText, askConfirm } from './ctx.js';
 import { PLAN, stepBack } from './plan.js';
 import { bombOf } from '/shared/data/bombs-data.mjs';
-import { icon, TERRAIN_COLOR, SKILL_ICON } from './icons.js';
+import { icon, traceToken, TERRAIN_COLOR, SKILL_ICON } from './icons.js';
 import { actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, monsterText, bigMonsterCard, bigMonsterBack, monsterDetails, legendCard, legendDetails } from './cards.js';
 import { BIG, ROMAN as VROMAN, vulnText } from '/shared/data/vuln-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
@@ -56,10 +56,10 @@ function renderPlayers(v) {
         const totalCards = (p.cardIds || []).length || (p.deckCount + p.handCount + (p.discard || []).length);
         const tracks = ['forest', 'mountain', 'water'].map(t => {
             const vulns = (p.vulns || []).filter(x => x.terrain === t);
-            return `<span class="trk c-${t}" data-tip="${esc(TERRAIN_NAME[t])}: жетон следа ${p.trackTokens[t] ? 'есть' : 'нет'}${vulns.length ? ` · уязвимости: ${vulns.map(x => VROMAN[x.n - 1]).join(', ')}` : ''}"><img class="terrain-token ${p.trackTokens[t] ? 'on' : ''}" src="assets/tokens/${t}.png" alt=""><span class="vuln-n${vulns.length ? ' has' : ''}">${vulns.length}</span></span>`;
+            return `<span class="trk c-${t}" data-tip="${esc(`${TERRAIN_NAME[t]}: ${p.trackTokens[t] ? 'жетон следа есть' : 'жетона следа нет'}\nЖетонов уязвимости: ${vulns.length}${vulns.length ? ` (${vulns.map(x => VROMAN[x.n - 1]).join(', ')})` : ''}`)}"><img class="terrain-token ${p.trackTokens[t] ? 'on' : ''}" src="assets/tokens/${t}.png" alt=""><span class="vuln-n${vulns.length ? ' has' : ''}">${vulns.length}</span></span>`;
         }).join('');
         return `<div class="pl panel ${p.seat === act ? 'active' : ''} ${p.seat === S.you ? 'me' : ''}" style="--sc:${sc.color}" data-seat="${p.seat}" data-tip="Нажмите, чтобы посмотреть информацию о персонаже">
-            <div class="hd">${p.bot ? icon('bot') : ''}<span class="nm">${esc(p.name)}</span><small style="color:var(--dim)">${esc(sc.name)} · ур. ${p.level}</small><button type="button" class="pl-info" data-player-info="${p.seat}" aria-label="Информация о персонаже ${esc(p.name)}" data-tip="Способность и уровни специализации">?</button></div>
+            <div class="hd">${p.bot ? icon('bot') : ''}<span class="nm">${esc(p.name)}</span><small style="color:var(--dim)">${esc(sc.name)}</small><button type="button" class="pl-info" data-player-info="${p.seat}" aria-label="Информация о персонаже ${esc(p.name)}" data-tip="Способность и уровни специализации">?</button></div>
             <div class="stats">
                 <span class="c-gold" data-tip="Золото">${icon('coin')}${p.gold}</span>
                 <span data-tip="Карты в руке">${icon('hand')}${p.handCount}</span>
@@ -70,10 +70,10 @@ function renderPlayers(v) {
             </div>
             <div class="stats2">
                 ${tracks}
-                <span class="destr" data-tip="Жетоны разрушения (руин): каждый сбрасывает карту из запаса жизни легендарного монстра">${icon('ruin')}${p.ruinCount != null ? p.ruinCount : (p.ruins || []).length}</span>
+                <span class="destr" data-tip="Жетоны руин: каждый сбрасывает карту из запаса жизни легендарного монстра">${icon('ruin')}${p.ruinCount != null ? p.ruinCount : (p.ruins || []).length}</span>
             </div>
-            <div class="skills">${SKILLS.map(s => `<span data-tip="${skillName(p, s)}">${icon(isMage(p) && s === 'defense' ? 'wisdom' : skillIc[s])}${p.skills[s]}</span>`).join('')}</div>
-            <div class="troph" data-tip="${esc(p.trophies.map(trophyLabel).join(', ') || 'Трофеев нет')}">${tr}<small>${p.track}/${WIN} трофеев${v.legend ? ` · броня ${ARMOR[v.legend.side][Math.min(4, p.track)]}` : ''}</small></div>
+            <div class="skills"><span class="pl-level" data-tip="Уровень персонажа">ур. ${p.level}</span>${SKILLS.map(s => `<span data-tip="${skillName(p, s)}">${icon(isMage(p) && s === 'defense' ? 'wisdom' : skillIc[s])}${p.skills[s]}</span>`).join('')}</div>
+            <div class="troph" data-tip="${esc(p.trophies.map(trophyLabel).join(', ') || 'Трофеев нет')}">${tr}<small>${p.track}/${WIN} трофеев</small></div>
         </div>`;
     }).join('');
     box.scrollTop = st;
@@ -128,20 +128,21 @@ function renderTools() {
 /** Numbers of my vulnerability tokens of a terrain. */
 const myVulns = (v, terrain) => ((me() || {}).vulns || []).filter(x => x.terrain === terrain).map(x => x.n);
 
-function monsterPanel({ kind, id, name, level = '', loc, terrain, slotIndex = null, description = '', tracePresent = null, side = '', cityLabel = null, dagonTrack = null, practice = false }) {
+function monsterPanel({ kind, id, name, level = '', loc, terrain, slotIndex = null, description = '', tracePresent = null, vulnCount = 0, extra = '', side = '', cityLabel = null, dagonTrack = null, practice = false }) {
     const place = cityLabel || LOC[loc]?.name || 'место неизвестно';
     const levelBadge = level ? `<span class="lvb">${esc(level)}</span>` : '';
     const sideBadge = side ? `<span class="lvb">${esc(side)}</span>` : '';
     // The legendary monster's panel shows no terrain icon (its location button already names the place).
     const terrainMark = terrain && kind !== 'legend' ? `<span class="terrain-glyph" data-tip="${esc(TERRAIN_NAME[terrain] || '')}">${icon(terrain, 'c-' + terrain)}</span>` : '';
-    // Only whether a track token is present next to the monster — never how many.
-    const traces = tracePresent == null ? '' : `<span class="monster-traces ${tracePresent ? 'on' : ''}" data-tip="${tracePresent ? 'Жетон следа есть' : 'Жетона следа нет'}">${icon('track')}</span>`;
+    // Whether a track token is present next to the monster (never how many) and the number of
+    // my vulnerability tokens against it.
+    const traces = tracePresent == null ? '' : `<span class="monster-traces ${tracePresent ? 'on' : ''}" data-tip="${esc(`${TERRAIN_NAME[terrain] || ''}: ${tracePresent ? 'жетон следа есть' : 'жетона следа нет'}\nЖетонов уязвимости: ${vulnCount}`)}">${traceToken(terrain)}<b>${vulnCount}</b></span>`;
     const locButton = dagonTrack == null
         ? `<button class="monster-city" type="button" data-focus-city="${loc}" data-tip="Переместить камеру к городу: ${esc(place)}">${esc(place)}</button>`
         : `<button class="monster-city" type="button" data-focus-dagon="${dagonTrack}" data-tip="Переместить камеру к текущему участку пути Дагона">${esc(place)}</button>`;
     return `<div class="mslot panel monster-panel ${kind === 'legend' ? 'legend' : ''}" data-monster-card="${kind}" data-monster-id="${esc(id)}" data-monster-loc="${loc}" ${kind === 'regular' ? `data-slot="${slotIndex}"` : ''} ${practice ? 'data-practice' : ''} style="--tc:${kind === 'legend' ? '#b07a2a' : kind === 'dagon' ? '#2a7f86' : TERRAIN_COLOR[terrain] || '#8a7a6a'}" role="button" tabindex="0" aria-label="Открыть подробности: ${esc(name)}">
         <div class="mini" style="background-image:${artCss(id, kind === 'dagon' ? '#1d3a44' : '#5a2a2a', 'skull')}"></div>
-        <div class="inf"><div class="monster-head"><b>${esc(name)}</b>${levelBadge}${sideBadge}${terrainMark}${traces}${locButton}</div>
+        <div class="inf"><div class="monster-head"><b>${esc(name)}</b>${levelBadge}${sideBadge}${terrainMark}${traces}${extra}${locButton}</div>
         ${description ? `<small class="monster-description">${description}</small>` : ''}</div></div>`;
 }
 
@@ -153,13 +154,15 @@ function renderMonsters(v) {
         const arm = ARMOR[L.side] || ARMOR.B;
         const armor = p ? arm[Math.max(0, Math.min(4, p.track))] : null;
         const ruins = p ? (p.ruins || []).length : 0;
-        const move = L.lastMove && LEG_MOVE[L.lastMove];
-        const note = `${icon('shield')} Броня ${armor == null ? '—' : armor} · ${move ? `маршрут: ${esc(LOC[move.main]?.name || '')} → ${esc(LOC[move.second]?.name || '')}` : `до перемещения: ${L.moveDeck} карт`}${ruins ? ` · руин: ${ruins}` : ''}`;
-        return monsterPanel({ kind: 'legend', id: L.mon, name: mon?.name || 'Легендарный монстр', level: 'Легенда', side: L.side, loc: L.loc, terrain: LOC[L.loc]?.terrain,
+        const last = L.lastMove && LEG_MOVE[L.lastMove];
+        // The movement deck is face down: where it goes next is unknown until the end of the round.
+        const note = `${last ? `Прошлое перемещение: ${esc(LOC[last.main]?.name || '')} → ${esc(LOC[last.second]?.name || '')}` : 'Маршрут заранее неизвестен'} · карт перемещения: ${L.moveDeck}${ruins ? ` · руин: ${ruins}` : ''}`;
+        const armorChip = `<span class="monster-armor" data-tip="Броня легендарного монстра против вас">${icon('shield')}<b>${armor == null ? '—' : armor}</b></span>`;
+        return monsterPanel({ kind: 'legend', id: L.mon, name: mon?.name || 'Легендарный монстр', level: 'Легенда', side: L.side, loc: L.loc, terrain: LOC[L.loc]?.terrain, extra: armorChip,
             description: `${note}<br>${esc(monsterText(mon?.ability || '', isMage(p)))}` });
     })() : '';
     const sk = v.sk;
-    const dagon = sk ? monsterPanel({ kind: 'dagon', id: 'DAGON', name: 'Дагон', level: `${Math.min(sk.track + 1, 4)}/4`, loc: 30, terrain: LOC[30]?.terrain,
+    const dagon = sk ? monsterPanel({ kind: 'dagon', id: 'DAGON', name: 'Дагон', level: sk.track >= TRACK_TOP ? 'Пробуждён' : `Осталось до пробуждения: ${TRACK_TOP - sk.track}`, loc: 30,
         cityLabel: `Трек Дагона · участок ${Math.min(sk.track + 1, 4)}`,
         dagonTrack: sk.track,
         description: `${sk.track >= TRACK_TOP ? 'Активен' : 'Неактивен'} · ${sk.track >= TRACK_TOP ? 'В океане всегда опасно' : `Спокойно ${calmRange(sk.track)}, опасно ${dangerRange(sk.track)}`}` }) : '';
@@ -170,7 +173,7 @@ function renderMonsters(v) {
         const vuln = !slot.practice && (v.vulnBoard || []).find(x => x.terrain === slot.terrain);
         const vulnNote = vuln ? ` · <button class="monster-trace-location" type="button" data-focus-trace-token="${vuln.loc}" data-tip="Показать локацию жетона выслеживания">Жетон выслеживания — ${esc(LOC[vuln.loc]?.name || '')}</button>` : '';
         return monsterPanel({ kind: 'regular', practice: slot.practice, id: slot.mon, name: mon.name, level: ['', 'I', 'II', 'III'][mon.level], loc: slot.token, terrain: slot.terrain,
-            tracePresent, slotIndex: i, description: `${esc(monsterText(mon.ability, isMage(p)))}${vulnNote}` });
+            tracePresent, vulnCount: myVulns(v, slot.terrain).length, slotIndex: i, description: `${esc(monsterText(mon.ability, isMage(p)))}${vulnNote}` });
     }).join('');
     $('monsters').innerHTML = legend + dagon + regular;
 
@@ -253,10 +256,10 @@ function renderActions(v) {
         if (L.kind === 'school' && !L.err) {
             for (const c of L.choices) parts.push(btn({ label: `${esc(c.label)} · ${c.cost}`, icon: icon(isMage(p) && c.id === 'defense' ? 'wisdom' : skillIc[c.id]), why: c.err, data: `data-loc-skill="${c.id}"` }));
         } else if (L.kind === 'hunt' && !L.err) {
-            for (const c of L.choices) parts.push(btn({ label: `Выследить: ${esc(c.label)}`, icon: icon('track'), why: c.err, data: `data-loc-slot="${c.id}"` }));
+            for (const c of L.choices) parts.push(btn({ label: `Выследить: ${esc(c.label)}`, icon: traceToken(v.slots[c.id]?.terrain), why: c.err, data: `data-loc-slot="${c.id}"` }));
             parts.push(btn({ label: 'Только +1 золото', icon: icon('coin'), data: 'data-loc-slot=""' }));
         } else {
-            parts.push(btn({ label: esc(locLabel(L, p)), icon: icon(locIcon(L.kind)), why: L.err, data: 'data-loc="1"', key: 'T' }));
+            parts.push(btn({ label: esc(locLabel(L, p)), icon: L.kind === 'hunt' ? traceToken(LOC[p.loc].terrain) : icon(locIcon(L.kind)), why: L.err, data: 'data-loc="1"', key: 'T' }));
         }
         parts.push('<span class="sep"></span>');
     }
@@ -326,7 +329,7 @@ function locLabel(L, p) {
     }
     return L.text || 'Действие локации';
 }
-const locIcon = (k) => ({ raise: 'level', poker: 'poker', elixir: 'elixir', poor: 'coin', swap: 'card', school: 'school', hunt: 'track' }[k] || 'spec');
+const locIcon = (k) => ({ raise: 'level', poker: 'poker', elixir: 'elixir', poor: 'coin', swap: 'card', school: 'school' }[k] || 'spec');
 export function doLocAction() { const L = S.options && S.options.loc; if (L && L.kind && !L.err && !['school', 'hunt'].includes(L.kind)) cmd({ t: 'loc' }, 'действие локации'); else if (L && L.err) toast(L.err); }
 
 // ---------------------------------------------------------------------------------------------
@@ -578,7 +581,7 @@ export function openPlayer(seat) {
     const allCards = (p.cardIds || [...(p.deckIds || []), ...(p.hand || []), ...(p.discard || [])]).slice().sort((a, b) => ((CARDS[a]?.cost || 0) - (CARDS[b]?.cost || 0)) || String(CARDS[a]?.name || a).localeCompare(String(CARDS[b]?.name || b), 'ru'));
     const allCardsHtml = allCards.map(id => actionCard(id, { small: true })).join('') || '<span style="color:var(--dim)">Пусто</span>';
     const metrics = `<div class="player-metrics">
-        <span data-tip="Уровень ${p.level}">${icon('level')}<b>${p.level}</b></span>
+        <span data-tip="Уровень ${p.level}">ур. <b>${p.level}</b></span>
         ${SKILLS.map(skill => `<span data-tip="${esc(skillName(p, skill))} ${p.skills[skill]}">${icon(isMage(p) && skill === 'defense' ? 'wisdom' : SKILL_ICON[skill])}<b>${p.skills[skill]}</b></span>`).join('')}
         <span data-tip="Золото">${icon('coin')}<b>${p.gold}</b></span>
         <span data-tip="Трофеи ведьмака">${icon('trophy')}<b>${p.witcherTrophies}</b></span>
@@ -589,7 +592,7 @@ export function openPlayer(seat) {
         ${metrics}
         ${school}
         <section class="player-cards"><h3>Карты в колоде (${allCards.length})</h3><div class="player-card-list">${allCardsHtml}</div></section>
-        <section class="player-trophies"><h3>Трофеи (${p.track}/${WIN})</h3><div class="player-inline-cards">${trophies || '<span style="color:var(--dim)">Пока нет</span>'}</div></section>
+        ${trophies ? `<section class="player-trophies"><h3>Трофеи (${p.track}/${WIN})</h3><div class="player-inline-cards">${trophies}</div></section>` : ''}
         ${(p.mutagens || []).length ? `<section><h3>${esc(mutagenCategory(S.view, p))} (${p.mutagens.length})</h3><div class="player-inline-cards">${p.mutagens.map(id => mutagenCard(id, { owner: p })).join('')}</div></section>` : ''}
         ${(p.elixirs || []).length || (p.bombs || []).length ? `<section><h3>${esc(elixirCategory(S.view, p))} и бомбы (${p.elixirs.length + (p.bombs || []).length})</h3><div class="player-inline-cards">${elixirsHtml}${bombsHtml}</div></section>` : ''}
         ${p.gear.length ? `<section><h3>Снаряжение и спутники</h3><div class="player-inline-cards">${p.gear.map(id => eventCard(id, { small: true, mage: isMage(p) })).join('')}</div></section>` : ''}
@@ -662,16 +665,16 @@ export function openMonsterCard(kind, slotIndex) {
         const myArmor = p ? armor[Math.max(0, Math.min(4, p.track))] : null;
         const ruins = p ? (p.ruins || []) : [];
         title = `${MONSTER[monster.mon]?.name || 'Легендарный монстр'} — подробная карта`;
-        html = legendDetails(monster.mon, { side: monster.side, loc: monster.loc, armor: myArmor, move: monster.lastMove, life: Math.max(0, 20 - (v.solo ? Math.floor(ruins.length / 2) : ruins.length)), owner: p })
+        html = legendDetails(monster.mon, { side: monster.side, loc: monster.loc, armor: myArmor, move: monster.lastMove, track: p ? p.track : null, solo: v.solo, life: Math.max(0, 20 - (v.solo ? Math.floor(ruins.length / 2) : ruins.length)), owner: p })
             || `<div class="legview">${legendCard(monster.mon, { big: true })}<p>Победив этого монстра, вы побеждаете в игре.</p></div>`;
     } else if (kind === 'dagon') {
         title = 'Дагон — подробная карта';
-        html = monsterDetails('DAGON', { owner: p, players: v.players, exp: v.exp });
+        html = monsterDetails('DAGON', { owner: p, players: v.players });
     } else {
         const slot = v.slots[slotIndex];
         if (!slot?.mon) return;
         title = `${MONSTER[slot.mon].name} — подробная карта`;
-        html = BIG[slot.mon] ? monsterDetails(slot.mon, { have: myVulns(v, slot.terrain), owner: p }) : monsterCard(slot.mon, { big: true, trophy: true, owner: p });
+        html = BIG[slot.mon] ? monsterDetails(slot.mon, { have: myVulns(v, slot.terrain), owner: p, terrain: slot.terrain }) : monsterCard(slot.mon, { big: true, trophy: true, owner: p });
     }
     openViewer(title, html, 'monster-viewer');
 }

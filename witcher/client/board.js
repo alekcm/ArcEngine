@@ -741,8 +741,10 @@ export class Board {
                 }
             }
             if (!c) {
-                // Marker frames stay smaller than the city discs they sit next to.
-                const diameter = mk.ruin ? 0.32 : mk.tavern || mk.quest ? 0.30 : 0.38;
+                // Marker frames stay smaller than the city discs they sit next to. A vulnerability
+                // token is the exception: it covers the printed terrain disc of its location and is
+                // the same size (its face is 0.45 units — the disc on the 16-unit map).
+                const diameter = mk.ruin ? 0.32 : mk.tavern || mk.quest ? 0.30 : mk.vuln ? 0.48 : 0.38;
                 const height = mk.ruin ? 0.09 : mk.quest ? 0.13 : mk.vuln ? 0.08 : 0.09;
                 c = BABYLON.MeshBuilder.CreateCylinder('mk' + key, { diameter, height, tessellation: 32 }, this.scene);
                 const m = new BABYLON.StandardMaterial('mkm' + key, this.scene);

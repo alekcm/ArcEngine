@@ -4,7 +4,8 @@
 // is drawn in the cell itself as icons and numbers — no hovering needed; the cursor
 // tooltip only reminds what the numbers mean. The specialization ability is described
 // once, in the header; each level cell shows only its own numbers.
-import { SCHOOLS, SKILLS, SKILL_NAME, skillName, SPEC_TABLE, SKILL_VALUE, isMage } from '/shared/data/rules-data.mjs';
+import { SCHOOLS, SKILLS, skillName, SPEC_TABLE, SKILL_VALUE, LEVEL_DRAW, isMage } from '/shared/data/rules-data.mjs';
+import { SKILLTROPHIES } from '/shared/data/gen-data.mjs';
 import { MAGES } from '/shared/data/mages-data.mjs';
 import { esc } from './cards.js';
 import { icon } from './icons.js';
@@ -62,32 +63,73 @@ function specEffect(school, v, balance = 'classic') {
     }
 }
 
+// Alternative balance: the hand size the combat skill tops up to at the start of a battle
+// (engine/fight.mjs COMBAT_PRE) and the price of buying back used elixirs by the alchemy skill
+// (engine/fight.mjs, after the battle), both by level I..V.
+const ALT_COMBAT_HAND = [0, 0, 1, 2, 3, 3];
+const ALT_ELIXIR_BACK = [
+    '1 эликсир за 2 золота',
+    '1 эликсир за 1 золото',
+    'до 2 эликсиров, каждый за 1 золото',
+    'до 2 эликсиров: первый бесплатно, второй за 1 золото',
+    'до 2 эликсиров: первый бесплатно, второй за 1 золото',
+];
+
 /** Effect of one level of one of the three basic skills (combat / defense / alchemy). */
 function skillEffect(school, skill, level, balance = 'classic') {
     const n = SKILL_VALUE[level] || 0;
     const mage = isMage({ school });
     if (skill === 'combat') {
-        return balance === 'alt'
-            ? 'В конце хода битвы — добор до уровня персонажа (навык Сражения добор не определяет)'
-            : `В конце хода битвы возьмите ${n} ${plural(n, 'карту', 'карты', 'карт')}`;
+        if (balance !== 'alt') return `В конце хода битвы возьмите ${n} ${plural(n, 'карту', 'карты', 'карт')}`;
+        const hand = ALT_COMBAT_HAND[level];
+        return hand
+            ? `В начале битвы: если в руке меньше ${hand} ${plural(hand, 'карты', 'карт', 'карт')}, доберите до ${hand}`
+            : 'На этом уровне навык не даёт добора в начале битвы';
     }
     if (skill === 'defense') {
         return mage ? `Мудрость: максимальная энергия — ${n}` : `Максимальный щит — ${n}`;
     }
     if (skill === 'alchemy') {
-        return balance === 'alt' && mage ? `Зарядов алхимии за битву — ${n}` : `Эликсиров за битву — ${n}`;
+        const base = balance === 'alt' && mage ? `Зарядов алхимии (эликсиры и бомбы) за битву — ${n}` : `Эликсиров и бомб за битву — ${n}`;
+        if (balance !== 'alt') return base;
+        return `${base}\nПосле битвы можно вернуть в руку использованные: ${ALT_ELIXIR_BACK[level - 1]}`;
     }
     return '';
+}
+
+/** The extra property the 5th level of a skill gives: the card of its skill trophy. */
+function trophyLine(school, skill, balance = 'classic') {
+    const sk = SKILLTROPHIES.find(t => t.skill === skill);
+    if (!sk) return '';
+    let text = skill === 'defense' && isMage({ school }) ? 'Один раз за битву: увеличьте свой уровень энергии на 3, если он равен 0.' : sk.text;
+    // In the alternative balance the alchemy trophy also buys the elixirs back for free.
+    if (skill === 'alchemy' && balance === 'alt') text += ' После битвы верните в руку до 4 использованных эликсиров бесплатно.';
+    return `\nТрофей навыка: ${text}`;
 }
 
 /** Visible chip for a basic-skill level: the number the level gives, with its icon. */
 function skillChip(school, skill, level, balance = 'classic') {
     const n = SKILL_VALUE[level] || 0;
     const mage = isMage({ school });
-    if (skill === 'combat') return balance === 'alt' ? chip('draw', '', 'до ур.') : chip('draw', n);
+    if (skill === 'combat') return balance === 'alt' ? chip('hand', ALT_COMBAT_HAND[level]) : chip('draw', n);
     if (skill === 'defense') return chip(mage ? 'wisdom' : 'shield', n);
     if (skill === 'alchemy') return chip(balance === 'alt' && mage ? 'alchemy' : 'elixir', n);
     return '';
+}
+
+/** What the overall level of the character gives. */
+function levelEffect(school, level, balance = 'classic') {
+    const lines = [];
+    if (balance === 'alt') {
+        lines.push(`В конце своего хода битвы возьмите ${level} ${plural(level, 'карту', 'карты', 'карт')}`);
+    } else if (LEVEL_DRAW[level]) {
+        lines.push(`При получении уровня: ${LEVEL_DRAW[level]} ${plural(LEVEL_DRAW[level], 'карта', 'карты', 'карт')} (с мутагенами — вместо карт мутагены)`);
+    }
+    lines.push(level < 5
+        ? `Действия локаций «повысить навык» поднимают навыки до уровня ${ROMAN[level]}`
+        : 'Высший уровень');
+    if (level > 1) lines.push(`Получен, когда все четыре навыка не ниже ${ROMAN[level - 1]}`);
+    return lines.join('\n');
 }
 
 /** The specialization ability, described once — never repeated inside level cells. */
@@ -127,18 +169,25 @@ export function schoolInfoHtml(school, { skills = null, level = null, balance = 
             const tip = skill === 'spec'
                 ? (row ? `${sc.spec} · уровень ${ROMAN[level - 1]}: ${specEffect(school, row, balance)}` : '')
                 : `${skillName({ school }, skill)} · уровень ${ROMAN[level - 1]}: ${skillEffect(school, skill, level, balance)}`;
+            const full = level === 5 && tip ? tip + trophyLine(school, skill, balance) : tip;
             const body = skill === 'spec'
                 ? (row ? specChips(school, row, balance).join('') : '')
                 : skillChip(school, skill, level, balance);
-            return `<div class="skill-cell${current && current[skill] === level ? ' current' : ''}" data-tip="${esc(tip)}"><span class="lv-roman">${ROMAN[level - 1]}</span><span class="lv-chips">${body}</span></div>`;
+            return `<div class="skill-cell${current && current[skill] === level ? ' current' : ''}" data-tip="${esc(full)}"><span class="lv-roman">${ROMAN[level - 1]}</span><span class="lv-chips">${body}</span></div>`;
         }).join('');
         return `<div class="skill-col"><h5>${esc(skillName({ school }, skill))}</h5>${cells}</div>`;
     }).join('');
+    const levelCells = [5, 4, 3, 2, 1].map((lv) => {
+        const tip = `Уровень ${ROMAN[lv - 1]}: ${levelEffect(school, lv, balance)}`;
+        const n = balance === 'alt' ? lv : LEVEL_DRAW[lv] || 0;
+        return `<div class="skill-cell${Number(level) === lv ? ' current' : ''}" data-tip="${esc(tip)}"><span class="lv-roman">${ROMAN[lv - 1]}</span><span class="lv-chips">${n ? chip('draw', n) : ''}</span></div>`;
+    }).join('');
+    const levelColumn = `<div class="skill-col level-col"><h5>Уровень</h5>${levelCells}</div>`;
     const ability = schoolAbility(school, balance);
     return `<div class="char-sheet" style="--char:${sc.color}">
-        <header><span class="char-mark"></span><div><h3>${esc(sc.hero)} · ${esc(sc.school)}</h3>${level != null ? `<span class="char-level">${icon('level')} Уровень <b>${level}</b></span>` : ''}</div></header>
+        <header><span class="char-mark"></span><div><h3>${esc(sc.hero)} · ${esc(sc.school)}</h3>${level != null ? `<span class="char-level">ур. <b>${level}</b></span>` : ''}</div></header>
         ${ability ? `<section class="char-ability"><h4>Способность школы</h4><p>${esc(ability).replace(/\n/g, '<br>')}</p></section>` : ''}
-        <section><h4>Навыки — уровни V → I</h4><div class="skill-grid">${columns}</div></section>
+        <section><h4>Навыки — уровни V → I</h4><div class="skill-grid">${levelColumn}${columns}</div></section>
     </div>`;
 }
 

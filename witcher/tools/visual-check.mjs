@@ -188,16 +188,15 @@ try {
         const { monsterDetails } = await import('./cards.js');
         const box = document.createElement('div');
         box.innerHTML = monsterDetails('DAGON', {
-            owner: { seat: 0, school: 'wolf' }, exp: [],
+            owner: { seat: 0, school: 'wolf' },
             players: [
-                { seat: 0, name: 'Текущий игрок', trophies: [{ kind: 'monster', id: 'MON-01' }] },
-                { seat: 1, name: 'Соперник', trophies: [{ kind: 'monster', id: 'MON-02' }] },
+                { seat: 0, name: 'Текущий игрок', gifts: ['DAGON-GIFT-01'] },
+                { seat: 1, name: 'Соперник', gifts: ['DAGON-GIFT-02'] },
             ],
         });
-        const mine = box.querySelector('[data-monster-id="MON-01"]');
-        const other = box.querySelector('[data-monster-id="MON-02"]');
-        return { mine: mine?.classList.contains('mine') && mine.textContent.includes('У вас'),
-            other: other?.classList.contains('taken') && other.textContent.includes('Взято: Соперник') };
+        const mine = box.querySelector('[data-gift-id="DAGON-GIFT-01"]');
+        const other = box.querySelector('[data-gift-id="DAGON-GIFT-02"]');
+        return { mine: mine?.textContent.includes('у вас'), other: other?.textContent.includes('у игрока Соперник') };
     });
     if (!trophyOwnership.mine || !trophyOwnership.other) {
         throw new Error(`Dagon trophy ownership markers are incorrect: ${JSON.stringify(trophyOwnership)}`);
@@ -212,10 +211,10 @@ try {
             const details = await page.locator('.monster-details').evaluate(el => ({
                 heading: el.querySelector('.md-heading').innerText,
                 sections: [...el.querySelectorAll('.md-vulns > h3')].map(h => h.textContent),
-                trophies: el.querySelectorAll('.md-dagon-trophies li').length,
+                trophies: el.querySelectorAll('.md-gift').length,
                 fakeVulnText: el.innerText.includes('У богов этого мира'),
             }));
-            if (!details.heading.includes('15 Здоровья') || !details.sections.includes('Уязвимости') || details.trophies < 28 || details.trophies > 30 || details.fakeVulnText) {
+            if (!details.heading.includes('15 Здоровья') || !details.sections.includes('Уязвимости') || details.trophies !== 5 || details.fakeVulnText) {
                 throw new Error(`Dagon detail card check failed: ${JSON.stringify(details)}`);
             }
         }
@@ -231,7 +230,7 @@ try {
                     attackHeading: get('.md-rules > h3').fontSize,
                 };
             });
-            if (!referenceStyle.sections.includes('Уязвимости') || !referenceStyle.sections.includes('Броня и перемещение') ||
+            if (!referenceStyle.sections.includes('Уязвимости') || !referenceStyle.sections.includes('Текущая броня') || !referenceStyle.sections.includes('Жетоны руин') ||
                 referenceStyle.abilityColor !== 'rgb(228, 204, 138)' || referenceStyle.trophyColor !== 'rgb(238, 228, 211)' ||
                 referenceStyle.abilityHeading !== referenceStyle.trophyHeading || referenceStyle.trophyHeading !== referenceStyle.attackHeading) {
                 throw new Error(`Legendary reference typography/color is inconsistent: ${JSON.stringify(referenceStyle)}`);

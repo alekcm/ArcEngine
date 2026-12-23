@@ -2,7 +2,7 @@
 // live preview of damage/shield/draw (same comboTotals as the engine), elixirs, specialization,
 // trophy abilities, fight log and the result screen.
 import { S, $, cmd, me, btn, toast } from './ctx.js';
-import { icon } from './icons.js';
+import { icon, traceToken } from './icons.js';
 import { actionCard, monsterCard, attackCard, mutagenCard, bigMonsterCard, bigMonsterBack, fightMonsterPortrait, specialCard, esc, trophyLabel } from './cards.js';
 import { BIG, nextText, ROMAN, vulnText } from '/shared/data/vuln-data.mjs';
 import { restrictError } from '/shared/engine/vuln.mjs';
@@ -219,7 +219,7 @@ export function renderFight() {
     <div class="ftop"><b>${duel ? `Битва ведьмаков: ${esc(v.players[f.att].name)} против ${esc(v.players[f.def].name)}` : `${esc(fighter.name)} против: ${esc(m.name)}`}</b>
         <span class="turnbadge ${f.stage === 'witcher' && (!duel || mine) ? 'me' : ''}">${duel ? `Ходит ${esc(v.players[f.seat].name)} · ход ${Math.max(1, f.wTurns)}` : f.stage === 'witcher' ? `Ход ${isMage(v.players[f.seat]) ? 'чародея' : 'ведьмака'} ${Math.max(1, f.wTurns)}` : 'Ход монстра'}</span>
         ${duel && (f.bets || []).length ? `<span class="turnbadge" data-tip="Ставки игроков, не участвующих в битве">${icon('coin')} ставки: ${f.bets.map(b => `${esc(v.players[b.seat].name)} → ${esc(v.players[b.on === 'att' ? f.att : f.def].name)}`).join(', ')}</span>` : ''}
-        ${f.track ? `<span class="turnbadge">${icon('track')} жетон следа: ведьмак ходит первым</span>` : ''}
+        ${f.track ? `<span class="turnbadge">${traceToken(f.terrain)} жетон следа: ведьмак ходит первым</span>` : ''}
         ${f.legend ? `<span class="turnbadge" data-tip="Урон за каждый ход битвы игрока снижается на уровень брони (памятка «Легендарной охоты», по шкале трофеев)">${icon('shield')} броня ${f.armorBase}${f.cur && f.turn === 'witcher' && f.cur.armor !== f.armorBase ? ` (в этом ходу ${f.cur.armor})` : ''}</span>` : ''}
         <span class="turnbadge" data-tip="Лимит по навыку алхимии">${(trailOn(v, 'bombs') ? elixirCategory(v, p) + ' и бомбы' : elixirCategory(v, p))}: ${f.elixirsUsed}</span>
         ${f.noAbility ? '<span class="turnbadge">Чёртов гриб: способность монстра не действует</span>' : ''}${f.moonDust ? '<span class="turnbadge">Лунная пыль: тип следующей атаки можно сменить</span>' : ''}<button class="turnbadge log-toggle" type="button" data-fight-log="1">${logOpen ? 'Скрыть журнал' : 'Журнал боя'}</button></div>

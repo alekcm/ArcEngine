@@ -5,17 +5,17 @@
 import { S } from './ctx.js';
 import { CARDS, MONSTER, ATTACK, POTION, LOC } from '/shared/engine/util.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
-import { COLOR_NAME, TERRAIN_NAME, SKILL_NAME, SCHOOLS, BASE_MONSTERS, potionName, mutagenName, isMage, altOn } from '/shared/data/rules-data.mjs';
+import { COLOR_NAME, TERRAIN_NAME, SKILL_NAME, SCHOOLS, potionName, mutagenName, isMage, altOn } from '/shared/data/rules-data.mjs';
 import { SKILLTROPHIES, WITCHERTROPHIES } from '/shared/data/gen-data.mjs';
 import { MAGE_TROPHY_TEXT } from '/shared/data/mages-data.mjs';
 import { EVENTS, SORCERER_EVENTS } from '/shared/data/events-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { BIG, SPECIAL, ROMAN as VROMAN } from '/shared/data/vuln-data.mjs';
 import { LEGEND, LEG_ATTACK, LEG_MOVE, RUIN, ARMOR } from '/shared/data/legend-data.mjs';
-import { DAGON, DAGON_BIG } from '/shared/data/skellige-data.mjs';
+import { DAGON, DAGON_BIG, GIFTS, GIFT_SECOND } from '/shared/data/skellige-data.mjs';
 import { monsterText } from '/shared/monster-text.mjs';
 export { monsterText };
-import { icon, CARD_COLOR, TERRAIN_COLOR } from './icons.js';
+import { icon, traceToken, CARD_COLOR, TERRAIN_COLOR } from './icons.js';
 
 let ART = {};
 export async function loadArtIndex() {
@@ -187,13 +187,13 @@ export function mutagenCard(id, opts = {}) {
     if (!m) return '';
     const nm = mutagenName(S.view, ownerOf(opts), id);
     const fx = fxText(m.fx) + (m.alt ? ' или ' + fxText(m.alt) : '');
-    if (altOn(S.view) && isMage(ownerOf(opts))) {
-        const art = { 'Руна Даждьбог': '01', 'Руна Девана': '02', 'Руна Зоря': '03', 'Руна Марена': '04', 'Руна Стрибог': '05' }[nm];
-        return `<div class="card mutagen mage-rune ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" data-tip="${esc(`${nm}. ${m.cond} ${fx}. Раз за битву.`)}"><div class="rune-art" style="background-image:${artCss('MAGE-RUNE-' + art)}"></div><div class="rune-name">${esc(nm)}</div><div class="rune-text">${esc(m.cond)} ${esc(fx)}. Раз за битву.</div></div>`;
-    }
-    return `<div class="card mutagen ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" data-tip="${esc(`${nm}. ${m.cond} ${fx}. Раз за битву.`)}">
-        <div class="art" style="background-image:${artCss(id, CARD_COLOR[m.color] || '#555', 'alchemy')}"></div>
-    </div>`;
+    // Same face as potions and bombs: the illustration fading into a dark panel with the text
+    // (the printed scan carries its text on parchment, so only its illustration is used).
+    const rune = altOn(S.view) && isMage(ownerOf(opts));
+    const art = rune ? artCss('MAGE-RUNE-' + { 'Руна Даждьбог': '01', 'Руна Девана': '02', 'Руна Зоря': '03', 'Руна Марена': '04', 'Руна Стрибог': '05' }[nm]) : artCss(id, CARD_COLOR[m.color] || '#555', 'alchemy');
+    return `<div class="card elixir mutagen mut-face ${rune ? 'mage-rune' : ''} ${opts.small ? 'small' : ''} ${opts.big ? 'big' : ''} ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${CARD_COLOR[m.color] || '#6b5a43'}" data-tip="${esc(`${nm}. ${m.cond}: ${fx}. Раз за битву.`)}">
+        <div class="art" style="background-image:${art}"></div>
+        <div class="name">${esc(nm)}</div><div class="txt">${esc(m.cond)}: <b>${esc(fx)}</b>. Раз за битву.</div></div>`;
 }
 
 export function cardBack(kind = 'action', label = '') {
@@ -256,17 +256,15 @@ export function monsterDetails(id, opts = {}) {
     if (!data) return '';
     const lv = ['', 'I', 'II', 'III'][data.level];
     const mage = isMage(ownerOf(opts));
-    const trophy = data.trophy || (id === 'DAGON' ? 'Дагон не даёт трофей монстра; за победу игрок получает награду по правилам Скеллиге.' : 'Трофей этого монстра.');
-    const trophyPool = new Set(BASE_MONSTERS);
-    if ((opts.exp || []).includes('trail:troll')) trophyPool.add('MON-30');
-    if ((opts.exp || []).includes('mages:koshchei')) trophyPool.add('MON-29');
-    const trophyRows = id === 'DAGON' ? Object.values(MONSTER).filter(mon => trophyPool.has(mon.id)).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, 'ru')).map(mon => {
-        const holder = (opts.players || []).find(player => (player.trophies || []).some(t => t.kind === 'monster' && t.id === mon.id));
-        const mine = holder && ownerOf(opts)?.seat === holder.seat;
-        return `<li data-monster-id="${esc(mon.id)}" class="${holder ? 'taken' : 'available'}${mine ? ' mine' : ''}"><span>${esc(mon.name)} · ${['', 'I', 'II', 'III'][mon.level]}</span><small>${holder ? (mine ? 'У вас' : `Взято: ${esc(holder.name)}`) : 'Не у игроков'}</small></li>`;
-    }).join('') : '';
-    // Dagon's window shows only the trophy pool — the random-trophy list and who holds what.
-    if (id === 'DAGON') return `<div class="monster-details dagon-details"><div class="md-dagon-trophies"><h3>Трофеи Дагона</h3><p>Все монстры, которые могут выпасть как случайный трофей в этой партии. Серым отмечены трофеи, находящиеся у других игроков.</p><ul>${trophyRows}</ul></div></div>`;
+    const trophy = data.trophy || 'Трофей этого монстра.';
+    // Dagon's own rewards are his five gifts (Дары Дагона.md); monster trophies are not listed.
+    const gifts = id !== 'DAGON' ? '' : `<h3 class="md-sub">Трофеи Дагона</h3><p class="md-note">За победу над Дагоном достаётся один случайный из его даров.</p>${GIFTS.map((g, i) => {
+        const holder = (opts.players || []).find(pl => (pl.gifts || []).includes(g.id));
+        const who = !holder ? '' : ownerOf(opts)?.seat === holder.seat ? ' · у вас' : ` · у игрока ${holder.name}`;
+        return `<article class="md-gift${holder ? ' taken' : ''}" data-gift-id="${esc(g.id)}"><div><b>Дар ${VROMAN[i]}${esc(who)}</b><p>${esc(monsterText(g.text, mage))}</p></div></article>`;
+    }).join('')}<p class="md-note">Второй эффект каждого дара: ${esc(GIFT_SECOND)}</p>`;
+    const track = opts.terrain || data.terrain;
+    const mark = () => (track ? traceToken(track) : '');
     return `<div class="monster-details">
         <section class="md-portrait">
             <div class="md-passive"><b>Особая способность</b><p>${lines(monsterText(data.ability, mage))}</p></div>
@@ -276,7 +274,7 @@ export function monsterDetails(id, opts = {}) {
         </section>
         <section class="md-rules"><h3>Особые атаки</h3>${b.attacks.map((a, i) => `<article><b>${claws(i + 1)} ${VROMAN[i]} · ${esc(a.name)}</b><p>${lines(monsterText(a.text, mage))}</p></article>`).join('')}
             <h3>Способность сброса</h3><article><b>${esc(b.discard.name || 'Сброс особой карты')}</b><p>${lines(monsterText(b.discard.text || (id === 'DAGON' ? 'При сбросе особой боевой карты применяется эффект, указанный правилами Дагона.' : ''), mage))}</p></article></section>
-        <section class="md-vulns"><h3>Уязвимости</h3>${!(b.vulns || []).length ? `<article class="no-vulnerabilities"><b>Нет уязвимостей</b><span>${esc(id === 'DAGON' ? 'В этой комбинации дополнений Дагон не имеет уязвимостей; уязвимости его стороны карты не предусмотрены правилами.' : 'У этого монстра нет уязвимостей.')}</span></article>` : ''}${(opts.have || []).map(n => n).sort((a, b) => Number((opts.have || []).includes(b)) - Number((opts.have || []).includes(a))).map(n => `<article class="have"><b>${VROMAN[n - 1]}</b><span>${icon('track')} ${lines(monsterText((b.vulns || [])[n - 1] || '', mage))} <strong aria-label="Активная уязвимость">✓</strong></span></article>`).join('')}${(b.vulns || []).map((t, i) => i + 1).filter(n => !(opts.have || []).includes(n)).map(n => `<article class="inactive"><b>${VROMAN[n - 1]}</b><span>${icon('track')} ${lines(monsterText((b.vulns || [])[n - 1], mage))}</span></article>`).join('')}${id === 'DAGON' ? `<div class="md-dagon-trophies"><h3>Трофеи</h3><p>Все монстры, которые могут выпасть как случайный трофей в этой партии. Серым отмечены трофеи, находящиеся у других игроков.</p><ul>${trophyRows}</ul></div>` : ''}</section>
+        <section class="md-vulns"><h3>Уязвимости</h3>${!(b.vulns || []).length ? `<article class="no-vulnerabilities"><b>Нет уязвимостей</b><span>${esc(id === 'DAGON' ? 'На этой стороне карты у Дагона нет уязвимостей.' : 'У этого монстра нет уязвимостей.')}</span></article>` : ''}${(opts.have || []).map(n => n).sort((a, b) => Number((opts.have || []).includes(b)) - Number((opts.have || []).includes(a))).map(n => `<article class="have"><b>${VROMAN[n - 1]}</b><span>${mark()} ${lines(monsterText((b.vulns || [])[n - 1] || '', mage))} <strong aria-label="Активная уязвимость">✓</strong></span></article>`).join('')}${(b.vulns || []).map((t, i) => i + 1).filter(n => !(opts.have || []).includes(n)).map(n => `<article class="inactive"><b>${VROMAN[n - 1]}</b><span>${mark()} ${lines(monsterText((b.vulns || [])[n - 1], mage))}</span></article>`).join('')}${gifts}</section>
     </div>`;
 }
 export function bigMonsterBack(id, opts = {}) {
@@ -330,8 +328,16 @@ export function legendDetails(id, opts = {}) {
                 <div class="md-heading"><h3>${esc(l.name)}</h3><span>Легендарный монстр · локация ${esc(LOC[opts.loc] ? LOC[opts.loc].name : '—')}</span></div></div>
             <div class="md-trophy"><b>Трофей</b><p>Победив этого монстра, вы побеждаете в игре.</p></div></section>
         <section class="md-rules"><h3>Особые атаки</h3>${(l.attacks || []).map((a, i) => `<article><b>${claws(i + 1)} ${VROMAN[i]} · ${esc(a.name)}</b><p>${lines(monsterText(a.text, mage))}</p></article>`).join('')}</section>
-        <section class="md-vulns"><h3>Уязвимости</h3><article class="no-vulnerabilities"><b>Уязвимостей нет</b><span>Легендарные монстры не используют жетоны уязвимостей.</span></article></section>
+        <section class="md-vulns">${armorSection(opts)}<h3>Уязвимости</h3><article class="no-vulnerabilities"><b>Уязвимостей нет</b><span>Легендарные монстры не используют жетоны уязвимостей.</span></article>
+            <h3 class="md-sub">Жетоны руин</h3><article class="md-ruins"><span>Вместо этого монстр в начале битвы сбрасывает из своей колоды одну карту за каждый ${opts.solo ? '2 жетона руин (одиночная игра)' : 'жетон руин'} у игрока, с которым он дерётся.</span></article></section>
     </div>`;
+}
+
+/** The armour of the legendary monster against the viewing player (by their trophies). */
+function armorSection({ armor, track, solo }) {
+    if (armor == null || track == null) return '';
+    const word = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
+    return `<h3>Текущая броня</h3><article class="md-armor"><span>У вас ${track} ${word(track, 'трофей', 'трофея', 'трофеев')}, поэтому для вас у монстра ${armor} брони. Это значит, что каждый раунд битвы монстр будет получать от вашей комбинации на ${armor} ед. урона меньше.</span></article>`;
 }
 
 export function legendCard(id, opts = {}) {

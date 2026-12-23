@@ -250,27 +250,40 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.trophy-card .name { top: 45%; font-size: 14px; }
 .card.trophy-card .txt.trophy { top: 49%; bottom: 6px; left: 8px; right: 8px; z-index: 2; max-height: 48%; overflow: auto; text-align: center; padding: 3px 5px; border-radius: 5px; background: #090705c9; color: #f1cf7a; font-size: 8.5px; line-height: 1.12; }
 .card.elixir { --cw: 112px; --ch: 210px; border-color: #2e6b5c; }
-/* The art melts into the lower text part (a gradient fade over the bottom of the art), so the
-   name and effect sit on the dark panel, never on the illustration itself. The art is shorter
-   than on generic cards and the text block is tall enough for the longest effects. */
-.card.elixir .art { height: 40%; }
-.card.elixir .art::after { background: linear-gradient(transparent 30%, #17130f 85%); }
-.card.elixir .name { top: 41%; left: 7px; right: 7px; font-size: 10.5px; line-height: 1.08; -webkit-line-clamp: 2; text-shadow: 0 1px 3px #000; }
-.card.elixir .txt { top: 50%; max-height: 48%; overflow: auto; font-size: 8.5px; line-height: 1.15; }
+/* Potions, bombs, mutagens and skill trophies: the illustration takes whatever height the text
+   leaves free and melts into the dark panel below — the card background is exactly the colour
+   the fade ends in, so there is no seam. */
+.card.elixir, .card.skilltrophy { display: flex; flex-direction: column; background: #100d0b; }
+.card.elixir .art, .card.skilltrophy .art { position: relative; flex: 1 1 0; height: auto; min-height: 30%; background-position: center top; }
+.card.elixir .art::after, .card.skilltrophy .art::after { background: linear-gradient(transparent 45%, #100d0b80 70%, #100d0be0 88%, #100d0b); inset: 0 0 -1px; }
+.card.elixir .name, .card.skilltrophy .name { position: relative; top: auto; left: auto; right: auto; flex: none; margin: -12px 7px 0; z-index: 1; text-shadow: 0 1px 3px #000; }
+.card.elixir .txt, .card.skilltrophy .txt { position: relative; top: auto; left: auto; right: auto; flex: 0 1 auto; min-height: 0; overflow: auto; margin: 3px 7px 7px; text-align: center; }
+.card.elixir .name { font-size: 10.5px; line-height: 1.08; }
+.card.elixir .txt { font-size: 8.5px; line-height: 1.15; }
 .card.elixir.small { --cw: 84px; --ch: 168px; }
-.card.elixir.small .name { font-size: 9px; top: 39%; }
-.card.elixir.small .txt { font-size: 7.5px; line-height: 1.12; top: 48%; max-height: 52%; }
+.card.elixir.small .name { font-size: 9px; margin: -9px 4px 0; }
+.card.elixir.small .txt { font-size: 7.5px; line-height: 1.12; margin: 2px 4px 5px; }
 .card.elixir.upgraded .name { color: #7fe08a; }
-.card.elixir .upg { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font: 700 8px var(--font); color: #7fe08a; letter-spacing: .4px; }
+.card.elixir > .upg { flex: none; margin: -4px 0 3px; text-align: center; font: 700 8px var(--font); color: #7fe08a; letter-spacing: .4px; }
 .card.bomb { border-color: #8a4a2a; }
 .card.elixir.big { --cw: 196px; --ch: 320px; }
-.card.elixir.big .name { font-size: 15px; top: 44%; -webkit-line-clamp: 3; }
-.card.elixir.big .txt { font-size: 12px; top: 58%; max-height: 36%; line-height: 1.28; }
-.card.elixir.big .upg { font-size: 11px; bottom: 6px; }
+.card.elixir.big .name { font-size: 15px; margin: -20px 10px 0; -webkit-line-clamp: 3; }
+.card.elixir.big .txt { font-size: 12px; line-height: 1.28; margin: 5px 10px 10px; }
+.card.elixir.big > .upg { font-size: 11px; margin-bottom: 6px; }
 .card.skilltrophy { --cw: 128px; --ch: 230px; border-color: #5a5a8a; }
-.card.skilltrophy .art { height: 46%; }
-.card.skilltrophy .name { top: 47%; font-size: 13px; -webkit-line-clamp: 2; }
-.card.skilltrophy .txt { top: 60%; max-height: 38%; overflow: auto; font-size: 9px; line-height: 1.15; }
+.card.skilltrophy .name { font-size: 12px; -webkit-line-clamp: 2; }
+.card.skilltrophy .txt { font-size: 9px; line-height: 1.15; }
+/* Mutagens: the potion face. Only the illustration part of the scan is ever shown (the art box
+   is never taller than it), the printed parchment stays out of the window. */
+.card.elixir.mutagen { width: var(--cw); height: var(--ch); border: 2px solid var(--cc); border-radius: 9px; background: #100d0b; }
+.card.elixir.mutagen .art { position: relative; flex: 0 1 calc(var(--cw) * 1.05); min-height: 30%; background-size: 112% auto; }
+.card.elixir.mutagen .art::after { display: block; }
+.card.elixir.mutagen.mage-rune .art { flex: 1 1 0; background-size: cover; background-position: center; }
+.card.elixir.mutagen .txt { flex: 1 0 auto; max-height: 62%; }
+.card.elixir.mutagen { --cw: 128px; --ch: 230px; }
+.card.elixir.mutagen.small { --cw: 84px; --ch: 168px; width: var(--cw); height: var(--ch); }
+.card.elixir.mutagen.small .txt { max-height: 70%; }
+.card.elixir.mutagen.big, #modal .cards.bigrow .card.elixir.mutagen { --cw: 196px; --ch: 320px; }
 
 /* ---------------------------------------------------------------- modal prompt */
 #modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: #0008; }
@@ -446,7 +459,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 /* Four skill columns (Сражение / Защита / Алхимия / Специализация), levels V → I like the
    printed character sheet: the current level is marked, the effect of a level is a
    cursor-following tooltip, not a text block. */
-.skill-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.skill-grid { display: grid; grid-template-columns: 0.8fr repeat(4, 1fr); gap: 6px; margin-top: 8px; }
 .skill-col h5 { margin: 0 0 6px; text-align: center; font: 700 12px var(--serif); color: var(--gold2); letter-spacing: .4px; text-transform: uppercase; }
 .skill-cell { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 38px; padding: 5px 7px; border: 1px solid #ffffff1c; border-radius: 7px; background: #ffffff08; cursor: help; font: 700 14px var(--serif); color: #e8dcc4; }
 .skill-cell:hover { border-color: var(--gold); background: #d8a84522; }
@@ -457,7 +470,6 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .skill-cell.current { background: linear-gradient(160deg, #d8a84533, #d8a84514); border-color: var(--gold); box-shadow: inset 0 0 0 1px #d8a84588, 0 0 10px #d8a84544; color: #ffe9b0; }
 .skill-cell.current .lv-roman { color: #ffe9b0; }
 .char-level { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 13px; color: var(--dim); }
-.char-level .ic { width: 16px; height: 16px; color: var(--gold2); }
 .char-level b { color: #ffe9b0; font-size: 15px; }
 .char-ability p { white-space: normal; }
 #viewer .player-actions > div { justify-content: flex-start; align-items: flex-start; }
@@ -860,12 +872,6 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-/* Mage runes reuse mutagen effects but display their own illustrations and names. */
-.card.mutagen.mage-rune { background: #24201c; color: #f5e8c7; border: 2px solid #aa9165; display: flex; flex-direction: column; }
-.mage-rune .rune-art { flex: 1; min-height: 0; background-size: cover; background-position: center; }
-.mage-rune .rune-name { text-align: center; font-weight: bold; font-size: 12px; padding: 3px 2px; }
-.mage-rune .rune-text { font-size: 9px; line-height: 1.15; padding: 3px 5px 6px; }
-.mage-rune.big .rune-name { font-size: 17px; } .mage-rune.big .rune-text { font-size: 13px; }
 
 .pl .tracks .terrain-token, .hud-token { display: inline-block; width: 16px; height: 16px; border-radius: 50%; object-fit: cover; vertical-align: middle; }
 .pl .tracks .terrain-token { opacity: .25; } .pl .tracks .terrain-token.on { opacity: 1; }
@@ -886,17 +892,6 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .monster-details .md-trophy p { color: #eee4d3; text-align: left; }
 #monsters .monster-description { color: #f4ead7; text-shadow: 0 1px 2px #000; }
 .monster-details .md-vulns article.have { opacity: 1; box-shadow: 0 0 0 1px #c9a34a; background: #fff4c822; }
-.md-dagon-trophies { margin-top: 14px; padding-top: 13px; border-top: 1px solid #6d5040; }
-.md-dagon-trophies h3 { font-size: 19px; }
-.md-dagon-trophies > p { color: #d4c7b5; font-size: 12px; }
-.md-dagon-trophies ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.md-dagon-trophies li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: baseline; padding: 5px 7px; border-radius: 5px; background: #31402b; color: #f3ead7; font-size: 11.5px; }
-.md-dagon-trophies li > span { min-width: 0; }
-.md-dagon-trophies li small { text-align: right; white-space: nowrap; color: #c8e0a8; }
-.md-dagon-trophies li.taken { background: #30302e; color: #97948d; }
-.md-dagon-trophies li.taken small { color: #b4b0a8; }
-.md-dagon-trophies li.mine { background: #49391d; color: #f4d995; }
-@media (max-width: 600px) { .md-dagon-trophies ul { grid-template-columns: 1fr; } }
 .monster-details .md-vulns article span { display: flex; align-items: flex-start; gap: 6px; }
 .monster-details .md-vulns .ic { width: 16px; height: 16px; flex: 0 0 16px; color: var(--gold2); }
 .monster-details .md-vulns strong { color: #a9d58b; margin-left: auto; }
@@ -1080,3 +1075,15 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #monsters .mslot[data-practice] { order: -1; }
 body.tutorial-on #terrain-editor { display: none; }
 @media (max-width: 1000px) { #tutorial { bottom: auto; top: 120px; width: 260px; } .tutorial-card { max-height: 45vh; } }
+
+.hud-token { display: inline-block; width: 16px; height: 16px; border-radius: 50%; object-fit: cover; vertical-align: middle; }
+#monsters .monster-traces .hud-token { width: 15px; height: 15px; opacity: .3; }
+#monsters .monster-traces.on .hud-token { opacity: 1; }
+#monsters .monster-armor { display: inline-flex; align-items: center; gap: 2px; color: #cfe3f4; font-size: 12px; }
+#monsters .monster-armor .ic { width: 14px; height: 14px; }
+#skill-tip { white-space: pre-line; }
+.pl .skills .pl-level { color: var(--gold2); font-weight: 600; }
+.monster-details .md-vulns h3.md-sub, .monster-details .md-vulns h3:not(:first-child) { margin-top: 18px; }
+.monster-details .md-vulns .md-note { margin: 8px 0 0; color: #d4c7b5; font-size: 13px; }
+.monster-details .md-vulns article.md-gift, .monster-details .md-vulns article.md-armor, .monster-details .md-vulns article.md-ruins { opacity: 1; }
+.monster-details .md-vulns article.md-gift.taken { opacity: .48; }

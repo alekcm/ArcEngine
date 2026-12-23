@@ -14,15 +14,16 @@ const P = {
     forest: '<path d="M12 2 6 10h3l-4 6h5v5h4v-5h5l-4-6h3Z" fill="currentColor"/>',
     mountain: '<path d="M2 20 9 7l3.5 6 2.5-4 7 11Z" fill="currentColor"/><path d="m9 7 2 3.5-2 .8-1.6-1.2Z" fill="#fff" opacity=".7"/>',
     water: '<path d="M2 9c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0M2 14c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0M2 19c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
-    joker: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7" stroke="currentColor" stroke-width="1.4"/>',
+    // The wildcard terrain, as on the printed badge: a wave, a fir and a mountain in one disc.
+    joker: '<circle cx="12" cy="12" r="10.6" fill="#2b2a2e"/><path d="M1.9 9.2C3.4 5 6.4 2.4 10 1.7v19.2C5.6 20 2.3 16.6 1.6 12Z" fill="#3f8fc4"/><path d="M3.2 13c.4-3 2.6-5 5-4.6 1.6.3 1.7 2.2.3 2.6.2-.9-.7-1.5-1.6-1-1.3.8-1 3.4 1.4 4.4-2.6.8-4.6.2-5.1-1.4Z" fill="#e8f6ff"/><path d="M14 1.7c4.7.9 8.4 5 8.6 10.1L19 18.6 14 21Z" fill="#8d939d"/><path d="m13.6 12.2 4-5.6 4.3 6-2-.9-1.2 1.5-1.4-2-1.3 1.6Z" fill="#f2f4f6"/><path d="M12 2.6 8.6 9.2h1.7l-3 5.4h2l-2.6 5h4v2.9h2.6v-2.9h4l-2.6-5h2l-3-5.4h1.7Z" fill="#5fae46" stroke="#1c2a18" stroke-width=".8" stroke-linejoin="round"/><circle cx="12" cy="12" r="10.6" fill="none" stroke="#d8cfbc" stroke-width="1.3"/>',
     combat: '<path d="m4 4 9 9-1.6 1.6L2.5 5.6V4Zm16 0v1.6l-8.9 9L9.5 13l9-9Z" fill="currentColor"/><path d="m5 15 4 4-1.4 1.4-1.3-1.3-2 2-1.4-1.4 2-2-1.3-1.3Zm14 0 1.4 1.4-1.3 1.3 2 2-1.4 1.4-2-2-1.3 1.3L15 19Z" fill="currentColor"/>',
     defense: '<path d="M12 2 20 5v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 6v12M7.5 10.5h9" stroke="currentColor" stroke-width="2"/>',
     alchemy: '<path d="M9.5 2.5h5M10.5 2.5v6L5 18.5A2 2 0 0 0 6.8 21.5h10.4a2 2 0 0 0 1.8-3L13.5 8.5v-6" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M7.3 15h9.4l2 3.6a1 1 0 0 1-.9 1.4H6.2a1 1 0 0 1-.9-1.4Z" fill="currentColor"/>',
     spec: '<path d="m12 2 2.6 6.4 6.9.5-5.3 4.4 1.7 6.7L12 16.3 6.1 20l1.7-6.7L2.5 8.9l6.9-.5Z" fill="currentColor"/>',
-    wisdom: '<path d="M2.5 12s3.2-5.8 9.5-5.8 9.5 5.8 9.5 5.8-3.2 5.8-9.5 5.8S2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z" fill="currentColor"/><circle cx="12" cy="12" r="1.35" fill="#17110c"/><path d="M12 2v2M12 20v2M3.6 4.8 5 6.2M20.4 4.8 19 6.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    // Mage energy: the swirl printed on the mage cards.
+    wisdom: '<g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M6 11.6a6 6 0 1 0 6.5-6" stroke-width="2.3"/><path d="M4.2 10.2a8.3 8.3 0 1 0 7.8-6.9" stroke-width="2"/><path d="M9.4 12.4a2.8 2.8 0 1 0 3-3" stroke-width="2"/></g><circle cx="3.6" cy="5.4" r="1.2" fill="currentColor"/><circle cx="20.8" cy="4.4" r="1.2" fill="currentColor"/><circle cx="2.8" cy="16.8" r="1.2" fill="currentColor"/>',
     bomb: '<circle cx="11" cy="14" r="7" fill="currentColor"/><path d="M15 8l2-2M17 6l1.5-1.5M18 3.5l1 1M20 5l-1 .5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="8.5" cy="11.5" r="1.8" fill="#fff" opacity=".3"/>',
     elixir: '<path d="M10 2h4v3l3 4v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l3-4Z" fill="currentColor"/><path d="M8 13h8v6H8Z" fill="#fff" opacity=".28"/>',
-    track: '<path d="M7 4c1.6 0 2.5 1.6 2.5 3.4S8.6 11 7 11 4.5 9.3 4.5 7.4 5.4 4 7 4Zm9 6c1.6 0 2.5 1.6 2.5 3.4S17.6 17 16 17s-2.5-1.7-2.5-3.6S14.4 10 16 10ZM5.2 13.2c.9 0 1.6.6 1.6 1.5s-.7 1.6-1.6 1.6-1.5-.7-1.5-1.6.6-1.5 1.5-1.5Zm4 .6c.9 0 1.6.7 1.6 1.6S10.1 17 9.2 17s-1.5-.7-1.5-1.6.6-1.6 1.5-1.6Zm5 6c.9 0 1.6.6 1.6 1.5S15.1 22.9 14.2 22.9s-1.5-.7-1.5-1.6.6-1.5 1.5-1.5Zm4-12.6c.9 0 1.6.6 1.6 1.5s-.7 1.6-1.6 1.6-1.5-.7-1.5-1.6.6-1.5 1.5-1.5Z" fill="currentColor"/>',
     top: '<rect x="5" y="9" width="14" height="12" rx="2" fill="currentColor" opacity=".5"/><path d="M12 2v10M8 6l4-4 4 4" stroke="currentColor" stroke-width="2.2" fill="none"/>',
     ret: '<path d="M9 7H15a5 5 0 0 1 0 10H8" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M10 3 6 7l4 4" stroke="currentColor" stroke-width="2.2" fill="none"/>',
     level: '<path d="M4 20 12 4l8 16Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 15h7" stroke="currentColor" stroke-width="2"/>',
@@ -48,13 +49,18 @@ const P = {
     school: '<path d="M3 21V9l3-2 3 2V5l3-2 3 2v4l3-2 3 2v12h-6v-5h-6v5Z" fill="currentColor"/>',
     potion: '<path d="M10 2h4v3l3 4v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l3-4Z" fill="currentColor"/>',
     bolt: '<path d="M13 2 4 14h6l-1 8 9-12h-6Z" fill="currentColor"/>',
-    // Destruction (ruin) token: a cracked shield with rubble at its base.
-    ruin: '<path d="M12 2 20 5v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 4.5V9l-2.4 2.4 3.2 2.4-2.2 3.2" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 19.5h15M6.5 21h2.4M12 21h2.6M16.5 21h1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    // Ruin token: a ruined city — broken towers, a breached wall and rubble.
+    ruin: '<path d="M2.5 19V7.5l1.6 1.2V5.6l1.9 1.7L8 4.8V19Z M9.4 19v-6.2l2.1 1.5 1-3.4 1.7 4.3 1.4-1.1V19Z M16.8 19V9.6l1.5-1.4.6 1.6 2.6-3.3V19Z" fill="currentColor"/><path d="M4.3 10.5h1.9v2.6H4.3Z M18.4 12h1.6v2.5h-1.6Z M10.9 19v-1.6a1.2 1.2 0 0 1 2.4 0V19Z" fill="#17110c"/><path d="M1.5 22l2-2.2 2.2 2.2ZM7 22l1.6-1.6L10 22ZM13.5 22l2.4-2.6 2.3 2.6ZM19 22l1.6-1.7L22.4 22Z" fill="currentColor"/>',
 };
 
 export function icon(name, cls = '', title = '') {
     const body = P[name] || P.card;
     return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${title ? `<title>${title}</title>` : ''}${body}</svg>`;
+}
+
+/** The round terrain token — the one picture of a track (trail) token everywhere in the UI. */
+export function traceToken(terrain, cls = '') {
+    return `<img class="hud-token ${cls}" src="assets/tokens/${terrain}.png" alt="">`;
 }
 
 export const TERRAIN_COLOR = { forest: '#3f8a3a', mountain: '#8a8f98', water: '#2f7fbf', joker: '#b08a3a' };
