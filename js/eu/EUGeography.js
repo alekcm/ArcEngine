@@ -15,8 +15,24 @@ const EUGeography = {
 
     /** Accept an explicit board year, or a state with opts.startYear. */
     year(stateOrYear) {
-        const value = typeof stateOrYear === 'number' || typeof stateOrYear === 'string'
-            ? stateOrYear : stateOrYear && stateOrYear.opts && stateOrYear.opts.startYear;
+        // The board side is read on every snapshot/area/province lookup, so a
+        // State keeps its resolved year: the entry is revalidated against the
+        // opts object and startYear it was computed from, so an in-place
+        // scenario change (setScenario writes startYear) can never go stale.
+        if (stateOrYear && typeof stateOrYear === 'object') {
+            this._yearByState ||= new WeakMap();
+            const opts = stateOrYear.opts, start = opts && opts.startYear;
+            const hit = this._yearByState.get(stateOrYear);
+            if (hit && hit.opts === opts && hit.start === start) return hit.year;
+            const year = this._yearOf(start);
+            this._yearByState.set(stateOrYear, { opts, start, year });
+            return year;
+        }
+        return this._yearOf(stateOrYear);
+    },
+
+    /** The validated number behind {@link year}: book side, or the default. */
+    _yearOf(value) {
         const year = value == null ? this.book().defaultYear : Number(value);
         if (!Object.hasOwn(this.book().years, year)) throw new Error('Нет географии для года ' + value);
         return year;
@@ -89,10 +105,19 @@ const EUGeography = {
 
     /** Typography only. Different words need explicit aliases in generated data. */
     nameKey(value) {
+        // Pure string → string: memoized, because every area/province/sea
+        // lookup normalizes both the query and each candidate name.
+        const raw = String(value || '');
+        this._nameKeys ||= new Map();
+        const cached = this._nameKeys.get(raw);
+        if (cached !== undefined) return cached;
         const letters = { ø: 'o', æ: 'ae', œ: 'oe', ß: 'ss', ł: 'l', đ: 'd' };
-        return String(value || '').toLowerCase().replace(/[øæœßłđ]/g, c => letters[c])
+        const key = raw.toLowerCase().replace(/[øæœßłđ]/g, c => letters[c])
             .normalize('NFD').replace(/\p{M}/gu, '').replace(/[’'`]/g, '')
             .replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\band\b/g, ' ').replace(/\s+/g, ' ').trim();
+        if (this._nameKeys.size > 8192) this._nameKeys.clear();
+        this._nameKeys.set(raw, key);
+        return key;
     },
 
     /** Exact name, explicit alias, or one unambiguous word-for-word abbreviation. */
@@ -161,7 +186,7 @@ const EUGeography = {
      * The board side a printed calendar year is played on: the latest side the
      * book has that is not after the year, else the earliest (a 1783 Scenario is
      * the 1618 map, whose board covers every later Age of the box).
-     * @param {number} year
+     * @param {number|string} year
      * @returns {number}
      */
     sideOfYear(year) {

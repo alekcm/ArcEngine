@@ -177,6 +177,60 @@ test('осада: отказ без войны, без силы и при вра
     assert.match(weak.reason, /сила осады/);
 });
 
+test('осада: состав отрядов выбирается — платят только участвующие (§9.8 step 2)', () => {
+    const P = page();
+    const state = party(P);
+    P.Rules.apply(state, { t: 'declareWar', realm: state.mats[1].id }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    state.mats[0].hasTakenTurn = false;
+    state.mats[0].hasPassed = false;
+    state.mats[0].monarch = { adm: 8, dip: 8, mil: 8 };
+    march(state, 0, 'CASTILE', 'AQUITAINE', 3);
+    state.mats[1].armies = state.mats[1].armies.filter(a => a.where !== 'AQUITAINE');
+    state.mats[1].units = state.mats[1].units.filter(u => u.where !== 'AQUITAINE');
+
+    // Two of the three Infantry take part: the price follows the Participants,
+    // not the stack standing in the Area (§9.8 "the Units you wish to use").
+    const before = state.mats[0].monarch.mil;
+    const r = P.Rules.apply(state, { t: 'siege', where: 'AQUITAINE', provinces: ['Armagnac'], units: { infantry: 2 } }, { seat: 0 });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(state.mats[0].monarch.mil, before - 2, 'два участвующих отряда — две военной власти');
+    const log = state.log.at(-1);
+    assert.equal(log.kind, 'siege');
+    assert.equal(log.data.power, 2);
+    assert.equal(JSON.stringify(log.data.units), '{"infantry":2}', 'журнал называет участников');
+
+    // Every refusal names the selection and leaves the treasury untouched.
+    pin(state);
+    const m = state.mats[0];
+    const cases = [
+        [{ units: { infantry: 5 } }, /только 3/, 'больше, чем стоит в области'],
+        [{ units: { infantry: 0 } }, /хотя бы один/, 'ноль участников'],
+        [{ units: { infantry: 1.5 } }, /недопустимое число/, 'дробный отряд'],
+        [{ units: { lightShip: 1 } }, /недопустимый тип/, 'корабль не осаждает'],
+        [{ provinces: ['Saintonge', 'Poitou'], units: { infantry: 1 } }, /меньше цены/, 'сила 1 меньше налога 2'],
+    ];
+    for (const [extra, pattern, label] of cases) {
+        const refused = P.Rules.apply(state, { t: 'siege', where: 'AQUITAINE', ...extra }, { seat: 0 });
+        assert.equal(refused.ok, false, label);
+        assert.match(refused.reason, pattern, label);
+    }
+    assert.equal(m.monarch.mil, before, 'отказы не трогают казну');
+
+    // Without a selection the whole stack takes part — the old behaviour.
+    const all = P.Rules.apply(state, { t: 'siege', where: 'AQUITAINE', provinces: ['Poitou'] }, { seat: 0 });
+    assert.equal(all.ok, true, all.reason);
+    assert.equal(m.monarch.mil, before - 3, 'без units — все три отряда');
+
+    // The panel carries the same choices the command takes (§9.8).
+    const view = P.View.build(state, 0);
+    assert.equal(view.sieges.actionPower, 1, 'базовая цена действия');
+    const row = view.sieges.armies.find(a => a.mine && a.where === 'AQUITAINE');
+    assert.equal(JSON.stringify(row.targets.map(t => t.name).sort()), JSON.stringify(['Armagnac', 'Poitou', 'Saintonge']));
+    assert.ok(row.targets.every(t => t.tax === 1 && t.blocked === null), 'малые провинции без ограничений');
+});
+
 test('мир: белый — всё возвращается, обе стороны теряют престиж', () => {
     const P = page();
     const state = party(P);

@@ -59,6 +59,8 @@ select option { background: #15272e; color: #eee6d2; }
 #eu-realm strong { display: block; font: 600 25px/1 var(--serif); }
 #eu-stats { display: flex; align-items: center; gap: clamp(10px, 1.8vw, 28px); flex: 1; min-width: 0; }
 .stat { display: flex; align-items: center; gap: 9px; min-width: 55px; }
+.stat-btn { border: 0; background: transparent; color: inherit; font: inherit; padding: 3px 6px; margin: -3px -6px; cursor: pointer; border-radius: 3px; text-align: left; }
+.stat-btn:hover, .stat-btn:focus-visible { background: #223a3b; }
 .stat > .eu-icon { width: 25px; height: 25px; color: #b5ab85; }
 .stat b { display: block; font-size: 17px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .stat small { color: #9eada7; font-size: 8px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
@@ -90,7 +92,11 @@ select option { background: #15272e; color: #eee6d2; }
 #eu-roster { margin-bottom: 0; max-height: 228px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a937c4d transparent; }
 .realm-row-wrap { border-bottom: 1px solid #97ab9a25; background: #142a2bd4; }
 .realm-row-wrap:hover { background: #223a3b; }
-.realm-row-wrap.current { background: #374239e8; box-shadow: -2px 0 0 #d5bb7a; }
+.realm-row-wrap { position: relative; }
+.realm-row-wrap.current { background: #374239e8; }
+/* The selection stripe is pinned to the row edges: growing buttons inside can
+   never drag it to the middle of anything. */
+.realm-row-wrap.current::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: #d5bb7a; pointer-events: none; }
 .realm-row-main { position: relative; }
 .realm-row { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 10px 32px 10px 3px; border: 0; text-align: left; background: transparent; }
 .realm-row:hover, .realm-row.current { background: transparent; }
@@ -100,9 +106,22 @@ select option { background: #15272e; color: #eee6d2; }
 .realm-row b { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
 .realm-row small { margin-top: 2px; font-size: 9px; color: #a5b1aa; }
 .realm-row > strong { flex: 0 0 auto; font: 600 20px var(--serif); color: #d7d6b8; }
-.realm-row-locate { position: absolute; right: 3px; top: 3px; display: grid; place-items: center; width: 25px; height: 25px; padding: 3px; border: 1px solid transparent; border-radius: 3px; color: #d6c596; background: transparent; }
-.realm-row-locate .eu-icon { width: 16px; height: 16px; stroke-width: 1.5; }
+/* "Show on map" rides on the shield's top-left corner: absolutely placed, so
+   it never pushes the crest aside. */
+.realm-row-locate { position: absolute; left: 0; top: 4px; display: grid; place-items: center; width: 17px; height: 17px; padding: 2px; border: 1px solid transparent; border-radius: 3px; color: #d6c596; background: #0c1c21cc; z-index: 1; }
+.realm-row-locate .eu-icon { width: 11px; height: 11px; stroke-width: 1.8; }
 .realm-row-locate:hover, .realm-row-locate:focus-visible { color: #fff0bf; border-color: #d5bb7a88; background: #334840; }
+/* The deal button rides the own crest's bottom-left corner — overlapping only,
+   never pushing the crest or the row. */
+.realm-row-deal { position: absolute; left: -2px; bottom: -3px; display: grid; place-items: center; width: 17px; height: 17px; padding: 2px; border: 1px solid #d5bb7a66; border-radius: 50%; color: #f0d485; background: #0c1c21e6; z-index: 2; }
+.realm-row-deal .eu-icon { width: 11px; height: 11px; }
+.realm-row-deal:hover, .realm-row-deal:focus-visible { color: #fff0bf; border-color: #f0d384; background: #334840; }
+.realm-row-minor { opacity: .92; }
+.realm-row-minor .realm-row b { color: #c9d3c2; }
+.roster-mp { display: inline-flex; gap: 3px; margin-left: 4px; vertical-align: middle; }
+.roster-mp .eu-tok { width: 15px; height: 15px; padding: 1px 3px; }
+.roster-mp .eu-tok svg { width: 9px; height: 9px; }
+.roster-mp .eu-tok b { font-size: 9px; color: inherit; }
 .turn-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--gold); }
 .realm-row-diplo { display: flex; flex-wrap: wrap; gap: 3px 7px; padding: 1px 7px 6px 4px; font: 9px/1.35 var(--sans); color: #a5b1aa; }
 .realm-row-diplo .rd { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 3px; min-width: 0; }
@@ -559,7 +578,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 #eu-hud.in-lobby #eu-toast { top: auto; bottom: 25px; }
 
 /* Native dialog gives keyboard focus containment and Escape for free. */
-#eu-card-dialog, #eu-reference-card { pointer-events: auto; padding: 0; width: min(790px, calc(100vw - 36px)); max-height: min(85vh, 800px); background: #15272d; color: #e5e0cd; border: 1px solid #c6ad77; border-radius: 3px; box-shadow: 0 30px 100px #000a; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a987566 transparent; user-select: text; }
+#eu-card-dialog, #eu-reference-card { pointer-events: auto; padding: 0; width: min(580px, calc(100vw - 36px)); max-height: min(74vh, 660px); background: #15272d; color: #e5e0cd; border: 1px solid #c6ad77; border-radius: 3px; box-shadow: 0 30px 100px #000a; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a987566 transparent; user-select: text; }
 #eu-card-dialog::backdrop, #eu-reference-card::backdrop { background: #061218ba; backdrop-filter: blur(4px); }
 .dialog-close { position: absolute; z-index: 3; top: 12px; right: 12px; background: #0e2028e6; border-color: #8c9b7959; color: #d5dbbe; }
 .card-detail { display: grid; grid-template-columns: 235px 1fr; min-height: 425px; }
@@ -585,8 +604,14 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .detail-actions > select { width: 100%; padding: 10px; margin-bottom: 5px; font-size: 11px; }
 .detail-actions small { font-size: 10px; }
 .source-note { display: block; margin-top: 21px; color: #a4b09d; font-size: 8px; line-height: 1.6; }
-.help-content { padding: 40px; max-width: 650px; margin: 0 auto; }
-.help-content h2 { font: 600 42px var(--serif); margin: 7px 0 20px; }
+.help-content { padding: 26px 30px; max-width: 520px; margin: 0 auto; }
+.help-content h2 { font: 600 30px var(--serif); margin: 7px 0 14px; }
+/* The realm window is sized to its three card columns, not to the screen. */
+#eu-card-dialog:has(.realm-window) { width: min(860px, calc(100vw - 36px)); }
+.help-content.realm-window { max-width: none; padding: 22px 24px; }
+.realm-window-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.realm-window-cols .realm-card { margin: 0; }
+@media (max-width: 900px) { .realm-window-cols { grid-template-columns: 1fr; } }
 .help-content dl { display: grid; grid-template-columns: 170px 1fr; gap: 16px; font-size: 12px; line-height: 1.7; }
 .help-content dt { color: #deca97; }
 .help-content dd { color: #b6c1b0; margin: 0; }
@@ -846,9 +871,13 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .content-choice fieldset[hidden] { display: none; }
 .content-choice legend { padding: 0 4px; font-size: 12px; line-height: 1.6; }
 .content-choice label,.content-replace label,.content-targets { display: grid; gap: 6px; font-size: 12px; }
-.content-targets { margin: 12px 0; }
+.content-targets { margin: 8px 0; }
+.content-targets .ct-goal { display: block; color: #d9c78f; font-size: 11.5px; font-weight: 600; line-height: 1.45; }
+.content-targets .ct-goal:empty { display: none; }
+.content-targets.map-only-target .ct-goal { font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.content-targets.map-only-target .ct-key { display: none; }
 .content-targets.map-only-target select,.content-action [data-action-field].map-only-target select { display: none; }
-.content-targets.map-only-target label::after,.content-action [data-action-field].map-only-target::after { content: ' · ' attr(data-map-hint); color: #d9c78f; font-size: 10px; }
+.content-action [data-action-field].map-only-target::after { content: ' · ' attr(data-map-hint); color: #d9c78f; font-size: 10px; }
 .content-targets.map-only-target label,.content-action [data-action-field].map-only-target { position: relative; }
 .content-choice select,.content-replace select { width: 100%; min-width: 0; height: 40px; background: #142a31; color: #eee5d6; border: 1px solid var(--line); padding: 7px; }
 .content-choice button,.content-replace button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 42px; border: 1px solid var(--gold); padding: 10px; background: #183239; color: #eee5d6; }
@@ -930,11 +959,13 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .lang-switch button[aria-pressed="true"] { background: #364538; color: #f0d797; }
 .top-undo { color: #d8c79a; border-color: #8f9e8333; }
 .top-undo:hover:not(:disabled) { border-color: var(--gold); background: #2c3e36; }
-.power-pills { display: flex; align-items: center; gap: 6px; padding-left: 14px; border-left: 1px solid var(--line); flex: 0 0 auto; }
+.power-pills { display: flex; align-items: center; gap: 6px; padding: 2px 6px 2px 14px; border: 0; border-left: 1px solid var(--line); flex: 0 0 auto; background: transparent; color: inherit; font: inherit; cursor: pointer; border-radius: 0; }
+.power-pills:hover, .power-pills:focus-visible { background: #1d3238; }
+.power-sep { color: #7f8d84; font-style: normal; font-size: 13px; font-weight: 600; }
 .power-pill { display: flex; align-items: center; gap: 6px; min-width: 60px; padding: 4px 8px; background: #16292f; border: 1px solid color-mix(in srgb, var(--mp, #8f9a8b) 55%, #0d1c21); border-left: 3px solid var(--mp, #8f9a8b); border-radius: 2px; }
 .power-pill .eu-icon { width: 14px; height: 14px; color: color-mix(in srgb, var(--mp, #c8b381) 70%, #f5ebd0); }
 .power-pill > span { display: flex; flex-direction: column; line-height: 1.1; }
-.power-pill b { font-size: 14px; font-weight: 700; color: #f1e6c8; font-variant-numeric: tabular-nums; }
+.power-pill b { font-size: 14px; font-weight: 700; color: color-mix(in srgb, var(--mp, #f1e6c8) 62%, #fff); font-variant-numeric: tabular-nums; }
 .power-pill small { font-size: 7px; letter-spacing: .1em; color: #aebcb5; text-transform: uppercase; }
 .mp-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; flex: 0 0 auto; }
 .mp-adm { background: #4e745d; border: 1px solid #9ec7ae; }
@@ -1122,6 +1153,17 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 .recruit-footer-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .recruit-footer-btns button { min-height: 36px; padding: 7px 14px; border: 1px solid #8f9e8366; background: #233b37; border-radius: 2px; font-size: 11px; }
 
+/* The Siege window: unit steppers on the left, Province chips on the right,
+   the printed price and the Strength/Tax gate in the strip above them. */
+.siege-dialog { max-width: 740px; padding: 26px 28px; }
+.siege-dialog h3 { margin: 2px 0 8px; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.siege-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 6px; }
+.siege-prov-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.siege-prov { padding: 6px 9px; border: 1px solid #8f9e8355; background: #102329; border-radius: 2px; font-size: 10.5px; color: #d9dfcb; }
+.siege-prov em { font-style: normal; color: #deca97; margin-left: 5px; }
+.siege-prov[aria-pressed="true"] { border-color: #cfbd86; background: #34443a; color: #f0e1ba; }
+.siege-prov:disabled { opacity: .45; cursor: help; }
+
 .catalog-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 14px; }
 .catalog-grid > section { display: grid; gap: 7px; }
 .catalog-grid > section h3 { margin: 2px 0; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
@@ -1143,9 +1185,9 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 .help-shortcuts span { display: inline-flex; align-items: center; gap: 5px; }
 
 @media (max-width: 760px) {
-    .recruit-cols, .catalog-grid { grid-template-columns: 1fr; }
+    .recruit-cols, .catalog-grid, .siege-cols { grid-template-columns: 1fr; }
     .recruit-cols { grid-template-columns: 1fr; }
-    .recruit-dialog, .catalog-dialog { padding: 18px; }
+    .recruit-dialog, .catalog-dialog, .siege-dialog { padding: 18px; }
     .lang-switch button { min-width: 24px; height: 24px; font-size: 8px; }
 }
 
@@ -1466,6 +1508,28 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .bot-feed-item:hover { border-color: #f0d488; background: #163036f5; }
 .bot-feed-item.is-urgent { border-color: #f0c85e; background: #2d2512f2; color: #fff3cc; }
 .bot-feed-item em { font-style: normal; color: #d8c89e; }
+
+/* ── The mandatory decision: bottom centre, over the hand — never modal ────── */
+/* The choice often asks for a province, so the window must let the map through:
+   only the panel itself takes the pointer; clicks anywhere else land behind it. */
+#eu-decision { position: fixed; left: 0; right: 0; bottom: 84px; top: auto; z-index: 55; display: flex; justify-content: center; padding: 0 16px; background: none; pointer-events: none; }
+#eu-decision[hidden] { display: none; }
+#eu-decision .content-event { pointer-events: auto; width: min(600px, 100%); max-height: min(48vh, 540px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8c9c7633 transparent; padding: 13px 16px 15px; background: #10232bf7; border: 1px solid #d8bc7b99; border-radius: 4px; box-shadow: 0 24px 70px #000c, inset 0 0 0 5px #0e1b2033; }
+#eu-decision .content-event > :last-child { margin-bottom: 0; }
+
+/* ── In-game confirm: a small window under the cursor, never a browser dialog ─ */
+.eu-map-confirm { position: fixed; z-index: 58; transform: translate(-50%, -100%); display: flex; flex-direction: column; gap: 8px; max-width: min(320px, calc(100vw - 24px)); padding: 11px 12px 10px; border: 1px solid #d8bc7b99; border-radius: 4px; background: #142a30f7; box-shadow: 0 10px 26px #051216c0; color: #f3ead0; font: 500 11.5px/1.45 var(--sans); text-align: center; cursor: default; pointer-events: auto; }
+.eu-map-confirm .emc-text { display: block; }
+.eu-map-confirm .emc-go { min-height: 30px; padding: 6px 14px; border: 1px solid #e1c78c; border-radius: 2px; background: #c8ac70; color: #172326; font: 700 11.5px/1.2 var(--sans); letter-spacing: .03em; cursor: pointer; }
+.eu-map-confirm .emc-go:hover, .eu-map-confirm .emc-go:focus-visible { background: #e0c58c; outline: none; }
+.eu-map-confirm::after { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 6px solid transparent; border-top-color: #d8bc7b99; border-bottom-width: 0; }
+
+/* ── Waiting on ANOTHER player's decision: a top window, not a toast ───────── */
+#eu-wait-bar { position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 19; display: flex; align-items: center; gap: 9px; max-width: min(720px, calc(100vw - 40px)); padding: 8px 16px; border-radius: 3px; background: #142a30f5; border: 1px solid #b5a36f99; box-shadow: 0 6px 18px #051216a0; color: #f3ead0; font: 500 11.5px/1.4 var(--sans); pointer-events: none; }
+#eu-wait-bar[hidden] { display: none; }
+#eu-wait-bar .eu-wait-pulse { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: #e8c66a; animation: eu-wait-pulse 1.6s ease-in-out infinite; }
+@keyframes eu-wait-pulse { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #eu-wait-bar .eu-wait-pulse { animation: none; } }
 
 
 
@@ -1808,7 +1872,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 
 /* Forecasts sit inline with the amount, with the breakdown on the number itself. */
 #eu-top .income-indicator { position: relative; display: inline-block; margin-left: 3px; cursor: help; line-height: 1.2; vertical-align: baseline; }
-#eu-top .income-indicator .income-value { display: inline; border-bottom: 1px dashed currentColor; font-size: .78em; color: #d8c89e; }
+#eu-top .income-indicator .income-value { display: inline; font-size: .78em; color: #d8c89e; }
 #eu-top .income-tooltip { display: none; position: absolute; top: 100%; left: 0; width: 245px; padding: 10px; background: #102429; border: 1px solid #c9b074; color: #f2ead2; z-index: 50; box-shadow: 0 4px 14px #0009; font: 11px/1.4 var(--sans); white-space: normal; text-align: left; }
 #eu-top .income-indicator:hover .income-tooltip, #eu-top .income-indicator:focus .income-tooltip, #eu-top .income-indicator:focus-within .income-tooltip { display: block; }
 #eu-top .income-tooltip .income-row { display: flex; flex-direction: row; justify-content: space-between; gap: 10px; padding-top: 4px; }

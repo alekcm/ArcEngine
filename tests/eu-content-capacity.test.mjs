@@ -53,8 +53,10 @@ test('two granted Recruit Actions share a serializable per-Turn MC ledger; refus
         qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [],
         tasks: [0, 1].map(() => ({ who: 'france', scope: 'root', step: { op: 'action', action: 'recruit', mandatory: true } })) };
     P.get('scriptRun')(P.s);
-    success(answer(P, 'yes')); success(answer(P, 'perform', null, { t: 'recruit', lines: [line('SEINE', 2, ['Paris'])] }));
-    success(answer(P, 'yes')); const q = P.s.contentEvent.question;
+    // Each mandatory grant's "yes" is the only legal answer (§16.3): both
+    // resolved themselves, leaving the two Recruit forms in turn.
+    success(answer(P, 'perform', null, { t: 'recruit', lines: [line('SEINE', 2, ['Paris'])] }));
+    const q = P.s.contentEvent.question;
     assert.deepEqual(plain(P.s.turn.recruitMC), { Paris: 'SEINE' });
     const saved = P.State.fromSave(P.State.toSave(P.s)); success(saved);
     reject(P, { t: 'answerEvent', event: P.s.contentEvent.id, decision: q.token, reward: 'perform',

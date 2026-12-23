@@ -724,11 +724,11 @@ const EUWorld3D = {
         } catch (e) { /* headless NullEngine without canvas keeps flat enamel */ }
         return mat;
     },
-    /** A claim token: a heraldic shield (flat top, pointed foot) in the Realm's
-     *  enamel with its arms, cut out of a transparent square so the token reads
-     *  as a shield on the map and not as a crest inside a box. */
-    _claimMat(realm, mine) {
-        const key = 'claim:' + (realm || 'neutral') + (mine ? ':mine' : '');
+    /** A token face in the Realm's enamel with its arms, cut out of a
+     *  transparent square: `shape` 'shield' (flat top north, point south) for
+     *  Core tokens, 'triangle' (base along the south edge) for Claims. */
+    _claimMat(realm, mine, shape = 'shield') {
+        const key = 'claim:' + (realm || 'neutral') + (mine ? ':mine' : '') + ':' + shape;
         if (this._materials[key]) return this._materials[key];
         const color = this.colorForRealm(realm);
         const mat = this._mat(key, color);
@@ -739,21 +739,32 @@ const EUWorld3D = {
             const tex = new BABYLON.DynamicTexture(key + 'Tex', { width: size, height: size }, this.scene, true);
             const ctx = tex.getContext && tex.getContext();
             if (!ctx) return mat;
-            const shield = () => {
-                // Top edge, straight sides to mid-height, then two arcs to the point.
+            // The shield reads flat-top (north) to point (south); the claim
+            // triangle keeps its base along the southern edge of the chit.
+            const outline = () => {
                 ctx.beginPath();
-                ctx.moveTo(18, 14); ctx.lineTo(110, 14); ctx.lineTo(110, 62);
-                ctx.bezierCurveTo(110, 92, 86, 110, 64, 120);
-                ctx.bezierCurveTo(42, 110, 18, 92, 18, 62);
+                if (shape === 'triangle') {
+                    ctx.moveTo(64, 12); ctx.lineTo(116, 116); ctx.lineTo(12, 116);
+                } else {
+                    // Top edge, straight sides to mid-height, then two arcs to the point.
+                    ctx.moveTo(18, 14); ctx.lineTo(110, 14); ctx.lineTo(110, 62);
+                    ctx.bezierCurveTo(110, 92, 86, 110, 64, 120);
+                    ctx.bezierCurveTo(42, 110, 18, 92, 18, 62);
+                }
                 ctx.closePath();
             };
             const paint = img => {
                 ctx.clearRect(0, 0, size, size);
-                shield(); ctx.fillStyle = color; ctx.fill();
-                shield(); ctx.strokeStyle = mine ? '#e2c15a' : '#302c27'; ctx.lineWidth = 6; ctx.stroke();
-                shield(); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2; ctx.stroke();
-                ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(24, 14, 86, 12);
-                if (img) ctx.drawImage(img, size * .31, size * .25, size * .38, size * .46);
+                outline(); ctx.fillStyle = color; ctx.fill();
+                outline(); ctx.strokeStyle = mine ? '#e2c15a' : '#302c27'; ctx.lineWidth = 6; ctx.stroke();
+                outline(); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2; ctx.stroke();
+                if (shape === 'triangle') {
+                    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(22, 96, 84, 12);
+                    if (img) ctx.drawImage(img, size * .30, size * .46, size * .40, size * .42);
+                } else {
+                    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(24, 14, 86, 12);
+                    if (img) ctx.drawImage(img, size * .31, size * .25, size * .38, size * .46);
+                }
                 tex.update();
             };
             paint(null);
@@ -774,7 +785,9 @@ const EUWorld3D = {
     /** The influence discs and the claim shields on the Area itself, laid side by
      *  side next to the printed Area name: one disc per token (grouped by Realm,
      *  never stacked), each with the owner's coat of arms and a dark rim. Shown on
-     *  the Realms layer only. */
+     *  the Realms layer only.
+     *  @this {any}
+     */
     _refreshInfluenceTokens(infByArea, claimsByArea = new Map(), coresByArea = this._areaCores || new Map()) {
         if (!this._atlas || !this._atlas.areaLabels || typeof BABYLON === 'undefined' || !BABYLON.MeshBuilder) return;
         const key = JSON.stringify([!!this._schematic, [...infByArea].map(([a, arr]) => [a, arr.map(i => i.realm + ':' + i.value + (i.mine ? '*' : ''))]),
@@ -823,30 +836,31 @@ const EUWorld3D = {
                     { diameter: d * 1.08, height: h * .8, tessellation: 24 }, this.scene);
                 edge.position.set(x, baseY + h * .4, z); edge.material = inf.mine ? gold : rim; edge.parent = this._influenceRoot; edge.isPickable = false;
             });
+            // Shield tokens: the same heraldic-shield body as the claim chits
+            // once had — gold rim, shield-cutout face with the Realm's arms.
             cores.forEach((c, idx) => {
                 const { x, z } = spots[discs.length + claims.length + idx];
-                const base = BABYLON.MeshBuilder.CreateCylinder('coreRim:' + up + ':' + c.realm,
-                    { diameter: d * 1.15, height: h, tessellation: 6 }, this.scene);
-                base.position.set(x, baseY + h * .5, z); base.material = gold; base.parent = this._influenceRoot; base.isPickable = false;
-                const face = BABYLON.MeshBuilder.CreateCylinder('core:' + up + ':' + c.realm,
-                    { diameter: d * .94, height: h * .5, tessellation: 6, faceUV }, this.scene);
-                face.position.set(x, baseY + h, z); face.material = this._crestMat(c.realm); face.parent = this._influenceRoot; face.isPickable = true;
+                const body = this._shieldBody('coreBody:' + up + ':' + c.realm, d * 1.18, h);
+                body.position.set(x, baseY + h * .5, z);
+                body.material = gold; body.parent = this._influenceRoot; body.isPickable = false;
+                const face = BABYLON.MeshBuilder.CreateGround('core:' + up + ':' + c.realm, { width: d * 1.1, height: d * 1.1 }, this.scene);
+                face.position.set(x, baseY + h + .3, z);
+                face.material = this._claimMat(c.realm, c.mine, 'shield'); face.parent = this._influenceRoot; face.isPickable = true;
                 face.metadata = { kind: 'area', name, core: { realm: c.realm } };
             });
-            // Row 2: claim shields — heraldic shield chits with the claimant's arms
-            // aligned with the painted face, as thick as
-            // the influence discs: a solid shield-shaped body under the painted face.
+            // Row 2: claim chits — a triangle standing on its base along the
+            // south edge of the token, with the claimant's arms on the face.
             claims.forEach((c, idx) => {
                 const { x, z } = spots[discs.length + idx];
                 // The body is a step wider than the painted face, so from above a
                 // dark (or gold, for ours) rim shows around the arms the way the
                 // influence discs' rims do; the face sits on top of the body.
-                const body = this._shieldBody('claimBody:' + up + ':' + c.realm, d * 1.18, h);
+                const body = this._triangleBody('claimBody:' + up + ':' + c.realm, d * 1.18, h);
                 body.position.set(x, baseY + h * .5, z);
                 body.material = c.mine ? gold : rim; body.parent = this._influenceRoot; body.isPickable = false;
                 const chit = BABYLON.MeshBuilder.CreateGround('claim:' + up + ':' + c.realm, { width: d * 1.1, height: d * 1.1 }, this.scene);
                 chit.position.set(x, baseY + h + .3, z);
-                chit.material = this._claimMat(c.realm, c.mine); chit.parent = this._influenceRoot; chit.isPickable = true;
+                chit.material = this._claimMat(c.realm, c.mine, 'triangle'); chit.parent = this._influenceRoot; chit.isPickable = true;
                 chit.metadata = { kind: 'area', name, claim: { realm: c.realm } };
             });
         }
@@ -863,9 +877,20 @@ const EUWorld3D = {
         bez([110, 62], [110, 92], [86, 110], [64, 120], 8);
         bez([64, 120], [42, 110], [18, 92], [18, 62], 8);
         pts.pop();
-        const k = size / 128, h2 = height / 2;
-        const ring = pts.map(([u, v]) => [(u - 64) * k, (64 - v) * k]);
-        const n = ring.length, positions = [], normals = [], indices = [];
+        const k = size / 128;
+        return this._prismFromRing(name, pts.map(([u, v]) => [(u - 64) * k, (64 - v) * k]), height);
+    },
+    /** A triangular claim prism: apex north, base along the southern edge —
+     *  the same texture-space mapping as `_shieldBody`. */
+    _triangleBody(name, size, height) {
+        const k = size / 128;
+        const pts = [[64, 12], [116, 116], [12, 116]];
+        return this._prismFromRing(name, pts.map(([u, v]) => [(u - 64) * k, (64 - v) * k]), height);
+    },
+    /** Extrude a closed convex ring into a flat prism (top at +height/2). */
+    _prismFromRing(name, ring, height) {
+        const h2 = height / 2;
+                const n = ring.length, positions = [], normals = [], indices = [];
         // Top cap: its own vertices with straight-up normals. Babylon's front
         // face is the one whose (b−a)×(c−a) points against the normal
         // (the same winding CreateGround uses), so the mirrored fan runs 0, i+1, i.
@@ -967,9 +992,11 @@ const EUWorld3D = {
         }
         for (let i = 0; i < total; i++) {
             const free = s => placed.every(q => Math.hypot(q.x - s.x, q.z - s.z) >= gap);
-            // A cramped Area may require a marker just outside its outline;
-            // never stack markers or put them on a town as a fallback.
+            // Prefer a spot where the whole token fits inside, then a spot whose
+            // centre at least stays on the Area; only a cramped Area with no room
+            // at all lets a marker sit outside its outline — never on a town.
             let pick = candidates.find(s => this._insideArea(up, s.x, s.z, margin) && clear(s) && free(s))
+                || candidates.find(s => this._insideArea(up, s.x, s.z, 0) && clear(s) && free(s))
                 || candidates.find(s => clear(s) && free(s));
             if (!pick) {
                 for (let r=15; !pick; r++) for (let a=0; a<r*6; a++) {
@@ -1938,15 +1965,18 @@ const EUWorld3D = {
             el.setAttribute('type', 'button'); el.setAttribute('aria-label', 'Город: ' + text);
             el.dataset.province = extra.province;
             el.addEventListener('click', event => {
-                const flag = event.target && event.target.closest ? event.target.closest('[data-city-realm]') : null;
+                const target = /** @type {HTMLElement | null} */ (event.target);
+                const flag = target && target.closest ? /** @type {HTMLElement | null} */ (target.closest('[data-city-realm]')) : null;
                 event.stopPropagation();
                 if (!this._selectCb) return;
                 if (flag) this._selectCb({ kind: 'realm', id: flag.dataset.cityRealm });
                 else this._selectCb({ kind: 'province', name: extra.province });
             });
             el.addEventListener('keydown', event => {
-                const flag = event.target && event.target.closest ? event.target.closest('[data-city-realm]') : null;
-                if (!flag || (event.key !== 'Enter' && event.key !== ' ')) return;
+                const target = /** @type {HTMLElement | null} */ (event.target);
+                const flag = target && target.closest ? /** @type {HTMLElement | null} */ (target.closest('[data-city-realm]')) : null;
+                const key = /** @type {KeyboardEvent} */ (event).key;
+                if (!flag || (key !== 'Enter' && key !== ' ')) return;
                 event.preventDefault(); event.stopPropagation();
                 if (this._selectCb) this._selectCb({ kind: 'realm', id: flag.dataset.cityRealm });
             });
@@ -1966,6 +1996,9 @@ const EUWorld3D = {
         return this._t('map.sea.' + slug, zoneName);
     },
     _addAtlasLabels() {
+        // The browser page loads EUBoardLabels.js before this file; headless
+        // tests build the same map without it and must still get their meshes.
+        if (typeof EUBoardLabels === 'undefined') return;
         for (const [key, fallback, lon, lat] of [
             ['map.realm.england', 'АНГЛИЯ', -2.3, 53.6], ['map.realm.france', 'ФРАНЦИЯ', 2.2, 46.2],
             ['map.realm.castile', 'КАСТИЛИЯ', -4.4, 40.2], ['map.realm.portugal', 'ПОРТУГАЛИЯ', -8.1, 39.5],

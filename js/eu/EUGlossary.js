@@ -175,7 +175,7 @@ const EUGlossary = {
                 ['На +3 даёт +2 бонусной власти монарха; на −3 отнимает 1. Если эффект даёт стабильность сверх +3, вместо роста начисляется +2 УПР.', 'At +3 grants +2 bonus monarch power; at −3 subtracts 1. Gaining stability past +3 grants +2 ADM instead.'],
                 ['Повышение — основное действие: стоит 5 УПР плюс текущее значение стабильности. На +3 недоступно.', 'Raising is a main action: it costs 5 ADM plus current stability. Unavailable at +3.'],
             ],
-            tip: ['Война без претензии (повода) сразу роняет стабильность на −2 (и ещё −1, если есть брак).', 'Declaring war without a claim drops stability by −2 (plus −1 more if married).'],
+            tip: ['Война без претензии (повода) сразу роняет стабильность на 2 (и ещё на 1, если есть брак).', 'Declaring war without a claim drops stability by 2 (plus 1 more if married).'],
             related: ['adm', 'unrest', 'act.declareWar', 'loan'],
         },
         manpower: {
@@ -215,13 +215,14 @@ const EUGlossary = {
             icon: 'ring', tone: 'prestige', cat: ['Дипломатия', 'Diplomacy'],
             title: ['Династический брак', 'Royal Marriage'],
             cost: '1 ДИП · ход',
-            summary: ['Семейный союз с другой державой. Защищает от нападений, даёт доступ к событиям и бонусной карте.', 'A dynastic bond with another realm. Deters attacks, unlocks events, and grants an action card.'],
+            summary: ['Семейный союз с другой державой. Защищает от нападений и даёт бонусную карту.', 'A dynastic bond with another realm. Deters attacks and grants an action card.'],
             rules: [
+                ['Предпосылки: обе державы в мире и одной веры, свободный жетон брака, 1 ДИП; вторая сторона даёт согласие.', 'Prerequisites: both realms at peace and of the same faith, a free marriage token, 1 DIP; the other side must consent.'],
                 ['У державы 3 жетона брака. Брак стоит 1 ДИП и даёт карту выбранной колоды.', 'Each realm has 3 marriage tokens. Signing a marriage costs 1 DIP and grants a card.'],
-                ['Нападение на державу, с которой заключён брак, дополнительно снижает стабильность на −1.', 'Declaring war on a married realm inflicts an extra −1 stability penalty.'],
-                ['Уменьшает стоимость мирного разрыва союза, а в событиях открывает шансы на унии и спорное наследование.', 'Reduces cost of breaking a peaceful alliance and unlocks succession events.'],
+                ['Нападение на державу, с которой заключён брак, дополнительно снижает стабильность на 1.', 'Declaring war on a married realm inflicts an extra 1 stability penalty.'],
+                ['Уменьшает стоимость мирного разрыва союза.', 'Reduces cost of breaking a peaceful alliance.'],
             ],
-            tip: ['Заключайте брак с сильным соседом, чтобы обезопасить фланг и получить право претендовать на трон по событиям.', 'Marry a strong neighbor to secure your border and unlock succession events.'],
+            tip: ['Заключайте брак с сильным соседом, чтобы обезопасить фланг.', 'Marry a strong neighbor to secure your border.'],
             related: ['disputedSuccession', 'alliance', 'influence', 'act.declareWar'],
         },
         disputedSuccession: {
@@ -242,7 +243,7 @@ const EUGlossary = {
             rules: [
                 ['Лимит — 3 союза.', 'Limit: 3 alliances.'],
                 ['Призыв в оборонительную войну стоит 1 влияние (в наступательную — 2). Союзная малая держава выставляет отряды на ½ своего налога (до 5).', 'Defensive call to arms costs 1 influence (offensive costs 2). An NPR ally sends units equal to ½ its tax (max 5).'],
-                ['Отказ прийти на защиту союзника стоит −2 престижа, −5 влияния и накладывает перемирие.', 'Refusing a defensive call costs −2 prestige, −5 influence, and places a truce.'],
+                ['Отказ прийти на защиту союзника стоит 2 престижа, 5 влияния и накладывает перемирие.', 'Refusing a defensive call costs 2 prestige, 5 influence, and places a truce.'],
             ],
             tip: ['Союзник, граничащий с врагом, при призыве приносит ещё +1 военную власть.', 'An ally bordering the new enemy also grants +1 Military Power when called.'],
             related: ['act.forgeAlliance', 'marriage', 'influence', 'act.cutTies'],
@@ -318,7 +319,7 @@ const EUGlossary = {
             cost: '2 ДИП · ход',
             summary: ['Законный повод для войны (Casus Belli) и условие для покупки чужих провинций в области.', 'A lawful casus belli for war and a prerequisite for buying enemy provinces in that area.'],
             rules: [
-                ['Позволяет объявить войну владельцу провинций в области без штрафа: война без претензии стоит −2 стабильности.', 'Lets you declare war on the owner of provinces in the area without penalty: a war without a claim costs −2 stability.'],
+                ['Позволяет объявить войну владельцу провинций в области без штрафа: война без претензии стоит 2 стабильности.', 'Lets you declare war on the owner of provinces in the area without penalty: a war without a claim costs 2 stability.'],
                 ['Общий запас жетонов претензий и щитов ограничен 8 штуками.', 'Your combined pool of Claim and Core tokens is limited to 8.'],
                 ['Преимущество при мире: за каждую претензию в области противника, которую вы снимаете при заключении мирного договора, вы получаете +2 престижа и убираете 2 беспорядка из этой области.', 'Peace advantage: for every claim you remove from the enemy\'s area when you sign the peace, you gain +2 prestige and remove 2 unrest from that area.'],
                 ['Покупка чужой провинции в сделке возможна только в области, где у вас есть претензия или щит.', 'Buying another realm\'s province in a deal is only possible in an area where you hold a claim or a core.'],
@@ -467,8 +468,8 @@ const EUGlossary = {
             cost: '1 ВОЕН · ход',
             summary: ['Начинает войну с выбранной державой или малой державой.', 'Starts a war against a chosen player realm or minor realm.'],
             rules: [
-                ['Стоит 1 военную власть. Без претензии (повода) вы теряете −2 стабильности.', 'Costs 1 Military Power. Without a claim (casus belli) you lose −2 stability.'],
-                ['Нападение на державу с вашим браком отнимает ещё −1 стабильности.', 'Attacking a realm you are married to costs an extra −1 stability.'],
+                ['Стоит 1 военную власть. Без претензии (повода) вы теряете 2 стабильности.', 'Costs 1 Military Power. Without a claim (casus belli) you lose 2 stability.'],
+                ['Нападение на державу с вашим браком отнимает ещё 1 стабильности.', 'Attacking a realm you are married to costs an extra 1 stability.'],
                 ['Нельзя напасть во время действующего перемирия или союза.', 'Blocked while a truce or alliance is active.'],
             ],
             related: ['claim', 'stability', 'marriage', 'truce', 'act.peace'],
@@ -479,8 +480,8 @@ const EUGlossary = {
             summary: ['Завершение войн в фазе III: закрепление захваченных городов, вассализация, унижение или белый мир.', 'Ending wars in Phase III: keeping occupied towns, vassalization, humiliation, or white peace.'],
             rules: [
                 ['Полная победа: все провинции врага оккупированы и у него нет сухопутных войск — условия навязываются без согласия.', 'Total Victory: all enemy provinces occupied and no deployed land units — terms are enforced.'],
-                ['Частичная победа: перевес 2:1 по сухопутным войскам. Неопределённый белый мир отнимает −1 престижа у каждого игрока.', 'Partial Victory: 2:1 deployed land units. White peace costs −1 prestige each.'],
-                ['После мира накладывается перемирие. Сдача даёт −2 престижа, но обязывает врага закрыть войну.', 'Peace imposes a truce. Surrendering costs −2 prestige and forces the war to end.'],
+                ['Частичная победа: перевес 2:1 по сухопутным войскам. Неопределённый белый мир отнимает 1 престижа у каждого игрока.', 'Partial Victory: 2:1 deployed land units. White peace costs 1 prestige each.'],
+                ['После мира накладывается перемирие. Сдача стоит 2 престижа, но обязывает врага закрыть войну.', 'Peace imposes a truce. Surrendering costs 2 prestige and forces the war to end.'],
             ],
             related: ['occupation', 'truce', 'prestige', 'vassal'],
         },
@@ -594,8 +595,8 @@ const EUGlossary = {
         },
         'act.bot': {
             icon: 'play', tone: 'muted', cat: ['Боты', 'Bots'],
-            title: ['Шаг бота', 'Bot Step'],
-            summary: ['Просит сервер выполнить один ход текущей державы-бота по правилам соло-режима.', 'Asks the server to execute one turn for the active bot realm.'],
+            title: ['Следующий ход', 'Next Turn'],
+            summary: ['Просит сервер выполнить весь ход текущей державы-бота: шаги идут, пока ход не потребует решения человека.', 'Asks the server to run the whole turn of the active bot realm: steps continue until a human decision is needed.'],
             rules: [
                 ['Все решения бота рассчитываются на сервере и записываются в хроники.', 'All bot decisions are computed on the server and logged.'],
             ],
@@ -1101,6 +1102,12 @@ const EUGlossary = {
                 ['Даёт дополнительные кубики, перебросы или защиту от потерь.', 'Grants extra dice, rerolls, or casualty protection.'],
             ],
             related: ['act.fight', 'battleDice', 'actionCard'],
+        },
+        ruleProcedure: {
+            icon: 'book', tone: 'neutral', cat: ['Журнал', 'Journal'],
+            title: ['Процедура правил', 'Rule procedure'],
+            summary: ['Формальный шаг правил: проверка, переброс или иное процедурное действие, которое нужно объявить игрокам.', 'A formal rules step: a check, re-roll, or other procedural action that must be announced to the players.'],
+            rules: [], related: ['activity', 'act.phase'],
         },
         mission: {
             icon: 'check', tone: 'gold', cat: ['Победа', 'Victory'],

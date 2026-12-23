@@ -82,6 +82,7 @@ function makeController(opts = {}) {
         hideInfo: () => calls.push(['hideInfo']),
         toast: msg => toasts.push(msg),
         ...(opts.withRecruit !== false ? { openRecruit: (v, o) => calls.push(['openRecruit', o]) } : {}),
+        openSiege: (v, o) => calls.push(['openSiege', o]),
         openCatalog: (v, c) => calls.push(['openCatalog', c]),
     };
     const world = {
@@ -107,6 +108,7 @@ function makeController(opts = {}) {
     };
     const env = loadScripts(['js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUGame3D.js'], {
         EUNet: { seat: 0, code: 'T' },
+        ...(opts.document ? { document: opts.document } : {}),
     });
     const game = env.get('EUGame3D');
     game.init({ map, world, hud, client });
@@ -320,7 +322,7 @@ test('EUGame3D infoAct dispatches server intents and contextual actions stay las
     assert.deepEqual(c.sent.at(-1), { t: 'trade' });
 });
 
-test('EUGame3D autobot starts only when canStep and stops on reject, disconnect, or human turn', () => {
+test('EUGame3D autobot starts only when canStep, stops on reject/disconnect, and pauses through the human turn', () => {
     const c = makeController();
     const botView = sampleActionView({ turn: { age: 1, round: 1, phase: 'action', seat: 1 }, bots: { canStep: true } });
     c.game.applyView(botView);
@@ -333,10 +335,17 @@ test('EUGame3D autobot starts only when canStep and stops on reject, disconnect,
 
     c.handlers.viewAct('autobot');
     assert.equal(c.game._autoBot, true);
+    // The human's turn only pauses the chain: the flag survives, nothing runs.
+    const sent = c.sent.length;
     c.game.applyView(sampleActionView({ bots: { canStep: false } }));
-    assert.equal(c.game._autoBot, false);
+    assert.equal(c.game._autoBot, true, 'the toggle survives the human turn');
+    assert.equal(c.game._autoBotTimer, 0, 'a paused view schedules no bot step');
+    assert.equal(c.sent.length, sent, 'a paused view sends nothing');
 
+    // …and the next bot-ready view resumes the chain by itself.
     c.game.applyView(botView);
+    assert.equal(c.game._autoBot, true);
+    assert.ok(c.game._autoBotTimer, 'a ready view re-arms the timer');
     c.handlers.viewAct('autobot');
     c.client.cbs.onDisconnect();
     assert.equal(c.game._autoBot, false);
@@ -708,6 +717,110 @@ test('EUGame3D catalog picks: an area order goes out at once with a selected are
     assert.equal(c.game.pendingAreaAct, null);
 });
 
+test('EUGame3D siege: my Army in the Area opens the window, a foreign Area still sends the plain order', () => {
+    const c = makeController();
+    c.game.applyView(sampleActionView());
+    c.calls.length = 0; c.sent.length = 0;
+
+    // Context action on my own Army's Area: the window opens, nothing is sent.
+    c.game.select({ kind: 'province', name: 'Selanik' });
+    c.handlers.viewAct('infoAct', { act: 'siege', area: 'MACEDONIA & THRACE' });
+    const opened = c.calls.findLast(x => x[0] === 'openSiege');
+    assert.ok(opened, 'окно осады открылось');
+    assert.equal(opened[1].where, 'MACEDONIA & THRACE');
+    assert.equal(opened[1].provinces, null);
+    assert.deepEqual(c.sent, []);
+
+    // The HUD «Осада» button takes the same path for the selected Area.
+    c.handlers.act('siege');
+    assert.equal(c.calls.filter(x => x[0] === 'openSiege').length, 2);
+    assert.deepEqual(c.sent, []);
+
+    // An Area where no Army of mine stands: the plain order goes to the server.
+    c.game.select({ kind: 'province', name: 'Wien' });
+    c.handlers.viewAct('infoAct', { act: 'siege', area: 'AUSTRIA' });
+    assert.deepEqual(c.sent.at(-1), { t: 'siege', where: 'AUSTRIA' });
+});
+
+test('EUHud siege window: −/+ steppers move the live price and the submit sends the selection', () => {
+    const registry = new Map();
+    let dialogChild = null;
+    class El {
+        constructor(tag = 'div') {
+            this.tagName = tag; this.children = []; this.value = ''; this.dataset = {}; this.style = {};
+            this.innerHTML = ''; this.textContent = ''; this.hidden = false; this.disabled = false; this.open = false;
+            this.listeners = [];
+            this.classList = { toggle() {}, add() {}, remove() {}, contains() { return false; } };
+        }
+        get options() { return this.children; }
+        appendChild(el) { this.children.push(el); return el; }
+        querySelector(sel) {
+            if (sel === '.siege-dialog') {
+                const child = new El('div');
+                child.addEventListener = (ev, fn) => child.listeners.push([ev, fn]);
+                dialogChild = child;
+                return child;
+            }
+            if (!registry.has(sel)) registry.set(sel, new El());
+            return registry.get(sel);
+        }
+        querySelectorAll() { return []; }
+        addEventListener(ev, fn) { this.listeners.push([ev, fn]); }
+        setAttribute() {} removeAttribute() {} focus() {} showModal() { this.open = true; } close() { this.open = false; }
+        closest() { return null; } scrollIntoView() {}
+    }
+    const document = { body: new El(), activeElement: null, createElement: tag => new El(tag), addEventListener() {} };
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js'], {
+        document, EUNet: { code: 'TEST', state: 'on' },
+    });
+    const hud = env.get('EUHud');
+    hud.init();
+    const sent = [];
+    hud.onContent(cmd => sent.push(cmd));
+    const v = sampleActionView();
+    v.mats['0'].monarch.mil = 5;
+
+    // No Army of mine, or no Unit data on the row: the window declines.
+    assert.equal(hud.openSiege(v, { where: 'AUSTRIA' }), false);
+    assert.equal(hud.openSiege(v, { where: 'MACEDONIA & THRACE' }), false, 'без данных об отрядах окно не открывается');
+
+    v.sieges.armies = [{ where: 'MACEDONIA & THRACE', realm: 'ottomans', mine: true, strength: 3,
+        units: { infantry: 3, cavalry: 0, artillery: 0 }, power: 3,
+        targets: [
+            { name: 'Durres', tax: 1, size: 'small', capital: false, blocked: null },
+            { name: 'Creta', tax: 1, size: 'small', capital: false, blocked: 'островная провинция Creta требует 1+ корабль в её море' },
+        ] }];
+    assert.equal(hud.openSiege(v, { where: 'MACEDONIA & THRACE' }), true);
+    assert.equal(hud._els.dialog.open, true);
+    const html = hud._els.dialogBody.innerHTML;
+    assert.match(html, /data-siege-step="-1" data-siege-type="infantry"/);
+    assert.match(html, /data-siege-prov="Durres"/);
+    assert.match(html, /disabled title="островная провинция Creta/);
+    // The live totals open at the whole stack: 3 Participants, Strength 3, Tax 1.
+    assert.equal(registry.get('[data-siege-units]').textContent, '3');
+    assert.equal(registry.get('[data-siege-strength]').textContent, '3');
+    assert.equal(registry.get('[data-siege-tax]').textContent, '1');
+    assert.match(registry.get('[data-siege-price]').innerHTML, /<b>3<\/b>/);
+    assert.equal(registry.get('[data-siege-warn]').textContent, '');
+
+    // − on the stepper: the price follows the Participants, no typed numbers anywhere.
+    const click = dialogChild.listeners.find(([ev]) => ev === 'click')[1];
+    click({ target: { closest: sel => sel === '[data-siege-step]' ? { dataset: { siegeStep: '-1', siegeType: 'infantry' } } : null } });
+    assert.equal(registry.get('[data-siege-units]').textContent, '2');
+    assert.match(registry.get('[data-siege-price]').innerHTML, /<b>2<\/b>/);
+    assert.equal(registry.get('[data-siege-warn]').textContent, '');
+
+    // Submit sends exactly the selection: two Participants, the open Province.
+    const submitBtn = { disabled: false };
+    click({ target: { closest: sel => sel === '[data-siege-submit]' ? submitBtn : null } });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].t, 'siege');
+    assert.equal(sent[0].where, 'MACEDONIA & THRACE');
+    assert.equal(JSON.stringify(sent[0].units), '{"infantry":2}');
+    assert.equal(JSON.stringify(sent[0].provinces), '["Durres"]');
+    assert.equal(hud._els.dialog.open, false, 'окно закрылось');
+});
+
 test('claim body matches the face orientation and has a front-facing top', () => {
     const engine = new B.NullEngine();
     const scene = new B.Scene(engine);
@@ -841,6 +954,59 @@ test('event province targets are highlighted and map clicks fill the decision wi
     assert.equal(c.sent.length, 0, 'selection still requires confirmation');
     c.game.applyView(sampleActionView({ eventResolution: null }));
     assert.equal(c.game._eventMapTargets, null);
+});
+
+test('map confirmation is a window above the cursor: it blocks nothing and closes on any other press', async () => {
+    const listeners = {};
+    const body = { children: [], appendChild(el) { el.parentNode = body; body.children.push(el); }, removeChild(el) { body.children = body.children.filter(c => c !== el); el.parentNode = null; } };
+    const doc = {
+        body,
+        createElement: () => {
+            const el = {
+                style: {}, textContent: '', className: '', type: '', parentNode: null, listeners: {}, children: [],
+                appendChild(child) { this.children.push(child); child.parentNode = el; return child; },
+                addEventListener(kind, fn) { (this.listeners[kind] || (this.listeners[kind] = [])).push(fn); },
+                remove() { if (this.parentNode) this.parentNode.removeChild(this); },
+                contains(other) { return other === this || this.children.some(c => typeof c.contains === 'function' && c.contains(other)); },
+                fire(kind, ev = {}) { for (const fn of this.listeners[kind] || []) fn(ev); },
+            };
+            return el;
+        },
+        addEventListener(kind, fn) { (listeners[kind] || (listeners[kind] = [])).push(fn); },
+        removeEventListener(kind, fn) { listeners[kind] = (listeners[kind] || []).filter(f => f !== fn); },
+    };
+    const c = makeController({ document: doc });
+    const projected = [];
+    c.world.project = (x, z, y) => { projected.push([x, z, y]); return { x: x + 400, y: z + 300, visible: true }; };
+    c.game.applyView(sampleActionView());
+
+    // A waiting catalog order asks through the window; nothing is sent yet.
+    c.handlers.viewAct('pickArea', 'influence');
+    c.game.select({ kind: 'province', name: 'Wien' });
+    assert.equal(c.sent.length, 0, 'the order waits for the window, not a browser dialog');
+    const chip = body.children.at(-1);
+    assert.equal(chip.className, 'eu-map-confirm');
+    assert.equal(chip.children.length, 2, 'the window holds its question and a Confirm button');
+    assert.match(chip.children[0].textContent, /Подтвердите/);
+    assert.equal(chip.children[1].textContent, 'Подтвердить');
+    assert.match(chip.children[1].className, /emc-go/);
+    assert.deepEqual(projected[0], [20, 20, 46], 'without a cursor the window falls back to the picked province');
+    assert.equal(chip.style.left, '420px');
+    assert.equal(chip.style.top, '320px');
+    await new Promise(resolve => setTimeout(resolve, 5)); // outside-press watchers attach after the opening click
+
+    // A press somewhere else closes the window and sends nothing.
+    for (const fn of listeners.pointerdown || []) fn({ target: {} });
+    assert.equal(body.children.length, 0, 'the window closed itself');
+    assert.equal(c.sent.length, 0, 'a dismissed window sends nothing');
+
+    // Pressing the inner Confirm button sends the order and the window leaves.
+    c.game.select({ kind: 'province', name: 'Wien' });
+    const chip2 = body.children.at(-1);
+    chip2.children[1].fire('click', { stopPropagation() {} });
+    assert.deepEqual(c.sent.at(-1), { t: 'influence', area: 'AUSTRIA', count: 1 });
+    assert.equal(body.children.length, 0, 'the window removes itself after confirming');
+    assert.equal(c.game.pendingAreaAct, null);
 });
 
 test('province diplomacy shortcut is not offered for non-player realms', () => {

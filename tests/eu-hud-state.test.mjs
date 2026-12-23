@@ -103,11 +103,11 @@ test('realm quick tools show live figures and light up affordable ideas / stabil
     assert.equal(nodes.nav.hidden, false);
     assert.equal(nodes['[data-realm-tool="ideas"]'].textContent, '1/2');
     assert.equal(nodes['[data-realm-tool-dot="ideas"]'].hidden, false, 'one idea is affordable');
-    assert.equal(nodes['[data-realm-tool="stability"]'].textContent, '+1 · 2 ADM');
-    assert.equal(nodes['[data-realm-tool-dot="stability"]'].hidden, false);
-    assert.equal(nodes['[data-realm-tool="treasury"]'].textContent, '12 · 1/5');
-    assert.equal(nodes['[data-realm-tool="reserve"]'].textContent, '4/2');
-    assert.equal(nodes['[data-realm-tool-dot="reserve"]'].hidden, true, 'no MIL to refresh');
+    // The quick tools are orders only now: treasury/stability/reserve live in
+    // the top rail and the Army button, so set() leaves their old keys alone.
+    assert.equal(nodes['[data-realm-tool="stability"]'], undefined);
+    assert.equal(nodes['[data-realm-tool="missions"]'].textContent, '');
+    assert.equal(nodes['[data-realm-tool="religion"]'].textContent, '');
     hud._refreshRealmTools(view, mat, false);
     assert.equal(nodes['[data-realm-tool-dot="ideas"]'].hidden, true, 'not my turn: no dots');
     hud._refreshRealmTools({ phase: 'lobby' }, null, false);

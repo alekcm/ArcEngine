@@ -60,6 +60,20 @@ const EURules = {
     provinceChoiceOf: null,
     setupPowerOf: null,
     cardDecisions: null,
+    siegeTargets: null,
+    /** Helpers assigned to the singleton below; declared so the type is complete. */
+    incomePreview: null,
+    incomePowerPreview: null,
+    autoAdvanceRound: null,
+    canPlaceCardinal: null,
+    eventsNeeded: null,
+    placeCoreToken: null,
+    exploreOptions: null,
+    colonizeCostOf: null,
+    leaderBanner: null,
+    lawfulWars: null,
+    tradeRefusal: null,
+    moveBlocked: null,
     canPlayCard: null,
     relationSupply: null,
     diplomacyOptions: null,
@@ -366,7 +380,8 @@ const EURules = {
         const role = EURules.roleOf(state, seat);
         const allowed = roles.includes(role) || (role === 'host' && roles.includes('player'));
         if (!allowed) {
-            return { ok: false, reason: `${name}: действие недоступно (${role})`, changed: false };
+            const roleName = r => ({ player: 'игрок', host: 'ведущий', bot: 'бот', spectator: 'наблюдатель' }[r] || r);
+            return { ok: false, reason: `${name}: действие недоступно — команда для «${roles.map(roleName).join('», «')}», вы — «${roleName(role)}»`, changed: false };
         }
 
         // The counter itself is not a change: compare the state without it, so a
@@ -1934,8 +1949,8 @@ EURules.add('warOnNpr', {
 });
 
 /** Is this Province Occupied by anyone, read from the mats (the one record). */
-function occupiedByAnyone(state, name) {
-    return EUSiege.provinces(state).some(p => p.seat >= 0
+function occupiedByAnyone(state, name, rows = null) {
+    return (rows || EUSiege.provinces(state)).some(p => p.seat >= 0
         && String(p.name).toLowerCase() === String(name).toLowerCase() && p.occupiedBy);
 }
 
@@ -2192,12 +2207,13 @@ function nprInvasion(state,id,atWar) {
     const own=EUNpr.allProvinces(state,id), active=Object.values(state.mats).some(m=>(m.activeAllies||[]).some(a=>(a.realm||a)===id));
     if(active||!own.length)return {ok:false,reason:'Active Ally или отсутствующая NPR не вторгается'};
     const hostile=area=>Object.values(state.mats).some(m=>warBetween(state,id,m.id)&&unitsIn(state,seatOfRealm(state,m.id),area,false)>0);
-    const controlled=own.filter(p=>!EUSiege.provinces(state).some(r=>r.name===p.name&&r.occupiedBy));
+    const rows=EUSiege.provinces(state);
+    const controlled=own.filter(p=>!rows.some(r=>r.name===p.name&&r.occupiedBy));
     const sources=controlled.filter(p=>!hostile(p.area));if(!sources.length)return {ok:false,reason:'нет незаблокированных провинций'};
     const areas=[...new Set(sources.map(p=>p.area))],land=new Set(areas.flatMap(a=>[a,...(state.adjacency[a]||[])]));
     const sea=new Set(areas.flatMap(a=>[...EUColonies.seasOfArea(a,state)]).filter(z=>!Object.values(state.mats).some(m=>warBetween(state,id,m.id)&&shipCount(m,z,null)>0)));
     const adjacent=EUGeography.snapshot(state).areas.filter(a=>land.has(a.name)||[...EUColonies.seasOfArea(a.name,state)].some(z=>sea.has(z))).map(a=>a.name);
-    const rows=EUSiege.provinces(state),capital=electionCapitalArea(state,id);
+    const capital=electionCapitalArea(state,id);
     let targets=adjacent.filter(a=>!EURules.isOffLimits(state,a)&&rows.some(r=>r.area===a&&(r.occupiedBy?warBetween(state,id,r.occupiedBy.realm):r.seat>=0&&warBetween(state,id,r.owner)))
         && !Object.values(state.mats).some(m=>m.bot&&m.invadedRound===state.turn.age+':'+state.turn.round&&scriptAreas(state,m.id).includes(a))
         &&!Object.values(state.mats).some(m=>!warBetween(state,id,m.id)&&unitsIn(state,seatOfRealm(state,m.id),a,false)>0));
@@ -2444,7 +2460,7 @@ EURules.resolveUnpicked = null;
  *   rounds?:number, rules?:Record<string,any>, missions?:{picks?:number,noReplace?:boolean,
  *     decks?:Record<string,any[]>,completed?:Record<string,string[]>,printed?:Record<string,string[]>,
  *     substitutions?:Array<{realm:string,remove:string,add:string}>},
- *   dynamicNprs?:any[], variant?:any, replaced?:{out:string,in:string,card:any}, powerStruggles?:any[],
+ *   dynamicNprs?:any[], curia?:any[], variant?:any, replaced?:{out:string,in:string,card:any}, powerStruggles?:any[],
  *   variants?:any[], optionalEventDecks?:any[], picked?:string[], added?:any[], notes?:any[], players?:number}|null}
  */
 function scenarioOf(state) {
@@ -4212,8 +4228,9 @@ EURules.add('recruit', {
             if (!home && (rows.some(r => !r.allied) && !grandArmy || !active.length)) {
                 return { ok: false, reason: 'набор вне своих и вассальных областей разрешён только союзным отрядам в областях Активного союзника' };
             }
+            const provRows = EUSiege.provinces(state);
             const sources = override ? [{ name: 'override:' + area, capacity: Number(state.mcOverride[area]) }]
-                : (home ? [mat.id] : active).flatMap(id => EUNpr.mcSources(state, id, area, name => occupiedByAnyone(state, name)));
+                : (home ? [mat.id] : active).flatMap(id => EUNpr.mcSources(state, id, area, name => occupiedByAnyone(state, name, provRows)));
             const count = rows.filter(r => !r.mercenary).reduce((n, r) => n + r.count, 0);
             const selections = lines.filter(l => l.where === area && !l.mercenary).flatMap(l => l.sources || []);
             if (lines.some(l => l.sources != null && (!Array.isArray(l.sources) || l.sources.some(n => typeof n !== 'string')))) return { ok: false, reason: 'источники Military Capacity должны быть списком провинций' };
@@ -4301,7 +4318,10 @@ function allocateRecruitMC(state, requests) {
 EURules.recruitSources = (state, seat) => {
     const mat = state.mats[seat]; if (!mat) return [];
     const realms = [mat.id, ...(mat.activeAllies || []).map(a => a.realm || a)];
-    return [...new Set(realms.flatMap(id => EUNpr.allProvinces(state, id).map(p => p.name)))].filter(name => !occupiedByAnyone(state, name) && !state.turn.recruitMC?.[name]);
+    // One Province table for every candidate name — occupiedByAnyone used to
+    // rebuild it per Province (tens of rebuilds per build).
+    const rows = EUSiege.provinces(state);
+    return [...new Set(realms.flatMap(id => EUNpr.allProvinces(state, id).map(p => p.name)))].filter(name => !occupiedByAnyone(state, name, rows) && !state.turn.recruitMC?.[name]);
 };
 
 /**
@@ -4992,20 +5012,27 @@ EURules.sweepHreAreas = sweepHreAreas;
 EURules.provinceOwners = provinceOwners;
 EURules.provinceOwnerId = provinceOwnerId;
 EURules.areaLeftHre = areaLeftHre;
-EURules.ownsAllProvinces = function ownsAllProvinces(state, realmId, area) {
-    const key = String(area || '').toUpperCase();
-    if (!key) return false;
-    const rows = EUSiege.provinces(state).filter(p => String(p.area || '').toUpperCase() === key);
-    if (!rows.length) return false;
+/** The given Province rows (all one Area) all belong to the Realm — Province
+ * names are the identity, so two rows sharing a name count once (ADM-02/04/07). */
+function provincesOwnedInRows(rows, realmId) {
     const seen = new Set();
     for (const row of rows) {
-        if (seen.has(String(row.name).toLowerCase())) continue;
-        seen.add(String(row.name).toLowerCase());
+        const name = String(row.name).toLowerCase();
+        if (seen.has(name)) continue;
+        seen.add(name);
         const mine = row.owner === realmId
             || (row.owner === 'npr' && row.npr === realmId);
         if (!mine) return false;
     }
     return seen.size > 0;
+}
+
+EURules.ownsAllProvinces = function ownsAllProvinces(state, realmId, area, allRows = null) {
+    const key = String(area || '').toUpperCase();
+    if (!key) return false;
+    const rows = (allRows || EUSiege.provinces(state)).filter(p => String(p.area || '').toUpperCase() === key);
+    if (!rows.length) return false;
+    return provincesOwnedInRows(rows, realmId);
 };
 
 /**
@@ -6591,9 +6618,12 @@ function contentTargets(state, mat, step) {
             .map(t => t.name).sort();
     } else if (s.kind === 'npr') {
         const list = s.areas ? canonical(s.areas) : null;
+        // One read context serves the whole candidate loop: each Realm's
+        // Province rows used to be rebuilt from scratch inside the filter.
+        const read = EUNpr.liveContext(state);
         return EUNpr.realms(state).filter(r => rewardNprEligible(state, mat, r.id, step.op)
             && !(state.retired || []).some(x => x.realm === r.id)
-            && EUNpr.provinces(state, r.id).some(p => (!list || list.includes(p.area))
+            && EUNpr.provinces(state, r.id, read).some(p => (!list || list.includes(p.area))
                 && (!s.influence || effectiveInfluence(state, mat, p.area) >= s.influence)
                 && (!s.distant || (EUGeography.area(p.area, state) || {}).distant)
                 && (!s.adjacent || adjacentMissionAreas(state, mat).includes(p.area))
@@ -6764,6 +6794,15 @@ function contentStability(state, mat, amount, payment = []) {
     return { ok: true, before, after };
 }
 
+/** How a faith is named in a step label — «смена религии: протестантизм». */
+const FAITH_NAMES = { catholic: 'католицизм', 'counter-reformed': 'контрреформация', diverse: 'разнообразие',
+    muslim: 'ислам', orthodox: 'православие', protestant: 'протестантизм', shia: 'шиизм', sunni: 'суннизм',
+    state: 'государственная религия' };
+/** What a metric behind a resource gain counts — «+6 дукатов за кардинала». */
+const METRIC_NAMES = { added: 'добавленного', authority: 'имперской власти', cardDucats: 'казны',
+    cardinals: 'кардинала', count: 'штук', exhausted: 'истощённого', income: 'дохода', influenceIn: 'влияния',
+    lightShips: 'лёгкого корабля', ownUnrestAdded: 'беспокойства', piratesIn: 'пирата', replaced: 'заменённого',
+    spentQuarter: 'потраченного', tax: 'налога', unrest: 'беспокойства' };
 function contentStepLabel(step) {
     const names = { adm: 'управления', dip: 'дипломатии', mil: 'военного дела', ducats: 'дукатов',
         stability: 'стабильности', colonists: 'колонистов', cardinal: 'кардинал', authority: 'имперской власти',
@@ -6771,7 +6810,28 @@ function contentStepLabel(step) {
         claim: 'претензия', core: 'Core', influence: 'влияние', unrest: 'снять беспокойство',
         ships: 'корабли', develop: 'развитие города', alliance: 'союз', marriage: 'династический брак',
         faith: 'смена религии', leaveHre: 'выход из СРИ', authorityZero: 'имперская власть → 0',
-        coresIfOwned: 'Core в полностью принадлежащих областях', draw: 'карта действий' };
+        coresIfOwned: 'Core в полностью принадлежащих областях', draw: 'карта действий',
+        // Ops that used to print their raw script name on the button.
+        removeClaim: 'снятие претензии', appoint: 'назначение правителя', expand: 'расширение торговли',
+        removePirate: 'очистка от пиратов', reject: 'отказ', townToVassal: 'превращение города в вассала',
+        militaryReforms: 'военные реформы', botCards: 'карты бота', loseMerchant: 'потеря купца',
+        war: 'объявление войны', gain: 'прирост', addUnrest: 'беспорядок', select: 'выбор цели',
+        vassalsToTowns: 'вассалы → города', townToDnpr: 'город → DNPR',
+        stateFaith: 'смена государственной веры', capitalFaith: 'вера столицы' };
+    if (step.op === 'eventLeader') {
+        const role = step.role === 'admiral' ? 'адмиралом' : step.role === 'any' ? 'генералом или адмиралом' : 'генералом';
+        return 'назначить ' + role;
+    }
+    if (step.op === 'action') {
+        const actionNames = { activate: 'активация', recruit: 'набор', war: 'объявление войны',
+            explore: 'исследование', naval: 'морская активация', convert: 'переход', alliance: 'союз',
+            trade: 'торговля', siege: 'осада' };
+        return actionNames[step.action] || 'действие: ' + (step.action || step.op);
+    }
+    const faithWord = step.op === 'capitalFaith' ? step.faith : step.religion;
+    if ((step.op === 'faith' || step.op === 'stateFaith' || step.op === 'capitalFaith') && faithWord) {
+        return (step.op === 'capitalFaith' ? 'вера столицы: ' : 'смена религии: ') + (FAITH_NAMES[faithWord] || faithWord);
+    }
     return (step.amount !== undefined ? String(step.amount) + ' ' : '') + (names[step.field || step.op] || step.op)
         + (step.area ? ' · ' + step.area : '') + (step.type ? ' · ' + step.type : '');
 }
@@ -7215,10 +7275,10 @@ function matOf(state, realm) {
 
 /** The seat that plays a Realm, or null. */
 function seatOfRealm(state, realm) {
-    const found = Object.values(state.mats).find(m => m && m.id === realm);
-    if (!found) return null;
-    const entry = Object.entries(state.mats).find(([, m]) => m === found);
-    return entry ? Number(entry[0]) : null;
+    // One pass without building intermediate arrays: this runs per Province
+    // row in war/peace readers, where the allocations added up.
+    for (const [key, m] of Object.entries(state.mats)) if (m && m.id === realm) return Number(key);
+    return null;
 }
 
 /** A running War between two Realms, or null. */
@@ -7320,8 +7380,8 @@ EURules.add('influence', {
         return {ok:true,log:{kind:'influence',data:{seat:ctx.seat,lines:totals,area:Object.keys(totals)[0],count:gain,power:costs.power,ducats:costs.ducats,next:turned.data.seat}}};
     },
 });
-function influenceAreaLegal(state,area) {
-    return !EURules.isOffLimits(state,area)&&!EUGeography.area(area,state)?.distant&&EUSiege.provinces(state).some(p=>p.area===area&&(p.owner==='npr'||p.kind==='vassal'));
+function influenceAreaLegal(state,area,rows=null) {
+    return !EURules.isOffLimits(state,area)&&!EUGeography.area(area,state)?.distant&&(rows||EUSiege.provinces(state)).some(p=>p.area===area&&(p.owner==='npr'||p.kind==='vassal'));
 }
 function influenceReach(state,mat) {
     const bases=[...scriptAreas(state,mat.id),...(mat.influence||[]).filter(i=>i.value>0).map(i=>i.area),
@@ -8061,11 +8121,16 @@ function scriptReligion(state, task, selected) {
         for (const area of d.oldAreas) { const r = rollRebelArea(state, mat, area); if (r.ok) d.rebel.push(r); } return;
     }
     const q = religionChoice(state, task); q.count = Math.min(q.count, q.repeated ? Infinity : q.rows.length);
-    if (mat.bot) q.rows.sort((a, b) => {
-        const tax = r => r.tax ?? EUSiege.provinces(state).filter(p => p.area === r.id).reduce((n, p) => n + EUSiege.taxValue(p), 0);
+    if (mat.bot) {
+        // One Province table for the whole sort — the tax lambda below ran per
+        // comparison and rebuilt every Province row each time.
+        const provRows = EUSiege.provinces(state);
+        q.rows.sort((a, b) => {
+        const tax = r => r.tax ?? provRows.filter(p => p.area === r.id).reduce((n, p) => n + EUSiege.taxValue(p), 0);
         return (s.stage === 'marriage' ? Number(EUNpr.isNpr(state, b.id)) - Number(EUNpr.isNpr(state, a.id)) : 0)
             || (s.stage === 'place' ? tax(b) - tax(a) : tax(a) - tax(b)) || a.id.localeCompare(b.id);
-    });
+        });
+    }
     if (selected === undefined) {
         if (q.count && (q.rows.length > 1 && (q.repeated ? q.rows.reduce((n, r) => n + r.limit, 0) > q.count : true))) {
             const labels = { marriage: 'Выберите брак в области прежней религии для удаления (включая Disputed).',
@@ -8239,6 +8304,8 @@ function transferDiplomaticProvinces(state, sales, getMat = id => matOf(state, i
     }
 }
 function diplomaticDealLabel(state, quote) {
+    // The label stays plain text (the tests and the save file read it as
+    // text); the renderer turns «11 дукатов» / «2 DIP» into icon chips.
     const cfg = EURulesData.DIPLO, lines = ['Соглашение: ' + realmTitle(quote.from) + ' ↔ ' + realmTitle(quote.target) + '. Принять все условия?'];
     if (quote.types.length) lines.push(quote.types.map(t => t === 'marriage' ? 'Королевский брак' : 'Союз').join(' + '));
     if (quote.types.includes('marriage')) lines.push('Каждый может взять карту ' + quote.deck + ' (тип выбрал активный игрок).');
@@ -8285,10 +8352,19 @@ EURules.add('withdrawDiplomacy', {
  * human partners, sales, relation add-ons and printed numeric limits. */
 EURules.diplomaticTrades = function diplomaticTrades(state, seat) {
     const mat = state.mats[seat], cfg = EURulesData.DIPLO;
-    const result = { partners: [], perDip: cfg.SUPPORT_DUCATS_PER_DIP, supportPower: cfg.SUPPORT_POWER, marriagePower: cfg.MARRIAGE_POWER, alliancePower: cfg.ALLIANCE_POWER, minPrice: cfg.SALE_MIN_DUCATS, maxPrice: cfg.SALE_MAX_DUCATS, adm: cfg.SALE_PARTY_ADM };
-    if (!mat || mat.bot || mat.hasPassed || !isActive(state, seat) || state.contentEvent || battleAt(state)) return result;
+    const result = { partners: [], blocked: '', perDip: cfg.SUPPORT_DUCATS_PER_DIP, supportPower: cfg.SUPPORT_POWER, marriagePower: cfg.MARRIAGE_POWER, alliancePower: cfg.ALLIANCE_POWER, minPrice: cfg.SALE_MIN_DUCATS, maxPrice: cfg.SALE_MAX_DUCATS, adm: cfg.SALE_PARTY_ADM };
+    const humans = Object.values(state.mats).filter(m => m && m !== mat && !m.bot && !(state.retired || []).some(r => r.realm === m.id));
+    // The exact gate, so the window can say WHY instead of one blanket note.
+    if (!mat) result.blocked = 'mat';
+    else if (mat.bot) result.blocked = 'bot';
+    else if (state.contentEvent) result.blocked = 'decision';
+    else if (battleAt(state)) result.blocked = 'battle';
+    else if (mat.hasPassed) result.blocked = 'passed';
+    else if (!isActive(state, seat)) result.blocked = 'turn';
+    else if (!humans.length) result.blocked = 'noHumans';
+    if (result.blocked) return result;
     const rows = EUSiege.provinces(state);
-    for (const other of Object.values(state.mats).filter(m => m !== mat && !m.bot && !(state.retired || []).some(r => r.realm === m.id))) {
+    for (const other of humans) {
         const peace = realmAtPeace(state, mat) && realmAtPeace(state, other), provinces = [];
         if (peace && [mat, other].every(m => m.monarch.adm >= cfg.SALE_PARTY_ADM)) for (const seller of [mat, other]) {
             const buyer = seller === mat ? other : mat;
@@ -10079,7 +10155,7 @@ function leaderDice(mat, sea) {
 /**
  * The kind of the Battle Dice a General's banner prints ("2 cavalry" is a
  * cavalry die). Plain "Battle Dice" are rolled as Infantry dice, the base die.
- * @returns {'infantry'|'cavalry'|'artillery'}
+ * @returns {'infantry'|'cavalry'|'artillery'|'any'}
  */
 function leaderDieKind(mat, sea) {
     const g = mat && (sea ? mat.admiral || mat.general : mat.general);
@@ -14758,6 +14834,48 @@ EURules.add('botTurn', {
 });
 
 /**
+ * The WHOLE turn of the bot in one click: the Tick of `botTurn` is repeated
+ * until the turn passes to the next seat (`advanceTurn`), a question opens for
+ * a human, the bot has no legal move left, or a step is refused — with the
+ * stop conditions re-read after every step, because a step's own hooks may
+ * open a question, hand the turn over, or end the game. The cap keeps a plan
+ * that could ever loop from locking the room.
+ *
+ * `ok:false` only when not a single step ran: after the first step the state
+ * has already changed, and the outer apply would otherwise restore it.
+ *   {}
+ */
+EURules.add('botTurnAll', {
+    hint: 'весь ход бота одним нажатием: шаги, пока ход не потребует решения человека (solo §p. 7-9)',
+    fields: {},
+    roles: ['host'],
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'play' || state.turn.phase !== 'action') {
+            return { ok: false, reason: 'шаги бота — в фазе действий' };
+        }
+        const seat = state.turn.seat;
+        const mat = state.mats[seat];
+        if (!mat || !mat.bot) return { ok: false, reason: 'сейчас ход не бота' };
+        const limit = 200;
+        let steps = 0, stopped = null;
+        while (steps < limit) {
+            if (state.phase !== 'play' || state.turn.phase !== 'action') { stopped = 'фаза изменилась'; break; }
+            if (state.turn.seat !== seat) { stopped = 'ход передан следующему игроку'; break; }
+            if (state.contentEvent) { stopped = 'открыт вопрос, который ждёт ответа'; break; }
+            const step = EUBot.move(state, seat);
+            if (!step) { stopped = 'у бота не осталось законных ходов'; break; }
+            const res = EURules.apply(state, step.cmd, { seat, now: ctx && ctx.now });
+            if (!res.ok) { stopped = step.action + ': ' + res.reason; break; }
+            steps++;
+        }
+        if (!steps) return { ok: false, reason: stopped || 'бот не может сделать ход' };
+        if (steps >= limit) stopped = 'предел шагов: ' + limit;
+        return { ok: true, log: { kind: 'bot', data: { seat, action: 'Turn', steps,
+            why: stopped || 'ход завершён', cmd: 'botTurnAll' } } };
+    },
+});
+
+/**
  * The end of a Round for every bot (solo §p. 3, "Bot Power" and "Reshuffle Bot
  * Deck"): the Spent pile goes back to Supply in Phase 4, the difficulty row pays
  * the new Bot Power, and used cards return to the deck — Events and Ideas always,
@@ -17598,6 +17716,50 @@ function scriptBotDecision(state, q) {
     throw new Error('нет автоматического ответа на ' + q.kind);
 }
 
+/** §16.3 "you must pick the other option": an event question whose every legal
+ * answer is the same single outcome is not a decision. Returns the answer command
+ * for it, or null when the seat genuinely decides (the question stays pending).
+ * Deliberately conservative — an unknown shape, an optional count or an unbounded
+ * row always falls back to asking the player. */
+function scriptForcedAnswer(state, q0) {
+    const q = relationGainQuestion(state, q0), base = { decision: q.token };
+    if (q.kind === 'choice') return q.choices.length === 1 ? { ...base, reward: q.choices[0].id } : null;
+    if (q.kind === 'botOrder') return q.count === 1 && q.choices.length === 1 ? { ...base, targets: { pick: [q.choices[0].id] } } : null;
+    if (q.kind === 'targets') {
+        if (q.optional && (q.minimum || 0) < q.count) return null;
+        if (!q.count || !q.choices.length) return null;
+        let pick;
+        if (!q.repeated) {
+            if (q.count !== q.choices.length) return null;
+            pick = q.choices.map(c => c.id);
+        } else {
+            // One saturated answer: every row states how much it takes and all of
+            // it is taken (Influence placement fills every free slot).
+            if (!q.choices.every(c => c.limit != null) || q.count !== q.choices.reduce((n, c) => n + c.limit, 0)) return null;
+            pick = q.choices.flatMap(c => Array(c.limit).fill(c.id));
+        }
+        // The alliance/relation and return forms read `reward: 'resolve'` from
+        // every targets answer, including this automatic one.
+        return { ...base, reward: 'resolve', targets: { pick } };
+    }
+    if (q.kind === 'legacy') {
+        const targets = {};
+        for (const c of q.targets || []) {
+            if (!c.count || c.options.length <= 1) continue;
+            if (c.repeated || c.count < c.options.length) return null;
+            targets[c.key] = c.options.slice();
+        }
+        return { ...base, reward: 'resolve', targets };
+    }
+    if (q.kind === 'action') {
+        if (q.choices.length !== 1) return null;
+        const only = q.choices[0];
+        if (only.command) return { ...base, reward: only.id, action: only.command };
+        return only.id === 'decline' ? { ...base, reward: 'decline' } : null;
+    }
+    return null;
+}
+
 const SCRIPT_SELECTOR_OPS = ['select', 'unrest', 'claim', 'removeClaim', 'influence', 'develop', 'faith', 'rebels', 'relation', 'province', 'succession', 'expand', 'dnpr', 'war', 'removeHoldings', 'crusade', 'truce', 'endAlliance', 'cb', 'removeTruce', 'removeOpponentTokens', 'removeInfluenceOf'];
 function scriptRun(state) {
     let iterations = 0;
@@ -17609,7 +17771,14 @@ function scriptRun(state) {
         if (!p.question && !p.waitingBattle && state.alliedReturnQueue?.length) p.tasks.unshift(...state.alliedReturnQueue.splice(0));
         if (p.question) {
             const bot = state.mats[p.question.seat]?.bot;
-            if (!bot) return { ok: true, log: { kind: 'eventPending', data: { event: p.id, seat: p.question.seat } } };
+            if (!bot) {
+                // §16.3: a question with exactly one legal answer is no choice at
+                // all — it resolves here, so the player never faces a form whose
+                // every field is already decided for them.
+                const forced = scriptForcedAnswer(state, p.question);
+                if (forced) { scriptAnswer(state, forced, true); continue; }
+                return { ok: true, log: { kind: 'eventPending', data: { event: p.id, seat: p.question.seat } } };
+            }
             scriptAnswer(state, scriptBotDecision(state, p.question), true);
             continue;
         }
@@ -17798,9 +17967,18 @@ function scriptChoiceLabel(steps) {
     const names = { adm: 'ADM', dip: 'DIP', mil: 'MIL', ducats: 'дукатов', stability: 'стабильности', prestige: 'престижа', authority: 'имперской власти' };
     return (steps || []).map(step => {
         if (step.label) return step.label;
-        if (['pay', 'gain'].includes(step.op) && step.values && Object.entries(step.values).every(([, value]) => typeof value === 'number')) {
-            const parts = Object.entries(step.values).filter(([, value]) => value !== 0).map(([key, value]) =>
-                (step.op === 'gain' && value > 0 ? '+' : '') + value + ' ' + (names[key] || key));
+        // A resource that scales with a metric counts per unit of it —
+        // «+6 дукатов за кардинала», not a raw object on the button.
+        const money = (key, value) => {
+            if (value && typeof value === 'object') {
+                const per = METRIC_NAMES[value.metric] || value.metric;
+                return (step.op === 'gain' ? '+' : '') + (value.factor || 1) + ' ' + (names[key] || key) + ' за ' + per;
+            }
+            return (step.op === 'gain' && value > 0 ? '+' : '') + value + ' ' + (names[key] || key);
+        };
+        if (['pay', 'gain'].includes(step.op) && step.values && Object.entries(step.values)
+            .every(([, value]) => typeof value === 'number' || (value && typeof value === 'object' && typeof value.metric === 'string'))) {
+            const parts = Object.entries(step.values).filter(([, value]) => value !== 0).map(([key, value]) => money(key, value));
             if (parts.length) return (step.op === 'pay' ? 'Заплатить ' : '') + parts.join(', ');
         }
         if (step.op === 'unrest') {
@@ -17810,29 +17988,42 @@ function scriptChoiceLabel(steps) {
         return contentStepLabel(step);
     }).filter(Boolean).join('; ') || 'Без дополнительного действия';
 }
+/** The public one-line summary of what a pending decision asks — never the
+ * private targets, only the printed question, for other players' wait bars. */
+function waitLabel(label) {
+    return String(Array.isArray(label) ? label.join(' · ') : label || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+}
 function scriptView(state, seat) {
     const p = state.contentEvent, q = relationGainQuestion(state, p.question), card = eventById(p.id) || { title: p.title, text: p.title, options: [] };
-    const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle, ...(p.option ? { option: p.option } : {}) };
+    const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle, ...(p.option ? { option: p.option } : {}),
+        wait: /** @type {string|undefined} */ (undefined) };
     if (p.source === 'diplomacy' && p.actor === seat && !p.offer.accepted) {
         Object.assign(out, { canWithdraw: true, summary: p.offer.contract === 1 ? diplomaticDealLabel(state, p.offer) : q?.task.step.label });
     }
+    const label = (p.source === 'peaceOffer' && !p.offer.accepted ? peaceOfferLabel(state, p.offer)
+        : q && (q.task.step.label || card.options?.find(o => o.key === p.option)?.text)) || card.text || card.title;
+    // A target choice may carry its own staged instruction ("pick your Area…");
+    // it rides as `goal` so the card text stays the decision's explanation.
+    const goal = q && q.kind === 'targets' && q.task.step.op === 'select' ? (q.task.step.label || null) : null;
+    const text = goal ? (card.text || card.title) : label;
     if (!q || seat !== q.seat) {
+        // A waiting player is told WHAT is being decided at the top of the screen,
+        // while the private targets stay with the seat that answers.
+        if (q && !p.waitingBattle) out.wait = waitLabel(text);
         const preview = scriptGroupPreview(state, seat);
         return preview ? { ...out, preview } : out;
     }
-    const label = p.source === 'peaceOffer' && !p.offer.accepted ? peaceOfferLabel(state, p.offer)
-        : q.task.step.label || card.options?.find(o => o.key === p.option)?.text || card.text || card.title;
     const short = q.task.step.op === 'realmReligion' ? { marriage: 'Снять один брак', remove: 'Снять влияние', place: 'Разместить влияние', unrest: 'Добавить беспокойство' }[q.task.step.stage]
         : q.task.step.op === 'realmCutTies' ? 'Снять влияние бывшего союзника' : null;
     const variants = q.kind === 'choice' ? q.choices.map(c => ({ id: c.id,
         label: c.label || (q.task.step.main ? (card.options.find(o => o.key === c.id)?.text || c.id) : c.id === 'yes' ? 'Выполнить' : c.id === 'no' ? 'Отказаться' : scriptChoiceLabel(c.steps)), choices: [] }))
-        : q.kind === 'targets' ? [{ id: 'resolve', label: q.task.step.op === 'returnAlliedUnits' ? 'Вернуть союзные отряды' : q.task.step.op === 'peaceLostClaims' ? 'Послевоенные претензии' : short || label,
-            choices: [{ key: 'pick', label: q.task.step.op === 'returnAlliedUnits' ? 'Отряды к возврату: ' + q.count : q.task.step.op === 'peaceLostClaims' ? 'Области: до ' + q.count : short ? 'Выберите: ' + q.count : label,
-            count: q.count, repeated: q.repeated, optional: q.optional, minimum: q.minimum || 0, options: q.choices.map(c => c.id), labels: Object.fromEntries(q.choices.map(c => [c.id, c.label])) }] }]
+        : q.kind === 'targets' ? [{ id: 'resolve', label: q.task.step.op === 'returnAlliedUnits' ? 'Вернуть союзные отряды' : q.task.step.op === 'peaceLostClaims' ? 'Послевоенные претензии' : short || text,
+            choices: [{ key: 'pick', label: q.task.step.op === 'returnAlliedUnits' ? 'Отряды к возврату: ' + q.count : q.task.step.op === 'peaceLostClaims' ? 'Области: до ' + q.count : short ? 'Выберите: ' + q.count : (goal || label),
+            count: q.count, repeated: q.repeated, optional: q.optional, minimum: q.minimum || 0, options: q.choices.map(c => c.id), labels: Object.fromEntries(q.choices.map(c => [c.id, c.label])), ...(goal ? { goal } : {}) }] }]
             : q.kind === 'legacy' ? [{ id: 'resolve', label, choices: q.targets }]
                 : scriptSpecialView(state, q);
     const group = String(q.task?.scope || '').match(/^(.*\/\d+)-\d+$/)?.[1];
-    return { ...out, decision: { token: q.token, text: label, variants, ...(group ? { group } : {}), ...(q.task.step.op === 'battleCasualties' ? { kind: 'battleCasualties', remaining: q.task.step.hits } : {}) } };
+    return { ...out, decision: { token: q.token, text, variants, ...(group ? { group } : {}), ...(q.task.step.op === 'battleCasualties' ? { kind: 'battleCasualties', remaining: q.task.step.hits } : {}) } };
 }
 function diplomaticDealLog(offer) {
     if (offer.contract !== 1) return offer;
@@ -19608,12 +19799,15 @@ function scriptComplexEffect(state, task) {
     }
     if (s.op === 'plaguePath') {
         const own = s.america ? { kind: 'areas', continents: ['Америка'], nearClaimOrTown: true } : { kind: 'areas', owner: 'self', hasOwnTown: true };
-        if (!s.stage) { q(pick('disease', own), { ...s, stage: 'next', left: n.base + Math.floor(p.collected / n.ducatsPerArea) - 1 }); return true; }
+        const firstGoal = s.america
+            ? 'Выберите область с претензией или городом — первый жетон чумы'
+            : 'Выберите свою область с городом — первый жетон чумы';
+        if (!s.stage) { q(pick('disease', own, 1, { label: firstGoal }), { ...s, stage: 'next', left: n.base + Math.floor(p.collected / n.ducatsPerArea) - 1 }); return true; }
         const path = mem.disease || [];
         if (s.stage === 'append') { mem.disease = path.concat(mem.nextDisease || []); q({ ...s, stage: 'next' }); return true; }
         if (s.left > 0 && path.length) {
             const next = scriptAdjacent(state, [path[path.length - 1]], true).filter(a => !path.includes(a) && !EURules.isOffLimits(state, a) && (!s.america || EUGeography.area(a, state)?.region === 'Америка'));
-            if (next.length) { q(pick('nextDisease', areas(...next)), { ...s, stage: 'append', left: s.left - 1 }); return true; }
+            if (next.length) { q(pick('nextDisease', areas(...next), 1, { label: 'Выберите соседнюю область для следующего жетона чумы' }), { ...s, stage: 'append', left: s.left - 1 }); return true; }
         }
         q(fx('illHealth', { areas: path, casualties: !!s.casualties }), ...(s.reduce ? [fx('reduceTown', { selector: { kind: 'towns', owner: 'any', large: true, areas: path }, count: 1 })] : [])); return true;
     }
@@ -19940,7 +20134,12 @@ function scriptSecondary(state, task) {
         if (!rows.length) return result({ rows: progress.placed });
         if (!s.chosen) {
             if (auto) { const row = spreadAuto(state, rows, progress); q({ ...s, progress, chosen: row.id }); return true; }
-            return choice(rows.map(r => ({ id: r.id, label: r.faith + ' · ' + r.area, steps: [{ ...s, progress, chosen: r.id }] })));
+            // One button per destination: several clusters may border the same
+            // Area, but the player picks where the idea goes — not which
+            // cluster books it, so equal faith·area pairs collapse into one.
+            const seen = new Set();
+            const unique = rows.filter(r => { const k = r.faith + ':' + r.area; if (seen.has(k)) return false; seen.add(k); return true; });
+            return choice(unique.map(r => ({ id: r.id, label: r.faith + ' · ' + r.area, steps: [{ ...s, progress, chosen: r.id }] })));
         }
         const row = rows.find(r => r.id === s.chosen); if (!row) throw new Error('недопустимая область распространения');
         if (s.revolution) { state.revolution ||= {}; state.revolution[row.area] = true; }
@@ -21124,16 +21323,28 @@ function scriptRevolutionaryEffect(state, task) {
 }
 
 
+/** The label of one legacy variant. A printed option that pays out as several
+ *  mechanical variants (A-pay / B-unrest) used to hand its own text to every
+ *  one of them, so two buttons read alike; the shared text belongs to the
+ *  exact-id variant only, and the split ones are named by what they do. */
+function legacyVariantLabel(card, v) {
+    const opt = (card.options || []).find(o => o.key === v.id.split('-')[0]);
+    if (opt && opt.key === v.id) return opt.text;
+    const fromSteps = scriptChoiceLabel(v.steps);
+    return fromSteps !== 'Без дополнительного действия' ? fromSteps : ((opt && opt.text) || fromSteps);
+}
+
 function pendingEventView(state, seat) {
     const pending = state.contentEvent;
     if (!pending) return null;
     if (pending.version === EURulesData.EVENT.SCRIPT_VERSION) return scriptView(state, seat);
     const card = eventById(pending.id), recipient = pending.queue[0];
-    const publicPart = { id: pending.id, title: card.title, seat: recipient, actor: pending.actor };
+    const publicPart = { id: pending.id, title: card.title, seat: recipient, actor: pending.actor,
+        wait: waitLabel((card.options || []).map(o => o.text).filter(Boolean).join(' / ') || card.title) };
     if (!pending.queue.includes(seat) || !state.mats[seat] || state.mats[seat].bot) return publicPart;
     const mat = state.mats[seat];
     const decision = { group: 'legacy:' + pending.id, text: card.text, variants: recipientEventVariants(state, card, mat).map(v => ({
-        id: v.id, label: v.label || (card.options.find(o => o.key === v.id.split('-')[0]) || {}).text || v.steps.map(contentStepLabel).join('; '),
+        id: v.id, label: v.label || legacyVariantLabel(card, v),
         choices: v.steps.flatMap((s, i) => s.selector ? [contentChoice(state, mat, s, String(i))] : []),
     })) };
     return seat === recipient ? { ...publicPart, decision } : { ...publicPart, preview: decision };
@@ -21170,7 +21381,7 @@ function beginCollectiveEvent(state, card, slot, seat, cmd) {
         state.contentEvent.steps.push(...result.steps.map(s => ({ ...s, who: state.mats[recipient].id })));
     }
     if (!state.contentEvent.queue.length) return endCollectiveEvent(state, card);
-    const automatic = drainEventBots(state);
+    const automatic = drainEventBots(state) || drainEventForced(state);
     return automatic || { ok: true, log: { kind: 'eventPending', data: { event: card.id, title: card.title, seat: state.contentEvent.queue[0] } } };
 }
 
@@ -21236,6 +21447,44 @@ function drainEventBots(state) {
     return null;
 }
 
+/** A legacy recipient with a single printed variant and no free target picks has
+ * nothing to decide: one option, every target already forced by the card (§16.3).
+ * Returns their answerEvent command, or null when the player genuinely decides. */
+function forcedLegacyAnswer(state) {
+    const pending = state.contentEvent;
+    if (!pending || pending.version === EURulesData.EVENT.SCRIPT_VERSION || !pending.queue?.length) return null;
+    const seat = pending.queue[0], mat = state.mats[seat];
+    if (!mat || mat.bot) return null;
+    const card = eventById(pending.id);
+    const variants = recipientEventVariants(state, card, mat);
+    if (variants.length !== 1) return null;
+    const targets = {};
+    for (const [i, step] of variants[0].steps.entries()) {
+        if (!step.selector) continue;
+        const c = contentChoice(state, mat, step, String(i));
+        if (!c.count || c.options.length <= 1) continue;
+        if (c.repeated || c.count < c.options.length) return null;
+        targets[c.key] = c.options.slice();
+    }
+    const cmd = { reward: variants[0].id, targets };
+    const plan = contentPlan(state, mat, variants, cmd);
+    if (!plan.ok) return null;
+    const draft = EUState.clone(state);
+    if (!applyContentPlan(draft, draft.mats[seat], plan.steps).ok) return null;
+    return cmd;
+}
+
+/** Drain every forced legacy answer in the queue; a free human choice stops it. */
+function drainEventForced(state) {
+    while (state.contentEvent && state.contentEvent.version !== EURulesData.EVENT.SCRIPT_VERSION) {
+        const cmd = forcedLegacyAnswer(state);
+        if (!cmd) return null;
+        const result = resolveEventAnswer(state, cmd);
+        if (!result.ok || !state.contentEvent) return result;
+    }
+    return null;
+}
+
 EURules.add('answerEvent', {
     hint: 'ответить на свою часть общего события',
     fields: { event: 'string', reward: 'string', targets: 'object?', decision: 'int?', action: 'object?' },
@@ -21249,7 +21498,7 @@ EURules.add('answerEvent', {
         if (pending.queue[0] !== ctx.seat) return { ok: false, reason: 'сейчас решение принимает другой игрок' };
         const result = resolveEventAnswer(state, cmd);
         if (!result.ok || !state.contentEvent) return result;
-        return drainEventBots(state) || { ok: true, log: { kind: 'eventPending', data: {
+        return drainEventBots(state) || drainEventForced(state) || { ok: true, log: { kind: 'eventPending', data: {
             event: pending.id, title: eventById(pending.id).title, seat: pending.queue[0] } } };
     },
 });
@@ -22391,6 +22640,7 @@ function discardDisplay(state, mat, id) {
 function cardRecruitFields(state, mat, opts = {}) {
     // Recruiting happens in your own Areas (and a vassal's): the form lists those.
     const areas = opts.where || scriptAreas(state, mat.id).filter(a => !EURules.isOffLimits(state, a));
+    /** @type {Array<Record<string, any>>} */
     const fields = [{ name: 'lines', kind: 'rows', min: 1, columns: [
         { name: 'type', options: opts.sea ? EURulesData.ARMY.SEA : EURulesData.ARMY.LAND },
         { name: 'where', options: areas },
@@ -22888,9 +23138,18 @@ function cardSkillTotal(mat, field) {
 /** The Areas where the Realm Owns every Province — the Areas ADM-02, ADM-04 and
  * ADM-07 are printed to use (§7.6, "Use in Areas where you Own all Provinces"). */
 function cardFullAreas(state, mat) {
+    // One pass groups the Province table by Area: the per-Area check used to
+    // filter (and uppercase) every row of the table once per candidate Area.
+    const byArea = new Map();
+    for (const row of EUSiege.provinces(state)) {
+        const key = String(row.area || '').toUpperCase();
+        const list = byArea.get(key);
+        if (list) list.push(row); else byArea.set(key, [row]);
+    }
     return EUGeography.snapshot(state).areas
         .map(a => a.name)
-        .filter(a => !EURules.isOffLimits(state, a) && EURules.ownsAllProvinces(state, mat.id, a))
+        .filter(a => !EURules.isOffLimits(state, a)
+            && provincesOwnedInRows(byArea.get(String(a).toUpperCase()) || [], mat.id))
         .sort();
 }
 
@@ -23037,11 +23296,11 @@ function cardResearch(state, mat, faceIdea, opts) {
  * one more for entering a Hostile or Distant Area or crossing a mountain border
  * (the card's own text). Movement ends at the first such Area, since a Battle is
  * triggered — a route that walks through one is not a route. */
-function forcedMarchRoute(state, mat, from, to) {
-    const start = EUGeography.areaName(from, state), goal = EUGeography.areaName(to, state);
-    if (!start || !goal) return { ok: false, reason: 'такой области на карте нет' };
-    if (start === goal) return { ok: false, reason: 'армия уже там' };
-    const status = peaceAreaStatus(state, mat);
+/** The whole March map from one army in one move: distances and the way back.
+ *  The card asks every Area at once, so the search runs per army, never per
+ *  target — `forcedMarchRoute` reuses it when the caller already has it. */
+function forcedMarchDistances(state, mat, from, status) {
+    const start = EUGeography.areaName(from, state);
     const limit = EURulesData.CARD.FORCED_MARCH_SPACES;
     const dist = new Map([[start, 0]]), prev = new Map();
     const queue = [start];
@@ -23060,13 +23319,26 @@ function forcedMarchRoute(state, mat, from, to) {
             if (cost > limit) continue;
             if (!dist.has(next) || dist.get(next) > cost) {
                 dist.set(next, cost); prev.set(next, area);
-                if (!queue.includes(next) && next !== goal) queue.push(next);
+                if (!queue.includes(next)) queue.push(next);
             }
         }
     }
+    return { dist, prev, start, limit };
+}
+function forcedMarchRoute(state, mat, from, to, status = peaceAreaStatus(state, mat), reach = null) {
+    const start = EUGeography.areaName(from, state), goal = EUGeography.areaName(to, state);
+    if (!start || !goal) return { ok: false, reason: 'такой области на карте нет' };
+    if (start === goal) return { ok: false, reason: 'армия уже там' };
+    const { dist, prev, limit } = reach || forcedMarchDistances(state, mat, from, status);
     if (!dist.has(goal)) return { ok: false, reason: `цель дальше ${limit} переходов форсированного марша` };
     const path = [goal];
-    while (path[0] !== start) path.unshift(prev.get(path[0]));
+    while (path[0] !== start) {
+        const back = prev.get(path[0]);
+        // A broken chain must refuse, never spin: unshift(undefined) would grow
+        // the path forever without ever reaching the start.
+        if (back === undefined) return { ok: false, reason: 'путь марша не найден' };
+        path.unshift(back);
+    }
     // "The Army may not contain more Artillery Units than Cavalry Units."
     const army = armyAt(mat, from);
     if (!army || army.onMap === false) return { ok: false, reason: 'в этой области нет вашей армии' };
@@ -23402,7 +23674,7 @@ function playCardEffect(state, cmd, ctx, card, face) {
         if (!siege.ok) { refundCard(mat, priced); hand.push(card); state.decks[deckOf(face)].discard.pop(); return siege; }
         mat.monarch.mil = (mat.monarch.mil || 0) + (siege.log.data.power || 0);  // "at no extra Military Power cost"
         const taken = siege.log.data.provinces || [];
-        const tax = taken.reduce((n, p) => n + EUSiege.taxValue(EUSiege.byName(state, p.name) || p), 0);
+        const tax = taken.reduce((n, p) => n + EUSiege.taxValue(EUSiege.province(state, p.name) || p), 0);
         const rolls = Array.from({ length: tax * EURulesData.CARD.SIEGE_ASSAULT_DICE }, () => rollDie(state, 'artillery'));
         const hits = rolls.filter(r => r === 'artillery').length;
         const lost = hits ? applyCasualties(state, mat, where, hits).removed : 0;
@@ -23527,7 +23799,7 @@ function applyCovertEffect(state, seat, covert) {
  * Announce a Covert Action: every Opponent that holds Counterespionage is asked
  * before the board changes. With no opponent able to answer, the Action simply
  * happens.
- * @param {object} covert plain data describing the Action
+ * @param {any} covert plain data describing the Action
  * @param {{advanceTurn?:boolean, actionCard?:object, displayCard?:string, extra?:object}} [meta]
  */
 function beginCovertWindow(state, actorSeat, covert, meta = {}) {
@@ -23663,11 +23935,17 @@ function relationCardFace(mat, face) {
 }
 EURules.actionCardPrice = (mat, face) => EUBudget.cardCost(relationCardFace(mat, face));
 function relationCardTargets(state, mat, face) {
-    return EUNpr.realms(state).filter(r => EUNpr.isNpr(state, r.id) && scriptAreas(state, r.id).length
-        && !scriptAreas(state, r.id).some(a => EURules.isOffLimits(state, a))
-        && (face.group === 'DIP-04' ? marriageTargetEligible(state, mat, r.id) && !relationSupply(state, mat, 'marriage').needed
+    // One Areas read per candidate: the filter used to rebuild the Realm's
+    // Provinces twice (`.length`, then `.some`) before the group test.
+    return EUNpr.realms(state).filter(r => {
+        if (!EUNpr.isNpr(state, r.id)) return false;
+        const areas = scriptAreas(state, r.id);
+        if (!areas.length || areas.some(a => EURules.isOffLimits(state, a))) return false;
+        return face.group === 'DIP-04' ? marriageTargetEligible(state, mat, r.id) && !relationSupply(state, mat, 'marriage').needed
             && (relationInfluence(state, mat, r.id) >= EURulesData.DIPLO.MARRIAGE_MIN_INFLUENCE
-                || farReachingPartner(state, mat, r.id) && (mat.monarch?.dip || 0) >= EURulesData.DIPLO.MARRIAGE_MIN_INFLUENCE) : scriptIndependent(state, r.id))).map(r => r.id);
+                || farReachingPartner(state, mat, r.id) && (mat.monarch?.dip || 0) >= EURulesData.DIPLO.MARRIAGE_MIN_INFLUENCE)
+            : scriptIndependent(state, r.id);
+    }).map(r => r.id);
 }
 function newAllianceCubes(state, task) {
     const s = task.step, areas = scriptAreas(state, s.realm), add = s.stage === 'add';
@@ -23777,14 +24055,17 @@ EURules.cardDecisions = function cardDecisions(state, seat, face) {
                     unpickedIdeas(state, 'adm').concat(unpickedIdeas(state, 'dip'), unpickedIdeas(state, 'mil')), 1, { optional: true })] });
         }
     } else if (face.group === 'MIL-01') {
+        const names = EUGeography.snapshot(state).areas.map(a => a.name);
+        const status = peaceAreaStatus(state, mat);
         for (const army of mat.armies || []) {
             if (army.onMap === false || !(army.units || []).some(u => EURulesData.ARMY.LAND.includes(u.type) && u.count > 0)) continue;
             const where = EUGeography.areaName(army.where, state);
             if (!where) continue;
             const goals = [];
-            for (const name of EUGeography.snapshot(state).areas.map(a => a.name)) {
+            const reach = forcedMarchDistances(state, mat, where, status);
+            for (const name of names) {
                 if (name === where) continue;
-                if (forcedMarchRoute(state, mat, where, name).ok) goals.push(name);
+                if (forcedMarchRoute(state, mat, where, name, status, reach).ok) goals.push(name);
             }
             if (goals.length) variants.push({ id: 'march:' + where, label: 'Форсированный марш · ' + where,
                 choices: [target('to', 'Куда (до 4 переходов)', goals.sort())] });
@@ -23829,10 +24110,25 @@ EURules.cardDecisions = function cardDecisions(state, seat, face) {
             if (realms.length) variants.push({ id: 'cardinal', label: gift ? 'Подарить кардинала другой католической державе' : 'Получить кардинала', choices: [target('realm', 'Держава', realms.map(m => m.id), 1, { labels: Object.fromEntries(realms.map(m => [m.id, m.name])) })] });
         }
         const areas = EUGeography.snapshot(state).areas.filter(a => !EURules.isOffLimits(state, a.name));
-        const full = areas.filter(a => a.provinces.length && a.provinces.every(n => mat.towns.some(t => t.name === n && !t.occupiedBy))).map(a => a.name);
+        const townBy = new Map((mat.towns || []).map(t => [t.name, t]));
+        const full = areas.filter(a => a.provinces.length && a.provinces.every(n => { const t = townBy.get(n); return t && !t.occupiedBy; })).map(a => a.name);
         if (full.length) variants.push({ id: 'convert', label: 'Обратить свою область в государственную веру', choices: [target('area', 'Область', full)] });
-        const influence = areas.filter(a => !a.distant && scriptFaithMatches(EURules.faithOf(a.name, state), missionRealmFaith(state, mat.id))
-            && Object.values(state.mats).reduce((n, m) => n + influenceIn(m, a.name), 0) < EURulesData.DIPLO.INFLUENCE_MAX && (nprTownsIn(state, a.name).length || EUSiege.provinces(state).some(p => p.area === a.name && p.kind === 'vassal'))).map(a => a.name);
+        // The whole Area list is asked at once: the Province rows and the NPR
+        // town Areas are built once here, not once per Area (a full screen's
+        // worth of rebuilds made this card alone cost tens of milliseconds).
+        const rows = EUSiege.provinces(state);
+        const nprAreas = new Set();
+        if (typeof EUNpr !== 'undefined' && EUNpr) {
+            const seated = new Set(Object.values(/** @type {Record<string, any>} */ (state.mats || {})).filter(Boolean).map(m => m.id));
+            for (const realm of EUNpr.realms(state)) {
+                if (seated.has(realm.id)) continue;
+                for (const province of EUNpr.provinces(state, realm.id)) if (province.area) nprAreas.add(String(province.area).toUpperCase());
+            }
+        }
+        const faith = missionRealmFaith(state, mat.id);
+        const influence = areas.filter(a => !a.distant && scriptFaithMatches(EURules.faithOf(a.name, state), faith)
+            && Object.values(state.mats).reduce((n, m) => n + influenceIn(m, a.name), 0) < EURulesData.DIPLO.INFLUENCE_MAX
+            && (nprAreas.has(String(a.name).toUpperCase()) || rows.some(p => p.area === a.name && p.kind === 'vassal'))).map(a => a.name);
         if (influence.length) variants.push({ id: 'influence', label: 'Получить 2 влияния в области своей религии', choices: [target('area', 'Область', influence)] });
     } else if (face.group === 'MIL-05') {
         if (!mat.display.some(d => cardById(d.id)?.group === 'MIL-05')) {
@@ -24908,9 +25204,50 @@ function ownerOfProvince(state, name) {
  * The Siege is a Turn's Action, like any other Land Activation.
  *   {where, provinces?: [names]}
  */
+/** Enemy Provinces of an Area a Siege may take (§9.8 "Owned by an Enemy"): the
+ * Lawful Owner is at War with the besieging Realm and the Province is not mine.
+ * An Island Province with no Ship of mine in a facing Sea Zone carries the
+ * printed refusal as `blocked` — the panel shows it, the command repeats it.
+ * @param {any} state
+ * @param {any} mat the besieging mat
+ * @param {string} where the Area as the board names it
+ * @returns {Array<any>} `EUSiege.provinces` rows plus `blocked`
+ */
+function siegeTargets(state, mat, where, rows = null) {
+    const seat = daySeat(state, mat);
+    return (rows || EUSiege.provinces(state))
+        .filter(p => p.area === where && p.owner !== mat.id && p.occupiedBy !== seat)
+        .filter(p => p.owner === 'npr'
+            ? warBetween(state, mat.id, p.npr)          // an NPR's land: War on it
+            : warBetween(state, mat.id, p.owner))
+        .map(p => ({ ...p, blocked: siegeBlockReason(state, mat, p) }));
+}
+
+/** Why one Province cannot be sieged right now: the printed Island rule (§9.8
+ * step 3) needs 1+ Ships of mine in a Sea Zone its Port faces; null — it can. */
+function siegeBlockReason(state, mat, row) {
+    const port = EUGeography.port(String(row.name), state);
+    if (!port || !port.island) return null;
+    const facing = (port.seas || []).some(zone => shipCount(mat, zone, null) > 0);
+    return facing ? null : `островная провинция ${row.name} требует 1+ корабль в её море`;
+}
+
+/** Why a `units` selection cannot stand (§9.8 step 2): unknown kinds, counts
+ * that are not whole numbers, more Units than the Area holds, or none at all. */
+function siegeUnitsReason(sel, available) {
+    for (const [type, n] of Object.entries(sel)) {
+        if (!(type in available)) return `недопустимый тип отряда: ${type}`;
+        if (!Number.isInteger(n) || n < 0) return 'недопустимое число отрядов в осаде';
+        if (n > available[type]) return `отрядов типа ${type} в области только ${available[type]}`;
+    }
+    if (!Object.values(sel).reduce((n, c) => n + c, 0)) return 'в осаде должен участвовать хотя бы один отряд';
+    return null;
+}
+EURules.siegeTargets = siegeTargets;
+
 EURules.add('siege', {
     hint: 'осада: занять вражеские провинции области силой осады (стоит хода)',
-    fields: { where: 'string', provinces: 'array?' },
+    fields: { where: 'string', provinces: 'array?', units: 'object?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -24933,11 +25270,7 @@ EURules.add('siege', {
         }
         // Enemy Provinces of the Area: Owned by a Realm I am at War with — a seat's
         // as much as an NPR's (§9.8 "Owned by an Enemy"), and not already mine.
-        const rows = EUSiege.provinces(state)
-            .filter(p => p.area === where && p.owner !== mat.id && p.occupiedBy !== ctx.seat)
-            .filter(p => p.owner === 'npr'
-                ? warBetween(state, mat.id, p.npr)          // an NPR's land: War on it
-                : warBetween(state, mat.id, p.owner));
+        const rows = siegeTargets(state, mat, where);
         if (cmd.provinces?.length && (new Set(cmd.provinces).size !== cmd.provinces.length
             || cmd.provinces.some(n => typeof n !== 'string' || !rows.some(p => p.name.toLowerCase() === n.toLowerCase())))) {
             return { ok: false, reason: 'недопустимый список провинций для осады' };
@@ -24947,25 +25280,30 @@ EURules.add('siege', {
             : rows;
         if (!named.length) return { ok: false, reason: 'в области нет вражеских провинций для осады' };
         // §9.8 step 3: "If you wish to Siege an Island Province (blue Port), you
-        // need to have 1+ Ships in a Sea Zone that the Port is facing." An island
-        // Province of the Area with no Ship of mine in a Zone its Port faces
-        // cannot be sieged at all — the Army stands on the mainland side.
-        const islandPort = row => {
-            const port = EUGeography.port(/** @type {string} */ (row.name), state);
-            return port && port.island ? port : null;
-        };
-        const facingShip = port => (port.seas || []).some(zone => shipCount(mat, zone, null) > 0);
-        const noFleet = named.filter(row => { const port = islandPort(row); return port && !facingShip(port); });
+        // need to have 1+ Ships in a Sea Zone that the Port is facing." — carried
+        // by each row as `blocked`, the printed refusal itself.
+        const noFleet = named.filter(row => row.blocked);
         if (noFleet.length) {
-            return { ok: false, reason: `островная провинция ${noFleet[0].name} требует 1+ корабль в её море` };
+            return { ok: false, reason: noFleet[0].blocked };
         }
 
-        // Steps 2-3: the price of the Units and the printed Strength limit.
+        // Steps 2-3: the price of the Units and the printed Strength limit. §9.8
+        // step 2 prices "the Units you wish to use": `cmd.units` names a subset
+        // of the Army's Land Units and only those take part — without it the
+        // whole stack does, which is what the screen has always sent.
         const land = (army.units || []).filter(u => EURulesData.ARMY.LAND.includes(u.type));
-        const units = land.reduce((n, u) => n + (u.count || 0), 0);
-        if (!units) return { ok: false, reason: 'в области нет сухопутных отрядов' };
+        const available = Object.fromEntries(EURulesData.ARMY.LAND.map(type => [type, 0]));
+        for (const u of land) available[u.type] = (available[u.type] || 0) + (u.count || 0);
+        if (!Object.values(available).reduce((n, c) => n + c, 0)) return { ok: false, reason: 'в области нет сухопутных отрядов' };
+        let part = available;
+        if (cmd.units != null) {
+            const bad = siegeUnitsReason(cmd.units, available);
+            if (bad) return { ok: false, reason: bad };
+            part = Object.fromEntries(EURulesData.ARMY.LAND.map(type => [type, cmd.units[type] || 0]));
+        }
+        const units = Object.values(part).reduce((n, c) => n + c, 0);
         const power = EUSiege.powerFor(units);
-        const strength = EUSiege.strength(army);
+        const strength = EUSiege.strength({ units: EURulesData.ARMY.LAND.filter(type => part[type] > 0).map(type => ({ type, count: part[type] })) });
         const tax = named.reduce((n, p) => n + EUSiege.taxValue(p), 0);
         if (strength < tax) {
             return { ok: false, reason: `сила осады ${strength} меньше цены провинций ${tax}` };
@@ -25047,6 +25385,7 @@ EURules.add('siege', {
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'siege', data: {
             seat: ctx.seat, where, power, strength, provinces: taken,
+            units: Object.fromEntries(EURulesData.ARMY.LAND.filter(type => part[type] > 0).map(type => [type, part[type]])),
             npr: taken.filter(t => t.owner === 'npr').length, harbour, defensive, failed,
             next: moved.data.seat === undefined ? null : moved.data.seat } } };
     },
@@ -25078,14 +25417,23 @@ EURules.navalTargets = function navalTargets(state, seat) {
             for (const key of frontier) {
                 for (const n of spaceNeighbours(state, key)) {
                     if (seen.has(n)) continue;
-                    if (navalRoute(state, seat, mat, start, n)) {
+                    const port = portOfKey(state, n);
+                    if (port) {
+                        // An enemy Port is never entered — not even as a target.
+                        if (!friendlyPort(state, mat, port)) { seen.add(n); continue; }
                         seen.add(n);
                         next.push(n);
-                        const zone = portOfKey(state, n) ? null : n;
-                        const slots = zone ? (EUGeography.sea(zone) || {}).slots || 0 : 0;
-                        out.push({ from: start, to: n, battle: !!zone && hostileZone(state, seat, zone),
-                            slots });
+                        out.push({ from: start, to: n, battle: false,
+                            slots: 0 });
+                        continue;
                     }
+                    seen.add(n);
+                    // One BFS with the navalRoute rules: a Hostile Zone may be
+                    // the destination (the battle), never an intermediate hop.
+                    const hostile = hostileZone(state, seat, n);
+                    const slots = (EUGeography.sea(n) || {}).slots || 0;
+                    out.push({ from: start, to: n, battle: hostile, slots });
+                    if (!hostile) next.push(n);
                 }
             }
             frontier = next;
@@ -25893,7 +26241,7 @@ function rollUnifiedBattle(state,b) {
         && rolls[i].rolls.length);
     if(reroll.length)return battleProcedure(state,b,reroll.map(i=>({who:state.mats[sides[i].commander].id,
         scope:'root',step:{op:'battleWindowChoice',battle:b.id,stage:'mil02',side:i}})).concat(
-        [{who:state.mats[b.attacker].id,scope:'root',step:{op:'battleWindowChoice',battle:b.id,stage:'mil02done'}}]));
+        /** @type {any[]} */ ([{who:state.mats[b.attacker].id,scope:'root',step:{op:'battleWindowChoice',battle:b.id,stage:'mil02done'}}])));
     return resolveBattleRoll(state,b);
 }
 
@@ -26058,7 +26406,9 @@ EURules.cubeSupply = mat => {
 EURules.influenceOptions=(state,seat)=>{
     const mat=state.mats[seat];if(!mat||!isActive(state,seat)||mat.hasPassed||mat.bot||state.contentEvent||battleAt(state))return {areas:[],retrieve:[]};
     const reach=state.turn.reach?.[mat.id]||influenceReach(state,mat);
-    const areas=reach.filter(a=>influenceAreaLegal(state,a)).map(area=>({area,max:Math.max(0,Math.min(2-(state.turn.influencePlaced?.[mat.id]?.[area]||0),5-Object.values(state.mats).reduce((n,m)=>n+influenceIn(m,area),0)))})).filter(r=>r.max>0);
+    // One Province read serves every candidate Area of the reach set.
+    const rows=EUSiege.provinces(state);
+    const areas=reach.filter(a=>influenceAreaLegal(state,a,rows)).map(area=>({area,max:Math.max(0,Math.min(2-(state.turn.influencePlaced?.[mat.id]?.[area]||0),5-Object.values(state.mats).reduce((n,m)=>n+influenceIn(m,area),0)))})).filter(r=>r.max>0);
     return {areas,cubes:EURulesData.DIPLO.SUPPLY_CUBES-supplyCubesUsed(mat),retrieve:[...new Set((mat.influence||[]).filter(i=>!i.imperial&&i.value>0).map(i=>String(i.area).toUpperCase()))].map(area=>({area,max:regularInfluence(mat,area)}))};
 };
 EURules.negotiatedPeaceOptions=(state,war,seat)=>{
@@ -26345,7 +26695,7 @@ EURules.moveOptions=(state,seat,blocked=null)=>{
     const blockedSeas=new Set(EUGeography.book().seas.zones.filter(z=>Object.values(state.mats).some(m=>(m===mat||hasToken(mat,'alliances',m.id))&&shipCount(m,z.name,null)>0)&&hostileZone(state,seat,z.name)).map(z=>z.name));
     const context={rows,status,ports,blockedSeas};
     const bridgePossible=Object.values(state.mats).some(m=>(m===mat||hasToken(mat,'alliances',m.id))&&(m.armies||[]).some(a=>EUGeography.sea(a.where)&&a.units.some(u=>EURulesData.ARMY.SEA.includes(u.type))));
-    const coasts=bridgePossible?[...new Set(portList(state).map(p=>p.area))]:[];
+    const coasts=bridgePossible?[...new Set(ports.map(p=>p.area))]:[];
     for(const army of mat.armies||[]){
         if(army.onMap===false||!EUGeography.area(army.where,state)||!army.units.some(u=>EURulesData.ARMY.LAND.includes(u.type)))continue;
         const from=army.where,near=state.adjacency[from]||[];

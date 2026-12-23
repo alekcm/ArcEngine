@@ -171,27 +171,33 @@ test('the map places the NPR Manpower badge only on the cities supplied by the v
 });
 
 test('gold and NPR manpower become separate offset 3D city coin meshes and disappear with their state', () => {
-    const w = app(), previous = globalThis.BABYLON, meshes = [];
-    globalThis.BABYLON = { MeshBuilder: { CreateCylinder(name, options) {
+    const w = app(), previous = globalThis.BABYLON, previousLabels = globalThis.EUBoardLabels, meshes = [];
+    globalThis.BABYLON = { Vector4: class { constructor() {} }, MeshBuilder: { CreateCylinder(name, options) {
         const mesh = { name, options, position: { set(x,y,z) { this.x=x; this.y=y; this.z=z; } },
-            rotation: { z: 0, y: 0 }, dispose() { this.disposed = true; } };
+            scaling: { set() {} }, rotation: { z: 0, y: 0 }, setEnabled() {}, dispose() { this.disposed = true; } };
         meshes.push(mesh); return mesh;
     } } };
+    globalThis.EUBoardLabels = { labels: [{ province: 'Rudohori', status: { nprManpower: true } }] };
     try {
-        w._map = { provinces: [{ name: 'Rudohori', x: 12, z: 18, gold: true }] };
+        const prov = { name: 'Rudohori', x: 12, z: 18, gold: true };
+        w._map = { provinces: [prov], provinceByName: { Rudohori: prov } };
         w._cityRadii = { Rudohori: 10 }; w._portTokens = { Rudohori: { position: { x: 22, z: 18 } } };
-        w._resourceTokens = new Map(); w._materials = {}; w.scene = {};
+        w._resourceTokens = new Map(); w._materials = {}; w._tiles = {}; w.scene = {};
         w._mat = () => ({}); w._resourceTokenMaterial = kind => ({ kind });
         w._syncCityResourceTokens({ nprManpower: { Rudohori: 2 } });
         assert.deepEqual([...w._resourceTokens.keys()].sort(), ['Rudohori|gold', 'Rudohori|manpower']);
         const gold = w._resourceTokens.get('Rudohori|gold'), power = w._resourceTokens.get('Rudohori|manpower');
-        assert.equal(gold.isPickable, false); assert.equal(power.isPickable, false);
+        // Each coin is pickable as its own province, never as a bare disc.
+        assert.equal(gold.isPickable, true); assert.equal(power.isPickable, true);
         assert.ok(Math.hypot(gold.position.x - power.position.x, gold.position.z - power.position.z) > gold.options.diameter,
             'coins remain separated from one another and the port token');
         w._syncCityResourceTokens({ nprManpower: {} });
         assert.deepEqual([...w._resourceTokens.keys()], ['Rudohori|gold']);
         assert.equal(power.disposed, true);
-    } finally { if (previous === undefined) delete globalThis.BABYLON; else globalThis.BABYLON = previous; }
+    } finally {
+        if (previous === undefined) delete globalThis.BABYLON; else globalThis.BABYLON = previous;
+        if (previousLabels === undefined) delete globalThis.EUBoardLabels; else globalThis.EUBoardLabels = previousLabels;
+    }
 });
 
 test('gold and NPR manpower use separate 3D city tokens; territories keep their atlas marker', () => {

@@ -1,5 +1,7 @@
 // make-sounds.mjs — the kit's sample sounds in assets/sounds/, synthesized from numbers:
 //   step.wav — a footstep: a short thump with a gritty tail (Game.js, while the character runs).
+//   turn.wav — the start of one's turn: two rising bell notes (EUGame3D.js).
+//   decision.wav — a mandatory event popup: two flat pulses, same family, never confused.
 // Generated — no source file, no licence questions; replace it with a recording. Other files in
 // assets/sounds are ordinary assets — this tool does not touch them.
 // An effect of your own is a few lines here: an oscillator or noise() × an envelope -> writeWav.
@@ -47,6 +49,41 @@ function step() {
   return out;
 }
 
+// The start of one's turn, 0.9 s: two rising bell notes (G4 → C5) with a little
+// shimmer — bright, welcoming, unmistakably "the table is yours".
+function turn() {
+  const n = Math.round(RATE * 0.9), out = new Float64Array(n);
+  const notes = [[392.0, 0, 0.55], [523.25, 0.2, 0.68]];
+  for (const [freq, at, dur] of notes) {
+    const from = Math.round(at * RATE), len = Math.round(dur * RATE);
+    for (let i = 0; i < len && from + i < n; i++) {
+      const t = i / RATE;
+      const env = Math.min(1, t / 0.008) * Math.exp(-t * 4.5);
+      out[from + i] += 0.5 * Math.sin(2 * Math.PI * freq * t) * env
+        + 0.14 * Math.sin(2 * Math.PI * freq * 2 * t) * Math.exp(-t * 9);
+    }
+  }
+  return out;
+}
+
+// A mandatory popup, 0.7 s: two quick flat pulses on the same bell family —
+// close enough to the turn chime to belong together, flat and insistent enough
+// to never be mistaken for it.
+function decision() {
+  const n = Math.round(RATE * 0.7), out = new Float64Array(n);
+  const notes = [[329.63, 0, 0.3], [329.63, 0.2, 0.42]];
+  for (const [freq, at, dur] of notes) {
+    const from = Math.round(at * RATE), len = Math.round(dur * RATE);
+    for (let i = 0; i < len && from + i < n; i++) {
+      const t = i / RATE;
+      const env = Math.min(1, t / 0.005) * Math.exp(-t * 8);
+      out[from + i] += 0.52 * Math.sin(2 * Math.PI * freq * t) * env
+        + 0.2 * Math.sin(2 * Math.PI * freq * 1.5 * t) * env;
+    }
+  }
+  return out;
+}
+
 // A looped ambience (wind, blades, a machine), seconds long: dull noise that swells twice per
 // loop. The noise sequence and the swell are periodic over the loop, and the filter runs one
 // loop ahead of the part that is kept — its state at the end equals its state at the start,
@@ -88,7 +125,7 @@ function writeWav(samples) {
 
 // File name -> bytes. Only what this tool owns: other files in assets/sounds are left alone.
 function buildSounds() {
-  return { 'step.wav': writeWav(step()) };
+  return { 'step.wav': writeWav(step()), 'turn.wav': writeWav(turn()), 'decision.wav': writeWav(decision()) };
 }
 
 export { buildSounds, OUT_DIR, RATE };

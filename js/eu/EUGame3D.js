@@ -9,6 +9,7 @@ const EUGame3D = {
     selected: null, selectedArea: null, selectedArmy: null, selectedNavy: null, selectedTradeNode: null, selectedSea: null, selectedRealm: null,
     moveMode: false, navalMode: false,
     _pendingStart: null, _entered: false, _worldMode: false, _autoBot: false, _autoBotTimer: 0, _lastLogSeq: 0,
+    _mapConfirmChip: null, _mapConfirmAway: null, _mapConfirmEsc: null,
 
     _T(key, vars, fb) {
         if (typeof EUI18n !== 'undefined' && EUI18n && typeof EUI18n.t === 'function') {
@@ -129,6 +130,12 @@ const EUGame3D = {
     init({ map, world, hud, client }) {
         this.map = map; this.world = world; this.hud = hud; this.client = client;
         if (hud.bindMapHints && world._labelRoot) hud.bindMapHints(world._labelRoot);
+        // The confirm popup opens under the cursor: remember where the pointer
+        // is, so the window never has to guess from a stale province anchor.
+        if (typeof document !== 'undefined' && document.addEventListener && !this._pointerBound) {
+            this._pointerBound = true;
+            document.addEventListener('pointermove', ev => { this._pointer = { x: ev.clientX, y: ev.clientY }; }, { passive: true });
+        }
         this.selected = null; this.selectedArea = null; this.selectedArmy = null;
         this.selectedNavy = null; this.selectedTradeNode = null; this.selectedSea = null;
         this._eventDraft = null;
@@ -255,7 +262,8 @@ const EUGame3D = {
                 } catch { hud.toast('Не удалось скачать сохранение.'); }
             },
             onIntentCheck: result => this._planCheckResult(result),
-            onReject: reject => { if (['drawCards', 'finishMissionChoice'].includes(reject.cmd) && hud.setHand) hud.setHand(this.view?.hand || []); this._planRejected(reject); this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.toast(reject.cmd !== 'siege' && typeof EUPresentation !== 'undefined' && EUPresentation.hideResourceShortage?.(reject.message) ? 'Действие недоступно' : (reject.message || 'Команда отклонена сервером')); },
+            onReject: reject => { if (['drawCards', 'finishMissionChoice'].includes(reject.cmd) && hud.setHand) hud.setHand(this.view?.hand || []); this._planRejected(reject); this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); // The server's reason IS the explanation («нужно 2 УПР» etc.): never swallow it behind a bare «Действие недоступно».
+                hud.toast(reject.message || 'Команда отклонена сервером'); },
             onConnect: () => { hud.showLobby(this.view, client.connected); if (hud.setConnection) hud.setConnection(true); },
             onDisconnect: () => { if (hud.setHand) hud.setHand(this.view?.hand || []); this._planCheck = null; const uncertain = !!this._planSent; if (uncertain) { this._planSent = null; this._planUncertain = true; this._planPrompted = true; if (hud.setPlanUncertain) hud.setPlanUncertain(true); if (hud.closePlanPrompt) hud.closePlanPrompt(); } this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast(uncertain ? 'Соединение прервано после отправки. Проверьте результат в журнале перед повтором.' : 'Соединение с сервером потеряно'); },
         });
@@ -730,6 +738,8 @@ const EUGame3D = {
 
     applyView(view) {
         if (!view || view.rooms) return;
+        // Any open confirm window belonged to the previous decision state.
+        this._closeMapConfirm();
         const previousNotice = this._noticeKey || '';
         this.view = view; this._liveView = view;
         const draftSeat = (view.seats || []).find(s => s.you);
@@ -781,14 +791,18 @@ const EUGame3D = {
         const mat = view.mats && view.mats[String(this.playerSeat)] || {};
         const provinces = view.sieges && view.sieges.provinces || [];
         const myProvinces = provinces.filter(p => p.owner === this.player).length;
-        const armyUnits = (mat.armies || []).reduce((sum, army) => sum + (army.units || []).reduce((n, unit) => n + (Number(unit.count) || 0), 0), 0);
+        // «Войска 4/8»: land units on the map over that plus the Reserve — Ships
+        // are no part of the troop count the board prints as Army strength.
+        const seaTypes = typeof EURulesData !== 'undefined' ? new Set(EURulesData.ARMY.SEA || []) : new Set();
+        const armyUnits = (mat.armies || []).reduce((sum, army) => sum + (army.units || []).reduce((n, unit) => n + (seaTypes.has(unit.type) ? 0 : (Number(unit.count) || 0)), 0), 0);
+        const reservePool = typeof EUBudget !== 'undefined' ? (EUBudget.reserve(mat).available || 0) : 0;
         const stab = mat.stability == null ? '—' : (Number(mat.stability) > 0 ? '+' + mat.stability : mat.stability);
         this.hud.setStats({
             ducats: mat.ducats == null ? '—' : Math.round(mat.ducats),
             manpower: mat.manpowerAvailable == null ? '—' : Math.round(mat.manpowerAvailable),
             stability: stab,
             prestige: mat.prestige == null ? '—' : Math.round(mat.prestige),
-            army: armyUnits,
+            army: `${armyUnits}/${armyUnits + reservePool}`,
             provinces: myProvinces,
             adm: mat.monarch?.adm == null ? '—' : mat.monarch.adm,
             dip: mat.monarch?.dip == null ? '—' : mat.monarch.dip,
@@ -813,7 +827,12 @@ const EUGame3D = {
         else if (turnPhase === 'action' && Number(view.turn?.seat) === Number(this.playerSeat) && !mat.hasPassed) notice = `turn:${mark}:${view.turn.seat}`;
         if (notice && notice !== previousNotice) {
             this.hud.toast(pendingDecision ? 'Примите решение — оно ожидает вашего выбора.' : turnPhase === 'draw' ? 'Начало раунда: возьмите карты.' : 'До вас дошёл ход.');
-            if (typeof Sound3D !== 'undefined' && Sound3D.play) Sound3D.play('assets/sounds/step.wav');
+            // One chime when the turn starts, a different one for a mandatory
+            // popup (an event answer, a ruler swap) — never the same signal.
+            if (typeof Sound3D !== 'undefined' && Sound3D.play) {
+                if (pendingDecision) Sound3D.play('assets/sounds/decision.wav', { volume: 0.35 });
+                else Sound3D.play('assets/sounds/turn.wav', { volume: 0.35 });
+            }
         }
         this._noticeKey = notice;
         const isHost = !!(seat && seat.host);
@@ -876,14 +895,13 @@ const EUGame3D = {
         if (!this._entered) { this._entered = true; if (this.world.resetView) this.world.resetView(); }
         if (this.hud.setConnection) this.hud.setConnection(this.client.connected);
         clearTimeout(this._autoBotTimer); this._autoBotTimer = 0;
-        if (this._autoBot) {
-            if (canBot && !active && !view.eventResolution && !ownBattle && !view.trade?.pending?.length) {
-                this._autoBotTimer = setTimeout(() => {
-                    if (this._autoBot && this.client.connected) this.client.send({ t: 'botTurn' });
-                }, 750);
-            } else {
-                this._stopAutoBot();
-            }
+        // While the toggle is on but the table is not ready for a bot step
+        // (the human's turn, an open decision, a battle or a trade), just
+        // pause: the flag survives and the next ready view resumes the chain.
+        if (this._autoBot && canBot && !active && !view.eventResolution && !ownBattle && !view.trade?.pending?.length) {
+            this._autoBotTimer = setTimeout(() => {
+                if (this._autoBot && this.client.connected) this.client.send({ t: 'botTurn' });
+            }, 750);
         }
     },
 
@@ -1028,7 +1046,8 @@ const EUGame3D = {
             if (ownBattle.retreatOptions?.length) btns.push({ label: T('action.retreat', null, 'Отступить'), act: 'retreat' });
             banner = { tone: 'urgent', icon: 'swords', text: T('guide.battle', { where: EUPresentation.area(ownBattle.where) }), buttons: btns };
         } else if (v.eventResolution?.decision) {
-            banner = { tone: 'urgent', icon: 'book', text: T('guide.eventDecision'), buttons: [{ label: T('guide.openEvents'), openTab: 'events', primary: true }] };
+            // The decision itself is a centered dialog — the banner only reminds.
+            banner = { tone: 'urgent', icon: 'book', text: T('guide.eventDecision') };
         } else if (v.trade?.pending?.length) {
             banner = { tone: 'urgent', icon: 'coin', text: T('guide.tradePending'), buttons: [{ label: T('guide.openTrade'), openTab: 'events', primary: true }] };
         } else if (v.eventResolution?.canWithdraw) {
@@ -1167,15 +1186,96 @@ const EUGame3D = {
             if (this.world.showMoveTargets) this.world.showMoveTargets([...names], null, { provinceTargets: true });
         }
     },
+    /** The province a confirm chip hangs over: the picked city itself, else any
+     *  province of the Area, else the Realm's town (its capital first). */
+    _mapAnchor(name) {
+        const map = this.map || {}, key = String(name || '').toLowerCase();
+        if (name && map.provinceByName && map.provinceByName[name]) return map.provinceByName[name];
+        const provinces = map.provinces || [];
+        const inArea = provinces.find(p => String(p.area).toLowerCase() === key);
+        if (inArea) return inArea;
+        const owned = provinces.filter(p => String(p.owner || '').toLowerCase() === key);
+        return owned.find(p => p.capital) || owned[0] || null;
+    },
+    /** The in-game replacement for window.confirm(): a small chip above the
+     *  province that was clicked. It covers only its own pixels — the map and
+     *  the panels behind stay clickable — and any press elsewhere (or Escape)
+     *  closes it without acting. Without a DOM the choice is taken at once,
+     *  the way the old window.confirm-less path always did. */
+    _mapConfirm(anchorName, ask, proceed) {
+        if (typeof document === 'undefined' || !document.createElement || !document.body) { proceed(); return; }
+        this._closeMapConfirm();
+        // A small window: the question, then a real Confirm button inside it.
+        const chip = document.createElement('div');
+        chip.className = 'eu-map-confirm';
+        const line = document.createElement('span');
+        line.className = 'emc-text';
+        line.textContent = ask;
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'emc-go primary';
+        go.textContent = EUI18n.lang === 'en' ? 'Confirm' : 'Подтвердить';
+        if (typeof chip.appendChild === 'function') { chip.appendChild(line); chip.appendChild(go); }
+        else chip.textContent = ask;
+        let x = null, y = null;
+        // Anchor at the pointer where the click happened; the province is only
+        // a fallback for keyboard/programmatic picks with no cursor position.
+        if (this._pointer && this._pointer.x != null) { x = this._pointer.x; y = this._pointer.y; }
+        const province = x == null ? this._mapAnchor(anchorName) : null;
+        const canvas = this.world && this.world.engine && typeof this.world.engine.getRenderingCanvas === 'function' ? this.world.engine.getRenderingCanvas() : null;
+        const rect = canvas && typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
+        if (province && this.world && typeof this.world.project === 'function') {
+            const p = this.world.project(province.x, province.z, 46);
+            if (p && p.x != null) { x = rect.left + p.x; y = rect.top + p.y; }
+        }
+        const vw = typeof innerWidth !== 'undefined' ? innerWidth : 1920;
+        const vh = typeof innerHeight !== 'undefined' ? innerHeight : 1080;
+        if (x == null) { x = vw / 2; y = vh - 140; }
+        // Keep the window on screen even when its anchor sits off the frame.
+        chip.style.left = Math.min(Math.max(x, 130), vw - 130) + 'px';
+        chip.style.top = Math.min(Math.max(y, 96), vh - 104) + 'px';
+        (go.addEventListener ? go : chip).addEventListener('click', ev => { if (ev && ev.stopPropagation) ev.stopPropagation(); this._closeMapConfirm(); proceed(); });
+        document.body.appendChild(chip);
+        this._mapConfirmChip = chip;
+        // The click that opened the chip is still bubbling: watch for outside
+        // presses only on the next tick, so the opening one never closes it.
+        setTimeout(() => {
+            if (!this._mapConfirmChip) return;
+            this._mapConfirmAway = ev => {
+                const t = ev && ev.target;
+                if (!t || t === this._mapConfirmChip || (typeof this._mapConfirmChip.contains === 'function' && this._mapConfirmChip.contains(t))) return;
+                this._closeMapConfirm();
+            };
+            this._mapConfirmEsc = ev => { if (ev && ev.key === 'Escape') this._closeMapConfirm(); };
+            if (document.addEventListener) {
+                document.addEventListener('pointerdown', this._mapConfirmAway, true);
+                document.addEventListener('keydown', this._mapConfirmEsc, true);
+            }
+        }, 0);
+    },
+    _closeMapConfirm() {
+        if (this._mapConfirmAway && typeof document !== 'undefined' && document.removeEventListener) {
+            document.removeEventListener('pointerdown', this._mapConfirmAway, true);
+            document.removeEventListener('keydown', this._mapConfirmEsc, true);
+        }
+        this._mapConfirmAway = null;
+        this._mapConfirmEsc = null;
+        const chip = this._mapConfirmChip;
+        this._mapConfirmChip = null;
+        if (!chip) return;
+        if (typeof chip.remove === 'function') chip.remove();
+        else if (chip.parentNode && typeof chip.parentNode.removeChild === 'function') chip.parentNode.removeChild(chip);
+    },
     _pickGenericMapTarget(logical, label = '') {
         const candidate = (this._genericMapTargets?.fields || []).find(field => Object.hasOwn(field.targets[0].options, logical));
         if (!candidate) return false;
         const text = label || (candidate.realms.has(logical) ? EUPresentation.realm(logical)
             : candidate.areas.has(logical) ? EUPresentation.area(logical) : EUPresentation.city(logical));
-        const ask = EUI18n.lang === 'en' ? `Select ${text} for this choice?` : `Выбрать «${text}» для этого решения?`;
-        if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return true;
-        const ok = this.hud.pickEventProvince?.(logical, candidate.decision, candidate.targets, candidate.command, candidate.id);
-        if (ok) this.hud.toast(EUI18n.lang === 'en' ? 'Target selected. Confirm the choice in the card.' : 'Цель выбрана. Подтвердите выбор в карточке.');
+        const ask = EUI18n.lang === 'en' ? `Confirm: ${text}` : `Подтвердите: ${text}`;
+        this._mapConfirm(logical, ask, () => {
+            const ok = this.hud.pickEventProvince?.(logical, candidate.decision, candidate.targets, candidate.command, candidate.id);
+            if (ok) this.hud.toast(EUI18n.lang === 'en' ? 'Target selected.' : 'Цель выбрана.');
+        });
         return true;
     },
     select(meta) {
@@ -1189,10 +1289,11 @@ const EUGame3D = {
         if (this._lobbyPickFromBoard(meta)) return;
         if (this._eventMapTargets && ['eventProvince', 'province'].includes(meta.kind) && this._eventMapTargets.names.has(meta.name)) {
             const cityName = EUPresentation.city(meta.name);
-            const ask = EUI18n.lang === 'en' ? `Select ${cityName} as the target?` : `Выбрать город «${cityName}» целью?`;
-            if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return;
-            if (this.hud.pickEventProvince?.(meta.name, this._eventMapTargets.decision, this._eventMapTargets.targets, this._eventMapTargets.command)) this.hud.toast('Цель выбрана. Сохраните или подтвердите решение в окне события.');
-            else this.hud.toast('Выберите подходящий вариант события перед выбором города.');
+            const ask = EUI18n.lang === 'en' ? `Confirm: ${cityName}` : `Подтвердите: ${cityName}`;
+            this._mapConfirm(meta.name, ask, () => {
+                if (this.hud.pickEventProvince?.(meta.name, this._eventMapTargets.decision, this._eventMapTargets.targets, this._eventMapTargets.command)) this.hud.toast('Цель выбрана.');
+                else this.hud.toast('Выберите подходящий вариант события перед выбором города.');
+            });
             return;
         }
         if (this._genericMapTargets && ['eventProvince', 'province', 'area'].includes(meta.kind)) {
@@ -1206,11 +1307,13 @@ const EUGame3D = {
             if (meta.kind !== 'area' && cityName) {
                 const row = this.view?.sieges?.provinces?.find(p => p.name === cityName);
                 const owner = row ? EUPresentation.owner(row) : province?.owner;
+                // A city click answers an Area option with that Area — the exact
+                // picked city names the confirmation, never the owning realm.
+                if (areaName && this._genericMapTargets.fields.some(field => field.areas.has(areaName))) {
+                    this._pickGenericMapTarget(areaName, EUPresentation.city(cityName)); return;
+                }
                 if (owner && this._genericMapTargets.fields.some(field => field.realms.has(owner))) {
                     this._pickGenericMapTarget(owner, EUPresentation.realm(owner)); return;
-                }
-                if (areaName && this._genericMapTargets.fields.some(field => field.areas.has(areaName))) {
-                    this._pickGenericMapTarget(areaName, EUPresentation.area(areaName)); return;
                 }
             }
         }
@@ -1281,11 +1384,12 @@ const EUGame3D = {
             const act = this.pendingAreaAct;
             const spec = this._areaPickSpec(act);
             const label = EUPresentation.area(province.area);
-            const ask = EUI18n.lang === 'en' ? `Choose ${label} for ${spec?.label || act}?` : `Выбрать область «${label}» для действия «${spec?.label || act}»?`;
-            if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return;
-            this._exitModes();
-            this._refreshGuide();
-            this._runAreaAct(act, province.area);
+            const ask = EUI18n.lang === 'en' ? `Confirm: ${label} for ${spec?.label || act}` : `Подтвердите: ${label} — ${spec?.label || act}`;
+            this._mapConfirm(province.name || province.area, ask, () => {
+                this._exitModes();
+                this._refreshGuide();
+                this._runAreaAct(act, province.area);
+            });
             return;
         }
 
@@ -1382,9 +1486,9 @@ const EUGame3D = {
         const selectedArea = this.selectedArea || (this.selected && this.map.provinceByName[this.selected]?.area) || '';
         if (selectedArea) {
             const label = EUPresentation.area(selectedArea);
-            const ask = EUI18n.lang === 'en' ? `Choose ${label} for ${spec.label}?` : `Выбрать область «${label}» для действия «${spec.label}»?`;
-            if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(ask)) return;
-            return this._runAreaAct(act, selectedArea);
+            const ask = EUI18n.lang === 'en' ? `Confirm: ${label} for ${spec.label}` : `Подтвердите: ${label} — ${spec.label}`;
+            this._mapConfirm(this.selected || selectedArea, ask, () => this._runAreaAct(act, selectedArea));
+            return;
         }
         this._exitModes();
         this.pendingAreaAct = act;
@@ -1448,7 +1552,14 @@ const EUGame3D = {
             }
             return;
         }
-        if (act === 'siege' && area) { this._order({ t: 'siege', where: area, ...(province ? { provinces: [province] } : {}) }); return; }
+        if (act === 'siege' && area) {
+            // The Siege window picks the Participants and the Provinces; only a
+            // plain order without it goes out for an Area with no Army of mine.
+            const besieged = (this.view?.sieges?.armies || []).find(a => a.mine && a.where === area);
+            if (besieged && this.hud.openSiege) { this.hud.openSiege(this.view, { where: area, provinces: province ? [province] : null }); return; }
+            this._order({ t: 'siege', where: area, ...(province ? { provinces: [province] } : {}) });
+            return;
+        }
         if (act === 'sailFrom' && area) {
             const fleet = this._myNavies().find(n => n.where === area);
             if (fleet) {
@@ -1618,14 +1729,19 @@ const EUGame3D = {
         if (infRow && active) {
             const cubes = v.diplo?.cubes;
             const cubesTip = cubes && cubes.max ? `${cubes.free}/${cubes.max} ${T('info.cubesLeft', null, 'куб. в запасе')}` : '';
-            actions.push({ act: 'influence', area, icon: 'cube', label: T('info.influenceOne', null, '+1 влияние'), cost: '1 DIP', title: cubesTip });
+            actions.push({ act: 'influence', area, icon: 'cube', label: T('info.influenceOne', null, 'Добавить влияние в провинции'), cost: '1 DIP', title: cubesTip });
         }
         if (hasForeign && active) actions.push({ act: 'fabricate', area, icon: 'scroll', label: T('info.fabricate', null, 'Заявить претензию'), cost: `${econ.fabricateDip ?? 2} DIP` });
         if (dissent && ownsAny && v.religion?.canConvert && active) actions.push({ act: 'convert', area, icon: 'cross', label: T('info.convert', null, 'Обратить область'), cost: `${v.religion.steps?.convert?.power ?? ''} ADM` });
         if (ownsAll && active) {
             const mat = v.mats?.[String(this.playerSeat)];
             const hasCore = (mat?.cores || []).some(c => String(c).toUpperCase() === String(area).toUpperCase());
-            if (!hasCore) actions.push({ act: 'core', area, icon: 'seal', label: T('info.coreArea', null, 'Сделать щитовой') });
+            if (!hasCore) {
+                const coreCost = Math.max(1, (mat?.cores || []).length);
+                actions.push({ act: 'core', area, icon: 'seal', cost: `${coreCost} ADM`,
+                    label: T('info.coreArea', null, 'Сделать щитовой'),
+                    title: T('info.coreAreaTip', { cost: coreCost }, `Владейте всеми провинциями области. Стоимость: ${coreCost} УПР — растёт с каждым следующим жетоном.`) });
+            }
         }
         if (isDistant && active) {
             // rules/05: the die comes first; only then does a Territory light up.
@@ -1725,7 +1841,7 @@ const EUGame3D = {
         if (!this.view) return this.hud.toast('Нет соединения с сервером');
         const active = this._canInteract();
         if (action === 'center') return this._center();
-        if (action === 'bot') return this.client.send({ t: 'botTurn' });
+        if (action === 'bot') return this.client.send({ t: 'botTurnAll' });
         if (action === 'draw') return this.client.send({ t: 'drawCards' });
         if (action === 'collect') {
             const power = this._liveView?.income?.power;
@@ -1734,6 +1850,12 @@ const EUGame3D = {
         }
         if (action === 'phase') return this.client.send({ t: this.view.turn?.phase === 'peace' ? this.view.peace?.phaseCommand || 'peaceStep' : 'nextPhase' });
         if (action === 'pass') return this._order({ t: 'pass' });
+        if (action === 'explore') {
+            // A rolled die waits for its Territory; an unrolled one rolls now.
+            if ((this.view.explore || {}).number) return this._startAreaPick('explore');
+            return this._order({ t: 'explore' });
+        }
+        if (action === 'colonize') return this._startAreaPick('colonize');
         if (action === 'catalog') {
             if (this.hud.openCatalog) {
                 const ownArmies = (this.view.sieges?.armies || []).filter(a => a.mine);
@@ -1757,7 +1879,11 @@ const EUGame3D = {
         }
         if (action === 'siege') {
             const area = this.selectedArea || this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;
-            if (area) return this._order({ t: 'siege', where: area });
+            if (area) {
+                const besieged = (this.view?.sieges?.armies || []).find(a => a.mine && a.where === area);
+                if (besieged && this.hud.openSiege) { this.hud.openSiege(this.view, { where: area }); return; }
+                return this._order({ t: 'siege', where: area });
+            }
             return this._startAreaPick('siege');
         }
         if (action === 'naval') {

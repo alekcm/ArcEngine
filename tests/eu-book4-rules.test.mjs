@@ -976,9 +976,8 @@ test('367B: local markets have no payment and do not reward the active PR', () =
     assert.ok(other.towns.length); other.towns[0].unrest = true;
     beginEvent(P, '367B');
     success(answer(P, 'resolve', { pick: [P.s.contentEvent.question.choices[0].id] }));
-    const choices = P.s.contentEvent.question.choices;
-    assert.equal(choices.some(c => c.id === 'A'), false, 'cannot spend eight Ducats');
-    success(answer(P, 'B'));
+    // A costs eight Ducats the PR does not have (§16.3): with only "B" left the
+    // option question is no choice at all — it resolved itself, effects included.
     assert.equal(other.prestige, -1); assert.equal(other.ducats, 2);
     assert.equal(other.towns[0].unrest, false);
     assert.equal(actor.prestige, 0); assert.equal(actor.ducats, 10);

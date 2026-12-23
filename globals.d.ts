@@ -7,6 +7,23 @@ declare namespace BABYLON {
         /** Toon plugin (World3D.toon.register attaches it to every StandardMaterial). */
         arcToon?: ArcToonPlugin;
     }
+    /** Babylon's canvas abstraction; the board also draws text and curves the
+     *  stock interface omits. */
+    interface ICanvasRenderingContext {
+        textAlign: string;
+        textBaseline: string;
+        lineCap: string;
+        bezierCurveTo(cp1x: number, cp1y: number, cp2x: number, cp2y: number, x: number, y: number): void;
+    }
+}
+
+/** Legacy WebKit fullscreen prefixes (Safari) alongside the standard API. */
+interface Document {
+    webkitFullscreenElement?: Element | null;
+    webkitExitFullscreen?: () => Promise<void>;
+}
+interface HTMLElement {
+    webkitRequestFullscreen?: () => Promise<void>;
 }
 
 /** EUI18n.js — the EN/RU dictionary and switch (classic script global). */

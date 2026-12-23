@@ -788,6 +788,7 @@ const EUPresentation = {
         // The booklet's event swaps follow the seat list automatically; the player does not need to
         // read about them here, and every printed expansion is already part of the game.
         if (!facts.length) facts.push(v.group === 'bots' ? (ru ? 'Боты встают на место NPR по книге' : 'Bots replace NPRs as the booklet prints') : ru ? 'Меняет раскладку по книге сценариев' : 'Changes the table as the booklet prints');
+        /** @type {Array<[RegExp, (m: RegExpExecArray) => string]>} */
         const titles = [
             [/^(\d)-Player Variant.*$/i, m => ru ? `На ${m[1]} игроков` : `${m[1]} players`],
             [/^(\d)-player variant: (.+)$/i, m => ru ? `На ${m[1]} игроков: ${m[2].replace(/›/g, '')}` : `${m[1]} players: ${m[2]}`],
@@ -1238,7 +1239,25 @@ const EUPresentation = {
         const hasTerm = !!(G && G.get && G.get(term));
         return `<span class="eu-tok eu-tok-${tone} eu-tok-chip${hasTerm ? ' has-term' : ''}${cls ? ' ' + cls : ''}"${hasTerm ? ` data-term="${this.esc(term)}"` : ` title="${this.esc(tip)}"`} aria-label="${this.esc(amount == null ? tip : `${amount} ${tip}`)}">${val}${this.icon(glyph)}</span>`;
     },
-    /** Render a cost object ({ adm, dip, mil, ducats }) or compact cost string ("1 ADM + 2 д.") as inline icon chips. */
+    /** The cost-chip pass over ALREADY-escaped text: «2 DIP» / «11 дукатов»
+     *  become icon chips. Shared by costHtml and rich(). */
+    _costChips(s) {
+        const kindMap = {
+            ADM: 'adm', DIP: 'dip', MIL: 'mil', D: 'dip', M: 'mil', A: 'adm', MP: 'mp',
+            'УПР': 'adm', 'ДИП': 'dip', 'ВОЕН': 'mil',
+        };
+        const rx = /([+\-−]?\d+)\s*(?:(ADM|DIP|MIL|MP)\b|(УПР|ДИП|ВОЕН)(?=\s|$|[,.;:·/)+])|([ADM])(?=\s*\/|\b)|(дукатов|дуката|дукат|дук\.?|д\.|[Dd]ucats?)(?=\s|$|[,.;:·/)+]))|\b(ADM|DIP|MIL)\b|(дукатов|дук\.)(?=\s|$|[,.;:·/)+])/g;
+        return String(s).replace(rx, (m, n, mpLong, mpRu, mpShort, duc, bareMp, bareDuc) => {
+            if (mpLong) return this.mpChip(kindMap[mpLong], n);
+            if (mpRu) return this.mpChip(kindMap[mpRu], n);
+            if (mpShort) return this.mpChip(kindMap[mpShort], n);
+            if (duc) return this.mpChip('ducats', n);
+            if (bareMp) return this.mpChip(kindMap[bareMp], '');
+            if (bareDuc) return this.mpChip('ducats', '');
+            return m;
+        });
+    },
+    /** Render a cost object ({ adm, dip, mil, ducats }) or compact cost string as inline icon chips. */
     costHtml(spec) {
         if (spec == null || spec === '') return '';
         if (typeof spec === 'object') {
@@ -1248,21 +1267,7 @@ const EUPresentation = {
             }
             return parts.length ? `<span class="eu-cost">${parts.join('')}</span>` : '';
         }
-        const kindMap = {
-            ADM: 'adm', DIP: 'dip', MIL: 'mil', D: 'dip', M: 'mil', A: 'adm', MP: 'mp',
-            'УПР': 'adm', 'ДИП': 'dip', 'ВОЕН': 'mil',
-        };
-        const rx = /([+\-−]?\d+)\s*(?:(ADM|DIP|MIL|MP)\b|(УПР|ДИП|ВОЕН)(?=\s|$|[,.;:·/)+])|([ADM])(?=\s*\/|\b)|(дукатов|дуката|дукат|дук\.?|д\.|[Dd]ucats?)(?=\s|$|[,.;:·/)+]))|\b(ADM|DIP|MIL)\b|(дукатов|дук\.)(?=\s|$|[,.;:·/)+])/g;
-        const s = this.esc(String(spec)).replace(rx, (m, n, mpLong, mpRu, mpShort, duc, bareMp, bareDuc) => {
-            if (mpLong) return this.mpChip(kindMap[mpLong], n);
-            if (mpRu) return this.mpChip(kindMap[mpRu], n);
-            if (mpShort) return this.mpChip(kindMap[mpShort], n);
-            if (duc) return this.mpChip('ducats', n);
-            if (bareMp) return this.mpChip(kindMap[bareMp], '');
-            if (bareDuc) return this.mpChip('ducats', '');
-            return m;
-        });
-        return `<span class="eu-cost">${s}</span>`;
+        return `<span class="eu-cost">${this._costChips(this.esc(String(spec)))}</span>`;
     },
     /** Escape and render rules text with bold/italic/underline, [Token] SVG icons, and interactive glossary/map links. */
     rich(text, opts = {}) {
@@ -1272,6 +1277,9 @@ const EUPresentation = {
         s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
         s = s.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
         s = s.replace(/\[([^\]]+)\]/g, (_, tok) => this.tokenHtml(tok.replace(/&#39;/g, "'").replace(/&quot;/g, '"')));
+        // Icon-first costs: bare «2 DIP» / «11 дукатов» in any rich text become
+        // chips, so no hint spells the powers as plain letters.
+        s = this._costChips(s);
         if (!opts || opts.annotate !== false) {
             const G = this._glossary();
             if (G && G.annotateHtml) {

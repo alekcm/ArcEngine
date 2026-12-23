@@ -129,6 +129,35 @@ test('Боты: несложность и чужая команда не про�
     assert.equal(P.R.apply(state, { t: 'botTurn' }, { seat: 0 }).ok, true);
 });
 
+test('Боты: botTurnAll ведёт весь ход бота одним нажатием', () => {
+    const P = page();
+    const state = party(P);
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    // Like botTurn, the whole-turn Tick belongs to the host, not to the bot's seat.
+    assert.equal(P.R.apply(state, { t: 'botTurnAll' }, { seat: 2 }).ok, false);
+    const before = state.turn.seat;
+    const res = P.R.apply(state, { t: 'botTurnAll' }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    const data = log(res);
+    assert.equal(data.cmd, 'botTurnAll');
+    assert.equal(data.action, 'Turn');
+    assert.ok(data.steps >= 1, 'хотя бы один шаг сделан');
+    // The point of the command: after the single click the turn is handed on
+    // (or a question waits for a human) — the bot never keeps ticking alone.
+    assert.ok(state.turn.seat !== before || state.contentEvent,
+        `ход должен завершиться: seat ${before}→${state.turn.seat}, contentEvent=${!!state.contentEvent}`);
+    // Every step of the turn is in the journal; the command's own line is the
+    // meta wrapper (it carries cmd), exactly like botTurn's.
+    assert.equal(state.log.filter(e => e.data && e.data.cmd === 'botTurnAll').length, 1);
+    assert.ok(state.log.some(e => e.kind === 'bot' && e.data && !e.data.cmd), 'пошаговые записи бота на месте');
+    // A human's turn is refused with the same words as botTurn.
+    state.turn.seat = 0;
+    const refused = P.R.apply(state, { t: 'botTurnAll' }, { seat: 0 });
+    assert.equal(refused.ok, false);
+    assert.match(refused.reason, /ход не бота/);
+});
+
 // --- Bot Power -----------------------------------------------------------
 
 test('Боты: карта платит силу по колоде и заканчивает ход', () => {

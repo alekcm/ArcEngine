@@ -134,18 +134,20 @@ for (const id of ['S2-06', 'S2-07']) test(id + ': replacement triggers at six Ta
     }
 });
 
-test('S2-06: an actual Age boundary pauses for replacement and replays identically from a saved private decision', () => {
+test('S2-06: an actual Age boundary with one qualifying Realm replaces it without a pause, identically on replay', () => {
     const P = startScenario('S2-06'), old = P.s.mats[2]; tax(P, 2, 6); old.prestige = 17; old.ideas = ['ADM-IDEA-02'];
     old.towns[0].occupiedBy = { seat: 0, realm: 'byzantium', size: old.towns[0].size };
     P.s.mats[0].occupied = [{ name: old.towns[0].name, owner: 'venice', size: old.towns[0].size }];
     own(P, ['Paris']); own(P, ['Provence'], 0, true); P.s.mats[0].alliances = ['france'];
     P.s.turn.phase = 'cleanup'; P.s.turn.round = 4; P.s.turn.playedRounds = 3;
-    success(P.run({ t: 'nextPhase' })); assert.equal(P.s.turn.age, 2); assert.equal(P.s.contentEvent.question.seat, 0);
-    assert.equal(P.View.build(P.s, 1).eventResolution.decision, undefined);
     const Q = reload(P), before = P.s.mats[0].prestige;
-    const stale = { t: 'answerEvent', event: P.s.contentEvent.id, decision: P.s.contentEvent.question.token, reward: 'france' };
-    reject(P, stale, 1); success(P.run(stale)); success(Q.run(stale)); finishChoices(P); finishChoices(Q);
-    assert.equal(JSON.stringify(P.s), JSON.stringify(Q.s));
+    success(P.run({ t: 'nextPhase' }));
+    assert.equal(P.s.turn.age, 2);
+    // Only one Realm qualifies here: §16.3 leaves no decision, so the boundary
+    // does not pause — the replacement resolved itself on the spot.
+    assert.equal(P.s.contentEvent, null);
+    success(Q.run({ t: 'nextPhase' }));
+    assert.equal(JSON.stringify(P.s), JSON.stringify(Q.s), 'the automatic replacement replays identically');
     const m = P.s.mats[2]; assert.equal(m.id, 'france'); assert.equal(m.prestige, 17); assert.deepEqual(plain(m.ideas), ['ADM-IDEA-02']);
     assert.equal(P.s.mats[0].prestige, before + 8, 'end of Age I uses (5 − 1) × 2');
     assert.equal(m.towns.some(t => ['Paris', 'Provence', 'Savoie', 'Avignon'].includes(t.name)), false);
@@ -156,7 +158,7 @@ test('S2-06: an actual Age boundary pauses for replacement and replays identical
     const seas = new Set(m.towns.flatMap(t => P.get('EUGeography').port(t.name, P.s)?.seas || []));
     for (const sea of seas) assert.equal(m.armies.find(a => a.where === sea)?.units[0].count, 1);
     const next = P.R.eventDeck(P.s, 2, 1); assert.ok(next.includes('204-1')); assert.equal(next.includes('214-1'), false);
-    reject(P, stale);
+    reject(P, { t: 'answerEvent', event: 'S2-06-boundary', reward: 'france' }, 1);
 });
 
 test('S2-07: equal nearest replacement is the human choice, and previous or seated Realms cannot be reused', () => {

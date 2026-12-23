@@ -10,6 +10,7 @@ const EU_DATA = { realms: { realms: [
 ] } };
 globalThis.EU_DATA = EU_DATA;
 globalThis.EUPresentation = require('../js/eu/EUPresentation.js');
+globalThis.EUI18n = require('../js/eu/EUI18n.js');
 globalThis.EUNet = { seat: 0, code: 'TEST' };
 const EUGame3D = require('../js/eu/EUGame3D.js');
 
@@ -120,7 +121,8 @@ test('3D renderer consumes server views and sends recruit/move/end-turn intents 
     EUGame3D.applyView(view);
     assert.equal(c.calls.views.at(-1), view);
     assert.equal(c.calls.stats.at(-1).ducats, 80);
-    assert.equal(c.calls.stats.at(-1).army, 2);
+    // Army strength prints as «land units / land + reserve».
+    assert.equal(c.calls.stats.at(-1).army, '2/2');
     EUGame3D.action('end');
     EUGame3D.selected = 'London';
     EUGame3D.action('build');
@@ -248,7 +250,7 @@ test('host exposes the bot tick and closes orders after passing, even on a provi
     EUGame3D.select({ kind: 'province', name: 'London' });
     assert.deepEqual(c.calls.enabled.slice(-2), [{ action: 'siege', enabled: false }, { action: 'build', enabled: false }]);
     EUGame3D.action('bot');
-    assert.deepEqual(c.sent, [{ t: 'botTurn' }]);
+    assert.deepEqual(c.sent, [{ t: 'botTurnAll' }]);
 });
 
 test('card purchase and cleanup discard are distinct server intents', () => {
@@ -324,10 +326,10 @@ test('missing creation response eventually releases the lobby and reports the pr
     } finally {globalThis.setTimeout=original;}
 });
 
-test('resource shortage rejections are generic, other rejection reasons remain visible', () => {
+test('rejection toasts always carry the server\'s reason, resource shortage included', () => {
     const c=setup();
     c.client.callbacks.onReject({message:'нужно 2 военной власти'});
-    assert.equal(c.calls.toasts.at(-1),'Действие недоступно');
+    assert.equal(c.calls.toasts.at(-1),'нужно 2 военной власти');
     c.client.callbacks.onReject({message:'сейчас не ваш ход'});
     assert.equal(c.calls.toasts.at(-1),'сейчас не ваш ход');
 });

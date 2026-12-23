@@ -1583,10 +1583,10 @@ const EUApp = {
                 ? 'играем: ' + esc(current.id) + ' — ' + esc(current.title)
                 : 'Сценарий не выбран. Без него нет ни держав, ни стартовых миссий, ни колоды событий.'}</p>
             <div class="eu-scenario-options">${p.options.map(o => `<button type="button"
-                class="eu-scenario-option${o.id === p.current ? ' on' : ''}" data-scenario="${esc(o.id)}">
+                class="eu-scenario-option${o.id === p.current ? ' on' : ''}" data-scenario="${esc(o.id)}"${p.canChoose ? '' : ' disabled'}>
                 <b>${esc(o.id)}</b><span>${esc(o.title)}</span><small>${o.players} держав</small></button>`).join('')}</div>`;
         for (const btn of this.all(box, '[data-scenario]')) {
-            btn.addEventListener('click', () => this.cmd('setScenario', { id: btn.dataset.scenario }));
+            btn.addEventListener('click', () => { if (p.canChoose) this.cmd('setScenario', { id: btn.dataset.scenario }); });
         }
         return box;
     },
@@ -2157,11 +2157,11 @@ const EUApp = {
             const step = document.createElement('button');
             step.type = 'button';
             step.className = 'eu-btn primary';
-            step.textContent = 'Шаг бота';
+            step.textContent = 'Следующий ход';
             step.disabled = !b.canStep;
-            step.title = b.canStep ? 'один шаг по напечатанной схеме'
-                : 'шаг бота — в фазе действий, когда ход у бота';
-            step.addEventListener('click', () => this.cmd('botTurn'));
+            step.title = b.canStep ? 'весь ход по напечатанной схеме, одним нажатием'
+                : 'ход бота — в фазе действий, когда ход у бота';
+            step.addEventListener('click', () => this.cmd('botTurnAll'));
             bar.appendChild(step);
             wrap.appendChild(bar);
         }
