@@ -224,6 +224,7 @@ const EUGame3D = {
         if (hud.onContent) hud.onContent(command => this._order(command));
         world.onSelect(meta => this.select(meta));
         if (world.onHover && hud.showHover) world.onHover((p, point, row) => hud.showHover(p, point, row));
+        hud.onHoverDismiss = () => world._hover(null, null);
         if (world.onCancel) world.onCancel(() => { if (hud._onViewAction) hud._onViewAction('cancel'); });
         // The lobby frame depends on the window: a resize (or the first real
         // layout after load) frames the Scenario's theatre again.

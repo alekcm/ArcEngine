@@ -28,7 +28,7 @@ const EUWorld3D = {
     _worldMode: false, _schematic: false, _cityParts: [], _portTokens: {},
     _modelTemplates: {}, _modelLoads: {}, _ownerRows: new Map(),
     _selectCb: null, _hoverCb: null, _selectRing: null, _hoverRing: null, _highlight: null,
-    _selection: null, _selectionArea: null, _hoverName: null, _moveMarks: [], _moveNames: new Set(), _movePreview: false,
+    _selection: null, _selectionArea: null, _hoverName: null, _hoverTimer: null, _hoverPending: null, _hoverShownKey: null, _hoverAnchor: null, _moveMarks: [], _moveNames: new Set(), _movePreview: false,
     _navalMarks: [], _navalLabels: [], _pulseMeshes: [], _selectedTokenKey: null, _canAct: false, _canvas: null,
     _focusTween: null, _homeView: null, _homeInitialized: false, _labelRoot: null, _labels: [],
     _occupationMarks: new Map(), _siegeLadders: new Map(), _resourceTokens: new Map(), _landTexture: null, _distantOverviewCities: {},
@@ -84,13 +84,14 @@ const EUWorld3D = {
         let down = null;
         canvas.addEventListener('pointerdown', event => {
             down = { x: event.clientX, y: event.clientY, button: event.button };
+            this._cancelHoverDwell(true);
             this._focusTween = null;
             canvas.classList.add('dragging');
         });
         const stopDrag = () => canvas.classList.remove('dragging');
         canvas.addEventListener('pointerup', stopDrag);
         canvas.addEventListener('pointercancel', stopDrag);
-        canvas.addEventListener('pointerleave', () => { stopDrag(); canvas.classList.remove('pointer'); this._hover(null); });
+        canvas.addEventListener('pointerleave', () => { stopDrag(); canvas.classList.remove('pointer'); this._hoverLeave(); });
         canvas.addEventListener('wheel', () => { this._focusTween = null; }, { passive: true });
         canvas.addEventListener('contextmenu', event => event.preventDefault());
         scene.onPointerObservable.add(info => {
@@ -640,7 +641,7 @@ const EUWorld3D = {
                     if (this._selectCb) this._selectCb(marker.metadata);
                 });
                 labelRec.el.addEventListener('mouseenter', event => this._hover(marker.metadata, event));
-                labelRec.el.addEventListener('mouseleave', () => this._hover(null, null));
+                labelRec.el.addEventListener('mouseleave', () => this._hoverLeave());
             }
             this._tradeNodes.set(key, {
                 id: key, name: node.name, maritime, distant,
@@ -2215,7 +2216,51 @@ const EUWorld3D = {
         return this._atlas.areas?.[area] || null;
     },
 
+    _hoverKeyOf(meta) {
+        if (!meta) return null;
+        meta = this._resolveDistantArea(meta);
+        if (!meta) return null;
+        if (meta.kind === 'tradeNode') return 'trade:' + meta.id;
+        if (meta.kind === 'navalTarget') return 'naval:' + meta.to;
+        if (meta.kind === 'token' && meta.token) { const t = meta.token; return `token:${t.type}:${t.realm}:${t.area}`; }
+        const name = typeof meta === 'string' ? meta : meta.kind === 'province' ? meta.name : meta.token && meta.token.province;
+        const city = name && this._map && this._map.provinceByName[name];
+        return name || (city ? city.area : meta.kind === 'area' ? meta.name : null);
+    },
+    _cancelHoverDwell(hideShown = false) {
+        if (this._hoverTimer) { clearTimeout(this._hoverTimer); this._hoverTimer = null; }
+        this._hoverPending = null; this._hoverAnchor = null;
+        if (hideShown && this._hoverShownKey) { this._hoverShownKey = null; this._emitHover(null, null); }
+    },
+    _hoverLeave() { this._cancelHoverDwell(false); },
+    // Hover info appears only after the cursor rests ~1s on one target; the box
+    // then stays put (sticky) and hides as soon as the cursor moves off again.
+    // Sweeping the cursor therefore never rebuilds the info DOM or the ring.
     _hover(meta, event) {
+        if (!meta) { this._cancelHoverDwell(true); return; }
+        const key = this._hoverKeyOf(meta);
+        if (!key) { this._cancelHoverDwell(true); return; }
+        const pos = event && Number.isFinite(event.clientX) ? { x: event.clientX, y: event.clientY } : null;
+        const a = this._hoverAnchor;
+        const near = a && pos && Math.hypot(pos.x - a.x, pos.y - a.y) <= 6;
+        if (near && ((this._hoverPending && this._hoverPending.key === key) || this._hoverShownKey === key)) {
+            if (this._hoverPending) this._hoverPending.event = event || this._hoverPending.event;
+            return;
+        }
+        // A shown window is sticky: it stays until the HUD watchdog sees the
+        // cursor leave its rect (or a fresh dwell replaces it), so the reader
+        // can move into the window without losing it.
+        this._cancelHoverDwell(false);
+        this._hoverPending = { meta, event, key };
+        this._hoverAnchor = pos;
+        this._hoverTimer = setTimeout(() => {
+            this._hoverTimer = null;
+            const pending = this._hoverPending; if (!pending) return;
+            this._hoverShownKey = pending.key;
+            this._emitHover(pending.meta, pending.event);
+        }, 1000);
+    },
+    _emitHover(meta, event) {
         meta = this._resolveDistantArea(meta);
         if (meta && meta.kind === 'tradeNode') {
             const key = 'trade:' + meta.id;
@@ -2288,6 +2333,7 @@ const EUWorld3D = {
         if (this._selectRing) this._selectRing.dispose(); this._selectRing = null;
         if (this._hoverRing) this._hoverRing.dispose(); this._hoverRing = null;
         this._hoverName = null;
+        this._cancelHoverDwell(true);
         this._lastPose = '';
         const outline = this._areaOutline(area);
         if (!outline) return;
@@ -2719,7 +2765,7 @@ const EUWorld3D = {
         el.addEventListener('click', event => { event.stopPropagation(); if (this._selectCb) this._selectCb({ kind: 'token', token: rec.meta }); });
         el.addEventListener('mouseenter', event => this._hover({ kind: 'token', token: rec.meta }, event));
         el.addEventListener('mousemove', event => this._hover({ kind: 'token', token: rec.meta }, event));
-        el.addEventListener('mouseleave', () => this._hover(null));
+        el.addEventListener('mouseleave', () => this._hoverLeave());
         this._refreshStandard(rec); this._scaleUnitForOverview(rec); this._attachModel(rec); return rec;
     },
 

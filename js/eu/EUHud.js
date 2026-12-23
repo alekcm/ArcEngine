@@ -3600,7 +3600,22 @@ const EUHud = {
     },
     showHover(province, position, row) {
         const el = this._els.hover;
-        if (!province || !position || this._els.dialog.open) { el.hidden = true; return; }
+        if (!this._hoverWatchdog) {
+            this._hoverWatchdog = true;
+            document.addEventListener('pointermove', e => {
+                const box = this._els.hover, r = this._hoverRect;
+                if (!r || !box || box.hidden) return;
+                const inside = e.clientX >= r.left - 12 && e.clientX <= r.right + 12 && e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12;
+                if (inside) { this._hoverEntered = true; return; }
+                const a = this._hoverAnchorHud;
+                const nearAnchor = a && Math.hypot(e.clientX - a.x, e.clientY - a.y) <= 48;
+                if (this._hoverEntered || !nearAnchor) {
+                    box.hidden = true; this._hoverRect = null; this._hoverShowKey = null; this._hoverEntered = false;
+                    if (typeof this.onHoverDismiss === 'function') this.onHoverDismiss();
+                }
+            }, { passive: true });
+        }
+        if (!province || !position || this._els.dialog.open) { el.hidden = true; this._hoverShowKey = null; this._hoverRect = null; return; }
         const P = EUPresentation, L = (key, vars) => t(key, vars);
         const stripDot = s => String(s || '').replace(/^\s*·\s*/, '');
         const place = (h = 140) => {
@@ -3608,7 +3623,16 @@ const EUHud = {
             const x = Math.min(window.innerWidth - 275, Math.max(8, position.x + 18));
             const y = Math.min(window.innerHeight - h, Math.max(80, position.y + 18));
             el.style.transform = `translate(${x}px,${y}px)`;
+            this._hoverRect = el.getBoundingClientRect();
+            this._hoverAnchorHud = { x: position.x, y: position.y };
+            this._hoverEntered = false;
         };
+        const showKey = province.kind === 'token' && province.token ? `t|${province.token.type}|${province.token.realm}|${province.token.area}|${province.token.count}|${province.token.strength}|${province.token.mine}`
+            : province.kind === 'navalTarget' ? `n|${province.to}|${province.slots}|${province.battle}`
+            : province.kind === 'tradeNode' ? `tn|${province.id}|${(province.merchants || []).map(m => m.used ? 1 : 0).join('')}|${(province.zones || []).map(z => `${z.ships}/${z.slots}`).join(',')}|${province.pirates}`
+            : `p|${province.kind}|${province.name || ''}|${province.area || ''}|${province.offLimits}|${province.layer}|${row ? (row.owner === 'npr' ? row.npr : row.owner) : ''}`;
+        if (showKey === this._hoverShowKey && !el.hidden) return;
+        this._hoverShowKey = showKey;
         if (province.kind === 'token' && province.token) {
             const tk = province.token;
             const isNavy = tk.type === 'navy';
