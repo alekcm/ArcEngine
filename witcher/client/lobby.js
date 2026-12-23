@@ -9,6 +9,7 @@ import { TRAIL_PARTS } from '/shared/data/trail-data.mjs';
 import { LEGENDS } from '/shared/data/gen-data.mjs';
 import { ARMOR, SOLO_MOVES, SOLO_NAME, legendOpts } from '/shared/data/legend-data.mjs';
 import { openViewer } from './hud.js';
+import { Preview } from './board.js';
 import { schoolInfoHtml } from './character-info.js';
 
 let preview = null;
