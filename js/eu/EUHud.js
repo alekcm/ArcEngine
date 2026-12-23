@@ -415,6 +415,8 @@ const EUHud = {
         if (d.lang && typeof EUI18n !== 'undefined' && EUI18n.set) { EUI18n.set(d.lang); this._repaintLanguage(); return; }
         if (d.language) { this._repaintLanguage(); return; }
         // A second press on the chosen tile releases the Realm (so two people can swap).
+        // A DNPR button toggles the minor faction; it never seats the player.
+        if (d.realmPick && (this._dnprListNow || []).some(x => x.realm === d.realmPick)) { this._toggleDnpr(d.realmPick); return; }
         if (d.realmPick) { if (d.realmPick === this._realmChoice) this._dropRealm(); else this._chooseRealm(d.realmPick); }
         if (d.scenarioFilter) { this._setScenarioFilter(d.scenarioFilter); return; }
         if (d.scenarioPick) { this._selectScenario(d.scenarioPick, true); return; }
@@ -591,7 +593,7 @@ const EUHud = {
 
     _dropRealm(notify = true) {
         this._realmChoice = null; this._els.lobbyRealm.value = '';
-        this.root.querySelectorAll('[data-realm-pick]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+        this.root.querySelectorAll('[data-realm-pick]').forEach(b => { if (!b.classList.contains('dnpr-pick')) b.setAttribute('aria-pressed', 'false'); });
         this.root.querySelector('[data-lobby-shield]').innerHTML = '';
         this.root.querySelector('[data-lobby-title]').textContent = t('lobby.noRealm');
         this.root.querySelector('[data-lobby-dynasty]').textContent = t('lobby.noRealmHint');
@@ -1446,8 +1448,13 @@ const EUHud = {
             option.textContent = this._lobbyRealmName(option.value) + (isDnpr ? L('lobby.dnprTag') : scenario.requiredBots?.includes(option.value) ? L('lobby.botTag') : taken.has(option.value) ? L('lobby.takenTag') : '');
         }
         this.root.querySelectorAll('[data-realm-pick]').forEach(b => {
-            b.disabled = b.classList.contains('dnpr-inactive') || this._els.lobbyRealm.disabled || taken.has(b.dataset.realmPick) || scenario.requiredBots?.includes(b.dataset.realmPick);
-            b.title = b.classList.contains('dnpr-inactive') ? L('lobby.dnprTag') : taken.has(b.dataset.realmPick) ? L('lobby.occupied') : P.realm(b.dataset.realmPick);
+            const isDnpr = b.classList.contains('dnpr-pick');
+            b.disabled = isDnpr
+                ? (b.classList.contains('dnpr-forced') || this._els.lobbyRealm.disabled || !!(hasRoom && !host))
+                : (this._els.lobbyRealm.disabled || taken.has(b.dataset.realmPick) || scenario.requiredBots?.includes(b.dataset.realmPick));
+            b.title = isDnpr
+                ? (b.classList.contains('dnpr-forced') ? L('lobby.dnprForced') : b.classList.contains('dnpr-on') ? L('lobby.dnprOn') : L('lobby.dnprOff'))
+                : taken.has(b.dataset.realmPick) ? L('lobby.occupied') : P.realm(b.dataset.realmPick);
         });
         if (supported && mine && mine.realm && mine.realm !== this._realmChoice) this._chooseRealm(mine.realm, false);
         else if (!mine?.realm && taken.has(this._realmChoice)) {
@@ -1656,7 +1663,11 @@ const EUHud = {
             this._els.lobbyRealm.appendChild(option);
         }
         this.root.querySelector('.realm-choices').innerHTML = roster.map(id => `<button data-realm-pick="${id}" aria-pressed="false" ${requiredBots.includes(id) ? 'disabled' : ''}>${P.shield(id)}<span>${P.esc(this._lobbyRealmName(id))}${requiredBots.includes(id) ? L('lobby.botTag') : ''}</span></button>`).join('')
-            + dnprList.map(d => `<button data-realm-pick="${d.realm}" disabled class="dnpr-inactive" aria-disabled="true">${P.shield(d.realm, 'dnpr-btn-shield')}<span>${P.esc(this._lobbyRealmName(d.realm))}${L('lobby.dnprTag')}</span></button>`).join('');
+            + dnprList.map(d => {
+                const on = !!(this._dnprChoice && this._dnprChoice.has(d.realm));
+                const title = d.forced ? L('lobby.dnprForced') : on ? L('lobby.dnprOn') : L('lobby.dnprOff');
+                return `<button data-realm-pick="${d.realm}" class="dnpr-pick ${on ? 'dnpr-on' : 'dnpr-off'}${d.forced ? ' dnpr-forced' : ''}" aria-pressed="${on}" title="${P.esc(title)}"><span class="dnpr-check" aria-hidden="true">${on ? '✓' : ''}</span>${P.shield(d.realm, 'dnpr-btn-shield')}<span>${P.esc(this._lobbyRealmName(d.realm))}${L('lobby.dnprTag')}</span></button>`;
+            }).join('');
         if (this._realmChoice && (!roster.includes(this._realmChoice) || requiredBots.includes(this._realmChoice))) this._realmChoice = roster.find(r => !requiredBots.includes(r));
         this._chooseRealm(this._realmChoice, false);
     },
@@ -1706,28 +1717,46 @@ const EUHud = {
         const ticked = this._dnprChoice && sc && this._dnprFor === sc.id ? this._dnprChoice : null;
         return this._lobbyDnprList(sc, picked).filter(d => d.forced || !ticked || ticked.has(d.realm)).map(d => d.realm);
     },
-    /** Стартовые DNPR сценария: кнопки-галочки в лобби. По умолчанию включены
-     *  все напечатанные страницей; выбор хоста уходит серверу как opts.dnprs. */
+    /** DNPR toggles live on the Realm buttons in the choice grid (checkbox
+     *  + light-green background), not in a separate section. The effective
+     *  list is the Scenario-printed DNPRs with variants applied; by default
+     *  exactly the book-printed ones (plus variant-forced) are included. */
     _renderLobbyDnprs(sc) {
-        const P = EUPresentation, L = (key, vars) => t(key, vars);
-        const box = this.root.querySelector('#eu-scenario-dnprs');
-        if (!box || !sc) return;
-        const printed = sc.dynamicNprs || [];
-        this._dnprPrinted = printed;
+        const box = this.root && this.root.querySelector('#eu-scenario-dnprs');
+        if (!sc) return;
+        const list = this._lobbyDnprList(sc, this._variantChoice || []);
+        this._dnprListNow = list;
+        this._dnprPrinted = sc.dynamicNprs || [];
         this._dnprScenario = sc;
         if (!this._dnprChoice || this._dnprFor !== sc.id) {
-            this._dnprChoice = new Set(printed.map(r => r.realm));
+            this._dnprChoice = new Set(list.map(d => d.realm));
             this._dnprFor = sc.id;
             this._dnprTouched = false;
+        } else {
+            // Variants changed the effective list: drop what is gone, keep
+            // forced DNPRs on, and start newly appearing DNPRs included.
+            const keep = new Set(list.map(d => d.realm));
+            const seen = this._dnprSeen || new Set();
+            this._dnprChoice = new Set([...this._dnprChoice].filter(r => keep.has(r)));
+            for (const d of list) if (d.forced || !seen.has(d.realm)) this._dnprChoice.add(d.realm);
         }
-        box.hidden = !printed.length;
-        box.innerHTML = printed.length ? `<div class="section-heading"><span data-term="dnpr">${P.esc(L('lobby.dnprs'))}</span></div><div class="variant-choices">${printed.map(r => `<button type="button" data-dnpr-pick="${P.esc(r.realm)}" aria-pressed="${this._dnprChoice.has(r.realm)}"><span class="variant-body">${P.shield(r.realm, 'dnpr-btn-shield')}<b>${P.esc(this._lobbyRealmName(r.realm))}</b><small class="variant-facts">${P.esc(r.colour || '')}</small></span></button>`).join('')}</div>` : '';
+        this._dnprSeen = new Set(list.map(d => d.realm));
+        if (box) { box.hidden = true; box.innerHTML = ''; }
     },
     _toggleDnpr(realm) {
-        if (!this._dnprChoice || !this._dnprPrinted.some(r => r.realm === realm)) return;
+        const entry = (this._dnprListNow || []).find(d => d.realm === realm);
+        if (!entry || entry.forced || !this._dnprChoice) return;
         if (this._dnprChoice.has(realm)) this._dnprChoice.delete(realm); else this._dnprChoice.add(realm);
         this._dnprTouched = true;
-        this._renderLobbyDnprs(this._dnprScenario);
+        const on = this._dnprChoice.has(realm), L = key => t(key);
+        this.root.querySelectorAll(`[data-realm-pick="${realm}"]`).forEach(b => {
+            b.classList.toggle('dnpr-on', on);
+            b.classList.toggle('dnpr-off', !on);
+            b.setAttribute('aria-pressed', String(on));
+            b.title = on ? L('lobby.dnprOn') : L('lobby.dnprOff');
+            const chk = b.querySelector('.dnpr-check');
+            if (chk) chk.textContent = on ? '✓' : '';
+        });
         if (this._lobbyConnected && this._onLobby) this._onLobby('dnprs', this._dnprsPayload());
         if (this._lobbyPreview && this._dnprScenario) {
             this._lobbyPreview.dnprs = this._lobbyDnprPaint(this._dnprScenario, this._variantChoice || []);
@@ -1736,10 +1765,15 @@ const EUHud = {
     },
     _dnprsPayload() {
         if (!this._dnprTouched) return null;
-        const printed = this._dnprPrinted || [];
-        const dnprs = printed.filter(r => this._dnprChoice && this._dnprChoice.has(r.realm)).map(r => r.realm);
+        const list = this._dnprListNow || [];
+        const dnprs = list.filter(d => this._dnprChoice && this._dnprChoice.has(d.realm)).map(d => d.realm);
         const colours = {};
-        for (const r of printed) if (dnprs.includes(r.realm) && r.colour) colours[r.realm] = r.colour;
+        for (const r of this._dnprPrinted || []) if (dnprs.includes(r.realm) && r.colour) colours[r.realm] = r.colour;
+        const sc = this._dnprScenario;
+        for (const id of this._variantChoice || []) {
+            const v = sc && (sc.variants || []).find(x => x.id === id);
+            for (const r of (v && v.dnprs) || []) if (dnprs.includes(r.realm) && r.colour) colours[r.realm] = r.colour;
+        }
         return { on: dnprs.length > 0, dnprs, colours };
     },
     /** Optional Rules offered for every Scenario (always the core codes,

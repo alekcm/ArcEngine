@@ -1557,6 +1557,12 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .variant-body .variant-facts { display: block; font-size: 9.5px; line-height: 1.4; color: #b7c3ad; }
 .variant-info { margin-left: 5px; color: #c7b07a; cursor: help; font-style: normal; }
 .realm-choices button.dnpr-inactive { opacity: .55; filter: grayscale(.75); cursor: default; }
+.realm-choices button.dnpr-pick { cursor: pointer; position: relative; }
+.realm-choices button.dnpr-pick .dnpr-check { width: 14px; height: 14px; border: 1.5px solid currentColor; border-radius: 2px; display: flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1; font-weight: bold; }
+.realm-choices button.dnpr-on { background: #bfd9a8; border-color: #7fae62; color: #22331a; }
+.realm-choices button.dnpr-on:hover { background: #cde6b6; border-color: #7fae62; }
+.realm-choices button.dnpr-off { opacity: .6; filter: grayscale(.6); }
+.realm-choices button.dnpr-forced { cursor: default; }
 .variant-body .variant-req { display: block; font-size: 8.5px; color: #cbb685; font-style: italic; }
 /* Realm setup over the open map, once the lobby is done. */
 #eu-hud.in-setup > :not(#eu-setup):not(#eu-view-tools):not(#eu-layer-legend):not(#eu-card-dialog):not(#eu-reference-card):not(#eu-toast):not(#eu-codex-tip) { display: none !important; }
