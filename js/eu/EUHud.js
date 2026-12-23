@@ -158,6 +158,7 @@ const EUHud = {
                     <div class="scenario-variants" id="eu-scenario-variants" hidden></div>
                     <div class="scenario-dnprs" id="eu-scenario-dnprs" hidden></div>
                     <div class="scenario-dnprs" id="eu-scenario-optional" hidden></div>
+                    <div class="scenario-setup-changes" id="eu-scenario-setup-changes"></div>
                     <button data-lobby-scenario-apply class="scenario-apply" hidden>Применить S2-01 к комнате</button>
                     <h2 data-i18n="lobby.chooseRealm">Выберите державу</h2><p class="lobby-intro" data-i18n="lobby.rosterIntro">Состав стола в порядке хода.</p>
                     <div class="realm-choices" role="group" aria-label="${esc(L('lobby.realmGroup'))}">${campaign.realms.map(id => `<button data-realm-pick="${id}" aria-pressed="${id === 'england'}">${P.shield(id)}<span>${esc(P.realm(id))}</span></button>`).join('')}</div>
@@ -418,6 +419,7 @@ const EUHud = {
         if (d.scenarioFilter) { this._setScenarioFilter(d.scenarioFilter); return; }
         if (d.scenarioPick) { this._selectScenario(d.scenarioPick, true); return; }
         if (d.variantPick) { this._toggleVariant(d.variantPick); return; }
+        if ('setupChanges' in d) { this._openSetupChanges(); return; }
         if (d.dnprPick) { this._toggleDnpr(d.dnprPick); return; }
         if (d.orPick) { this._toggleOptionalRule(d.orPick); return; }
         if ('lobbyBackground' in d) {
@@ -1613,6 +1615,8 @@ const EUHud = {
         if (capBold && info) capBold.textContent = info.hook;
         const brief = P.scenarioBrief ? P.scenarioBrief(sc.id) : null;
         if (this._els.lobbyBrief) this._els.lobbyBrief.innerHTML = brief ? `<div class="brief-goal"><span>${P.esc(L('lobby.goal'))}</span><b>${P.rich(brief.goal)}</b></div>${brief.rules.length ? `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><ul>${brief.rules.map(r => `<li>${P.rich(r)}</li>`).join('')}</ul></div>` : `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><p>${P.esc(L('lobby.noSpecialRules'))}</p></div>`}${sc.rules && sc.rules.board === 'hre-italy' ? `<div class="brief-rules"><span>${P.esc(L('lobby.boardHre'))}</span><p><span data-term="hreItalyBoard">${P.esc(L('lobby.boardHreText'))}</span></p></div>` : ''}${(sc.notes || []).length ? `<div class="brief-rules"><span>${P.esc(L('lobby.background'))}</span>${sc.notes.map(n => `<p>${P.rich(n)}</p>`).join('')}</div>` : ''}` : '';
+        const setupBox = this.root.querySelector('#eu-scenario-setup-changes');
+        if (setupBox) setupBox.innerHTML = `<button type="button" class="setup-changes-btn" data-setup-changes>${P.esc(L('lobby.setupChanges'))}</button>`;
         const variants = (sc.variants || []).filter(v => !v.manual || v.notes?.length);
         const picked = (this._variantChoice || []).filter(id => variants.some(v => v.id === id));
         const renderKey = sc.id + '|' + picked.join(',');
@@ -1654,6 +1658,23 @@ const EUHud = {
             + dnprList.map(d => `<button data-realm-pick="${d.realm}" disabled class="dnpr-inactive" aria-disabled="true">${P.shield(d.realm, 'dnpr-btn-shield')}<span>${P.esc(this._lobbyRealmName(d.realm))}${L('lobby.dnprTag')}</span></button>`).join('');
         if (this._realmChoice && (!roster.includes(this._realmChoice) || requiredBots.includes(this._realmChoice))) this._realmChoice = roster.find(r => !requiredBots.includes(r));
         this._chooseRealm(this._realmChoice, false);
+    },
+    /** «ВСЕ изменения в подготовке этого сценария»: merged record vs the base page. */
+    _openSetupChanges() {
+        const L = key => t(key);
+        const sc = EU_DATA.scenarios.scenarios.find(s => s.id === this._scenarioChoice);
+        if (!sc || !this._els.dialog || !this._els.dialogBody) return;
+        const picked = (this._variantChoice || []).filter(id => (sc.variants || []).some(v => v.id === id));
+        const merged = EURules.scenarioOf({ opts: { scenario: sc.id, variants: picked } }) || sc;
+        const bullets = EURules.setupChangeBullets(merged, picked.length ? sc : null);
+        const P = EUPresentation;
+        const variantNotes = picked.map(id => {
+            const v = (sc.variants || []).find(x => x.id === id);
+            return v ? `<b>${P.esc(v.title || v.id)}</b>${(v.notes || []).length ? ': ' + v.notes.map(n => P.rich(n)).join(' ') : ''}` : '';
+        }).filter(Boolean);
+        this._dialogCard = null; this._dialogKind = null;
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">${P.esc(L('lobby.setupChangesEyebrow'))}</span><h2 id="eu-dialog-title">${P.esc(sc.id)} · ${P.esc(P.scenarioShortTitle ? P.scenarioShortTitle(sc.id, sc.title) : P.scenario(sc.id, sc.title))}</h2><div class="rules-text">${bullets.length ? '<ul>' + bullets.map(b => `<li>${P.esc(b)}</li>`).join('') + '</ul>' : `<p>${P.esc(L('lobby.setupChangesEmpty'))}</p>`}${variantNotes.length ? `<h3>${P.esc(L('lobby.setupChangesVariants'))}</h3>` + variantNotes.map(n => `<p>${n}</p>`).join('') : ''}</div></div>`;
+        if (!this._els.dialog.open) this._els.dialog.showModal();
     },
     /** Tick or untick one printed variant; variants of one group exclude each other. */
     _toggleVariant(id) {
