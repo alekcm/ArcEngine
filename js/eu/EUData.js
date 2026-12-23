@@ -126962,6 +126962,9 @@ const EU_DATA = {
               "group": "events",
               "source": "dd/dd-variants.md",
               "requires": "defyingDestiny",
+              "rules": {
+                "allowDdEvents": true
+              },
               "events": {
                 "1": {
                   "add": null,
@@ -133062,6 +133065,9 @@ const EU_DATA = {
               "group": "events",
               "source": "dd/dd-variants.md",
               "requires": "defyingDestiny",
+              "rules": {
+                "allowDdEvents": true
+              },
               "events": {
                 "1": {
                   "add": null,
@@ -143501,6 +143507,9 @@ const EU_DATA = {
               "group": "events",
               "source": "dd/dd-variants.md",
               "requires": "defyingDestiny",
+              "rules": {
+                "allowDdEvents": true
+              },
               "events": {
                 "1": {
                   "add": null,
@@ -146022,6 +146031,7 @@ const EU_DATA = {
               "source": "dd/dd-variants.md",
               "requires": "defyingDestiny",
               "rules": {
+                "allowDdEvents": true,
                 "noPlusOneEvent": false,
                 "eventDisplay": null,
                 "extraActionCards": false
@@ -151492,7 +151502,6 @@ const EU_DATA = {
               "T07-1",
               "T20-1",
               "T22-1",
-              "T09-1",
               "T12-3",
               "T16-1"
             ],

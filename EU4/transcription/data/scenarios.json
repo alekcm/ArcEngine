@@ -1932,7 +1932,10 @@
           },
           "notes": [
             "Keep all Realm-specific Events, but use these A- and B-Events instead. Age IV cards are listed for a game that continues that far."
-          ]
+          ],
+          "rules": {
+            "allowDdEvents": true
+          }
         },
         {
           "id": "fp1",
@@ -8088,7 +8091,10 @@
           },
           "notes": [
             "Keep all Realm-specific Events, but use these A- and B-Events instead. Where the page prints \"or\" (166B or 168B; 14A-2 or 14A-4; 162B or 170B; 252B or 253B) the first card is used."
-          ]
+          ],
+          "rules": {
+            "allowDdEvents": true
+          }
         },
         {
           "id": "fp1",
@@ -18445,6 +18451,9 @@
                 ]
               }
             }
+          },
+          "rules": {
+            "allowDdEvents": true
           }
         },
         {
@@ -20883,7 +20892,8 @@
           "rules": {
             "noPlusOneEvent": false,
             "eventDisplay": null,
-            "extraActionCards": false
+            "extraActionCards": false,
+            "allowDdEvents": true
           },
           "events": {
             "1": {
@@ -26243,7 +26253,6 @@
           "T07-1",
           "T20-1",
           "T22-1",
-          "T09-1",
           "T12-3",
           "T16-1"
         ],
