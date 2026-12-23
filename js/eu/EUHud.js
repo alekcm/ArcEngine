@@ -2617,7 +2617,15 @@ const EUHud = {
             }
         }
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
-        const key = JSON.stringify([list, this._keepCost, phase, lang, flow]);
+        // §5.2 Appoint shortcut state: the hand button mirrors the court
+        // panel's gates, so its inputs join the key — a pass, an open battle
+        // or a spent price would otherwise leave the button stale.
+        const aptSeat = this._mySeat(this._view);
+        const aptMat = aptSeat != null && this._view && this._view.mats ? this._view.mats[aptSeat] : null;
+        const aptOpen = !!((this._view && this._view.battles) || []).some(b => b && b.open);
+        const aptSetup = phase === 'draw' && (!flow || (flow.canKeep ?? (flow.stage === 'settle'))) && !!flow?.initial;
+        const aptKey = JSON.stringify([aptOpen, aptMat ? [!!aptMat.hasPassed, aptMat.ducats, aptMat.monarch ? aptMat.monarch.mil : null, !!aptMat.general, !!aptMat.admiral, (aptMat.advisors || []).map(a => String((a && a.type) || '').toLowerCase()).sort().join('|')] : null]);
+        const key = JSON.stringify([list, this._keepCost, phase, lang, flow, aptKey]);
         if (key === this._handKey) return; this._handKey = key;
         const P = EUPresentation;
         const cleanup = phase === 'cleanup';
@@ -2643,6 +2651,32 @@ const EUHud = {
             const isPlayable = !!(card.paid && card.canPlay);
             const battleOnly = card.type === 'Battle Action' && card.group !== 'MIL-10' && !card.id?.startsWith('MIL-10-');
             const cls = !card.paid ? 'unpaid' : isPlayable ? 'playable' : '';
+            // §5.2 Appoint shortcut — the same minor action the card dialog and
+            // the court panel offer, reachable without leaving the hand. The role
+            // follows the free command slot (the server accepts as:'admiral' with
+            // no battle; only the battle window sends it today). Own row under the
+            // actions row: inside that row the narrow last-child rule would crush
+            // the button.
+            let aptRow = '';
+            if (ch && ch.kind && ch.name) {
+                const aptIsAdv = ch.kind === 'advisor';
+                const aptCost = aptIsAdv ? (ch.upkeep || 0) : (ch.appoint || 0);
+                const aptRole = aptIsAdv ? 'advisor' : !aptMat || !aptMat.general ? 'general' : !aptMat.admiral ? 'admiral' : '';
+                const aptWhy = !(phase === 'action' || aptSetup) ? 'Назначение доступно в фазе действий.'
+                    : aptMat && aptMat.hasPassed ? 'После паса назначение недоступно.'
+                    : aptOpen ? 'Сначала завершите бой.'
+                    : aptIsAdv && aptMat && (aptMat.advisors || []).some(a => String((a && a.type) || '').toLowerCase() === String(ch.type || '').toLowerCase()) ? 'Советник этого типа уже назначен.'
+                    : !aptIsAdv && ch.appoint == null ? 'Этот персонаж не может быть назначен полководцем.'
+                    : !aptIsAdv && !aptRole ? 'Сначала снимите действующего полководца.'
+                    : '';
+                // Price short keeps the server's forward phrasing («нужно 2 дуката»);
+                // «недостаточно»/«не хватает» are banned in this UI.
+                const aptShort = !aptWhy && aptMat ? (aptIsAdv
+                    ? (aptMat.ducats || 0) < aptCost ? `Нужно ${aptCost} ${aptCost % 10 === 1 && aptCost % 100 !== 11 ? 'дукат' : aptCost % 10 > 1 && aptCost % 10 < 5 && (aptCost % 100 < 10 || aptCost % 100 >= 20) ? 'дуката' : 'дукатов'}` : ''
+                    : (aptMat.monarch ? aptMat.monarch.mil || 0 : 0) < aptCost ? `Нужно ${aptCost} военной власти` : '') : '';
+                const aptLabel = aptIsAdv ? L('hand.appointAdvisor') : aptRole === 'admiral' ? L('hand.appointAdmiral') : L('hand.appointLeader');
+                aptRow = `<div class="hand-card-actions hand-card-appoint"><button type="button" class="hand-card-appoint-btn" data-card-appoint="${P.esc(card.instance)}" data-appoint-as="${aptRole || (aptIsAdv ? 'advisor' : 'general')}"${aptWhy || aptShort ? ' disabled' : ''} title="${P.esc(aptWhy || aptShort || 'Малое действие — не тратит ход')}">${P.icon('crown')}<span class="hand-card-apt-label">${P.esc(aptLabel)}</span>${aptIsAdv ? P.mpChip('ducats', aptCost) : P.mpChip('mil', aptCost)}</button></div>`;
+            }
             return `<article class="hand-card ${cls}" style="--deck:${deck[2]};--card-index:${i}">
                 <button class="card-face" data-card-open="${P.esc(card.instance)}" aria-label="Осмотреть: ${P.esc(P.title(card.title || card.id))}">
                     <span class="card-band">${P.icon(deck[1])}<small>${P.esc(P.deckLabel(card.deck))}</small><b class="card-cost" title="${P.esc(costTip)}">${costHtml}</b></span>
@@ -2655,7 +2689,7 @@ const EUHud = {
                     : isPlayable ? (card.play || card.id?.startsWith('MIL-10-')
                         ? `<button class="play-btn" data-card-open="${P.esc(card.instance)}">${P.icon('play')}${P.esc(L('hand.choosePlay'))}</button>`
                         : `<button class="play-btn" data-card-play="${P.esc(card.instance)}">${P.icon('play')}${P.esc(L('hand.play'))}</button>`)
-                    : `<span>${P.icon('check')} ${P.esc(L(battleOnly ? 'hand.battleOnly' : 'hand.inHand'))}</span>`}</div>
+                    : `<span>${P.icon('check')} ${P.esc(L(battleOnly ? 'hand.battleOnly' : 'hand.inHand'))}</span>`}</div>${aptRow}
             </article>`;
         }).join('');
     },

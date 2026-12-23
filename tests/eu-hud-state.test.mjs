@@ -260,6 +260,103 @@ test('hand card advisor summaries show resource icons instead of power abbreviat
     assert.match(subtitles[3], /1\/2\/3/);
 });
 
+test('hand cards carry an appoint shortcut with role, cost and gate reasons', () => {
+    setup();
+    hud._els = {handCards:{innerHTML:''}, hand:{classList:{remove(){}}}};
+    hud._handOpen = true; hud._handKey = ''; hud._keepCost = 0;
+    hud._view = {seats:[{seat:0, you:true}], turn:{phase:'action'}, battles:[],
+        mats:{0:{hasPassed:false, ducats:10, monarch:{mil:5}, general:null, admiral:null, advisors:[]}}};
+    const cards = [
+        {instance:'adv1', id:'ADM-01-2', title:'Advisor card', deck:'ADM', paid:true, canPlay:true,
+         character:{kind:'advisor', name:'Adam', type:'adm', upkeep:2}},
+        {instance:'gen1', id:'ADM-01-1', title:'Leader card', deck:'ADM', paid:true, canPlay:true,
+         character:{kind:'leader', name:'Francisco', appoint:1}},
+        {instance:'plain', id:'DIP-01', title:'Plain card', deck:'DIP', paid:true, canPlay:true},
+    ];
+    hud.setHand(cards);
+    let html = hud._els.handCards.innerHTML;
+    // Only character cards grow the row, and it sits under the play row as a sibling.
+    assert.equal((html.match(/hand-card-appoint"/g) || []).length, 2);
+    assert.doesNotMatch(html, /data-card-appoint="plain"/);
+    assert.match(html, /<\/div><div class="hand-card-actions hand-card-appoint">/);
+    assert.match(html, /data-card-appoint="adv1" data-appoint-as="advisor" title="Малое действие — не тратит ход"/);
+    assert.match(html, /data-card-appoint="gen1" data-appoint-as="general" title="Малое действие/);
+    assert.match(html, /Назначить советником/);
+    assert.match(html, /Назначить полководцем/);
+    // A pass flips the button without any change to the hand itself — the key
+    // carries the gate state, so no _handKey reset may be needed here.
+    hud._view.mats[0].hasPassed = true;
+    hud.setHand(cards);
+    assert.match(hud._els.handCards.innerHTML, /data-card-appoint="adv1" data-appoint-as="advisor" disabled title="После паса назначение недоступно\."/);
+    // An open battle blocks it.
+    hud._view.mats[0].hasPassed = false;
+    hud._view.battles = [{id:'B1', open:true}];
+    hud.setHand(cards);
+    assert.match(hud._els.handCards.innerHTML, /data-card-appoint="adv1"[^>]*disabled title="Сначала завершите бой\."/);
+    // Free general slot first; a taken one falls back to admiral.
+    hud._view.battles = [];
+    hud._view.mats[0].general = {name:'X'};
+    hud.setHand(cards);
+    html = hud._els.handCards.innerHTML;
+    assert.match(html, /data-card-appoint="gen1" data-appoint-as="admiral" title=/);
+    assert.match(html, /Назначить адмиралом/);
+    // Both command slots taken → disabled with the court panel's reason.
+    hud._view.mats[0].admiral = {name:'Y'};
+    hud.setHand(cards);
+    assert.match(hud._els.handCards.innerHTML, /data-card-appoint="gen1" data-appoint-as="general" disabled title="Сначала снимите действующего полководца\."/);
+    // Price short — the server's forward wording, never «недостаточно»/«не хватает».
+    hud._view.mats[0].general = null;
+    hud._view.mats[0].admiral = null;
+    hud._view.mats[0].ducats = 1;
+    hud._view.mats[0].monarch.mil = 0;
+    hud.setHand(cards);
+    html = hud._els.handCards.innerHTML;
+    assert.match(html, /data-card-appoint="adv1" data-appoint-as="advisor" disabled title="Нужно 2 дуката"/);
+    assert.match(html, /data-card-appoint="gen1" data-appoint-as="general" disabled title="Нужно 1 военной власти"/);
+    assert.doesNotMatch(html, /недостаточно|не хватает/i);
+    // A same-type advisor already in service (type compare is case-insensitive).
+    hud._view.mats[0].ducats = 10;
+    hud._view.mats[0].monarch.mil = 5;
+    hud._view.mats[0].advisors = [{type:'ADM'}];
+    hud.setHand(cards);
+    assert.match(hud._els.handCards.innerHTML, /data-card-appoint="adv1" data-appoint-as="advisor" disabled title="Советник этого типа уже назначен\."/);
+    // Outside the action phase.
+    hud._view.mats[0].advisors = [];
+    hud._view.turn.phase = 'cleanup';
+    hud.setHand(cards);
+    assert.match(hud._els.handCards.innerHTML, /disabled title="Назначение доступно в фазе действий\."/);
+    // The initial card-draw settle allows the minor action (server setup gate).
+    hud._view.turn.phase = 'draw';
+    hud._view.draw = {flow:{initial:true, stage:'settle'}};
+    hud.setHand(cards);
+    html = hud._els.handCards.innerHTML;
+    assert.doesNotMatch(html, /data-card-appoint="adv1"[^>]*disabled/);
+    assert.match(html, /data-card-appoint="adv1" data-appoint-as="advisor" title="Малое действие/);
+    // A view without mats still renders the row, enabled (no crash).
+    hud._view = {turn:{phase:'action'}};
+    hud.setHand(cards);
+    html = hud._els.handCards.innerHTML;
+    assert.match(html, /data-card-appoint="adv1" data-appoint-as="advisor" title="Малое действие/);
+});
+
+test('appoint shortcut click sends the appoint command without opening the card', () => {
+    setup();
+    hud._els = {handCards:{innerHTML:''}, hand:{classList:{remove(){}}}, dialog:{open:false}};
+    hud._handOpen = true; hud._handKey = ''; hud._keepCost = 0;
+    hud._view = {seats:[{seat:0, you:true}], turn:{phase:'action'}, battles:[],
+        mats:{0:{hasPassed:false, ducats:10, monarch:{mil:5}, general:null, admiral:null, advisors:[]}}};
+    const cards = [{instance:'adv1', id:'ADM-01-2', title:'Advisor card', deck:'ADM', paid:true, canPlay:true,
+        character:{kind:'advisor', name:'Adam', type:'adm', upkeep:2}}];
+    hud.setHand(cards);
+    let sent = null;
+    hud._onContent = cmd => { sent = cmd; };
+    const btn = {dataset:{cardAppoint:'adv1', appointAs:'advisor'}, disabled:false};
+    hud._click({target:{closest: sel => sel === 'button' ? btn : null}});
+    assert.deepEqual(sent, {t:'appoint', instance:'adv1', as:'advisor'});
+    // The shortcut never dives into the card dialog.
+    assert.equal(hud._els.dialog.open, false);
+});
+
 test('map hint bindings show the codex without selecting the underlying city', () => {
     setup();
     const h = Object.assign(Object.create(hud), {_mapHintRoot:null, _mapHintHandlers:null});
