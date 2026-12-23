@@ -379,7 +379,7 @@ const EUGame3D = {
     },
 
     lobbyAction(action, payload = {}) {
-        const scenario = payload.scenario || this.client.scenario || 'S2-01';
+        const scenario = payload.scenario || this.client.scenario || '';
         if (action === 'load-save') { if (!this.client.load?.(payload.text)) this.hud.toast('Нет соединения с комнатой.'); return; }
         const mine = this.view && (this.view.seats || []).find(s => s.you);
         if (action === 'create' || action === 'start' && !this.client.connected) {

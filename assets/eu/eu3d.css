@@ -553,6 +553,10 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .lobby-brief li, .lobby-brief p { margin: 0; font-size: 10px; line-height: 1.45; color: #c4ceba; }
 .lobby-brief li::marker { color: #cbb685; }
 .lobby-caption > span { color: #b7a275; letter-spacing: .15em; font-size: 7px; }
+.lobby-waiting { color: #c4ceba; font-size: 13px; margin: 0; padding: 14px 0; }
+.lobby-background-btn { align-self: flex-start; margin-top: 8px; background: transparent; border: 1px solid #b4a06b80; color: #ece2c4; padding: 6px 12px; font: 600 11px var(--serif); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.lobby-background-btn:hover { border-color: #d5bd84; }
+.lobby-background-btn[hidden], .lobby-background[hidden] { display: none; }
 .lobby-caption b { font: 600 19px var(--serif); font-weight: 600; color: #c4ceba; }
 .lobby-caption small { font-size: 8px; color: #94a79d; }
 #eu-hud.in-lobby > :not(#eu-lobby):not(#eu-card-dialog):not(#eu-reference-card):not(#eu-toast):not(#eu-codex-tip):not(#eu-hover):not(#eu-fullscreen) { display: none !important; }
