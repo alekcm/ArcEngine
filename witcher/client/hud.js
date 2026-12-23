@@ -72,7 +72,7 @@ function renderPlayers(v) {
                 ${tracks}
                 <span class="destr" data-tip="Жетоны руин: каждый сбрасывает карту из запаса жизни легендарного монстра">${icon('ruin')}${p.ruinCount != null ? p.ruinCount : (p.ruins || []).length}</span>
             </div>
-            <div class="skills"><span class="pl-level" data-tip="Уровень персонажа">ур. ${p.level}</span>${SKILLS.map(s => `<span data-tip="${skillName(p, s)}">${icon(isMage(p) && s === 'defense' ? 'wisdom' : skillIc[s])}${p.skills[s]}</span>`).join('')}</div>
+            <div class="skills"><span>ур. ${p.level}</span>${SKILLS.map(s => `<span data-tip="${skillName(p, s)}">${icon(isMage(p) && s === 'defense' ? 'wisdom' : skillIc[s])}${p.skills[s]}</span>`).join('')}</div>
             <div class="troph" data-tip="${esc(p.trophies.map(trophyLabel).join(', ') || 'Трофеев нет')}">${tr}<small>${p.track}/${WIN} трофеев</small></div>
         </div>`;
     }).join('');
@@ -154,10 +154,9 @@ function renderMonsters(v) {
         const arm = ARMOR[L.side] || ARMOR.B;
         const armor = p ? arm[Math.max(0, Math.min(4, p.track))] : null;
         const ruins = p ? (p.ruins || []).length : 0;
-        const last = L.lastMove && LEG_MOVE[L.lastMove];
-        // The movement deck is face down: where it goes next is unknown until the end of the round.
-        const note = `${last ? `Прошлое перемещение: ${esc(LOC[last.main]?.name || '')} → ${esc(LOC[last.second]?.name || '')}` : 'Маршрут заранее неизвестен'} · карт перемещения: ${L.moveDeck}${ruins ? ` · руин: ${ruins}` : ''}`;
-        const armorChip = `<span class="monster-armor" data-tip="Броня легендарного монстра против вас">${icon('shield')}<b>${armor == null ? '—' : armor}</b></span>`;
+        const move = L.lastMove && LEG_MOVE[L.lastMove];
+        const note = `${move ? `маршрут: ${esc(LOC[move.main]?.name || '')} → ${esc(LOC[move.second]?.name || '')}` : `до перемещения: ${L.moveDeck} карт`}${ruins ? ` · руин: ${ruins}` : ''}`;
+        const armorChip = `<span class="monster-armor">${icon('shield')}<b>${armor == null ? '—' : armor}</b></span>`;
         return monsterPanel({ kind: 'legend', id: L.mon, name: mon?.name || 'Легендарный монстр', level: 'Легенда', side: L.side, loc: L.loc, terrain: LOC[L.loc]?.terrain, extra: armorChip,
             description: `${note}<br>${esc(monsterText(mon?.ability || '', isMage(p)))}` });
     })() : '';

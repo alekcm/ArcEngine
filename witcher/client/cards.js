@@ -258,7 +258,7 @@ export function monsterDetails(id, opts = {}) {
     const mage = isMage(ownerOf(opts));
     const trophy = data.trophy || 'Трофей этого монстра.';
     // Dagon's own rewards are his five gifts (Дары Дагона.md); monster trophies are not listed.
-    const gifts = id !== 'DAGON' ? '' : `<h3 class="md-sub">Трофеи Дагона</h3><p class="md-note">За победу над Дагоном достаётся один случайный из его даров.</p>${GIFTS.map((g, i) => {
+    const gifts = id !== 'DAGON' ? '' : `<h3 class="md-sub">Трофеи Дагона</h3>${GIFTS.map((g, i) => {
         const holder = (opts.players || []).find(pl => (pl.gifts || []).includes(g.id));
         const who = !holder ? '' : ownerOf(opts)?.seat === holder.seat ? ' · у вас' : ` · у игрока ${holder.name}`;
         return `<article class="md-gift${holder ? ' taken' : ''}" data-gift-id="${esc(g.id)}"><div><b>Дар ${VROMAN[i]}${esc(who)}</b><p>${esc(monsterText(g.text, mage))}</p></div></article>`;
@@ -274,7 +274,7 @@ export function monsterDetails(id, opts = {}) {
         </section>
         <section class="md-rules"><h3>Особые атаки</h3>${b.attacks.map((a, i) => `<article><b>${claws(i + 1)} ${VROMAN[i]} · ${esc(a.name)}</b><p>${lines(monsterText(a.text, mage))}</p></article>`).join('')}
             <h3>Способность сброса</h3><article><b>${esc(b.discard.name || 'Сброс особой карты')}</b><p>${lines(monsterText(b.discard.text || (id === 'DAGON' ? 'При сбросе особой боевой карты применяется эффект, указанный правилами Дагона.' : ''), mage))}</p></article></section>
-        <section class="md-vulns"><h3>Уязвимости</h3>${!(b.vulns || []).length ? `<article class="no-vulnerabilities"><b>Нет уязвимостей</b><span>${esc(id === 'DAGON' ? 'На этой стороне карты у Дагона нет уязвимостей.' : 'У этого монстра нет уязвимостей.')}</span></article>` : ''}${(opts.have || []).map(n => n).sort((a, b) => Number((opts.have || []).includes(b)) - Number((opts.have || []).includes(a))).map(n => `<article class="have"><b>${VROMAN[n - 1]}</b><span>${mark()} ${lines(monsterText((b.vulns || [])[n - 1] || '', mage))} <strong aria-label="Активная уязвимость">✓</strong></span></article>`).join('')}${(b.vulns || []).map((t, i) => i + 1).filter(n => !(opts.have || []).includes(n)).map(n => `<article class="inactive"><b>${VROMAN[n - 1]}</b><span>${mark()} ${lines(monsterText((b.vulns || [])[n - 1], mage))}</span></article>`).join('')}${gifts}</section>
+        <section class="md-vulns"><h3>Уязвимости</h3>${!(b.vulns || []).length ? `<article class="no-vulnerabilities"><b>Нет уязвимостей</b><span>${esc(id === 'DAGON' ? 'В этой комбинации дополнений Дагон не имеет уязвимостей; уязвимости его стороны карты не предусмотрены правилами.' : 'У этого монстра нет уязвимостей.')}</span></article>` : ''}${(opts.have || []).map(n => n).sort((a, b) => Number((opts.have || []).includes(b)) - Number((opts.have || []).includes(a))).map(n => `<article class="have"><b>${VROMAN[n - 1]}</b><span>${mark()} ${lines(monsterText((b.vulns || [])[n - 1] || '', mage))} <strong aria-label="Активная уязвимость">✓</strong></span></article>`).join('')}${(b.vulns || []).map((t, i) => i + 1).filter(n => !(opts.have || []).includes(n)).map(n => `<article class="inactive"><b>${VROMAN[n - 1]}</b><span>${mark()} ${lines(monsterText((b.vulns || [])[n - 1], mage))}</span></article>`).join('')}${gifts}</section>
     </div>`;
 }
 export function bigMonsterBack(id, opts = {}) {
@@ -329,7 +329,7 @@ export function legendDetails(id, opts = {}) {
             <div class="md-trophy"><b>Трофей</b><p>Победив этого монстра, вы побеждаете в игре.</p></div></section>
         <section class="md-rules"><h3>Особые атаки</h3>${(l.attacks || []).map((a, i) => `<article><b>${claws(i + 1)} ${VROMAN[i]} · ${esc(a.name)}</b><p>${lines(monsterText(a.text, mage))}</p></article>`).join('')}</section>
         <section class="md-vulns">${armorSection(opts)}<h3>Уязвимости</h3><article class="no-vulnerabilities"><b>Уязвимостей нет</b><span>Легендарные монстры не используют жетоны уязвимостей.</span></article>
-            <h3 class="md-sub">Жетоны руин</h3><article class="md-ruins"><span>Вместо этого монстр в начале битвы сбрасывает из своей колоды одну карту за каждый ${opts.solo ? '2 жетона руин (одиночная игра)' : 'жетон руин'} у игрока, с которым он дерётся.</span></article></section>
+            <h3 class="md-sub">Жетоны руин</h3><article class="md-ruins"><span>Вместо этого монстр в начале битвы сбрасывает из своей колоды одну карту за ${opts.solo ? 'каждые 2 жетона руин (одиночная игра)' : 'каждый жетон руин'} у игрока, с которым он дерётся.</span></article></section>
     </div>`;
 }
 

@@ -1082,7 +1082,6 @@ body.tutorial-on #terrain-editor { display: none; }
 #monsters .monster-armor { display: inline-flex; align-items: center; gap: 2px; color: #cfe3f4; font-size: 12px; }
 #monsters .monster-armor .ic { width: 14px; height: 14px; }
 #skill-tip { white-space: pre-line; }
-.pl .skills .pl-level { color: var(--gold2); font-weight: 600; }
 .monster-details .md-vulns h3.md-sub, .monster-details .md-vulns h3:not(:first-child) { margin-top: 18px; }
 .monster-details .md-vulns .md-note { margin: 8px 0 0; color: #d4c7b5; font-size: 13px; }
 .monster-details .md-vulns article.md-gift, .monster-details .md-vulns article.md-armor, .monster-details .md-vulns article.md-ruins { opacity: 1; }
