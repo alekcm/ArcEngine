@@ -762,7 +762,7 @@ const EUGame3D = {
         if (view.phase !== 'lobby' && this._pendingStart) this._cancelStart();
         const year = Number(view.opts?.startYear || 1444);
         const scenarioId = view.opts?.scenario || '';
-        if (this.map.year !== year || (this.map.scenarioId || '') !== scenarioId) {
+        if (typeof EUMap !== 'undefined' && EUMap.build && (this.map.year !== year || (this.map.scenarioId || '') !== scenarioId)) {
             // The State (via the view's opts) carries replacement boards such
             // as S4-03's Asian Continent Map: their synthetic Provinces exist
             // only in the scenario snapshot, never in the base atlas.
