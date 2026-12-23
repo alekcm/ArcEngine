@@ -157,6 +157,7 @@ const EUHud = {
                     <div class="scenario-facts" id="eu-scenario-note"><b>1444–1821 <i>·</i> Эпохи I–IV <i>·</i> ${campaign.realms.length} держав</b><p>Первый ход — Османы. Стартовые владения, войска и колоды — по сценарию.</p><small>Россия и Северная Азия вне игры; торговые узлы остаются доступны.</small></div>
                     <div class="scenario-variants" id="eu-scenario-variants" hidden></div>
                     <div class="scenario-dnprs" id="eu-scenario-dnprs" hidden></div>
+                    <div class="scenario-dnprs" id="eu-scenario-optional" hidden></div>
                     <button data-lobby-scenario-apply class="scenario-apply" hidden>Применить S2-01 к комнате</button>
                     <h2 data-i18n="lobby.chooseRealm">Выберите державу</h2><p class="lobby-intro" data-i18n="lobby.rosterIntro">Состав стола в порядке хода.</p>
                     <div class="realm-choices" role="group" aria-label="${esc(L('lobby.realmGroup'))}">${campaign.realms.map(id => `<button data-realm-pick="${id}" aria-pressed="${id === 'england'}">${P.shield(id)}<span>${esc(P.realm(id))}</span></button>`).join('')}</div>
@@ -418,16 +419,17 @@ const EUHud = {
         if (d.scenarioPick) { this._selectScenario(d.scenarioPick, true); return; }
         if (d.variantPick) { this._toggleVariant(d.variantPick); return; }
         if (d.dnprPick) { this._toggleDnpr(d.dnprPick); return; }
+        if (d.orPick) { this._toggleOptionalRule(d.orPick); return; }
         if ('loadGame' in d) {
             if (!this._lobbyConnected || !this._lobbyView || !this._lobbyView.seats?.some(s => s.you && s.host)) this.toast('Сначала создайте комнату как организатор.');
             else this.root.querySelector('[data-save-file]').click();
             return;
         }
         if ('inviteCopy' in d) { this.copyInvite(); return; }
-        if ('lobbyCreate' in d && this._onLobby) this._onLobby('create', { name: this._els.lobbyName.value.trim() || 'Игрок', realm: this._realmChoice, scenario: this._scenarioChoice, variants: this._variantChoice || [], dnprs: this._dnprsPayload() });
+        if ('lobbyCreate' in d && this._onLobby) this._onLobby('create', { name: this._els.lobbyName.value.trim() || 'Игрок', realm: this._realmChoice, scenario: this._scenarioChoice, variants: this._variantChoice || [], dnprs: this._dnprsPayload(), optionalRules: this._optionalRulesPayload() });
         if ('lobbyJoin' in d && this._onLobby) this._onLobby('join', { name: this._els.lobbyName.value.trim() || 'Игрок', code: this._els.lobbyCode.value.trim().toUpperCase() });
-        if ('lobbyStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок', variants: this._variantChoice || [], dnprs: this._dnprsPayload() });
-        if ('lobbyScenarioApply' in d && this._onLobby) this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [], dnprs: this._dnprsPayload() });
+        if ('lobbyStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок', variants: this._variantChoice || [], dnprs: this._dnprsPayload(), optionalRules: this._optionalRulesPayload() });
+        if ('lobbyScenarioApply' in d && this._onLobby) this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [], dnprs: this._dnprsPayload(), optionalRules: this._optionalRulesPayload() });
         if (d.missionPick) this._chooseMission(d.missionPick);
         if (d.missionTree) { this.openMissionTree(); return; }
         if ('missionConfirm' in d && this._onLobby) { this._missionPending = { confirm: true }; this._onLobby('confirmMissions', {}); this.showLobby(this._lobbyView, this._lobbyConnected); }
@@ -435,7 +437,7 @@ const EUHud = {
         if (d.setupPowerStep) { this._stepSetupPower(d.setupPowerStep, Number(d.setupPowerDelta)); return; }
         if ('setupPowerApply' in d && this._onLobby) this._onLobby('power', { power: { ...this._powerDraft } });
         if ('setupBack' in d) { this._setupStage = false; this.showLobby(this._lobbyView, this._lobbyConnected); return; }
-        if ('setupStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок', variants: this._variantChoice || [], dnprs: this._dnprsPayload() });
+        if ('setupStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок', variants: this._variantChoice || [], dnprs: this._dnprsPayload(), optionalRules: this._optionalRulesPayload() });
         if ('setupReady' in d && this._onLobby) this._onLobby('ready', {});
         if ('lobbyReady' in d && this._onLobby) this._onLobby('ready', {});
         if ('handToggle' in d) this._toggleHand();
@@ -1489,7 +1491,7 @@ const EUHud = {
         // The start button and the status line name the chosen Scenario.
         if (changed && this._lobbyVisible && !this._inShowLobby) this.showLobby(this._lobbyView, this._lobbyConnected);
         if (changed && notify && this._onLobby) {
-            this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [], dnprs: this._dnprsPayload() });
+            this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [], dnprs: this._dnprsPayload(), optionalRules: this._optionalRulesPayload() });
         }
     },
     _syncScenarioSelect(list) {
@@ -1581,6 +1583,7 @@ const EUHud = {
         const picked = (this._variantChoice || []).filter(id => variants.some(v => v.id === id));
         const renderKey = sc.id + '|' + picked.join(',');
         this._renderLobbyDnprs(sc);
+        this._renderLobbyOptionalRules(sc);
         if (this._renderedScenario === renderKey) return;
         this._renderedScenario = renderKey;
         const box = this.root.querySelector('#eu-scenario-variants');
@@ -1652,6 +1655,38 @@ const EUHud = {
         const colours = {};
         for (const r of printed) if (dnprs.includes(r.realm) && r.colour) colours[r.realm] = r.colour;
         return { on: dnprs.length > 0, dnprs, colours };
+    },
+    /** Optional Rules из книг сценариев (OR8–OR15; в S4-05 также OR17–OR19):
+     *  по умолчанию — напечатанные сценарием, тумблеры хоста уходят серверу. */
+    _renderLobbyOptionalRules(sc) {
+        const P = EUPresentation;
+        const box = this.root.querySelector('#eu-scenario-optional');
+        if (!box || !sc) return;
+        const core = ['OR8', 'OR9', 'OR10', 'OR11', 'OR12', 'OR13', 'OR14', 'OR15'];
+        const printed = (sc.rules && sc.rules.optionalRules) || [];
+        const codes = core.concat(printed.filter(c => !core.includes(c)));
+        this._orScenario = sc;
+        if (!this._orChoice || this._orFor !== sc.id) {
+            this._orChoice = new Set(printed);
+            this._orFor = sc.id;
+            this._orTouched = false;
+        }
+        const names = { OR8: 'Замена ботов', OR9: 'Агрессивные DNPR', OR10: 'Упрямые DNPR', OR11: 'Переполненная курия',
+            OR12: 'Линейное развитие идей', OR13: 'Присоединяйся или умри', OR14: 'Аннексия игроков', OR15: 'Общие династии',
+            OR17: 'Альянсы с NPR', OR18: 'Имперская солидарность', OR19: 'Продвинутые имперские выборы' };
+        box.hidden = !codes.length;
+        box.innerHTML = codes.length ? `<div class="section-heading"><span>Опциональные правила</span></div><div class="variant-choices">${codes.map(c => `<button type="button" data-or-pick="${P.esc(c)}" aria-pressed="${this._orChoice.has(c)}"><span class="variant-body"><b>${P.esc(c)} · ${P.esc(names[c] || '')}</b>${printed.includes(c) ? `<small class="variant-facts">рекомендовано сценарием</small>` : ''}</span></button>`).join('')}</div>` : '';
+    },
+    _toggleOptionalRule(code) {
+        if (!this._orChoice) return;
+        if (this._orChoice.has(code)) this._orChoice.delete(code); else this._orChoice.add(code);
+        this._orTouched = true;
+        this._renderLobbyOptionalRules(this._orScenario);
+        if (this._lobbyConnected && this._onLobby) this._onLobby('optionalRules', this._optionalRulesPayload());
+    },
+    _optionalRulesPayload() {
+        if (!this._orTouched) return null;
+        return { codes: [...(this._orChoice || [])] };
     },
     /** The printed roster with the ticked variants' Realms taken out, swapped and added — the server's reading is authoritative. */
     _variantRoster(sc, picked) {

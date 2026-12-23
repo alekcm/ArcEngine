@@ -385,7 +385,7 @@ const EUGame3D = {
         if (action === 'create' || action === 'start' && !this.client.connected) {
             if (this._pendingStart) return;
             if (!/^S[1-4]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II, III или IV');
-            this._pendingStart = { realm: payload.realm || 'england', scenario, variants: payload.variants || [], dnprs: payload.dnprs || null, start: action === 'start', waiting: { t: 'room' } };
+            this._pendingStart = { realm: payload.realm || 'england', scenario, variants: payload.variants || [], dnprs: payload.dnprs || null, optionalRules: payload.optionalRules ? (payload.optionalRules.codes || payload.optionalRules) : null, start: action === 'start', waiting: { t: 'room' } };
             if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
             this._watchStart();
             try {
@@ -409,9 +409,11 @@ const EUGame3D = {
         } else if (action === 'scenario') {
             if (!/^S[1-4]-/.test(scenario)) return;
             this.client.scenario = scenario;
-            if (this.client.connected) this._startCampaign(payload.realm, scenario, false, payload.variants, payload.dnprs);
+            if (this.client.connected) this._startCampaign(payload.realm, scenario, false, payload.variants, payload.dnprs, payload.optionalRules);
         } else if (action === 'dnprs') {
             if (this.client.connected && !this._pendingStart && mine && mine.host && this.view?.phase === 'lobby') this.client.send({ t: 'setDnprs', on: !!payload.on, dnprs: payload.dnprs || [], colours: payload.colours || {} });
+        } else if (action === 'optionalRules') {
+            if (this.client.connected && !this._pendingStart && mine && mine.host && this.view?.phase === 'lobby') this.client.send({ t: 'setOptionalRules', codes: (payload && (payload.codes || payload)) || [] });
         } else if (action === 'drop') {
             try { this._applyScenarioPreview(this.view); } catch (e) { console.error('lobby preview', e); }
             if (this.client.connected && !this._pendingStart && mine && mine.realm) this.client.send({ t: 'dropRealm' });
@@ -421,7 +423,7 @@ const EUGame3D = {
             try { this._applyScenarioPreview(this.view); } catch (e) { console.error('lobby preview', e); }
             if (!this.client.connected || this._pendingStart) return;
             if (this.view?.opts?.scenario !== scenario) {
-                if (mine && mine.host) this._startCampaign(payload.realm, scenario, false, payload.variants, payload.dnprs);
+                if (mine && mine.host) this._startCampaign(payload.realm, scenario, false, payload.variants, payload.dnprs, payload.optionalRules);
                 else this.hud.toast('Сценарий выбирает ведущий');
             } else this.client.send({ t: 'pickRealm', realm: payload.realm });
         } else if (action === 'missions') {
@@ -443,7 +445,7 @@ const EUGame3D = {
             this.client.send({ t: 'setReady', ready: !mine.ready });
         } else if (action === 'start') {
             if (!payload.realm && !(mine && mine.realm)) return this.hud.toast(typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t('lobby.noRealm') : 'Держава не выбрана');
-            this._startCampaign(payload.realm || mine.realm, scenario, true, payload.variants, payload.dnprs);
+            this._startCampaign(payload.realm || mine.realm, scenario, true, payload.variants, payload.dnprs, payload.optionalRules);
         }
     },
 
@@ -673,13 +675,13 @@ const EUGame3D = {
         if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(false);
         if (message) this.hud.toast(message);
     },
-    _startCampaign(realm, scenario = 'S2-01', start = true, variants = null, dnprs = null) {
+    _startCampaign(realm, scenario = 'S2-01', start = true, variants = null, dnprs = null, optionalRules = null) {
         if (this._pendingStart) return;
         if (!/^S[1-4]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II, III или IV');
         const own = this.view && (this.view.seats || []).find(s => s.you);
         if (!this.view || this.view.phase !== 'lobby' || !this.client.connected) return this.hud.toast('Сначала создайте или подключитесь к комнате');
         if (!own || !own.host) return this.hud.toast('Запустить партию может создатель комнаты');
-        this._pendingStart = { realm: realm || own.realm || 'england', scenario, variants: Array.isArray(variants) ? variants : null, dnprs: dnprs || null, start, waiting: null };
+        this._pendingStart = { realm: realm || own.realm || 'england', scenario, variants: Array.isArray(variants) ? variants : null, dnprs: dnprs || null, optionalRules: optionalRules ? (optionalRules.codes || optionalRules) : null, start, waiting: null };
         if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
         this._watchStart();
         this._advanceStart();
@@ -698,6 +700,7 @@ const EUGame3D = {
             if (wait.t === 'setScenario' && (v.opts?.scenario !== pending.scenario || sc?.id !== pending.scenario)) return;
             if (wait.t === 'setVariants' && JSON.stringify(v.opts?.variants || []) !== JSON.stringify(wait.ids)) return;
             if (wait.t === 'setDnprs' && JSON.stringify(((sc && sc.dnprs && sc.dnprs.chosen) || []).map(r => r.realm).sort()) !== JSON.stringify([...(wait.dnprs || [])].sort())) return;
+            if (wait.t === 'setOptionalRules' && JSON.stringify(v.opts?.optionalRules || []) !== JSON.stringify(wait.codes || [])) return;
             if (wait.t === 'pickRealm' && own.realm !== pending.realm) return;
             if (wait.t === 'botSeat' && !(v.seats || []).some(s => s.seat === wait.seat && s.realm === wait.realm)) return;
             if (wait.t === 'setReady' && !own.ready) return;
@@ -713,6 +716,7 @@ const EUGame3D = {
         // The printed variants the host ticked: the table is re-dealt by the server.
         if (pending.variants && JSON.stringify(v.opts?.variants || []) !== JSON.stringify(pending.variants)) return send({ t: 'setVariants', ids: pending.variants });
         if (pending.dnprs && JSON.stringify(((sc && sc.dnprs && sc.dnprs.chosen) || []).map(r => r.realm).sort()) !== JSON.stringify([...(pending.dnprs.dnprs || [])].sort())) return send({ t: 'setDnprs', on: pending.dnprs.on, dnprs: pending.dnprs.dnprs, colours: pending.dnprs.colours });
+        if (pending.optionalRules && JSON.stringify(v.opts?.optionalRules || []) !== JSON.stringify(pending.optionalRules)) return send({ t: 'setOptionalRules', codes: pending.optionalRules });
         if (!sc || sc.id !== pending.scenario || !sc.roster?.length) return this._cancelStart('Сервер ещё не передал состав сценария');
         if (!sc.roster.some(row => row.realm === pending.realm)) return this._cancelStart('Этой державы нет в выбранном сценарии');
         if (own.realm !== pending.realm) return send({ t: 'pickRealm', realm: pending.realm });

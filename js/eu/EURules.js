@@ -662,6 +662,27 @@ EURules.add('dropRealm', {
  * that has begun is not re-dealt.
  *   { on: bool, dnprs?: string[], colours?: Record<string,string> }
  */
+/**
+ * The Optional Rules the host ticked in the lobby (Scenarios III OR8–OR15, DD
+ * OR17–OR19). The list replaces the Scenario's printed defaults wholesale, so
+ * S4-05 can also switch its recommended OR17–OR19 off. Lobby-only, like the
+ * DNPR and variant choices.
+ *   { codes: string[] }
+ */
+EURules.add('setOptionalRules', {
+    hint: 'опциональные правила OR из книг сценариев (лобби)',
+    fields: { codes: 'array' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'опциональные правила выбирают в лобби' };
+        const codes = [...new Set((Array.isArray(cmd.codes) ? cmd.codes : []).map(String))];
+        const unknown = codes.filter(c => !OPTIONAL_RULE_CODES.includes(c));
+        if (unknown.length) return { ok: false, reason: 'таких опциональных правил нет: ' + unknown.join(', ') };
+        state.opts.optionalRules = codes;
+        return { ok: true, log: { kind: 'lobby', data: { optionalRules: codes.slice() } } };
+    },
+});
+
 EURules.add('setDnprs', {
     hint: 'стартовые DNPR: включить/выключить и выбрать, кто именно выходит на карту (лобби)',
     fields: { on: 'bool', dnprs: 'array?', colours: 'object?' },
@@ -2232,8 +2253,16 @@ function nprInvasion(state,id,atWar) {
     return {ok:true,npr:id,area:chosen,units,unrest,why:'столица → Core → сухопутное соседство → случайная ничья'};
 }
 
-/** A Scenario's printed Optional Rule (Book IV: OR17–OR19 of S4-05). */
-function optionalRule(state, code) { return (scenarioOf(state)?.rules?.optionalRules || []).includes(code); }
+/** Optional Rules (Scenarios III OR8–OR15; DD Book IV OR17–OR19 for S4-05).
+ *  The host's lobby list (`opts.optionalRules`) replaces the Scenario's printed
+ *  default wholesale; untouched tables keep the printed list. */
+const OPTIONAL_RULE_CODES = ['OR8', 'OR9', 'OR10', 'OR11', 'OR12', 'OR13', 'OR14', 'OR15', 'OR17', 'OR18', 'OR19'];
+function optionalRule(state, code) {
+    const opts = (state && state.opts) || {};
+    if (Array.isArray(opts.optionalRules)) return opts.optionalRules.includes(code);
+    return (scenarioOf(state)?.rules?.optionalRules || []).includes(code);
+}
+EURules.OPTIONAL_RULE_CODES = OPTIONAL_RULE_CODES;
 /** The id of an Emperor nobody plays (§18.8), or null when a seat holds the title. */
 function nprEmperorId(state) {
     if (state.hreReligion === 'dissolved') return null;
@@ -5248,6 +5277,10 @@ function scenarioCommandReason(state, cmd, seat) {
     if (sc.rules?.dnprNeverAlly && t === 'alliance' && Object.values(dnprByColour(state)).includes(target)) {
         return 'в этом сценарии нельзя заключать союз с DNPR';
     }
+    if (t === 'alliance' && optionalRule(state, 'OR10') && Object.values(dnprByColour(state)).includes(target)
+        && [...(mat.towns || []), ...(mat.vassals || [])].some(town => missionCoreOwner(state, town.name, true) === target)) {
+        return 'OR10 («Упрямые DNPR»): DNPR не заключит союз с державой, чьи города стоят на его коронных землях';
+    }
     if (t === 'subjugate' && (sc.rules?.forbiddenVassals || []).includes(target) && (cmd.mode || 'vassalize') !== 'annex') return 'эта держава не может быть вассализирована в сценарии';
     if (sc.id === 'S2-04' && target === 'ottomans' && (t === 'alliance' || t === 'subjugate' && cmd.mode !== 'annex')) return 'сценарий запрещает союз или вассализацию Османов';
     if (sc.id === 'S2-04' && state.turn.playedRounds === 1 && ['peace', 'surrender'].includes(t) && (mat.bot || matOf(state, target)?.bot)
@@ -5546,10 +5579,20 @@ function scenarioBotCandidates(state, old) {
 function scenarioBotReplacementSteps(state, endedAge) {
     const sc = scenarioOf(state);
     const hasPerBot = !!(sc && sc.rules && sc.rules.soloBotReplacements);
-    if (!hasPerBot && !['S1-06', 'S2-06', 'S2-07', 'S3-06'].includes(sc?.id)) return [];
+    const or8 = optionalRule(state, 'OR8');
+    if (!hasPerBot && !or8 && !['S1-06', 'S2-06', 'S2-07', 'S3-06'].includes(sc?.id)) return [];
     const humans = Object.values(state.mats).filter(m => !m.bot);
     if ((sc.id === 'S3-06' || hasPerBot) && humans.length !== 1) return [];
     const human = humans[0]; if (!human) return [];
+    if (or8 && humans.length === 1 && !hasPerBot && !['S1-06', 'S2-06', 'S2-07', 'S3-06'].includes(sc?.id)) {
+        // OR8 "Activating a New Bot": at Round end every Bot the human out-earns
+        // is Eclipsed; a candidate with higher Base Tax takes its seat (§16.5
+        // Eclipse procedure in scenarioReplaceBot).
+        return Object.values(state.mats)
+            .filter(m => m.bot && scenarioTaxIncome(m) < scenarioTaxIncome(human))
+            .filter(b => scenarioBotCandidates(state, b).length)
+            .map(b => ({ op: 'scenarioReplace', old: b.id, age: state.turn.age }));
+    }
     if (hasPerBot) {
         const tax = m => (state.round || []).find(r => r.age === state.turn.age && r.round === state.turn.round && r.realm === m.id)?.taxIncome ?? scenarioTaxIncome(m);
         const map = sc.rules.soloBotReplacements;
@@ -5578,7 +5621,8 @@ function scenarioReplaceBot(state, oldId, id, age) {
     const occupied = new Set(Object.values(state.mats).flatMap(m => [...m.towns, ...m.vassals].map(t => t.name).concat(m.colonies.map(c => c.area))));
     const extra = [], areas = names => names.flatMap(a => areaProvinces(state, a));
     const eclipse = sc.id === 'S1-06' || sc.id === 'S3-06' || !!(sc.rules && sc.rules.soloBotReplacements);
-    const dynamicFrance = eclipse && (Object.values(state.dnpr || {}).includes(id) || (sc.dynamicNprs || []).some(n => n.realm === id));
+    const dynamicFrance = (eclipse && (Object.values(state.dnpr || {}).includes(id) || (sc.dynamicNprs || []).some(n => n.realm === id)))
+        || (optionalRule(state, 'OR8') && Object.values(dnprByColour(state)).includes(id));
     if (sc.id === 'S2-06') {
         if (id === 'france') extra.push(...areas(['BRITTANY & NORMANDY', 'AQUITAINE', 'SEINE', 'LOIRE', 'LANGUEDOC', 'BURGUNDY']).filter(n => !['Savoie', 'Avignon'].includes(n)));
         if (id === 'castile') extra.push(...areas(['LEON', 'CASTILE', 'ANDALUCIA', 'ARAGON', 'SICILY', 'NAPLES']), 'Canarias', 'Sardenya');
@@ -5600,7 +5644,7 @@ function scenarioReplaceBot(state, oldId, id, age) {
     if (!mat.towns.some(t => t.capital) && mat.towns.length) mat.towns.slice().sort((a, b) => Number(b.size === 'large') - Number(a.size === 'large') || a.name.localeCompare(b.name))[0].capital = true;
     state.nprHoldings ||= {}; state.nprHoldings[oldId] = oldLand;
     mat.bot = true; mat.botLevel = old.botLevel;
-    mat.prestige = old.prestige + (sc.id === 'S3-06' ? EURulesData.SCENARIO.S3_06_REPLACEMENT_PRESTIGE : 0);
+    mat.prestige = old.prestige + (sc.id === 'S3-06' ? EURulesData.SCENARIO.S3_06_REPLACEMENT_PRESTIGE : optionalRule(state, 'OR8') ? 10 : 0);
     mat.ideas = old.ideas.slice(); mat.botSpent = 0;
     mat.botPower = (sc.id === 'S1-06' || sc.id === 'S3-06') ? EURulesData.SCENARIO.S3_06_REPLACEMENT_POWER : EUBot.level(mat.botLevel)?.power || 0;
     const deck = scenarioBotDeck(state, mat); mat.botDeck = deck.deck; mat.botRemoved = deck.removed;
@@ -5632,10 +5676,24 @@ function scenarioReplaceBot(state, oldId, id, age) {
     state.scenarioReplacements[oldId] = id;
     if (state.eventDeck) state.eventDeck.draw = state.eventDeck.draw.map(id => scenarioEventReplacement(state, id));
     for (const slot of state.eventDisplay || []) slot.id = scenarioEventReplacement(state, slot.id);
-    if (sc.id === 'S2-06') Object.values(state.mats).find(m => !m.bot).prestige += (5 - age) * 2;
+    if (sc.id === 'S2-06' || optionalRule(state, 'OR8')) Object.values(state.mats).find(m => !m.bot).prestige += (5 - age) * 2;
 }
 function scriptScenario(state, task) {
     const s = task.step;
+    if (s.op === 'or15Alliance') {
+        const cap = matOf(state, s.capital), other = matOf(state, s.with);
+        if (!cap || !other || cap === other) return true;
+        if (!s.accepted) {
+            scriptQuestion(state, { ...task, who: cap.id }, 'choice', [
+                { id: 'yes', label: 'OR15: заключить союз с ' + realmTitle(s.with) + ' (брак оспорим — союз неразрывен)', steps: [{ ...s, accepted: true }] },
+                { id: 'no', label: 'Отказаться', steps: [] }]);
+        } else {
+            const placed = applyTokenStep(state, cap, { field: 'alliance', realm: s.with, amount: 1 });
+            if (!placed.refused && (cap.alliances || []).includes(s.with) && (other.alliances || []).includes(s.capital)
+                && state.contentEvent) state.contentEvent.steps.push({ op: 'or15Alliance', capital: s.capital, with: s.with });
+        }
+        return true;
+    }
     if (s.op === 'scenarioEmperor') {
         if (state.turn.phase !== 'peace' || !scenarioEmperorEligible(state)) return true;
         if (!s.accepted) {
@@ -5830,7 +5888,11 @@ function scenarioInstantVictory(state) {
             }
         } else if (sc.id === 'S2-03' && !state.opts.variant) win = mediterraneanObjectives(state, mat).length >= 4;
         if (win) {
-            finishGame(state, 'scenario-instant'); state.final.winners = [+seat]; state.final.scenario = sc.id;
+            finishGame(state, 'scenario-instant'); state.final.scenario = sc.id;
+            state.final.winners = [+seat];
+            // OR15 teams win together: the RM+Alliance partner shares the seat.
+            const partner = or15TeamPartner(state, mat);
+            if (partner) { const ps = seatOfRealm(state, partner); if (ps != null && +ps !== +seat) state.final.winners.push(+ps); }
             return state.final;
         }
     }
@@ -7552,6 +7614,16 @@ EURules.add('changeFocus', {
  */
 /** Plan all voluntary returns and Alliance penalties before any mutation.
  * Saved questions pick actual cubes, never a Marriage/Core/third-party token. */
+/** OR15 "Shared Dynasties": the Realm holding both an RM and an Alliance with
+ *  the same partner is its permanent teammate until the RM leaves the board. */
+function or15TeamPartner(state, mat) {
+    if (!mat || !optionalRule(state, 'OR15')) return null;
+    return (mat.marriages || []).map(marriageRealmOf).find(id => id && id !== mat.id
+        && (mat.alliances || []).includes(id) && matOf(state, id)) || null;
+}
+function or15BlocksBreak(state, mat, id) {
+    return optionalRule(state, 'OR15') && marriageWith(mat, id) && (mat.alliances || []).includes(id);
+}
 function cutTiesPlan(state, mat, cmd) {
     const bad = reason => ({ error: reason });
     if (Object.keys(cmd).some(k => !['t', 'influence', 'claims', 'alliances', 'payments'].includes(k))) return bad('лишние параметры разрыва связей');
@@ -7577,6 +7649,7 @@ function cutTiesPlan(state, mat, cmd) {
     for (const id of cmd.alliances || []) {
         if (typeof id !== 'string' || !(mat.alliances || []).includes(id) || ended.some(r => r.realm === id)) return bad('недопустимый или повторный союз');
         if (permanentAllies(state, mat.id, id)) return bad('постоянный союз сценария нельзя добровольно расторгнуть');
+        if (or15BlocksBreak(state, mat, id)) return bad('OR15: союз с брачным партнёром неразрывен, пока брак на столе');
         const atWar = missionRealmAtWar(state, id) || !realmAtPeace(state, { id }), areas = scriptAreas(state, id);
         const plan = influenceCost(state, draft, atWar ? Infinity : EURulesData.CUT_TIES.INFLUENCE, areas);
         const count = Math.min(plan.price, plan.available);
@@ -7586,7 +7659,7 @@ function cutTiesPlan(state, mat, cmd) {
             // Validate every later target before opening the first picker.
             const rest = cmd.alliances || [];
             if (new Set(rest).size !== rest.length || rest.some(r => typeof r !== 'string' || !(mat.alliances || []).includes(r)
-                || permanentAllies(state, mat.id, r))) return bad('недопустимый или защищённый союз');
+                || permanentAllies(state, mat.id, r) || or15BlocksBreak(state, mat, r))) return bad('недопустимый или защищённый союз');
             return { question: { realm: id, rows, count, discount: plan.discount } };
         }
         if (picks === undefined) picks = rows.flatMap(r => Array(r.limit).fill(r.id)).slice(0, count);
@@ -8407,6 +8480,8 @@ function nprAllianceInfo(state, mat, id, minimum = EURulesData.DIPLO.FORGE_MIN_I
         : Math.max(cfg.FORGE_MIN_POWER, Math.min(cfg.FORGE_MAX_POWER, Math.ceil(EUNpr.baseTax(state, id) * cfg.FORGE_TAX_FACTOR)));
     let reason = null;
     if (!EUNpr.isNpr(state, id) || !allianceGainEligible(state, mat, id, { replaceAny: true })) reason = 'нужна независимая мирная NPR без защищённого союза';
+    else if (optionalRule(state, 'OR10') && Object.values(dnprByColour(state)).includes(id)
+        && [...(mat.towns || []), ...(mat.vassals || [])].some(t => missionCoreOwner(state, t.name, true) === id)) reason = 'OR10 («Упрямые DNPR»): эта DNPR не заключит союз — ваши города стоят на её коронных землях';
     else if (!realmAtPeace(state, mat)) reason = 'нельзя заключать союз во время войны';
     else if (relationSupply(state, mat, 'alliance').needed) reason = 'нет свободного жетона союза';
     else if (scriptAreas(state, id).some(a => EURules.isOffLimits(state, a))) reason = 'держава вне игры по сценарию';
@@ -8424,6 +8499,19 @@ function addAllianceCapitalInfluence(state, mat, id) {
     }
     return null;
 }
+/** OR13 «Join us or die»: once per Turn the Active Player may Forge an Alliance
+ *  as a free Minor Action with an NPR in an Area where their Units outnumber
+ *  the NPR's Base Tax Income; other requirements are ignored. */
+function or13ForgeEligible(state, mat, id) {
+    return optionalRule(state, 'OR13') && mat && !mat.bot && EUNpr.isNpr(state, id)
+        && !mat.or13Used?.[state.turn.age + '.' + state.turn.round]
+        && !(mat.alliances || []).includes(id)
+        && !(mat.activeAllies || []).some(a => (a.realm || a) === id)
+        && !(state.wars || []).some(w => !w.ended && (w.attacker === id || w.defender === id) && (w.attacker === mat.id || w.defender === mat.id))
+        && scriptAreas(state, id).some(area => (mat.armies || [])
+            .filter(u => u.where === area).reduce((n, u) => n + (u.units || []).reduce((m, x) => m + (x.count || 0), 0), 0) > EUNpr.baseTax(state, id));
+}
+EURules.or13ForgeEligible = or13ForgeEligible;
 EURules.add('forgeAlliance', {
     hint: 'союз с NPR: 1–3 DIP, минимум 2 влияния, обе державы в мире',
     fields: { realm: 'string' },
@@ -8432,12 +8520,17 @@ EURules.add('forgeAlliance', {
         if (!gate.mat) return { ok: false, reason: gate.error };
         if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
         const mat = gate.mat, plan = nprAllianceInfo(state, mat, cmd.realm);
-        if (!plan.ok) return plan;
-        if (mat.monarch.dip < plan.price) return { ok: false, reason: 'нужно ' + plan.price + ' DIP' };
-        mat.monarch.dip -= plan.price;
+        const or13 = or13ForgeEligible(state, mat, cmd.realm);
+        if (!or13 && !plan.ok) return plan;
+        if (!or13 && mat.monarch.dip < plan.price) return { ok: false, reason: 'нужно ' + plan.price + ' DIP' };
+        if (!or13) mat.monarch.dip -= plan.price;
         const placed = applyTokenStep(state, mat, { field: 'alliance', realm: cmd.realm, amount: 1 });
         if (placed.refused) return { ok: false, reason: placed.refused };
         const area = addAllianceCapitalInfluence(state, mat, cmd.realm);
+        if (or13) {
+            mat.or13Used ||= {}; mat.or13Used[state.turn.age + '.' + state.turn.round] = true;
+            return { ok: true, log: { kind: 'alliance', data: { seat: ctx.seat, realm: cmd.realm, price: 0, free: 'OR13', influence: area, next: ctx.seat } } };
+        }
         mat.hasTakenTurn = true;
         if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
@@ -8451,7 +8544,7 @@ EURules.diplomacyOptions = function diplomacyOptions(state, seat) {
     return { marriage: players.filter(m => !paidRelationReason(state, mat, m.id, ['marriage'], 'DIP')).map(m => m.id),
         combined: players.filter(m => !paidRelationReason(state, mat, m.id, ['marriage', 'alliance'], 'DIP')).map(m => m.id),
         alliance: players.filter(m => !paidRelationReason(state, mat, m.id, ['alliance'], 'DIP')).map(m => m.id),
-        forge: EUNpr.realms(state).flatMap(r => { const q = nprAllianceInfo(state, mat, r.id); return q.ok && mat.monarch.dip >= q.price ? [{ id: r.id, name: r.name, price: q.price }] : []; }) };
+        forge: EUNpr.realms(state).flatMap(r => { if (or13ForgeEligible(state, mat, r.id)) return [{ id: r.id, name: r.name, price: 0, free: 'OR13' }]; const q = nprAllianceInfo(state, mat, r.id); return q.ok && mat.monarch.dip >= q.price ? [{ id: r.id, name: r.name, price: q.price }] : []; }) };
 };
 
 /**
@@ -8906,7 +8999,7 @@ function peaceTermReason(state, war, victorId, loser, term) {
     const victor = matOf(state, victorId), other = matOf(state, loser);
     const rows = EUSiege.provinces(state), mine = EUSiege.realmProvinces(state, loser, rows);
     const cap = EUSiege.realmCapital(state, loser, rows);
-    if (term === 'annexation' && other && !other.bot) return 'аннексия — только для NPR или бота';
+    if (term === 'annexation' && other && !other.bot && !optionalRule(state, 'OR14')) return 'аннексия — только для NPR или бота';
     // HRE/Italy p. 11: the Main Flag of an off-map Realm cannot be Sieged, so its
     // Capital is never Occupied and Full Annexation is unavailable to its Enemies.
     if (term === 'annexation' && scenarioOf(state)?.rules?.hreItalyOffMap?.[loser]) return 'заочную столицу нельзя оккупировать';
@@ -9922,6 +10015,12 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
                 if (term === 'vassalization') steps.push(peaceChoice('Разместить 2 влияния в державах нового вассала?', [{ op: 'influence', amount: EURulesData.DIPLO.VASSAL_INFLUENCE, selector: { kind: 'areas', names: [...new Set(land.map(p => p.area))] } }]));
                 const losingMat = matOf(state, id);
                 if (losingMat && term === 'annexation') { losingMat.armies = []; losingMat.units = []; losingMat.occupied = []; }
+                // OR14 "Player Elimination Allowed": a Fully Annexed human PR is
+                // permanently out — every token leaves the board with its mat.
+                if (losingMat && term === 'annexation' && !losingMat.bot && optionalRule(state, 'OR14')) {
+                    detail.eliminated = id;
+                    retireRealm(state, losingMat);
+                }
             }
             // Ineligible coalition partners receive White Peace, without loss
             // of Prestige; their land is never accidentally vassalized.
@@ -13222,6 +13321,22 @@ function runEndOfAge(state, age) {
         }
         book.display[deck] = fresh;
     }
+    // OR12 "Linear Idea Progression": step 3B completes the rows and adds one
+    // row per completed Age (3 + completed Ages cards per deck column).
+    const grownIdeas = [];
+    if (optionalRule(state, 'OR12')) {
+        const target = EURulesData.IDEAS.DISPLAY_PER_TYPE + (age - 1);
+        for (const deck of ['adm', 'dip', 'mil']) {
+            const column = book.display[deck] || (book.display[deck] = []);
+            const pool = faces.filter(f => f.deck === deck && (!f.age || f.age <= age)
+                && !column.includes(f.id) && !(book.researched[f.id] || []).length)
+                .sort((a, b) => Number(b.age === age) - Number(a.age === age) || String(a.id).localeCompare(String(b.id)));
+            for (const f of pool) {
+                if (column.length >= target) break;
+                column.push(f.id); grownIdeas.push({ deck, id: f.id, title: f.title });
+            }
+        }
+    }
     // Scenario-timed «Not HRE» areas on entering a new Age (e.g. S3-05 Age II).
     const ageNotHre = scenarioOf(state)?.rules?.ageNotHre?.[age] || [];
     for (const area of ageNotHre) { state.hreLeft ||= {}; state.hreLeft[area] = true; }
@@ -13234,7 +13349,7 @@ function runEndOfAge(state, age) {
     const religion = checkHreReligion(state);
     if (religion.changed) state.hreReligionLog = (state.hreReligionLog || []).concat([religion]);
     state.hreSweep = (state.hreSweep || []).concat([{ age, ...hre }]);
-    return { age, replaced, hre, religion, baltic };
+    return { age, replaced, grownIdeas, hre, religion, baltic };
 }
 
 /**
@@ -15520,7 +15635,7 @@ EURules.eventDeck = function eventDeck(state, age, half) {
     // Realms keep their own Events, B-Events stand in for the third and fourth,
     // and no Realm-Event of an absent Realm is ever dealt. The `seated` set above
     // is what does the last part, in both variants.
-    return EUState.shuffle(state, eventCards()
+    const baseIds = eventCards()
         // Expansion cards (DD `/dd-`, Flavor Packs `/fp`) are never in the base-game deck.
         .filter(c => c.age === age && !expansionEvent(c) && !defeatedOttomanEvent(state, c.id))
         .filter(c => {
@@ -15533,7 +15648,19 @@ EURules.eventDeck = function eventDeck(state, age, half) {
             if (letter === 'REALM') return !!(c.realm && seated.has(c.realm));
             return EURulesData.EVENT.DECK[letter] === true;
         })
-        .map(c => c.id));
+        .map(c => c.id);
+    if (optionalRule(state, 'OR12')) {
+        // OR12: Event 354B leaves the deck for another B-Event of the Age.
+        const at = baseIds.indexOf('354B');
+        if (at >= 0) {
+            const pool = eventCards().filter(c => /B/.test(c.id) && c.id !== '354B'
+                && !baseIds.includes(c.id) && !expansionEvent(c) && !defeatedOttomanEvent(state, c.id))
+                .sort((a, b) => Number(b.age === age) - Number(a.age === age) || String(a.id).localeCompare(String(b.id)));
+            const swap = pool[0]?.id;
+            if (swap) baseIds[at] = swap;
+        }
+    }
+    return EUState.shuffle(state, baseIds);
 };
 
 /**
@@ -15544,6 +15671,8 @@ EURules.eventDeck = function eventDeck(state, age, half) {
 EURules.dealEvents = function dealEvents(state) {
     for (const slot of state.eventDisplay || []) if (state.eventDeck && !eventCharacterInPlay(state, slot.id) && !state.eventDeck.discard.includes(slot.id)) state.eventDeck.discard.push(slot.id);
     const seated = state.seats.filter(s => s.realm).length;
+    // OR14: eliminated PRs keep their display slot — six Events stay on show.
+    const displaySeated = optionalRule(state, 'OR14') ? state.seats.length : seated;
     // §20.2: "reveal Events as in a 4-player game" — five cards, not three. A
     // Scenario that prints its own display size (S1-05: "place only 4 Events on
     // display … even if it has 4 players") overrides the generic +1.
@@ -15553,7 +15682,7 @@ EURules.dealEvents = function dealEvents(state) {
         ? sc.eventDisplay
         : isSpeed
             ? seated * EURulesData.SCENARIO.SPEED_DISPLAY_MULT + EURulesData.SCENARIO.SPEED_DISPLAY_EXTRA
-            : (twoPlayerVariant(state) ? EURulesData.TWO_PLAYERS.DECK_AS_PLAYERS : seated)
+            : (twoPlayerVariant(state) ? EURulesData.TWO_PLAYERS.DECK_AS_PLAYERS : displaySeated)
                 + EURulesData.EVENT.DISPLAY_EXTRA;
     const age = state.turn.age;
     // Two Rounds per half of an Age where the Scenario prints its halves.
@@ -15579,7 +15708,7 @@ EURules.dealEvents = function dealEvents(state) {
             ducats: 0,
             // The card at the far right is the additional Unpicked Event: nobody
             // takes it, so its bottom edge is auto-resolved (§16.2, §21).
-            extra: size > seated && i === size - 1,
+            extra: optionalRule(state, 'OR14') ? i >= seated : size > seated && i === size - 1,
         });
     }
     state.eventDisplay = row;
@@ -17394,6 +17523,22 @@ function scriptSpaceContinents(state, where) {
     const sea = EUGeography.sea(where);
     return [...new Set(EUGeography.snapshot(state).areas.filter(a => [...EUColonies.seasOfArea(a.name, state)].includes(sea?.name)).map(a => scriptContinent(a.region)))];
 }
+/** OR15 offers queued by flipMarriagesOn: one choice per legal pair, to the
+ *  Capital's owner; the flipped token's owner cannot refuse a chosen Alliance. */
+function drainOr15Offers(state, task) {
+    if (!state.or15Offers?.length) return;
+    const offers = state.or15Offers; state.or15Offers = [];
+    for (const o of offers) {
+        const cap = matOf(state, o.capital), other = matOf(state, o.with);
+        if (!cap || !other || cap === other) continue;
+        if ((cap.alliances || []).includes(o.with) || (other.alliances || []).includes(o.capital)) continue;
+        if (!marriageWith(cap, o.with) && !marriageWith(other, o.capital)) continue;
+        const teamed = m => { const p = or15TeamPartner(state, m); return p && p !== (m === cap ? o.with : o.capital); };
+        if (teamed(cap) || teamed(other)) continue;
+        if (relationSupply(state, cap, 'alliance').needed || relationSupply(state, other, 'alliance').needed) continue;
+        scriptQueue(state, [{ op: 'or15Alliance', capital: o.capital, with: o.with }], task, o.capital);
+    }
+}
 function scriptQueue(state, steps, task, who = task.who, scope = task.scope) {
     const p = state.contentEvent, list = steps.filter(Boolean).map(step => ({ step, who, scope }));
     p.tasks.splice(p.queueAt || 0, 0, ...list); p.queueAt = (p.queueAt || 0) + list.length;
@@ -17786,6 +17931,7 @@ function scriptRun(state) {
         if (p.waitingBattle) return { ok: true };
         const task = p.tasks.shift();
         if (!task) return scriptFinish(state);
+        drainOr15Offers(state, task);
         const s = task.step, mat = matOf(state, task.who), mem = scriptMemory(state, task);
         if (s.op === 'each') {
             const ids = scriptRecipients(state, task, s.who);
@@ -20043,6 +20189,15 @@ function scriptSecondary(state, task) {
             const rows = pirateCandidates(state);
             return choice(rows.map(n => ({ id: n.id, label: 'Пират · ' + n.name, steps: [fx('secondaryPirate', { symbol: s.symbol, node: n.id })] })));
         } else if (s.symbol === 'cardinal') {
+            if (optionalRule(state, 'OR11')) {
+                const plan = crowdedCuriaPlan(state);
+                if (auto) return result(applyCrowdedCuria(state, mat.id, plan.gain ? 'gain' : 'remove'));
+                const choices = [];
+                if (plan.gain) choices.push({ id: 'gain', label: 'OR11: получить кардинала (левая свободная клетка 1–6)', steps: [fx('crowdedCuria', { symbol: s.symbol, mode: 'gain' })] });
+                if (plan.remove) choices.push({ id: 'remove', label: 'OR11: убрать кардинала из клеток 1–6', steps: [fx('crowdedCuria', { symbol: s.symbol, mode: 'remove' })] });
+                if (choices.length) return choice(choices);
+                return result({ said: 'на курии нет места и кардиналов в клетках 1–6' });
+            }
             if (auto) return result(applyCardinalDies(state));
             q(fx('removeCardinals', { count: 1, secondary: s.symbol }));
         } else if (s.symbol === 'dnpr') {
@@ -20062,6 +20217,7 @@ function scriptSecondary(state, task) {
         else throw new Error('неизвестный вторичный символ: ' + s.symbol);
         return true;
     }
+    if (s.op === 'crowdedCuria') return result(applyCrowdedCuria(state, mat.id, s.mode));
     if (s.op === 'secondaryOttomanExpand') return result({ expansion: expandOttomanBot(state) });
     if (s.op === 'secondaryUnrest') {
         if (!s.active) return result({ realm: mat.id, rows: EURebels.unrestAreas(mat).map(a => rollRebelArea(state, mat, a.area)) });
@@ -21609,6 +21765,11 @@ function flipMarriagesOn(state, realm) {
         });
         if (touched) { mat.marriages = next; flipped.push(mat.id); }
     }
+    // OR15: each flipped token's owner may be offered an immediate Alliance by
+    // the Realm whose Capital the token stands on (drained by the script loop).
+    if (flipped.length && optionalRule(state, 'OR15')) {
+        state.or15Offers = (state.or15Offers || []).concat(flipped.filter(owner => owner !== id).map(owner => ({ capital: id, with: owner })));
+    }
     return flipped;
 }
 
@@ -21795,6 +21956,36 @@ function applyPirates(state, activeSeat, cmd) {
  * and slide the rest left. Cardinals live on the mats as a count (§19.1), so the
  * rightmost of them — the card's own order — leaves the Realm that holds them.
  */
+/** OR11 «Crowded Curia»: on Cardinal Dies the resolver instead gains a Cardinal
+ *  on the leftmost open slot #1–6, or removes one Cardinal from slots #1–6. */
+function crowdedCuriaPlan(state) {
+    const six = (curiaOf(state).track || []).slice(0, 6);
+    return { gain: six.length < 6 || six.some(x => !x), remove: six.some(Boolean) };
+}
+function applyCrowdedCuria(state, realm, mode) {
+    const curia = curiaOf(state), track = curia.track;
+    if (mode === 'gain') {
+        let at = track.findIndex((x, i) => i < 6 && !x);
+        if (at < 0) at = track.length;
+        if (at >= track.length) track.push(realm); else track[at] = realm;
+        syncCardinalCounts(state);
+        return { gained: { realm, index: at }, said: '' };
+    }
+    const counts = {};
+    for (const id of track.slice(0, 6)) if (id && !matOf(state, id)?.bot) counts[id] = (counts[id] || 0) + 1;
+    const most = Math.max(0, ...Object.values(counts));
+    let at = -1;
+    for (let i = Math.min(6, track.length) - 1; i >= 0; i--) {
+        const id = track[i];
+        if (id && !matOf(state, id)?.bot && counts[id] === most) { at = i; break; }
+    }
+    if (at < 0) return { removed: null, said: 'в клетках 1–6 курии нет кардиналов' };
+    const removedRealm = track[at];
+    track.splice(at, 1); track.push(null);
+    while (track.length < EURules.curiaSlots(state)) track.push(null);
+    syncCardinalCounts(state);
+    return { removed: { realm: removedRealm, index: at }, said: '' };
+}
 function applyCardinalDies(state) {
     const curia = curiaOf(state), counts = {};
     for (const id of curia.track) if (id && !matOf(state, id)?.bot) counts[id] = (counts[id] || 0) + 1;
@@ -22504,7 +22695,10 @@ EURules.secondary = function secondary(state, card, activeSeat, cmd) {
             continue;
         }
         if (key === 'cardinal') {
-            const one = applyCardinalDies(state);
+            const resolver = state.mats[activeSeat];
+            const one = optionalRule(state, 'OR11') && resolver
+                ? applyCrowdedCuria(state, resolver.id, crowdedCuriaPlan(state).gain ? 'gain' : 'remove')
+                : applyCardinalDies(state);
             done.push({ symbol: key, ...one });
             continue;
         }

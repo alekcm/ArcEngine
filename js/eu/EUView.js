@@ -107,7 +107,8 @@ const EUView = {
             seq: state.seq,
             phase: state.phase,
             opts: { maxSeats: state.opts.maxSeats, scenario: state.opts.scenario || '', startYear: EUGeography.year(state),
-                variants: (state.opts.variants || []).slice() },
+                variants: (state.opts.variants || []).slice(),
+                optionalRules: (state.opts.optionalRules || []).slice() },
             // The starting Missions this seat chooses from before the start (S2-01):
             // only the owner sees the candidates and the picks made so far.
             missionChoice: own ? EURules.missionChoiceOf(state, seat) : null,
@@ -472,6 +473,15 @@ const EUView = {
                     // ›Mamluks (orange)" — the suggested set, and the chosen one.
                     dnprs: { printed, active: dnprActive, chosen: [...chosen].map(([realm, colour]) => ({ realm, colour })),
                         on: !!(opts.dnprs && opts.dnprs.length) },
+                    // Optional Rules из книг (OR8–OR15; S4-05 печатает OR17–OR19):
+                    // напечатанные сценарием и выбор хоста из лобби.
+                    optionalRules: (() => {
+                        const page = (typeof EU_DATA !== 'undefined' && EU_DATA.scenarios ? EU_DATA.scenarios.scenarios : []).find(s2 => s2.id === sc.id);
+                        const printedRules = ((page && page.rules && page.rules.optionalRules) || []).slice();
+                        return { codes: ((typeof EURules !== 'undefined' && EURules.OPTIONAL_RULE_CODES) || []).slice(),
+                            printed: printedRules,
+                            active: Array.isArray(opts.optionalRules) ? opts.optionalRules.slice() : printedRules.slice() };
+                    })(),
                     // "You can replace ›Austria with ›Muscovy, using Setup Card 005-1":
                     // read from the PAGE (not the table's copy), so the offer stands
                     // even while the choice is still off.
