@@ -39,6 +39,8 @@ export class TerrainEditor {
                 <label>Сила <output class="te-power">2</output><input class="te-strength" type="range" min="1" max="10" step="1" value="2"></label>
                 <label class="te-target-row">Высота выравнивания <output class="te-target">0.12</output><input class="te-height" type="range" min="-0.10" max="0.60" step="0.01" value="0.12"></label>
                 <div class="te-actions"><button class="te-undo" type="button">↶ Отменить</button><button class="te-redo" type="button">↷ Повторить</button><button class="te-save" type="button">Сохранить</button></div>
+                <div class="te-actions"><button class="te-export" type="button">Скачать файл правок</button><button class="te-import" type="button">Загрузить файл правок</button></div>
+                <input class="te-file" type="file" accept="application/json,.json" hidden>
                 <button class="te-reset" type="button">Сбросить все правки рельефа</button>
                 <small class="te-status">Кисть готова</small>
             </div>`;
@@ -65,9 +67,38 @@ export class TerrainEditor {
             this.target = Number(e.target.value);
             this.root.querySelector('.te-target').value = this.target.toFixed(2);
         });
+        this.importFile = this.root.querySelector('.te-file');
+        this.root.querySelector('.te-import').addEventListener('click', () => this.importFile.click());
+        this.importFile.addEventListener('change', async () => {
+            const file = this.importFile.files[0];
+            if (!file) return;
+            try {
+                const ok = this.board.relief.applySculpt(JSON.parse(await file.text()));
+                if (!ok) throw new Error('format');
+                this.undoStack.length = this.redoStack.length = 0;
+                this.updateActions();
+                this.board.relief.updateSculptMesh(null);
+                this.board.relief.refreshSculptNormals(null);
+                this.board.invalidateShadows();
+                this.board.resnap();
+                this.board.relief.saveSculpt();
+                this.setStatus(`Загружено правок: ${this.board.relief.sculptEdits.size}`);
+            } catch {
+                this.setStatus('Файл не принят — не тот формат или повреждён');
+            }
+            this.importFile.value = '';
+        });
         this.root.querySelector('.te-save').addEventListener('click', () => {
             const ok = this.board.relief.saveSculpt();
-            this.setStatus(ok ? `Сохранено: ${this.board.relief.sculptEdits.size} правок` : 'Не удалось сохранить — проверьте хранилище браузера');
+            const exported = this.board.relief.exportSculpt();
+            if (exported) this.download(exported);
+            this.setStatus(ok ? `Сохранено: ${this.board.relief.sculptEdits.size} правок — файл terrain-sculpt.json скачивается` : 'Не удалось сохранить — проверьте хранилище браузера');
+        });
+        this.root.querySelector('.te-export').addEventListener('click', () => {
+            const exported = this.board.relief.exportSculpt();
+            if (!exported) { this.setStatus('Правок ещё нет — нечего скачивать'); return; }
+            this.download(exported);
+            this.setStatus(`Файл terrain-sculpt.json скачивается (${this.board.relief.sculptEdits.size} правок)`);
         });
         this.root.querySelector('.te-undo').addEventListener('click', () => this.undo());
         this.root.querySelector('.te-redo').addEventListener('click', () => this.redo());
@@ -311,6 +342,14 @@ export class TerrainEditor {
         if (!this.root) return;
         this.root.querySelector('.te-undo').disabled = !this.undoStack.length;
         this.root.querySelector('.te-redo').disabled = !this.redoStack.length;
+    }
+
+    download(payload) {
+        const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+        const a = document.createElement('a');
+        a.href = url; a.download = 'terrain-sculpt.json';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     setStatus(text) {

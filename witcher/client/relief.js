@@ -362,7 +362,7 @@ export class Relief {
         this.imgW = img.naturalWidth; this.imgH = img.naturalHeight;
         this.sculptGridW = Math.floor((this.imgW - 1) / this.sculptStep) + 1;
         this.sculptGridH = Math.floor((this.imgH - 1) / this.sculptStep) + 1;
-        this.loadSculpt();
+        if (!this.loadSculpt()) await this.loadDefaultSculpt();
         this.mats = this.makeMaterials();
         // courtyard floors lie just over the levelled terrace: drawn in front of it at any depth precision
         for (const f of ['yard', 'vengGrass', 'hengGrass']) this.mats[f].zOffset = -2;
@@ -419,19 +419,35 @@ export class Relief {
         return a * (1 - fy) + b * fy;
     }
 
-    loadSculpt() {
-        const saved = Store.get('terrainSculpt', null);
-        if (!saved || saved.v !== 1 || saved.step !== this.sculptStep || saved.width !== this.imgW || saved.height !== this.imgH || typeof saved.data !== 'string') return;
+    /** Apply a stored sculpt layer (localStorage entry or an exported file). Returns true when applied. */
+    applySculpt(saved) {
+        if (!saved || saved.v !== 1 || saved.step !== this.sculptStep || saved.width !== this.imgW || saved.height !== this.imgH || typeof saved.data !== 'string') return false;
         try {
             const binary = atob(saved.data), bytes = new Uint8Array(binary.length);
             for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
             const values = new Float32Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 4));
             const count = Math.min(values.length, this.sculptGridW * this.sculptGridH);
+            this.sculptEdits.clear();
             for (let key = 0; key < count; key++) if (Number.isFinite(values[key]) && Math.abs(values[key]) > 0.00001 && Math.abs(values[key]) <= 2) this.sculptEdits.set(key, values[key]);
-        } catch { this.sculptEdits.clear(); }
+            return true;
+        } catch { this.sculptEdits.clear(); return false; }
     }
 
-    saveSculpt() {
+    /** Local save first; when this browser has none, fall back to the sculpt shipped with the game. */
+    loadSculpt() {
+        return this.applySculpt(Store.get('terrainSculpt', null));
+    }
+
+    async loadDefaultSculpt() {
+        try {
+            const r = await fetch('assets/terrain-sculpt.json');
+            if (!r.ok) return false;
+            return this.applySculpt(await r.json());
+        } catch { return false; }
+    }
+
+    /** The current sculpt layer in the stored format (for Save and for export). */
+    serializeSculpt() {
         let data = null;
         if (this.sculptEdits.size) {
             const values = new Float32Array(this.sculptGridW * this.sculptGridH);
@@ -441,7 +457,16 @@ export class Relief {
             for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, Math.min(bytes.length, i + 0x8000)));
             data = btoa(binary);
         }
-        return Store.set('terrainSculpt', { v: 1, step: this.sculptStep, width: this.imgW, height: this.imgH, data });
+        return { v: 1, step: this.sculptStep, width: this.imgW, height: this.imgH, data };
+    }
+
+    saveSculpt() {
+        return Store.set('terrainSculpt', this.serializeSculpt());
+    }
+
+    /** The sculpt layer as a downloadable file (data = null when there are no edits). */
+    exportSculpt() {
+        return this.sculptEdits.size ? { ...this.serializeSculpt(), exportedAt: new Date().toISOString() } : null;
     }
 
     /** Reposition the changed mesh vertices from the base field plus the global sculpt layer. */
