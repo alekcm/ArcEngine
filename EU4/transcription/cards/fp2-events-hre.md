@@ -1,6 +1,6 @@
 # Flavor Pack 2: Holy Roman Empire — события
 
-**Источник:** текст карт Flavor Pack 2: Holy Roman Empire (Aegir Games, 2023) по печатному обзору правил (rulespal.com, «Europa Universalis: Flavor Pack 2 — Holy Roman Empire»). Девять карт событий: карты ›Austria (101-3, 101-4, 201-3, 301-3, 401-3) и четыре B-события (181B, 281B, 381B, 481B). Названия держав, значки и маркеры переданы по тексту обзора; `›` сохранён. Форма символа смертности персонажей в текстовом обзоре не воспроизводится и здесь не додумана. В характеристиках персонажей числа даны в порядке Administrative / Diplomatic / Military.
+**Источник:** текст карт Flavor Pack 2: Holy Roman Empire (Aegir Games, 2023) по печатному обзору правил (rulespal.com, «Europa Universalis: Flavor Pack 2 — Holy Roman Empire», https://www.rulespal.com/europa-universalis-flavor-pack-2-holy-roman-empire/rulebook). Девять карт событий: карты ›Austria (101-3, 101-4, 201-3, 301-3, 401-3) и четыре B-события (181B, 281B, 381B, 481B). Названия держав, значки и маркеры переданы по тексту обзора; `›` сохранён. Форма символа смертности персонажей в текстовом обзоре не воспроизводится и здесь не додумана. В характеристиках персонажей числа даны в порядке Administrative / Diplomatic / Military.
 
 ## Austria — 101-3 Habsburg Family Feud
 

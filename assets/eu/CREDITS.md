@@ -20,6 +20,14 @@ The two OBJ files in `models/` are copies of the supplied low-poly pieces:
 All rights in the original game artwork and models remain with their respective
 rights holders. These crops and copies do not grant a new license to that material.
 
+## Rulebook transcriptions
+
+Card texts for the two Flavor Packs are transcribed in `EU4/transcription/cards/`
+(`fp1-events-britannia.md`, `fp2-events-hre.md`) from the RulesPal rulebook pages:
+
+- Flavor Pack 1 – Britannia: https://www.rulespal.com/europa-universalis-flavor-pack-1-britannia/rulebook
+- Flavor Pack 2 – Holy Roman Empire: https://www.rulespal.com/europa-universalis-flavor-pack-2-holy-roman-empire/rulebook
+
 ## Geographic outline
 
 The atlas coastline is derived from Natural Earth's public-domain 1:50m land data:

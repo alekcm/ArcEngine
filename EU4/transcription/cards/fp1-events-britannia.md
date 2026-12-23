@@ -1,6 +1,6 @@
 # Flavor Pack 1: Britannia — события
 
-**Источник:** текст карт Flavor Pack 1: Britannia (Aegir Games, 2023) по печатному обзору правил (rulespal.com, «Europa Universalis: Flavor Pack 1 — Britannia»). Девять карт событий: по одной–две карты ›England на эпоху и четыре B-события (180B, 280B, 380B, 480B). Названия держав, значки и маркеры переданы по тексту обзора; `›` сохранён. Форма символа смертности персонажей и мелкие нижние значки в текстовом обзоре не воспроизводятся и здесь не додуманы. В характеристиках персонажей числа даны в порядке Administrative / Diplomatic / Military.
+**Источник:** текст карт Flavor Pack 1: Britannia (Aegir Games, 2023) по печатному обзору правил (rulespal.com, «Europa Universalis: Flavor Pack 1 — Britannia», https://www.rulespal.com/europa-universalis-flavor-pack-1-britannia/rulebook). Девять карт событий: по одной–две карты ›England на эпоху и четыре B-события (180B, 280B, 380B, 480B). Названия держав, значки и маркеры переданы по тексту обзора; `›` сохранён. Форма символа смертности персонажей и мелкие нижние значки в текстовом обзоре не воспроизводятся и здесь не додуманы. В характеристиках персонажей числа даны в порядке Administrative / Diplomatic / Military.
 
 ## 180B The White Rose
 
