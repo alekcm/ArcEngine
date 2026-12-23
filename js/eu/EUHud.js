@@ -420,6 +420,7 @@ const EUHud = {
         if (d.scenarioPick) { this._selectScenario(d.scenarioPick, true); return; }
         if (d.variantPick) { this._toggleVariant(d.variantPick); return; }
         if ('setupChanges' in d) { this._openSetupChanges(); return; }
+        if ('optionalRulesOpen' in d) { this._openOptionalRules(); return; }
         if (d.dnprPick) { this._toggleDnpr(d.dnprPick); return; }
         if (d.orPick) { this._toggleOptionalRule(d.orPick); return; }
         if ('lobbyBackground' in d) {
@@ -1741,32 +1742,52 @@ const EUHud = {
         for (const r of printed) if (dnprs.includes(r.realm) && r.colour) colours[r.realm] = r.colour;
         return { on: dnprs.length > 0, dnprs, colours };
     },
-    /** Optional Rules из книг сценариев (OR8–OR15; в S4-05 также OR17–OR19):
-     *  по умолчанию — напечатанные сценарием, тумблеры хоста уходят серверу. */
+    /** Optional Rules offered for every Scenario (always the core codes,
+     *  plus whatever extra codes the page prints — OR17–OR19 in S4-05).
+     *  The lobby shows ONE button; the rules themselves live in a window
+     *  without their OR# codes, each with a short description. */
+    _orCodes(sc) {
+        const core = ['OR8', 'OR9', 'OR10', 'OR11', 'OR12', 'OR13', 'OR14', 'OR15'];
+        const printed = (sc && sc.rules && sc.rules.optionalRules) || [];
+        return core.concat(printed.filter(c => !core.includes(c)));
+    },
     _renderLobbyOptionalRules(sc) {
-        const P = EUPresentation;
+        const P = EUPresentation, L = key => t(key);
         const box = this.root.querySelector('#eu-scenario-optional');
         if (!box || !sc) return;
-        const core = ['OR8', 'OR9', 'OR10', 'OR11', 'OR12', 'OR13', 'OR14', 'OR15'];
-        const printed = (sc.rules && sc.rules.optionalRules) || [];
-        const codes = core.concat(printed.filter(c => !core.includes(c)));
+        const codes = this._orCodes(sc);
         this._orScenario = sc;
         if (!this._orChoice || this._orFor !== sc.id) {
-            this._orChoice = new Set(printed);
+            this._orChoice = new Set((sc.rules && sc.rules.optionalRules) || []);
             this._orFor = sc.id;
             this._orTouched = false;
         }
-        const names = { OR8: 'Замена ботов', OR9: 'Агрессивные DNPR', OR10: 'Упрямые DNPR', OR11: 'Переполненная курия',
-            OR12: 'Линейное развитие идей', OR13: 'Присоединяйся или умри', OR14: 'Аннексия игроков', OR15: 'Общие династии',
-            OR17: 'Альянсы с NPR', OR18: 'Имперская солидарность', OR19: 'Продвинутые имперские выборы' };
         box.hidden = !codes.length;
-        box.innerHTML = codes.length ? `<div class="section-heading"><span>Опциональные правила</span></div><div class="variant-choices">${codes.map(c => `<button type="button" data-or-pick="${P.esc(c)}" aria-pressed="${this._orChoice.has(c)}"><span class="variant-body"><b>${P.esc(c)} · ${P.esc(names[c] || '')}</b>${printed.includes(c) ? `<small class="variant-facts">рекомендовано сценарием</small>` : ''}</span></button>`).join('')}</div>` : '';
+        const on = codes.filter(c => this._orChoice.has(c)).length;
+        box.innerHTML = codes.length ? `<button type="button" class="optional-rules-btn" data-optional-rules-open>${P.esc(L('lobby.optionalRules'))} <span class="optional-rules-count">${on}</span></button>` : '';
+    },
+    _openOptionalRules() {
+        if (!this._els.dialog || !this._els.dialogBody || !this._orScenario) return;
+        this._dialogCard = null;
+        this._dialogKind = 'optionalRules';
+        this._renderOptionalRulesDialog();
+        if (!this._els.dialog.open) this._els.dialog.showModal();
+    },
+    _renderOptionalRulesDialog() {
+        const P = EUPresentation, L = key => t(key);
+        const sc = this._orScenario;
+        if (!sc || !this._els.dialogBody) return;
+        const printed = (sc.rules && sc.rules.optionalRules) || [];
+        const codes = this._orCodes(sc);
+        const rows = codes.map(c => `<button type="button" data-or-pick="${P.esc(c)}" aria-pressed="${this._orChoice.has(c)}"><span class="variant-body"><b>${P.esc(L('orule.' + c + '.name'))}</b><small class="variant-facts">${P.esc(L('orule.' + c + '.desc'))}</small>${printed.includes(c) ? `<small class="variant-facts orule-recommended">${P.esc(L('lobby.optionalRulesRecommended'))}</small>` : ''}</span></button>`).join('');
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">${P.esc(L('lobby.optionalRules'))}</span><h2 id="eu-dialog-title">${P.esc(L('lobby.optionalRules'))}</h2><div class="rules-text"><p>${P.esc(L('lobby.optionalRulesHint'))}</p><div class="variant-choices orule-choices">${rows}</div></div></div>`;
     },
     _toggleOptionalRule(code) {
         if (!this._orChoice) return;
         if (this._orChoice.has(code)) this._orChoice.delete(code); else this._orChoice.add(code);
         this._orTouched = true;
         this._renderLobbyOptionalRules(this._orScenario);
+        if (this._els.dialog && this._els.dialog.open && this._dialogKind === 'optionalRules') this._renderOptionalRulesDialog();
         if (this._lobbyConnected && this._onLobby) this._onLobby('optionalRules', this._optionalRulesPayload());
     },
     _optionalRulesPayload() {
