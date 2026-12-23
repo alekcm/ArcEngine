@@ -38,7 +38,7 @@ export class TerrainEditor {
                 <label>Радиус кисти <output class="te-radius">80 px</output><input class="te-size" type="range" min="12" max="300" step="2" value="80"></label>
                 <label>Сила <output class="te-power">2</output><input class="te-strength" type="range" min="1" max="10" step="1" value="2"></label>
                 <label class="te-target-row">Высота выравнивания <output class="te-target">0.12</output><input class="te-height" type="range" min="-0.10" max="0.60" step="0.01" value="0.12"></label>
-                <div class="te-actions"><button class="te-undo" type="button">↶ Отменить</button><button class="te-redo" type="button">↷ Повторить</button></div>
+                <div class="te-actions"><button class="te-undo" type="button">↶ Отменить</button><button class="te-redo" type="button">↷ Повторить</button><button class="te-save" type="button">Сохранить</button></div>
                 <button class="te-reset" type="button">Сбросить все правки рельефа</button>
                 <small class="te-status">Кисть готова</small>
             </div>`;
@@ -64,6 +64,10 @@ export class TerrainEditor {
         this.root.querySelector('.te-height').addEventListener('input', e => {
             this.target = Number(e.target.value);
             this.root.querySelector('.te-target').value = this.target.toFixed(2);
+        });
+        this.root.querySelector('.te-save').addEventListener('click', () => {
+            const ok = this.board.relief.saveSculpt();
+            this.setStatus(ok ? `Сохранено: ${this.board.relief.sculptEdits.size} правок` : 'Не удалось сохранить — проверьте хранилище браузера');
         });
         this.root.querySelector('.te-undo').addEventListener('click', () => this.undo());
         this.root.querySelector('.te-redo').addEventListener('click', () => this.redo());
@@ -97,10 +101,6 @@ export class TerrainEditor {
 
     setActive(on) {
         if (!on && this.drawing) this.finishStroke();
-        if (on && !this.board.relief?.loaded) {
-            this.setStatus('Рельеф ещё загружается…');
-            return;
-        }
         this.active = !!on;
         this.drawing = false;
         const lobby = document.getElementById('lobby');
@@ -118,15 +118,26 @@ export class TerrainEditor {
         }
         const canvas = this.board.engine.getRenderingCanvas();
         if (this.active) {
-            this.board.cam.detachControl();
+            this.freezeCameraDrag(true);
             canvas.style.cursor = 'crosshair';
-            this.setStatus('ЛКМ — рисовать · Esc — выйти из режима');
+            this.setStatus(this.board.relief?.loaded
+                ? 'ЛКМ — рисовать · колесо — масштаб · WASD — сдвиг камеры · Esc — выйти из режима'
+                : 'Рельеф ещё загружается…');
         } else {
-            this.board.cam.attachControl(canvas, true);
+            this.freezeCameraDrag(false);
             canvas.style.cursor = '';
             this.brush?.setEnabled(false);
             this.setStatus('Кисть выключена');
         }
+    }
+
+    /** In relief mode the pointer drag must paint, not orbit the camera; the wheel
+     *  (and keyboard/WASD pan) stay live. Buttons are restored on exit. */
+    freezeCameraDrag(on) {
+        const input = Object.values(this.board.cam.inputs.attached || {}).find(i => Array.isArray(i.buttons));
+        if (!input) return;
+        if (on) { this.savedButtons = input.buttons.slice(); input.buttons = [-1, -1, -1]; }
+        else if (this.savedButtons) { input.buttons = this.savedButtons; this.savedButtons = null; }
     }
 
     point() {
@@ -139,14 +150,17 @@ export class TerrainEditor {
     }
 
     handlePointer(pi) {
-        if (!this.active) return false;
+        if (!this.active || !this.board.relief?.loaded) return true;
         const types = globalThis.BABYLON.PointerEventTypes;
         const p = this.point();
         if (pi.type === types.POINTERMOVE) {
             if (p) {
                 this.positionBrush(p);
                 if (this.drawing) this.dragTo(p);
-            } else this.brush?.setEnabled(false);
+            } else {
+                this.brush?.setEnabled(false);
+                if (this.drawing) this.last = null;   // re-entry starts a fresh stamp, no streak
+            }
             return true;
         }
         if (pi.type === types.POINTERDOWN && pi.event.button === 0) {
@@ -176,6 +190,7 @@ export class TerrainEditor {
     }
 
     dragTo(p) {
+        if (!this.last) { this.last = p; this.stamp(p); this.positionBrush(p); return; }
         const dx = p.x - this.last.x, dy = p.y - this.last.y;
         const distance = Math.hypot(dx, dy), spacing = Math.max(3, this.radius * 0.14);
         const steps = Math.max(1, Math.ceil(distance / spacing));
@@ -226,7 +241,7 @@ export class TerrainEditor {
         }
         if (changes.length) {
             relief.updateSculptMesh(bounds);
-            relief.invalidateShadows();
+            this.board.invalidateShadows();
         }
     }
 
@@ -255,6 +270,7 @@ export class TerrainEditor {
         }
         this.board.relief.updateSculptMesh(stroke.bounds);
         this.board.relief.refreshSculptNormals(stroke.bounds);
+        this.board.invalidateShadows();
         this.board.resnap();
         this.board.relief.saveSculpt();
         this.updateActions();
@@ -283,6 +299,7 @@ export class TerrainEditor {
         relief.sculptEdits.clear();
         relief.updateSculptMesh(null);
         relief.refreshSculptNormals(null);
+        this.board.invalidateShadows();
         this.board.resnap();
         relief.saveSculpt();
         this.undoStack.length = this.redoStack.length = 0;
