@@ -225,8 +225,22 @@ const EUPresentation = {
         return `<svg class="eu-icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${this.paths[name] || this.paths.flag}</svg>`;
     },
     esc(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); },
+    // §3 Age III identities — mirror of EURulesData.SETUP.RENAME_1618 (the
+    // browser never loads EURulesData): from the third Age on, these Realms
+    // read with their 1618 name and the printed 1618 arms (`shield` spec key).
+    RENAME_1618: {
+        castile: { en: 'Spain I (Castile)', ru: 'Испания I (Кастилия)', shield: 'spain' },
+        aragon: { en: 'Spain II (Aragon)', ru: 'Испания II (Арагон)', shield: 'spain-ii' },
+        ottomans: { en: 'Ottomans I (Rumelia)', ru: 'Османы I (Румелия)', shield: 'ottomans-i' },
+        mamluks: { en: 'Ottomans II (Egypt)', ru: 'Османы II (Египет)', shield: 'ottomans-ii' },
+        brandenburg: { en: 'Brandenburg-Prussia', ru: 'Бранденбург-Пруссия', shield: 'prussia' },
+        poland: { en: 'Polish-Lithuanian Commonwealth', ru: 'Речь Посполитая', shield: 'polish-lithuania' },
+        muscovy: { en: 'Russia', ru: 'Россия', shield: 'russia' },
+    },
     realm(id) {
         if (!id) return this._isRu() ? 'Независимая' : 'Independent';
+        const rn1618 = this._side1618 && this.RENAME_1618?.[id];
+        if (rn1618) return this._isRu() ? rn1618.ru : rn1618.en;
         if (this._isRu()) {
             const r = this.realms[id];
             if (r) return r[0];
@@ -1602,9 +1616,14 @@ const EUPresentation = {
             allyMine: !!(myId && allies.includes(myId)),
         };
     },
+    /** Age III identities (§3): on from the third Age, or from the start on a
+     *  1618-side Scenario — realm() and shield() read the 1618 table. */
+    setSide1618(on) { this._side1618 = !!on; },
     shield(id, cls = '') {
         if (!this._shieldCache) this._shieldCache = new Map();
-        const key = String(id || '');
+        const raw = String(id || '');
+        const rn = this._side1618 && this.RENAME_1618?.[raw];
+        const key = rn ? rn.shield : raw;
         let inner = this._shieldCache.get(key);
         if (!inner) {
             inner = this._buildShieldInner(key);
@@ -1727,6 +1746,12 @@ const EUPresentation = {
             'great-horde': make(brown, 'plain', '', 'crescent', gold),
             'aq-qoyunlu': make('#29587a', 'plain', '', 'boar', silver),
             'qara-qoyunlu': make(black, 'plain', '', 'boar', gold),
+            // §3 1618 sides with no printed Realm spec of their own (the parts
+            // exist: Spain's quarter, the crescent, the PLC pale).
+            'spain-ii': make(gold, 'quarter', red, 'tower', silver),
+            'ottomans-i': make('#2e6b3e', 'plain', '', 'crescent', gold),
+            'ottomans-ii': make('#a62a24', 'plain', '', 'crescent', silver),
+            'polish-lithuania': make('#a82e34', 'pale', silver, 'eagle', red),
         };
         if (Object.hasOwn(known, id)) return known[id];
         if (typeof id === 'string' && id.startsWith('dnpr-') && Object.hasOwn(known, id.slice(5))) return known[id.slice(5)];

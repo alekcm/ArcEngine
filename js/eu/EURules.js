@@ -1372,6 +1372,7 @@ EURules.add('start', {
         scenarioExtras(state, sc);
         state.pending = { kind: 'phase', seat: null, phase: 'draw' };
         beginCardDraw(state, true);
+        applyAgeIIIRenames(state);
         return { ok: true, log: { kind: 'start', data: { seats: seated.length, bots } } };
     },
 });
@@ -5649,7 +5650,8 @@ function scenarioReplaceBot(state, oldId, id, age) {
     mat.botPower = (sc.id === 'S1-06' || sc.id === 'S3-06') ? EURulesData.SCENARIO.S3_06_REPLACEMENT_POWER : EUBot.level(mat.botLevel)?.power || 0;
     const deck = scenarioBotDeck(state, mat); mat.botDeck = deck.deck; mat.botRemoved = deck.removed;
     setupBotPieces(state, mat, { allDeployed: sc.id === 'S1-06' || sc.id === 'S3-06', portShips: sc.id !== 'S1-06' && sc.id !== 'S3-06' });
-    state.mats[seat] = mat; state.seats.find(s => s.seat === seat).realm = id; state.bots[seat] = { ...state.bots[seat], realm: id }; state.hands[seat] = [];
+    state.mats[seat] = mat; state.seats.find(s => s.seat === seat).realm = id;
+    applyAgeIIIRenames(state, age); state.bots[seat] = { ...state.bots[seat], realm: id }; state.hands[seat] = [];
     if (state.trade?.merchants) { delete state.trade.merchants[seat]; merchantTable(state, true); }
     // The owner changes PR→NPR or NPR→PR, not the occupier. Keep both the
     // occupier's ledger and the owner Town in the format EUSiege reads.
@@ -13292,6 +13294,22 @@ function runCleanup(state) {
  * of the printed order is the caller's `eventDeck` call on the new Age.
  * @returns {any}
  */
+/** §3 Age III identities: Realms whose 1618 Setup Card prints another name
+ *  take it when the table reaches the third Age — or from the start on a
+ *  1618-side Scenario. Idempotent; returns who changed. */
+function applyAgeIIIRenames(state, age) {
+    const renames = EURulesData.SETUP.RENAME_1618 || {};
+    const side1618 = EUGeography.year(state) === EURulesData.SETUP.SIDE_1618
+        || (age ?? state.turn?.age ?? 1) >= 3;
+    if (!side1618) return [];
+    const out = [];
+    for (const mat of Object.values(state.mats || {})) {
+        const rn = mat && renames[mat.id];
+        if (rn && mat.name !== rn.name) { out.push({ id: mat.id, from: mat.name, to: rn.name }); mat.name = rn.name; }
+    }
+    return out;
+}
+EURules.applyAgeIIIRenames = applyAgeIIIRenames;
 function runEndOfAge(state, age) {
     // §4.6 step 2: the Milestones of the old Age leave the game and four new
     // ones come from the decks of the new Age, one per deck.
@@ -13349,7 +13367,8 @@ function runEndOfAge(state, age) {
     const religion = checkHreReligion(state);
     if (religion.changed) state.hreReligionLog = (state.hreReligionLog || []).concat([religion]);
     state.hreSweep = (state.hreSweep || []).concat([{ age, ...hre }]);
-    return { age, replaced, grownIdeas, hre, religion, baltic };
+    const renamedAgeIII = applyAgeIIIRenames(state, age);
+    return { age, replaced, grownIdeas, renamedAgeIII, hre, religion, baltic };
 }
 
 /**

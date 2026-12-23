@@ -526,6 +526,19 @@ const EURulesData = {
         // not a label: `setup` is the 1444 card of a Realm, `setup1618` the 1618 one.
         SIDES: [1444, 1618],
         SIDE_1618: 1618,
+        // §3: the 1618 side of the mats print other names (and other arms) for
+        // these Realms. From the third Age — or from the start on a 1618-side
+        // Scenario — the table reads the 1618 identity (`shield` names the
+        // EUPresentation spec built for it, reusing the printed 1618 Realm's).
+        RENAME_1618: {
+            castile: { name: 'Spain I (Castile)', ru: 'Испания I (Кастилия)', shield: 'spain' },
+            aragon: { name: 'Spain II (Aragon)', ru: 'Испания II (Арагон)', shield: 'spain-ii' },
+            ottomans: { name: 'Ottomans I (Rumelia)', ru: 'Османы I (Румелия)', shield: 'ottomans-i' },
+            mamluks: { name: 'Ottomans II (Egypt)', ru: 'Османы II (Египет)', shield: 'ottomans-ii' },
+            brandenburg: { name: 'Brandenburg-Prussia', ru: 'Бранденбург-Пруссия', shield: 'prussia' },
+            poland: { name: 'Polish-Lithuanian Commonwealth', ru: 'Речь Посполитая', shield: 'polish-lithuania' },
+            muscovy: { name: 'Russia', ru: 'Россия', shield: 'russia' },
+        },
     },
 
     /**

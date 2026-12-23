@@ -88,6 +88,12 @@ const EUView = {
      * @param {number} seat
      */
     build(state, seat, preview = false) {
+        // §3 Age III identities: from the third Age — or from the start on a
+        // 1618-side Scenario — names and shields read the 1618 side.
+        if (typeof EUPresentation !== 'undefined' && EUPresentation.setSide1618) {
+            const y1618 = typeof EURulesData !== 'undefined' ? EURulesData.SETUP.SIDE_1618 : 1618;
+            EUPresentation.setSide1618(EUGeography.year(state) === y1618 || (state.turn && state.turn.age >= 3));
+        }
         const me = EUState.seatOf(state, seat);
         const role = EURules.roleOf(state, seat);
         // Seat -1 is the observer: it has no hand, only the counts of the table.

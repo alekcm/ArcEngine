@@ -1594,6 +1594,7 @@ const EUHud = {
         if (intro0) intro0.style.display = '';
         const bgBtn0 = this.root.querySelector('[data-lobby-background]');
         if (bgBtn0) bgBtn0.hidden = false;
+        if (P0.setSide1618) P0.setSide1618(Number(sc.startYear) >= 1618);
         const P = EUPresentation, info = P.scenarioInfo ? P.scenarioInfo(sc.id) : null;
         const plural = (n, few, many) => (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? few : many;
         const roundsLabel = `${sc.rounds} ${plural(sc.rounds, L('scenario.roundsFew'), L('scenario.rounds'))}`;
