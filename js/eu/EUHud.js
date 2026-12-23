@@ -748,11 +748,12 @@ const EUHud = {
         const seen = new Map();
         const minorSource = Array.isArray(npr.printed) ? npr.printed : [...(npr.others || []), ...(npr.enemies || [])];
         for (const r of minorSource) if (r && r.id && !seen.has(r.id)) seen.set(r.id, r);
-        const rows = [...seen.values()].sort((a, b) => String(a.name || P.realm(a.id)).localeCompare(String(b.name || P.realm(b.id))));
+        const nameOf = r => P.realm(String(r.id).startsWith('dnpr-') ? String(r.id).slice(5) : r.id);
+        const rows = [...seen.values()].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
         if (!rows.length) return '';
         const minorLabel = L('roster.minor');
         return rows.map(r => {
-            const name = r.name || P.realm(r.id);
+            const name = nameOf(r);
             const locate = L('roster.locate', { realm: name });
             return `<div class="realm-row-wrap realm-row-minor"><div class="realm-row-main"><button type="button" class="realm-row" data-realm-go="${P.esc(r.id)}" title="${P.esc(minorLabel)}: ${P.esc(name)}">${P.shield(r.id)}<span><b>${P.esc(name)}</b><small>${P.esc(minorLabel)}</small></span></button><button type="button" class="realm-row-locate" data-roster-focus="${P.esc(r.id)}" title="${P.esc(locate)}" aria-label="${P.esc(locate)}">${P.icon('search')}</button></div></div>`;
         }).join('');

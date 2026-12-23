@@ -325,8 +325,18 @@ const EUView = {
                 // территории, в ростер они не входят.
                 const scOf = (typeof EURules !== 'undefined' && EURules.scenarioOf) ? EURules.scenarioOf(state) : null;
                 const year1618 = Number((state.turn && state.turn.year) || 0) >= 1618;
+                // Обычные державы стандартных игр (1444 — S2-01, 1618 — S2-04)
+                // малой державой не становятся, даже если вариант сажает не всех:
+                // Австрия и Польша во вводном сценарии — не «малые», их просто нет за столом.
+                const majorPowers = (() => {
+                    const list = (EU_DATA.scenarios && EU_DATA.scenarios.scenarios) || [];
+                    const std = id => (list.find(s => s.id === id) || {}).realms || [];
+                    const fromBook = [...std('S2-01'), ...std('S2-04')];
+                    return new Set(fromBook.length ? fromBook : ['ottomans', 'france', 'castile', 'england', 'austria', 'poland', 'brandenburg-prussia', 'russia', 'spain']);
+                })();
                 const printed = others.filter(r => {
                     const baseId = String(r.id).startsWith('dnpr-') ? String(r.id).slice(5) : r.id;
+                    if (majorPowers.has(baseId)) return false;
                     const rec = ((EU_DATA.realms && EU_DATA.realms.realms) || []).find(x => x.id === baseId);
                     if (!rec) return false;
                     const card = (scOf && scOf.setups && scOf.setups[baseId]) || (year1618 ? rec.setup1618 : rec.setup);
