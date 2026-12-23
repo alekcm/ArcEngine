@@ -726,7 +726,7 @@ const EUWorld3D = {
     },
     /** A token face in the Realm's enamel with its arms, cut out of a
      *  transparent square: `shape` 'shield' (flat top north, point south) for
-     *  Core tokens, 'triangle' (base along the south edge) for Claims. */
+     *  Core tokens, 'star' (a six-pointed star) for Claims. */
     _claimMat(realm, mine, shape = 'shield') {
         const key = 'claim:' + (realm || 'neutral') + (mine ? ':mine' : '') + ':' + shape;
         if (this._materials[key]) return this._materials[key];
@@ -739,12 +739,16 @@ const EUWorld3D = {
             const tex = new BABYLON.DynamicTexture(key + 'Tex', { width: size, height: size }, this.scene, true);
             const ctx = tex.getContext && tex.getContext();
             if (!ctx) return mat;
-            // The shield reads flat-top (north) to point (south); the claim
-            // triangle keeps its base along the southern edge of the chit.
+            // The shield reads flat-top (north) to point (south); a claim
+            // is a six-pointed star. Core and claim keep separate silhouettes.
             const outline = () => {
                 ctx.beginPath();
-                if (shape === 'triangle') {
-                    ctx.moveTo(64, 12); ctx.lineTo(116, 116); ctx.lineTo(12, 116);
+                if (shape === 'star') {
+                    for (let i = 0; i < 12; i++) {
+                        const r = i % 2 ? 27 : 56, a = (-90 + i * 30) * Math.PI / 180;
+                        const x = 64 + r * Math.cos(a), y = 64 + r * Math.sin(a);
+                        if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    }
                 } else {
                     // Top edge, straight sides to mid-height, then two arcs to the point.
                     ctx.moveTo(18, 14); ctx.lineTo(110, 14); ctx.lineTo(110, 62);
@@ -758,9 +762,8 @@ const EUWorld3D = {
                 outline(); ctx.fillStyle = color; ctx.fill();
                 outline(); ctx.strokeStyle = mine ? '#e2c15a' : '#302c27'; ctx.lineWidth = 6; ctx.stroke();
                 outline(); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 2; ctx.stroke();
-                if (shape === 'triangle') {
-                    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(22, 96, 84, 12);
-                    if (img) ctx.drawImage(img, size * .30, size * .46, size * .40, size * .42);
+                if (shape === 'star') {
+                    if (img) ctx.drawImage(img, size * .33, size * .33, size * .34, size * .34);
                 } else {
                     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(24, 14, 86, 12);
                     if (img) ctx.drawImage(img, size * .31, size * .25, size * .38, size * .46);
@@ -848,19 +851,19 @@ const EUWorld3D = {
                 face.material = this._claimMat(c.realm, c.mine, 'shield'); face.parent = this._influenceRoot; face.isPickable = true;
                 face.metadata = { kind: 'area', name, core: { realm: c.realm } };
             });
-            // Row 2: claim chits — a triangle standing on its base along the
-            // south edge of the token, with the claimant's arms on the face.
+            // Row 2: claim chits — six-pointed stars with the claimant's
+            // arms on the face, beside the discs and shield cores.
             claims.forEach((c, idx) => {
                 const { x, z } = spots[discs.length + idx];
                 // The body is a step wider than the painted face, so from above a
                 // dark (or gold, for ours) rim shows around the arms the way the
                 // influence discs' rims do; the face sits on top of the body.
-                const body = this._triangleBody('claimBody:' + up + ':' + c.realm, d * 1.18, h);
+                const body = this._starBody('claimBody:' + up + ':' + c.realm, d * 1.18, h);
                 body.position.set(x, baseY + h * .5, z);
                 body.material = c.mine ? gold : rim; body.parent = this._influenceRoot; body.isPickable = false;
                 const chit = BABYLON.MeshBuilder.CreateGround('claim:' + up + ':' + c.realm, { width: d * 1.1, height: d * 1.1 }, this.scene);
                 chit.position.set(x, baseY + h + .3, z);
-                chit.material = this._claimMat(c.realm, c.mine, 'triangle'); chit.parent = this._influenceRoot; chit.isPickable = true;
+                chit.material = this._claimMat(c.realm, c.mine, 'star'); chit.parent = this._influenceRoot; chit.isPickable = true;
                 chit.metadata = { kind: 'area', name, claim: { realm: c.realm } };
             });
         }
@@ -880,22 +883,34 @@ const EUWorld3D = {
         const k = size / 128;
         return this._prismFromRing(name, pts.map(([u, v]) => [(u - 64) * k, (64 - v) * k]), height);
     },
-    /** A triangular claim prism: apex north, base along the southern edge —
-     *  the same texture-space mapping as `_shieldBody`. */
-    _triangleBody(name, size, height) {
+    /** A six-pointed star claim prism — the same texture-space mapping as
+     *  `_shieldBody`; the cap fans from the centroid (a vertex fan would fold
+     *  across the star's valleys). */
+    _starBody(name, size, height) {
         const k = size / 128;
-        const pts = [[64, 12], [116, 116], [12, 116]];
-        return this._prismFromRing(name, pts.map(([u, v]) => [(u - 64) * k, (64 - v) * k]), height);
+        const pts = [];
+        for (let i = 0; i < 12; i++) {
+            const r = i % 2 ? 27 : 56, a = (-90 + i * 30) * Math.PI / 180;
+            pts.push([64 + r * Math.cos(a), 64 + r * Math.sin(a)]);
+        }
+        return this._prismFromRing(name, pts.map(([u, v]) => [(u - 64) * k, (64 - v) * k]), height, true);
     },
-    /** Extrude a closed convex ring into a flat prism (top at +height/2). */
-    _prismFromRing(name, ring, height) {
+    /** Extrude a closed ring into a flat prism (top at +height/2). `centerFan`
+     *  for star-shaped (non-convex) rings: the cap fans from the centroid. */
+    _prismFromRing(name, ring, height, centerFan = false) {
         const h2 = height / 2;
                 const n = ring.length, positions = [], normals = [], indices = [];
         // Top cap: its own vertices with straight-up normals. Babylon's front
         // face is the one whose (b−a)×(c−a) points against the normal
         // (the same winding CreateGround uses), so the mirrored fan runs 0, i+1, i.
-        for (const [x, z] of ring) { positions.push(x, h2, z); normals.push(0, 1, 0); }
-        for (let i = 1; i < n - 1; i++) indices.push(0, i + 1, i);
+        if (centerFan) {
+            positions.push(0, h2, 0); normals.push(0, 1, 0);
+            for (const [x, z] of ring) { positions.push(x, h2, z); normals.push(0, 1, 0); }
+            for (let i = 0; i < n; i++) indices.push(0, 1 + ((i + 1) % n), 1 + i);
+        } else {
+            for (const [x, z] of ring) { positions.push(x, h2, z); normals.push(0, 1, 0); }
+            for (let i = 1; i < n - 1; i++) indices.push(0, i + 1, i);
+        }
         // Side wall: one quad per edge with its own flat outward normal.
         for (let i = 0; i < n; i++) {
             const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % n];

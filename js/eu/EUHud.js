@@ -62,6 +62,7 @@ const EUHud = {
                     ${[['ideas','book','realm.ideas','act.ideas','I']].map(([id, glyph, label, term, key]) => `<button type="button" data-realm-open="${id}" data-term="${term}" data-i18n-title="${label}" title="${esc(L(label))}">${icon(glyph)}<span><small data-i18n="${label}">${esc(L(label))}</small><b data-realm-tool="${id}">—</b></span>${key ? `<kbd>${key}</kbd>` : ''}<i class="tab-ready-dot" data-realm-tool-dot="${id}" hidden></i></button>`).join('')}
                     <button type="button" data-open-tab="missions" data-term="mission" data-i18n-title="hud.tabs.missions" title="${esc(L('hud.tabs.missions'))}">${icon('flag')}<span><small data-i18n="hud.tabs.missions">${esc(L('hud.tabs.missions'))}</small><b data-realm-tool="missions"></b></span><i class="tab-ready-dot" data-realm-tool-dot="missions" hidden></i></button>
                     <button type="button" data-realm-open="religion" data-term="stateReligion" data-i18n-title="realm.religion" title="${esc(L('realm.religion'))}">${icon('shield')}<span><small data-i18n="realm.religion">${esc(L('realm.religion'))}</small><b data-realm-tool="religion"></b></span></button>
+                    <button type="button" data-realm-open="court" data-i18n-title="realm.court" title="${esc(L('realm.court'))}">${icon('crown')}<span><small data-i18n="realm.court">${esc(L('realm.court'))}</small><b data-realm-tool="court"></b></span><i class="tab-ready-dot" data-realm-tool-dot="court" hidden></i></button>
                 </nav>
                 <div class="top-right-group">
                 <button type="button" class="save-game-button" data-view-act="save-game" hidden>Сохранить</button>
@@ -711,7 +712,7 @@ const EUHud = {
             const name = P.realm(s.realm), locate = L('roster.locate', { realm: name });
             // The whole row is one background: the independent map button is
             // overlaid in its top-left corner, never a second grid column.
-            return `<div class="realm-row-wrap ${active ? 'current' : ''}"><div class="realm-row-main"><button type="button" class="realm-row ${active ? 'current' : ''}" ${playable ? 'data-realm-details' : 'data-realm-go'}="${P.esc(s.realm)}" title="${P.esc(L('realm.dossier'))}: ${P.esc(name)}">${P.shield(s.realm)}<span><b>${P.esc(name)}</b><small>${P.esc(roleStr)}${rHtml}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="${P.esc(L('stat.prestige'))}">${mat.prestige == null ? '—' : P.esc(mat.prestige)}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button><button type="button" class="realm-row-locate" data-roster-focus="${P.esc(s.realm)}" title="${P.esc(locate)}" aria-label="${P.esc(locate)}">${P.icon('search')}</button>${s.you ? `<button type="button" class="realm-row-deal" data-deal-open title="${P.esc(L('deal.open'))}" aria-label="${P.esc(L('deal.open'))}">${P.icon('coin')}</button>` : (playable && !(mat && mat.bot) ? `<button type="button" class="realm-row-deal realm-row-trade" data-trade-open="${P.esc(s.realm)}" title="${P.esc(L('deal.open'))}: ${P.esc(name)}" aria-label="${P.esc(L('deal.open'))}: ${P.esc(name)}">${P.icon('coin')}</button>` : '')}</div>${diplo}</div>`;
+            return `<div class="realm-row-wrap ${active ? 'current' : ''}"><div class="realm-row-main"><button type="button" class="realm-row ${active ? 'current' : ''}" ${playable ? 'data-realm-details' : 'data-realm-go'}="${P.esc(s.realm)}" title="${P.esc(L('realm.dossier'))}: ${P.esc(name)}">${P.shield(s.realm)}<span><b>${P.esc(name)}</b><small>${P.esc(roleStr)}${rHtml}${mat.hasPassed ? ' · ' + P.esc(L('roster.pass')) : ''}</small></span><strong title="${P.esc(L('stat.prestige'))}">${mat.prestige == null ? '—' : P.esc(mat.prestige)}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button><button type="button" class="realm-row-locate" data-roster-focus="${P.esc(s.realm)}" title="${P.esc(locate)}" aria-label="${P.esc(locate)}">${P.icon('search')}</button>${!s.you && playable && !(mat && mat.bot) ? `<button type="button" class="realm-row-deal realm-row-trade" data-trade-open="${P.esc(s.realm)}" title="${P.esc(L('deal.open'))}: ${P.esc(name)}" aria-label="${P.esc(L('deal.open'))}: ${P.esc(name)}">${P.icon('coin')}</button>` : ''}</div>${diplo}</div>`;
         }).join('') + this._minorRosterHtml(view);
         this.root.querySelector('[data-seats-count]').textContent = String(seats.filter(s => s.realm).length).padStart(2, '0');
         const mine = seats.find(s => s.you), mat = mine && view.mats && view.mats[mine.seat];
@@ -2031,9 +2032,9 @@ const EUHud = {
         if (mine) {
             if (this._els.realmPanel && this._els.realmPanel.querySelector && !this._els.realmPanel.querySelector('[data-realm-card]')) this._renderRealmPanel(view);
             const panel = this._els.realmPanel;
-            // Treasury, Stability and the Reserve live in the top rail now —
-            // the window keeps what the right-hand section used to add.
-            const topCards = new Set(['treasury', 'stability', 'reserve']);
+            // Treasury, Stability and the Reserve live in the top rail now;
+            // the Court has its own button there too — the window keeps the rest.
+            const topCards = new Set(['treasury', 'stability', 'reserve', 'court']);
             const cards = panel && panel.querySelectorAll ? [...panel.querySelectorAll('[data-realm-card]')].filter(c => !topCards.has(c.dataset.realmCard)) : [];
             body = `<div class="realm-window-cols">${cards.map(card => {
                 const copy = card.cloneNode(true);
@@ -2111,6 +2112,7 @@ const EUHud = {
             <section class="realm-card"><div class="realm-card-head"><h4>${P.icon('globe')} ${P.esc(L('realm.trade'))}</h4></div>
                 ${merchants.length ? `<ul class="mini-link-list">${merchants.map(m => `<li><button type="button" ${m.nodeId ? `data-trade-go="${P.esc(m.nodeId)}"` : 'disabled'}><span>${P.esc(nodeLabel(m))}</span><small>${P.esc(L(m.used ? 'trade.used' : 'trade.ready'))}</small></button></li>`).join('')}</ul>` : `<p class="muted small-note">${P.esc(L('realm.noMerchants'))}</p>`}
             </section>
+            
             <section class="realm-card"><div class="realm-card-head"><h4>${P.icon('crown')} ${P.esc(L('realm.court'))}</h4></div>
                 ${P.characterCardHtml ? P.characterCardHtml(ruler, { label: L('realm.ruler'), emptyText: P._isRu ? 'Междуцарствие' : 'Interregnum', compact: true }) : ''}
                 ${advisors.length ? `<ul class="char-list">${advisors.map(a => `<li><span><b>${P.esc(P.characterName(a.name))}</b><small>${P.mpChip(String(a.type || '').toLowerCase(), a.skill != null ? '+' + a.skill : '')} · ${P.mpChip('ducats', '−' + (a.upkeep || 0))}${a.mortality ? ' · ' + P.mortalityIcon(a.mortality) : ''}</small></span></li>`).join('')}</ul>` : `<p class="muted small-note">${P.esc(L('realm.noAdvisors'))}</p>`}
@@ -2249,6 +2251,8 @@ const EUHud = {
         set('ideas', `${affordable}/${open.length}`, active && affordable > 0);
         set('missions', '', false);
         set('religion', '', false);
+        const handCount = (chars.hand || []).filter(c => c && c.kind && c.name).length;
+        set('court', handCount ? String(handCount) : '', handCount > 0);
     },
     setTab(tab) {
         // Missions and Diplomacy live in centre-screen windows now, not drawer sections.
@@ -2750,32 +2754,6 @@ const EUHud = {
             const isPlayable = !!(card.paid && card.canPlay);
             const battleOnly = card.type === 'Battle Action' && card.group !== 'MIL-10' && !card.id?.startsWith('MIL-10-');
             const cls = !card.paid ? 'unpaid' : isPlayable ? 'playable' : '';
-            // §5.2 Appoint shortcut — the same minor action the card dialog and
-            // the court panel offer, reachable without leaving the hand. The role
-            // follows the free command slot (the server accepts as:'admiral' with
-            // no battle; only the battle window sends it today). Own row under the
-            // actions row: inside that row the narrow last-child rule would crush
-            // the button.
-            let aptRow = '';
-            if (ch && ch.kind && ch.name) {
-                const aptIsAdv = ch.kind === 'advisor';
-                const aptCost = aptIsAdv ? (ch.upkeep || 0) : (ch.appoint || 0);
-                const aptRole = aptIsAdv ? 'advisor' : !aptMat || !aptMat.general ? 'general' : !aptMat.admiral ? 'admiral' : '';
-                const aptWhy = !(phase === 'action' || aptSetup) ? 'Назначение доступно в фазе действий.'
-                    : aptMat && aptMat.hasPassed ? 'После паса назначение недоступно.'
-                    : aptOpen ? 'Сначала завершите бой.'
-                    : aptIsAdv && aptMat && (aptMat.advisors || []).some(a => String((a && a.type) || '').toLowerCase() === String(ch.type || '').toLowerCase()) ? 'Советник этого типа уже назначен.'
-                    : !aptIsAdv && ch.appoint == null ? 'Этот персонаж не может быть назначен полководцем.'
-                    : !aptIsAdv && !aptRole ? 'Сначала снимите действующего полководца.'
-                    : '';
-                // Price short keeps the server's forward phrasing («нужно 2 дуката»);
-                // «недостаточно»/«не хватает» are banned in this UI.
-                const aptShort = !aptWhy && aptMat ? (aptIsAdv
-                    ? (aptMat.ducats || 0) < aptCost ? `Нужно ${aptCost} ${aptCost % 10 === 1 && aptCost % 100 !== 11 ? 'дукат' : aptCost % 10 > 1 && aptCost % 10 < 5 && (aptCost % 100 < 10 || aptCost % 100 >= 20) ? 'дуката' : 'дукатов'}` : ''
-                    : (aptMat.monarch ? aptMat.monarch.mil || 0 : 0) < aptCost ? `Нужно ${aptCost} военной власти` : '') : '';
-                const aptLabel = aptIsAdv ? L('hand.appointAdvisor') : aptRole === 'admiral' ? L('hand.appointAdmiral') : L('hand.appointLeader');
-                aptRow = `<div class="hand-card-actions hand-card-appoint"><button type="button" class="hand-card-appoint-btn" data-card-appoint="${P.esc(card.instance)}" data-appoint-as="${aptRole || (aptIsAdv ? 'advisor' : 'general')}"${aptWhy || aptShort ? ' disabled' : ''} title="${P.esc(aptWhy || aptShort || 'Малое действие — не тратит ход')}">${P.icon('crown')}<span class="hand-card-apt-label">${P.esc(aptLabel)}</span>${aptIsAdv ? P.mpChip('ducats', aptCost) : P.mpChip('mil', aptCost)}</button></div>`;
-            }
             return `<article class="hand-card ${cls}" style="--deck:${deck[2]};--card-index:${i}">
                 <button class="card-face" data-card-open="${P.esc(card.instance)}" aria-label="Осмотреть: ${P.esc(P.title(card.title || card.id))}">
                     <span class="card-band">${P.icon(deck[1])}<small>${P.esc(P.deckLabel(card.deck))}</small><b class="card-cost" title="${P.esc(costTip)}">${costHtml}</b></span>
@@ -2788,7 +2766,7 @@ const EUHud = {
                     : isPlayable ? (card.play || card.id?.startsWith('MIL-10-')
                         ? `<button class="play-btn" data-card-open="${P.esc(card.instance)}">${P.icon('play')}${P.esc(L('hand.choosePlay'))}</button>`
                         : `<button class="play-btn" data-card-play="${P.esc(card.instance)}">${P.icon('play')}${P.esc(L('hand.play'))}</button>`)
-                    : `<span>${P.icon('check')} ${P.esc(L(battleOnly ? 'hand.battleOnly' : 'hand.inHand'))}</span>`}</div>${aptRow}
+                    : `<span>${P.icon('check')} ${P.esc(L(battleOnly ? 'hand.battleOnly' : 'hand.inHand'))}</span>`}</div>
             </article>`;
         }).join('');
     },

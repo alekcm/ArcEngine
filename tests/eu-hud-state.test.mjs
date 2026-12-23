@@ -260,7 +260,7 @@ test('hand card advisor summaries show resource icons instead of power abbreviat
     assert.match(subtitles[3], /1\/2\/3/);
 });
 
-test('hand cards carry an appoint shortcut with role, cost and gate reasons', () => {
+test('hand cards carry no appoint shortcut (appointment lives in the Court)', () => {
     setup();
     hud._els = {handCards:{innerHTML:''}, hand:{classList:{remove(){}}}};
     hud._handOpen = true; hud._handKey = ''; hud._keepCost = 0;
@@ -275,68 +275,17 @@ test('hand cards carry an appoint shortcut with role, cost and gate reasons', ()
     ];
     hud.setHand(cards);
     let html = hud._els.handCards.innerHTML;
-    // Only character cards grow the row, and it sits under the play row as a sibling.
-    assert.equal((html.match(/hand-card-appoint"/g) || []).length, 2);
-    assert.doesNotMatch(html, /data-card-appoint="plain"/);
-    assert.match(html, /<\/div><div class="hand-card-actions hand-card-appoint">/);
-    assert.match(html, /data-card-appoint="adv1" data-appoint-as="advisor" title="Малое действие — не тратит ход"/);
-    assert.match(html, /data-card-appoint="gen1" data-appoint-as="general" title="Малое действие/);
-    assert.match(html, /Назначить советником/);
-    assert.match(html, /Назначить полководцем/);
-    // A pass flips the button without any change to the hand itself — the key
-    // carries the gate state, so no _handKey reset may be needed here.
-    hud._view.mats[0].hasPassed = true;
-    hud.setHand(cards);
-    assert.match(hud._els.handCards.innerHTML, /data-card-appoint="adv1" data-appoint-as="advisor" disabled title="После паса назначение недоступно\."/);
-    // An open battle blocks it.
-    hud._view.mats[0].hasPassed = false;
-    hud._view.battles = [{id:'B1', open:true}];
-    hud.setHand(cards);
-    assert.match(hud._els.handCards.innerHTML, /data-card-appoint="adv1"[^>]*disabled title="Сначала завершите бой\."/);
-    // Free general slot first; a taken one falls back to admiral.
-    hud._view.battles = [];
-    hud._view.mats[0].general = {name:'X'};
-    hud.setHand(cards);
-    html = hud._els.handCards.innerHTML;
-    assert.match(html, /data-card-appoint="gen1" data-appoint-as="admiral" title=/);
-    assert.match(html, /Назначить адмиралом/);
-    // Both command slots taken → disabled with the court panel's reason.
-    hud._view.mats[0].admiral = {name:'Y'};
-    hud.setHand(cards);
-    assert.match(hud._els.handCards.innerHTML, /data-card-appoint="gen1" data-appoint-as="general" disabled title="Сначала снимите действующего полководца\."/);
-    // Price short — the server's forward wording, never «недостаточно»/«не хватает».
-    hud._view.mats[0].general = null;
-    hud._view.mats[0].admiral = null;
-    hud._view.mats[0].ducats = 1;
-    hud._view.mats[0].monarch.mil = 0;
-    hud.setHand(cards);
-    html = hud._els.handCards.innerHTML;
-    assert.match(html, /data-card-appoint="adv1" data-appoint-as="advisor" disabled title="Нужно 2 дуката"/);
-    assert.match(html, /data-card-appoint="gen1" data-appoint-as="general" disabled title="Нужно 1 военной власти"/);
+    // Appointment lives in the Court window: hand cards carry no appoint buttons.
+    assert.doesNotMatch(html, /hand-card-appoint/);
+    assert.doesNotMatch(html, /data-card-appoint/);
     assert.doesNotMatch(html, /недостаточно|не хватает/i);
-    // A same-type advisor already in service (type compare is case-insensitive).
-    hud._view.mats[0].ducats = 10;
-    hud._view.mats[0].monarch.mil = 5;
+    // No gate state brings the shortcut back onto the card.
     hud._view.mats[0].advisors = [{type:'ADM'}];
     hud.setHand(cards);
-    assert.match(hud._els.handCards.innerHTML, /data-card-appoint="adv1" data-appoint-as="advisor" disabled title="Советник этого типа уже назначен\."/);
-    // Outside the action phase.
-    hud._view.mats[0].advisors = [];
-    hud._view.turn.phase = 'cleanup';
-    hud.setHand(cards);
-    assert.match(hud._els.handCards.innerHTML, /disabled title="Назначение доступно в фазе действий\."/);
-    // The initial card-draw settle allows the minor action (server setup gate).
-    hud._view.turn.phase = 'draw';
-    hud._view.draw = {flow:{initial:true, stage:'settle'}};
-    hud.setHand(cards);
-    html = hud._els.handCards.innerHTML;
-    assert.doesNotMatch(html, /data-card-appoint="adv1"[^>]*disabled/);
-    assert.match(html, /data-card-appoint="adv1" data-appoint-as="advisor" title="Малое действие/);
-    // A view without mats still renders the row, enabled (no crash).
+    assert.doesNotMatch(hud._els.handCards.innerHTML, /data-card-appoint/);
     hud._view = {turn:{phase:'action'}};
     hud.setHand(cards);
-    html = hud._els.handCards.innerHTML;
-    assert.match(html, /data-card-appoint="adv1" data-appoint-as="advisor" title="Малое действие/);
+    assert.doesNotMatch(hud._els.handCards.innerHTML, /data-card-appoint/);
 });
 
 test('appoint shortcut click sends the appoint command without opening the card', () => {

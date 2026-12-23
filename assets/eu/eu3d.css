@@ -112,14 +112,14 @@ select option { background: #15272e; color: #eee6d2; }
 .realm-row > strong { flex: 0 0 auto; font: 600 20px var(--serif); color: #d7d6b8; }
 /* "Show on map" rides on the shield's top-left corner: absolutely placed, so
    it never pushes the crest aside. */
-.realm-row-locate { position: absolute; left: 0; top: 4px; display: grid; place-items: center; width: 17px; height: 17px; padding: 2px; border: 1px solid transparent; border-radius: 3px; color: #d6c596; background: #0c1c21cc; z-index: 1; }
+.realm-row-locate { position: absolute; left: 0; top: 4px; display: grid; place-items: center; width: 17px; height: 17px; padding: 2px; border: 1px solid transparent; border-radius: 3px; color: #d6c596; background: transparent; z-index: 1; }
 .realm-row-locate .eu-icon { width: 11px; height: 11px; stroke-width: 1.8; }
-.realm-row-locate:hover, .realm-row-locate:focus-visible { color: #fff0bf; border-color: #d5bb7a88; background: #334840; }
+.realm-row-locate:hover, .realm-row-locate:focus-visible { color: #fff0bf; border-color: #d5bb7a88; background: transparent; }
 /* The deal button rides the own crest's bottom-left corner — overlapping only,
    never pushing the crest or the row. */
-.realm-row-deal { position: absolute; left: -2px; bottom: -3px; display: grid; place-items: center; width: 17px; height: 17px; padding: 2px; border: 1px solid #d5bb7a66; border-radius: 50%; color: #f0d485; background: #0c1c21e6; z-index: 2; }
+.realm-row-deal { position: absolute; left: -2px; bottom: -3px; display: grid; place-items: center; width: 17px; height: 17px; padding: 2px; border: 1px solid #d5bb7a66; border-radius: 50%; color: #f0d485; background: transparent; z-index: 2; }
 .realm-row-deal .eu-icon { width: 11px; height: 11px; }
-.realm-row-deal:hover, .realm-row-deal:focus-visible { color: #fff0bf; border-color: #f0d384; background: #334840; }
+.realm-row-deal:hover, .realm-row-deal:focus-visible { color: #fff0bf; border-color: #f0d384; background: transparent; }
 .realm-row-minor { opacity: .92; }
 .realm-row-minor .realm-row b { color: #c9d3c2; }
 .roster-mp { display: inline-flex; gap: 3px; margin-left: 4px; vertical-align: middle; }
@@ -403,17 +403,6 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .hand-card-actions button:last-child:not(:only-child) { flex: 0 0 25px; background: transparent; border-color: #8c91767a; color: #626651; }
 .hand-card-actions svg { width: 12px; height: 12px; }
 .hand-card-actions > span { display: flex; align-items: center; gap: 4px; width: 100%; justify-content: center; font-size: 8px; color: #4c634f; }
-/* §5.2 Appoint shortcut — a second button row under the play row (its own div:
-   inside .hand-card-actions the narrow last-child rule would crush it). Cards
-   grow to fit it; the label ellipsizes at narrow card widths. */
-.hand-card-apt-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; }
-.hand-card-appoint button > svg, .hand-card-appoint .eu-tok { flex-shrink: 0; }
-/* Auto height instead of the shared fixed 26px: the 24-25px button then sits
-   inside the row, and the right/bottom padding keeps a visible inset from the
-   card's edge (8px here plus the card's own 5px padding). Cards grow to match. */
-.hand-card-appoint { height: auto; padding-right: 8px; padding-bottom: 8px; }
-.hand-card:has(.hand-card-appoint) { height: 232px; }
-[data-hand-cards:has(.hand-card-appoint)] { max-height: 250px; }
 #eu-hand.collapsed [data-hand-cards] { display: none; }
 #eu-hand.collapsed .hand-heading > svg:last-child { transform: rotate(-90deg); }
 .empty-hand { display: flex; align-items: center; gap: 25px; padding: 10px 8px 5px; }
@@ -659,7 +648,6 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
     #eu-hud.has-guide #eu-layer-legend, #eu-hud.has-guide #eu-toast { top: 172px; }
     #eu-hand { bottom: 77px; }
     .hand-card { height: 176px; width: 142px; flex-basis: 142px; }
-    .hand-card:has(.hand-card-appoint) { height: 206px; }
     .card-face { height: 136px; }
     .card-art { height: 47px; flex-basis: 47px; }
     .card-name { font-size: 16px; min-height: 35px; }
@@ -763,7 +751,6 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
     #eu-hand { left: 10px; right: 10px; bottom: 102px; }
     .hand-heading { font-size: 10px; }
     .hand-card { width: 132px; flex-basis: 132px; height: 150px; }
-    .hand-card:has(.hand-card-appoint) { height: 182px; }
     .card-face { height: 111px; }
     .card-band { height: 20px; }
     .card-band small { font-size: 6px; }
@@ -826,7 +813,6 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
     #eu-hand [data-hand-cards] { min-height: 0; flex: 1; padding-top: 3px; padding-bottom: 4px; }
     #eu-hand .hand-heading { flex: 0 0 auto; }
     .hand-card { width: 124px; flex-basis: 124px; height: 112px; }
-    .hand-card:has(.hand-card-appoint) { height: 144px; }
     .card-face { height: 73px; }
     .card-art { display: none; }
     #eu-layer-legend { width: 190px; }
