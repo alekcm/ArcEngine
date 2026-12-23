@@ -62,7 +62,7 @@ const EUHud = {
                     ${[['ideas','book','realm.ideas','act.ideas','I']].map(([id, glyph, label, term, key]) => `<button type="button" data-realm-open="${id}" data-term="${term}" data-i18n-title="${label}" title="${esc(L(label))}">${icon(glyph)}<span><small data-i18n="${label}">${esc(L(label))}</small><b data-realm-tool="${id}">—</b></span>${key ? `<kbd>${key}</kbd>` : ''}<i class="tab-ready-dot" data-realm-tool-dot="${id}" hidden></i></button>`).join('')}
                     <button type="button" data-open-tab="missions" data-term="mission" data-i18n-title="hud.tabs.missions" title="${esc(L('hud.tabs.missions'))}">${icon('flag')}<span><small data-i18n="hud.tabs.missions">${esc(L('hud.tabs.missions'))}</small><b data-realm-tool="missions"></b></span><i class="tab-ready-dot" data-realm-tool-dot="missions" hidden></i></button>
                     <button type="button" data-realm-open="religion" data-term="stateReligion" data-i18n-title="realm.religion" title="${esc(L('realm.religion'))}">${icon('shield')}<span><small data-i18n="realm.religion">${esc(L('realm.religion'))}</small><b data-realm-tool="religion"></b></span></button>
-                    <button type="button" data-realm-open="court" data-i18n-title="realm.court" title="${esc(L('realm.court'))}">${icon('crown')}<span><small data-i18n="realm.court">${esc(L('realm.court'))}</small><b data-realm-tool="court"></b></span><i class="tab-ready-dot" data-realm-tool-dot="court" hidden></i></button>
+                    <button type="button" data-realm-open="court" data-i18n-title="realm.court" title="${esc(L('realm.court'))}">${icon('crown')}<span><small data-i18n="realm.court">${esc(L('realm.court'))}</small><b data-realm-tool="court"></b></span></button>
                 </nav>
                 <div class="top-right-group">
                 <button type="button" class="save-game-button" data-view-act="save-game" hidden>Сохранить</button>
@@ -1624,7 +1624,7 @@ const EUHud = {
             this._dnprTouched = false;
         }
         box.hidden = !printed.length;
-        box.innerHTML = printed.length ? `<div class="section-heading"><span>${P.esc(L('lobby.dnprs'))}</span></div><div class="variant-choices">${printed.map(r => `<button type="button" data-dnpr-pick="${P.esc(r.realm)}" aria-pressed="${this._dnprChoice.has(r.realm)}"><span class="variant-body"><b>${P.esc(this._lobbyRealmName(r.realm))}</b><small class="variant-facts">${P.esc(r.colour || '')}</small></span></button>`).join('')}</div>` : '';
+        box.innerHTML = printed.length ? `<div class="section-heading"><span data-term="dnpr">${P.esc(L('lobby.dnprs'))}</span></div><div class="variant-choices">${printed.map(r => `<button type="button" data-dnpr-pick="${P.esc(r.realm)}" aria-pressed="${this._dnprChoice.has(r.realm)}"><span class="variant-body"><b>${P.esc(this._lobbyRealmName(r.realm))}</b><small class="variant-facts">${P.esc(r.colour || '')}</small></span></button>`).join('')}</div>` : '';
     },
     _toggleDnpr(realm) {
         if (!this._dnprChoice || !this._dnprPrinted.some(r => r.realm === realm)) return;
@@ -2287,7 +2287,7 @@ const EUHud = {
         set('missions', '', false);
         set('religion', '', false);
         const handCount = (chars.hand || []).filter(c => c && c.kind && c.name).length;
-        set('court', handCount ? String(handCount) : '', handCount > 0);
+        set('court', handCount ? String(handCount) : '', false);
     },
     setTab(tab) {
         // Missions and Diplomacy live in centre-screen windows now, not drawer sections.
