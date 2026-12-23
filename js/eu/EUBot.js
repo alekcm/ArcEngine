@@ -495,7 +495,14 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
         if (mat.botRoll?.chart !== 'battleground-skip') {
             const near = new Set(myAreas.flatMap(a => (state.adjacency || {})[a] || []).map(a => String(a).toUpperCase()));
             const existing = new Set(EURules.effectiveClaims(mat).map(a => String(a).toUpperCase()));
-            const choices = (state.battleground || []).map(a => String(a).toUpperCase())
+            const bgAreas = [...(state.battleground || [])];
+            if (EURules.scenarioOf(state)?.rules?.balticFocus) {
+                const zones = new Set((EURulesData.SCENARIO.BALTIC_SEAS || []).map(z => String(z).toUpperCase()));
+                for (const a of EUGeography.snapshot(state).areas || []) {
+                    if ((a.ports || []).some(pn => { const port = EUGeography.port(pn, state); return port && (port.seas || []).some(z => zones.has(String(z).toUpperCase())); })) bgAreas.push(a.name);
+                }
+            }
+            const choices = bgAreas.map(a => String(a).toUpperCase())
                 .filter(a => near.has(a) && !existing.has(a) && !EURules.isOffLimits(state, a))
                 .flatMap(area => realmsOfArea(state, area).filter(id => id !== mat.id).map(realm => ({ area, realm })));
             const chosenRealm = preferOpponent(state, choices.map(c => c.realm));
