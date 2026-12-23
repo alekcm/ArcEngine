@@ -91,21 +91,14 @@ const EUHud = {
                 </div>
                 <div id="eu-objective"><span class="eyebrow" data-i18n="hud.guideLabel">${esc(L('hud.guideLabel'))}</span><div class="guide-steps" data-guide-steps></div><p data-objective hidden></p></div>
             </aside>
-            <button id="eu-drawer-toggle" data-drawer-toggle aria-controls="eu-drawer" aria-expanded="false">${icon('book')}<span data-i18n="hud.drawer">${esc(L('hud.drawer'))}</span><i class="tab-alert-dot" data-drawer-alert hidden></i>${icon('chevron')}</button>
-            <aside id="eu-drawer">
-                <div class="drawer-tabs" role="tablist" aria-label="Сведения партии">
-                    <button role="tab" id="eu-tab-events" data-tab="events" aria-controls="eu-events" aria-selected="true"><span data-i18n="hud.tabs.events">${esc(L('hud.tabs.events'))}</span><b data-event-count>0</b><i class="tab-alert-dot" data-event-alert hidden></i></button>
-                    <button role="tab" id="eu-tab-info" data-tab="info" aria-controls="eu-info" aria-selected="false"><span data-i18n="hud.tabs.info">${esc(L('hud.tabs.info'))}</span></button>
-                    <button role="tab" id="eu-tab-log" data-tab="log" aria-controls="eu-log" aria-selected="false" data-i18n-title="hud.tabs.log" title="${esc(L('hud.tabs.log'))}" aria-label="${esc(L('hud.tabs.log'))}">${icon('book')}</button>
-                </div>
-                <div id="eu-events" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-events"><div class="section-heading"><span data-i18n="hud.eventsHeading">${esc(L('hud.eventsHeading'))}</span><small data-events-note data-i18n="hud.eventsNote">${esc(L('hud.eventsNote'))}</small></div><div data-content-event></div><div data-event-cards></div></div>
-                <div id="eu-missions" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-missions" hidden></div>
-                <div id="eu-diplo" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-diplo" hidden></div>
-                <div id="eu-minors" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-minors" hidden></div>
-                <div id="eu-realm-panel" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-realm" hidden></div>
-                <div id="eu-info" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-info" hidden><div class="empty-inspector">${icon('compass')}<h3 data-i18n="hud.infoEmptyTitle">${esc(L('hud.infoEmptyTitle'))}</h3><p data-i18n="hud.infoEmptyNote">${esc(L('hud.infoEmptyNote'))}</p></div></div>
-                <div id="eu-log" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-log" hidden><div class="section-heading"><span data-i18n="hud.logHeading">${esc(L('hud.logHeading'))}</span></div><small>Последние 400 записей партии</small><ol data-log></ol></div>
+            <button id="eu-drawer-toggle" data-drawer-toggle aria-controls="eu-drawer" aria-expanded="false">${icon('book')}<span data-i18n="hud.drawer">${esc(L('hud.drawer'))}</span><b data-event-count>0</b><i class="tab-alert-dot" data-drawer-alert hidden></i>${icon('chevron')}</button>
+            <aside id="eu-drawer" aria-label="Сведения партии">
+                <div id="eu-events" class="drawer-content"><div class="section-heading"><span data-i18n="hud.eventsHeading">${esc(L('hud.eventsHeading'))}</span><small data-events-note data-i18n="hud.eventsNote">${esc(L('hud.eventsNote'))}</small></div><div data-content-event></div><div data-event-cards></div></div>
+                <div id="eu-info" class="drawer-content" hidden><div class="empty-inspector">${icon('compass')}<h3 data-i18n="hud.infoEmptyTitle">${esc(L('hud.infoEmptyTitle'))}</h3><p data-i18n="hud.infoEmptyNote">${esc(L('hud.infoEmptyNote'))}</p></div></div>
+                <div id="eu-log" class="drawer-content" hidden><div class="section-heading"><span data-i18n="hud.logHeading">${esc(L('hud.logHeading'))}</span></div><small>Последние 400 записей партии</small><ol data-log></ol></div>
             </aside>
+            <!-- Realm cards are rendered here as the data source for the top-bar dialogs; not a drawer section. -->
+            <div id="eu-realm-panel" hidden></div>
             <div id="eu-view-tools" aria-label="Управление картой">
                 <div class="map-modes" role="group" aria-label="${esc(L('layer.legendAria'))}">${Object.entries(P.mapLayers).map(([id], idx) => {
                     const title = (id === 'hre' ? L('layer.hreTitle') : mapLayerLabel(id)) + ` (${idx + 1})`;
@@ -710,9 +703,14 @@ const EUHud = {
         const mine = seats.find(s => s.you), mat = mine && view.mats && view.mats[mine.seat];
         if (this._els.realmRuler) {
             const rl = mat && mat.ruler;
-            this._els.realmRuler.textContent = rl && rl.name
-                ? `${P.characterName(rl.name)} (${rl.skill ? `${rl.skill.adm ?? 0}/${rl.skill.dip ?? 0}/${rl.skill.mil ?? 0}` : '—'})`
-                : (mat && mat.interregnum ? (P._isRu() ? 'Междуцарствие' : 'Interregnum') : '');
+            if (rl && rl.name && rl.skill) {
+                // Ruler skills as resource icons, not a bare adm/dip/mil slash row.
+                this._els.realmRuler.innerHTML = `${P.esc(P.characterName(rl.name))} ${P.mpChip('adm', rl.skill.adm ?? 0)}${P.mpChip('dip', rl.skill.dip ?? 0)}${P.mpChip('mil', rl.skill.mil ?? 0)}`;
+            } else {
+                this._els.realmRuler.textContent = rl && rl.name
+                    ? `${P.characterName(rl.name)} (—)`
+                    : (mat && mat.interregnum ? (P._isRu() ? 'Междуцарствие' : 'Interregnum') : '');
+            }
         }
         const power = mat && mat.monarch;
         const objEl = this.root.querySelector('[data-objective]');
@@ -813,6 +811,25 @@ const EUHud = {
             Explore: ru ? 'Исследование' : 'Explore',
             Colonize: ru ? 'Колонизация' : 'Colonize',
             Admin: ru ? 'Управление' : 'Administrative',
+            Unrest: ru ? 'Беспокойство' : 'Unrest',
+            'Papal Curia': ru ? 'Действие курии' : 'Papal Curia',
+            Score: ru ? 'Престиж за силу' : 'Score prestige',
+            Card: ru ? 'Карта бота' : 'Bot card',
+            Defend: ru ? 'Оборона' : 'Defend',
+            Battle: ru ? 'Бой' : 'Battle',
+            Annex: ru ? 'Аннексия' : 'Annexation',
+            EndChart: ru ? 'Конец таблицы' : 'End of chart',
+            Turn: ru ? 'Ход бота' : 'Bot turn',
+            SpyRoll: ru ? 'Бросок шпионажа' : 'Spy roll',
+            RAID: ru ? 'Рейд' : 'Raid',
+            'CLEANSE HERESY': ru ? 'Борьба с ересью' : 'Cleanse Heresy',
+            ExploreQuest: ru ? 'Исследование' : 'Explore quest',
+            ExploreGain: ru ? 'Найденная территория' : 'Exploration gain',
+            ExploreClose: ru ? 'Конец исследования' : 'End exploration',
+            ExploreHazard: ru ? 'Опасность исследования' : 'Exploration hazard',
+            SpendInfluence: ru ? 'Влияние' : 'Influence',
+            ScoreFocus: ru ? 'Очки фокуса' : 'Focus score',
+            ClearUnrest: ru ? 'Подавление беспокойства' : 'Clear unrest',
         };
         const kindKey = 'log.' + kind;
         const kindText = L(kindKey);
@@ -939,7 +956,14 @@ const EUHud = {
                 Influence:'Разместил влияние', Convert:'Обратил область', Focus:'Сменил фокус', Core:'Сделал область щитовой',
                 Covert:'Тайное действие', Spy:'Шпионаж', ExploreClaim:'Исследовал территорию', ExploreSail:'Поход флота',
                 ExploreRoll:'Бросок исследования', NavalTrade:'Морская торговля', Pass:'Пас', Defend:'Оборона',
-                ClearUnrest:'Подавил беспокойство', CLEANSE_HERESY:'Борьба с ересью' };
+                ClearUnrest:'Подавил беспокойство', CLEANSE_HERESY:'Борьба с ересью', 'CLEANSE HERESY':'Борьба с ересью',
+                Colonize:'Колонизировал территорию', Score:'Обменял силу на престиж', Card:'Сыграл карту бота',
+                EndChart:'Завершил таблицу бота', 'Papal Curia':'Действие курии', Unrest:'Беспокойство',
+                Annex:'Аннексировал державу', SpendInfluence:'Разместил влияние', ScoreFocus:'Очки фокуса',
+                Turn:'Ход бота', Explore:'Исследование', ExploreQuest:'Исследование', ExploreGain:'Нашёл территорию',
+                ExploreClose:'Завершил исследование', ExploreHazard:'Опасность исследования', SpyRoll:'Бросок шпионажа',
+                RAID:'Рейд на торговый узел', Naval:'Морское действие', Battle:'Бой', Diplomacy:'Дипломатия',
+                Military:'Военное действие', Idea:'Изучил идею', Event:'Событие' };
             const bits = [];
             // A ship placement reads for what it is: ships built in a Sea Zone,
             // not an anonymous «did an action» with a water name attached.
@@ -1106,8 +1130,13 @@ const EUHud = {
             : area ? { kind: 'area', id: area, label: P.area(area) } : sea ? { kind: 'sea', id: sea, label: P.sea(sea) }
                 : ['declareWar', 'warOnNpr', 'war', 'alliance', 'marriage', 'subjugate', 'diplomacy'].includes(kind) || kind === 'bot' && ['War', 'Alliance', 'Marriage'].includes(d.action)
                     ? (d.target || d.realm || d.npr ? { kind: 'realm', id: d.target || d.realm || d.npr, label: P.realm(d.target || d.realm || d.npr) } : null) : null;
-        const terms = { event:'event', eventPending:'event', move:'act.move', recruit:'act.recruit', naval:'act.naval', siege:'act.siege', war:'act.declareWar', declareWar:'act.declareWar', warOnNpr:'act.declareWar', research:'idea', swapIdea:'idea', core:'core', claim:'claim', influence:'influence', fabricateClaims:'claim', religion:'stateReligion', convert:'act.convert', colonize:'act.colonize', explore:'act.explore', exploreRoll:'act.explore', diplomacy:'diplomacy', marriage:'marriage', alliance:'alliance', trade:'act.trade', tradePay:'act.trade', tradeDecline:'act.trade', tradePending:'act.trade', tradeDraw:'act.trade', tradeGold:'ducats', playCard:'actionCard', displayAction:'actionCard', pass:'act.pass', fight:'act.fight', battleEnd:'act.fight', battle:'act.fight', loan:'loan', repay:'loan', stability:'stability', stabilityOverflow:'stability', rebels:'rebels', unrest:'unrest', appoint:'advisor', fire:'advisor', retire:'advisor', leaderChange:'army', disband:'army', characterDeath:'illHealth', rulerChange:'ruler', election:'ruler', mission:'mission', milestone:'milestone', peace:'act.peace', bot:'act.bot', draw:'act.draw', keep:'act.draw', focus:'monarchPower', subjugate:'vassal', surrender:'act.peace', colony:'act.colonize', relocate:'act.move', retreat:'act.retreat', papal:'catholic', cardinal:'cardinal', powerStruggle:'secondaryPowerStruggle', eventAction:'event', eventBattle:'battleAction', botPeace:'act.peace', alliedReturn:'alliance', botNaval:'act.naval', nprBattle:'npr', occupied:'occupation', scenarioResolution:'event', imperialSolidarity:'hre', nprEmperor:'hre', ruleProcedure:'ruleProcedure', peaceAftermath:'act.peace', movementResolution:'act.move', phase:'act.phase', round:'act.phase', income:'act.collect', prestige:'prestige', refresh:'influence', refreshManpower:'manpower', peaceStep:'act.peace', peacePass:'act.peace', over:'act.end', peaceDeclined:'act.peace', peaceWithdrawn:'act.peace', diplomacyDeclined:'diplomacy', diplomacyWithdrawn:'diplomacy'};
-        const botTerms = { War:'act.declareWar', Siege:'act.siege', March:'act.move', Recruit:'act.recruit', Research:'idea', Alliance:'alliance', Marriage:'marriage', Claim:'claim', Influence:'influence', Convert:'act.convert', Core:'core', Focus:'monarchPower', ExploreClaim:'act.explore', ExploreSail:'act.naval', NavalTrade:'act.trade', Pass:'act.pass', Covert:'covertAction', Spy:'covertAction', Event:'event', EventPending:'event', Military:'act.fight', Battle:'act.fight', Diplomacy:'diplomacy', Diplomatic:'diplomacy', Naval:'act.naval', Trade:'act.trade', Idea:'idea', Explore:'act.explore', Colonize:'act.colonize', Admin:'adm', Peace:'act.peace', Mission:'mission', Loan:'loan' };
+        const terms = { event:'event', eventPending:'event', move:'act.move', recruit:'act.recruit', naval:'act.naval', siege:'act.siege', war:'act.declareWar', declareWar:'act.declareWar', warOnNpr:'act.declareWar', research:'idea', swapIdea:'idea', core:'core', claim:'claim', influence:'influence', fabricateClaims:'claim', religion:'stateReligion', convert:'act.convert', colonize:'act.colonize', explore:'act.explore', exploreRoll:'act.explore', diplomacy:'diplomacy', marriage:'marriage', alliance:'alliance', trade:'act.trade', tradePay:'act.trade', tradeDecline:'act.trade', tradePending:'act.trade', tradeDraw:'act.trade', tradeGold:'ducats', discard:'actionCard', playCard:'actionCard', displayAction:'actionCard', pass:'act.pass', fight:'act.fight', battleEnd:'act.fight', battle:'act.fight', loan:'loan', repay:'loan', stability:'stability', stabilityOverflow:'stability', rebels:'rebels', unrest:'unrest', appoint:'advisor', fire:'advisor', retire:'advisor', leaderChange:'army', disband:'army', characterDeath:'illHealth', rulerChange:'ruler', election:'ruler', mission:'mission', milestone:'milestone', peace:'act.peace', bot:'act.bot', draw:'act.draw', keep:'act.draw', focus:'monarchPower', subjugate:'vassal', surrender:'act.peace', colony:'act.colonize', relocate:'act.move', retreat:'act.retreat', papal:'catholic', cardinal:'cardinal', powerStruggle:'secondaryPowerStruggle', eventAction:'event', eventBattle:'battleAction', botPeace:'act.peace', alliedReturn:'alliance', botNaval:'act.naval', nprBattle:'npr', occupied:'occupation', scenarioResolution:'event', imperialSolidarity:'hre', nprEmperor:'hre', ruleProcedure:'ruleProcedure', peaceAftermath:'act.peace', movementResolution:'act.move', phase:'act.phase', round:'act.phase', income:'act.collect', prestige:'prestige', refresh:'influence', refreshManpower:'manpower', peaceStep:'act.peace', peacePass:'act.peace', over:'act.end', peaceDeclined:'act.peace', peaceWithdrawn:'act.peace', diplomacyDeclined:'diplomacy', diplomacyWithdrawn:'diplomacy'};
+        const botTerms = { War:'act.declareWar', Siege:'act.siege', March:'act.move', Recruit:'act.recruit', Research:'idea', Alliance:'alliance', Marriage:'marriage', Claim:'claim', Influence:'influence', Convert:'act.convert', Core:'core', Focus:'monarchPower', ExploreClaim:'act.explore', ExploreSail:'act.naval', NavalTrade:'act.trade', Pass:'act.pass', Covert:'covertAction', Spy:'covertAction', Event:'event', EventPending:'event', Military:'act.fight', Battle:'act.fight', Diplomacy:'diplomacy', Diplomatic:'diplomacy', Naval:'act.naval', Trade:'act.trade', Idea:'idea', Explore:'act.explore', Colonize:'act.colonize', Admin:'adm', Peace:'act.peace', Mission:'mission', Loan:'loan',
+            Defend:'act.fight', Score:'prestige', Card:'actionCard', EndChart:'act.phase', 'Papal Curia':'cardinal', Unrest:'unrest',
+            Annex:'npr', SpendInfluence:'influence', ScoreFocus:'monarchPower', Turn:'act.phase', ExploreQuest:'act.explore',
+            ExploreGain:'act.explore', ExploreClose:'act.explore', ExploreHazard:'act.explore', SpyRoll:'covertAction',
+            RAID:'act.naval', 'CLEANSE HERESY':'act.convert', CLEANSE_HERESY:'act.convert', ClearUnrest:'unrest',
+            place:'act.naval', battle:'act.fight' };
         const candidate = kind === 'bot' ? botTerms[d.action] : terms[kind];
         const glossary = typeof EUGlossary !== 'undefined' ? EUGlossary : null;
         const term = candidate && (!glossary || glossary.resolveId(candidate)) ? candidate : 'activity';
@@ -1128,6 +1157,12 @@ const EUHud = {
         if (!el) return;
         const P = EUPresentation, L = k => t(k);
         const raw = view.log || [];
+        // Formatting up to 400 entries on every view is the long-game lag (e.g.
+        // Napoleon Rising): skip the rebuild when the journal itself is unchanged.
+        const logKey = [raw.length, raw.length ? raw[raw.length - 1].seq : '', view.you?.seat ?? '',
+            typeof EUI18n !== 'undefined' ? EUI18n.lang : '', (seats || []).map(s => s.seat + ':' + (s.realm || '')).join(',')].join('|');
+        if (logKey === this._logKey) return;
+        this._logKey = logKey;
         // Distinct actions can have identical timestamps, kinds and names. Do
         // not collapse them: the journal is the recovery path after notifications.
         const dedup = raw.filter((row, index) => !this._isNestedBotPass(row, index, raw))
@@ -2086,7 +2121,9 @@ const EUHud = {
     _dealWindowHtml(view) {
         const P = EUPresentation;
         const wars = this._renderWarsBlock ? this._renderWarsBlock(view) : '';
-        const body = typeof EUContentUI !== 'undefined' ? EUContentUI.diplomaticTrades(view) + EUContentUI.relationActions(view) : '';
+        const body = typeof EUContentUI !== 'undefined'
+            ? EUContentUI.diplomaticTrades(view) + (EUContentUI.relationForms ? EUContentUI.relationForms(view) : '')
+                + EUContentUI.influenceAction(view) + EUContentUI.relationActions(view) : '';
         return `<div class="help-content deal-window" data-deal-window="1">
             <span class="eyebrow">${P.esc(t('deal.open'))}</span>
             <h2 id="eu-dialog-title">${P.esc(t('deal.title'))}</h2>
@@ -2108,6 +2145,42 @@ const EUHud = {
             body.innerHTML = html;
             if (typeof EUContentUI !== 'undefined') EUContentUI.bind(body, cmd => { if (this._onContent) this._onContent(cmd); });
             if (pos && pos.i >= 0) { const el = body.querySelectorAll('input,select')[pos.i]; if (el && el.focus) el.focus({ preventScroll: true }); }
+        }
+    },
+    /** The Missions hand as its own centre-screen window (the top-bar Миссии button). */
+    openMissionsWindow() {
+        const view = this._view;
+        if (!view || typeof EUContentUI === 'undefined') return false;
+        this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogRealmCard = null;
+        this._dialogKind = 'missions';
+        this._els.dialogBody.innerHTML = this._missionsWindowHtml(view);
+        EUContentUI.bind(this._els.dialogBody, cmd => { if (this._onContent) this._onContent(cmd); });
+        if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
+        if (!this._els.dialog.open) this._els.dialog.showModal();
+        return true;
+    },
+    _missionsWindowHtml(view) {
+        const P = EUPresentation;
+        const body = typeof EUContentUI !== 'undefined' ? EUContentUI.missions(view) : '';
+        return `<div class="help-content" data-missions-window="1">
+            <span class="eyebrow">${P.esc(t('hud.tabs.missions'))}</span>
+            <h2 id="eu-dialog-title" class="visually-hidden">${P.esc(t('hud.tabs.missions'))}</h2>
+            ${body}
+        </div>`;
+    },
+    /** Re-render the open missions window on every fresh view, like the deal window. */
+    _refreshMissionsDialog() {
+        if (this._dialogKind !== 'missions' || !this._els.dialog || !this._els.dialog.open) return;
+        const body = this._els.dialogBody;
+        if (!body || !body.querySelector || !body.querySelector('[data-missions-window]')) { this._dialogKind = null; return; }
+        const html = this._missionsWindowHtml(this._view);
+        if (html && html !== body.innerHTML) {
+            const active = document.activeElement;
+            const inBody = active && body.contains(active);
+            const pos = inBody && ['INPUT', 'SELECT'].includes(active.tagName) ? [...body.querySelectorAll('input,select')].indexOf(active) : -1;
+            body.innerHTML = html;
+            if (typeof EUContentUI !== 'undefined') EUContentUI.bind(body, cmd => { if (this._onContent) this._onContent(cmd); });
+            if (pos >= 0) { const el = body.querySelectorAll('input,select')[pos]; if (el && el.focus) el.focus({ preventScroll: true }); }
         }
     },
     /** The state-religion change, as its own window off the Religion card. */
@@ -2164,11 +2237,14 @@ const EUHud = {
         set('religion', '', false);
     },
     setTab(tab) {
+        // Missions and Diplomacy live in centre-screen windows now, not drawer sections.
+        if (tab === 'missions') { this.openMissionsWindow(); return; }
+        if (tab === 'diplo') { this.openDealWindow(); return; }
         this._tab = tab;
         if (this.root.classList && this.root.classList.add) this.root.classList.add('drawer-open');
         const toggle = this.root.querySelector('#eu-drawer-toggle');
         if (toggle && toggle.setAttribute) toggle.setAttribute('aria-expanded', 'true');
-        const map = { events: '#eu-events', missions: '#eu-missions', diplo: '#eu-diplo', minors: '#eu-minors', realm: '#eu-realm-panel', info: '#eu-info', log: '#eu-log' };
+        const map = { events: '#eu-events', info: '#eu-info', log: '#eu-log' };
         for (const [key, sel] of Object.entries(map)) {
             const panel = this.root.querySelector(sel);
             if (panel) panel.hidden = tab !== key;
@@ -2179,7 +2255,7 @@ const EUHud = {
 
     setEvents(cards, available) {
         const list = Array.isArray(cards) ? cards : []; this._events = list; this._eventAvailable = available;
-        this.root.querySelector('[data-event-count]').textContent = String(list.length);
+        const eventCountEl = this.root.querySelector('[data-event-count]'); if (eventCountEl) eventCountEl.textContent = String(list.length);
         this.root.querySelector('[data-events-note]').textContent = available ? 'Выберите одно событие' : 'В фазе действий';
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
         const key = JSON.stringify([list, available, lang]); if (key === this._eventsKey) return; this._eventsKey = key;
@@ -2317,7 +2393,6 @@ const EUHud = {
             : (view.battles || []).find(b => b.open && b.mine) ? 'battle:' + (view.battles || []).find(b => b.open && b.mine).id : '';
         const newDecision = decisionKey && decisionKey !== this._decisionKey; this._decisionKey = decisionKey;
         const event = this.root.querySelector('[data-content-event]');
-        const missions = this.root.querySelector('#eu-missions');
         const hasCUI = typeof EUContentUI !== 'undefined';
         const pending = view.eventResolution, decision = pending && pending.decision;
         const center = this._els && this._els.decision;
@@ -2333,18 +2408,13 @@ const EUHud = {
             tradeBody.innerHTML = html; tradeBox.hidden = !html;
             if (this.root.classList) this.root.classList.toggle('in-trade', !!html);
         }
-        if (missions && hasCUI) missions.innerHTML = EUContentUI.missions(view);
-        const diplomacy = this.root.querySelector('#eu-diplo');
-        if (diplomacy && hasCUI) diplomacy.innerHTML = this._renderWarsBlock(view) + EUContentUI.diplomacy(view);
-        this._renderMinorRealms(view);
         this._renderRealmPanel(view);
+        this._refreshMissionsDialog();
         const send = command => { if (this._onContent) this._onContent(command); };
         if (hasCUI) {
             if (event) EUContentUI.bind(event, send);
             if (center && decision) EUContentUI.bind(center, send);
             if (tradeBody && tradeBody.innerHTML) EUContentUI.bind(tradeBody, send);
-            if (missions) EUContentUI.bind(missions, send);
-            if (diplomacy) EUContentUI.bind(diplomacy, send);
         }
         // A decision with nothing left to choose (single variant, every target
         // forced by the card) is answered once, right here — no confirm click.
@@ -2445,17 +2515,6 @@ const EUHud = {
             ${notices}
         </section>`;
     },
-    _renderMinorRealms(view) {
-        const el = this.root && this.root.querySelector('#eu-minors');
-        if (!el) return;
-        const P = EUPresentation, ru = !P._isRu || P._isRu();
-        const npr = view?.npr || {}, active = new Map();
-        for (const realm of [...(npr.others || []), ...(npr.enemies || [])]) if (realm?.id) active.set(realm.id, { ...(active.get(realm.id) || {}), ...realm });
-        const rows = [...active.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
-        const html = `<section class="minor-realms-panel"><header><span class="eyebrow">${ru ? 'Державы без игрока · NPR' : 'Non-Player Realms · NPR'}</span><h3>${ru ? 'Малые державы' : 'Minor Realms'}</h3><p>${ru ? 'Это самостоятельные державы без человеческого игрока, не игровые фракции под управлением ботов.' : 'Independent realms without a human player; distinct from playable factions controlled by bots.'}</p></header>
-            ${rows.length ? `<div class="minor-realm-list">${rows.map(r => `<button type="button" class="minor-realm-row" data-realm-go="${P.esc(r.id)}">${P.shield(r.id)}<span><b>${P.esc(r.name || P.realm(r.id))}</b><small>${r.strength != null ? (ru ? 'Сила ' : 'Strength ') + P.esc(r.strength) + ' · ' : ''}${r.provinces != null ? P.esc(r.provinces) + (ru ? ' провинций' : ' provinces') : ru ? 'Малая держава' : 'Minor realm'}</small></span>${r.areas ? `<strong>${P.esc(r.areas.length)}</strong>` : ''}</button>`).join('')}</div>` : `<p class="muted">${ru ? 'Малые державы появятся здесь по мере открытия в сценарии.' : 'Minor realms will be listed here when present in this scenario.'}</p>`}</section>`;
-        if (el.innerHTML !== html) el.innerHTML = html;
-    },
     _renderRealmPanel(view) {
         const el = this._els.realmPanel;
         if (!el) return;
@@ -2478,6 +2537,13 @@ const EUHud = {
         const serfdom = heldIdeas.has('MIL-IDEA-09');
         const refreshPer = heldIdeas.has('MIL-IDEA-05') ? 6 : (view.army?.refreshPerPower ?? 3);
         const turnReason = view.eventResolution ? 'Сначала завершите событие.' : (view.battles || []).some(b => b.open) ? 'Сначала завершите бой.' : view.trade?.pending?.length ? 'Сначала завершите торговлю.' : mat.hasPassed ? 'Вы уже спасовали в этом раунде.' : view.turn?.phase !== 'action' ? 'Доступно в фазе действий.' : 'Доступно в ваш ход.';
+        const tradeMark = `${view.turn?.age}.${view.turn?.round}`;
+        const tradeMerchants = view.trade?.merchants || [];
+        const tradePower = view.trade?.numbers?.power ?? 1;
+        const tradeReason = !tradeMerchants.length ? 'Нет купцов.'
+            : tradeMerchants.every(m => m.usedRound && m.usedRound === tradeMark) ? 'Все купцы уже использованы в этом раунде.'
+            : (monarch.dip || 0) < tradePower ? `Нужно ${tradePower} ДИП для торговли.` : 'Для торговли не выполнены её условия.';
+        const canStartTrade = !!view.trade?.canStart || !!view.planningMode;
         const reserveReason = !(res.exhausted > 0) ? 'Нет уставших отрядов для восстановления.' : serfdom ? 'Для «Крепостного права» нужно выбрать города для беспокойства; этот выбор здесь пока недоступен.' : '';
         const reasonHtml = reason => reason ? `<small class="action-disabled-reason">${P.esc(reason)}</small>` : '';
         const raiseReason = !active ? turnReason : '';
@@ -2538,7 +2604,7 @@ const EUHud = {
             <section class="realm-card" data-realm-card="trade">
                 <div class="realm-card-head"><h4>${P.icon('globe')} ${P.esc(L('realm.trade'))} ${P.helpBtn ? P.helpBtn('act.trade', 'eu-help-inline') : ''}</h4><span class="cost-chip main">${P.mpChip('dip', view.trade?.numbers?.power ?? 1)}</span></div>
                 <div class="realm-btn-row">
-                    <button type="button" class="primary" data-realm-cmd="trade" ${view.trade?.canStart ? '' : 'disabled'}>${P.esc(L('info.startTrade'))}</button>${reasonHtml(!view.trade?.canStart ? (!active ? turnReason : 'Для торговли нет доступного купца или не выполнены её условия.') : '')}
+                    <button type="button" class="primary" data-realm-cmd="trade" ${canStartTrade ? '' : 'disabled'}>${P.esc(L('info.startTrade'))}</button>${reasonHtml(!canStartTrade ? (!active ? turnReason : tradeReason) : '')}
                     <button type="button" data-layer="trade">${P.esc(L('info.openTradeLayer'))}</button>
                 </div>
                 ${merchants.length ? `<ul class="mini-link-list">${merchants.map(m => {
@@ -3187,7 +3253,7 @@ const EUHud = {
                 <section>
                     <h3>${P.esc(L('catalog.catDiplo'))}</h3>
                     ${item('coin', 'Торговля (T)', 'Откройте 3 торговые карты и получите доход от узла с вашими купцами и кораблями.', `${v?.trade?.numbers?.power ?? 1} DIP · ход`, 'main', GO, act('trade'), !v?.trade?.canStart, 'act.trade')}
-                    ${item('influenceToken', 'Разместить влияние', `Добавить жетон влияния в достижимую область. ${pickHint}`, '1 DIP · ход', 'main', GO, pick('influence'), !active || !(v?.diplo?.influenceAction?.areas || []).length, 'act.influence')}
+                    ${item('influenceToken', 'Разложить влияние', `Добавить жетон влияния в достижимую область. ${pickHint}`, '1 DIP · ход', 'main', GO, pick('influence'), !active || !(v?.diplo?.influenceAction?.areas || []).length, 'act.influence')}
                     ${item('scroll', 'Заявить претензию', `Претензия на соседнюю чужую область. ${pickHint}`, `${econ.fabricateDip ?? 2} DIP · ход`, 'main', GO, pick('fabricate'), !active, 'act.fabricate')}
                     ${item('quill', 'Браки и союзы', 'Королевский брак или союз с державой либо малой державой: партнёр выбирается в списке.', 'DIP · ход', 'main', OPEN, tab('diplo'), !active, 'act.diplo')}
                     ${item('quill', 'Разорвать связи', 'Вернуть жетоны влияния и претензий или расторгнуть союз: отметьте их в списке.', 'Малое', 'minor', OPEN, tab('diplo'), !active, 'act.cutTies')}
@@ -3283,7 +3349,7 @@ const EUHud = {
         const actions = (data.actions || []).length ? this._renderInspectorActions(data.actions) : '';
         const quickBtns = `<div class="dossier-quick">
             <button type="button" data-highlight-realm="${P.esc(id)}">${P.icon('target')} ${P.esc(L('realm.highlightAll'))}</button>
-            ${data.isMine ? `<button type="button" data-tab="realm">${P.icon('crown')} ${P.esc(L('hud.tabs.realm'))}</button>` : ''}
+            ${data.isMine ? `<button type="button" data-realm-details="${P.esc(id)}">${P.icon('crown')} ${P.esc(L('hud.tabs.realm'))}</button>` : ''}
         </div>`;
         const linkRealm = rid => `<button type="button" class="dossier-chip" data-realm-go="${P.esc(rid)}">${P.shield(rid, 'mini-shield')}${P.esc(P.realm(rid))}</button>`;
         let body = '';
@@ -3623,7 +3689,7 @@ const EUHud = {
         this._lastControls = ctrl;
         const { canAct = false, phase = '', isHost = false, canDraw = false, canCollect = false, canPass = false,
             canFight = false, canRetreat = false, canSiege = false, canMove = false,
-            canNaval = false, canTrade = false, canBot = false, incomeCollected = false,
+            canNaval = false, canTrade = false, canExplore, canColonize, canBot = false, incomeCollected = false,
             hasArmy = false, hasNavy = false } = ctrl;
         const L = (key, vars) => t(key, vars);
         const syncWrap = (key, hidden) => {
@@ -3659,9 +3725,17 @@ const EUHud = {
         set('move', inMyAction, canMove, canMove ? `${L('action.move')} (M)` : L('action.noArmy'));
         set('naval', inMyAction && hasNavy, canNaval, canNaval ? `${L('action.naval')} (N)` : L('action.noNavy'));
         set('siege', inMyAction, canSiege, canSiege ? L('action.siege') : L('action.needSiege'));
-        set('trade', inMyAction, canTrade, canTrade ? `${L('action.trade')} (T)` : L('action.noTrade'));
-        set('explore', inMyAction, inMyAction, inMyAction ? L('action.explore') : L('action.notYourTurn'));
-        set('colonize', inMyAction, inMyAction, inMyAction ? L('action.colonize') : L('action.notYourTurn'));
+        const tradeView = this._view?.trade, tradeMark = `${this._view?.turn?.age}.${this._view?.turn?.round}`;
+        const tradeMerchants = tradeView?.merchants || [], tradePower = tradeView?.numbers?.power ?? 1;
+        const myMatNow = this._view?.mats?.[this._mySeat(this._view)];
+        const tradeClear = !this._view?.eventResolution && !(this._view?.battles || []).some(b => b.open) && !tradeView?.pending?.length && !(myMatNow?.hasPassed);
+        const tradeTip = canTrade ? `${L('action.trade')} (T)`
+            : tradeClear && tradeMerchants.length && tradeMerchants.every(m => m.usedRound && m.usedRound === tradeMark) ? 'Все купцы уже использованы в этом раунде.'
+                : tradeClear && (myMatNow?.monarch?.dip || 0) < tradePower ? `Нужно ${tradePower} ДИП для торговли.`
+                    : L('action.noTrade');
+        set('trade', inMyAction, canTrade, tradeTip);
+        set('explore', inMyAction, inMyAction && canExplore !== false, inMyAction ? (canExplore === false ? L('action.noExplore') : L('action.explore')) : L('action.notYourTurn'));
+        set('colonize', inMyAction, inMyAction && canColonize !== false, inMyAction ? (canColonize === false ? L('action.noColonize') : L('action.colonize')) : L('action.notYourTurn'));
         set('catalog', phase === 'action' && !this._lobbyVisible && (inMyAction || !!this._view?.phase), true, `${L('action.catalog')} (A)`);
         set('fight', canFight, canFight);
         set('retreat', canRetreat, canRetreat);

@@ -3,7 +3,7 @@ const EUPlanning = {
     specs: {
         move: ['Марш армии', ['from', 'to']], recruit: ['Набор войск', ['where', 'type', 'count']],
         siege: ['Осада', ['where']], naval: ['Морская активация', ['toSea']],
-        influence: ['Разместить влияние', ['area', 'count']], fabricateClaims: ['Создать претензию', ['area', 'count']],
+        influence: ['Разложить влияние', ['area', 'count']], fabricateClaims: ['Создать претензию', ['area', 'count']],
         convertArea: ['Обратить область', ['area']], coreToken: ['Сделать область щитовой', ['area']],
         explore: ['Исследовать территорию', ['area']], colonize: ['Колонизировать территорию', ['area', 'colonists']],
         research: ['Изучить идею', ['idea']], takeEvent: ['Взять событие', ['event', 'option', 'other']],

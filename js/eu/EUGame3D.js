@@ -876,7 +876,9 @@ const EUGame3D = {
             canSiege: !!canAct && !!ownArmyInSelectedArea,
             canMove: !!canAct && ownArmies.length > 0,
             canNaval: !!canAct && ownNavies.length > 0 && (view.naval || []).length > 0,
-            canTrade: !!canAct && !!view.trade?.canStart,
+            canTrade: !!canAct && (!!view.trade?.canStart || this._canPrepare()),
+            canExplore: !!canAct && (!!view.explore?.number || ((mat.monarch?.dip || 0) >= (view.economy?.exploreDip ?? 0) && (mat.monarch?.mil || 0) >= (view.economy?.exploreMil ?? 0))),
+            canColonize: !!canAct && (mat.monarch?.adm || 0) >= Math.max(0, (view.economy?.colonizeCost ?? 4) - Math.min(view.economy?.colonizeCost ?? 4, mat.colonists || 0)),
             canBuild: canBuildHere,
             canRecruitAny: !!canAct && myProvinces > 0,
             hasArmy: ownArmies.length > 0,
@@ -1616,7 +1618,7 @@ const EUGame3D = {
         const actions = [];
         const pending = this.view?.trade?.pending?.length > 0;
         if (pending) actions.push({ act: 'openEvents', icon: 'coin', label: T('guide.openTrade', 'Выбрать узел'), primary: true });
-        else if (this.view?.trade?.canStart) actions.push({ act: 'trade', icon: 'coin', label: T('info.startTrade', 'Начать торговлю'), cost: `${this.view.trade.numbers?.power ?? 1} DIP`, primary: true });
+        else if (this.view?.trade?.canStart || this._canPrepare()) actions.push({ act: 'trade', icon: 'coin', label: T('info.startTrade', 'Начать торговлю'), cost: `${this.view.trade.numbers?.power ?? 1} DIP`, primary: true });
         else actions.push({ act: 'trade', icon: 'coin', label: T('info.startTrade', 'Начать торговлю'), disabled: true, title: T('action.noTrade', 'Торговля недоступна') });
         if (this.world._layer !== 'trade') actions.push({ act: 'tradeLayer', icon: 'globe', label: T('info.openTradeLayer', 'Слой торговли') });
         const nodeTitle = EUPresentation.tradeNode(id) !== id ? EUPresentation.tradeNode(id) : EUPresentation.tradeNode(info.name);
@@ -1733,15 +1735,17 @@ const EUGame3D = {
         }
         if (hasForeign && active) actions.push({ act: 'fabricate', area, icon: 'scroll', label: T('info.fabricate', null, 'Заявить претензию'), cost: `${econ.fabricateDip ?? 2} DIP` });
         if (dissent && ownsAny && v.religion?.canConvert && active) actions.push({ act: 'convert', area, icon: 'cross', label: T('info.convert', null, 'Обратить область'), cost: `${v.religion.steps?.convert?.power ?? ''} ADM` });
-        if (ownsAll && active) {
+        {
             const mat = v.mats?.[String(this.playerSeat)];
             const hasCore = (mat?.cores || []).some(c => String(c).toUpperCase() === String(area).toUpperCase());
-            if (!hasCore) {
-                const coreCost = Math.max(1, (mat?.cores || []).length);
-                actions.push({ act: 'core', area, icon: 'seal', cost: `${coreCost} ADM`,
-                    label: T('info.coreArea', null, 'Сделать щитовой'),
-                    title: T('info.coreAreaTip', { cost: coreCost }, `Владейте всеми провинциями области. Стоимость: ${coreCost} УПР — растёт с каждым следующим жетоном.`) });
-            }
+            const coreCost = Math.max(1, (mat?.cores || []).length);
+            const coreReason = !active ? T('action.notYourTurn', null, 'Доступно только в ваш ход в фазе действий')
+                : hasCore ? T('info.coreAlready', null, 'Здесь уже стоит ваш жетон')
+                    : !ownsAll ? T('info.coreNeedAll', null, 'Нужны все провинции области')
+                        : (mat?.monarch?.adm || 0) < coreCost ? T('info.coreNeedAdm', { cost: coreCost }, `Нужно ${coreCost} УПР`) : '';
+            actions.push({ act: 'core', area, icon: 'seal', cost: `${coreCost} ADM`,
+                label: T('info.coreArea', null, 'Сделать щитовой'), disabled: !!coreReason,
+                title: coreReason || T('info.coreAreaTip', { cost: coreCost }, `Владейте всеми провинциями области. Стоимость: ${coreCost} УПР — растёт с каждым следующим жетоном.`) });
         }
         if (isDistant && active) {
             // rules/05: the die comes first; only then does a Territory light up.
@@ -1866,7 +1870,7 @@ const EUGame3D = {
         }
         if (action === 'trade') {
             if (this.view.trade?.pending?.length) { if (this.hud.setTab) this.hud.setTab('events'); return; }
-            if (this.view.trade?.canStart) { this._order({ t: 'trade' }); return; }
+            if (this.view.trade?.canStart || this._canPrepare()) { this._order({ t: 'trade' }); return; }
             return this.hud.toast(this._T('action.noTrade', null, 'Торговля сейчас недоступна'));
         }
         if (action === 'fight') {

@@ -212,9 +212,17 @@ const EUContentUI = {
         </section>`;
     },
     battles(view) {
-        const esc=v=>this.escape(v),name=seat=>view.mats?.[seat]?this._realm(view.mats[seat].id,view.mats[seat].name):'Малая держава / мятежники';
+        const esc=v=>this.escape(v),name=side=>{
+            const seat=side?.commander, mat=view.mats?.[seat];
+            if(mat) return this._realm(mat.id,mat.name);
+            const faction=(side?.factions||[]).find(f=>f.realm);
+            if(faction) return this._realm(faction.realm);
+            const seatRow=(view.seats||[]).find(s=>Number(s.seat)===Number(seat));
+            if(seatRow?.name) return seatRow.name;
+            return (side?.factions||[]).some(f=>f.kind==='rebel') ? 'Мятежники' : 'Малая держава';
+        };
         return (view.battles||[]).filter(b=>b.open).map(b=>`<section class="content-battle" data-battle-summary="${esc(b.id)}"><h3>Бой · ${esc(this._area(b.where))} · раунд ${esc(b.round)}</h3>
-            ${(b.forces||[]).map((side,i)=>`<p><strong>${i?'Оборона':'Атака'}: ${esc(side.units)} · ${esc(name(side.commander))}</strong><small>${side.factions.map(f=>`<span data-realm="${esc(f.realm||f.kind)}">${esc(f.realm?this._realm(f.realm):this._entity(f.kind))} × ${esc(f.units)}</span>`).join(' / ')}</small></p>`).join('')}
+            ${(b.forces||[]).map((side,i)=>`<p><strong>${i?'Оборона':'Атака'}: ${esc(side.units)} · ${esc(name(side))}</strong><small>${side.factions.map(f=>`<span data-realm="${esc(f.realm||f.kind)}">${esc(f.realm?this._realm(f.realm):this._entity(f.kind))} × ${esc(f.units)}</span>`).join(' / ')}</small></p>`).join('')}
             ${this._battleDice(b)}
             <small>${b.mine?'Вы участвуете в этой стороне боя.':'Вы наблюдаете бой.'} Отступления и потери выбирает владелец в сохранённом окне.</small></section>`).join('');
     },
@@ -294,17 +302,11 @@ const EUContentUI = {
     diplomacy(view) {
         const d = view?.diplo, esc = value => this.escape(value);
         if (!d || !view.mats?.[view.you?.seat]) return '';
-        const opts = d.options || { marriage: [], alliance: [], combined: [], forge: [] };
         const name = id => {
             const mat = Object.values(view.mats || {}).find(m => m.id === id);
             return this._realm(id, mat && mat.name);
         };
-        const deckOpts = `<option value="ADM">${esc(this._deck('ADM'))}</option><option value="DIP" selected>${esc(this._deck('DIP'))}</option><option value="MIL">${esc(this._deck('MIL'))}</option>`;
         const partners = (list, disputed = []) => list.length ? list.map(id => esc(name(id)) + (disputed.includes(id) ? ' · спорное наследование' : '')).join(', ') : 'Нет';
-        const relHelp = { royalMarriage: 'act.marriage', alliance: 'act.alliance', forgeAlliance: 'act.forgeAlliance' };
-        const form = (action, label, rows, extra = '') => `<form data-relation-action="${action}"><h4>${label} ${this._help(relHelp[action] || '')}</h4>
-            <label>Держава<select data-relation-realm required ${rows.length ? '' : 'disabled'}>${rows.length ? '<option value="">Выберите…</option>' : '<option value="">Нет доступных целей</option>'}${rows.map(r => `<option value="${esc(r.id)}" ${r.combined ? 'data-combined="true"' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
-            ${extra}<button type="submit" ${rows.length ? '' : 'disabled'}>${action === 'forgeAlliance' ? 'Заключить союз' : 'Предложить соглашение'}</button></form>`;
         const cubes = d.cubes;
         const cubesHtml = cubes && cubes.max
             ? `<p class="cubes-reserve-row${cubes.free <= d.influencePerTurn ? ' is-low' : ''}"><strong>${this._rich('[Influence]')} Запас жетонов · ${cubes.free}/${cubes.max}</strong><small>Общий запас для влияния, власти монарха, витрины и оккупации/мятежа (занято: ${cubes.used}).</small></p>`
@@ -317,6 +319,25 @@ const EUContentUI = {
             ${this.influenceAction(view)}
             ${this.diplomaticTrades(view)}
             ${this.relationActions(view)}
+        </section>`;
+    },
+    /** Standalone Marriage/Alliance/Forge offers live in the centre-screen deal
+     *  window (the roster coin), not in the right-hand drawer. The eligible
+     *  targets are the same server projection (`diplo.options`) as before. */
+    relationForms(view) {
+        const d = view?.diplo, esc = value => this.escape(value);
+        if (!d || !view.mats?.[view.you?.seat]) return '';
+        const opts = d.options || { marriage: [], alliance: [], combined: [], forge: [] };
+        const name = id => {
+            const mat = Object.values(view.mats || {}).find(m => m.id === id);
+            return this._realm(id, mat && mat.name);
+        };
+        const deckOpts = `<option value="ADM">${esc(this._deck('ADM'))}</option><option value="DIP" selected>${esc(this._deck('DIP'))}</option><option value="MIL">${esc(this._deck('MIL'))}</option>`;
+        const relHelp = { royalMarriage: 'act.marriage', alliance: 'act.alliance', forgeAlliance: 'act.forgeAlliance' };
+        const form = (action, label, rows, extra = '') => `<form data-relation-action="${action}"><h4>${label} ${this._help(relHelp[action] || '')}</h4>
+            <label>Держава<select data-relation-realm required ${rows.length ? '' : 'disabled'}>${rows.length ? '<option value="">Выберите…</option>' : '<option value="">Нет доступных целей</option>'}${rows.map(r => `<option value="${esc(r.id)}" ${r.combined ? 'data-combined="true"' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
+            ${extra}<button type="submit" ${rows.length ? '' : 'disabled'}>${action === 'forgeAlliance' ? 'Заключить союз' : 'Предложить соглашение'}</button></form>`;
+        return `<section class="content-relations"><h3>Брак и союзы ${this._help('act.diplo')}</h3>
             ${form('royalMarriage', `Брак с державой · ${this._chip('dip', 1)}`, opts.marriage.map(id => ({ id, name: name(id), combined: opts.combined.includes(id) })),
                 `<label>Тип карты за брак<select data-relation-deck>${deckOpts}</select></label><label class="relation-combined"><input type="checkbox" data-relation-alliance disabled>Также союз · ещё ${this._chip('dip', 1)}, тот же ход</label>`)}
             ${form('alliance', `Союз с державой · ${this._chip('dip', 1)}`, opts.alliance.map(id => ({ id, name: name(id) })))}
@@ -327,11 +348,11 @@ const EUContentUI = {
     influenceAction(view) {
         const data=view.diplo?.influenceAction,esc=v=>this.escape(v);if(!data?.areas.length)return '';
         const rows=(items,kind)=>items.map(r=>`<label class="ties-cubes"><span><input type="checkbox" data-influence-${kind}="${esc(r.area)}"> ${esc(this._area(r.area))}</span><input type="number" data-influence-count min="1" max="${r.max}" value="1" step="1" disabled required>${kind==='place'?`<span><input type="checkbox" data-influence-money disabled>${this._cost('3 дук.')}/кубик после первого</span>`:''}</label>`).join('');
-        return `<details class="relation-maintenance"><summary>${this._rich('[Influence]')} Влияние · несколько областей за одно действие</summary><form data-influence-action>
+        return `<details class="relation-maintenance"><summary>${this._rich('[Influence]')} Разложить влияние · несколько областей за одно действие</summary><form data-influence-action>
             <small>Первая единица — ${this._chip('dip', 1)}; каждая последующая — ${this._chip('dip', 1)} или ${this._cost('3 дук.')}. Достижимость фиксируется на начало хода. Не более 2 кубиков на область за ход, всего 5 в области. Свободных обычных кубиков: ${data.cubes}.</small>
             ${rows(data.areas,'place')}
             ${data.cubes<3?`<details><summary>Возврат жетонов при исчерпании запаса</summary>${rows(data.retrieve,'retrieve')}</details>`:''}
-            <span class="act-pair"><button type="submit">Разместить · одно действие</button>${this._help('act.influence')}</span></form></details>`;
+            <span class="act-pair"><button type="submit">Разложить влияние · одно действие</button>${this._help('act.influence')}</span></form></details>`;
     },
     relationActions(view) {
         const d = view.diplo?.relationActions, esc = v => this.escape(v), costs = view.religion?.steps;
