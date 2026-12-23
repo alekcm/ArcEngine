@@ -1,5 +1,6 @@
-// Separate, local-only sculpt mode for the board relief. The brush modifies a sparse layer of
-// height offsets (owned by Relief), never the source painting or the game state.
+// Separate sculpt mode for the board relief. The brush modifies a sparse layer of
+// height offsets (owned by Relief), never the source painting or the game state. Nothing is
+// stored: the edits live until the page is reloaded and leave only as a downloaded file.
 export class TerrainEditor {
     constructor(board) {
         this.board = board;
@@ -28,7 +29,7 @@ export class TerrainEditor {
         this.root.innerHTML = `<button class="te-open" type="button">⛰ Рельеф</button>
             <div class="te-panel hidden">
                 <header><b>Ручная настройка рельефа</b><button class="te-close" type="button" aria-label="Закрыть">×</button></header>
-                <p class="te-help">Ведите ЛКМ по карте. Изменения сохраняются в этом браузере.</p>
+                <p class="te-help">Ведите ЛКМ по карте. Изменения нигде не сохраняются и пропадут после обновления страницы — скачайте файл правок.</p>
                 <div class="te-tools" role="group" aria-label="Инструмент">
                     <button type="button" data-tool="raise" class="on">Поднять</button>
                     <button type="button" data-tool="lower">Опустить</button>
@@ -38,7 +39,7 @@ export class TerrainEditor {
                 <label>Радиус кисти <output class="te-radius">80 px</output><input class="te-size" type="range" min="12" max="300" step="2" value="80"></label>
                 <label>Сила <output class="te-power">2</output><input class="te-strength" type="range" min="1" max="10" step="1" value="2"></label>
                 <label class="te-target-row">Высота выравнивания <output class="te-target">0.12</output><input class="te-height" type="range" min="-0.10" max="0.60" step="0.01" value="0.12"></label>
-                <div class="te-actions"><button class="te-undo" type="button">↶ Отменить</button><button class="te-redo" type="button">↷ Повторить</button><button class="te-save" type="button">Сохранить</button></div>
+                <div class="te-actions"><button class="te-undo" type="button">↶ Отменить</button><button class="te-redo" type="button">↷ Повторить</button></div>
                 <div class="te-actions"><button class="te-export" type="button">Скачать файл правок</button><button class="te-import" type="button">Загрузить файл правок</button></div>
                 <input class="te-file" type="file" accept="application/json,.json" hidden>
                 <button class="te-reset" type="button">Сбросить все правки рельефа</button>
@@ -81,18 +82,11 @@ export class TerrainEditor {
                 this.board.relief.refreshSculptNormals(null);
                 this.board.invalidateShadows();
                 this.board.resnap();
-                this.board.relief.saveSculpt();
                 this.setStatus(`Загружено правок: ${this.board.relief.sculptEdits.size}`);
             } catch {
                 this.setStatus('Файл не принят — не тот формат или повреждён');
             }
             this.importFile.value = '';
-        });
-        this.root.querySelector('.te-save').addEventListener('click', () => {
-            const ok = this.board.relief.saveSculpt();
-            const exported = this.board.relief.exportSculpt();
-            if (exported) this.download(exported);
-            this.setStatus(ok ? `Сохранено: ${this.board.relief.sculptEdits.size} правок — файл terrain-sculpt.json скачивается` : 'Не удалось сохранить — проверьте хранилище браузера');
         });
         this.root.querySelector('.te-export').addEventListener('click', () => {
             const exported = this.board.relief.exportSculpt();
@@ -103,7 +97,7 @@ export class TerrainEditor {
         this.root.querySelector('.te-undo').addEventListener('click', () => this.undo());
         this.root.querySelector('.te-redo').addEventListener('click', () => this.redo());
         this.root.querySelector('.te-reset').addEventListener('click', () => {
-            if (confirm('Сбросить все сохранённые вручную изменения рельефа?')) this.reset();
+            if (confirm('Отменить свои правки и вернуть рельеф игры?')) this.reset();
         });
         this.updateActions();
     }
@@ -288,8 +282,7 @@ export class TerrainEditor {
         this.updateActions();
         this.board.relief.refreshSculptNormals(stroke.bounds);
         this.board.resnap();
-        const saved = this.board.relief.saveSculpt();
-        this.setStatus(saved ? 'Изменения сохранены локально' : 'Не удалось сохранить — проверьте хранилище браузера');
+        this.setStatus('Изменено — не забудьте скачать файл правок');
         this.strokeBefore = null;
         this.bounds = null;
     }
@@ -303,7 +296,6 @@ export class TerrainEditor {
         this.board.relief.refreshSculptNormals(stroke.bounds);
         this.board.invalidateShadows();
         this.board.resnap();
-        this.board.relief.saveSculpt();
         this.updateActions();
     }
 
@@ -325,17 +317,16 @@ export class TerrainEditor {
         this.setStatus('Правка восстановлена');
     }
 
-    reset() {
+    async reset() {
         const relief = this.board.relief;
-        relief.sculptEdits.clear();
+        if (!await relief.loadDefaultSculpt()) { this.setStatus('Не удалось загрузить рельеф игры'); return; }
         relief.updateSculptMesh(null);
         relief.refreshSculptNormals(null);
         this.board.invalidateShadows();
         this.board.resnap();
-        relief.saveSculpt();
         this.undoStack.length = this.redoStack.length = 0;
         this.updateActions();
-        this.setStatus('Все ручные правки сброшены');
+        this.setStatus('Возвращён рельеф игры');
     }
 
     updateActions() {

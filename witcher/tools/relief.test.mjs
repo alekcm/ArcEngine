@@ -247,20 +247,20 @@ test('manual sculpt layer interpolates across the edit grid and moves only touch
     assert.equal(calls.length, 1, 'only the intersecting mesh row is uploaded');
 });
 
-test('manual height layer survives a local-storage save and reload', async () => {
+test('manual height layer survives an export and import, and nothing is stored in the browser', async () => {
     globalThis.BABYLON ||= { MaterialPluginBase: class {} };
     const { Relief } = await import('../client/relief.js');
-    const previous = globalThis.localStorage, store = new Map();
-    globalThis.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+    const previous = globalThis.localStorage;
+    let touched = 0;
+    globalThis.localStorage = { getItem: () => { touched++; return null; }, setItem: () => { touched++; } };
     try {
-        const saved = Object.create(Relief.prototype);
-        Object.assign(saved, { imgW: 24, imgH: 24, sculptStep: 6, sculptGridW: 4, sculptGridH: 4, sculptEdits: new Map([[5, 0.1234], [11, -0.08]]) });
-        assert.equal(saved.saveSculpt(), true);
-        const loaded = Object.create(Relief.prototype);
-        Object.assign(loaded, { imgW: 24, imgH: 24, sculptStep: 6, sculptGridW: 4, sculptGridH: 4, sculptEdits: new Map() });
-        loaded.loadSculpt();
+        const size = { imgW: 24, imgH: 24, sculptStep: 6, sculptGridW: 4, sculptGridH: 4 };
+        const edited = Object.assign(Object.create(Relief.prototype), size, { sculptEdits: new Map([[5, 0.1234], [11, -0.08]]) });
+        const loaded = Object.assign(Object.create(Relief.prototype), size, { sculptEdits: new Map() });
+        assert.equal(loaded.applySculpt(JSON.parse(JSON.stringify(edited.exportSculpt()))), true);
         assert.ok(Math.abs(loaded.sculptEdits.get(5) - 0.1234) < 1e-6);
         assert.ok(Math.abs(loaded.sculptEdits.get(11) + 0.08) < 1e-6);
+        assert.equal(touched, 0);
     } finally {
         if (previous === undefined) delete globalThis.localStorage;
         else globalThis.localStorage = previous;

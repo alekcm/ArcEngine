@@ -18,7 +18,6 @@ import { toonMaterial } from './toon.js';
 import { axisSamples } from './relief-grid.mjs';
 import { SHIELD_OFFSETS } from './marker-positions.mjs';
 import { PLATES, levelPlates, onPlate } from './plates.mjs';
-import { Store } from './store.js';
 
 /** Lighting of everything painted on the board (soft bands, no hard glint, a faint rim). */
 export const BOARD_TOON = { bands: 4, soft: 0.07, low: 0.5, spec: 0, specSize: 0.075, rim: 0.1, rimWidth: 0.2 };
@@ -411,7 +410,7 @@ export class Relief {
         this.imgW = img.naturalWidth; this.imgH = img.naturalHeight;
         this.sculptGridW = Math.floor((this.imgW - 1) / this.sculptStep) + 1;
         this.sculptGridH = Math.floor((this.imgH - 1) / this.sculptStep) + 1;
-        if (!this.loadSculpt()) await this.loadDefaultSculpt();
+        await this.loadDefaultSculpt();
         this.mats = this.makeMaterials();
         // courtyard floors lie just over the levelled terrace: drawn in front of it at any depth precision
         for (const f of ['yard', 'vengGrass', 'hengGrass']) this.mats[f].zOffset = -2;
@@ -468,7 +467,7 @@ export class Relief {
         return a * (1 - fy) + b * fy;
     }
 
-    /** Apply a stored sculpt layer (localStorage entry or an exported file). Returns true when applied. */
+    /** Apply a sculpt layer (the shipped file or one exported from the editor). Returns true when applied. */
     applySculpt(saved) {
         if (!saved || saved.v !== 1 || saved.step !== this.sculptStep || saved.width !== this.imgW || saved.height !== this.imgH || typeof saved.data !== 'string') return false;
         try {
@@ -482,11 +481,7 @@ export class Relief {
         } catch { this.sculptEdits.clear(); return false; }
     }
 
-    /** Local save first; when this browser has none, fall back to the sculpt shipped with the game. */
-    loadSculpt() {
-        return this.applySculpt(Store.get('terrainSculpt', null));
-    }
-
+    /** The sculpt shipped with the game is the only one loaded: editor changes are never stored. */
     async loadDefaultSculpt() {
         try {
             const r = await fetch('assets/terrain-sculpt.json');
@@ -495,7 +490,7 @@ export class Relief {
         } catch { return false; }
     }
 
-    /** The current sculpt layer in the stored format (for Save and for export). */
+    /** The current sculpt layer in the stored format (for export). */
     serializeSculpt() {
         let data = null;
         if (this.sculptEdits.size) {
@@ -507,10 +502,6 @@ export class Relief {
             data = btoa(binary);
         }
         return { v: 1, step: this.sculptStep, width: this.imgW, height: this.imgH, data };
-    }
-
-    saveSculpt() {
-        return Store.set('terrainSculpt', this.serializeSculpt());
     }
 
     /** The sculpt layer as a downloadable file (data = null when there are no edits). */
