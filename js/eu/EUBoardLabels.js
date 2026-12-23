@@ -296,6 +296,15 @@ const EUBoardLabels = {
         const sig = [levels, w._labelsOn, w._schematic, w._lobby, w._layer, w._selection, w._selectionArea,
             w._hoverName, [...w._moveNames].join('|'), w._highlight && w._highlight.id].join(':');
         if (!this.dirty && this.signature === sig) return;
+        // Zooming crosses radius bands several times a second; rebuilding
+        // every batch per crossing hitches the camera. Coalesce band-only
+        // changes to at most one rebuild per 120ms (dirty content, e.g. an
+        // ownership change, still rebuilds immediately).
+        if (!this.dirty) {
+            const now = Date.now();
+            if (this._lastBuildAt && now - this._lastBuildAt < 120) return;
+            this._lastBuildAt = now;
+        }
         this.signature = sig; this.dirty = false;
         for (const m of this.batches) m.dispose();
         this.batches = [];
@@ -494,7 +503,7 @@ const EUBoardLabels = {
                 const overview = ovRec && ovRec.visible ? ovRec : null;
                 const visible = w._schematic ? !!overview : (overview ? true : !!(w._tiles[rec.province] && w._tiles[rec.province].isVisible));
                 if (visible) {
-                    const radius = overview ? overview.radius : (w._cityRadii[rec.province] || 16);
+                    const radius = overview ? overview.radius * (typeof w._overviewCityScale === 'function' ? w._overviewCityScale() : 1) : (w._cityRadii[rec.province] || 16);
                     const size = radius * (rec.capital ? .7 : rec.major ? .67 : .62);
                     const roof = (overview ? 46 : 37) + size * 2.1;
                     // Never the same coat twice (a vassal town with its
