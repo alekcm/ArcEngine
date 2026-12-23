@@ -370,7 +370,7 @@ const EUGlossary = {
         dnpr: {
             icon: 'minor', tone: 'vassal', cat: ['Державы', 'Realms'],
             title: ['DNPR (динамическая нейтральная держава)', 'DNPR (Dynamic Neutral Power)'],
-            summary: ['Нейтральная держава, которую страница сценария печатает стартовой с цветом жетона: Дания — pink, Португалия — green, Мамлюки — orange в кампании 1444 года.', 'A neutral realm the scenario page prints as a starting DNPR with a token colour: Denmark pink, Portugal green, Mamluks orange in the 1444 campaign.'],
+            summary: ['Нейтральная держава, которую страница сценария печатает стартовой: Дания, Португалия и Мамлюки в S2-01.', 'A neutral realm the scenario page prints as a starting DNPR: Denmark, Portugal and Mamluks in S2-01.'],
             rules: [
                 ['До активации это обычная нейтральная держава: влияние, войны и союзы с ней идут по общим правилам малых держав.', 'Until activated it is an ordinary neutral realm: influence, wars and alliances follow the minor-realm rules.'],
                 ['События с символом DNPR активируют её по цвету — держава расширяется в соседнюю нейтральную провинцию. Отдельные карты создают DNPR из города или нейтральной державы напрямую.', 'Events with the DNPR symbol activate it by colour — the realm expands into an adjacent neutral province. Some cards create a DNPR from a town or a neutral realm directly.'],

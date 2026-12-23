@@ -18303,7 +18303,7 @@ function scriptExecuteSelection(state, task, selected) {
     if (['unrest', 'dnpr'].includes(s.op)) mem.affectedAreas = [...new Set(touched)];
     if (s.save && s.op !== 'relation') mem[s.save] = selected;
     if (s.op === 'unrest') mem.added = touched.length;
-    p.steps.push({ op: s.op, who: task.who, targets: selected });
+    p.steps.push({ op: s.op, who: task.who, targets: selected, ...(s.op === 'dnpr' ? { realm: scriptRealm(state, s.realm, task) } : {}) });
 }
 function scriptGrantProvince(state, who, row, step) {
     const mat = matOf(state, who);
@@ -19263,7 +19263,7 @@ function scriptDdExtra(state, task, h) {
         if (!realm || !freeColours.length) return true;
         const own = nprRows(realm).map(t => t.name);
         if (!own.length) return true;
-        if (!s.colour && freeColours.length > 1) { scriptQuestion(state, task, 'choice', freeColours.map(c => ({ id: c, label: 'Цвет DNPR: ' + c, steps: [{ ...s, colour: c }] }))); return true; }
+        if (!s.colour && freeColours.length > 1) { scriptQuestion(state, task, 'choice', freeColours.map(c => ({ id: c, label: realmTitle(realm) + ' · ' + c, steps: [{ ...s, colour: c }] }))); return true; }
         const colour = s.colour || freeColours[0];
         const areas = [...new Set(nprRows(realm).map(t => t.area))], around = scriptAdjacent(state, areas, true);
         const extra = provinceRows().filter(t => t.owner === 'npr' && t.npr !== realm && around.includes(t.area));
@@ -25565,7 +25565,7 @@ function scriptPhaseProcedure(state, task) {
             } else {
                 const row = EUSiege.provinces(state).find(r => r.name === selected.id);
                 if (!row.occupiedBy && !missionCoreOwner(state, row.name) && !s.colour) {
-                    scriptQuestion(state, task, 'choice', ['red', 'blue', 'green', 'yellow', 'pink'].map(colour => ({ id: colour, label: 'DNPR · ' + colour,
+                    scriptQuestion(state, task, 'choice', ['red', 'blue', 'green', 'yellow', 'pink'].map(colour => ({ id: colour, label: realmTitle(mat.id) + ' · ' + colour,
                         steps: [{ ...s, pick: selected.id, colour }] }))); return true;
                 }
                 rebelTake(state, mat, selected.id, 1, s.colour);
@@ -25650,7 +25650,7 @@ function scriptPhaseProcedure(state, task) {
         const selected=owners.length===1||choosers.length>1 ? rows[0] : ruleChoice(state,task,rows.map(row=>({id:row.name,row})), 'Повстанческая осада · '+s.area)?.row;
         if (!selected) return true;
         const owner=matOf(state,selected.owner), row=EUSiege.provinces(state).find(r=>r.name===selected.name);
-        if (!row.occupiedBy && !missionCoreOwner(state,row.name) && !s.colour) { scriptQuestion(state,task,'choice',['red','blue','green','yellow','pink'].map(colour=>({id:colour,label:'DNPR · '+colour,steps:[{...s,pick:selected.name,colour}]}))); return true; }
+        if (!row.occupiedBy && !missionCoreOwner(state,row.name) && !s.colour) { scriptQuestion(state,task,'choice',['red','blue','green','yellow','pink'].map(colour=>({id:colour,label:realmTitle(owner.id)+' · '+colour,steps:[{...s,pick:selected.name,colour}]}))); return true; }
         rebelTake(state,owner,selected.name,max,s.colour);
         q([{...s,pick:null,colour:null,strength:s.strength-max}]); return true;
     }
@@ -26381,7 +26381,7 @@ function scriptBoardPlanner(state,task) {
             plan.returns.push({province:name,price:s.request.negotiated?s.price:EUSiege.taxValue(row)*3});
         }
         else if(action==='liberate'){
-            if(!missionCoreOwner(state,name)&&!s.colour){scriptQuestion(state,task,'choice',['red','blue','green','yellow','pink'].map(colour=>({id:colour,label:'DNPR · '+colour,steps:[{...s,colour}]})));return true;}
+            if(!missionCoreOwner(state,name)&&!s.colour){scriptQuestion(state,task,'choice',['red','blue','green','yellow','pink'].map(colour=>({id:colour,label:(dnprByColour(state)[colour]?realmTitle(dnprByColour(state)[colour])+' · '+colour:'DNPR · '+colour),steps:[{...s,colour}]})));return true;}
             plan.liberate.push({province:name,...(s.colour?{colour:s.colour}:{})});
         }else throw new Error('неизвестный пункт плана');
         scriptQueue(state,[{...s,pick:null,colour:null,price:null}],task);return true;

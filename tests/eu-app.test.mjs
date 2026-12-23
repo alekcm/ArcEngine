@@ -489,7 +489,7 @@ test('S2-01: панель лобби показывает DNPR, вариант �
     st.seats.push({ seat: 0, name: 'Хозяин', realm: null, ready: false, host: true, connected: true });
     R.apply(st, { t: 'setDnprs', on: true, dnprs: ['Denmark', 'Mamluks'],
         colours: { denmark: 'pink', mamluks: 'orange' } }, { seat: 0 });
-    R.apply(st, { t: 'setVariant', on: true }, { seat: 0 });
+    R.apply(st, { t: 'setVariants', ids: ['seven-muscovy'] }, { seat: 0 });
     R.apply(st, { t: 'seatRoster', humans: [{ seat: 0, realm: 'ottomans' }], level: 'normal' },
         { seat: 0 });
     P.Net.code = 'TEST01'; P.Net.token = 'tok'; P.Net.state = 'open';
@@ -501,7 +501,7 @@ test('S2-01: панель лобби показывает DNPR, вариант �
     const html = P.made.map(e => e.innerHTML || '').join('|') + P.stub('.eu-body').innerHTML;
     // The three choices the page prints are on the screen, with the values this
     // table chose — the host sees what will be dealt before the deal happens.
-    for (const probe of ['Стол сценария', 'eu-lobby-dnpr', 'data-variant', 'eu-lobby-roster',
+    for (const probe of ['Стол сценария', 'eu-lobby-dnpr', 'data-variant-id="seven-muscovy"', 'eu-lobby-roster',
         'data-roster-fill', 'data-dnpr="denmark"', 'data-dnpr="mamluks"', 'data-colour="denmark"']) {
         assert.ok(html.includes(probe), 'панель лобби: нет ' + probe);
     }

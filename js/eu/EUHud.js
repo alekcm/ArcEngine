@@ -905,16 +905,28 @@ const EUHud = {
             const sea = geography?.seaName?.(name);
             return sea ? `<button type="button" class="eu-maplink" data-map-kind="sea" data-map-id="${P.esc(sea)}" data-map-label="${P.esc(P.sea(sea))}">${P.esc(P.sea(sea))}</button>` : '';
         };
-        const eventTargets = steps => {
+        const eventTargets = (steps, secondary) => {
             const verbs = { develop: 'Развит город', province: 'Провинция', unrest: 'Беспокойство', claim: 'Претензия',
                 influence: 'Влияние', faith: 'Религия', rebels: 'Мятежники', dnpr: 'Расширение державы', removeHoldings: 'Изменены владения',
-                moveCapital: 'Столица', blockade: 'Блокада', townToDnpr: 'Провинция', botDevelop: 'Развит город', selection: 'Выбрана цель' };
+                moveCapital: 'Столица', blockade: 'Блокада', townToDnpr: 'Провинция', nprToDnpr: 'Провинция в DNPR', botDevelop: 'Развит город', selection: 'Выбрана цель' };
             const out = [];
             for (const step of steps || []) {
                 if (!step || !verbs[step.op]) continue;
                 const ids = Array.isArray(step.targets) ? step.targets : [step.province || step.area || step.town].filter(Boolean);
                 const links = ids.map(location).filter(Boolean);
-                if (links.length) out.push(`${P.esc(verbs[step.op])}: ${links.join(', ')}`);
+                if (!links.length) continue;
+                const rid = step.realm || (Array.isArray(step.rows) && step.rows[0] && step.rows[0].realm) || null;
+                const who = rid && (step.op === 'dnpr' || step.op === 'townToDnpr' || step.op === 'nprToDnpr') ? linkRealm(rid) + ' → ' : '';
+                out.push(`${P.esc(verbs[step.op])}: ${who}${links.join(', ')}`);
+            }
+            for (const sec of secondary || []) {
+                if (!sec || sec.symbol !== 'dnpr') continue;
+                const rows = Array.isArray(sec.rows) && sec.rows.length ? sec.rows : (sec.realm ? [sec] : []);
+                for (const row of rows) {
+                    const links = [row.province || row.area].filter(Boolean).map(location).filter(Boolean);
+                    if (links.length) out.push(`Расширение державы: ${row.realm ? linkRealm(row.realm) + ' → ' : ''}${links.join(', ')}`);
+                }
+                if (sec.said && !rows.length) out.push(`Расширение державы: ${P.esc(sec.said)}`);
             }
             return out.join('<br>');
         };
@@ -943,7 +955,7 @@ const EUHud = {
             const chosen = card && d.option && (card.options || []).find(o => (o.key || o.choice) === d.option);
             const localized = chosen && P.eventOption(card.id, chosen);
             const rules = localized?.text || (!chosen && card ? P.eventText(card) : '');
-            const targets = eventTargets(d.steps);
+            const targets = eventTargets(d.steps, d.secondary);
             const answers = (d.decisions || []).map(answer => {
                 const who = (seats || []).find(s => Number(s.seat) === Number(answer.seat));
                 const option = card?.options?.find(o => (o.key || o.choice) === answer.option || (o.key || o.choice) === String(answer.option).split('-')[0]);
@@ -1049,7 +1061,7 @@ const EUHud = {
             detailHtml = cardLink(d.card) + (d.action ? ' · действие: ' + P.esc(actions[d.action] || actions[String(d.action).split(':')[0]] || 'выбранное действие') : '')
                 + (d.uses ? ' · использований: ' + P.esc(d.uses) : '') + (targets ? '<div class="activity-targets">Цели: ' + targets + '</div>' : '')
                 + (text ? '<div class="activity-event-text">' + P.rich(text) + '</div>' : '')
-                + (eventTargets(d.steps) ? '<div class="activity-targets">' + eventTargets(d.steps) + '</div>' : '');
+                + (eventTargets(d.steps, d.secondary) ? '<div class="activity-targets">' + eventTargets(d.steps, d.secondary) + '</div>' : '');
         } else if (['claim', 'core', 'convert', 'naval'].includes(kind)) {
             const raw = d.area || d.where || d.to;
             detail = raw ? P.entity(raw) : ''; detailHtml = raw ? location(raw) || P.esc(detail) : '';

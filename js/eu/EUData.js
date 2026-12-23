@@ -129351,7 +129351,7 @@ const EU_DATA = {
                 }
               },
               "notes": [
-                "›France instead of ›Austria as a DNPR: count all ›French Core Provinces as part of this DNPR's Realm; blue DNPR tokens on Paris (C), Rennes, Nantes, Maine, Normandie, Caux, Picardie, Artois, Bordeaux, Anjou, Bourgogne, and Provence."
+                "›France instead of ›Austria as a DNPR: count all ›French Core Provinces as part of this DNPR's Realm; DNPR tokens of ›France (blue) on Paris (C), Rennes, Nantes, Maine, Normandie, Caux, Picardie, Artois, Bordeaux, Anjou, Bourgogne, and Provence."
               ]
             }
           ],
@@ -132648,54 +132648,6 @@ const EU_DATA = {
             "Seven Years' War",
             "Napoleonic Wars"
           ],
-          "variant": {
-            "title": "Variant with Muscovy",
-            "replaces": "Austria",
-            "with": "Muscovy",
-            "card": "005-1",
-            "eventSwaps": [
-              {
-                "age": 1,
-                "out": "101-1",
-                "in": "105-1"
-              },
-              {
-                "age": 1,
-                "out": "101-2",
-                "in": "105-2"
-              },
-              {
-                "age": 2,
-                "out": "201-1",
-                "in": "205-1"
-              },
-              {
-                "age": 2,
-                "out": "259B",
-                "in": "205-2"
-              },
-              {
-                "age": 3,
-                "out": "34A-1",
-                "in": "305-1"
-              },
-              {
-                "age": 3,
-                "out": "364B",
-                "in": "305-2"
-              },
-              {
-                "age": 4,
-                "out": "401-1",
-                "in": "405-1"
-              },
-              {
-                "age": 4,
-                "out": "401-2",
-                "in": "405-2"
-              }
-            ]
-          },
           "missions": {
             "picks": 2,
             "noReplace": false,
@@ -133347,6 +133299,61 @@ const EU_DATA = {
                     ],
                     "second": []
                   }
+                }
+              }
+            }
+          ,
+            {
+              "id": "seven-muscovy",
+              "title": "7-Player Variant: ›Muscovy",
+              "group": "players",
+              "source": "scenarios/scenarios-ii-s2-01.md",
+              "requires": "extraPlayerSet",
+              "seventh": "muscovy",
+              "add": [
+                {
+                  "realm": "muscovy",
+                  "colour": "light blue",
+                  "order": 7,
+                  "card": "005-1"
+                }
+              ],
+              "events": {
+                "1": {
+                  "add": {
+                    "first": ["105-1"],
+                    "second": ["105-2"]
+                  },
+                  "remove": null,
+                  "setAB": null,
+                  "swap": null
+                },
+                "2": {
+                  "add": {
+                    "first": ["205-1"],
+                    "second": ["205-2"]
+                  },
+                  "remove": null,
+                  "setAB": null,
+                  "swap": null
+                },
+                "3": {
+                  "add": {
+                    "first": ["305-1"],
+                    "second": ["305-2"]
+                  },
+                  "remove": null,
+                  "setAB": null,
+                  "swap": null
+                },
+                "4": {
+                  "add": {
+                    "first": ["405-1"],
+                    "second": ["405-2"]
+                  },
+                  "remove": null,
+                  "setAB": null,
+                  "swap": null
                 }
               }
             }
@@ -141154,7 +141161,7 @@ const EU_DATA = {
                 }
               },
               "notes": [
-                "Replace all of ›FranceBot's Towns with blue DNPR tokens, and all of ›SpainBot's Towns with orange DNPR tokens. Use the 2-player rules (§20.2), Optional Rules 9 and 10, and DNPRs always Invade with 8 Units."
+                "Replace all of ›FranceBot's Towns with DNPR tokens of ›France (blue), and all of ›SpainBot's Towns with DNPR tokens of ›Spain (orange). Use the 2-player rules (§20.2), Optional Rules 9 and 10, and DNPRs always Invade with 8 Units."
               ]
             },
             {
