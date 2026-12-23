@@ -5,7 +5,7 @@
       "name": "game",
       "runtimeExecutable": "node",
       "runtimeArgs": [
-        "tools/dev-server.mjs",
+        "tools/eu-server.mjs",
         "--port=9378",
         "--no-open"
       ],

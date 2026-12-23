@@ -2,10 +2,13 @@
 
 Основа для 3D-игр в браузере, заточенная под работу с Claude Code: ванильный
 JS + Babylon.js 9.26 (`libs/babylon.js`, локально), ноль npm-зависимостей, никакой
-сборки — классические `<script>` и глобалы. Игра при запуске показывает локацию:
-земля с холмами, небо, свет, тени, toon-шейдер, камера, объекты из `Objects.js` (модели FBX и
-GLB из `assets/models/`; GLB — со скелетом и клипами анимации), HUD из `UILayout.js` и пример
-игры `Game.js`. Рядом — веб-редактор (интерфейс EN/RU): тот же мир, камеры
+сборки — классические `<script>` и глобалы. `run.bat`/`run.sh` запускают игру
+**Europa Universalis — The Price of Power**: `index.html` грузит `js/eu/*` плюс общие
+`Constants.js`, `Sound3D.js` и `libs/babylon.js`, точка входа — `js/eu/main_eu3d.js`,
+исходники транскрипции — `EU4/`. Демо-локация набора (земля с холмами, небо, свет,
+тени, toon-шейдер, объекты из `Objects.js` — модели FBX и GLB из `assets/models/`,
+HUD из `UILayout.js`, пример игры `Game.js`) осталась в `js/`, но `index.html` её не
+грузит. Рядом — веб-редактор (интерфейс EN/RU): мир набора, камеры
 «свободная/игровая» с ползунком скорости полёта, toon вкл/выкл, вкладка Global Settings (все глобальные настройки,
 сохранение в `Constants.js`), вкладка Sound (константы звука и файлы `assets/sounds`), вкладка
 Objects (импорт FBX/GLB, гизмо, свойства объектов, анимация — вращение части или клип, тег,
@@ -20,13 +23,17 @@ Objects (импорт FBX/GLB, гизмо, свойства объектов, а
 | Задача | Скилл |
 |---|---|
 | `js/` (`World3D.js`, `Terrain3D.js`, `Location3D.js`, `CameraControl.js`, `Model3D.js`, `Gltf3D.js`, `Instances3D.js`, `Objects.js`, `Game.js`, `main.js`), объекты в сцене, теги и скрытые объекты, много копий одной модели, модели GLB и клипы анимации, свет/тени/toon/контур, константы `CAMERA_*`/`WORLD3D_*`/`TERRAIN_*`/`LOCATION_*` | `claude/skills/world3d/SKILL.md` |
-| ЛЮБОЙ элемент интерфейса игры (текст, счётчик, шкала, кнопка, панель, меню, диалог, экран паузы): `js/UI.js`, `js/UILayout.js`, вложенность и растяжение, вкладка UI редактора (`ui-panel.js`), новый вид элемента | `claude/skills/ui/SKILL.md` |
+| ЛЮБОЙ элемент интерфейса базовой игры (текст, счётчик, шкала, кнопка, панель, меню, диалог, экран паузы): `js/UI.js`, `js/UILayout.js`, вложенность и растяжение, вкладка UI редактора (`ui-panel.js`), новый вид элемента | `claude/skills/ui/SKILL.md` |
 | ЛЮБОЙ звук: эффект, музыка, звук объекта локации, `js/Sound3D.js`, поле `sound` в `Objects.js`, константы `AUDIO_*`, файлы в `assets/sounds` | `claude/skills/sound/SKILL.md` |
 | `_utils/`, редактор, инспектор, вкладки Objects и Sound, новая константа или вкладка в редакторе, текст интерфейса | `claude/skills/editor/SKILL.md` |
 | `tools/`, `tests/`, ассеты, новый скрипт, архив, проверка типов и ошибки tsc | `claude/skills/build/SKILL.md` |
 | своя геометрия (сетка из вершин, порт генератора, импорт glTF), материал с картой нормалей, новый источник света, свой шейдер, thin instances и процедурная расстановка; «сетка вывернута», «свет не с той стороны», пропал свет или меш | `claude/skills/render-conventions/SKILL.md` |
 | проверка правки глазами и числами: панель браузера, `Debug3D` (удержание вида, кадры без rAF, замер, линтер сцены, отладочные режимы), замер цены кадра, воспроизведение состояния пользователя | `claude/skills/verify/SKILL.md` |
 | перенос прототипа в Unity: `tools/export-unity.mjs`, пакет `unity/com.arcengine.runtime` (C#), отчёт `MIGRATION.md`, тег `arc-base` — до переноса не нужен | `claude/skills/unity-port/SKILL.md` |
+
+Скиллы — про базовый набор. У EU-игры (`js/eu/`) свой HUD-слой (`EUHud`,
+`EUPresentation`, `EUI18n`) и свои данные/правила: отдельного скилла под неё
+пока нет, устройство описано в «Карте файлов» ниже.
 
 ## Экономия хода: правка не должна утонуть в разведке
 
@@ -56,7 +63,7 @@ Objects (импорт FBX/GLB, гизмо, свойства объектов, а
 ## Запуск и сборка
 
 ```
-run.bat                  # игра: dev-сервер + браузер, порт 8080 (или следующий свободный)
+run.bat                  # игра: tools/eu-server.mjs (стол, лобби, состояние) + браузер, порт 8090 (или следующий свободный)
 editor.bat               # редактор: http://localhost:8090/_utils/editor/
 build.bat                # dist/arcengine-<GAME_VERSION>.zip
 check.bat                # типы (tsc по JSDoc) + тесты; агенту — node tools/check.mjs [--types|--tests]
@@ -77,8 +84,9 @@ Git: что не едет в репозиторий — `.gitignore` (`.claude/`
 
 1. **Ноль зависимостей.** Ни npm, ни CDN, ни сборки, ни внешних ресурсов. TypeScript для
    проверки берёт `npx` (кэш npm), в проект он не ставится.
-2. **Порядок скриптов значим.** `Constants.js` — первый, `main.js` — последний. Новый скрипт —
-   файл в `js/`, `<script src="js/…">` в `index.html` и строка в `CODE_FILES`
+2. **Порядок скриптов значим.** `Constants.js` — первый, точка входа последняя
+   (`js/eu/main_eu3d.js` в `index.html`; у демо набора — `js/main.js`). Новый скрипт —
+   файл в `js/` (или `js/eu/`), `<script src="js/…">` в `index.html` и строка в `CODE_FILES`
    (`tools/asset-scan.mjs`), иначе не попадёт в архив.
 3. **Все числа — в `Constants.js`, литералами.** Редактор патчит только
    `const ИМЯ = <число>;`. Код читает константу через `typeof ИМЯ !== 'undefined'` с
@@ -106,9 +114,11 @@ Git: что не едет в репозиторий — `.gitignore` (`.claude/`
    копия `launch.json`); папку `.claude/skills/` тесты не пропустят.
 10. **Скиллы и комментарии в коде — на английском.** Кириллица в скилле — провал теста; в коде
    русский остаётся только в строках (словарь `ru` редактора, вывод инструментов, имена тестов).
-11. **Любой элемент интерфейса — запись в `UILayout.js`, через вкладку UI редактора.** Код игры
-   не создаёт, не позиционирует и не красит HUD сам: берёт элемент по id — `UI.get('score').setText(…)`,
-   `setValue`, `show`, `onClick`. Элемент, созданный в коде, редактору не виден — его не подвинуть.
+11. **Любой элемент интерфейса базовой игры — запись в `UILayout.js`, через вкладку UI редактора.**
+   Код игры не создаёт, не позиционирует и не красит HUD сам: берёт элемент по id —
+   `UI.get('score').setText(…)`, `setValue`, `show`, `onClick`. Элемент, созданный в коде,
+   редактору не виден — его не подвинуть. У EU-игры свой HUD-слой `js/eu/EUHud.js` +
+   `EUPresentation` (innerHTML): в `UILayout.js` он не пишется и вкладкой UI не редактируется.
 
 ## Карта файлов
 
@@ -143,16 +153,31 @@ js/               код игры — классические скрипты:
   Game.js         пример игры: место игровой логики (кнопка Run — клипы idle/run персонажа, шкала
                   энергии, шаги; персонаж берётся по тегу, не по имени)
   main.js         вход: World3D.init -> Location3D(LOCATION_OBJECTS) -> камера -> UI -> Game -> цикл кадров; window.app
+  eu/             игра Europa Universalis — The Price of Power (её грузит index.html):
+                  EUData.js — данные карт (генерится tools/eu-import.mjs из EU4/),
+                  EURules.js — правила и команды, EUView.js — проекция состояния,
+                  EUHud.js + EUPresentation.js + EUI18n.js — HUD/презентация/словарь (RU/EN),
+                  EUGame3D.js + EUWorld3D.js — 3D-поле, EUNet.js + EUClient.js — сеть,
+                  main_eu3d.js — точка входа
 libs/             babylon.js (9.26 UMD), babylonjs.loaders.min.js (glTF-загрузчик той же версии), simplex-noise.js;
                   *.d.ts — их типы для tsc
 assets/           ground_texture_{g,d,s}.jpg — трава, песок, снег; models/*.fbx, *.glb — модели объектов
                   (character.glb — персонаж с клипами idle/run, генерируется tools/make-character.mjs);
-                  sounds/*.wav, *.mp3 — звуки (step.wav генерируется tools/make-sounds.mjs)
+                  sounds/*.wav, *.mp3 — звуки (step/turn/decision.wav генерируются tools/make-sounds.mjs);
+                  eu/ — eu3d.css, арт карт и атласы EU-игры
+EU4/              исходники транскрипции Europa Universalis: PDF/PNG правил и карт,
+                  transcription/ — текст для tools/eu-import.mjs (генерит js/eu/EUData.js)
 tools/            dev-server.mjs, build.mjs, asset-scan.mjs, zip.mjs, check.mjs (типы + тесты),
-                  make-character.mjs, make-sounds.mjs, export-unity.mjs (перенос в Unity)
+                  make-character.mjs, make-sounds.mjs, export-unity.mjs (перенос в Unity),
+                  eu-server.mjs — игровой сервер (run.bat), eu-import/eu-extract — данные EU,
+                  eu-guard — гварды, eu-content-*, атласы и география (17 файлов eu-* + 3 .py)
 tsconfig.json     проверка типов игры; globals.d.ts — window.app, material.arcToon, записи объектов
-tests/            *.test.mjs (node --test): Store, heightAt, сканер ассетов, запись редактора, звук,
-                  экспорт в Unity, связка скиллов; browser-scripts.mjs — скрипты игры в node:vm + пустышка Babylon
+tests/            *.test.mjs (node --test): 13 базовых (Store, heightAt, сканер ассетов, запись
+                  редактора, звук, экспорт в Unity, связка скиллов) + 106 eu-* (правила, контент,
+                  боты, UI, сценарии); хелперы: browser-scripts.mjs — скрипты игры в node:vm
+                  с пустышкой Babylon, eu-content-support.mjs и eu-page.mjs — фикстуры контента
+docs/             eu-atlas.md — атлас; eu-book4-handoff/inventory/limitations.md — заметки
+                  и итоги по работе книгой сценариев IV
 unity/            com.arcengine.runtime — пакет Unity (C#-двойник API набора и импорт сцены; в билд игры
                   не едет); export-unity.mjs копирует его в Unity-проект, скилл unity-port
 _utils/editor/    редактор (в билд не едет): server.mjs (HTTP), save.mjs (запись Constants.js,

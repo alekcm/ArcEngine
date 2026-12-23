@@ -10,9 +10,10 @@
 //  npx takes it from the npm cache (the first run downloads it). Babylon types —
 //  libs/babylon.d.ts, own declarations — globals.d.ts. None of this goes into the archive.
 //
-//  Tests: tests/*.test.mjs — logic without 3D: Store, Terrain3D.heightAt, the asset
-//  scanner, the editor's writing of Constants.js and Objects.js (_utils/editor/save.mjs),
-//  the link between the claude/skills/ skills and CLAUDE.md.
+//  Tests: tests/*.test.mjs — logic without 3D: the base kit (Store, Terrain3D.heightAt,
+//  the asset scanner, the editor's writing of Constants.js and Objects.js (_utils/editor/save.mjs),
+//  the link between the claude/skills/ skills and CLAUDE.md) and the EU game
+//  (tests/eu-*.test.mjs — rules, content, bots, UI, scenarios).
 // ============================================================================
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
