@@ -165,6 +165,17 @@ const EUGlossary = {
             ],
             related: ['mission', 'act.peace', 'stability'],
         },
+        hreItalyBoard: {
+            icon: 'flag', tone: 'stab', cat: ['Карты', 'Maps'],
+            title: ['Карта «СРИ и Италия»', 'HRE & Italy Map Board'],
+            summary: ['Заменяет все остальные поля: на доске только Германия и Италия, дальние державы стоят за её краем.', 'Replaces every other board: only Germany and Italy are drawn, distant Realms stand beyond its edge.'],
+            rules: [
+                ['Семь заграничных держав (Англия, Франция, Дания, Швеция, Польша, османы, Испания) представлены Главным флагом (Main Flag) в безымянной области. Флаг — столичная область державы: её нельзя осаждать, а условие мира «занять столицу» к ней неприменимо.', 'Seven off-map Realms (England, France, Denmark, Sweden, Poland, the Ottomans and Spain) stand by a Main Flag in an unnamed Area. The Flag is their Capital Area: it cannot be besieged and an Occupy the Capital peace term cannot be enforced on it.'],
+                ['С заграничной державой можно заключить союз (3 дипломатические силы) и королевский брак, но её нельзя подчинить или вассализировать. Заразные веры распространяются на неё (кроме османов) и ставятся жетоном на Главный флаг.', 'Alliances (3 Diplomatic Power) and Royal Marriages are allowed, but an off-map Realm cannot be Subjugated or Vassalized. Infectious faiths may spread to it (except the Ottomans) and are marked with a token on the Main Flag.'],
+                ['Базовая военная мощь заграничной державы прибавляется к военной мощи в соседних с флагом областях; до двух морских зон флота считаются портами. Дальние континенты — боксы по краям доски и играют как обычно.', 'Base Manpower joins the Military Capacity in Areas adjacent to the Flag; up to two Fleet Strength sea zones count as Ports. The Distant Continents are boxes along the edges and play as usual.'],
+            ],
+            related: ['alliance', 'marriage', 'prestige'],
+        },
         stability: {
             icon: 'balance', tone: 'stab', cat: ['Держава', 'Realm'],
             title: ['Стабильность', 'Stability'],

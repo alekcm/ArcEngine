@@ -1546,6 +1546,8 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .variant-body { display: grid; gap: 2px; min-width: 0; }
 .variant-body b { font-weight: 600; color: #e8e0c6; }
 .variant-body .variant-facts { display: block; font-size: 9.5px; line-height: 1.4; color: #b7c3ad; }
+.variant-info { margin-left: 5px; color: #c7b07a; cursor: help; font-style: normal; }
+.realm-choices button.dnpr-inactive { opacity: .55; filter: grayscale(.75); cursor: default; }
 .variant-body .variant-req { display: block; font-size: 8.5px; color: #cbb685; font-style: italic; }
 /* Realm setup over the open map, once the lobby is done. */
 #eu-hud.in-setup > :not(#eu-setup):not(#eu-view-tools):not(#eu-layer-legend):not(#eu-card-dialog):not(#eu-reference-card):not(#eu-toast):not(#eu-codex-tip) { display: none !important; }

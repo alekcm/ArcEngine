@@ -1438,12 +1438,13 @@ const EUHud = {
         this._els.lobbyName.disabled = busy;
         const taken = new Set(seats.filter(s => !s.you && s.realm).map(s => s.realm));
         for (const option of this._els.lobbyRealm.options) {
-            option.disabled = taken.has(option.value) || (scenario.requiredBots || []).includes(option.value);
-            option.textContent = this._lobbyRealmName(option.value) + (scenario.requiredBots?.includes(option.value) ? L('lobby.botTag') : taken.has(option.value) ? L('lobby.takenTag') : '');
+            const isDnpr = !!option.dataset.dnpr;
+            option.disabled = isDnpr || taken.has(option.value) || (scenario.requiredBots || []).includes(option.value);
+            option.textContent = this._lobbyRealmName(option.value) + (isDnpr ? L('lobby.dnprTag') : scenario.requiredBots?.includes(option.value) ? L('lobby.botTag') : taken.has(option.value) ? L('lobby.takenTag') : '');
         }
         this.root.querySelectorAll('[data-realm-pick]').forEach(b => {
-            b.disabled = this._els.lobbyRealm.disabled || taken.has(b.dataset.realmPick) || scenario.requiredBots?.includes(b.dataset.realmPick);
-            b.title = taken.has(b.dataset.realmPick) ? L('lobby.occupied') : P.realm(b.dataset.realmPick);
+            b.disabled = b.classList.contains('dnpr-inactive') || this._els.lobbyRealm.disabled || taken.has(b.dataset.realmPick) || scenario.requiredBots?.includes(b.dataset.realmPick);
+            b.title = b.classList.contains('dnpr-inactive') ? L('lobby.dnprTag') : taken.has(b.dataset.realmPick) ? L('lobby.occupied') : P.realm(b.dataset.realmPick);
         });
         if (supported && mine && mine.realm && mine.realm !== this._realmChoice) this._chooseRealm(mine.realm, false);
         else if (!mine?.realm && taken.has(this._realmChoice)) {
@@ -1611,7 +1612,7 @@ const EUHud = {
         const capBold = this.root.querySelector('.lobby-caption b');
         if (capBold && info) capBold.textContent = info.hook;
         const brief = P.scenarioBrief ? P.scenarioBrief(sc.id) : null;
-        if (this._els.lobbyBrief) this._els.lobbyBrief.innerHTML = brief ? `<div class="brief-goal"><span>${P.esc(L('lobby.goal'))}</span><b>${P.rich(brief.goal)}</b></div>${brief.rules.length ? `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><ul>${brief.rules.map(r => `<li>${P.rich(r)}</li>`).join('')}</ul></div>` : `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><p>${P.esc(L('lobby.noSpecialRules'))}</p></div>`}${(sc.notes || []).length ? `<div class="brief-rules"><span>${P.esc(L('lobby.background'))}</span>${sc.notes.map(n => `<p>${P.rich(n)}</p>`).join('')}</div>` : ''}` : '';
+        if (this._els.lobbyBrief) this._els.lobbyBrief.innerHTML = brief ? `<div class="brief-goal"><span>${P.esc(L('lobby.goal'))}</span><b>${P.rich(brief.goal)}</b></div>${brief.rules.length ? `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><ul>${brief.rules.map(r => `<li>${P.rich(r)}</li>`).join('')}</ul></div>` : `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><p>${P.esc(L('lobby.noSpecialRules'))}</p></div>`}${sc.rules && sc.rules.board === 'hre-italy' ? `<div class="brief-rules"><span>${P.esc(L('lobby.boardHre'))}</span><p><span data-term="hreItalyBoard">${P.esc(L('lobby.boardHreText'))}</span></p></div>` : ''}${(sc.notes || []).length ? `<div class="brief-rules"><span>${P.esc(L('lobby.background'))}</span>${sc.notes.map(n => `<p>${P.rich(n)}</p>`).join('')}</div>` : ''}` : '';
         const variants = (sc.variants || []).filter(v => !v.manual || v.notes?.length);
         const picked = (this._variantChoice || []).filter(id => variants.some(v => v.id === id));
         const renderKey = sc.id + '|' + picked.join(',');
@@ -1630,20 +1631,27 @@ const EUHud = {
             }
             box.innerHTML = variants.length ? `<div class="section-heading"><span>${P.esc(L('scenario.variants'))}</span></div><p class="variant-hint">${P.esc(L('scenario.variantsHint'))}</p>${[...groups].map(([group, rows]) => `<div class="variant-group"><small class="variant-group-name">${P.esc(group)}</small><div class="variant-choices">${rows.map(({ v, vi }) => {
                 const on = picked.includes(v.id);
-                return `<button data-variant-pick="${P.esc(v.id)}" aria-pressed="${on}" class="${v.manual ? 'manual' : ''}" title="${P.esc((v.notes || []).join(' '))}"><span class="variant-body"><b>${P.esc(vi.title)}</b>${vi.facts.length ? `<small class="variant-facts">${vi.facts.map(P.esc).join(' · ')}</small>` : ''}</span></button>`;
+                return `<button data-variant-pick="${P.esc(v.id)}" aria-pressed="${on}" class="${v.manual ? 'manual' : ''}" title="${P.esc((v.notes || []).join(' '))}"><span class="variant-body"><b>${P.esc(vi.title)}${(v.id === 'hre-italy-map' || (v.rules && v.rules.board === 'hre-italy')) ? '<span class="variant-info" data-term="hreItalyBoard">ⓘ</span>' : ''}</b>${vi.facts.length ? `<small class="variant-facts">${vi.facts.map(P.esc).join(' · ')}</small>` : ''}</span></button>`;
             }).join('')}</div></div>`).join('')}` : '';
         }
         const roster = this._variantRoster(sc, picked);
         const requiredBots = this._variantBots(sc, picked);
         const side = typeof EUGeography !== 'undefined' && EUGeography.sideOfYear ? EUGeography.sideOfYear(sc.edition || sc.startYear || 1444) : (Number(sc.startYear) >= 1618 ? 1618 : 1444);
-        this._lobbyPreview = { scenario: sc.id, realms: roster, bots: requiredBots, offLimits: this._variantOffLimits(sc, picked), year: side, startYear: sc.startYear || side, offLimitsSeas: sc.offLimitsSeas || [] };
+        this._lobbyPreview = { scenario: sc.id, realms: roster, bots: requiredBots, offLimits: this._variantOffLimits(sc, picked), year: side, startYear: sc.startYear || side, offLimitsSeas: sc.offLimitsSeas || [], dnprs: this._lobbyDnprPaint(sc, picked) };
         if (this._onLobby) this._onLobby('preview', this._lobbyPreview);
         this._els.lobbyRealm.innerHTML = '';
         for (const id of roster) {
             const option = document.createElement('option'); option.value = id; option.textContent = this._lobbyRealmName(id);
             this._els.lobbyRealm.appendChild(option);
         }
-        this.root.querySelector('.realm-choices').innerHTML = roster.map(id => `<button data-realm-pick="${id}" aria-pressed="false" ${requiredBots.includes(id) ? 'disabled' : ''}>${P.shield(id)}<span>${P.esc(this._lobbyRealmName(id))}${requiredBots.includes(id) ? L('lobby.botTag') : ''}</span></button>`).join('');
+        const dnprList = this._lobbyDnprList(sc, picked);
+        for (const d of dnprList) {
+            const option = document.createElement('option'); option.value = d.realm; option.disabled = true; option.dataset.dnpr = d.realm;
+            option.textContent = this._lobbyRealmName(d.realm) + L('lobby.dnprTag');
+            this._els.lobbyRealm.appendChild(option);
+        }
+        this.root.querySelector('.realm-choices').innerHTML = roster.map(id => `<button data-realm-pick="${id}" aria-pressed="false" ${requiredBots.includes(id) ? 'disabled' : ''}>${P.shield(id)}<span>${P.esc(this._lobbyRealmName(id))}${requiredBots.includes(id) ? L('lobby.botTag') : ''}</span></button>`).join('')
+            + dnprList.map(d => `<button data-realm-pick="${d.realm}" disabled class="dnpr-inactive" aria-disabled="true">${P.shield(d.realm, 'dnpr-btn-shield')}<span>${P.esc(this._lobbyRealmName(d.realm))}${L('lobby.dnprTag')}</span></button>`).join('');
         if (this._realmChoice && (!roster.includes(this._realmChoice) || requiredBots.includes(this._realmChoice))) this._realmChoice = roster.find(r => !requiredBots.includes(r));
         this._chooseRealm(this._realmChoice, false);
     },
@@ -1656,6 +1664,25 @@ const EUHud = {
         this._variantChoice = was.includes(id) ? was.filter(x => x !== id)
             : was.filter(x => !(v.group && (sc.variants.find(y => y.id === x) || {}).group === v.group)).concat(id);
         this._renderScenario();
+    },
+    /** The DNPRs the Scenario page prints, with the ticked variants applied:
+     *  variant-forced DNPRs are always on the board, removed ones are gone. */
+    _lobbyDnprList(sc, picked) {
+        const out = new Map(((sc && sc.dynamicNprs) || []).map(r => [r.realm, { realm: r.realm, forced: false }]));
+        for (const id of picked || []) {
+            const v = ((sc && sc.variants) || []).find(x => x.id === id);
+            if (!v || v.manual) continue;
+            for (const r of v.dnprs || []) out.set(r.realm, { realm: r.realm, forced: true });
+            for (const r of v.removeDnprs || []) out.delete(r);
+        }
+        // A Realm the ticked variants seat as a PR is no longer a DNPR.
+        for (const id of this._variantRoster(sc, picked || [])) out.delete(id);
+        return [...out.values()];
+    },
+    /** DNPRs whose lands the lobby preview paints (ticked ones, plus forced). */
+    _lobbyDnprPaint(sc, picked) {
+        const ticked = this._dnprChoice && sc && this._dnprFor === sc.id ? this._dnprChoice : null;
+        return this._lobbyDnprList(sc, picked).filter(d => d.forced || !ticked || ticked.has(d.realm)).map(d => d.realm);
     },
     /** Стартовые DNPR сценария: кнопки-галочки в лобби. По умолчанию включены
      *  все напечатанные страницей; выбор хоста уходит серверу как opts.dnprs. */
@@ -1680,6 +1707,10 @@ const EUHud = {
         this._dnprTouched = true;
         this._renderLobbyDnprs(this._dnprScenario);
         if (this._lobbyConnected && this._onLobby) this._onLobby('dnprs', this._dnprsPayload());
+        if (this._lobbyPreview && this._dnprScenario) {
+            this._lobbyPreview.dnprs = this._lobbyDnprPaint(this._dnprScenario, this._variantChoice || []);
+            if (this._lobbyConnected && this._onLobby) this._onLobby('preview', this._lobbyPreview);
+        }
     },
     _dnprsPayload() {
         if (!this._dnprTouched) return null;

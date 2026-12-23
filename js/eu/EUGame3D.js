@@ -493,7 +493,7 @@ const EUGame3D = {
             seats[mine] = { name: typed || (ownSeat && ownSeat.name) || you, bot: false };
         }
         for (const id of realms) if (!seats[id]) seats[id] = { name: botTag, bot: true };
-        const holdings = this._previewHoldings(pv.scenario, realms, side || (this.map && this.map.year) || 1444);
+        const holdings = this._previewHoldings(pv.scenario, realms, side || (this.map && this.map.year) || 1444, pv.dnprs || []);
         this.world.setScenarioPreview({ realms, offLimits, seats, holdings, offLimitsSeas: sc && sc.offLimitsSeas || pv.offLimitsSeas || [] });
         if (repaint) this.world.applyView(board);
         const frameKey = pv.scenario + '|' + side;
@@ -508,13 +508,15 @@ const EUGame3D = {
      *  (the Scenario's own setups row first, then the card of the board side), so
      *  Persia on the 1444 side or Castile on the 1618 side are shown on the lands
      *  their card deals them, not left grey because the atlas prints another owner. */
-    _previewHoldings(scenarioId, realms, year) {
+    _previewHoldings(scenarioId, realms, year, dnprs) {
         const out = {};
         if (typeof EU_DATA === 'undefined' || !EU_DATA.realms || !Array.isArray(EU_DATA.realms.realms)) return out;
         const sc = (EU_DATA.scenarios && EU_DATA.scenarios.scenarios || []).find(x => x.id === scenarioId) || null;
         const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
         const nameOf = raw => { try { return (G && typeof G.provinceName === 'function' && G.provinceName(raw, year)) || null; } catch (e) { return null; } };
-        for (const id of realms || []) {
+        // DNPR lands are painted first (inactive in the lobby): a seated
+        // Realm's own setup card wins any overlap.
+        for (const id of [...(dnprs || []), ...(realms || [])]) {
             const realm = EU_DATA.realms.realms.find(r => r.id === id);
             if (!realm) continue;
             const card = (sc && sc.setups && sc.setups[id]) || (year === 1618 ? realm.setup1618 : realm.setup) || null;
