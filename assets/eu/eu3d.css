@@ -102,7 +102,7 @@ select option { background: #15272e; color: #eee6d2; }
    never drag it to the middle of anything. */
 .realm-row-wrap.current::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: #d5bb7a; pointer-events: none; }
 .realm-row-main { position: relative; }
-.realm-row { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 10px 32px 10px 3px; border: 0; text-align: left; background: transparent; }
+.realm-row { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 10px 32px 10px 14px; border: 0; text-align: left; background: transparent; }
 .realm-row:hover, .realm-row.current { background: transparent; }
 .realm-row .realm-shield { width: 27px; height: 32px; }
 .realm-row > span { flex: 1; min-width: 0; }
@@ -627,7 +627,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
     #eu-realm-tools button small { display: none; }
     #eu-hand { left: 215px; right: 326px; }
     .power-pills { gap: 4px; padding-left: 10px; }
-    .power-pill { padding: 3px 6px; min-width: 50px; }
+    .power-pill { padding: 4px 8px; min-width: 68px; }
     .power-pill .eu-icon { display: none; }
     .hand-heading small { display: none; }
     .turn-prompt span[data-prompt-note] { max-width: 240px; }
@@ -681,7 +681,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
     #eu-drawer { width: 272px; }
     #eu-hand { left: 186px; right: 298px; }
     .power-pills { border-left: 0; padding-left: 0; }
-    .power-pill { min-width: 40px; padding: 2px 4px; }
+    .power-pill { min-width: 58px; padding: 3px 7px; }
     .power-pill b { font-size: 13px; }
     .turn-prompt span[data-prompt-note] { display: none; }
     .turn-prompt { min-width: 155px; }
@@ -947,7 +947,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .power-pills { display: flex; align-items: center; gap: 6px; padding: 2px 6px 2px 14px; border: 0; border-left: 1px solid var(--line); flex: 0 0 auto; background: transparent; color: inherit; font: inherit; cursor: pointer; border-radius: 0; }
 .power-pills:hover, .power-pills:focus-visible { background: #1d3238; }
 .power-sep { color: #7f8d84; font-style: normal; font-size: 13px; font-weight: 600; }
-.power-pill { display: flex; align-items: center; gap: 6px; min-width: 60px; padding: 4px 8px; background: #16292f; border: 1px solid color-mix(in srgb, var(--mp, #8f9a8b) 55%, #0d1c21); border-left: 3px solid var(--mp, #8f9a8b); border-radius: 2px; }
+.power-pill { display: flex; align-items: center; gap: 8px; min-width: 82px; padding: 5px 10px; background: #16292f; border: 1px solid color-mix(in srgb, var(--mp, #8f9a8b) 55%, #0d1c21); border-left: 3px solid var(--mp, #8f9a8b); border-radius: 2px; }
 .power-pill .eu-icon { width: 14px; height: 14px; color: color-mix(in srgb, var(--mp, #c8b381) 70%, #f5ebd0); }
 .power-pill > span { display: flex; flex-direction: column; line-height: 1.1; }
 .power-pill b { font-size: 14px; font-weight: 700; color: color-mix(in srgb, var(--mp, #f1e6c8) 62%, #fff); font-variant-numeric: tabular-nums; }
@@ -1528,6 +1528,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 
 /* Printed variants of the chosen Scenario (3-Player, 5-Player, Flavor Pack …). */
 .scenario-variants { margin: 0 0 12px; }
+.scenario-dnprs { margin: 0 0 12px; }
 .variant-choices { display: flex; flex-direction: column; gap: 4px; }
 .variant-choices button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 9px; border: 1px solid #8c9f764d; background: #1a302f; color: #d6dfc6; border-radius: 2px; font-size: 11px; }
 .variant-choices button::before { content: ''; width: 10px; height: 10px; border: 1px solid #a8b596; border-radius: 1px; flex: 0 0 auto; }

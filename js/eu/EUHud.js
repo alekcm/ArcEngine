@@ -156,6 +156,7 @@ const EUHud = {
                     <select id="eu-lobby-scenario" class="sr-only" data-lobby-scenario aria-describedby="eu-scenario-note">${EU_DATA.scenarios.scenarios.filter(s => /^S[1-4]-/.test(s.id)).map(s => `<option value="${s.id}" ${s.id === this._scenarioChoice ? 'selected' : ''}>${s.id} · ${esc(P.scenario(s.id, s.title))}</option>`).join('')}</select>
                     <div class="scenario-facts" id="eu-scenario-note"><b>1444–1821 <i>·</i> Эпохи I–IV <i>·</i> ${campaign.realms.length} держав</b><p>Первый ход — Османы. Стартовые владения, войска и колоды — по сценарию.</p><small>Россия и Северная Азия вне игры; торговые узлы остаются доступны.</small></div>
                     <div class="scenario-variants" id="eu-scenario-variants" hidden></div>
+                    <div class="scenario-dnprs" id="eu-scenario-dnprs" hidden></div>
                     <button data-lobby-scenario-apply class="scenario-apply" hidden>Применить S2-01 к комнате</button>
                     <h2 data-i18n="lobby.chooseRealm">Выберите державу</h2><p class="lobby-intro" data-i18n="lobby.rosterIntro">Состав стола в порядке хода.</p>
                     <div class="realm-choices" role="group" aria-label="${esc(L('lobby.realmGroup'))}">${campaign.realms.map(id => `<button data-realm-pick="${id}" aria-pressed="${id === 'england'}">${P.shield(id)}<span>${esc(P.realm(id))}</span></button>`).join('')}</div>
@@ -416,16 +417,17 @@ const EUHud = {
         if (d.scenarioFilter) { this._setScenarioFilter(d.scenarioFilter); return; }
         if (d.scenarioPick) { this._selectScenario(d.scenarioPick, true); return; }
         if (d.variantPick) { this._toggleVariant(d.variantPick); return; }
+        if (d.dnprPick) { this._toggleDnpr(d.dnprPick); return; }
         if ('loadGame' in d) {
             if (!this._lobbyConnected || !this._lobbyView || !this._lobbyView.seats?.some(s => s.you && s.host)) this.toast('Сначала создайте комнату как организатор.');
             else this.root.querySelector('[data-save-file]').click();
             return;
         }
         if ('inviteCopy' in d) { this.copyInvite(); return; }
-        if ('lobbyCreate' in d && this._onLobby) this._onLobby('create', { name: this._els.lobbyName.value.trim() || 'Игрок', realm: this._realmChoice, scenario: this._scenarioChoice, variants: this._variantChoice || [] });
+        if ('lobbyCreate' in d && this._onLobby) this._onLobby('create', { name: this._els.lobbyName.value.trim() || 'Игрок', realm: this._realmChoice, scenario: this._scenarioChoice, variants: this._variantChoice || [], dnprs: this._dnprsPayload() });
         if ('lobbyJoin' in d && this._onLobby) this._onLobby('join', { name: this._els.lobbyName.value.trim() || 'Игрок', code: this._els.lobbyCode.value.trim().toUpperCase() });
-        if ('lobbyStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок', variants: this._variantChoice || [] });
-        if ('lobbyScenarioApply' in d && this._onLobby) this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [] });
+        if ('lobbyStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок', variants: this._variantChoice || [], dnprs: this._dnprsPayload() });
+        if ('lobbyScenarioApply' in d && this._onLobby) this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [], dnprs: this._dnprsPayload() });
         if (d.missionPick) this._chooseMission(d.missionPick);
         if (d.missionTree) { this.openMissionTree(); return; }
         if ('missionConfirm' in d && this._onLobby) { this._missionPending = { confirm: true }; this._onLobby('confirmMissions', {}); this.showLobby(this._lobbyView, this._lobbyConnected); }
@@ -433,7 +435,7 @@ const EUHud = {
         if (d.setupPowerStep) { this._stepSetupPower(d.setupPowerStep, Number(d.setupPowerDelta)); return; }
         if ('setupPowerApply' in d && this._onLobby) this._onLobby('power', { power: { ...this._powerDraft } });
         if ('setupBack' in d) { this._setupStage = false; this.showLobby(this._lobbyView, this._lobbyConnected); return; }
-        if ('setupStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок', variants: this._variantChoice || [] });
+        if ('setupStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок', variants: this._variantChoice || [], dnprs: this._dnprsPayload() });
         if ('setupReady' in d && this._onLobby) this._onLobby('ready', {});
         if ('lobbyReady' in d && this._onLobby) this._onLobby('ready', {});
         if ('handToggle' in d) this._toggleHand();
@@ -1475,7 +1477,7 @@ const EUHud = {
         // The start button and the status line name the chosen Scenario.
         if (changed && this._lobbyVisible && !this._inShowLobby) this.showLobby(this._lobbyView, this._lobbyConnected);
         if (changed && notify && this._onLobby) {
-            this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [] });
+            this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice, variants: this._variantChoice || [], dnprs: this._dnprsPayload() });
         }
     },
     _syncScenarioSelect(list) {
@@ -1566,6 +1568,7 @@ const EUHud = {
         const variants = (sc.variants || []).filter(v => !v.manual || v.notes?.length);
         const picked = (this._variantChoice || []).filter(id => variants.some(v => v.id === id));
         const renderKey = sc.id + '|' + picked.join(',');
+        this._renderLobbyDnprs(sc);
         if (this._renderedScenario === renderKey) return;
         this._renderedScenario = renderKey;
         const box = this.root.querySelector('#eu-scenario-variants');
@@ -1605,6 +1608,38 @@ const EUHud = {
         this._variantChoice = was.includes(id) ? was.filter(x => x !== id)
             : was.filter(x => !(v.group && (sc.variants.find(y => y.id === x) || {}).group === v.group)).concat(id);
         this._renderScenario();
+    },
+    /** Стартовые DNPR сценария: кнопки-галочки в лобби. По умолчанию включены
+     *  все напечатанные страницей; выбор хоста уходит серверу как opts.dnprs. */
+    _renderLobbyDnprs(sc) {
+        const P = EUPresentation, L = (key, vars) => t(key, vars);
+        const box = this.root.querySelector('#eu-scenario-dnprs');
+        if (!box || !sc) return;
+        const printed = sc.dynamicNprs || [];
+        this._dnprPrinted = printed;
+        this._dnprScenario = sc;
+        if (!this._dnprChoice || this._dnprFor !== sc.id) {
+            this._dnprChoice = new Set(printed.map(r => r.realm));
+            this._dnprFor = sc.id;
+            this._dnprTouched = false;
+        }
+        box.hidden = !printed.length;
+        box.innerHTML = printed.length ? `<div class="section-heading"><span>${P.esc(L('lobby.dnprs'))}</span></div><div class="variant-choices">${printed.map(r => `<button type="button" data-dnpr-pick="${P.esc(r.realm)}" aria-pressed="${this._dnprChoice.has(r.realm)}"><span class="variant-body"><b>${P.esc(this._lobbyRealmName(r.realm))}</b><small class="variant-facts">${P.esc(r.colour || '')}</small></span></button>`).join('')}</div>` : '';
+    },
+    _toggleDnpr(realm) {
+        if (!this._dnprChoice || !this._dnprPrinted.some(r => r.realm === realm)) return;
+        if (this._dnprChoice.has(realm)) this._dnprChoice.delete(realm); else this._dnprChoice.add(realm);
+        this._dnprTouched = true;
+        this._renderLobbyDnprs(this._dnprScenario);
+        if (this._lobbyConnected && this._onLobby) this._onLobby('dnprs', this._dnprsPayload());
+    },
+    _dnprsPayload() {
+        if (!this._dnprTouched) return null;
+        const printed = this._dnprPrinted || [];
+        const dnprs = printed.filter(r => this._dnprChoice && this._dnprChoice.has(r.realm)).map(r => r.realm);
+        const colours = {};
+        for (const r of printed) if (dnprs.includes(r.realm) && r.colour) colours[r.realm] = r.colour;
+        return { on: dnprs.length > 0, dnprs, colours };
     },
     /** The printed roster with the ticked variants' Realms taken out, swapped and added — the server's reading is authoritative. */
     _variantRoster(sc, picked) {
@@ -2122,7 +2157,7 @@ const EUHud = {
                 ${adopted.length ? `<ul class="idea-list">${adopted.map(title => `<li class="idea-item"><b>${P.esc(title)}</b></li>`).join('')}</ul>` : `<p class="muted small-note">Идей пока нет.</p>`}
             </section>
             <section class="realm-card"><div class="realm-card-head"><h4>${P.icon('shield')} ${P.esc(L('realm.religion'))}</h4></div>
-                <div class="realm-kv" data-term="stateReligion"><span>${P.esc(L('realm.stateFaith'))}</span><b>${P.esc(faith)}</b></div>
+                <div class="realm-kv"><span data-term="stateReligion">${P.esc(L('realm.stateFaith'))}</span><b${this._faithTermAttr(mat.religion)}>${P.esc(faith)}</b></div>
             </section>
         </div>`;
     },
@@ -2682,7 +2717,7 @@ const EUHud = {
             </section>
             <section class="realm-card" data-realm-card="religion">
                 <div class="realm-card-head"><h4>${P.icon('shield')} ${P.esc(L('realm.religion'))} ${P.helpBtn ? P.helpBtn('act.religion', 'eu-help-inline') : ''}</h4></div>
-                <div class="realm-kv" data-term="stateReligion"><span>${P.esc(L('realm.stateFaith'))}</span><b${this._faithTermAttr(view.religion?.religion)}>${P.esc(view.religion?.religion ? P.religion(view.religion.religion).label : '—')}</b></div>
+                <div class="realm-kv"><span data-term="stateReligion">${P.esc(L('realm.stateFaith'))}</span><b${this._faithTermAttr(view.religion?.religion)}>${P.esc(view.religion?.religion ? P.religion(view.religion.religion).label : '—')}</b></div>
                 <div class="realm-btn-row"><button type="button" data-state-religion-open ${active ? '' : 'disabled'}>${P.esc(L('religion.changeState'))}</button></div>
                 <div class="realm-kv" data-term="hre"><span>${P.esc(L('realm.emperor'))}</span><b>${emp.emperor?.realm ? P.esc(P.realm(emp.emperor.realm)) : '—'}</b></div>
                 ${emp.emperor ? `<div class="realm-kv" data-term="imperialAuthority"><span>${P.esc(L('realm.authority'))}</span><b>${emp.emperor.authority ?? 0} / ${emp.cap ?? 0}</b></div>` : ''}

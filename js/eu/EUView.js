@@ -325,23 +325,19 @@ const EUView = {
                 // территории, в ростер они не входят.
                 const scOf = (typeof EURules !== 'undefined' && EURules.scenarioOf) ? EURules.scenarioOf(state) : null;
                 const year1618 = Number((state.turn && state.turn.year) || 0) >= 1618;
-                // Обычные державы стандартных игр (1444 — S2-01, 1618 — S2-04)
-                // малой державой не становятся, даже если вариант сажает не всех:
-                // Австрия и Польша во вводном сценарии — не «малые», их просто нет за столом.
-                const majorPowers = (() => {
-                    const list = (EU_DATA.scenarios && EU_DATA.scenarios.scenarios) || [];
-                    const std = id => (list.find(s => s.id === id) || {}).realms || [];
-                    const fromBook = [...std('S2-01'), ...std('S2-04')];
-                    return new Set(fromBook.length ? fromBook : ['ottomans', 'france', 'castile', 'england', 'austria', 'poland', 'brandenburg-prussia', 'russia', 'spain']);
-                })();
-                const printed = others.filter(r => {
+                // В ростере ниже основных держав — только стартовые DNPR
+                // сценария (тех, кого его страница печатает, с учётом лобби) и
+                // уже активированные событиями 'dnpr-*'. Обычные земли карты
+                // без места за столом в ростер не входят.
+                const tableSc = (typeof EURules !== 'undefined' && EURules.tableScenario) ? EURules.tableScenario(state) : null;
+                const dnprBases = new Set((((tableSc || scOf) || {}).dynamicNprs || []).map(e => e.realm));
+                const printedByBase = new Map();
+                for (const r of others) {
                     const baseId = String(r.id).startsWith('dnpr-') ? String(r.id).slice(5) : r.id;
-                    if (majorPowers.has(baseId)) return false;
-                    const rec = ((EU_DATA.realms && EU_DATA.realms.realms) || []).find(x => x.id === baseId);
-                    if (!rec) return false;
-                    const card = (scOf && scOf.setups && scOf.setups[baseId]) || (year1618 ? rec.setup1618 : rec.setup);
-                    return !!card;
-                }).map(r => ({ id: r.id, name: r.name }));
+                    if (!dnprBases.has(baseId) && !String(r.id).startsWith('dnpr-')) continue;
+                    if (!printedByBase.has(baseId) || String(r.id).startsWith('dnpr-')) printedByBase.set(baseId, { id: r.id, name: r.name });
+                }
+                const printed = [...printedByBase.values()];
                 return {
                     enemies: rows,
                     printed,
