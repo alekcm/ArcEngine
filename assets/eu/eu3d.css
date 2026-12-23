@@ -1871,7 +1871,8 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .colonize-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 
 /* Save files are full server snapshots, including private hands. */
-.save-game-button { flex: 0 0 auto; white-space: nowrap; margin-left: auto; }
+.save-game-button { flex: 0 0 auto; white-space: nowrap; }
+.top-right-group { display: flex; align-items: center; gap: 16px; margin-left: auto; }
 .lobby-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0; }
 .lobby-save small { flex-basis: 100%; opacity: .8; }
 

@@ -63,12 +63,14 @@ const EUHud = {
                     <button type="button" data-open-tab="missions" data-term="mission" data-i18n-title="hud.tabs.missions" title="${esc(L('hud.tabs.missions'))}">${icon('flag')}<span><small data-i18n="hud.tabs.missions">${esc(L('hud.tabs.missions'))}</small><b data-realm-tool="missions"></b></span><i class="tab-ready-dot" data-realm-tool-dot="missions" hidden></i></button>
                     <button type="button" data-realm-open="religion" data-term="stateReligion" data-i18n-title="realm.religion" title="${esc(L('realm.religion'))}">${icon('shield')}<span><small data-i18n="realm.religion">${esc(L('realm.religion'))}</small><b data-realm-tool="religion"></b></span></button>
                 </nav>
+                <div class="top-right-group">
                 <button type="button" class="save-game-button" data-view-act="save-game" hidden>Сохранить</button>
                 <button class="icon-button top-undo" data-view-act="undo" data-i18n-title="hud.undoTitle" title="${esc(L('hud.undoTitle'))}" aria-label="${esc(L('hud.undo'))}" hidden>${icon('undo')}</button>
                 <button class="icon-button" data-view-act="help" data-i18n-title="hud.help" data-i18n-aria="hud.helpAria" title="${esc(L('hud.help'))}" aria-label="${esc(L('hud.helpAria'))}">${icon('help')}</button>
                 <div class="lang-switch" role="group" aria-label="${esc(L('hud.language'))}" data-i18n-aria="hud.language">
                     <button data-lang="ru" aria-pressed="true">RU</button>
                     <button data-lang="en" aria-pressed="false">EN</button>
+                </div>
                 </div>
             </header>
             <button id="eu-fullscreen" class="icon-button" data-fullscreen data-i18n-title="hud.fullscreen" data-i18n-aria="hud.fullscreen" title="${esc(L('hud.fullscreen'))}" aria-label="${esc(L('hud.fullscreen'))}" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
