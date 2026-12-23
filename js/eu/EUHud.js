@@ -1624,7 +1624,7 @@ const EUHud = {
             this._dnprTouched = false;
         }
         box.hidden = !printed.length;
-        box.innerHTML = printed.length ? `<div class="section-heading"><span data-term="dnpr">${P.esc(L('lobby.dnprs'))}</span></div><div class="variant-choices">${printed.map(r => `<button type="button" data-dnpr-pick="${P.esc(r.realm)}" aria-pressed="${this._dnprChoice.has(r.realm)}"><span class="variant-body"><b>${P.esc(this._lobbyRealmName(r.realm))}</b><small class="variant-facts">${P.esc(r.colour || '')}</small></span></button>`).join('')}</div>` : '';
+        box.innerHTML = printed.length ? `<div class="section-heading"><span data-term="dnpr">${P.esc(L('lobby.dnprs'))}</span></div><div class="variant-choices">${printed.map(r => `<button type="button" data-dnpr-pick="${P.esc(r.realm)}" aria-pressed="${this._dnprChoice.has(r.realm)}"><span class="variant-body">${P.shield(r.realm, 'dnpr-btn-shield')}<b>${P.esc(this._lobbyRealmName(r.realm))}</b><small class="variant-facts">${P.esc(r.colour || '')}</small></span></button>`).join('')}</div>` : '';
     },
     _toggleDnpr(realm) {
         if (!this._dnprChoice || !this._dnprPrinted.some(r => r.realm === realm)) return;
@@ -2875,7 +2875,7 @@ const EUHud = {
             ? `<small class="muted">${P._isRu() ? 'Это событие сейчас активно — примите решение в панели «События».' : 'This event is currently resolving — make your choice in the Events panel.'}</small><button type="button" data-dialog-close>${P._isRu() ? 'Закрыть' : 'Close'}</button>`
             : `${otherPicker}${!options.length ? `<button class="primary" data-event-pick="${P.esc(id)}" ${this._eventAvailable ? '' : 'disabled'}>Разыграть событие ${P.icon('arrow')}</button>` : ''}${this._eventAvailable ? '' : '<small class="muted">Событие выбирается в ваш ход, в фазе действий.</small>'}`;
         const secondary = kind === 'event' ? (card.secondary || rawEv?.effects) : null;
-        const secondaryHtml = kind === 'event' && P.eventSecondaryHtml ? P.eventSecondaryHtml(secondary) : '';
+        const secondaryHtml = kind === 'event' && P.eventSecondaryHtml ? P.eventSecondaryHtml(secondary, (() => { const m = {}; const dn = this._view?.scenarioLobby?.dnprs; for (const r of dn?.printed || []) if (r.colour && r.realm) m[r.colour] = r.realm; Object.assign(m, dn?.active || {}); return m; })()) : '';
         const rulesLine = line => {
             if (kind === 'hand' && Number(card.uses) > 0) {
                 const power = ({ ADM: 'adm', DIP: 'dip', MIL: 'mil' })[card.deck];

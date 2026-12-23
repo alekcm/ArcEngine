@@ -252,6 +252,7 @@ const EUPresentation = {
         return h >>> 0;
     },
     color(id) {
+        if (typeof id === 'string' && id.startsWith('dnpr-')) id = id.slice(5);
         const r = this.realms[id];
         if (r) return r[1];
         if (!id) return '#9c9e8a';
@@ -1437,7 +1438,7 @@ const EUPresentation = {
                 });
         });
     },
-    eventSecondaryHtml(effects) {
+    eventSecondaryHtml(effects, dnprMap = null) {
         if (!effects) return '';
         const ids = { unrest: 'secondaryUnrest', native: 'secondaryNative', lostAtSea: 'secondaryLostAtSea',
             pirates: 'secondaryPirates', cardinal: 'secondaryCardinal', attrition: 'secondaryAttrition',
@@ -1451,10 +1452,10 @@ const EUPresentation = {
             if (key === 'mortality') return this.mortalityIcon(effects.mortality);
             const id = ids[key], entry = G?.get(id);
             if (!entry) return '';
-            const colorText = key === 'dnpr' && effects.colours?.length ? ': ' + effects.colours.map(c => labels[c] || c).join(', ') : '';
+            const colorText = key === 'dnpr' && effects.colours?.length ? ': ' + effects.colours.map(c => (dnprMap && dnprMap[c]) ? this.realm(dnprMap[c]) : labels[c] || c).join(', ') : '';
             const refused = (effects.refused || []).some(r => (typeof r === 'string' ? r : r.symbol) === key);
             const label = (entry.title[lang] || entry.title[0]) + colorText + (refused ? ' · не поддерживается' : '');
-            const dots = key === 'dnpr' ? (effects.colours || []).map(c => `<i class="event-effect-colour" style="--effect-color:${colours[c] || '#888'}" aria-hidden="true"></i>`).join('') : '';
+            const dots = key === 'dnpr' ? (effects.colours || []).map(c => (dnprMap && dnprMap[c]) ? this.shield(dnprMap[c], 'event-effect-shield') : `<i class="event-effect-colour" style="--effect-color:${colours[c] || '#888'}" aria-hidden="true"></i>`).join('') : '';
             return `<span class="event-effect eu-tok has-term${refused ? ' is-unsupported' : ''}" data-term="${this.esc(id)}" data-codex-title="${this.esc(label)}" tabindex="0" role="button" aria-label="${this.esc(label)}">${this.icon(entry.icon)}${dots}${refused ? '<i aria-hidden="true">!</i>' : ''}</span>`;
         }).join('');
         const label = this._isRu() ? 'Последующие эффекты:' : 'Subsequent effects:';
@@ -1728,6 +1729,7 @@ const EUPresentation = {
             'qara-qoyunlu': make(black, 'plain', '', 'boar', gold),
         };
         if (Object.hasOwn(known, id)) return known[id];
+        if (typeof id === 'string' && id.startsWith('dnpr-') && Object.hasOwn(known, id.slice(5))) return known[id.slice(5)];
         // Deterministic rule-of-tincture medieval coat of arms for every remaining NPR.
         const h1 = this._hash(id);
         const h2 = this._hash(id + ':heraldry');

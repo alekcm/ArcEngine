@@ -454,6 +454,12 @@ const EUView = {
                 const opts = state.opts || {};
                 const chosen = new Map(((opts.dnprs) || []).map(r => [r.realm, r.colour]));
                 const printed = (sc.dynamicNprs || []).map(r => ({ realm: r.realm, colour: r.colour }));
+                const dnprActive = {};
+                for (const r of printed) if (r.colour && r.realm) dnprActive[r.colour] = r.realm;
+                for (const [colour, realm] of Object.entries(state.dnpr || {})) {
+                    const base = String(realm).startsWith('dnpr-') ? String(realm).slice(5) : realm;
+                    dnprActive[colour] = ((EU_DATA.realms && EU_DATA.realms.realms) || []).some(x => x.id === base) ? base : realm;
+                }
                 return {
                     id: sc.id,
                     title: sc.title,
@@ -464,7 +470,7 @@ const EUView = {
                     canChoose: state.phase === 'lobby' && EURules.roleOf(state, seat) === 'host',
                     // "we suggest using ›Denmark (pink), ›Portugal (green), and
                     // ›Mamluks (orange)" — the suggested set, and the chosen one.
-                    dnprs: { printed, chosen: [...chosen].map(([realm, colour]) => ({ realm, colour })),
+                    dnprs: { printed, active: dnprActive, chosen: [...chosen].map(([realm, colour]) => ({ realm, colour })),
                         on: !!(opts.dnprs && opts.dnprs.length) },
                     // "You can replace ›Austria with ›Muscovy, using Setup Card 005-1":
                     // read from the PAGE (not the table's copy), so the offer stands
