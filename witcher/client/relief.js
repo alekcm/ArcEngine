@@ -47,8 +47,8 @@ export const REGIONS = [{
         { kind: 'bridge', stone: true, x: 3257, y: 369, angle: 0, len: 52, width: 24 },
         { kind: 'bridge', x: 3320, y: 477, angle: 1.93, len: 30, width: 16 },
         { kind: 'bridge', stone: true, x: 3372, y: 716, angle: -0.46, len: 52, width: 22 },
-        { kind: 'bridge', x: 3127, y: 748, angle: 1.04, len: 32, width: 16 },
-        { kind: 'bridge', stone: true, x: 3607, y: 567, angle: 0.98, len: 30, width: 14 },
+        { kind: 'bridge', x: 3128, y: 749, angle: 1.2, len: 32, width: 18 },
+        { kind: 'bridge', stone: true, x: 3607, y: 568, angle: 0.45, len: 30, width: 14 },
         // the village in the valley
         { kind: 'hut', x: 3122, y: 668, rot: -0.25, size: 1 }, { kind: 'hut', x: 3148, y: 655, rot: -0.3, size: 0.9 },
         { kind: 'hut', x: 3190, y: 649, rot: 0.1, size: 0.9, round: true }, { kind: 'hut', x: 3177, y: 697, rot: -0.2, size: 1.15 },
@@ -89,10 +89,13 @@ export const REGIONS = [{
     props: [
         { kind: 'bridge', x: 2075, y: 680, angle: 1.04, len: 24, width: 14 },
         { kind: 'bridge', x: 2400, y: 760, angle: -0.86, len: 26, width: 14 },
-        { kind: 'bridge', stone: true, x: 2480, y: 810, angle: -0.37, len: 40, width: 14 },
+        { kind: 'bridge', stone: true, x: 2481, y: 811, angle: -0.36, len: 52, width: 16 },
         { kind: 'bridge', x: 2227, y: 1230, angle: 1.35, len: 22, width: 14 },
         { kind: 'bridge', stone: true, x: 2305, y: 1285, angle: 0.62, len: 36, width: 16 },
-        { kind: 'bridge', stone: true, x: 2571, y: 1177, angle: 0.36, len: 50, width: 14 },
+        { kind: 'bridge', stone: true, x: 2573, y: 1178, angle: 0.36, len: 50, width: 14 },
+        { kind: 'bridge', stone: true, x: 2477, y: 1384, angle: 0.54, len: 42, width: 15 },
+        { kind: 'bridge', stone: true, x: 2480, y: 1433, angle: -0.27, len: 52, width: 14 },
+        { kind: 'bridge', x: 2870, y: 1941, angle: 0.17, len: 26, width: 15 },
         { kind: 'rocks', x: 2185, y: 674, size: 1.3 }, { kind: 'rocks', x: 2560, y: 733, size: 1.3 }, { kind: 'rocks', x: 2085, y: 895, size: 1 },
         // the village under the mountains of Haern Caduch, lone huts
         { kind: 'hut', x: 2298, y: 1437, rot: -0.3, size: 1.1, roof: 'roofRed' }, { kind: 'hut', x: 2278, y: 1452, rot: -0.2, size: 1, roof: 'roofRed' },
@@ -116,7 +119,12 @@ export const REGIONS = [{
         { kind: 'beauclair', x: 3378, y: 1820, foot: 0.48, footY: 0.5, h: 0.12, scale: 0.8, rot: 0, hole: { x: 3385, y: 1815, rx: 100, ry: 118 } },
     ],
     props: [
-        { kind: 'bridge', x: 3399, y: 1502, angle: 0.56, len: 30, width: 14 },
+        { kind: 'bridge', x: 3374, y: 1093, angle: -0.38, len: 40, width: 17 },
+        { kind: 'bridge', x: 2942, y: 1519, angle: -0.84, len: 33, width: 18 },
+        { kind: 'bridge', stone: true, x: 3400, y: 1501, angle: 0.55, len: 36, width: 15 },
+        { kind: 'bridge', x: 3916, y: 1388, angle: 1.2, len: 22, width: 19 },
+        { kind: 'bridge', x: 3558, y: 1651, angle: 1.08, len: 21, width: 19 },
+        { kind: 'bridge', x: 3836, y: 2133, angle: 1.15, len: 18, width: 17 },
         { kind: 'hut', x: 3410, y: 1330, rot: -0.1, size: 1 }, { kind: 'hut', x: 3378, y: 1312, rot: 0.15, size: 0.9 },
         { kind: 'house', x: 3862, y: 1304, rot: 0.2 },
         { kind: 'hut', x: 3462, y: 1468, rot: 0, size: 1.1 },
@@ -155,7 +163,12 @@ export const REGIONS = [{
         { kind: 'glenmore', x: 1755, y: 2170, foot: 0.45, footY: 0.3, h: 0.05, scale: 0.8, rot: 0, hole: { x: 1756, y: 2160, rx: 124, ry: 84 } },
         { kind: 'cintra', x: 1555, y: 1585, foot: 0.62, footY: 0.34, h: 0.05, scale: 0.8, rot: 0, hole: [{ x: 1556, y: 1588, rx: 134, ry: 74 }, { x: 1612, y: 1666, rx: 56, ry: 18 }] },
     ],
-    props: [],
+    props: [
+        { kind: 'bridge', stone: true, x: 1796, y: 358, angle: -0.45, len: 48, width: 14 },
+        { kind: 'bridge', stone: true, x: 1778, y: 1528, angle: -0.36, len: 48, width: 17 },
+        { kind: 'bridge', stone: true, x: 1640, y: 1457, angle: -1.28, len: 24, width: 17 },
+        { kind: 'bridge', stone: true, x: 1501, y: 1187, angle: 0.5, len: 20, width: 12 },
+    ],
 }, {
     // ---- the south-west: Doldet (13), Lok Ihor (14), Duvod (16) --------------------------------
     id: 'south-west',
@@ -174,8 +187,12 @@ export const REGIONS = [{
         { kind: 'duvod', x: 2080, y: 3046, foot: 0.45, footY: 0.32, h: 0.05, scale: 0.8, rot: 0, hole: { x: 2078, y: 3040, rx: 112, ry: 88 } },
     ],
     props: [
-        { kind: 'bridge', stone: true, x: 2600, y: 2460, angle: 0.8, len: 34, width: 16 },
-        { kind: 'bridge', stone: true, x: 2155, y: 2530, angle: 0, len: 30, width: 16 },
+        { kind: 'bridge', stone: true, x: 2614, y: 2459, angle: 0.75, len: 46, width: 20 },
+        { kind: 'bridge', stone: true, x: 2180, y: 2543, angle: 0.1, len: 50, width: 18 },
+        { kind: 'bridge', stone: true, x: 2157, y: 2686, angle: -0.15, len: 48, width: 16 },
+        { kind: 'bridge', x: 2108, y: 2783, angle: -0.66, len: 27, width: 10 },
+        { kind: 'bridge', stone: true, x: 2478, y: 2832, angle: -0.43, len: 44, width: 16 },
+        { kind: 'bridge', x: 2867, y: 2906, angle: -1.07, len: 21, width: 17 },
         { kind: 'hut', x: 2190, y: 2350, rot: -0.2, size: 1 }, { kind: 'hut', x: 2216, y: 2340, rot: 0.1, size: 0.9 }, { kind: 'hut', x: 2242, y: 2356, rot: -0.3, size: 1 },
         { kind: 'hut', x: 2206, y: 2376, rot: 0.2, size: 0.9 },
         { kind: 'hut', x: 2160, y: 2770, rot: 0.1, size: 1 }, { kind: 'hut', x: 2186, y: 2760, rot: -0.2, size: 0.9 }, { kind: 'hut', x: 2212, y: 2776, rot: 0.2, size: 1 },
@@ -195,6 +212,7 @@ export const REGIONS = [{
     ],
     calm: [
         { x: 3560, y: 2520, rx: 200, ry: 55, angle: 0.65, k: 0.85 },    // the road to Gorthur raised as a ridge
+        { x: 3660, y: 2958, rx: 60, ry: 55, angle: 0, k: 0.95 },        // flat the river crossing north-west of Ard Modron (a hump swallowed the bridge)
     ],
     step: 3, maxH: 0.3,
     open: { right: true, bottom: true },
@@ -206,8 +224,13 @@ export const REGIONS = [{
         { kind: 'ardModron', x: 3752, y: 3060, foot: 0.5, footY: 0.3, h: 0.07, mound: 0.003, scale: 0.8, rot: 0, hole: { x: 3752, y: 3060, rx: 116, ry: 76 } },
     ],
     props: [
-        { kind: 'bridge', x: 3642, y: 2972, angle: -1.0, len: 30, width: 14 },
-        { kind: 'bridge', x: 3444, y: 2320, angle: 0.8, len: 28, width: 14 },
+        { kind: 'bridge', x: 3148, y: 2311, angle: -0.25, len: 27, width: 11 },
+        { kind: 'bridge', stone: true, x: 3479, y: 2314, angle: 0.66, len: 44, width: 17 },
+        { kind: 'bridge', stone: true, x: 3791, y: 2357, angle: 0.54, len: 42, width: 15 },
+        { kind: 'bridge', stone: true, x: 3108, y: 2528, angle: 0.5, len: 43, width: 15 },
+        { kind: 'bridge', stone: true, x: 3774, y: 2709, angle: -0.66, len: 44, width: 16 },
+        { kind: 'bridge', x: 3561, y: 2674, angle: 0.94, len: 24, width: 19 },
+        { kind: 'bridge', stone: true, x: 3645, y: 2974, angle: -0.65, len: 44, width: 15 },
         { kind: 'hut', x: 3085, y: 2235, rot: -0.2, size: 1 }, { kind: 'hut', x: 3115, y: 2255, rot: 0.1, size: 0.9 }, { kind: 'hut', x: 3150, y: 2240, rot: -0.3, size: 1 },
         { kind: 'hut', x: 3100, y: 2285, rot: 0.2, size: 0.9 }, { kind: 'hut', x: 3135, y: 2280, rot: -0.1, size: 0.85 },
         { kind: 'hut', x: 3442, y: 2912, rot: 0.1, size: 1 }, { kind: 'hut', x: 3480, y: 2940, rot: -0.2, size: 0.9 }, { kind: 'hut', x: 3512, y: 2930, rot: 0.2, size: 1 },
@@ -2047,7 +2070,7 @@ export class Relief {
             // The deck lies at the level of the banks it joins (the river bed is cut between them).
             const dx = Math.cos(p.angle) * p.len / 2, dy = Math.sin(p.angle) * p.len / 2;
             const bank = Math.max(this.heightPx(p.x - dx, p.y - dy), this.heightPx(p.x + dx, p.y + dy));
-            at.y = bank + 0.004;
+            at.y = Math.max(bank, 0) + 0.004;   // never below the sea surface (a traced bay may reach the bank)
             const L = p.len * PX, W = p.width * PX;
             const k = this.kit('bridge', at, p.angle);
             if (p.stone) {
