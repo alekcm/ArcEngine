@@ -13,10 +13,11 @@
 // The first region is Kaer Morhen (location 3) with Ban Ard (4) and the valley between them;
 // more regions are entries of REGIONS. Pure presentation: no rule reads anything from here.
 /* global BABYLON */
-import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses } from './relief-height.mjs';
+import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses, ridgeField } from './relief-height.mjs';
 import { toonMaterial } from './toon.js';
 import { axisSamples } from './relief-grid.mjs';
 import { SHIELD_OFFSETS } from './marker-positions.mjs';
+import { PLATES, levelPlates, onPlate } from './plates.mjs';
 import { Store } from './store.js';
 
 /** Lighting of everything painted on the board (soft bands, no hard glint, a faint rim). */
@@ -134,6 +135,7 @@ export const REGIONS = [{
     ],
     step: 3, maxH: 0.3,
     open: { top: true },
+    blendLeft: 'west-cape',     // the cape's massifs run on into this region's western edge
     noCopy: [{ x: 1447, y: 345, rx: 62, ry: 62 }],   // the Griffin school medallion
     // the sea west of the coast (Kaer Seren's bay, Novigrad's and Cidaris's harbours, Cintra's bay)
     sea: [[[1251, 480], [1330, 505], [1400, 515], [1480, 520], [1560, 530], [1650, 545], [1700, 560], [1760, 600], [1760, 690], [1732, 720], [1728, 800], [1730, 880],
@@ -249,6 +251,30 @@ export const REGIONS = [{
         { kind: 'longhouse', x: 680, y: 2866, rot: 0.4, stone: true, size: 0.85 },
         { kind: 'menhirs', x: 612, y: 2910, n: 6 },
     ],
+}, {
+    // ---- the north-western cape above Kaer Seren: snowy massifs on a spit in the sea ----------
+    id: 'west-cape',
+    px: [600, 0, 652, 660],
+    step: 3, maxH: 0.3,
+    open: { top: true },
+    // Painted snow is as bright as a summit, so nothing is read from the painting's tones here:
+    // the massifs are drawn as ridges ([x, y, height, half-width]) inside the painted coast.
+    coast: [[655, 375], [770, 310], [830, 222], [950, 150], [1030, 130], [1070, 40], [1100, 0], [1420, 0], [1420, 470],
+        [1160, 505], [1135, 478], [1180, 400], [1120, 420], [1100, 392], [1030, 450], [1000, 420], [990, 392], [850, 395], [750, 385]],
+    ridges: [
+        // the western massif and its spurs
+        [[690, 370, 0.015, 24], [745, 340, 0.075, 48], [830, 290, 0.11, 66], [905, 240, 0.13, 72], [950, 180, 0.22, 88], [990, 215, 0.12, 72], [975, 290, 0.08, 52]],
+        [[830, 290, 0.08, 40], [850, 340, 0.1, 44], [920, 320, 0.07, 40], [975, 335, 0.11, 42]],
+        // the saddle up to the northern peaks, and the peaks above the rivers
+        [[950, 180, 0.17, 72], [1010, 165, 0.1, 62], [1080, 130, 0.2, 85], [1110, 70, 0.25, 90], [1145, 130, 0.13, 70], [1185, 75, 0.23, 82], [1230, 55, 0.19, 78], [1251, 110, 0.14, 70], [1310, 105, 0.17, 80], [1370, 80, 0.2, 80]],
+        [[1080, 130, 0.12, 55], [1115, 205, 0.07, 45]],
+        // the ice rock by the river
+        [[1030, 310, 0.025, 30], [1075, 298, 0.085, 46], [1140, 315, 0.02, 30]],
+    ],
+    sea: [[[600, 0], [1100, 0], [1070, 40], [1030, 130], [950, 150], [830, 222], [770, 310], [655, 375], [750, 385], [850, 395], [990, 392],
+        [1000, 420], [1030, 450], [1100, 392], [1120, 420], [1180, 400], [1135, 478], [1160, 505], [1251, 470], [1251, 660], [600, 660]]],
+    buildings: [],
+    props: [],
 }];
 
 /** Region-specific authored corrections to the painted height field, translated into its crop. */
@@ -392,7 +418,7 @@ export class Relief {
     /** Terrain height at an image pixel, including the hand-painted sparse offset layer. */
     heightPx(ix, iy) {
         const p = this.partAt(ix, iy);
-        return p ? sample(p.field, p.w, p.h, ix - p.reg.px[0], iy - p.reg.px[1]) + this.sculptDeltaAt(ix, iy) : 0;
+        return p ? levelPlates(ix, iy, sample(p.field, p.w, p.h, ix - p.reg.px[0], iy - p.reg.px[1]) + this.sculptDeltaAt(ix, iy)) : 0;
     }
 
     /** The procedural height before manual sculpting. */
@@ -489,7 +515,7 @@ export class Relief {
                 const row = j * gw;
                 for (let i = i0; i < i1; i++) {
                     const x = x0 + p.xs[i], y = y0 + p.ys[j], k = row + i;
-                    p.positions[k * 3 + 1] = p.field[p.ys[j] * p.w + p.xs[i]] + this.sculptDeltaAt(x, y);
+                    p.positions[k * 3 + 1] = levelPlates(x, y, p.field[p.ys[j] * p.w + p.xs[i]] + this.sculptDeltaAt(x, y));
                 }
                 if (direct) {
                     const k = (row + i0) * 3;
@@ -690,7 +716,9 @@ export class Relief {
             land: REGIONS.flatMap(r => r.land || []).map(poly => poly.map(([x, y]) => [x - px0, y - py0])),
             carve: bridges.map(p => at({ x: p.x, y: p.y, len: p.width + 10, width: p.len * 0.62, angle: p.angle + Math.PI / 2 })),
         };
-        const fieldJob = this.job('field', { rgba: prgba.slice(), w: pw, h: ph, opt }, [], lane);
+        // a region with hand-drawn ridges has no use for the field read from the painting
+        const fieldJob = reg.ridges ? ridgeField(reg, prgba, pw, ph, px0, py0)
+            : this.job('field', { rgba: prgba.slice(), w: pw, h: ph, opt }, [], lane);
         const rgba = new Uint8ClampedArray(w * h * 4);
         for (let y = 0; y < h; y++) {
             const sy = y + y0 - py0;
@@ -712,7 +740,26 @@ export class Relief {
         const pfield = await fieldJob;
         const field = new Float32Array(w * h);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) field[y * w + x] = pfield[(y + y0 - py0) * pw + x + x0 - px0];
+        if (reg.blendLeft) this.blendRidges(REGIONS.find(r => r.id === reg.blendLeft), field, img, reg);
         return { reg, field, rgba, px: await paintJob, holes };
+    }
+
+    /** Over the first pixels of a region's west side the hand-drawn ridges of the neighbour
+     *  ease into the field read from the painting, so no wall stands on the seam. */
+    blendRidges(ridged, field, img, reg) {
+        const [x0, y0, w] = reg.px, W = 160, H = 600;
+        const cv = document.createElement('canvas');
+        cv.width = W; cv.height = H;
+        const g = cv.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, x0, y0, W, H, 0, 0, W, H);
+        const own = ridgeField(ridged, g.getImageData(0, 0, W, H).data, W, H, x0, y0);
+        const smooth = (t) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+            // t: 1 = the painting's field (east of the band, and below the cape)
+            const t = 1 - (1 - smooth(x / (W - 1))) * (1 - smooth((y - (H - 100)) / 100));
+            const k = y * w + x;
+            field[k] = own[y * W + x] + (field[k] - own[y * W + x]) * t;
+        }
     }
 
     /** Builds a prepared region (on the main thread, in order: the seams follow the ones before). */
@@ -734,7 +781,7 @@ export class Relief {
         const pos = new Float32Array(gw * gh * 3), uv = new Float32Array(gw * gh * 2);
         for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
             const lx = xs[i], ly = ys[j], k = j * gw + i;
-            const p = this.world(x0 + lx, y0 + ly, field[ly * w + lx] + this.sculptDeltaAt(x0 + lx, y0 + ly));
+            const p = this.world(x0 + lx, y0 + ly, levelPlates(x0 + lx, y0 + ly, field[ly * w + lx] + this.sculptDeltaAt(x0 + lx, y0 + ly)));
             pos[k * 3] = p.x; pos[k * 3 + 1] = p.y; pos[k * 3 + 2] = p.z;
             uv[k * 2] = lx / (w - 1); uv[k * 2 + 1] = 1 - ly / (h - 1);
         }
@@ -773,7 +820,9 @@ export class Relief {
         for (const b of reg.buildings) {
             const p = this.world(b.x, b.y, b.h);
             const build = this['build' + b.kind[0].toUpperCase() + b.kind.slice(1)];
+            this.current = b;
             const root = build.call(this, p, b.scale, b.rot, b);
+            this.current = null;
             this.buildings[b.kind] = root;
         }
         for (const p of reg.props) this.buildProp(p);
@@ -858,7 +907,8 @@ export class Relief {
             // nothing grows on the sea (dark-green water reads as forest), except where an island is cut out of it
             const gx = x0 + jx, gy = y0 + jy;
             if (seas.some(q => inPoly(q, gx, gy)) && !lands.some(q => inPoly(q, gx, gy))) continue;
-            const ht = field[jy * w + jx];
+            if (onPlate(gx, gy)) continue;
+            const ht = this.heightPx(gx, gy);   // the sculpted ground, not the bare painted one
             if (ht > 0.24) continue;   // the tree line
             const p = this.world(x0 + jx, y0 + jy, ht - 0.004);
             const s = 0.45 + rnd() * 0.35;   // a hut is 0.075: a fir a little taller than its roof
@@ -1046,7 +1096,7 @@ export class Relief {
      */
     buildBanArd(at, scale = 1, rot = 0, b) {
         const k = this.kit('banArd', at, rot, scale), { L, S, G } = this.mapper(b);
-        k.cyl(0.46, 0.56, 0.26, 0, -0.135, 0, 'rock', 10);   // the plinth (see Kaer Morhen)
+        this.trimSouth(k.cyl(0.46, 0.56, 0.26, 0, -0.135, 0, 'rock', 10), 0.23);   // the plinth (see Kaer Morhen)
         // the round curtain with dark buttresses
         const [cx, cz] = L(3738, 600), R = S(52), N = 18, ring = [];
         for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; ring.push([cx + Math.cos(a) * R, cz + Math.sin(a) * R * 0.92]); }
@@ -1107,7 +1157,19 @@ export class Relief {
     }
 
     /** The plinth of rock under a building (see Kaer Morhen): its top just under the terrace. */
-    plinth(k, foot) { k.cyl(foot * 1.9, foot * 2.7, 0.34, 0, -0.175, 0, 'rock', 11); }
+    plinth(k, foot) { this.trimSouth(k.cyl(foot * 1.9, foot * 2.7, 0.34, 0, -0.175, 0, 'rock', 11), foot * 0.95); }
+
+    /** A round base of radius `r` must not spread over the printed name plate south of its
+     *  building: it is squeezed from the south side only (local -z). */
+    trimSouth(mesh, r) {
+        const b = this.current, plate = b && PLATES.find(p => p.kind === b.kind);
+        if (!plate) return;
+        // the skirt widens a little before it goes under the ground: keep 8% in hand
+        const south = Math.max(0.05, (plate.rect[1] - b.y - 3) * PX / b.scale / 1.08);
+        if (south >= r) return;
+        mesh.scaling.z = (r + south) / (2 * r);
+        mesh.position.z = (r - south) / 2;
+    }
 
     /** A ring of walls through `pts` with merlons, optionally a round tower at every corner. */
     curtain(k, pts, hh, t, mat, towers = null, skip = []) {

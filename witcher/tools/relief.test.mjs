@@ -1,7 +1,8 @@
 // Relief of the board (client/relief-height.mjs): the height field read from the painting.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail, classify } from '../client/relief-height.mjs';
+import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail, classify, ridgeField } from '../client/relief-height.mjs';
+import { PLATES, MEDALLIONS, levelPlates, onPlate } from '../client/plates.mjs';
 import { axisSamples } from '../client/relief-grid.mjs';
 
 const W = 240, H = 160, BASE = 0.045;
@@ -294,4 +295,24 @@ test('рельеф: подставки Стигги и Гортур Гваэда
     // and the painted house west of Stigga got its 3D hut (south-west region, by the river bend)
     const sw = REGIONS.find(r => r.id === 'south-west');
     assert.ok(sw.props.some(pr => pr.kind === 'hut' && pr.x === 2755 && pr.y === 2920), 'hut west of Stigga is built');
+});
+
+test('the ground under every printed city plate and school medallion is level', () => {
+    assert.equal(PLATES.length, 19);
+    for (const { rect: [x0, y0, x1, y1], level, badge } of PLATES) {
+        for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [(x0 + x1) / 2, (y0 + y1) / 2], badge]) {
+            assert.ok(Math.abs(levelPlates(x, y, 0.3) - level) < 1e-9);
+            assert.ok(onPlate(x, y));
+        }
+    }
+    for (const [x, y, , level] of MEDALLIONS) assert.ok(Math.abs(levelPlates(x, y, 0.3) - level) < 1e-9);
+    assert.equal(levelPlates(10, 10, 0.3), 0.3);
+});
+
+test('a hand-drawn ridge field rises along its ridge and is flat outside the coast', () => {
+    const w = 100, h = 100, rgba = new Uint8ClampedArray(w * h * 4).fill(200);
+    const f = ridgeField({ coast: [[10, 10], [90, 10], [90, 90], [10, 90]], ridges: [[[30, 50, 0.2, 25], [70, 50, 0.2, 25]]] }, rgba, w, h);
+    assert.ok(f[50 * w + 50] > 0.18);
+    assert.ok(f[20 * w + 50] < 0.03);
+    assert.equal(f[5 * w + 5], 0);
 });

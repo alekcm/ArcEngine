@@ -477,3 +477,53 @@ export function inpaint(rgba, w, h, mask, iters = 120, opt = {}) {
         for (let c = 0; c < 3; c++) rgba[i * 4 + c] = Math.max(0, Math.min(255, buf[i * 3 + c] + g));
     }
 }
+
+/** A height field drawn by hand: `ridges` are polylines of [x, y, height, half-width], `coast` the
+ *  outline of the land (image pixels). The painting only adds rocky grain on the slopes. */
+export function ridgeField({ ridges, coast }, rgba, w, h, x0 = 0, y0 = 0) {
+    const out = new Float32Array(w * h);
+    const lum = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) lum[i] = (rgba[i * 4] * 0.3 + rgba[i * 4 + 1] * 0.59 + rgba[i * 4 + 2] * 0.11) / 255;
+    // local mean over a 17 px square, from a summed-area table
+    const W = w + 1, sum = new Float64Array(W * (h + 1));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        sum[(y + 1) * W + x + 1] = lum[y * w + x] + sum[y * W + x + 1] + sum[(y + 1) * W + x] - sum[y * W + x];
+    }
+    const mean = (x, y) => {
+        const a = Math.max(0, x - 8), b = Math.max(0, y - 8), c = Math.min(w, x + 9), d = Math.min(h, y + 9);
+        return (sum[d * W + c] - sum[b * W + c] - sum[d * W + a] + sum[b * W + a]) / ((c - a) * (d - b));
+    };
+    /** Distance to segment and the position along it. */
+    const seg = (x, y, ax, ay, bx, by) => {
+        const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+        return [Math.hypot(x - ax - dx * t, y - ay - dy * t), t];
+    };
+    const inside = (x, y) => {
+        let odd = false;
+        for (let i = 0, j = coast.length - 1; i < coast.length; j = i++) {
+            const [ax, ay] = coast[i], [bx, by] = coast[j];
+            if ((ay > y) !== (by > y) && x < ax + (bx - ax) * (y - ay) / (by - ay)) odd = !odd;
+        }
+        return odd;
+    };
+    // the straight cuts of the outline (the board's edge, the eastern limit) are not a shore
+    const shores = coast.map((p, i) => [coast[(i + coast.length - 1) % coast.length], p])
+        .filter(([[ax, ay], [bx, by]]) => !(ax === bx || (ay === 0 && by === 0)));
+    for (let ly = 0; ly < h; ly++) for (let lx = 0; lx < w; lx++) {
+        const x = x0 + lx, y = y0 + ly;
+        if (!inside(x, y)) continue;
+        let top = 0;
+        for (const line of ridges) for (let i = 1; i < line.length; i++) {
+            const a = line[i - 1], b = line[i], [d, t] = seg(x, y, a[0], a[1], b[0], b[1]);
+            const width = a[3] + (b[3] - a[3]) * t;
+            if (d < width) top = Math.max(top, (a[2] + (b[2] - a[2]) * t) * Math.pow(1 - d / width, 1.25));
+        }
+        let shore = Infinity;
+        for (const [[ax, ay], [bx, by]] of shores) shore = Math.min(shore, seg(x, y, ax, ay, bx, by)[0]);
+        const k = ly * w + lx, rock = Math.min(1, top / 0.08);
+        const v = 0.014 + top + (lum[k] - mean(lx, ly)) * 0.09 * rock;
+        const s = Math.min(1, shore / 22);
+        out[k] = Math.max(0, v) * s * s * (3 - 2 * s);
+    }
+    return out;
+}
