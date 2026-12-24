@@ -125139,6 +125139,7 @@ const EU_DATA = {
         {
           "id": "S1-00",
           "title": "Introductory Scenario (3 players)",
+          "background": "This scenario is intended for a group of players that are new to the game. The scenario begins at the standard 1444 starting point and lasts for two Rounds (the first half of Age I). This is enough to familiarize yourself with all of the basics, as well as the flow, of the game.",
           "source": "scenarios/scenarios-i-s1-00.md",
           "players": 3,
           "realms": [
@@ -125836,6 +125837,7 @@ const EU_DATA = {
         {
           "id": "S1-01",
           "title": "Discovery and Reformation (4 players)",
+          "background": "In 1444, Western Europe was preparing to leave the medieval era behind and enter an age of unprecedented upheaval and development. To the west a new continent of riches was waiting to be discovered, but the search for more-convenient routes to the eastern spice markets would motivate journeys of discovery for years to come.\n\nFrance and England remained embroiled in their seemingly never-ending conflict. What started as a fight between knights over feudal titles had evolved into a war dominated by a new class of professional soldiers. With the Burgundian dukes taking sides as they saw fit, it still was not obvious who would emerge victorious, and at what cost.\n\nIn Iberia, Castile was preparing for the final battle of the Reconquista, while dynastic alliances would pave the way to unify the peninsula. This would also lay the foundation for the emergence of a state that eventually became the first true global empire.\n\nAustria's eastern neighbors, Hungary and Poland, had recently been thrown into a crisis after their combined crusader force had been catastrophically defeated at the hands of the Ottomans at Varna. Having secured the title of Holy Roman Emperor, the Austrian archdukes saw a golden opportunity to rise up as a dominant power in Central Europe, if they could keep the Ottomans at bay.\n\nThere were also murmurs rising inside the Catholic Church. Ever more voices spoke their discontent about the corruption of the Holy See. Could the authority of the Church itself be in doubt?",
           "source": "scenarios/scenarios-i-s1-01.md",
           "players": 4,
           "realms": [
@@ -127203,6 +127205,7 @@ const EU_DATA = {
         {
           "id": "S1-02",
           "title": "Imperial Waltz (3 players + 1 Bot)",
+          "background": "The Holy Roman Empire was a decentralized, mixed monarchy comprised of multiple ethnicities and principalities, which encompassed most of Central Europe during the time period covered in this scenario.\n\nTheir ruler carried the title of “King of the Romans”, and was crowned by the Pope at times when this was mutually beneficial to both parties. Only then could they rightfully claim to be the Holy Roman Emperor. Even so, the two powers engaged in an ongoing struggle for authority and power that lasted for centuries. More than once, the Holy Roman Emperors would try to impose their authority over the Papacy.\n\nThe years leading up to this scenario saw both Pope and Emperor facing many issues. The Pope had to deal with Papal claimants, while the Emperor’s power was dependent on the balance of different factions within the Empire, requiring him to reward and chastise various princes at the right times.\n\nThe rise of Protestantism and conflicts across Europe saw the Holy Roman Empire shrink both in both power and territory, with large parts of Italy and Burgundy falling into the hands of Realms outside the Empire. Nevertheless, the Habsburg dynasty was able to consolidate their regional power and maintain their Imperial prestige for centuries.\n\nEventually the Low Countries emancipated themselves from the Emperor's influence, while the Brandenburgian Electorate assumed kingly status in non-Imperial Prussia. Thus, they were able to shape their own fortunes.",
           "source": "scenarios/scenarios-i-s1-02.md",
           "players": 3,
           "realms": [
@@ -128363,6 +128366,7 @@ const EU_DATA = {
         {
           "id": "S1-03",
           "title": "Sea Route to India (4 players)",
+          "background": "For centuries, the spice trade from India and the silk route from China were some of the most lucrative ventures that European merchants could invest in. This all changed when Constantinople fell to the Ottomans, making Europeans seek alternate sea routes to India.\n\nPortugal had already explored most of the West African coast, with Colonies in the Gold Coast and the Cape of Good Hope by 1488. Shortly thereafter, Vasco da Gama's expedition to India would chart what came to be known as the Cape Route.\n\nCastile, united with Aragon through the marriage of their Catholic monarchs, had just finished the reconquest of Granada. Shortly thereafter, an expedition led by Christopher Columbus would cross the Atlantic in search of a new route to the Indies. This, of course, led to the discovery of the Americas. Later, Magellan would try to find a route to the Pacific Ocean on an expedition that would lead to the first circumnavigation of the globe, completed by Elcano.\n\nEngland wanted to follow in the footsteps of the Iberian kingdoms and lead expeditions to find a Northwest Passage between Asia and the Atlantic Ocean. This led explorers like John Cabot, Henry Hudson, and Martin Frobisher to discover Newfoundland and other American territories.\n\nFrance was the last of the quartet to join the search for new routes to India. Their expeditions, led by Giovanni de Verrazzano and Jacques Cartier, explored the coast between Florida and Newfoundland, and the St. Lawrence River, as they too looked for the elusive Northwest Passage.\n\nThese expeditions had mixed success, but they laid the foundations for what would become the first global empires.",
           "source": "scenarios/scenarios-i-s1-03.md",
           "players": 4,
           "realms": [
@@ -129364,6 +129368,7 @@ const EU_DATA = {
         {
           "id": "S1-04",
           "title": "The Wars of Religion (3–4 Players/Bots)",
+          "background": "The Reformation, considered to have begun with Martin Luther's publication of the Ninety-five Theses in 1517, caused the Western Church to split into Protestantism and the Roman Catholic Church. Although tensions had been mounting for some time prior, this was the point at which they began to snowball.\n\nIn 1525, Albert, Duke of Prussia became the first German ruler to declare the Protestant faith as the state religion, followed by Hesse (1526), Saxony (1527), the Palatinate (1530), and Württemberg (1534), which posed a threat to the Habsburg Emperor's authority within the Empire. Protestant and Calvinist movements spread rapidly to the Netherlands, France, England, Scandinavia, Bohemia, and Hungary.\n\nIn 1534, Henry VIII of England passed the Act of Supremacy, naming himself the head of the Church of England breaking ranks from the Catholic Church.\n\nFrance faced prolonged civil strife due to the Calvinists' expansion of the Reformation, resulting in the Wars of Religion.\n\nSpain had to deal with Protestantism spreading across their holdings in the Low Countries that they had inherited from the house of Burgundy. This would eventually be a decisive factor in the events leading up to the Dutch Declaration of Independence.\n\nThe religious divide tearing through so many states of that era played a huge role in many of the conflicts that arose, but just as important was the Habsburgs' and the Bourbons' struggle to become the dominant force in Western and Central Europe.",
           "source": "scenarios/scenarios-i-s1-04.md",
           "players": 3,
           "realms": [
@@ -130553,6 +130558,7 @@ const EU_DATA = {
         {
           "id": "S1-05",
           "title": "The Bourbonic Plague (4 players)",
+          "background": "1618 marked the beginning of one of the most destructive conflicts in European history: the Thirty Years’ War.\n\nWith the Holy Roman Empire divided between Protestant and Catholic princes, the Emperor tried to manage the conflict as a domestic matter. However, the intervention of foreign powers (first Denmark, later followed by Sweden and France), together with sparks from other conflicts, such as the Franco-Spanish War and the Dutch War of Independence against Spain, triggered a continental war with Protestant and Catholic states fighting on both sides.\n\nThe conflict would only be concluded in 1648, with the Peace of Westphalia. This event saw the rise of France thanks to the Habsburgs being weakened in both Austria and Spain.",
           "source": "scenarios/scenarios-i-s1-05.md",
           "players": 4,
           "realms": [
@@ -131552,6 +131558,7 @@ const EU_DATA = {
         {
           "id": "S1-06",
           "title": "The Ambitious Margrave (Solo)",
+          "background": "Brandenburg became part of the Holy Roman Empire in 1157, when Albert the Bear inherited the lands from the last Wendish ruler. Initially a march in the Empire's hinterland, Brandenburg passed from the Ascanians to the Wittelsbachs to the Luxembourgs and gradually assumed a more-central position in Imperial politics. In 1356, as confirmed by the Golden Bull, the Emperor elevated Brandenburg to the rank of prince-elector.\n\nIn 1415 the electorate was granted to the Hohenzollern family, who ruled the margraviate from Berlin. The Hohenzollerns' conversion of their lands to Protestantism and the grant of ducal Prussia as a fief from the Polish crown would have great implications for Brandenburg.\n\nFriedrich Wilhelm I the Great Elector (r. 1640–1688) consolidated Hohenzollern lands in Prussia and northern Germany, allowing Brandenburg to rise from the ashes of the Thirty Years' War. Following Hohenzollern support for the Habsburg candidate in the Spanish War of Succession, in 1701 Emperor Leopold I allowed Friedrich III of Brandenburg to crown himself as Friedrich I, King in Prussia.. In 1772, Friedrich II the Great (r. 1740–1786) took the title King of Prussia and successfully challenged Imperial hegemony in Germany.\n\nConflicts with Austria would elevate Prussia to the status of a Great Power, and they subsequently participated in the partitions of Poland and several of the Coalitions that faced Napoleon. Eventually, this upward journey would culminate in the unification of Germany under the Prussian Emperor Wilhelm I.",
           "source": "scenarios/scenarios-i-s1-06.md",
           "players": 1,
           "realms": [
@@ -132630,6 +132637,7 @@ const EU_DATA = {
         {
           "id": "S2-01",
           "title": "The Grand Campaign (6 players)",
+          "background": "See S1-01, with the following additions:\n\nAfter Poland lost their king and armies at Varna, their throne was offered to the Grand Duke of Lithuania. The unification of these two titles would create one of the largest realms in Europe, with lands stretching from the Baltic region to the Black Sea and Pontic Steppes.\n\nMeanwhile, the Ottomans' victory at Varna let them lay their hands on the glorious city of Constantinople. In the north, the Crimean horde was seeking Ottoman protection, and the beys of Anatolia would soon bend their knee as well. Their relationship with the mighty Mamluks to the south was however rather tense, and a clash with the Habsburgs over dominance in the Balkans was imminent.",
           "source": "scenarios/scenarios-ii-s2-01.md",
           "players": 6,
           "realms": [
@@ -133436,6 +133444,7 @@ const EU_DATA = {
         {
           "id": "S2-02",
           "title": "The Enemy at the Gates (4 players)",
+          "background": "With the Ottomans' crushing victory against the Crusaders at Varna, what had previously seemed like a distant threat now alarmed all of Christendom. With the fall of Constantinople, the City of the World's Desire, the Ottomans rose from being merely another Turkic tribe in Anatolia to become the terror of all Europe.\n\nThe centuries to come would see the Ottomans as a seemingly unstoppable force, reaching the gates of Vienna first in 1529 and again, more famously, in 1683, when the Polish Winged Hussars charged down from Mount Kahlenberg to rescue the besieged city.\n\nThroughout this period, the Balkans were the battleground upon which the Habsburgs and their allies desperately wrestled to keep the mighty Ottoman war machine at bay. Fortunes would eventually turn in the favor of the Emperor in Vienna, as the Ottomans increasingly had to manage growing tensions across their vast domains.\n\nThe Habsburgs, meanwhile, had to deal with internal struggles of their own. The Holy Roman Empire was never a unified and coherent monarchy, and as frictions between the Emperor and his subjects increased, vultures circled on all sides of the Empire's borders.\n\nIn the northeast, Muscovy and the Polish-Lithuanian Commonwealth would enter into a long-term struggle for domination over the Orthodox lands of Ruthenia, where the power of the Tatar hordes was steadily dwindling. However, Tatar raiders would still haunt Eastern rulers for centuries, keeping Crimea as a stronghold with Ottoman support.\n\nAs the Russian lands consolidated under their own Emperor, the region around the Black Sea was suddenly fiercely contested by three mighty powers.",
           "source": "scenarios/scenarios-ii-s2-02.md",
           "players": 4,
           "realms": [
@@ -134411,6 +134420,7 @@ const EU_DATA = {
         {
           "id": "S2-03",
           "title": "Mediterranean Dominance (5 players)",
+          "background": "The growing naval prowess of the Western European powers would give them the confidence to confront the Ottomans' dominance at sea. Since the fall of the Byzantine Empire, the Ottomans had expanded their naval capacity in the Mediterranean region at an unprecedented rate. The Sultan's support of corsair activities with new bases in Northern Africa had caused fear along all the coasts of the Mediterranean. At the Battle of Lepanto the Ottoman navy was dealt what seemed like a crushing blow, but this would merely slow down the Ottomans' expansion rather than end it. The island of Cyprus succumbed to the Ottomans in 1571, and the last resistance in Tunisia fell in 1574. In 1669, an almost generation-long siege in Crete pushed the Venetians out of that strategic island.\n\nA balance of power was then established between Spain and the Ottoman Empire that lasted until the 18th century, with each of them dominating their respective halves of the Mediterranean. The standing of the Italian merchant republics as naval powers was meanwhile made increasingly more irrelevant.",
           "source": "scenarios/scenarios-ii-s2-03.md",
           "players": 5,
           "realms": [
@@ -135383,6 +135393,7 @@ const EU_DATA = {
         {
           "id": "S2-04",
           "title": "Napoleon Rising (6 players)",
+          "background": "In 1783, the American Revolution was at its end. Great Britain, still a great empire, had suffered a humiliating blow at the hands of one of their colonial subjects. The birth of a new, independent American country, inspired by ideals of natural rights, sovereignty, and commercial freedom, created new paradigm in terms of ideas for governing modern states.\n\nDespite their losses, the British continued to dominate the world's oceans.\n\nIn France a revolution was brewing, with the bourgeoisie protesting against the hegemony and decadence of the old privileged classes.\n\nVoices in the Spanish colonies were trying to mobilize movements similar to the American one, to break free from the “Old World.”\n\nAustria, Prussia, and Russia had cynically agreed to partition the Polish and Lithuanian lands, and subsequently found themselves scrambling against each other for dominance in the region.\n\nImperial authority was on the wane as the German princes claimed royal titles for themselves and began to act more and more like independent states in their own right.\n\nRussia, meanwhile, had set their sights on the Ottoman territories around the Black Sea, as the once so mighty Sultanate faltered in its attempts to modernize.",
           "source": "scenarios/scenarios-ii-s2-04.md",
           "players": 6,
           "realms": [
@@ -136381,6 +136392,7 @@ const EU_DATA = {
         {
           "id": "S2-05",
           "title": "Here I Stand Once More (6 Players)",
+          "background": "“Unless I am convicted by Scripture and plain reason, my conscience is captive to the Word of God ... Here I stand” – Martin Luther (1521)\n\nThe great Habsburg dominions stretch from Iberia to Austria, and from Sicily to their newly inherited lands in the Low Countries, a behemoth of power and wealth. But on every side they face great threats, by way of arms and also of thought. The proud kingdoms of England and France are about to grow stronger as they eye new territories in Europe and abroad, while the Ottomans to the east stand poised to launch themselves deeper into Europe.\n\nAs ever, the Pope stands ready to meddle in the affairs of kings, while to the north the embers of the Reformation begin to smolder.\n\nThe fires of war and religious strife are about to catch all of Europe ablaze. With Christendom itself seemingly in peril, will you take a stand and defend your people, faith, and honor?",
           "source": "scenarios/scenarios-ii-s2-05.md",
           "players": 6,
           "realms": [
@@ -137322,6 +137334,7 @@ const EU_DATA = {
         {
           "id": "S2-06",
           "title": "The Rise of the Purple Phoenix (solo)",
+          "background": "The Western Roman Empire fell in 476 AD, nearly 1,000 years before the time period covered here, but the Eastern Roman Empire lived on as Byzantium, or the Byzantine Empire.\n\nCrippled by the sack of Constantinople as orchestrated by the Venetians in 1204, the Empire never fully recovered. In 1444, it existed as a small state centered around Constantinople itself and a few enclaves in Greece.\n\nHistorically, Byzantium would look to help from the Catholic West, with the Emperor and his family even converting to Catholicism to appease the Pope. Despite these efforts, the Byzantine Empire fell in 1453, just 9 years after the start of this scenario. Can you reverse this history?",
           "source": "scenarios/scenarios-ii-s2-06.md",
           "players": 1,
           "realms": [
@@ -138349,6 +138362,7 @@ const EU_DATA = {
         {
           "id": "S2-07",
           "title": "Glory for Ulm (solo)",
+          "background": "From its beginnings as a scrappy village, the city of Ulm has flourished. It was named Imperial City in 1181, and in 1377 it constructed the world's tallest church. In an ever-changing world, Ulm sees opportunities on the horizon – its hunger for wealth does not fit within the confines of the city itself, and it must expand beyond its walls. Neighbouring states like Würtemburg and Bavaria slowly become a growing menace, envious of Ulm's fortunes.\n\nFurther away, the growing threats of the Emperor, Austria, and France loom large. Ulm's ambitions would directly collide with Europe's powers that be. But where those kingdoms merely have troops, Ulm has technique. Ulm will not need forces in large numbers, since they will not rule from above, but from the shadows. Spy networks around Europe have been set up, ready to be unleashed when Ulm needs them.",
           "source": "scenarios/scenarios-ii-s2-07.md",
           "players": 1,
           "realms": [
@@ -139266,6 +139280,7 @@ const EU_DATA = {
         {
           "id": "S3-01",
           "title": "Old and New Pretenders (4 players)",
+          "background": "*The majority of the fiefs in the Low Countries were in a personal union under Burgundy, with no separate foreign policy of their own. The region saw rapid economic growth however, and when the Burgundian line of succession continued with the staunchly Catholic Spanish monarchs, the decision makers were suddenly very far removed from the Dutch lands, where new ideas of religious reform and self-governance now found fertile ground.*\n\n*The Portuguese had already began their voyages of discovery along the coast of West Africa. They would soon establish a new sea route to the spice markets of India and the Far East. Their strong naval traditions meant they were also quick to establish a colonial foothold on the American continent.*\n\n*The Venetians had for centuries controlled much of the Mediterranean trade. However, the discovery of new maritime trade routes created new markets, disintegrated old monopolies, and permanently changed the flow of trade in the world, to Venice's detriment. Still, the Venetians were able to increase their influence in the Terraferma, rivaling Austria, France and the pope for power in northern Italy for a long time yet.*\n\n*The Swedes had for some time resented the dominant Danish position in the Kalmar Union, and the Hanseatic League nurtured this divide by supporting Swedish independence. The Swedish nobility was for a long time fractured in their loyalties, but eventually united to cast off the Danish yoke.*",
           "source": "scenarios/scenarios-iii-s3-01.md",
           "players": 4,
           "realms": [
@@ -140283,6 +140298,7 @@ const EU_DATA = {
         {
           "id": "S3-02",
           "title": "The Italian Job (2 players + 2 Bots)",
+          "background": "*In 1494, Charles VIII of France marched his army into Italy to contest the Throne of Naples, thus beginning the Italian Wars. These wars were not so much a single conflict as a series of shifting alliances and dynastic claims. Major powers tried to expand their influence in Italy while smaller Italian states tried to manipulate the larger powers for their own gain. Historically, after six and a half decades of conflict, Spain would grow to become the dominant power in Italy. Can you maintain Italian independence and dominate the peninsula instead? Or will Italy once again be subject to foreign powers for centuries to come?*",
           "source": "scenarios/scenarios-iii-s3-02.md",
           "players": 2,
           "realms": [
@@ -141518,6 +141534,7 @@ const EU_DATA = {
         {
           "id": "S3-03",
           "title": "Same Sejm, But Different (3 players + 1 Bot)",
+          "background": "*For centuries, the Polish-Lithuanian Commonwealth was one of the largest countries in all Europe. At its greatest extent, it reached all the way from the Baltic to the Black Sea, with many ethnicities living within it.*\n\n*Powerful nobles always sought to limit the power of the crown. They repeatedly favored weak puppet kings rather than strong and resolute ones, which eventually lead the country into decline. In 1618, even though the geographical extent of the country is still large when compared to other Realms in Europe, the Commonwealth is on the brink of collapse.*\n\n*The great powers surrounding the Polish-Lithuanian Commonwealth were like sharks circling their prey, trying to position themselves to get a piece of the pie. None of them wanted to let their rivals get the upper hand, so they did everything they could not to be late for the party.*",
           "source": "scenarios/scenarios-iii-s3-03.md",
           "players": 3,
           "realms": [
@@ -142451,6 +142468,7 @@ const EU_DATA = {
         {
           "id": "S3-04",
           "title": "Turning the Table (6 players)",
+          "background": "*The Crusaders won the Battle at Varna, but at a great cost. Most of their army was decimated, with Wladyslaw III dying shortly after. The Bulgarian and Wallachian lords pledged their allegiance to the new king of Poland-Hungary.*\n\n*The Ottoman Sultan had to plea for a peace agreement with the Crusaders, losing part of his Balkan possessions and giving up his ambitions of capturing Constantinople. Instead he strove to consolidate his position in Anatolia. He also managed to install a puppet regime in Tunis.*\n\n*Denmark strengthened its ties to the noble families of Norway and Sweden, thus centralizing the institutions of government in the Kalmar Union. They now dominate Scandinavia completely.*\n\n*The War of Castilian Succession ended with a victory for the supporters of a union with Portugal over the nobles siding with Aragon. Subsequently, Alfonso V of Portugal crowned as the King of Castile.*\n\n*France and England signed a peace treaty after the English-Burgundian alliance managed to capture northern France, while the Duchy of Gascony was secured by the French. The death of the heir-less Burgundian Duke re-ignited the conflict once more, with each Realm claiming parts of the Duchy.*\n\n*In the heart of Europe, the Grand Duke of Austria has greatly expanded his power into Bohemia, Lombardy, and the former Burgundian lands.*",
           "source": "scenarios/scenarios-iii-s3-04.md",
           "players": 6,
           "realms": [
@@ -143728,6 +143746,7 @@ const EU_DATA = {
         {
           "id": "S3-05",
           "title": "The Sun God Awakens (4 players / Solo)",
+          "background": "*Although ruling over little more than Cuzco in 1444, and being surrounded by unfriendly tribes, Pachacutec (the upcoming Sapa Inca) was on the verge of uniting the region and forming the Inca empire.*\n\n*Far across the jungles and the oceans beyond them, European explorers had started to venture ever further across the open seas. Ideas of conquests and riches quickly spread when a new continent was found.*",
           "source": "scenarios/scenarios-iii-s3-05.md",
           "players": 4,
           "realms": [
@@ -144521,6 +144540,7 @@ const EU_DATA = {
         {
           "id": "S3-06",
           "title": "Baltic Hegemony (3 players / Solo)",
+          "background": "*Sweden was still a junior partner in the Kalmar Union, Poland was in disarray after the catastrophic defeat to the Ottomans at Varna, and Muscovy was just one of several principalities vying for power over the eastern steppes after the demise of the Golden Horde. For all of them, access to and control over the lucrative trade in the Baltic region held the key to their ambitions to become great powers.*",
           "source": "scenarios/scenarios-iii-s3-06.md",
           "players": 3,
           "realms": [
@@ -145044,6 +145064,7 @@ const EU_DATA = {
         {
           "id": "S3-07",
           "title": "Turmoil in Western Europe (6 players)",
+          "background": "*See previous scenario S1-01 regarding France, Castile, and England.*\n\n*By 1444 Prince Henry the Navigator had pushed Portugal's exploration efforts to the westernmost point of Africa. As subsequent expeditions went further yet, Portugal found itself at the forefront of the Age of Discovery, forming a vast overseas empire.*\n\n*As England and France remained engaged in the Hundred Years' War, Burgundy took the opportunity to solidify its own power. Although technically a vassal under the French king, the inheritance of the Netherlands has made Phillip the Fair among the most powerful rulers in Western Europe. Indeed, many felt the Duke of Burgundy sought to make his own realm into a kingdom independent from the French crown.*\n\n*After striving for decades, Aragon's King Alfonso the Magnanimous was able to secure the Kingdom of Naples in 1442, adding it to his throne. This made him the most potent Mediterranean ruler in Christendom.*",
           "source": "scenarios/scenarios-iii-s3-07.md",
           "players": 6,
           "realms": [
@@ -146202,6 +146223,7 @@ const EU_DATA = {
         {
           "id": "S3-08",
           "title": "The 30 Years' War (6 players)",
+          "background": "*Religious conflicts had been simmering in the Holy Roman Empire for a century, and in 1618 full out war erupted. The Kingdom of Bohemia, hereditary to the Emperor, abandoned Austria over religious disputes. This prompted the historical 30 Years' War in which Austria attempted to reestablish Catholic hegemony in the Empire. Catholic France would subsidize the war efforts of Protestant Denmark and later Sweden, seeking to weaken the Austro-Spanish Habsburg coalition, before eventually entering the war directly. Spain would fight to support their fellow Habsburgs in Austria, while also attempting to reconquer the Netherlands.*",
           "source": "scenarios/scenarios-iii-s3-08.md",
           "players": 6,
           "realms": [
@@ -147554,6 +147576,7 @@ const EU_DATA = {
         {
           "id": "S4-01",
           "title": "Defiant Grand Campaign (6 players)",
+          "background": "Most of the realms featured in this scenario were powers to be reckoned with in 1444, realms that seemingly had the potential to grow and thrive, but that faced unfortunate consequences that came as a result of having powerful, ambitious, and more fortunate neighbors. In some cases they faded from history as a result of entering dynastic unions with more prestigious dynasties. In some cases incompetent, over-ambitious rulers sealed the fates of their own realms.\n\nThe Republic of Novgorod got embroiled in the Muscovite civil war and pulled the short straw by backing the losing candidate. Internal disputes between Boyar factions eventually became their undoing.\n\nPersia rose from the ashes of the Timurid Empire to become a major power in the region, and a longstanding rival of the Ottoman as well as the Mughal Empire, but internal turmoil hindered Persian dominance.\n\nThe kingdom of Hungary was a powerful and dominant force in their region until dynastic issues and aggressive Ottoman expansion tore the land into pieces, with foreign rulers dominating for centuries.\n\nAragon's position as one of the most potent kingdoms of the Western Mediterranean could not prevent them from being dominated by the Castilian nobility after the dynastic union of the Iberian kingdoms was sealed.\n\nThe Grand Duchy of Burgundy held the key to one of the richest regions in all of Europe at the time, but Charles the Bold's overly ambitious schemes, disastrous warmongering, and his failure to produce a male heir, meant that his lands fell into the hands of the Habsburg and Valois dynasties.\n\nThe Grand Duchy of Lithuania held vast territories stretching from the Baltic to the Black Sea, but still were reduced to playing second fiddle in their union with the Polish kingdom. Later on, the Russian Empire would swallow up the Lithuanian lands.",
           "source": "dd/dd-s4-01.md",
           "players": 6,
           "realms": [
@@ -149096,6 +149119,7 @@ const EU_DATA = {
         {
           "id": "S4-02",
           "title": "Borealis Rex (2 players)",
+          "background": "Scotland had endured a turbulent relationship with their southern brethren in England for a long time when James VI of Scotland in 1603, upon the death of Elizabeth I of England, became James I of England due to his Tudor ancestry. While it was the Scottish king who inherited the English throne, James soon swapped Edinburgh for London, and thus started an era where Scotland came to be ruled from the English capital.\n\nThe Norwegian nobility had been weakened by the Black Death and subsequent plague outbreaks and never recovered properly. When the royal line died out with Olav IV in 1387, the throne thus passed to his mother, Queen Margaret I of Denmark, architect of the Kalmar Union. The Norwegian Privy Councils thereafter elected a long line of Danish monarchs before it got abolished in 1536–37 after archbishop Olav's rebellion. Norway still kept its status as a separate kingdom until 1660.",
           "source": "dd/dd-s4-02.md",
           "players": 2,
           "realms": [
@@ -149913,6 +149937,7 @@ const EU_DATA = {
         {
           "id": "S4-03",
           "title": "Steppes & Stones (4 players)",
+          "background": "The tumultuous 15th century saw the rise and decline of many powers in the Middle East. The Abbasid caliphate had resided in Cairo since 1261, after Baghdad fell to the Mongols. This gave the Mamluk sultanate the status of leaders of the entire Muslim world until they were defeated by the Ottoman sultan, Selim II, who claimed the caliph title for himself in 1517.\n\nThe Great Horde, one of the many fractured offshoots of the Golden Horde of Jochi, ruled over the steppes along the banks of the Volga river. They competed with many others, like the tribes of Nogai, Kazan, and Crimea, in their attempts to unite the hordes again under a strong khan.\n\nMeanwhile, having ruled for almost a century in modern-day Iraq and Iran, the Timurids had seen their empire fragment in the years prior to 1444. The Turkic tribes of the Qara Qoyunlu, and Aq Qoyunlu, managed to gain control in the region, ruling over the local Persian population. The Persian Safavid dynasty rose to power at the end of the 15th century, leading to the downfall of the Turkic tribes.",
           "source": "dd/dd-s4-03.md",
           "players": 4,
           "realms": [
@@ -151156,6 +151181,7 @@ const EU_DATA = {
         {
           "id": "S4-04",
           "title": "The Spaghetti Incident (4 players)",
+          "background": "From the Renaissance onwards, Italy was one of the battlegrounds on which the major powers of Europe struggled for hegemony. Its rich and populous cities, historical and religious significance, and reputation as the most culturally advanced region on the European continent made it a prestigious target. The lack of a unified and strong Italian state meant that French, Spanish, and Austrian monarchs would press competing claims to try to dominate the peninsula themselves. Yet, for a very long time, the many small Italian realms were able to survive and thrive by playing these major powers against each other, and against their local rivals.",
           "source": "dd/dd-s4-04.md",
           "players": 4,
           "realms": [
@@ -152463,6 +152489,7 @@ const EU_DATA = {
         {
           "id": "S4-05",
           "title": "Imperial Imps (6 players)",
+          "background": "Nominally subjects of the Holy Roman Emperor, the many princes of the Empire enjoyed a largely autonomous existence as long as they respected the Imperial institutions and did not challenge the Emperor's authority directly. When the Reformation started spreading in the 16th century, the Imperial institutions and traditions (largely justified by a divine order that suddenly seemed to be faltering) came under increasing pressure. As Imperial authority dwindled and the estates gradually expanded their own institutions of government, princes increasingly sought to step out of the Emperor's shadow and gain glory for themselves on the wider international stage.",
           "source": "dd/dd-s4-05.md",
           "players": 6,
           "realms": [
@@ -154222,6 +154249,7 @@ const EU_DATA = {
         {
           "id": "S4-06",
           "title": "Conquistadors & Corsairs (5 Players)",
+          "background": "The Reconquista, the focal point of the conflict between Christianity and Islam in the West, had been ongoing, off and on, for centuries already but was about to enter its final phase. At the same time, dynastic disputes between the Christian Iberian kingdoms were threatening Christian unity in the peninsula. Both Morocco and Tunis had their own internal dynastic struggles to deal with. The Ottoman-backed corsairs took advantage.",
           "source": "dd/dd-s4-06.md",
           "players": 5,
           "realms": [
@@ -155245,6 +155273,7 @@ const EU_DATA = {
         {
           "id": "S4-07",
           "title": "Lepanto – Clash of the Titans (4 players, 2 Teams)",
+          "background": "In the mid-16th century, there were two superpowers at each end of the Mediterranean Sea. The conflict had been escalating for quite some time already, with conflicts of interest over Cyprus, Tunis, Algiers, and Sicily, before culminating in a big clash between the Ottoman fleet and the Holy League armada led by the Habsburg commander, Don Juan de Austria, at the famous Battle of Lepanto in 1571. The rivalry would prove to last much longer.",
           "source": "dd/dd-s4-07.md",
           "players": 4,
           "realms": [
@@ -156132,6 +156161,7 @@ const EU_DATA = {
         {
           "id": "S4-08",
           "title": "The Sublime Porte (5 players + 1 Bot)",
+          "background": "When Constantinople fell to the Ottomans, it shocked all of Christendom to its core. The greatest of cities, capital of what was once the greatest of all Christian empires, had fallen in to the hands of a Muslim Sultan who now seemed unstoppable. Who would be the next victim of Ottoman expansion, and who could resist the might of the Sublime Porte? For centuries the threat of the potent Janissary armies would make European nobles, clergy, and commoners alike tremble with fear.",
           "source": "dd/dd-s4-08.md",
           "players": 5,
           "realms": [
@@ -157587,6 +157617,7 @@ const EU_DATA = {
         {
           "id": "S4-09",
           "title": "The Grand Duke of the West (Solo)",
+          "background": "The Valois-Bourgogne house, a cadet branch of the French Valois dynasty, ruled the Duchy of Burgundy from 1363 to 1482. In 1444 Philip the Good also ruled a vast domain that included Artois, Flanders, Luxembourg, Hainaut, and the county palatine of Burgundy (Franche-Comté). During the Hundred Years' War, the Burgundian dukes at times rivaled the French kings. However, Charles the Bold's ambition to establish an autonomous kingdom ultimately failed when he was killed at the Battle of Nancy in January 1477, during the disastrous Burgundian Wars.",
           "source": "dd/dd-s4-09.md",
           "players": 1,
           "realms": [
@@ -158936,6 +158967,7 @@ const EU_DATA = {
         {
           "id": "S4-10",
           "title": "Der Hochmeister (Solo)",
+          "background": "In 1226, the Duke of Masovia asked the Teutonic Knights to defend his borders and subdue the pagan Prussians. The Order would rule Prussia as a sovereign monastic state under Papal and Imperial charters. The 14th century saw the Order, at the height of its powers, getting embroiled in conflicts with Poland and Lithuania. Going into the 15th and 16th centuries, these conflicts eventually led to the decline and subsequent secularization of the Order, making Prussia a vassal of the Polish Crown in 1525.",
           "source": "dd/dd-s4-10.md",
           "players": 1,
           "realms": [

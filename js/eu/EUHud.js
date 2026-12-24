@@ -158,7 +158,6 @@ const EUHud = {
                     <div class="scenario-variants" id="eu-scenario-variants" hidden></div>
                     <div class="scenario-dnprs" id="eu-scenario-dnprs" hidden></div>
                     <div class="scenario-dnprs" id="eu-scenario-optional" hidden></div>
-                    <div class="scenario-setup-changes" id="eu-scenario-setup-changes"></div>
                     <button data-lobby-scenario-apply class="scenario-apply" hidden>Применить S2-01 к комнате</button>
                     <h2 data-i18n="lobby.chooseRealm">Выберите державу</h2><p class="lobby-intro" data-i18n="lobby.rosterIntro">Состав стола в порядке хода.</p>
                     <div class="realm-choices" role="group" aria-label="${esc(L('lobby.realmGroup'))}">${campaign.realms.map(id => `<button data-realm-pick="${id}" aria-pressed="${id === 'england'}">${P.shield(id)}<span>${esc(P.realm(id))}</span></button>`).join('')}</div>
@@ -172,10 +171,11 @@ const EUHud = {
                         <div class="network-row"><input data-lobby-code data-i18n-placeholder="lobby.codePlaceholder" placeholder="${esc(L('lobby.codePlaceholder'))}" aria-label="${esc(L('lobby.codeAria'))}" maxlength="8"><button data-lobby-join data-i18n="lobby.join">${esc(L('lobby.join'))}</button></div>
                         <div class="network-row"><button data-lobby-create data-i18n="lobby.create">Создать комнату</button></div>
                     </details>
+                    <div class="scenario-setup-changes" id="eu-scenario-setup-changes"></div>
                     <div class="lobby-invite" data-lobby-invite hidden><label for="eu-invite-url">Ссылка для приглашения игроков</label><div><input id="eu-invite-url" data-invite-url readonly aria-label="Ссылка для приглашения игроков"><button type="button" data-invite-copy>Скопировать</button></div><small data-invite-note></small></div>
                     <div class="lobby-status" data-lobby-status><i></i><span data-i18n="lobby.waiting">Соединение с сервером…</span></div>
                 </div>
-                <div class="lobby-caption"><span data-i18n="lobby.briefKicker">${esc(L('lobby.briefKicker'))}</span><b>Начало эпохи открытий</b><small data-lobby-caption-small>S2-01 · Большая кампания · 6 держав</small><button type="button" class="lobby-background-btn" data-lobby-background aria-expanded="false" hidden>${esc(L('lobby.background'))}</button><div class="lobby-background" data-lobby-background-panel hidden><div class="lobby-brief" data-lobby-brief></div></div></div>
+                <div class="lobby-caption"><span data-i18n="lobby.briefKicker">${esc(L('lobby.briefKicker'))}</span><b>Начало эпохи открытий</b><small data-lobby-caption-small>S2-01 · Большая кампания · 6 держав</small><button type="button" class="lobby-background-btn" data-lobby-background hidden>${esc(L('lobby.background'))}</button></div>
             </section>
             <section id="eu-trade-table" class="trade-table" hidden aria-label="Торговые карты"><div data-trade-table></div></section>
             <section id="eu-mission-pick" class="setup-stage mission-pick" hidden aria-label="${esc(L('missions.pickAria'))}">
@@ -425,11 +425,7 @@ const EUHud = {
         if ('optionalRulesOpen' in d) { this._openOptionalRules(); return; }
         if (d.dnprPick) { this._toggleDnpr(d.dnprPick); return; }
         if (d.orPick) { this._toggleOptionalRule(d.orPick); return; }
-        if ('lobbyBackground' in d) {
-            const panel = this.root.querySelector('[data-lobby-background-panel]');
-            if (panel) { panel.hidden = !panel.hidden; b.setAttribute('aria-expanded', String(!panel.hidden)); }
-            return;
-        }
+        if ('lobbyBackground' in d) { this._openHistoricalBackground(); return; }
         if ('loadGame' in d) {
             if (!this._lobbyConnected || !this._lobbyView || !this._lobbyView.seats?.some(s => s.you && s.host)) this.toast('Сначала создайте комнату как организатор.');
             else this.root.querySelector('[data-save-file]').click();
@@ -1621,8 +1617,6 @@ const EUHud = {
         this.root.querySelector('.lobby-caption small').textContent = `${sc.id} · ${title} · ${sc.startYear} · ${ageLabel} · ${roundsLabel} · ${realmsLabel}`;
         const capBold = this.root.querySelector('.lobby-caption b');
         if (capBold && info) capBold.textContent = info.hook;
-        const brief = P.scenarioBrief ? P.scenarioBrief(sc.id) : null;
-        if (this._els.lobbyBrief) this._els.lobbyBrief.innerHTML = brief ? `<div class="brief-goal"><span>${P.esc(L('lobby.goal'))}</span><b>${P.rich(brief.goal)}</b></div>${brief.rules.length ? `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><ul>${brief.rules.map(r => `<li>${P.rich(r)}</li>`).join('')}</ul></div>` : `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><p>${P.esc(L('lobby.noSpecialRules'))}</p></div>`}${sc.rules && sc.rules.board === 'hre-italy' ? `<div class="brief-rules"><span>${P.esc(L('lobby.boardHre'))}</span><p><span data-term="hreItalyBoard">${P.esc(L('lobby.boardHreText'))}</span></p></div>` : ''}${(sc.notes || []).length ? `<div class="brief-rules"><span>${P.esc(L('lobby.background'))}</span>${sc.notes.map(n => `<p>${P.rich(n)}</p>`).join('')}</div>` : ''}` : '';
         const setupBox = this.root.querySelector('#eu-scenario-setup-changes');
         if (setupBox) setupBox.innerHTML = `<button type="button" class="setup-changes-btn" data-setup-changes>${P.esc(L('lobby.setupChanges'))}</button>`;
         const variants = (sc.variants || []).filter(v => !v.manual || v.notes?.length);
@@ -1670,6 +1664,18 @@ const EUHud = {
             }).join('');
         if (this._realmChoice && (!roster.includes(this._realmChoice) || requiredBots.includes(this._realmChoice))) this._realmChoice = roster.find(r => !requiredBots.includes(r));
         this._chooseRealm(this._realmChoice, false);
+    },
+    /** «Исторический фон»: the book's Historical Background section for the
+     *  chosen Scenario, verbatim from the scenario data — not a rules summary. */
+    _openHistoricalBackground() {
+        const L = key => t(key);
+        const sc = EU_DATA.scenarios.scenarios.find(s => s.id === this._scenarioChoice);
+        if (!sc || !this._els.dialog || !this._els.dialogBody) return;
+        const P = EUPresentation;
+        const paras = String(sc.background || '').split(/\n{2,}/).map(x => x.trim()).filter(Boolean);
+        this._dialogCard = null; this._dialogKind = null;
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">${P.esc(L('lobby.background'))}</span><h2 id="eu-dialog-title">${P.esc(sc.id)} · ${P.esc(P.scenarioShortTitle ? P.scenarioShortTitle(sc.id, sc.title) : P.scenario(sc.id, sc.title))}</h2><div class="rules-text">${paras.length ? paras.map(x => `<p>${P.rich(x)}</p>`).join('') : `<p>${P.esc(L('lobby.backgroundEmpty'))}</p>`}</div></div>`;
+        if (!this._els.dialog.open) this._els.dialog.showModal();
     },
     /** «ВСЕ изменения в подготовке этого сценария»: merged record vs the base page. */
     _openSetupChanges() {

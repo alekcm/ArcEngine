@@ -160,3 +160,34 @@ test('lobby seat signatures are HTML plaques: player name, bot tag, minor tag', 
     W.setScenarioPreview(null);
     assert.equal(W._seatLabels.size, 0, 'signatures exist only in the lobby preview');
 });
+
+test('every scenario carries the book Historical Background text', () => {
+    const env = loadScripts(LAYER);
+    const all = env.get('EU_DATA').scenarios.scenarios.filter(s => /^S[1-4]-/.test(s.id));
+    assert.equal(all.length, 32);
+    for (const sc of all)
+        assert.ok(typeof sc.background === 'string' && sc.background.length > 100,
+            `${sc.id}: historical background text present`);
+    assert.ok(all.find(s => s.id === 'S2-01').background.includes('Varna'), 'S2-01 text is the book section');
+});
+
+test('historical background opens the book text; setup changes lists the setup bullets', () => {
+    const FULL = ['EUData', 'EUI18n', 'EUPresentation', 'EUGeography', 'EURulesData', 'EUPlayers', 'EUBudget', 'EUTrade',
+        'EUEffects', 'EURebels', 'EUNpr', 'EUSiege', 'EUState', 'EUBot', 'EUColonies', 'EURules', 'EUHud']
+        .map(f => 'js/eu/' + f + '.js');
+    const env = loadScripts(FULL);
+    const H = env.get('EUHud');
+    const dlg = { open: false, showModal() { this.open = true; } };
+    const ctx = Object.create(H);
+    ctx._scenarioChoice = 'S2-01';
+    ctx._variantChoice = [];
+    ctx._els = { dialog: dlg, dialogBody: { innerHTML: '' } };
+    ctx._openHistoricalBackground();
+    assert.equal(dlg.open, true, 'historical background window opens');
+    assert.ok(ctx._els.dialogBody.innerHTML.includes('Varna'), 'shows the book Historical Background, not rules');
+    assert.ok(!ctx._els.dialogBody.innerHTML.includes('Области вне игры'), 'no setup-change bullets in the historical text');
+    dlg.open = false;
+    ctx._openSetupChanges();
+    assert.equal(dlg.open, true, 'setup changes window opens');
+    assert.ok(ctx._els.dialogBody.innerHTML.includes('Области вне игры'), 'lists the preparation changes');
+});
