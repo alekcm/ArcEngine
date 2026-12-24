@@ -1681,7 +1681,8 @@ const EUHud = {
         const sc = EU_DATA.scenarios.scenarios.find(s => s.id === this._scenarioChoice);
         if (!sc || !this._els.dialog || !this._els.dialogBody) return;
         const P = EUPresentation;
-        const paras = String(sc.background || '').split(/\n{2,}/).map(x => x.trim()).filter(Boolean);
+        const RU_BG = (typeof EU_LOCALE_RU !== 'undefined') && P._isRu() && EU_LOCALE_RU.backgrounds && EU_LOCALE_RU.backgrounds[sc.id];
+        const paras = String(RU_BG || sc.background || '').split(/\n{2,}/).map(x => x.trim()).filter(Boolean);
         this._dialogCard = null; this._dialogKind = null;
         this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">${P.esc(L('lobby.background'))}</span><h2 id="eu-dialog-title">${P.esc(sc.id)} · ${P.esc(P.scenarioShortTitle ? P.scenarioShortTitle(sc.id, sc.title) : P.scenario(sc.id, sc.title))}</h2><div class="rules-text">${paras.length ? paras.map(x => `<p>${P.rich(x)}</p>`).join('') : `<p>${P.esc(L('lobby.backgroundEmpty'))}</p>`}</div></div>`;
         if (!this._els.dialog.open) this._els.dialog.showModal();
