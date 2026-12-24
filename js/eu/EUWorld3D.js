@@ -1429,7 +1429,13 @@ const EUWorld3D = {
     },
 
     setMap(map) {
-        if (this._map?.year === map.year) { this._map = map; return; }
+        // Same year is not the same board: a scenario/variant can add or drop
+        // Provinces (the Asian board's Yarkand/Tibet) without changing the
+        // year. Rebuilding is needed whenever the province set differs, or
+        // the cities/labels of the previous board stay on screen.
+        const fingerprint = map.year + '|' + (map.scenarioId || '') + '|' + (map.provinces || []).map(p => p.name).join(',');
+        if (this._map?.year === map.year && this._mapFingerprint === fingerprint) { this._map = map; return; }
+        this._mapFingerprint = fingerprint;
         for (const mesh of this.scene.meshes.slice()) mesh.dispose();
         for (const node of this.scene.transformNodes.slice()) node.dispose();
         for (const material of this.scene.materials.slice()) material.dispose();
@@ -2331,9 +2337,10 @@ const EUWorld3D = {
         if (hideShown && this._hoverShownKey) { this._hoverShownKey = null; this._emitHover(null, null); }
     },
     _hoverLeave() { this._cancelHoverDwell(false); },
-    // Hover info appears only after the cursor rests ~1s on one target; the box
-    // then stays put (sticky) and hides as soon as the cursor moves off again.
-    // Sweeping the cursor therefore never rebuilds the info DOM or the ring.
+    // Hover info appears only after the cursor rests on one target — 0.5s on
+    // distant lands, ~1s elsewhere; the box then stays put (sticky) and hides
+    // as soon as the cursor moves off again. Sweeping the cursor therefore
+    // never rebuilds the info DOM or the ring.
     _hover(meta, event) {
         if (!meta) { this._cancelHoverDwell(true); return; }
         const key = this._hoverKeyOf(meta);
@@ -2351,12 +2358,14 @@ const EUWorld3D = {
         this._cancelHoverDwell(false);
         this._hoverPending = { meta, event, key };
         this._hoverAnchor = pos;
+        const prov = this._map && this._map.provinceByName && this._map.provinceByName[meta.name || meta.province];
+        const dwell = meta.distant || (prov && prov.board && prov.board !== 'europe') ? 500 : 1000;
         this._hoverTimer = setTimeout(() => {
             this._hoverTimer = null;
             const pending = this._hoverPending; if (!pending) return;
             this._hoverShownKey = pending.key;
             this._emitHover(pending.meta, pending.event);
-        }, 1000);
+        }, dwell);
     },
     _emitHover(meta, event) {
         meta = this._resolveDistantArea(meta);
