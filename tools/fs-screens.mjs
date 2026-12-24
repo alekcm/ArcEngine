@@ -3635,11 +3635,23 @@ screen('dice-rings-1', 'на поле кольцо под каждым куби�
     diePositions.set('defender:0', { x: 999, y: 5, z: 999 });
     const saved = { show: FS_VIEW.showSelection, high: FS_VIEW.highlight };
     try {
+        // Check the real turn guard first. Then isolate the answerSeat gate:
+        // a client may be allowed to act without being the seat answering this
+        // particular question (for example a coalition teammate).
+        let waitingRings = null;
+        FS_VIEW.showSelection = (app, view, list) => { waitingRings = list; };
+        FS_VIEW.highlight = nothing;
+        const waiting = Object.assign(Object.create(FS_GAME.prototype), {
+            state: FS_RULES.view(st, 1), view: { diePositions }, app: {}, effectPick: [],
+        });
+        waiting.updateQuestionMarkers();
+        if (!waitingRings || waitingRings.length) return 'ждущему игроку показаны кольца до проверки answerSeat';
         for (const [who, ticked] of [[0, []], [0, [q.options[1]]], [1, []]]) {
             let rings = null;
             FS_VIEW.showSelection = (app, view, list) => { rings = list; };
             FS_VIEW.highlight = nothing;
             const game = Object.assign(Object.create(FS_GAME.prototype), { state: FS_RULES.view(st, who), view: { diePositions }, app: {}, effectPick: ticked });
+            if (who === 1) game.canActNow = () => true;
             game.updateQuestionMarkers();
             if (!rings) return 'кольца не обновлялись';
             if (who === 1) { if (rings.length) return 'ждущему игроку показаны кольца'; continue; }
@@ -4135,7 +4147,13 @@ screen('coal-deploy-1', 'панель развёртывания «Коалиц�
     sent.length = 0;
     mate.game.onClick();
     if (!sent.length || sent[0].type !== 'buyStructure' || sent[0].shared !== true) return 'клик по миру не несёт признак общего города: ' + JSON.stringify(sent);
-    if (!g.st.structures.some(x => x.type === 'city' && x.shared === true && x.seat === 2)) return 'общий город не построен союзником владельца приказа';
+    // A shared Coalition city is team-owned in the canonical state: `team` is
+    // present and the placing seat is deliberately absent. The purchase record
+    // still proves that the ally, not the order owner, paid for it.
+    const sharedCity = g.st.structures.find(x => x.type === 'city' && x.shared === true);
+    if (!sharedCity || sharedCity.team !== 0 || !g.st.order.purchases.some(p => p.id === sharedCity.id && p.seat === 2)) {
+        return 'общий город не построен союзником владельца приказа';
+    }
     // Постройка команды куплена: у обоих игроков все кнопки построек закрыты.
     for (const seat of [0, 2]) {
         const v = look(g, seat);
@@ -4477,6 +4495,7 @@ screen('retreat-visual-1', 'отступление выбирается глаз
         });
         const panel = { actions: [], title: '', text: '', status: '' };
         game.panelCombat(game.state, panel);
+        if (game.retreatMarked !== true) return 'шаг отступления не запомнил, что его кольца нужно гасить';
         // 1. A ring on each legal area, and only there.
         const where = a => { const sys = FS_RULES.system(st, a.system); return { x: sys.row * 100 + sys.col, y: 7, z: ['TL', 'TR', 'BL', 'BR'].indexOf(a.pos) * 10 }; };
         const want = JSON.stringify(legal.map(where).sort((p, q) => p.x - q.x || p.z - q.z));
@@ -4508,11 +4527,15 @@ screen('retreat-visual-1', 'отступление выбирается глаз
                 questionMarkersActive: false, reinforceStep: null, status: '', warn: '',
                 refreshPlaque: nothing, updateQuestionMarkers: nothing, net: { cmd: () => { } },
             });
+            // Isolate syncRetreatRings from the general not-your-turn guard:
+            // otherwise that guard can hide a missing retreat-specific cleanup.
+            live.canActNow = () => true;
             const oldUpdate = FSUI.update;
             FSUI.update = nothing;
             try {
                 rings.length = 0;
                 live.refresh();
+                if (live.retreatMarked !== true) return 'refresh не запомнил кольца отступления';
                 if (rings.length !== legal.length) return 'refresh в шаге отступления не зажёг кольца: ' + rings.length + ' из ' + legal.length;
                 const later = JSON.parse(JSON.stringify(st));
                 later.combat.step = 'damage-attacker';
@@ -6301,7 +6324,7 @@ function withAltUI(check) {
         root: FSUI.modernRoot, chips: FSUI.chipsEl, alt: FSUI.altZoom, keys: FSUI.altKeys,
         lobby: FSUI.currentLobby, pressed: FSUI.pressedPointer, deferred: FSUI.deferredRender,
         actionStage: FSUI.actionStage, renderState: FSUI.renderState, renderCtx: FSUI.renderCtx, lastCtx: FSUI.lastCtx, added: FSUI.added,
-        panels: FSUI.panels, factionSeat: FSUI.factionSeat, drawerTab: FSUI.drawerTab, drawerHandIndex: FSUI.drawerHandIndex, drawerMounted: FSUI.drawerMounted, helpOpen: FSUI.helpOpen,
+        panels: FSUI.panels, factionSeat: FSUI.factionSeat, lobbyFactionId: FSUI.lobbyFactionId, drawerTab: FSUI.drawerTab, drawerHandIndex: FSUI.drawerHandIndex, drawerMounted: FSUI.drawerMounted, helpOpen: FSUI.helpOpen,
         playersPanelPosition: FSUI.playersPanelPosition, playersPanelPositionLoaded: FSUI.playersPanelPositionLoaded,
         playersPanelDrag: FSUI.playersPanelDrag, playersPanelDragHandlers: FSUI.playersPanelDragHandlers,
         plaqueEl: FSUI.plaqueEl, plaqueInfo: FSUI.plaqueInfo,
@@ -6376,7 +6399,7 @@ function withAltUI(check) {
         FSUI.modernRoot = null; FSUI.chipsEl = null; FSUI.altZoom = false; FSUI.altKeys = new Set();
         FSUI.currentLobby = null; FSUI.pressedPointer = null; FSUI.deferredRender = null;
         FSUI.renderState = null; FSUI.renderCtx = null; FSUI.panels = null;
-        FSUI.factionSeat = null; FSUI.drawerTab = 'faction'; FSUI.drawerHandIndex = 0; FSUI.helpOpen = false; FSUI.plaqueEl = null; FSUI.plaqueInfo = null;
+        FSUI.factionSeat = null; FSUI.lobbyFactionId = null; FSUI.drawerTab = 'faction'; FSUI.drawerHandIndex = 0; FSUI.helpOpen = false; FSUI.plaqueEl = null; FSUI.plaqueInfo = null;
         FSUI.playersPanelPosition = null; FSUI.playersPanelPositionLoaded = false; FSUI.playersPanelDrag = null; FSUI.playersPanelDragHandlers = null;
         const root = FSUI.mount();
         return check({ root, node, fireWindow: (type, data) => fire(winEvents, type, data),
@@ -6386,7 +6409,7 @@ function withAltUI(check) {
         FSUI.currentLobby = saved.lobby; FSUI.pressedPointer = saved.pressed; FSUI.deferredRender = saved.deferred;
         FSUI.actionStage = saved.actionStage; FSUI.renderState = saved.renderState; FSUI.renderCtx = saved.renderCtx;
         FSUI.lastCtx = saved.lastCtx; FSUI.added = saved.added;
-        FSUI.panels = saved.panels; FSUI.factionSeat = saved.factionSeat; FSUI.drawerTab = saved.drawerTab; FSUI.drawerHandIndex = saved.drawerHandIndex; FSUI.drawerMounted = saved.drawerMounted;
+        FSUI.panels = saved.panels; FSUI.factionSeat = saved.factionSeat; FSUI.lobbyFactionId = saved.lobbyFactionId; FSUI.drawerTab = saved.drawerTab; FSUI.drawerHandIndex = saved.drawerHandIndex; FSUI.drawerMounted = saved.drawerMounted;
         FSUI.helpOpen = saved.helpOpen; FSUI.plaqueEl = saved.plaqueEl; FSUI.plaqueInfo = saved.plaqueInfo;
         FSUI.playersPanelPosition = saved.playersPanelPosition; FSUI.playersPanelPositionLoaded = saved.playersPanelPositionLoaded;
         FSUI.playersPanelDrag = saved.playersPanelDrag; FSUI.playersPanelDragHandlers = saved.playersPanelDragHandlers;
@@ -7235,6 +7258,257 @@ screen('faction-crests-2', 'исправленные гербы держат п�
     if (far.some(x => x > 28)) return 'у тиранидов снова выдуманные шипы за диском';
     if (tyr.filter(p => p.fill === '#3a1a63').length < 7) return 'у тиранидов нет выкусов на спирали';
     return true;
+});
+
+// ============================================================================
+// Forbidden Stars: catalogue badges, room dossiers and action-aware board UI.
+
+screen('unit-icons-catalog-1', 'у каждого отряда всех фракций есть своя векторная тематическая иконка без текста-заглушки', () => {
+    let count = 0;
+    for (const faction of FS_CATALOG_SCREENS.factions) {
+        const signatures = new Set();
+        for (const def of faction.units || []) {
+            const icon = FS_ICONS_SCREENS.unitIcon(faction.id, def.id, def);
+            if (!icon || !icon.startsWith('unit.')) return faction.id + '/' + def.id + ': осталась общая метка ' + icon;
+            const shape = FS_ICONS_SCREENS.shape(icon);
+            if (!shape || !shape.parts || !shape.parts.length) return faction.id + '/' + def.id + ': иконка не нарисована';
+            const svg = FS_ICONS_SCREENS.svg(icon);
+            if (!svg || /<text|undefined/i.test(svg)) return faction.id + '/' + def.id + ': иконка содержит текст или пустые значения';
+            const signature = JSON.stringify(shape.parts);
+            if (signatures.has(signature)) return faction.id + ': у разных отрядов совпала иконка ' + def.name;
+            signatures.add(signature);
+            count++;
+        }
+    }
+    if (count < 60) return 'проверено только ' + count + ' отрядов';
+    return true;
+});
+
+screen('lobby-faction-drawer-1', 'герб фракции в лобби открывает тот же досье без выдуманных руки, колоды и запаса и не протекает в партию', () => {
+    return withAltUI(({ root }) => {
+        let chosen = '';
+        drawLobby({
+            players: LOBBY_SEATS, factions: LOBBY_FACTIONS, faction: 'эльдары', name: 'Хозяин', me: 'p1',
+            host: 'p1', isHost: true, onFaction: id => { chosen = id; },
+        });
+        const crestOf = () => nodesWithClass(root, 'fs-faction-crest')
+            .find(n => n.getAttribute('data-icon') === FS_ICONS_SCREENS.factionSigil('эльдары'));
+        const crest = crestOf();
+        if (!crest) return 'у плитки эльдар нет герба';
+        const adapted = FSUI.lobbyFactionState('эльдары', LOBBY_SEATS[0]);
+        if (!adapted || adapted.players[0].supply || adapted.players[0].eventHand || adapted.players[0].decksCombatKnown) {
+            return 'адаптер лобби выдумал игровые данные игрока';
+        }
+        crest.click();
+        if (chosen) return 'клик по гербу тоже выбрал фракцию';
+        let drawer = nodesWithClass(root, 'fs-faction-drawer')[0];
+        if (!drawer) return 'герб не открыл досье фракции';
+        const tabs = nodesWithClass(drawer, 'fs-drawer-tab');
+        if (tabs.length !== 1 || !/Фракция/.test(tabs[0].textContent)) return 'в лобби появились игровые вкладки колоды или событий';
+        const text = textsOf(drawer).join(' ');
+        if (!text.includes('Аспектные воины') || !text.includes('Способность фракции')) return 'досье не показывает каталог отрядов и способность';
+        if (/В резерве|у вас на руке|Колода пуста/.test(text) || nodesWithClass(drawer, 'fs-unit-count').length) {
+            return 'в лобби показаны счётчики запаса или руки';
+        }
+        nodesWithClass(drawer, 'fs-drawer-close')[0].click();
+        if (nodesWithClass(root, 'fs-faction-drawer').length || FSUI.lobbyFactionId !== null || FSUI.factionSeat !== null) {
+            return 'закрытие досье не вернуло состояние лобби';
+        }
+        if (!nodesWithClass(root, 'fs-lobby').length) return 'после закрытия досье лобби пропало';
+        const reopened = crestOf();
+        if (!reopened) return 'после закрытия герб не вернулся';
+        reopened.dispatch('keydown', { key: 'Enter' });
+        if (!nodesWithClass(root, 'fs-faction-drawer').length) return 'Enter на гербе не открыл досье';
+        FSUI.update(party('lobby-drawer-exit'), SCREEN_CTX);
+        if (nodesWithClass(root, 'fs-faction-drawer').length || FSUI.factionSeat !== null) return 'лоббное досье осталось поверх первой отрисовки партии';
+        return true;
+    });
+});
+
+screen('drawer-escape-1', 'Escape закрывает досье, не отменяя выбор на доске под ним', () => {
+    return withAltUI(({ fireWindow }) => {
+        const st = party('drawer-escape');
+        st.phase = 'operations'; st.turn = 0; st.order = null; st.combat = null;
+        FSUI.factionSeat = 0; FSUI.lobbyFactionId = null; FSUI.drawerMounted = true;
+        FSUI.renderState = null; FSUI.renderCtx = null; FSUI.currentLobby = null;
+        let cancelled = 0;
+        const game = Object.assign(Object.create(FS_GAME.prototype), {
+            state: FS_RULES.view(st, 0), mode: 'placeOrder',
+            cancelChoice: () => { cancelled++; },
+        });
+        // Use the real UI mount handler and the real game undo handler. The
+        // drawer must consume Escape even when the UI listener runs first.
+        game.bindUndoKey();
+        const event = fireWindow('keydown', { key: 'Escape', code: 'Escape' });
+        if (!event.defaultPrevented) return 'Escape не помечен как обработанный досье';
+        if (cancelled) return 'закрытие досье одновременно отменило выбор игрока';
+        if (FSUI.factionSeat !== null || FSUI.lobbyFactionId !== null || FSUI.drawerMounted) {
+            return 'досье осталось открытым после Escape';
+        }
+        return true;
+    });
+});
+
+screen('drawer-deck-visibility-1', 'публичный состав колоды виден всем, а отсутствующий серверный список не превращается в стартовую колоду чужого игрока', () => {
+    return withAltUI(() => {
+        const st = party('deck-visibility');
+        const ownerView = FS_RULES.view(st, 0), observerView = FS_RULES.view(st, 1);
+        const read = (view, seat) => {
+            FSUI.factionSeat = seat; FSUI.drawerTab = 'deck'; FSUI.drawerMounted = false;
+            const drawer = FSUI.renderFactionDrawer(view);
+            if (!drawer) return null;
+            return {
+                text: textsOf(drawer).join(' '),
+                rows: nodesWithClass(drawer, 'fs-upgrade-row').map(row => ({
+                    name: nodesWithClass(row, 'fs-upgrade-name').flatMap(textsOf).join(''),
+                    count: nodesWithClass(row, 'fs-deck-count').flatMap(textsOf).join(''),
+                })),
+            };
+        };
+        const owner = read(ownerView, 0), observer = read(observerView, 0);
+        if (!owner || !observer || !owner.rows.length) return 'публичная колода не отрисовалась';
+        if (JSON.stringify(owner.rows) !== JSON.stringify(observer.rows)) return 'серверный публичный состав колоды зависит от зрителя';
+        const hiddenView = JSON.parse(JSON.stringify(observerView));
+        delete hiddenView.players[0].decksCombatKnown;
+        const hidden = read(hiddenView, 0);
+        if (!hidden || hidden.rows.length || !/Состав колоды недоступен/.test(hidden.text)) {
+            return 'без server-known списка чужая колода не показана как недоступная';
+        }
+        if (hidden.rows.some(row => /×2/.test(row.count))) return 'fallback выдумал чужие карты';
+        const ownView = JSON.parse(JSON.stringify(ownerView));
+        delete ownView.players[0].decksCombatKnown;
+        const ownFallback = read(ownView, 0);
+        if (!ownFallback || !ownFallback.rows.length) return 'собственная старая партия потеряла fallback колоды';
+        const total = ownFallback.rows.reduce((n, row) => n + Number(String(row.count).replace(/\D/g, '')), 0);
+        if (total !== 10) return 'собственный fallback не даёт десять карт: ' + total;
+        return true;
+    });
+});
+
+screen('damage-unit-icons-1', 'цель урона показывает иконку отряда, включая жетон подкрепления, а не общий маркер', () => {
+    const st = FS_RULES.newBattleTest({ seed: 31, kind: 'ground', players: [
+        { faction: 'имперская-гвардия', name: 'Гвардия', id: 'p0' },
+        { faction: 'орки', name: 'Орки', id: 'p1' },
+    ], units: { 'гвардейцы': 2 }, foeUnits: { 'бойзы': 2 } });
+    for (const seat of [0, 1]) {
+        const result = FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: 1 });
+        if (!result.ok) return 'не удалось поставить подкрепление: ' + result.error;
+    }
+    st.combat.step = 'damage-defender';
+    st.combat.dice.attacker = ['att']; st.combat.dice.defender = [];
+    const game = Object.assign(Object.create(FS_GAME.prototype), {
+        state: FS_RULES.view(st, 1), damageTargets: [], mode: 'idle', hand: [],
+        net: { cmd: () => ({ ok: false }) },
+    });
+    const panel = { actions: [], status: '', title: '', text: '' };
+    game.panelCombat(game.state, panel);
+    const rows = panel.battle && panel.battle.damage && panel.battle.damage.rows || [];
+    const unit = st.units.find(u => u.seat === 1);
+    const unitRow = rows.find(row => row.id === unit.id);
+    const tokenRow = rows.find(row => row.id === 'reinforce-defender-0');
+    if (!unitRow || !tokenRow) return 'в панели урона нет модели или жетона подкрепления';
+    const unitDef = FS_RULES.unitOf(st, unit), tokenDef = FS_RULES.reinforceTokenDef(st, 'defender');
+    const unitIcon = FS_ICONS_SCREENS.unitIcon('орки', unit.unit, unitDef);
+    const tokenIcon = FS_ICONS_SCREENS.unitIcon('орки', tokenDef.id, tokenDef);
+    if (unitRow.unit?.faction !== 'орки' || unitRow.unit?.unit !== unit.unit) return 'у цели урона потеряна модель';
+    if (tokenRow.unit?.faction !== 'орки' || tokenRow.unit?.unit !== tokenDef.id) return 'у жетона урона потерян профиль отряда';
+    const picks = panel.actions.filter(action => action.kind === 'pick');
+    for (const row of [unitRow, tokenRow]) {
+        const expected = row === unitRow ? unitIcon : tokenIcon;
+        const action = picks.find(item => item.label === row.name && item.unit?.unit === row.unit.unit
+            && item.count === String(row.health));
+        if (!action || FSUI.actionIcon(action) !== expected) return 'кнопка цели урона не использует иконку ' + row.unit.unit;
+    }
+    const rendered = FSUI.renderBattle(panel.battle);
+    const icons = nodesWithClass(rendered, 'fs-battle-target-icon').map(node => node.getAttribute('data-icon'));
+    if (icons.filter(icon => icon === unitIcon).length < 2 || !icons.includes(tokenIcon)) {
+        return 'DOM цели урона показывает общие маркеры вместо иконок отрядов';
+    }
+    return true;
+});
+
+screen('action-guards-1', 'чужой ход не зажигает кольца и не принимает клики размещения и движения', () => {
+    const st = party('action-guards');
+    st.phase = 'planning'; st.turn = 0; st.order = null; st.combat = null;
+    const sent = [];
+    const waiting = Object.assign(Object.create(FS_GAME.prototype), {
+        state: FS_RULES.view(st, 1), mode: 'placeOrder', pending: { order: 'advance' }, selected: [],
+        app: {}, view: { metrics: {}, highlights: [], scene: { pick: () => ({ hit: true, pickedPoint: null,
+            pickedMesh: { metadata: { fs: 'area', system: st.systems[0].id, pos: st.systems[0].areas[0].pos } } }) } },
+        net: { cmd: cmd => { sent.push(cmd); } }, refresh: nothing,
+    });
+    const active = Object.assign(Object.create(FS_GAME.prototype), { state: FS_RULES.view(st, 0) });
+    if (waiting.canActNow()) return 'чужой игрок помечен активным';
+    if (!active.canActNow()) return 'активный игрок потерял право хода';
+    const saved = FS_VIEW.highlight;
+    let lit = 0;
+    try {
+        FS_VIEW.highlight = () => { lit++; };
+        waiting.highlightOrders();
+        if (lit) return 'чужой ход зажёг кольца размещения';
+        waiting.onClick(0, 0);
+        if (sent.length) return 'чужой клик по системе отправил команду: ' + JSON.stringify(sent[0]);
+        waiting.mode = 'move';
+        waiting.clickMove({ fs: 'unit', unit: 'not-yours' }, { system: st.systems[0].id, pos: st.systems[0].areas[0].pos });
+        if (sent.length) return 'чужой клик движения отправил команду';
+    } finally { FS_VIEW.highlight = saved; }
+    return true;
+});
+
+screen('question-rings-waiting-1', 'ожидающий игрок не видит кольца вопроса, а отвечающий видит все законные области', () => {
+    const st = party('question-waiting');
+    const sys = st.systems[0], area = sys.areas[0];
+    st.pending = { seat: 0, answerSeat: 0, question: { kind: 'areas', options: [{ system: sys.id, pos: area.pos }] } };
+    const make = seat => Object.assign(Object.create(FS_GAME.prototype), {
+        state: FS_RULES.view(st, seat), app: { location: { terrain: { heightAt: () => 0 } } },
+        view: { metrics: {}, highlights: [], scene: { pick: () => null } }, effectPick: [], effectDie: null,
+    });
+    const saved = { show: FS_VIEW.showSelection, high: FS_VIEW.highlight, disc: FS_VIEW.discAt };
+    let selected = [], highlighted = [];
+    try {
+        FS_VIEW.showSelection = (app, view, list) => { selected = list.slice(); };
+        FS_VIEW.highlight = (view, list) => { highlighted = list.slice(); };
+        FS_VIEW.discAt = () => ({ x: 1, y: 2, z: 3 });
+        make(1).updateQuestionMarkers();
+        if (selected.length || highlighted.length) return 'ожидающий игрок видит кольца чужого вопроса';
+        make(0).updateQuestionMarkers();
+        if (highlighted.length !== 1) return 'отвечающий игрок не видит законную область: ' + highlighted.length;
+    } finally { Object.assign(FS_VIEW, saved); }
+    return true;
+});
+
+screen('unit-chips-outside-combat-1', 'плашки существ работают вне боя: профиль и иконка отряда видны, выбор обновляется без изменения здоровья', () => {
+    const st = party('outside-chips');
+    st.combat = null; st.order = null; st.phase = 'operations'; st.turn = 0;
+    st.units = []; st.structures = []; st.objectives = []; st.storms = [];
+    const sys = st.systems[0], pos = (sys.areas.find(a => a.world) || sys.areas[0]).pos;
+    const guard = FS_RULES.addUnit(st, 0, 'гвардейцы', sys.id, pos);
+    const warrior = FS_RULES.addUnit(st, 1, 'воины', sys.id, pos);
+    return chipScene({}, ({ scene, view }) => {
+        view.unitPositions = new Map([[guard.id, { x: 20, y: 0, z: 20 }], [warrior.id, { x: 60, y: 0, z: 20 }]]);
+        view.markers = []; view.reinforceAnchors = [];
+        FS_VIEW.drawUnitChips(null, view, st);
+        if (view.unitChips.length !== 2) return 'вне боя нарисовано не все плашки: ' + view.unitChips.length;
+        for (const unit of [guard, warrior]) {
+            const item = view.unitChips.find(c => c.unitId === unit.id);
+            if (!item) return 'у отряда ' + unit.id + ' нет плашки вне боя';
+            const def = FS_RULES.unitOf(st, unit);
+            if (item.hp !== def.health || item.icon !== FS_ICONS_SCREENS.unitIcon(unit.faction, unit.unit, def)) {
+                return 'плашка вне боя показывает неверный профиль или иконку';
+            }
+        }
+        scene.render(); // update the real camera matrices before projecting chips
+        view.selectedUnitIds = [guard.id];
+        FS_VIEW.chipTick(view);
+        const index = view.unitChips.findIndex(c => c.unitId === guard.id);
+        const node = view.unitChipNodes[index], key = node && node.dataset.key;
+        if (!node || !/is-selected/.test(node.className)) return 'выбранная плашка не подсвечена: ' + JSON.stringify({ index, nodes: view.unitChipNodes.length, items: view.unitChips.length, selected: view.selectedUnitIds, className: node && node.className, display: node && node.style.display });
+        view.selectedUnitIds = [];
+        FS_VIEW.chipTick(view);
+        const after = view.unitChipNodes[index];
+        if (!after || after.dataset.key !== key || /is-selected/.test(after.className)) return 'выбор не обновился при неизменном ключе здоровья';
+        return true;
+    });
 });
 
 // ============================================================================

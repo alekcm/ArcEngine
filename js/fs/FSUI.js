@@ -41,6 +41,7 @@ const FSUI = {
     currentLobby: null,
     helpOpen: false,
     factionSeat: null,      // the seat of the open faction dossier, or null
+    lobbyFactionId: null,   // in the lobby the dossier is addressed by faction id
     drawerMounted: false,   // the slide-in animation plays once per opening
     /** @type {string} the open dossier tab: 'faction' | 'deck' | 'events' */
     drawerTab: 'faction',
@@ -95,11 +96,7 @@ const FSUI = {
         const clearAlt = () => { this.altKeys.clear(); this.setAltZoom(false); };
         window.addEventListener('keydown', e => {
             if (isAlt(e)) { e.preventDefault(); this.altKeys.add(e.code || e.key); this.setAltZoom(true); return; }
-            if (e.key === 'Escape' && !e.defaultPrevented && this.factionSeat != null) {
-                this.factionSeat = null;
-                this.drawerMounted = false;
-                if (this.renderState) this.update(this.renderState, this.renderCtx);
-            }
+            this.closeFactionDrawerOnEscape(e);
         });
         window.addEventListener('keyup', e => {
             if (isAlt(e)) { this.altKeys.delete(e.code || e.key); this.setAltZoom(this.altKeys.size > 0); }
@@ -154,6 +151,77 @@ const FSUI = {
         }
         node.textContent = String(name);
         return node;
+    },
+
+    // A unit action carries the catalogue identity, rather than a generic
+    // ground/ship mark. Resolve it here so the rules and the headless panel
+    // tests do not need a DOM or a canvas icon implementation.
+    actionIcon(action) {
+        const ref = action && action.unit;
+        if (ref && ref.faction && ref.unit && typeof FSIcons !== 'undefined' && FSIcons.unitIcon) {
+            return FSIcons.unitIcon(ref.faction, ref.unit, ref.def || null);
+        }
+        return action && action.icon;
+    },
+
+    unitIcon(factionId, unitId, def) {
+        if (typeof FSIcons === 'undefined' || !FSIcons.unitIcon) {
+            return def && def.type === 'ship' ? 'mark.ship' : 'mark.ground';
+        }
+        return FSIcons.unitIcon(factionId, unitId, def);
+    },
+
+    // Redraw the open dossier without leaving lobby mode. In a game this is the
+    // same update as before; in the lobby there is deliberately no game state
+    // to replace the room snapshot with.
+    refreshDrawer() {
+        if (this.currentLobby) this.renderModern(null, {});
+        else if (this.renderState) this.update(this.renderState, this.renderCtx);
+    },
+
+    closeFactionDrawer() {
+        this.factionSeat = null;
+        this.lobbyFactionId = null;
+        this.drawerMounted = false;
+        this.refreshDrawer();
+    },
+
+    // Escape belongs to the open drawer, not to the board underneath it. The
+    // game also listens for Escape to undo a march or cancel a choice, so mark
+    // the event as handled before closing the drawer. The game checks
+    // defaultPrevented: either listener may run first.
+    closeFactionDrawerOnEscape(e) {
+        if (!e || (e.key !== 'Escape' && e.code !== 'Escape')) return false;
+        if (this.factionSeat == null && !this.lobbyFactionId) return false;
+        if (e.preventDefault) e.preventDefault();
+        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+        else if (e.stopPropagation) e.stopPropagation();
+        this.closeFactionDrawer();
+        return true;
+    },
+
+    // Adapt a lobby faction to the small state-shaped input of the dossier.
+    // It contains public catalogue data only: no hand, deck order or private
+    // player state is invented for a room that has not started yet.
+    lobbyFactionState(factionId, player) {
+        const faction = FS_CATALOG.faction(factionId);
+        if (!faction) return null;
+        // Only identity and public catalogue data belong to a room. In
+        // particular, do not turn a lobby record into a player with an empty
+        // supply, a hand, or a deck that the server has not dealt yet.
+        const p = Object.assign({
+            seat: 0,
+            name: faction.name,
+            faction: faction.id,
+            color: faction.color,
+        }, player || {});
+        p.seat = 0;
+        p.faction = faction.id;
+        return {
+            phase: 'lobby', turn: null, seat: null, lobbyFaction: true,
+            players: [p], units: [], structures: [], systems: [],
+            order: null, combat: null, event: null,
+        };
     },
 
     // A tactic resolves immediately; a scheme is kept in the player's hand.
@@ -738,7 +806,7 @@ const FSUI = {
                 const button = this.el('button', 'fs-pick' + (a.selected ? ' is-selected' : '') + (off ? ' is-disabled' : '')); button.type = 'button';
                 if (off) button.disabled = true;
                 if (a.hint) button.title = a.hint;
-                if (a.icon) button.append(this.iconEl(a.icon, 'fs-pick-icon'));
+                if (a.icon || a.unit) button.append(this.iconEl(this.actionIcon(a), 'fs-pick-icon'));
                 button.append(this.el('span', 'fs-pick-label', a.label));
                 if (a.count != null) button.append(this.el('span', 'fs-pick-count', typeof a.count === 'number' ? a.count + '×' : a.count));
                 button.addEventListener('click', () => { if (!off && a.onClick) a.onClick(); });
@@ -749,7 +817,7 @@ const FSUI = {
         for (const a of chips) {
             const button = this.el('button', 'fs-chip' + (a.selected ? ' is-selected' : '')); button.type = 'button';
             if (a.hint) button.title = a.hint;
-            if (a.icon) button.append(this.iconEl(a.icon, 'fs-chip-icon'));
+            if (a.icon || a.unit) button.append(this.iconEl(this.actionIcon(a), 'fs-chip-icon'));
             button.append(this.el('span', 'fs-chip-label', a.label));
             if (a.count != null) button.append(this.el('span', 'fs-chip-count', typeof a.count === 'number' ? a.count + '×' : a.count));
             button.addEventListener('click', () => a.onClick && a.onClick());
@@ -759,7 +827,7 @@ const FSUI = {
         panel.append(actions);
         for (const a of primaries) {
             const button = this.el('button', 'fs-primary'); button.type = 'button';
-            button.append(this.iconEl(a.icon || 'ui.next', 'fs-primary-icon'), this.el('span', '', a.label));
+            button.append(this.iconEl(this.actionIcon(a) || 'ui.next', 'fs-primary-icon'), this.el('span', '', a.label));
             if (a.enabled === false) { button.disabled = true; button.classList.add('is-disabled'); }
             button.addEventListener('click', () => { if (a.enabled !== false && a.onClick) a.onClick(); });
             panel.append(button);
@@ -803,7 +871,8 @@ const FSUI = {
         if (this.factionSeat !== previous) this.drawerHandIndex = 0;
         if (this.factionSeat != null) this.drawerTab = 'faction';
         this.drawerMounted = false;
-        if (this.renderState) this.update(this.renderState, this.renderCtx);
+        this.lobbyFactionId = null;
+        this.refreshDrawer();
     },
 
     // The cubes combat card gives in a fight, printed one icon per cube —
@@ -856,9 +925,14 @@ const FSUI = {
     // which in the hand.
     renderDeckTab(body, state, seat, p) {
         body.append(this.el('div', 'fs-drawer-eyebrow', 'Боевая колода'));
-        const names = this.combatDeckKnown(p, true);
+        // The server may send the whole combat deck to every seat. If it does
+        // not, only the owner's own fallback is safe: an observer must not get
+        // an invented starter deck just because this tab was opened.
+        const own = Seat.of(state).isMe(seat);
+        const known = !!(p && Array.isArray(p.decksCombatKnown));
+        const names = this.combatDeckKnown(p, own);
         if (!names.length) {
-            body.append(this.el('div', 'fs-drawer-note', 'Колода пуста.'));
+            body.append(this.el('div', 'fs-drawer-note', known || own ? 'Колода пуста.' : 'Состав колоды недоступен.'));
             return;
         }
         const counts = new Map();
@@ -1054,7 +1128,8 @@ const FSUI = {
     // Opened by clicking a player — the «ХОД» pill of the active one, or a row
     // in the participants card.
     renderFactionDrawer(state) {
-        const seat = this.factionSeat;
+        const lobby = !!(state && state.lobbyFaction);
+        const seat = lobby ? 0 : this.factionSeat;
         if (seat == null || !state || !state.players || !state.players[seat]) { this.drawerMounted = false; return null; }
         const p = state.players[seat];
         const hasRules = typeof FS_RULES !== 'undefined';
@@ -1062,7 +1137,7 @@ const FSUI = {
             : FS_CATALOG.faction(p.faction);
         if (!faction) { this.drawerMounted = false; return null; }
         const color = p.color || faction.color || '#d8b873';
-        const supplyUnits = (p.supply && p.supply.units) || {};
+        const supplyUnits = lobby ? {} : ((p.supply && p.supply.units) || {});
         const units = faction.units || [];
         const supplyTotal = units.reduce((n, u) => n + (supplyUnits[u.id] || 0), 0);
         const totalMax = units.reduce((n, u) => n + (u.max || 0), 0);
@@ -1083,23 +1158,28 @@ const FSUI = {
         head.append(titles);
         const close = this.el('button', 'fs-drawer-close'); close.type = 'button'; close.title = 'Закрыть';
         close.append(this.iconEl('ui.close'));
-        close.addEventListener('click', () => { this.factionSeat = null; this.drawerMounted = false; this.update(this.renderState, this.renderCtx); });
+        close.addEventListener('click', () => this.closeFactionDrawer());
         head.append(close);
         drawer.append(head);
 
         // The dossier separates faction data, the current battle deck and the
         // full faction event set. Event order and another player's hand stay hidden.
-        const activeTab = ['deck', 'events'].includes(this.drawerTab) ? this.drawerTab : 'faction';
+        // A room has no dealt deck, hand or supply: its dossier is a public
+        // faction sheet, not a game-state sheet with invented counters.
+        const activeTab = lobby ? 'faction' : (['deck', 'events'].includes(this.drawerTab) ? this.drawerTab : 'faction');
         const tabs = this.el('div', 'fs-drawer-tabs');
         const me = Seat.of(state).me;
-        for (const [id, label] of [['faction', 'Фракция'], ['deck', 'Боевая колода'], ['events', 'События']]) {
+        const tabDefs = lobby
+            ? [['faction', 'Фракция']]
+            : [['faction', 'Фракция'], ['deck', 'Боевая колода'], ['events', 'События']];
+        for (const [id, label] of tabDefs) {
             const b = this.el('button', 'fs-drawer-tab' + (id === activeTab ? ' is-active' : ''));
             b.type = 'button';
             b.textContent = label;
             b.setAttribute('aria-pressed', id === activeTab ? 'true' : 'false');
             b.addEventListener('click', () => {
                 if (id === 'events' && seat !== me) this.drawerHandIndex = 0;
-                this.drawerTab = id; this.update(this.renderState, this.renderCtx);
+                this.drawerTab = id; this.refreshDrawer();
             });
             tabs.append(b);
         }
@@ -1126,14 +1206,14 @@ const FSUI = {
 
         const unitsHead = this.el('div', 'fs-drawer-eyebrow is-row');
         unitsHead.append(this.el('span', '', 'Отряды'));
-        unitsHead.append(this.el('span', 'fs-drawer-col', 'в резерве'));
+        unitsHead.append(this.el('span', 'fs-drawer-col', lobby ? 'профиль' : 'в резерве'));
         body.append(unitsHead);
         const list = this.el('div', 'fs-unit-list');
         for (const def of units) {
             const count = supplyUnits[def.id] || 0;
             const row = this.el('div', 'fs-unit-row');
             const icon = this.el('div', 'fs-unit-ico');
-            icon.append(this.iconEl(def.type === 'ship' ? 'mark.ship' : 'mark.ground'));
+            icon.append(this.iconEl(this.unitIcon(faction.id, def.id, def), 'fs-unit-ico-svg'));
             const main = this.el('div', 'fs-unit-main');
             const nameLine = this.el('div', 'fs-unit-name');
             nameLine.append(this.el('span', '', def.name || ''));
@@ -1145,13 +1225,16 @@ const FSUI = {
                 stats.append(cell);
             }
             main.append(nameLine, stats);
+        if (!lobby) {
             const cnt = this.el('div', 'fs-unit-count');
             cnt.append(this.el('b', '', String(count)));
             cnt.append(this.el('span', '', '/' + (def.max != null ? def.max : 0)));
             row.append(icon, main, cnt);
-            list.append(row);
-        }
-        body.append(list);
+        } else row.append(icon, main);
+        list.append(row);
+    }
+    body.append(list);
+    if (!lobby) {
         const total = this.el('div', 'fs-drawer-total');
         total.append(document.createTextNode('В резерве: '));
         total.append(this.el('b', '', String(supplyTotal)));
@@ -1159,20 +1242,25 @@ const FSUI = {
         total.append(this.el('b', '', String(totalMax)));
         total.append(document.createTextNode(' возможных по снабжению'));
         body.append(total);
+    } else {
+        body.append(this.el('div', 'fs-drawer-note', 'Профили отрядов и улучшения — из каталога фракции; партия ещё не началась.'));
+    }
 
         // The upgrade cards of the faction — every one of them, bought or not:
         // the count of affordable and locked stays visible at a glance.
         const ORDER_ICONS = { advance: 'order.advance', deploy: 'order.deploy', strategize: 'order.strategize', dominate: 'order.dominate', orbital: 'ui.storm' };
-        const level = hasRules && FS_RULES.commandLevel ? FS_RULES.commandLevel(state, seat) : 0;
-        const materiel = p.materiel || 0;
-        const upgradesHave = new Set((p.upgrades || []).map(u => u.name));
+        // A lobby has no command level or materiel spent yet. The catalogue is
+        // shown as reference, not as a set of purchases the player cannot afford.
+        const level = lobby ? 0 : (hasRules && FS_RULES.commandLevel ? FS_RULES.commandLevel(state, seat) : 0);
+        const materiel = lobby ? 0 : (p.materiel || 0);
+        const upgradesHave = lobby ? new Set() : new Set((p.upgrades || []).map(u => u.name));
         const combatHave = {};
-        for (const n of this.combatDeckKnown(p, Seat.of(state).isMe(seat))) combatHave[n] = (combatHave[n] || 0) + 1;
+        if (!lobby) for (const n of this.combatDeckKnown(p, Seat.of(state).isMe(seat))) combatHave[n] = (combatHave[n] || 0) + 1;
         const mkStatic = (card, isCombat) => {
             const kl = card.kl != null ? card.kl : 0;
             const cost = card.cost != null ? card.cost : 0;
-            const owned = isCombat ? (combatHave[card.name] || 0) >= 2 : upgradesHave.has(card.name);
-            const locked = !owned && (kl > level || cost > materiel);
+            const owned = !lobby && (isCombat ? (combatHave[card.name] || 0) >= 2 : upgradesHave.has(card.name));
+            const locked = !lobby && !owned && (kl > level || cost > materiel);
             const row = this.el('div', 'fs-upgrade-row is-static' + (locked ? ' is-locked' : '') + (owned ? ' is-owned' : ''));
             const ico = this.el('span', 'fs-upgrade-ico');
             if (isCombat) {
@@ -1391,8 +1479,9 @@ const FSUI = {
             for (const row of battle.damage.rows || []) {
                 const item = this.el('div', 'fs-battle-target'
                     + (row.destroyed ? ' is-dead' : row.demoralised ? ' is-routed' : row.selected ? ' is-picked' : ''));
-                item.append(this.iconEl(row.kind === 'structure' ? 'mark.bastion'
-                    : row.type === 'ship' ? 'mark.ship' : 'mark.ground', 'fs-battle-target-icon'));
+                const targetIcon = row.kind === 'structure' ? 'mark.bastion'
+                    : (this.actionIcon(row) || (row.type === 'ship' ? 'mark.ship' : 'mark.ground'));
+                item.append(this.iconEl(targetIcon, 'fs-battle-target-icon'));
                 item.append(this.el('span', 'fs-battle-target-name', row.name));
                 item.append(this.el('span', 'fs-battle-target-health', String(row.health)));
                 if (row.first) item.append(this.el('span', 'fs-battle-target-state', 'первым'));
@@ -1704,7 +1793,7 @@ const FSUI = {
             const count = Number(token.count) || 0;
             const item = this.el('span', 'fs-token' + (count ? '' : ' is-zero'));
             item.title = token.label || '';
-            item.append(this.iconEl(token.icon || 'icon.any', 'fs-token-ico'));
+            item.append(this.iconEl(this.actionIcon(token) || 'icon.any', 'fs-token-ico'));
             item.append(this.el('b', 'fs-token-num', String(count)));
             strip.append(item);
         }
@@ -1720,7 +1809,7 @@ const FSUI = {
         for (const item of hand) {
             const button = this.el('button', 'fs-hand-card' + (item.selected ? ' is-selected' : '')); button.type = 'button';
             if (item.hint) button.title = item.hint;
-            button.append(this.iconEl(item.icon || 'ui.card', 'fs-hand-icon'));
+            button.append(this.iconEl(this.actionIcon(item) || 'ui.card', 'fs-hand-icon'));
             button.append(this.el('span', 'fs-hand-count', (Number(item.count) || 1) + '×'));
             const text = this.el('span', 'fs-hand-text');
             text.append(this.el('span', 'fs-hand-name', item.label));
@@ -1979,6 +2068,26 @@ const FSUI = {
             // The same printed crest as on the faction's tokens and cards: a
             // letter in a circle told the players nothing about the army.
             const crest = this.iconEl(typeof FSIcons !== 'undefined' ? FSIcons.factionSigil(f.id) : '', 'fs-faction-crest');
+            // The crest opens the same dossier as the in-game participant pill;
+            // the tile itself keeps its original «choose this faction» action.
+            crest.classList.add('is-clickable');
+            crest.setAttribute('role', 'button');
+            crest.setAttribute('tabindex', '0');
+            crest.setAttribute('aria-label', 'Отряды и способность фракции ' + (f.name || f.id));
+            crest.title = 'Отряды и способность фракции ' + (f.name || f.id);
+            const openDossier = ev => {
+                if (ev && ev.stopPropagation) ev.stopPropagation();
+                if (ev && ev.preventDefault) ev.preventDefault();
+                this.lobbyFactionId = f.id;
+                this.factionSeat = 0;
+                this.drawerTab = 'faction';
+                this.drawerMounted = false;
+                this.refreshDrawer();
+            };
+            crest.addEventListener('click', openDossier);
+            crest.addEventListener('keydown', ev => {
+                if (ev && (ev.key === 'Enter' || ev.key === ' ')) openDossier(ev);
+            });
             // A ready player has locked his choice; the grid says so instead of
             // silently ignoring the click.
             const state = mine ? (info.ready ? 'Выбрана вами · готов' : 'Выбрана вами') + (others.length ? ' · и ' + others.join(', ') : '')
@@ -2073,6 +2182,13 @@ const FSUI = {
             : 'Тест играется одним человеком: оба места за вами, интерфейс показывает, чей сейчас ход. Обновите страницу, чтобы вернуться к выбору режима.');
         body.append(foot);
         card.append(body); overlay.append(card); root.append(overlay);
+        if (this.lobbyFactionId) {
+            const lobbyPlayer = lobbyPlayers.find(p => p.faction === this.lobbyFactionId);
+            const drawerState = this.lobbyFactionState(this.lobbyFactionId, lobbyPlayer);
+            const drawer = drawerState && this.renderFactionDrawer(drawerState);
+            if (drawer) root.append(drawer);
+            else this.lobbyFactionId = null;
+        }
         // Put the lobby back where it was: a settings change must not scroll
         // the faction list out from under the pointer.
         const keep = this.lobbyScrollTop || 0;
@@ -2666,6 +2782,11 @@ const FSUI = {
     // -----------------------------------------------------------------------
     lobby(info, onFaction, onName) {
         this.mount();
+        if (!this.currentLobby) {
+            this.lobbyFactionId = null;
+            this.factionSeat = null;
+            this.drawerMounted = false;
+        }
         this.currentLobby = Object.assign({}, info, { onFaction, onName });
         this.renderModern(null, {});
         this.clearAdded();
@@ -2716,7 +2837,16 @@ const FSUI = {
     update(state, ctx) {
         this.hidePeek();
         this.lastCtx = ctx;
+        const leavingLobby = !!this.currentLobby;
         this.currentLobby = null;
+        this.lobbyFactionId = null;
+        // A dossier opened from a room tile belongs to that room. Do not let it
+        // leak into the first game render as an in-game participant dossier.
+        if (leavingLobby) {
+            this.factionSeat = null;
+            this.drawerMounted = false;
+            this.drawerTab = 'faction';
+        }
         this.renderModern(state, ctx);
         this.clearAdded();
         const me = Seat.of(state).player;

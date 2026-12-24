@@ -627,6 +627,294 @@ const FS_SHAPES = {
     },
 };
 
+// --- the printed silhouettes of the units ---------------------------------
+// A unit is not just a ground/ship marker in the interface. Every sheet has its
+// own little badge: the faction blazon is a faint printed background, while the
+// foreground silhouette names the kind of army (infantry, vehicle, Titan,
+// monster, ship and so on). The badges are vectors too, so the same drawing is
+// used by the DOM panels, the chips and canvas textures.
+const FS_UNIT_ICON_GLYPHS = {
+    'имперская-гвардия': {
+        'гвардейцы': 'infantry', 'крейсеры': 'ship', 'огрины': 'brute',
+        'танки-леман-русс': 'tank', 'линкоры': 'battleship', 'титаны': 'titan',
+    },
+    'некроны': {
+        'воины': 'skeleton', 'крейсеры-жнец': 'reaper', 'бессмертные': 'skeleton-elite',
+        'монолиты': 'monolith', 'корабли-гробницы': 'tomb', 'ктан': 'entity',
+    },
+    'тираниды': {
+        'гаунты': 'swarm', 'пожиратели': 'monster-ship', 'воины': 'monster-warrior',
+        'карнифексы': 'monster-carnifex', 'корабли-ульи': 'hive', 'био-титаны': 'monster-titan',
+    },
+    'эльдары': {
+        'аспектные-воины': 'infantry', 'фрегаты-класса-хелебор': 'ship',
+        'призрачные-стражи': 'wraith', 'гравитанки-сокол': 'falcon',
+        'исследователи-пустоты': 'scanner', 'боевые-титаны-класса-варлок': 'titan',
+    },
+    'космодесант-хаоса': {
+        'культисты': 'infantry', 'эсминцы-класса-иконоборец': 'ship',
+        'космодесант-хаоса': 'elite', 'хелбруты': 'brute',
+        'отвратительные-тяжелые-крейсеры': 'battleship', 'титаны-хаоса-класса-налетчик': 'titan',
+    },
+    'орки': {
+        'бойзы': 'ork-infantry', 'атакующие-корабли-класса-натиск': 'ship',
+        'нобзы': 'ork-brute', 'батлвагоны': 'tank', 'килл-круизеры': 'battleship',
+        'гарганты': 'monster-titan',
+    },
+    'космодесант': {
+        'скауты': 'infantry', 'ударные-крейсера': 'ship', 'космодесант': 'elite',
+        'ленд-рейдеры': 'vehicle', 'боевые-баржи': 'battleship', 'титаны-класса-варлорд': 'titan',
+    },
+    'империя-тау': {
+        'воины-огня': 'infantry', 'крейсеры-защитник': 'ship', 'бронекостюмы': 'elite',
+        'танки-рыба-молот': 'tank', 'линкоры-хранитель': 'battleship',
+        'бронекостюмы-превосходство': 'elite2',
+    },
+    'инквизиция': {
+        'инквизиторские-штурмовики': 'infantry', 'инквизиторские-крейсеры': 'ship',
+        'караул-смерти': 'elite', 'вилькирии': 'vehicle', 'черные-корабли': 'battleship',
+        'рыцари-немезиды': 'titan',
+    },
+    'темные-эльдары': {
+        'каббалиты-воины': 'infantry', 'крейсеры-пыток': 'ship', 'ведьмы': 'wraith',
+        'опустошители': 'vehicle', 'гаснущие-солнца': 'battleship',
+    },
+    'сестры-битвы': {
+        'сестры-ренетентии': 'infantry', 'легкие-крейсеры-непокорный': 'ship',
+        'сестры-битвы': 'elite', 'танки-экзорцист': 'tank',
+        'гранд-крейсеры-месть': 'battleship', 'живая-святая': 'entity',
+    },
+    'адептус-механикус': {
+        'скитарии': 'infantry', 'крепкие-крейсеры': 'ship', 'катафроны': 'cog-titan',
+        'онагры': 'vehicle', 'боевые-ковчеги': 'battleship', 'тяжелые-титаны': 'titan',
+    },
+};
+
+// A definition can be supplied by a caller before FS_CATALOG is available (the
+// icon file is deliberately loaded first). Keep that small registry as a
+// fallback; normal calls resolve the printed definition from the catalogue.
+const FS_UNIT_ICON_DEFS = new Map();
+
+function fsUnitIconSpec(name) {
+    const key = String(name || '').replace(/^unit\./, '');
+    const registered = FS_UNIT_ICON_DEFS.get(name);
+    if (registered) return registered;
+    if (typeof FS_CATALOG === 'undefined' || !FS_CATALOG) return null;
+    for (const faction of FS_CATALOG.factions) {
+        const prefix = faction.id + '.';
+        if (!key.startsWith(prefix)) continue;
+        const unitId = key.slice(prefix.length);
+        const def = FS_CATALOG.unit(faction.id, unitId);
+        if (def) return { factionId: faction.id, unitId, def };
+    }
+    return null;
+}
+
+// Put a faint copy of the faction's printed blazon behind the unit silhouette.
+// It is transformed as data, not embedded as another SVG: canvas and DOM use
+// exactly the same parts and the icon remains sharp at every size.
+function fsUnitCrestParts(factionId) {
+    const key = FS_FACTION_SIGILS[factionId];
+    const make = key && FS_SHAPES[key];
+    if (!make) return [];
+    const source = make();
+    const k = 0.88;
+    return (source.parts || []).map(part => {
+        const out = Object.assign({}, part);
+        if (part.pts) out.pts = part.pts.map(p => [16 + (p[0] - 16) * k, 16 + (p[1] - 16) * k]);
+        if (part.x != null) out.x = 16 + (part.x - 16) * k;
+        if (part.y != null) out.y = 16 + (part.y - 16) * k;
+        if (part.r != null) out.r = part.r * k;
+        if (part.width != null) out.width = part.width * k;
+        if (part.ring != null) out.ring = part.ring * k;
+        if (part.stroke != null) out.stroke = part.stroke * k;
+        out.alpha = (part.alpha == null ? 1 : part.alpha) * 0.30;
+        return out;
+    });
+}
+
+// The foreground is intentionally a small set of readable tabletop silhouettes,
+// not a collection of font glyphs or emoji. Aliases keep related units distinct
+// without turning every badge into a different arbitrary drawing.
+function fsUnitGlyphParts(kind) {
+    const p = (pts, fill, alpha) => ({ t: 'p', pts, fill: fill || 'paper', alpha });
+    const l = (pts, width, fill, alpha) => ({ t: 'l', pts, width: width || 2, fill: fill || 'paper', alpha });
+    const c = (x, y, r, fill, alpha) => ({ t: 'c', x, y, r, fill: fill || 'paper', alpha });
+    const ring = (x, y, r, width, fill) => ({ t: 'c', x, y, r, fill: 'none', ring: width || 1.5, stroke: fill || 'main', alpha: 1 });
+    const infantry = elite => [
+        c(16, 7.8, 3.1),
+        p([[11.2, 12], [20.8, 12], [22.8, 20.5], [19.2, 24], [12.8, 24], [9.2, 20.5]]),
+        l([[13.2, 23], [11.2, 28]], 2.4), l([[18.8, 23], [20.8, 28]], 2.4),
+        l([[20, 14], [28, 11]], 2.2, 'main'),
+        ...(elite ? [
+            p([[8.8, 12.5], [12.2, 11.5], [13.2, 16], [9.4, 17]], 'main'),
+            p([[23.2, 12.5], [19.8, 11.5], [18.8, 16], [22.6, 17]], 'main'),
+            p([[16, 14], [17.2, 16.2], [19.4, 16.5], [17.8, 18.2], [18.2, 20.4], [16, 19.3], [13.8, 20.4], [14.2, 18.2], [12.6, 16.5], [14.8, 16.2]], 'main'),
+        ] : []),
+    ];
+    const ship = heavy => [
+        p([[16, 3.8], [22.8, 15.8], [28.2, 22.8], [16, 19.8], [3.8, 22.8], [9.2, 15.8]]),
+        p([[9.2, 15.8], [3.8, 22.8], [12.8, 20.8]], 'main'),
+        p([[22.8, 15.8], [28.2, 22.8], [19.2, 20.8]], 'main'),
+        c(12.2, 21.8, 1.7, 'dark'), c(19.8, 21.8, 1.7, 'dark'),
+        ...(heavy ? [
+            p([[10, 11], [22, 11], [24, 16], [8, 16]], 'main'),
+            c(11.2, 13.2, 1.5, 'paper'), c(20.8, 13.2, 1.5, 'paper'),
+            l([[16, 8], [16, 18]], 1.4, 'dark'),
+        ] : [p([[12.8, 12], [19.2, 12], [21, 17], [11, 17]], 'main')]),
+    ];
+    const titan = cog => [
+        p([[11.2, 13], [14.2, 13], [13.2, 27], [9.2, 27]], 'paper'),
+        p([[17.8, 13], [20.8, 13], [22.8, 27], [18.8, 27]], 'paper'),
+        p([[10.2, 8], [21.8, 8], [24, 18], [20, 22], [12, 22], [8, 18]], 'paper'),
+        c(16, 5.8, 2.8, 'paper'),
+        l([[9.2, 11], [4.8, 20]], 3, 'main'), l([[22.8, 11], [27.2, 20]], 3, 'main'),
+        l([[20, 13], [28, 9]], 2.2, 'main'),
+        ...(cog ? [ring(16, 15.5, 5.2, 1.3, 'main'), c(16, 15.5, 2, 'dark')] : []),
+    ];
+    const monster = () => [
+        p([[10, 12], [20, 10], [25, 16], [21, 23], [12, 24], [7, 18]]),
+        c(20.8, 9.2, 3.2),
+        l([[8, 15], [3, 11]], 2.4, 'main'), l([[8, 19], [3, 23]], 2.4, 'main'),
+        l([[22, 20], [28, 25]], 2.4, 'main'), l([[18, 23], [20, 29]], 2.2, 'main'),
+        p([[12, 11], [10, 5], [14, 9]], 'main'), p([[19, 10], [23, 4], [23, 11]], 'main'),
+        c(21.5, 8.5, .8, 'dark'),
+    ];
+    const skeleton = elite => [
+        c(16, 8, 4.2), p([[12.2, 11], [19.8, 11], [18.8, 15], [13.2, 15]], 'paper'),
+        c(14.4, 7.8, 1, 'dark'), c(17.6, 7.8, 1, 'dark'),
+        p([[14.8, 10], [17.2, 10], [16, 12]], 'dark'),
+        l([[13, 15], [10, 23]], 2.2), l([[19, 15], [22, 23]], 2.2),
+        l([[11, 17], [21, 17]], 1.4, 'main'), l([[10, 20], [22, 20]], 1.4, 'main'),
+        l([[13, 22], [10, 28]], 2.2), l([[19, 22], [22, 28]], 2.2),
+        ...(elite ? [p([[8, 13], [12, 11], [13, 16], [9, 17]], 'main'), p([[24, 13], [20, 11], [19, 16], [23, 17]], 'main')] : []),
+    ];
+    switch (kind) {
+        case 'infantry': return infantry(false);
+        case 'elite': return infantry(true);
+        case 'elite2': return infantry(true).concat([ring(16, 16, 5.5, 1, 'main')]);
+        case 'ork-infantry': return infantry(false).concat([
+            p([[12.8, 9], [10.8, 12], [14, 11]], 'main'), p([[19.2, 9], [21.2, 12], [18, 11]], 'main'),
+        ]);
+        case 'brute': return [
+            c(16, 7.5, 4), p([[9, 12], [23, 12], [26, 22], [20, 25], [12, 25], [6, 22]]),
+            l([[9, 14], [3, 21]], 3.4, 'main'), l([[23, 14], [29, 21]], 3.4, 'main'),
+            l([[12, 24], [10, 29]], 3), l([[20, 24], [22, 29]], 3),
+            p([[12.5, 6], [10, 2], [15, 5]], 'main'), p([[19.5, 6], [22, 2], [17, 5]], 'main'),
+            c(14.2, 7.2, .8, 'dark'), c(17.8, 7.2, .8, 'dark'),
+        ];
+        case 'ork-brute': return [
+            c(16, 8, 4.4), p([[8, 13], [24, 13], [27, 23], [20, 26], [12, 26], [5, 23]]),
+            l([[8, 15], [2, 20]], 4, 'main'), l([[24, 15], [30, 20]], 4, 'main'),
+            l([[12, 25], [9, 30]], 3.2), l([[20, 25], [23, 30]], 3.2),
+            p([[12, 7], [9, 2], [15, 5]], 'main'), p([[20, 7], [23, 2], [17, 5]], 'main'),
+            c(14, 8, .9, 'dark'), c(18, 8, .9, 'dark'),
+        ];
+        case 'tank': return [
+            p([[5, 19], [27, 19], [27, 27], [5, 27]], 'main'),
+            p([[7, 13], [25, 13], [28, 20], [4, 20]]),
+            p([[11, 9], [21, 9], [23, 15], [9, 15]], 'paper'),
+            l([[20, 11], [29, 11]], 2.5, 'main'),
+            c(10, 23, 2, 'dark'), c(16, 23, 2, 'dark'), c(22, 23, 2, 'dark'),
+        ];
+        case 'vehicle': return [
+            p([[5, 16], [27, 16], [24, 24], [8, 24]]),
+            p([[10, 10], [22, 10], [24, 17], [8, 17]], 'main'),
+            l([[20, 12], [29, 12]], 2.4, 'paper'),
+            c(10, 22, 2.2, 'dark'), c(22, 22, 2.2, 'dark'),
+            l([[9, 24], [7, 29]], 2), l([[23, 24], [25, 29]], 2),
+        ];
+        case 'falcon': return [
+            p([[5, 18], [16, 10], [27, 18], [16, 24]]),
+            p([[16, 10], [5, 4], [9, 15]], 'main'), p([[16, 10], [27, 4], [23, 15]], 'main'),
+            c(16, 17, 3, 'dark'), l([[16, 20], [16, 28]], 2, 'paper'),
+        ];
+        case 'titan': return titan(false);
+        case 'cog-titan': return titan(true);
+        case 'ship': return ship(false);
+        case 'battleship': return ship(true);
+        case 'reaper': return ship(false).concat([
+            l([[25, 5], [29, 12], [25, 18]], 1.8, 'main'), l([[25, 5], [21, 11]], 1.8, 'main'),
+        ]);
+        case 'tomb': return ship(true).concat([
+            ring(16, 9, 3.2, 1.2, 'main'), l([[16, 12], [16, 20]], 1.5, 'main'),
+            l([[13, 15], [19, 15]], 1.5, 'main'),
+        ]);
+        case 'monster-ship': return ship(false).concat([
+            l([[5, 8], [10, 13]], 2, 'main'), l([[27, 8], [22, 13]], 2, 'main'),
+            p([[13, 7], [16, 2], [19, 7]], 'main'),
+        ]);
+        case 'hive': return ship(true).concat([
+            p([[8, 8], [4, 3], [12, 6]], 'main'), p([[24, 8], [28, 3], [20, 6]], 'main'),
+            c(16, 8, 2.2, 'dark'),
+        ]);
+        case 'scanner': return ship(false).concat([
+            ring(16, 9, 4.5, 1.2, 'main'), l([[16, 9], [22, 4]], 1.4, 'main'), c(22, 4, 1, 'main'),
+        ]);
+        case 'monster': return monster();
+        case 'monster-warrior': return monster().concat([
+            // A warrior is the smaller, many-legged form; Carnifex keeps the
+            // heavier claw and armour of its own printed silhouette.
+            l([[10, 18], [4, 26]], 1.8, 'main'), l([[21, 19], [27, 27]], 1.8, 'main'),
+        ]);
+        case 'monster-carnifex': return monster().concat([
+            p([[21, 14], [30, 11], [28, 20], [23, 22]], 'main'),
+            p([[9, 13], [4, 9], [6, 17]], 'main'),
+        ]);
+        case 'monster-titan': return monster().concat([
+            p([[10, 22], [13, 22], [11, 30], [8, 30]], 'main'), p([[19, 22], [22, 22], [24, 30], [21, 30]], 'main'),
+        ]);
+        case 'swarm': return [
+            c(10, 10, 3), c(21, 9, 3), c(15, 18, 3.4), c(25, 20, 2.6), c(7, 22, 2.6),
+            l([[8, 12], [5, 17]], 1.6, 'main'), l([[20, 11], [24, 15]], 1.6, 'main'),
+            l([[13, 20], [10, 27]], 1.6, 'main'), l([[17, 20], [21, 27]], 1.6, 'main'),
+        ];
+        case 'skeleton': return skeleton(false);
+        case 'skeleton-elite': return skeleton(true);
+        case 'monolith': return [
+            p([[11, 28], [13, 5], [19, 3], [22, 28]], 'paper'),
+            p([[14, 8], [19, 7], [20, 22], [14, 23]], 'main'),
+            ring(16.5, 14, 3.2, 1.1, 'paper'), l([[16.5, 17], [16.5, 23]], 1.4, 'paper'),
+        ];
+        case 'wraith': return [
+            p([[16, 4], [23, 11], [25, 27], [19, 23], [16, 29], [13, 23], [7, 27], [9, 11]]),
+            c(16, 10, 3.2, 'dark'), c(14.8, 9.5, .7, 'paper'), c(17.2, 9.5, .7, 'paper'),
+            l([[9, 14], [3, 20]], 2.2, 'main'), l([[23, 14], [29, 20]], 2.2, 'main'),
+        ];
+        case 'entity': return [
+            ring(16, 15, 11, 1.4, 'main'), c(16, 8, 3), p([[11, 12], [21, 12], [23, 25], [9, 25]]),
+            l([[11, 14], [5, 21]], 2, 'paper'), l([[21, 14], [27, 21]], 2, 'paper'),
+            c(14.8, 7.8, .7, 'dark'), c(17.2, 7.8, .7, 'dark'),
+        ];
+        case 'cog': return [
+            p(ringPolygon(16, 16, 14, 10, 8), 'main'), c(16, 16, 8, 'dark'),
+            c(16, 14, 4), p([[12, 17], [20, 17], [19, 25], [13, 25]], 'paper'),
+            c(14.5, 13.5, .8, 'dark'), c(17.5, 13.5, .8, 'dark'),
+        ];
+        default: return infantry(false);
+    }
+}
+
+function fsUnitShape(name) {
+    const spec = fsUnitIconSpec(name);
+    if (!spec) return null;
+    const faction = typeof FS_CATALOG !== 'undefined' && FS_CATALOG ? FS_CATALOG.faction(spec.factionId) : null;
+    const def = spec.def || (faction && faction.units.find(u => u.id === spec.unitId));
+    const color = (faction && faction.color) || '#d8b873';
+    const kind = (FS_UNIT_ICON_GLYPHS[spec.factionId] || {})[spec.unitId]
+        || (def && def.type === 'ship' ? 'ship' : 'infantry');
+    return {
+        color,
+        parts: [
+            { t: 'c', x: 16, y: 16, r: 15.2, fill: '#0b1117', alpha: .94 },
+            ...fsUnitCrestParts(spec.factionId),
+            { t: 'c', x: 16, y: 16, r: 11.4, fill: '#0b1117', alpha: .68 },
+            { t: 'c', x: 16, y: 16, r: 14.7, fill: 'none', ring: 1.25, stroke: 'main' },
+            ...fsUnitGlyphParts(kind),
+        ],
+    };
+}
+
 // The id of a faction in the data → the key of its blazon.
 const FS_FACTION_SIGILS = {
     'имперская-гвардия': 'faction.guard',
@@ -711,9 +999,10 @@ function ringPolygon(cx, cy, outer, inner, teeth) {
 const FSIcons = {
     color: FS_ICON_COLOR,
     shape(name) {
-        const make = FS_SHAPES[name];
+        const make = FS_SHAPES[name] || (/^unit\./.test(String(name || '')) ? () => fsUnitShape(name) : null);
         if (!make) return null;
         const s = make();
+        if (!s) return null;
         s.parts = s.parts || [];
         return s;
     },
@@ -721,6 +1010,18 @@ const FSIcons = {
     /** The blazon of a faction by its data id, with the guard's eagle as fallback. */
     factionSigil(factionId) {
         return FS_FACTION_SIGILS[factionId] || 'faction.guard';
+    },
+
+    /** A thematic printed badge for one unit of a faction. */
+    unitIcon(factionId, unitId, def) {
+        const name = 'unit.' + factionId + '.' + unitId;
+        const printed = def || (typeof FS_CATALOG !== 'undefined' && FS_CATALOG
+            ? FS_CATALOG.unit(factionId, unitId) : null);
+        if (!printed && !FS_UNIT_ICON_DEFS.has(name)) {
+            return printed && printed.type === 'ship' ? 'mark.ship' : 'mark.ground';
+        }
+        FS_UNIT_ICON_DEFS.set(name, { factionId, unitId, def: printed });
+        return name;
     },
 
     resolve(part, base, opts) {

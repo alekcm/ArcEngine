@@ -4922,9 +4922,7 @@ const FSView = {
         view.unitChips = view.unitChips || [];
         view.unitChips.length = 0;
         const c = state.combat;
-        if (!c) return;
         const items = [];
-        const field = BattleField.of(c);
         // A model's imported origin can be away from its visible geometry,
         // especially after turning to face the opponent. Keep the actual root
         // so the chip follows the miniature, not that arbitrary origin.
@@ -4935,35 +4933,52 @@ const FSView = {
             if (meta.fs === 'unit' && meta.unit != null) roots.set(meta.unit, mesh);
             if (meta.fs === 'token' && meta.reinforceId) roots.set(meta.reinforceId, mesh);
         }
-        for (const u of state.units) {
-            if (!field.holds(u)) continue;
-            const def = FS_RULES.unitOf(state, u);
+        const iconFor = (faction, unit, def, fallbackType) => {
+            if (typeof FSIcons !== 'undefined' && FSIcons.unitIcon && faction && unit) {
+                return FSIcons.unitIcon(faction, unit, def);
+            }
+            return fallbackType === 'ship' ? 'mark.ship' : 'mark.ground';
+        };
+        const field = c ? BattleField.of(c) : null;
+        for (const u of (state.units || [])) {
+            // Outside a battle every miniature keeps its printed plaque. During
+            // a battle only the fighters of the contested sector are listed;
+            // the other armies must not appear to be participants in the fight.
+            if (field && !field.holds(u)) continue;
+            const def = typeof FS_RULES !== 'undefined' ? FS_RULES.unitOf(state, u) : null;
             if (!def) continue;
             const p = view.unitPositions && view.unitPositions.get(u.id);
             if (!p) continue;
             // The base is the rulebook health of THIS piece — never the seat:
             // a seat number (0/1) as the base printed every chip as one heart.
-            const hp = CombatDamage.of(c).health(u.seat, def.health || 1);
+            // Outside combat there are no combat-card modifiers yet.
+            const hp = c ? CombatDamage.of(c).health(u.seat, def.health || 1) : (def.health || 1);
             items.push({
                 key: u.id + ':' + hp + ':' + (u.routed ? 1 : 0) + ':' + (def.morale || 0),
                 x: p.x, y: p.y + 1, z: p.z, root: roots.get(u.id),
                 hp, morale: u.routed ? 0 : (def.morale || 0),
                 routed: !!u.routed,
                 label: def.name || 'Отряд',
+                icon: iconFor(u.faction, u.unit, def, def.type),
+                unit: { faction: u.faction, unit: u.unit }, unitId: u.id,
             });
         }
-        for (const slot of (view.reinforceAnchors || [])) {
-            const seat = CombatSides.seatOf(c, slot.side);
+        if (c) for (const slot of (view.reinforceAnchors || [])) {
             const def0 = typeof FS_RULES !== 'undefined'
                 ? FS_RULES.reinforceTokenDef(state, slot.side) : null;
             const hp = typeof FS_RULES !== 'undefined'
                 ? FS_RULES.reinforceTokenHealth(state, slot.side) : (def0 ? def0.health : 1);
+            const seat = CombatSides.seatOf(c, slot.side);
+            const faction = seat != null && state.players[seat] ? state.players[seat].faction : null;
             items.push({
                 key: 'rein:' + slot.side + ':' + slot.index + ':' + hp + ':' + (slot.routed ? 1 : 0),
                 x: slot.x, y: slot.y + 1, z: slot.z, root: roots.get('reinforce-' + slot.side + '-' + slot.index),
                 hp, morale: slot.routed ? 0 : (def0 ? def0.morale || 0 : 0),
                 routed: !!slot.routed,
                 label: def0 ? def0.name : 'Подкрепление',
+                icon: iconFor(faction, def0 && def0.id, def0, def0 && def0.type),
+                unit: def0 && faction ? { faction, unit: def0.id } : null,
+                unitId: 'reinforce-' + slot.side + '-' + slot.index,
             });
         }
         view.unitChips = items;
@@ -5026,23 +5041,32 @@ const FSView = {
                 chip.style.display = 'flex';
                 chip.style.left = (canvasRect.left - layerRect.left + p.x * scaleX) + 'px';
                 chip.style.top = (canvasRect.top - layerRect.top + p.y * scaleY + 4) + 'px';
-                if (chip.dataset.key !== it.key) {
+                // Selection is a UI state, not part of the health key: update it
+                // even when the numbers under the miniature have not changed.
+                const isSelected = !!(view.selectedUnitIds && it.unitId && view.selectedUnitIds.includes(it.unitId));
+                chip.className = 'fs-unit-chip' + (it.routed ? ' is-routed' : '') + (isSelected ? ' is-selected' : '');
+                chip.title = it.label + ' · Здоровье: ' + it.hp + ' · Мораль: ' + it.morale;
+                if (chip.dataset.key !== it.key || chip.dataset.icon !== (it.icon || '')) {
                     chip.dataset.key = it.key;
-                    chip.className = 'fs-unit-chip' + (it.routed ? ' is-routed' : '');
-                    chip.title = it.label + ' · Здоровье: ' + it.hp + ' · Мораль: ' + it.morale;
+                    chip.dataset.icon = it.icon || '';
                     chip.innerHTML = '';
                     if (typeof FSIcons !== 'undefined' && FSIcons.url) {
-                        const mk = (icon, text) => {
+                        const mk = (icon, text, title) => {
                             const box = document.createElement('span');
                             const ico = document.createElement('span');
                             ico.className = 'fs-ico fs-ico-svg';
+                            ico.dataset.icon = icon;
                             ico.style.backgroundImage = FSIcons.url(icon);
+                            if (title) { ico.title = title; ico.setAttribute('aria-label', title); }
                             box.appendChild(ico);
-                            const b = document.createElement('b');
-                            b.textContent = String(text);
-                            box.appendChild(b);
+                            if (text !== '') {
+                                const b = document.createElement('b');
+                                b.textContent = String(text);
+                                box.appendChild(b);
+                            }
                             return box;
                         };
+                        chip.appendChild(mk(it.icon || 'mark.ground', '', it.label));
                         chip.appendChild(mk('mark.health', it.hp));
                         chip.appendChild(mk('icon.morale', it.morale));
                     } else {
@@ -5157,6 +5181,7 @@ const FSView = {
 
     // The legal moves are shown as rings.
     highlight(view, list) {
+        if (!view || !view.highlights) return;
         for (let i = 0; i < view.highlights.length; i++) {
             const ring = view.highlights[i];
             const target = list[i];
@@ -5167,6 +5192,7 @@ const FSView = {
     },
 
     clearHighlights(view) {
+        if (!view || !view.highlights) return;
         for (const ring of view.highlights) ring.setEnabled(false);
     },
 
@@ -5247,6 +5273,12 @@ const FSView = {
 
     // A ring under every picked piece.
     showSelection(app, view, list) {
+        if (!view) return;
+        if (!view.scene) {
+            view.selection = [];
+            for (const ring of view.selectionRings || []) ring.setEnabled(false);
+            return;
+        }
         if (!view.selection) view.selection = [];
         if (!view.selectionRings) view.selectionRings = [];
         while (view.selectionRings.length < 24) {

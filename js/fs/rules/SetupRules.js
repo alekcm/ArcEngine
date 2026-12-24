@@ -609,6 +609,14 @@ class SetupRules {
      * a token of one faction if he has more tokens of another» — both counted
      * by the owner, so two players of one faction are two different owners.
      */
+    /**
+     * Coalition tokens carry a team and ordinary tokens a seat. The absent key
+     * is present as an optional `undefined` in the other variant so consumers
+     * can inspect either command shape without unsafe property access.
+     * @typedef {{ team: number, seat?: undefined, faction: any, name: string, areas: any[] } |
+     *   { team?: undefined, seat: number, faction: any, name: string, areas: any[] }} SetupObjectiveOption
+     * @returns {SetupObjectiveOption[]}
+     */
     setupObjectiveOptions(state) {
         const board = BoardSetup.of(state);
         if (!board.is(BoardSetup.OBJECTIVES)) return [];

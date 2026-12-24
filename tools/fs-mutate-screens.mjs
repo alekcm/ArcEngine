@@ -146,8 +146,8 @@ const TABLE = [
     {
         check: 'lobby-2',
         file: 'js/fs/FSUI.js',
-        old: '        this.currentLobby = null;\n        this.renderModern(state, ctx);',
-        new: '        this.renderModern(state, ctx);',
+        old: '        this.currentLobby = null;\n        this.lobbyFactionId = null;',
+        new: '        this.lobbyFactionId = null;',
         why: 'отрисовка не выходит из режима лобби: меню остаётся поверх партии, доски не видно',
     },
     // --- панель участников ---------------------------------------------------
@@ -288,8 +288,8 @@ const TABLE = [
     {
         check: 'setup-ui-4',
         file: 'js/fs/FSGame.js',
-        old: "                    kind: 'pick', icon: def && def.type === 'ship' ? 'mark.ship' : 'mark.ground', count,",
-        new: "                    kind: 'pick', icon: def && def.type === 'ship' ? 'mark.ship' : 'mark.ground',",
+        old: "                    kind: 'pick', icon: this.unitIcon(faction && faction.id, def), unit: this.unitRef(faction && faction.id, def), count,",
+        new: "                    kind: 'pick', icon: this.unitIcon(faction && faction.id, def), unit: this.unitRef(faction && faction.id, def),",
         why: 'число оставшихся отрядов пропало с кнопок',
     },
     {
@@ -352,8 +352,8 @@ const TABLE = [
     {
         check: 'setup-undo-1',
         file: 'js/fs/FSView.js',
-        old: '            for (const mesh of [planet.mesh, planet.clouds, planet.atmosphere, planet.rim]) if (mesh) World3D.removeObject(locationView, mesh);',
-        new: '            for (const mesh of [planet.mesh, planet.clouds, planet.atmosphere, planet.rim]) void mesh;',
+        old: '            for (const mesh of planet.layers || [planet.mesh]) if (mesh) World3D.removeObject(locationView, mesh);',
+        new: '            for (const mesh of planet.layers || [planet.mesh]) if (mesh) void mesh;',
         why: 'миры отменённого тайла остаются в сцене',
     },
     {
@@ -478,8 +478,8 @@ const TABLE = [
     {
         check: 'setup-undo-6',
         file: 'js/fs/FSGame.js',
-        old: "            if (this.mode !== 'idle') this.cancelChoice();\n        }, true);\n    }\n\n    highlightSetupTargets() {",
-        new: "            if (this.mode !== 'idle') { this.mode = 'idle'; this.pending = null; this.refresh(); }\n        }, true);\n    }\n\n    highlightSetupTargets() {",
+        old: "            if (this.mode !== 'idle') this.cancelChoice();",
+        new: "            if (this.mode !== 'idle') { this.mode = 'idle'; this.pending = null; this.refresh(); }",
         why: 'Escape снимает выбор, но не очищает доску',
     },
     {
@@ -492,8 +492,8 @@ const TABLE = [
     {
         check: 'setup-undo-7',
         file: 'js/fs/FSGame.js',
-        old: '                        this.pending = { seat: option.seat, faction: option.faction, pos: null };\n                        FSView.clearGhost(this.view);',
-        new: '                        this.pending = { seat: option.seat, faction: option.faction, pos: null };',
+        old: '                        this.pending = { team: option.team, seat: option.seat, faction: option.faction, pos: null };\n                        FSView.clearGhost(this.view);',
+        new: '                        this.pending = { team: option.team, seat: option.seat, faction: option.faction, pos: null };',
         why: 'при смене или повторном выборе жетона остаётся старый призрак',
     },
     {
@@ -891,7 +891,7 @@ const TABLE = [
     {
         check: 'layout-6',
         file: 'js/fs/FSUI.css',
-        old: 'transform-origin:0 100%;transform:scale(var(--fs-hand-scale));margin-right:var(--fs-hand-margin)',
+        old: 'transform-origin:0 100%;transform:scale(var(--fs-hand-scale));margin-right:calc((var(--fs-hand-scale) - 1) * 176px + var(--fs-hand-gap))',
         new: 'transform-origin:0 100%;transform:scale(var(--fs-hand-scale));margin-right:0',
         why: 'ширина подложки считается по нескейленным картам',
     },
@@ -1105,8 +1105,8 @@ const TABLE = [
     {
         check: 'combat-chip-1',
         file: 'js/fs/FSView.js',
-        old: '            const hp = CombatDamage.of(c).health(u.seat, def.health || 1);',
-        new: '            const hp = CombatDamage.of(c).health(u.seat, CombatSides.seatOf(c, CombatSides.sideOf(c, u.seat)), def.health || 1);',
+        old: '            const hp = c ? CombatDamage.of(c).health(u.seat, def.health || 1) : (def.health || 1);',
+        new: '            const hp = c ? CombatDamage.of(c).health(u.seat, u.seat) : (def.health || 1);',
         why: 'в базу здоровья попадает номер места: каждая плашка показывает одно сердце',
     },
     {
@@ -1588,8 +1588,8 @@ const TABLE = [
     },
     {
         check: "drawer-deck-1", file: "js/fs/FSUI.js",
-        old: "        body.append(this.el('div', 'fs-drawer-eyebrow', 'Боевая колода'));\n        const names = this.combatDeckKnown(p, true);",
-        new: "        body.append(this.el('div', 'fs-drawer-eyebrow', 'Текущая боевая колода'));\n        const names = this.combatDeckKnown(p, true);",
+        old: "        body.append(this.el('div', 'fs-drawer-eyebrow', 'Боевая колода'));",
+        new: "        body.append(this.el('div', 'fs-drawer-eyebrow', 'Текущая боевая колода'));",
         why: "заголовок листа колоды снова говорит о «текущей» колоде — то есть о том, что в ней осталось",
     },
     {
@@ -1762,8 +1762,8 @@ const TABLE = [
     },
     {
         check: "view-keep", file: "js/fs/FSView.js",
-        old: "[s.id, s.type, s.seat, s.system, s.area, color, structModel ? structModel.uid : 0, view.metricsKey].join('|'),",
-        new: "[s.id, s.type, s.seat, s.system, s.area, color, 0, view.metricsKey].join('|'),",
+        old: "structModel ? structModel.uid : 0",
+        new: "0",
         why: "запасная фигурка строения не заменяется загруженной моделью",
     },
     {
@@ -1835,8 +1835,8 @@ const TABLE = [
     // --- знамёна фракций: цвет и рисунок на жетонах
     {
         check: "faction-flags-1", file: "js/fs/FSView.js",
-        old: "        const color = this.factionColor(o.faction) || ownerColor || '#e3b64f';",
-        new: "        const color = ownerColor || this.factionColor(o.faction) || '#e3b64f';",
+        old: "        const color = teamOwned ? this.teamObjectiveColor(team) : (this.factionColor(o.faction) || ownerColor || '#e3b64f');",
+        new: "        const color = teamOwned ? this.teamObjectiveColor(team) : (ownerColor || this.factionColor(o.faction) || '#e3b64f');",
         why: "жетон цели красится краской игрока, а не цветом фракции",
     },
     {
@@ -1872,14 +1872,14 @@ const TABLE = [
     },
     {
         check: "coal-matte-1", file: "js/fs/FSView.js",
-        old: "        const gem = view.material('objective-' + o.faction + '-' + color, color);",
-        new: "        const gem = view.material('objective-' + o.faction + '-' + color, color, { emissive: true });",
+        old: "        const gem = view.material('objective-' + identity + '-' + color, color);",
+        new: "        const gem = view.material('objective-' + identity + '-' + color, color, { emissive: true });",
         why: "камни жетонов целей светятся",
     },
     {
         check: "coal-matte-1", file: "js/fs/FSView.js",
-        old: "        cloth.material = this.factionFlagMaterial(view, o.faction, color);",
-        new: "        cloth.material = this.factionFlagMaterial(view, o.faction, color); cloth.material.emissiveColor = BABYLON.Color3.FromHexString(color).scale(.6);",
+        old: "        cloth.material = teamOwned\n            ? this.teamObjectiveFlagMaterial(view, team, color)\n            : this.factionFlagMaterial(view, o.faction, color);",
+        new: "        cloth.material = teamOwned\n            ? this.teamObjectiveFlagMaterial(view, team, color)\n            : this.factionFlagMaterial(view, o.faction, color);\n        cloth.material.emissiveColor = BABYLON.Color3.FromHexString(color).scale(.6);",
         why: "флаги жетонов целей светятся",
     },
     {
@@ -2034,7 +2034,7 @@ const TABLE = [
     },
     {
         check: "team-strike-1", file: "js/fs/FSGame.js",
-        old: "        const bastions = s.structures.filter(x => teams.sameTeam(x.seat, me) && x.type === 'bastion' && st.aimedAt(x.system, x.area));",
+        old: "        const bastions = s.structures.filter(x => teams.structureOnSide(me, x) && x.type === 'bastion' && st.aimedAt(x.system, x.area));",
         new: "        const bastions = s.structures.filter(x => x.seat === me && x.type === 'bastion' && st.aimedAt(x.system, x.area));",
         why: "панель удара не показывает бастион союзника",
     },

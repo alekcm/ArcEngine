@@ -709,8 +709,12 @@ class FSGame {
         else if (view.phase === 'setup' && this.mode.startsWith('setup')) this.highlightSetupTargets();
         // The picked pieces may have moved or died — the rings follow the survivors.
         this.selected = this.selected.filter(id => view.units.some(u => u.id === id));
-        if (this.mode !== 'move') this.clearSelection();
-        else this.updateSelection();
+        // A picked miniature remains picked while the player inspects the
+        // board in idle; only a different action mode takes the selection away.
+        if (this.mode === 'move') this.updateSelection();
+        else if (this.mode === 'idle' && ((this.selected && this.selected.length)
+            || (this.view && this.view.selectedUnitIds && this.view.selectedUnitIds.length))) this.updateSelection();
+        else this.clearSelection();
         this.refresh();
     }
 
@@ -750,6 +754,13 @@ class FSGame {
             this.reinforceStep = null;
             this.autoReinforced = null;
             FSView.clearHighlights(this.view);
+        }
+        if (this.mode !== 'move' && this.mode !== 'idle' && this.selected && this.selected.length) this.clearSelection();
+        // Never leave the previous player's action rings on the table. An idle
+        // board is an inspection mode, not a reason to keep old move/order
+        // targets; a pending question or retreat draws its own rings below.
+        if (!this.canActNow() || (this.mode === 'idle' && !s.pending && !this.retreatMarked)) {
+            this.clearActionHighlights();
         }
         // A NEW question from the server is a new choice: the picks of the old
         // one do not carry over. A local refresh triggered by our own clicks
@@ -1108,7 +1119,7 @@ class FSGame {
                 if (!count) continue;
                 const def = faction && faction.units.find(u => u.id === id);
                 ctx.actions.push({
-                    kind: 'pick', icon: def && def.type === 'ship' ? 'mark.ship' : 'mark.ground', count,
+                    kind: 'pick', icon: this.unitIcon(faction && faction.id, def), unit: this.unitRef(faction && faction.id, def), count,
                     label: def ? def.name : id,
                     selected: this.mode === 'setupUnit' && this.pending && this.pending.unit === id,
                     hint: def && def.type === 'ship' ? 'Встаёт в пустоту' : 'Встаёт на мир',
@@ -1314,6 +1325,10 @@ class FSGame {
     bindUndoKey() {
         if (typeof window === 'undefined' || !window.addEventListener) return;
         window.addEventListener('keydown', e => {
+            // The drawer has priority over the board's undo/cancel shortcut.
+            // FSUI may have handled the same event first in a headless DOM.
+            if (e.defaultPrevented) return;
+            if (typeof FSUI !== 'undefined' && FSUI.closeFactionDrawerOnEscape && FSUI.closeFactionDrawerOnEscape(e)) return;
             const target = /** @type {HTMLElement | null} */ (e.target);
             if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return;
             if (e.key !== 'Escape' && e.code !== 'Escape') return;
@@ -1339,15 +1354,40 @@ class FSGame {
         }, true);
     }
 
+    // A ring is an action affordance, not a decoration. In particular the
+    // active seat of setup is `setup.turn`, while the ordinary phases use
+    // `turn`; coalition orders additionally let a teammate act under the
+    // owner's order. `canAct` already knows all three cases.
+    canActNow() {
+        const s = this.state;
+        if (!s) return false;
+        const me = Seat.of(s).me;
+        if (me == null) return false;
+        if (typeof FS_RULES.canAct === 'function') return !!FS_RULES.canAct(s, me);
+        const phase = GamePhase.of(s);
+        if (phase.is(GamePhase.SETUP)) return BoardSetup.of(s).isTurn(me);
+        if (phase.isTurn(me)) return true;
+        return !!(s.order && FS_RULES.teammateWorks && FS_RULES.teammateWorks(s, me));
+    }
+
+    clearActionHighlights() {
+        if (!this.view) return;
+        // Some headless panel tests use a tiny view double without the ring
+        // collection. The real board always has it; the double must not turn a
+        // UI guard into a second, unrelated exception.
+        if (this.view.highlights) FSView.clearHighlights(this.view);
+        FSView.hideArrow(this.view);
+    }
+
     highlightSetupTargets() {
         const s = this.state, board = s ? BoardSetup.of(s) : null, setup = board && board.record;
-        const me = Seat.of(s).me;
-        if (!setup || !setup.myTurn) return;
+        const me = s ? Seat.of(s).me : null;
+        if (!setup || !setup.myTurn || !this.canActNow()) { this.clearActionHighlights(); return; }
         // The storms are picked on their own border markers (updateSetupStormSlots),
         // not by lighting the whole tile.
         if (this.mode === 'setupStorm') { FSView.clearHighlights(this.view); return; }
         const sys = Board.of(s).system((this.mode === 'setupStorm' ? this.pending.system : board.currentSystem));
-        if (!sys) return;
+        if (!sys) { this.clearActionHighlights(); return; }
         let areas = [];
         if (this.mode === 'setupUnit') {
             const faction = FS_CATALOG.faction(s.players[me].faction);
@@ -1367,7 +1407,10 @@ class FSGame {
 
     highlightSetupCells() {
         const setup = this.state ? (BoardSetup.of(this.state).record || {}) : null;
-        if (!setup || !this.view.metrics) return;
+        if (!setup || !setup.myTurn || !this.canActNow() || !this.view.metrics) {
+            this.clearActionHighlights();
+            return;
+        }
         const cells = setup.legalCells || [];
         const list = cells.map(cell => {
             const p = FSView.tilePos(this.app, cell, this.view.metrics);
@@ -1447,8 +1490,11 @@ class FSGame {
     // The systems where the order token may be placed.
     highlightOrders() {
         const s = this.state;
-        const me = Seat.of(s).me;
-        if (!s) return;
+        const me = s ? Seat.of(s).me : null;
+        if (!s || this.mode !== 'placeOrder' || !this.canActNow()) {
+            this.clearActionHighlights();
+            return;
+        }
         const list = [];
         for (const sys of s.systems) {
             if (!FS_RULES.canPlaceOrder(s, me, sys.id)) continue;
@@ -1691,7 +1737,8 @@ class FSGame {
     // choice has to be made.
     ringAreas(list) {
         const s = this.state;
-        if (!s || !this.view.metrics) return;
+        if (!s || !this.canActNow()) { this.clearActionHighlights(); return; }
+        if (!this.view.metrics) return;
         const out = [];
         for (const it of list) {
             const sys = Board.of(s).system(it.system);
@@ -1883,7 +1930,7 @@ class FSGame {
         const supply = (p.supply && p.supply.units) || {};
         ctx.tokens = [];
         for (const def of (faction ? faction.units : [])) {
-            ctx.tokens.push({ icon: def.type === 'ship' ? 'mark.ship' : 'mark.ground', label: def.name, count: supply[def.id] || 0, hint: 'В запасе · цена ' + def.cost });
+            ctx.tokens.push({ icon: this.unitIcon(p.faction, def), unit: this.unitRef(p.faction, def), label: def.name, count: supply[def.id] || 0, hint: 'В запасе · цена ' + def.cost });
         }
         // The two ways of paying less: a cache token for two materiel, a forge token
         // for one command level. Both are chosen before the purchase.
@@ -1909,7 +1956,7 @@ class FSGame {
                 // asked at the place, not here: the player has not picked it yet.
                 const blocked = !n || p.materiel - spent < cost || kl > cl || (def.forge && !face.assetCount('forge'));
                 ctx.actions.push({
-                    kind: 'pick', icon: def.type === 'ship' ? 'mark.ship' : 'mark.ground', label: def.name, count: n,
+                    kind: 'pick', icon: this.unitIcon(p.faction, def), unit: this.unitRef(p.faction, def), label: def.name, count: n,
                     hint: cost + ' материи · КЛ ' + Math.max(0, kl) + ' · бой ' + def.combat + (def.forge ? ' · нужна кузница' : ''),
                     enabled: !blocked,
                     selected: this.mode === 'placeUnit' && this.pending && this.pending.unit === def.id,
@@ -2050,7 +2097,7 @@ class FSGame {
                 const blocked = blockedByLock || !n || p.materiel - spent < cost || kl > cl || (def.forge && !face.assetCount('forge'));
                 const dealHint = isDealUnit(def) ? ' · каждая вторая пара: 1 жетон запасов' : '';
                 ctx.actions.push({
-                    kind: 'pick', icon: def.type === 'ship' ? 'mark.ship' : 'mark.ground', label: def.name, count: n,
+                    kind: 'pick', icon: this.unitIcon(p.faction, def), unit: this.unitRef(p.faction, def), label: def.name, count: n,
                     hint: cost + ' материи · КЛ ' + Math.max(0, kl) + ' · бой ' + def.combat
                         + (def.forge ? ' · нужна кузница' : '') + dealHint
                         + (blockedByLock ? ' · другой тип' : ''),
@@ -2104,11 +2151,12 @@ class FSGame {
     // The areas of the active system where the piece may be placed.
     highlightPlace(def) {
         const s = this.state;
-        const me = Seat.of(s).me;
+        const me = s ? Seat.of(s).me : null;
+        if (!s || !this.canActNow()) { this.clearActionHighlights(); return; }
         const order = s.order;
-        if (!order) return;
+        if (!order) { this.clearActionHighlights(); return; }
         const sys = Board.of(s).system(OrderContext.of(order).system);
-        if (!sys) return;
+        if (!sys) { this.clearActionHighlights(); return; }
         const scope = DeployScope.of(order);
         const list = [];
         // «Массовое Производство»: the ring is over the factory world; a ship
@@ -2731,6 +2779,7 @@ class FSGame {
                     return {
                         id: x.id, name: x.name, health: x.health, morale: x.morale,
                         routed: x.routed, kind: x.kind, type: x.type,
+                        unit: this.pieceUnitRef(s, x),
                         take: row ? row.take : 0,
                         destroyed: row ? row.destroyed : false,
                         demoralised: row ? !!row.routed && !row.destroyed : false,
@@ -2759,8 +2808,10 @@ class FSGame {
                     : damage ? 'Осталось распределить: ' + preview.left : '';
                 for (const row of rows) {
                     ctx.actions.push({
-                        kind: 'pick', icon: row.kind === 'structure' ? 'mark.bastion'
-                            : row.type === 'ship' ? 'mark.ship' : 'mark.ground',
+                        kind: 'pick', unit: row.unit,
+                        icon: row.kind === 'structure' ? 'mark.bastion'
+                            : row.unit ? this.unitIcon(row.unit.faction, row.unit.def)
+                                : row.type === 'ship' ? 'mark.ship' : 'mark.ground',
                         label: row.name, count: String(row.health),
                         hint: (row.first ? 'Получает урон первым · ' : '')
                             + (row.destroyed ? 'Будет уничтожен'
@@ -2986,6 +3037,7 @@ class FSGame {
     // The retreat is chosen on the board: every area the units may go to wears a ring for
     // as long as the step lasts (`syncRetreatRings` takes them off).
     markRetreat(s, areas) {
+        if (!this.canActNow()) { this.clearActionHighlights(); return; }
         if (!this.view || !this.view.metrics) return;
         FSView.highlight(this.view, this.areaRings(s, areas));
         this.retreatMarked = true;
@@ -3032,6 +3084,11 @@ class FSGame {
     // the board: the player clicks the models themselves, not a list in the panel.
     updateQuestionMarkers() {
         const s = this.state;
+        if (!this.canActNow()) {
+            FSView.showSelection(this.app, this.view, []);
+            this.clearActionHighlights();
+            return;
+        }
         if (!s || !s.pending) {
             FSView.showSelection(this.app, this.view, []);
             FSView.clearHighlights(this.view);
@@ -3221,8 +3278,11 @@ class FSGame {
                             + (def ? def.name : 'отряд') + ' №' + (target.index + 1)
                         : (target.questionFallen ? 'Уничтожен: ' + (def ? def.name : target.id)
                             : (structure ? FS_RULES.structureName(structure.type, structure.shared) : (def ? def.name : target.id)));
+                    const unitRef = structure ? null : this.unitRef(target.faction || (s.players[target.seat] || {}).faction, def);
                     ctx.actions.push({
-                        kind: 'pick', icon: structure ? 'mark.damage' : (def && def.type === 'ship' ? 'mark.ship' : 'mark.ground'),
+                        kind: 'pick', unit: unitRef,
+                        icon: structure ? 'mark.damage' : (unitRef ? this.unitIcon(unitRef.faction, def)
+                            : (def && def.type === 'ship' ? 'mark.ship' : 'mark.ground')),
                         label,
                         selected: this.effectPick.indexOf(target.id) >= 0,
                         onClick: () => {
@@ -3577,6 +3637,37 @@ class FSGame {
         return s ? s.players[me] : null;
     }
 
+    // The printed badge of a catalogue unit. Keep the generic silhouette as a
+    // fallback for headless rules tests that do not load the vector icons.
+    unitIcon(factionId, def) {
+        if (def && factionId && typeof FSIcons !== 'undefined' && FSIcons.unitIcon) {
+            return FSIcons.unitIcon(factionId, def.id, def);
+        }
+        return def && def.type === 'ship' ? 'mark.ship' : 'mark.ground';
+    }
+
+    unitRef(factionId, def) {
+        return def && factionId ? { faction: factionId, unit: def.id, def } : null;
+    }
+
+    // A damage row is a piece, not necessarily a plastic unit: resolve the
+    // catalogue identity of a board unit and of a reinforcement token too.
+    pieceUnitRef(s, piece) {
+        if (!s || !piece) return null;
+        const unit = (s.units || []).find(u => u.id === piece.id);
+        if (unit) {
+            const def = FS_RULES.unitOf(s, unit);
+            return this.unitRef(unit.faction, def);
+        }
+        if (typeof piece.id === 'string' && piece.id.startsWith('reinforce-') && s.combat) {
+            const side = piece.id.split('-')[1];
+            const def = FS_RULES.reinforceTokenDef(s, side);
+            const seat = CombatSides.seatOf(s.combat, side);
+            return this.unitRef(seat != null && s.players[seat] ? s.players[seat].faction : null, def);
+        }
+        return null;
+    }
+
     myColor() {
         const p = this.me();
         return (p && p.color) || '#d8b873';
@@ -3596,30 +3687,48 @@ class FSGame {
     }
 
     clearSelection() {
-        if (!this.selected.length) return;
+        const hadSelection = !!(this.selected && this.selected.length)
+            || !!(this.view && this.view.selectedUnitIds && this.view.selectedUnitIds.length);
         this.selected = [];
-        this.updateSelection();
+        if (hadSelection) this.updateSelection();
+        else if (this.view) this.view.selectedUnitIds = [];
     }
 
     // The rings under the picked pieces and around the sectors they may reach.
     updateSelection() {
         const list = [];
         if (!this.selected) this.selected = [];
+        if (this.mode === 'move' && !this.canActNow()) {
+            this.selected = [];
+            if (this.view) this.view.selectedUnitIds = [];
+            FSView.showSelection(this.app, this.view, []);
+            this.clearActionHighlights();
+            return;
+        }
+        if (this.view) this.view.selectedUnitIds = this.selected.slice();
         for (const unit of this.selectedUnits()) {
             const pos = this.view.unitPositions && this.view.unitPositions.get(unit.id);
             if (!pos) continue;
             list.push({ x: pos.x, y: pos.y, z: pos.z, color: this.myColor() });
         }
         FSView.showSelection(this.app, this.view, list);
-        this.highlightMoves();
-        this.updateArrow();
+        if (this.mode === 'move') {
+            this.highlightMoves();
+            this.updateArrow();
+        } else {
+            FSView.hideArrow(this.view);
+            if (!this.canActNow()) FSView.clearHighlights(this.view);
+        }
     }
 
     // Every sector the picked group could march into gets a ring.
     highlightMoves() {
         const s = this.state;
-        const me = Seat.of(s).me;
-        if (!s || this.mode !== 'move' || !s.order || !this.selected) { return; }
+        const me = s ? Seat.of(s).me : null;
+        if (!s || this.mode !== 'move' || !this.canActNow() || !s.order || !this.selected) {
+            if (this.mode === 'move' || !this.canActNow()) this.clearActionHighlights();
+            return;
+        }
         const sys = Board.of(s).system(OrderContext.of(s.order).system);
         const units = this.selectedUnits();
         if (!sys || !units.length) { FSView.clearHighlights(this.view); return; }
@@ -3646,7 +3755,11 @@ class FSGame {
     // The animated arrow from the group to the sector under the pointer.
     updateArrow() {
         const s = this.state, view = this.view;
-        if (!s || this.mode !== 'move' || !this.selected || !this.selected.length || !this.hover) { FSView.hideArrow(view); return; }
+        if (!s || this.mode !== 'move' || !this.canActNow() || !this.selected || !this.selected.length || !this.hover) {
+            FSView.hideArrow(view);
+            if (!this.canActNow()) FSView.clearHighlights(view);
+            return;
+        }
         const sys = Board.of(s).system(this.hover.system);
         const from = this.selectionCentre();
         if (!sys || !from) { FSView.hideArrow(view); return; }
@@ -3950,8 +4063,14 @@ class FSGame {
     // The click on a piece of the movement: pick the unit or march the group.
     clickMove(meta, target) {
         const s = this.state;
-        const me = Seat.of(s).me;
         if (!s || !target) return;
+        if (!this.canActNow()) {
+            this.clearSelection();
+            this.clearActionHighlights();
+            this.refresh();
+            return;
+        }
+        const me = Seat.of(s).me;
         if (meta.fs === 'unit') {
             const unit = s.units.find(u => u.id === meta.unit);
             if (unit && unit.seat === me) {
@@ -4140,7 +4259,7 @@ class FSGame {
         const scene = this.view.scene;
         const pick = scene.pick(px == null ? scene.pointerX : px, py == null ? scene.pointerY : py, m => this.pickable(m));
         if (!pick || !pick.hit || !pick.pickedMesh) {
-            if (this.mode === 'move') this.clearSelection();
+            if (this.mode === 'move' || this.mode === 'idle') this.clearSelection();
             return;
         }
         const meta = pick.pickedMesh.metadata;
@@ -4238,6 +4357,21 @@ class FSGame {
             return;
         }
         if (this.mode === 'idle') {
+            // Outside a march a miniature is still inspectable. Keep one own (or
+            // teammate's) unit picked: its ring and plaque stay visible in idle,
+            // but no movement targets are offered until an order is actually run.
+            if (meta && meta.fs === 'unit') {
+                const unit = s.units.find(u => u.id === meta.unit);
+                if (unit && Teams.of(s).sameTeam(unit.seat, me)) {
+                    const picked = this.selected || [];
+                    this.selected = picked.length === 1 && picked[0] === unit.id ? [] : [unit.id];
+                    this.moveKind = null;
+                    this.status = '';
+                    this.updateSelection();
+                    this.refresh();
+                    return;
+                }
+            }
             // A click on an own order token opens it right there. The pile of tokens
             // and the hex under it are the same thing: the top token is the one that
             // resolves, so the click always takes the top one.
@@ -4261,6 +4395,7 @@ class FSGame {
             return;
         }
         if (this.mode === 'placeOrder') {
+            if (!this.canActNow()) { this.clearActionHighlights(); this.refresh(); return; }
             // A unit or a structure also means its system.
             if (!target) return;
             if (!FS_RULES.canPlaceOrder(s, me, target.system)) {
@@ -4316,6 +4451,7 @@ class FSGame {
             return;
         }
         if (this.mode === 'placeUnit') {
+            if (!this.canActNow()) { this.clearActionHighlights(); this.refresh(); return; }
             if (!target) return;
             const ord = s.order;
             const scope0 = DeployScope.of(ord);
@@ -4365,6 +4501,7 @@ class FSGame {
             return;
         }
         if (this.mode === 'placeStructure') {
+            if (!this.canActNow()) { this.clearActionHighlights(); this.refresh(); return; }
             if (!target) return;
             this.net.cmd({ type: 'buyStructure', structure: this.pending.structure, system: target.system, pos: target.pos, cache: !!this.pending.cache, shared: !!this.pending.shared });
             if (this.pending.cache) this.deployOpts = { cache: false, forgeKl: false };
