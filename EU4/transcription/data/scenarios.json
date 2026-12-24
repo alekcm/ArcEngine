@@ -2160,7 +2160,8 @@
         "TYUMEN",
         "URAL",
         "VOLGA",
-        "WEST SIBERIA"
+        "WEST SIBERIA",
+        "BALEARES"
       ],
       "offLimitsSeas": [
         "GULF OF BOTHNIA",
@@ -7170,7 +7171,72 @@
           },
           "notes": [
             "Include the Eastern Europe map board. Do not place any +1 Manpower tokens on setup."
-          ]
+          ],
+          "openBoard": {
+            "areas": [
+              "FINLAND",
+              "OSTROBOTHNIA",
+              "ESTONIA & LIVONIA",
+              "LITHUANIA",
+              "MAZOVIA & MALOPOLSKA",
+              "AEGEAN ARCHIPELAGO",
+              "GREECE",
+              "MACEDONIA & THRACE",
+              "MOLDAVIA",
+              "SERBIA & ALBANIA",
+              "TRANSYLVANIA",
+              "WALLACHIA & BULGARIA",
+              "CYRENAICA",
+              "ASTRAKHAN",
+              "CENTRAL RUSSIA",
+              "CRIMEA",
+              "EASTERN UKRAINE",
+              "KARELIA",
+              "KAZAN",
+              "MOSCOW & RYAZAN",
+              "NOVGOROD",
+              "PERM",
+              "POMORYE",
+              "RED RUTHENIA",
+              "SARATOV",
+              "VOLOGDA",
+              "WESTERN UKRAINE",
+              "WHITE RUTHENIA",
+              "CAUCASUS",
+              "CIRCASSIA",
+              "TRANSCAUCASIA",
+              "KURDISTAN",
+              "AYDIN",
+              "CYPRUS",
+              "EGYPT",
+              "IRAQ",
+              "KARAMAN",
+              "NORTHERN ANATOLIA",
+              "PALESTINE",
+              "RUM",
+              "SYRIA",
+              "CHAGATAI",
+              "EAST SIBERIA",
+              "FURDAN",
+              "KAZAKHSTAN",
+              "MANCHU",
+              "MONGOLIA",
+              "NOGAI",
+              "OIRAT",
+              "OKHOTSK",
+              "TYUMEN",
+              "URAL",
+              "VOLGA",
+              "WEST SIBERIA"
+            ],
+            "seas": [
+              "GULF OF BOTHNIA",
+              "AEGEAN SEA",
+              "BLACK SEA",
+              "EASTERN MEDITERRANEAN",
+              "CASPIAN SEA"
+            ]
+          }
         },
         {
           "id": "hre-italy-map",
@@ -8219,6 +8285,77 @@
                 ],
                 "second": []
               }
+            }
+          }
+        },
+        {
+          "id": "seven-muscovy",
+          "title": "7-Player Variant: ›Muscovy",
+          "group": "players",
+          "source": "scenarios/scenarios-ii-s2-01.md",
+          "requires": "extraPlayerSet",
+          "seventh": "muscovy",
+          "add": [
+            {
+              "realm": "muscovy",
+              "colour": "light blue",
+              "order": 7,
+              "card": "005-1"
+            }
+          ],
+          "openAllMap": true,
+          "events": {
+            "1": {
+              "add": {
+                "first": [
+                  "105-1"
+                ],
+                "second": [
+                  "105-2"
+                ]
+              },
+              "remove": null,
+              "setAB": null,
+              "swap": null
+            },
+            "2": {
+              "add": {
+                "first": [
+                  "205-1"
+                ],
+                "second": [
+                  "205-2"
+                ]
+              },
+              "remove": null,
+              "setAB": null,
+              "swap": null
+            },
+            "3": {
+              "add": {
+                "first": [
+                  "305-1"
+                ],
+                "second": [
+                  "305-2"
+                ]
+              },
+              "remove": null,
+              "setAB": null,
+              "swap": null
+            },
+            "4": {
+              "add": {
+                "first": [
+                  "405-1"
+                ],
+                "second": [
+                  "405-2"
+                ]
+              },
+              "remove": null,
+              "setAB": null,
+              "swap": null
             }
           }
         }
@@ -15273,7 +15410,8 @@
         "TYUMEN",
         "URAL",
         "VOLGA",
-        "WEST SIBERIA"
+        "WEST SIBERIA",
+        "BALEARES"
       ],
       "offLimitsSeas": [
         "GULF OF BOTHNIA",
@@ -15975,6 +16113,12 @@
           },
           "notes": [
             "Place AustriaBot's (purple) Towns on all ›Austrian Core Provinces in the Areas in play; its Army starts with 4 Units; it goes last in the Turn order. Use 5 Events per Round (with no +1 Event)."
+          ],
+          "openAreas": [
+            "AUSTRIA",
+            "TIROL",
+            "VENETIA",
+            "RHINELAND"
           ]
         },
         {
@@ -24517,7 +24661,72 @@
           },
           "notes": [
             "Include the Eastern Europe map. The printed second halves repeat 108-1/208-1/308-1/408-1 (transcribed as printed; probably 108-2/208-2/308-2/408-2)."
-          ]
+          ],
+          "openBoard": {
+            "areas": [
+              "FINLAND",
+              "OSTROBOTHNIA",
+              "ESTONIA & LIVONIA",
+              "LITHUANIA",
+              "MAZOVIA & MALOPOLSKA",
+              "AEGEAN ARCHIPELAGO",
+              "GREECE",
+              "MACEDONIA & THRACE",
+              "MOLDAVIA",
+              "SERBIA & ALBANIA",
+              "TRANSYLVANIA",
+              "WALLACHIA & BULGARIA",
+              "CYRENAICA",
+              "ASTRAKHAN",
+              "CENTRAL RUSSIA",
+              "CRIMEA",
+              "EASTERN UKRAINE",
+              "KARELIA",
+              "KAZAN",
+              "MOSCOW & RYAZAN",
+              "NOVGOROD",
+              "PERM",
+              "POMORYE",
+              "RED RUTHENIA",
+              "SARATOV",
+              "VOLOGDA",
+              "WESTERN UKRAINE",
+              "WHITE RUTHENIA",
+              "CAUCASUS",
+              "CIRCASSIA",
+              "TRANSCAUCASIA",
+              "KURDISTAN",
+              "AYDIN",
+              "CYPRUS",
+              "EGYPT",
+              "IRAQ",
+              "KARAMAN",
+              "NORTHERN ANATOLIA",
+              "PALESTINE",
+              "RUM",
+              "SYRIA",
+              "CHAGATAI",
+              "EAST SIBERIA",
+              "FURDAN",
+              "KAZAKHSTAN",
+              "MANCHU",
+              "MONGOLIA",
+              "NOGAI",
+              "OIRAT",
+              "OKHOTSK",
+              "TYUMEN",
+              "URAL",
+              "VOLGA",
+              "WEST SIBERIA"
+            ],
+            "seas": [
+              "GULF OF BOTHNIA",
+              "AEGEAN SEA",
+              "BLACK SEA",
+              "EASTERN MEDITERRANEAN",
+              "CASPIAN SEA"
+            ]
+          }
         }
       ],
       "roundEvents": []
@@ -33178,7 +33387,72 @@
           },
           "notes": [
             "Add the Eastern Europe map board. Replace EnglandBot with SpainBot or DenmarkBot if Eclipsed; later PolandBot or OttomanBot (by hand)."
-          ]
+          ],
+          "openBoard": {
+            "areas": [
+              "FINLAND",
+              "OSTROBOTHNIA",
+              "ESTONIA & LIVONIA",
+              "LITHUANIA",
+              "MAZOVIA & MALOPOLSKA",
+              "AEGEAN ARCHIPELAGO",
+              "GREECE",
+              "MACEDONIA & THRACE",
+              "MOLDAVIA",
+              "SERBIA & ALBANIA",
+              "TRANSYLVANIA",
+              "WALLACHIA & BULGARIA",
+              "CYRENAICA",
+              "ASTRAKHAN",
+              "CENTRAL RUSSIA",
+              "CRIMEA",
+              "EASTERN UKRAINE",
+              "KARELIA",
+              "KAZAN",
+              "MOSCOW & RYAZAN",
+              "NOVGOROD",
+              "PERM",
+              "POMORYE",
+              "RED RUTHENIA",
+              "SARATOV",
+              "VOLOGDA",
+              "WESTERN UKRAINE",
+              "WHITE RUTHENIA",
+              "CAUCASUS",
+              "CIRCASSIA",
+              "TRANSCAUCASIA",
+              "KURDISTAN",
+              "AYDIN",
+              "CYPRUS",
+              "EGYPT",
+              "IRAQ",
+              "KARAMAN",
+              "NORTHERN ANATOLIA",
+              "PALESTINE",
+              "RUM",
+              "SYRIA",
+              "CHAGATAI",
+              "EAST SIBERIA",
+              "FURDAN",
+              "KAZAKHSTAN",
+              "MANCHU",
+              "MONGOLIA",
+              "NOGAI",
+              "OIRAT",
+              "OKHOTSK",
+              "TYUMEN",
+              "URAL",
+              "VOLGA",
+              "WEST SIBERIA"
+            ],
+            "seas": [
+              "GULF OF BOTHNIA",
+              "AEGEAN SEA",
+              "BLACK SEA",
+              "EASTERN MEDITERRANEAN",
+              "CASPIAN SEA"
+            ]
+          }
         },
         {
           "id": "bold-ambition-fp1",
@@ -33261,7 +33535,72 @@
           },
           "notes": [
             "As Bold Ambition, with the Britannia cards."
-          ]
+          ],
+          "openBoard": {
+            "areas": [
+              "FINLAND",
+              "OSTROBOTHNIA",
+              "ESTONIA & LIVONIA",
+              "LITHUANIA",
+              "MAZOVIA & MALOPOLSKA",
+              "AEGEAN ARCHIPELAGO",
+              "GREECE",
+              "MACEDONIA & THRACE",
+              "MOLDAVIA",
+              "SERBIA & ALBANIA",
+              "TRANSYLVANIA",
+              "WALLACHIA & BULGARIA",
+              "CYRENAICA",
+              "ASTRAKHAN",
+              "CENTRAL RUSSIA",
+              "CRIMEA",
+              "EASTERN UKRAINE",
+              "KARELIA",
+              "KAZAN",
+              "MOSCOW & RYAZAN",
+              "NOVGOROD",
+              "PERM",
+              "POMORYE",
+              "RED RUTHENIA",
+              "SARATOV",
+              "VOLOGDA",
+              "WESTERN UKRAINE",
+              "WHITE RUTHENIA",
+              "CAUCASUS",
+              "CIRCASSIA",
+              "TRANSCAUCASIA",
+              "KURDISTAN",
+              "AYDIN",
+              "CYPRUS",
+              "EGYPT",
+              "IRAQ",
+              "KARAMAN",
+              "NORTHERN ANATOLIA",
+              "PALESTINE",
+              "RUM",
+              "SYRIA",
+              "CHAGATAI",
+              "EAST SIBERIA",
+              "FURDAN",
+              "KAZAKHSTAN",
+              "MANCHU",
+              "MONGOLIA",
+              "NOGAI",
+              "OIRAT",
+              "OKHOTSK",
+              "TYUMEN",
+              "URAL",
+              "VOLGA",
+              "WEST SIBERIA"
+            ],
+            "seas": [
+              "GULF OF BOTHNIA",
+              "AEGEAN SEA",
+              "BLACK SEA",
+              "EASTERN MEDITERRANEAN",
+              "CASPIAN SEA"
+            ]
+          }
         },
         {
           "id": "fp2",

@@ -1867,6 +1867,8 @@ const EUHud = {
                 if (open.size) areas = areas.filter(x => !open.has(x));
             }
             if (v.openAreas === 'all') areas = []; else if (Array.isArray(v.openAreas)) areas = areas.filter(a => !v.openAreas.includes(a));
+            if (v.openAllMap) areas = [];
+            else if (v.openBoard && Array.isArray(v.openBoard.areas)) areas = areas.filter(a => !v.openBoard.areas.includes(a));
             if (v.board && Array.isArray(v.board.areas)) areas = v.board.areas.slice();
             for (const a of v.closeAreas || []) if (!areas.includes(a)) areas.push(a);
         }

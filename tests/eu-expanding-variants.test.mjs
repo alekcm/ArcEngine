@@ -53,27 +53,52 @@ test('every added Realm has its whole homeland in play, in every Scenario × var
     assert.deepEqual(problems, []);
 });
 
-test('the reported cases open: S2-01 Muscovy, S1-06 Poland, S3-03 Ottomans', () => {
+test('whole-board variants open the entire added board, not only the homeland', () => {
     const env = loadScripts(LAYER);
     const R = env.get('EURules'), Geo = env.get('EUGeography'), D = env.get('EU_DATA');
     const openAreas = (id, variants) => {
         const sc = R.scenarioOf(lobbyState(env, id, variants));
-        return { sc, off: new Set(sc.offLimitsAreas || []) };
+        return { sc, off: new Set(sc.offLimitsAreas || []), seas: new Set(sc.offLimitsSeas || []) };
     };
+    // S2-01 Muscovy: "a variant that utilises the entire map board" — every
+    // Area the base page closes joins the game, not only Muscovy's homeland.
+    const baseOff = new Set(D.scenarios.scenarios.find(x => x.id === 'S2-01').offLimitsAreas);
     const muscovy = openAreas('S2-01', ['seven-muscovy']);
     assert.ok(muscovy.sc.realms.includes('muscovy'));
-    for (const area of ['VOLOGDA', 'PERM', 'MOSCOW & RYAZAN', 'CENTRAL RUSSIA', 'NOVGOROD'])
-        assert.equal(muscovy.off.has(area), false, `S2-01 muscovy: ${area} open`);
-    assert.equal(muscovy.off.has('KARELIA'), true, 'unrelated closed Areas stay closed');
-    const poland = openAreas('S1-06', ['3-bots']);
-    for (const area of ['MAZOVIA & MALOPOLSKA', 'RED RUTHENIA', 'WESTERN UKRAINE'])
-        assert.equal(poland.off.has(area), false, `S1-06 poland: ${area} open`);
+    for (const area of baseOff)
+        assert.equal(muscovy.off.has(area), false, `S2-01 muscovy: ${area} open (entire map board)`);
+    assert.deepEqual([...muscovy.off], [], 'S2-01 muscovy: no Area stays off-limits');
+    assert.deepEqual([...muscovy.seas], [], 'S2-01 muscovy: no Sea stays off-limits');
+    // Eastern Europe board variants ("Include the Eastern Europe map board"):
+    // the whole EE board opens — all 54 Areas and 5 Seas of the base page.
+    for (const [id, vid] of [['S1-06', '3-bots'], ['S4-02', 'bots'], ['S4-09', 'bold-ambition']]) {
+        const r = openAreas(id, [vid]);
+        assert.deepEqual([...r.off], [], `${id} ${vid}: whole Eastern Europe board open`);
+        assert.deepEqual([...r.seas], [], `${id} ${vid}: whole Eastern Europe seas open`);
+    }
+    // Plain expanding still opens only the added Realm's homeland (S3-03).
     const ottomans = openAreas('S3-03', ['4p-ottomans']);
     for (const area of ['EGYPT', 'SYRIA', 'IRAQ', 'KURDISTAN', 'CYPRUS', 'PALESTINE', 'KARAMAN'])
         assert.equal(ottomans.off.has(area), false, `S3-03 ottomans: ${area} open`);
-    // The base page is unchanged: without the variant Muscovy stays off-map.
+    // The base pages are unchanged: without the variant Muscovy stays off-map
+    // and the EE board stays out.
     const base = openAreas('S2-01', []);
     assert.equal(base.off.has('MOSCOW & RYAZAN'), true);
+    assert.equal(base.off.size, baseOff.size);
+    const eeBase = openAreas('S4-02', []);
+    assert.equal(eeBase.off.has('FINLAND'), true);
     assert.ok(Geo);
-    assert.ok(D);
+});
+
+test('book masks: BALEARES closed in S1-02/S3-02; AustriaBot opens Austria\'s core Areas', () => {
+    const env = loadScripts(LAYER);
+    const R = env.get('EURules');
+    const offOf = (id, variants) => new Set(R.scenarioOf(lobbyState(env, id, variants)).offLimitsAreas || []);
+    assert.equal(offOf('S1-02', []).has('BALEARES'), true, 'S1-02: BALEARES off-limits (book mask)');
+    assert.equal(offOf('S3-02', []).has('BALEARES'), true, 'S3-02: BALEARES off-limits (book: "Вне игры: … BALEARES")');
+    // AustriaBot: "Towns on all ›Austrian Core Provinces in the Areas in play"
+    // — including the Rhineland, which the base page closes.
+    const bot = offOf('S3-02', ['austria-bot']);
+    for (const area of ['AUSTRIA', 'TIROL', 'VENETIA', 'RHINELAND'])
+        assert.equal(bot.has(area), false, `S3-02 austria-bot: ${area} open`);
 });

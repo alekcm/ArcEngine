@@ -127294,7 +127294,8 @@ const EU_DATA = {
             "TYUMEN",
             "URAL",
             "VOLGA",
-            "WEST SIBERIA"
+            "WEST SIBERIA",
+            "BALEARES"
           ],
           "offLimitsSeas": [
             "GULF OF BOTHNIA",
@@ -132255,6 +132256,71 @@ const EU_DATA = {
               "rules": {
                 "noManpowerTokens": true
               },
+              "openBoard": {
+                "areas": [
+                "FINLAND",
+                "OSTROBOTHNIA",
+                "ESTONIA & LIVONIA",
+                "LITHUANIA",
+                "MAZOVIA & MALOPOLSKA",
+                "AEGEAN ARCHIPELAGO",
+                "GREECE",
+                "MACEDONIA & THRACE",
+                "MOLDAVIA",
+                "SERBIA & ALBANIA",
+                "TRANSYLVANIA",
+                "WALLACHIA & BULGARIA",
+                "CYRENAICA",
+                "ASTRAKHAN",
+                "CENTRAL RUSSIA",
+                "CRIMEA",
+                "EASTERN UKRAINE",
+                "KARELIA",
+                "KAZAN",
+                "MOSCOW & RYAZAN",
+                "NOVGOROD",
+                "PERM",
+                "POMORYE",
+                "RED RUTHENIA",
+                "SARATOV",
+                "VOLOGDA",
+                "WESTERN UKRAINE",
+                "WHITE RUTHENIA",
+                "CAUCASUS",
+                "CIRCASSIA",
+                "TRANSCAUCASIA",
+                "KURDISTAN",
+                "AYDIN",
+                "CYPRUS",
+                "EGYPT",
+                "IRAQ",
+                "KARAMAN",
+                "NORTHERN ANATOLIA",
+                "PALESTINE",
+                "RUM",
+                "SYRIA",
+                "CHAGATAI",
+                "EAST SIBERIA",
+                "FURDAN",
+                "KAZAKHSTAN",
+                "MANCHU",
+                "MONGOLIA",
+                "NOGAI",
+                "OIRAT",
+                "OKHOTSK",
+                "TYUMEN",
+                "URAL",
+                "VOLGA",
+                "WEST SIBERIA"
+                ],
+                "seas": [
+                "GULF OF BOTHNIA",
+                "AEGEAN SEA",
+                "BLACK SEA",
+                "EASTERN MEDITERRANEAN",
+                "CASPIAN SEA"
+                ]
+              },
               "events": {
                 "1": {
                   "add": {
@@ -133316,6 +133382,7 @@ const EU_DATA = {
               "source": "scenarios/scenarios-ii-s2-01.md",
               "requires": "extraPlayerSet",
               "seventh": "muscovy",
+              "openAllMap": true,
               "add": [
                 {
                   "realm": "muscovy",
@@ -140414,7 +140481,8 @@ const EU_DATA = {
             "TYUMEN",
             "URAL",
             "VOLGA",
-            "WEST SIBERIA"
+            "WEST SIBERIA",
+            "BALEARES"
           ],
           "offLimitsSeas": [
             "GULF OF BOTHNIA",
@@ -141080,7 +141148,13 @@ const EU_DATA = {
               "removeDnprs": [
                 "austria"
               ],
-              "rules": {
+              "openAreas": [
+                "AUSTRIA",
+                "TIROL",
+                "VENETIA",
+                "RHINELAND"
+              ]
+,              "rules": {
                 "noPlusOneEvent": true,
                 "eventDisplay": 5
               },
@@ -149682,6 +149756,71 @@ const EU_DATA = {
                   "bot": true
                 }
               ],
+              "openBoard": {
+                "areas": [
+                "FINLAND",
+                "OSTROBOTHNIA",
+                "ESTONIA & LIVONIA",
+                "LITHUANIA",
+                "MAZOVIA & MALOPOLSKA",
+                "AEGEAN ARCHIPELAGO",
+                "GREECE",
+                "MACEDONIA & THRACE",
+                "MOLDAVIA",
+                "SERBIA & ALBANIA",
+                "TRANSYLVANIA",
+                "WALLACHIA & BULGARIA",
+                "CYRENAICA",
+                "ASTRAKHAN",
+                "CENTRAL RUSSIA",
+                "CRIMEA",
+                "EASTERN UKRAINE",
+                "KARELIA",
+                "KAZAN",
+                "MOSCOW & RYAZAN",
+                "NOVGOROD",
+                "PERM",
+                "POMORYE",
+                "RED RUTHENIA",
+                "SARATOV",
+                "VOLOGDA",
+                "WESTERN UKRAINE",
+                "WHITE RUTHENIA",
+                "CAUCASUS",
+                "CIRCASSIA",
+                "TRANSCAUCASIA",
+                "KURDISTAN",
+                "AYDIN",
+                "CYPRUS",
+                "EGYPT",
+                "IRAQ",
+                "KARAMAN",
+                "NORTHERN ANATOLIA",
+                "PALESTINE",
+                "RUM",
+                "SYRIA",
+                "CHAGATAI",
+                "EAST SIBERIA",
+                "FURDAN",
+                "KAZAKHSTAN",
+                "MANCHU",
+                "MONGOLIA",
+                "NOGAI",
+                "OIRAT",
+                "OKHOTSK",
+                "TYUMEN",
+                "URAL",
+                "VOLGA",
+                "WEST SIBERIA"
+                ],
+                "seas": [
+                "GULF OF BOTHNIA",
+                "AEGEAN SEA",
+                "BLACK SEA",
+                "EASTERN MEDITERRANEAN",
+                "CASPIAN SEA"
+                ]
+              },
               "removeDnprs": [
                 "denmark",
                 "england"
@@ -158461,6 +158600,71 @@ const EU_DATA = {
                   ]
                 }
               },
+              "openBoard": {
+                "areas": [
+                "FINLAND",
+                "OSTROBOTHNIA",
+                "ESTONIA & LIVONIA",
+                "LITHUANIA",
+                "MAZOVIA & MALOPOLSKA",
+                "AEGEAN ARCHIPELAGO",
+                "GREECE",
+                "MACEDONIA & THRACE",
+                "MOLDAVIA",
+                "SERBIA & ALBANIA",
+                "TRANSYLVANIA",
+                "WALLACHIA & BULGARIA",
+                "CYRENAICA",
+                "ASTRAKHAN",
+                "CENTRAL RUSSIA",
+                "CRIMEA",
+                "EASTERN UKRAINE",
+                "KARELIA",
+                "KAZAN",
+                "MOSCOW & RYAZAN",
+                "NOVGOROD",
+                "PERM",
+                "POMORYE",
+                "RED RUTHENIA",
+                "SARATOV",
+                "VOLOGDA",
+                "WESTERN UKRAINE",
+                "WHITE RUTHENIA",
+                "CAUCASUS",
+                "CIRCASSIA",
+                "TRANSCAUCASIA",
+                "KURDISTAN",
+                "AYDIN",
+                "CYPRUS",
+                "EGYPT",
+                "IRAQ",
+                "KARAMAN",
+                "NORTHERN ANATOLIA",
+                "PALESTINE",
+                "RUM",
+                "SYRIA",
+                "CHAGATAI",
+                "EAST SIBERIA",
+                "FURDAN",
+                "KAZAKHSTAN",
+                "MANCHU",
+                "MONGOLIA",
+                "NOGAI",
+                "OIRAT",
+                "OKHOTSK",
+                "TYUMEN",
+                "URAL",
+                "VOLGA",
+                "WEST SIBERIA"
+                ],
+                "seas": [
+                "GULF OF BOTHNIA",
+                "AEGEAN SEA",
+                "BLACK SEA",
+                "EASTERN MEDITERRANEAN",
+                "CASPIAN SEA"
+                ]
+              },
               "events": {
                 "1": {
                   "add": {
@@ -158543,6 +158747,71 @@ const EU_DATA = {
                     "4O"
                   ]
                 }
+              },
+              "openBoard": {
+                "areas": [
+                "FINLAND",
+                "OSTROBOTHNIA",
+                "ESTONIA & LIVONIA",
+                "LITHUANIA",
+                "MAZOVIA & MALOPOLSKA",
+                "AEGEAN ARCHIPELAGO",
+                "GREECE",
+                "MACEDONIA & THRACE",
+                "MOLDAVIA",
+                "SERBIA & ALBANIA",
+                "TRANSYLVANIA",
+                "WALLACHIA & BULGARIA",
+                "CYRENAICA",
+                "ASTRAKHAN",
+                "CENTRAL RUSSIA",
+                "CRIMEA",
+                "EASTERN UKRAINE",
+                "KARELIA",
+                "KAZAN",
+                "MOSCOW & RYAZAN",
+                "NOVGOROD",
+                "PERM",
+                "POMORYE",
+                "RED RUTHENIA",
+                "SARATOV",
+                "VOLOGDA",
+                "WESTERN UKRAINE",
+                "WHITE RUTHENIA",
+                "CAUCASUS",
+                "CIRCASSIA",
+                "TRANSCAUCASIA",
+                "KURDISTAN",
+                "AYDIN",
+                "CYPRUS",
+                "EGYPT",
+                "IRAQ",
+                "KARAMAN",
+                "NORTHERN ANATOLIA",
+                "PALESTINE",
+                "RUM",
+                "SYRIA",
+                "CHAGATAI",
+                "EAST SIBERIA",
+                "FURDAN",
+                "KAZAKHSTAN",
+                "MANCHU",
+                "MONGOLIA",
+                "NOGAI",
+                "OIRAT",
+                "OKHOTSK",
+                "TYUMEN",
+                "URAL",
+                "VOLGA",
+                "WEST SIBERIA"
+                ],
+                "seas": [
+                "GULF OF BOTHNIA",
+                "AEGEAN SEA",
+                "BLACK SEA",
+                "EASTERN MEDITERRANEAN",
+                "CASPIAN SEA"
+                ]
               },
               "events": {
                 "1": {

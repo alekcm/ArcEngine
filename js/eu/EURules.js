@@ -2662,6 +2662,17 @@ function applyVariants(base, picked) {
         }
         if (v.openAreas) sc.offLimitsAreas = v.openAreas === 'all' ? [] : sc.offLimitsAreas.filter(a => !v.openAreas.includes(a));
         if (v.openSeas) sc.offLimitsSeas = v.openSeas === 'all' ? [] : sc.offLimitsSeas.filter(a => !v.openSeas.includes(a));
+        // A variant that brings a whole extra map board into play lifts every
+        // closed Area/Sea of that board — not only the added Realm's homeland:
+        // S2-01's Muscovy "utilises the entire map board" (openAllMap); the
+        // Eastern Europe board variants (S1-06 3 Bots, S4-02 Bots, S4-09 Bold
+        // Ambition) include the whole EE board (openBoard).
+        if (v.openAllMap) { sc.offLimitsAreas = []; sc.offLimitsSeas = []; }
+        if (v.openBoard) {
+            const obAreas = new Set(v.openBoard.areas || []), obSeas = new Set(v.openBoard.seas || []);
+            sc.offLimitsAreas = sc.offLimitsAreas.filter(a => !obAreas.has(a));
+            sc.offLimitsSeas = sc.offLimitsSeas.filter(a => !obSeas.has(a));
+        }
         // Another board (DD "HRE & Italy Map", "Asian Continent Map"): what the
         // base atlas has and that board does not print is off-limits.
         if (v.startYear) sc.startYear = Number(v.startYear);
