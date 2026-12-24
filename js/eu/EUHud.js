@@ -1662,7 +1662,7 @@ const EUHud = {
             option.textContent = this._lobbyRealmName(d.realm) + L('lobby.dnprTag');
             this._els.lobbyRealm.appendChild(option);
         }
-        this.root.querySelector('.realm-choices').innerHTML = roster.map(id => `<button data-realm-pick="${id}" aria-pressed="false" ${requiredBots.includes(id) ? 'disabled' : ''}>${P.shield(id)}<span>${P.esc(this._lobbyRealmName(id))}${requiredBots.includes(id) ? L('lobby.botTag') : ''}</span></button>`).join('')
+        this.root.querySelector('.realm-choices').innerHTML = roster.map(id => `<button data-realm-pick="${id}" aria-pressed="false" ${requiredBots.includes(id) ? 'disabled class="bot-pick"' : ''}>${P.shield(id)}<span>${P.esc(this._lobbyRealmName(id))}${requiredBots.includes(id) ? L('lobby.botTag') : ''}</span></button>`).join('')
             + dnprList.map(d => {
                 const on = !!(this._dnprChoice && this._dnprChoice.has(d.realm));
                 const title = d.forced ? L('lobby.dnprForced') : on ? L('lobby.dnprOn') : L('lobby.dnprOff');

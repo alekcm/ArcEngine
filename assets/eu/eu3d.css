@@ -292,7 +292,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .cb-ally.mine { background: #225e3c; border-color: #8ee6b0; color: #e2ffec; }
 .atlas-label.off-limits { opacity: .55; }
 .cb-seat { background: #d8c48a; border-color: #fff0c2; color: #1a2420; padding: 0 4px; text-transform: none; letter-spacing: 0; max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cb-seat.bot { background: #3f5557; border-color: #9cb3ad; color: #e4ede6; }
+.cb-seat.bot { background: #2b4530; border-color: #5c7a5e; color: #e4ede6; }
 .city-label.inactive { opacity: .6; filter: saturate(.3); }
 .trade-label { display: inline-flex; align-items: center; gap: 4px; color: #f6ebd0; background: #11272ef0; border: 1px solid #cbb276b8; border-radius: 999px; padding: 2px 7px 2px 5px; font: 600 9px var(--sans); letter-spacing: .03em; box-shadow: 0 2px 6px #0614198c; pointer-events: auto; cursor: pointer; }
 .trade-label.maritime { color: #e2f4f9; border-color: #6fb6cfd6; background: #102b36f2; }
@@ -1559,8 +1559,9 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .realm-choices button.dnpr-inactive { opacity: .55; filter: grayscale(.75); cursor: default; }
 .realm-choices button.dnpr-pick { cursor: pointer; position: relative; }
 .realm-choices button.dnpr-pick .dnpr-check { width: 14px; height: 14px; border: 1.5px solid currentColor; border-radius: 2px; display: flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1; font-weight: bold; }
-.realm-choices button.dnpr-on { background: #bfd9a8; border-color: #7fae62; color: #22331a; }
-.realm-choices button.dnpr-on:hover { background: #cde6b6; border-color: #7fae62; }
+.realm-choices button.dnpr-on { background: #2e4a2c; border-color: #5f7d46; color: #e6f2d5; }
+.realm-choices button.dnpr-on:hover { background: #37592f; border-color: #5f7d46; }
+.realm-choices button.bot-pick:disabled { background-color: #223325 !important; border-color: #44584a !important; color: #aebfa8 !important; }
 .realm-choices button.dnpr-off { opacity: .6; filter: grayscale(.6); }
 .realm-choices button.dnpr-forced { cursor: default; }
 .variant-body .variant-req { display: block; font-size: 8.5px; color: #cbb685; font-style: italic; }
