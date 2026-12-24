@@ -73,7 +73,7 @@ test('HRE & Italy / Asian Continent map variants replace the page\'s off-limits 
     assert.ok(hre.sc.offLimitsSeas.includes('BLACK SEA'));
     const asia = variantTable('S2-02', ['asian-map']);
     assert.ok(asia.sc.offLimitsAreas.includes('MEXICO'));
-    assert.ok(asia.env.get('EUGeography').scenarioRules(asia.s).asianBoardExtra, 'the variant rules reach the geography layer');
+    assert.equal(asia.env.get('EUGeography').scenarioRules(asia.s).board, 'eastern-asia', 'the variant selects the third start map at the geography layer');
     const s308 = variantTable('S3-08', ['hre-italy-map']);
     assert.ok(s308.sc.eventDecks.find(d => d.age === 3).first.includes('369B'));
 });

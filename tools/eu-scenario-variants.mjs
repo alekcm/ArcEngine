@@ -43,10 +43,10 @@ import { HRE_ITALY_1444, HRE_ITALY_OFFMAP, HRE_ITALY_FLAGS, ASIAN_EASTERN_1444 }
  * (the same model S4-04/S4-05 use), its seven Main Flags are Off-map Realms. */
 const HRE_ITALY_BOARD = { regions: HRE_ITALY_1444.closedRegions, areas: HRE_ITALY_1444.closedAreas, seas: HRE_ITALY_1444.closedSeas };
 const HRE_ITALY_RULES = { board: 'hre-italy', hreItalyOffMap: HRE_ITALY_OFFMAP, offMapFlags: HRE_ITALY_FLAGS, noManpowerTokens: true, allowDdEvents: true };
-/** The 1444 side of the Asian Continent board instead of the Distant Continents board:
- * the two Areas it adds (YARKAND, TIBET) and its own edges (`asianBoardExtra`,
- * read off EU4/Допчик/ddaeff23-….webp); Africa west of ETHIOPIA/KILWA, Australia,
- * Papua and the Americas are not printed on it. */
+/** The Asian Continent board as the table's map (`board: 'eastern-asia'`, the
+ * third start map beside 1444 and 1618 — YARKAND/TIBET and the board's own
+ * roads are baked into geography.json and the atlas side); Africa west of
+ * ETHIOPIA/KILWA, Australia, Papua and the Americas are not printed on it. */
 const ASIAN_BOARD_CLOSED = ['ANGOLA', 'BENIN', 'CAPE OF GOOD HOPE', 'GOLD COAST', 'KATSINA', 'KONGO', 'MALI', 'NATAL', 'SONGHAI', 'TIMBUKTU',
     'EASTERN AUSTRALIA', 'WESTERN AUSTRALIA', 'SOUTHERN AUSTRALIA', 'PAPUA'];
 const ASIAN_BOARD_CLOSED_SEAS = ['NORTHWESTERN ATLANTIC', 'CARIBBEAN SEA', 'EASTERN PACIFIC', 'SOUTHEASTERN PACIFIC',
@@ -180,7 +180,7 @@ export const SCENARIO_VARIANTS = {
             notes: ['We recommend that all Sea Zones, as well as the America map and all the Trade Nodes in the 5-player variants, also be in play. The America map stays off in this build.'] },
         { id: 'asian-map', title: 'S2-02 with Asian Continent Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny',
             closeRegions: ['Америка'], closeAreas: ASIAN_BOARD_CLOSED, closeSeas: ASIAN_BOARD_CLOSED_SEAS,
-            rules: { asianBoardExtra: ASIAN_EASTERN_1444.asianBoardExtra },
+            rules: { board: 'eastern-asia', asianSetup: ASIAN_EASTERN_1444.asianSetup },
             notes: ['Played using the 1444-side of the Asian Continent Map Board instead of the normal Distant Continents Map Board: YARKAND and TIBET join the map with the board\'s own connections; the Americas, Australia, Papua and Africa west of ETHIOPIA–KILWA are not printed on it.'] },
     ],
     'S2-03': [

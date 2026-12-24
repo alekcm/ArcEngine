@@ -439,6 +439,55 @@ function parseSeas(text, years) {
         aliases: { ...SEA_ALIASES }, tradeNodeAliases: { ...TRADE_NODE_ALIASES } };
 }
 
+// The printed Asian Continent board («Asian Continent Map», DD p. 394-399) is
+// a THIRD start map beside the 1444 and 1618 sides, over the 1444 era — Asia
+// plays in one time period only. Yarkand and Tibet are ordinary distant Areas
+// of that board and the theatre's roads differ from the base board's, so the
+// map itself is geography: baked into `boards['eastern-asia']`. Scenario
+// rules only SELECT the board and carry setup (closed Regions, the Tsang NPR,
+// Yarkand's vassalage).
+const EASTERN_ASIA = {
+    key: 'eastern-asia',
+    source: 'EU4/Допчик/ddaeff23-f6bc-49e7-b6f5-61f65500ee18.webp',
+    areas: ['YARKAND', 'TIBET'],
+    provinces: [
+        { name: 'Yarkand', area: 'YARKAND', size: 'small', tax: 1, realm: 'yarkand' },
+        { name: 'Tibet', area: 'TIBET', size: 'small', tax: 1, realm: 'tsang' },
+    ],
+    addEdges: [['YARKAND', 'KAZAKHSTAN'], ['YARKAND', 'SAMARKAND'], ['YARKAND', 'BALKH'],
+        ['YARKAND', 'CHAGATAI'], ['YARKAND', 'TIBET'], ['TIBET', 'CHAGATAI'], ['TIBET', 'CHENGDU']],
+    removeEdges: [['SAMARKAND', 'CHAGATAI']],
+};
+
+/** The third start map: the 1444 snapshot + its two Areas and its own roads. */
+function easternAsiaBoard(years, adjacency, edges) {
+    const base = years[1444];
+    const board = { ...base, areas: base.areas.slice(), province: { ...base.province },
+        provinces: { ...base.provinces }, faiths: { ...base.faiths }, capitals: base.capitals.slice() };
+    for (const row of EASTERN_ASIA.provinces) {
+        board.areas.push({ name: row.area, region: 'Индия и Аравия', distant: true, provinces: [row.name],
+            religion: null, elector: false, ports: [], hre: 'outside', source: EASTERN_ASIA.source });
+        board.province[row.name] = row.area;
+        board.provinces[row.name] = { ...row, gold: false, capital: true, crown: false, hre: false,
+            ports: [], island: false, source: EASTERN_ASIA.source };
+        board.faiths[row.area] = null;
+        board.capitals.push({ province: row.name, realm: row.realm, source: EASTERN_ASIA.source });
+    }
+    const drop = new Set(EASTERN_ASIA.removeEdges.map(([a, b]) => [a, b].sort().join('|')));
+    board.adjacency = Object.fromEntries(Object.entries(adjacency).map(([a, list]) => [a, list.slice()]));
+    board.adjacency.YARKAND = [];
+    board.adjacency.TIBET = [];
+    for (const [a, list] of Object.entries(board.adjacency))
+        board.adjacency[a] = list.filter(b => !drop.has([a, b].sort().join('|')));
+    for (const [a, b] of EASTERN_ASIA.addEdges) {
+        if (!board.adjacency[a].includes(b)) board.adjacency[a].push(b);
+        if (!board.adjacency[b].includes(a)) board.adjacency[b].push(a);
+    }
+    board.edges = edges.filter(e => !drop.has([e.from, e.to].sort().join('|')))
+        .concat(EASTERN_ASIA.addEdges.map(([from, to]) => ({ from, to, kind: 'ordinary' })));
+    return board;
+}
+
 /** Read approved editable sources. Text overrides support parser tests. */
 export function buildGeography(root, overrides = {}) {
     const read = key => overrides[key] ?? fs.readFileSync(path.join(root, SOURCES[key]), 'utf8');
@@ -467,9 +516,21 @@ export function buildGeography(root, overrides = {}) {
     }
     insist(seenYears.size===2,SOURCES.ports,'нужны обе стороны поля');
     const book = { version: 2, sources: { ...SOURCES }, defaultYear: 1444, years, adjacency, edges, seas, secondaryCores,
-        provinceAliases: { ...PROVINCE_ALIASES }, areaAliases: { ...AREA_ALIASES } };
+        provinceAliases: { ...PROVINCE_ALIASES }, areaAliases: { ...AREA_ALIASES },
+        boards: { [EASTERN_ASIA.key]: easternAsiaBoard(years, adjacency, edges) } };
     const errors = validateGeography(book);
     insist(!errors.length, 'география', errors.join('; '));
+    // The third start map must stay self-contained: every Area named on it is
+    // a node of its own adjacency and every road lands on one of its Areas.
+    const asia = book.boards[EASTERN_ASIA.key];
+    const areaNames = new Set(asia.areas.map(a => a.name));
+    for (const name of EASTERN_ASIA.areas)
+        insist(areaNames.has(name) && asia.adjacency[name], 'география', 'asian board: Area without adjacency: ' + name);
+    for (const e of asia.edges)
+        insist(areaNames.has(e.from) && areaNames.has(e.to), 'география', 'asian board: road off the board: ' + e.from + '–' + e.to);
+    for (const [a, list] of Object.entries(asia.adjacency))
+        for (const b of list)
+            insist(areaNames.has(b) && (asia.adjacency[b] || []).includes(a), 'география', 'asian board: one-way adjacency ' + a + '–' + b);
     return book;
 }
 

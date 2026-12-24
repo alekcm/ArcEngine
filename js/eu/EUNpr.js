@@ -57,7 +57,7 @@ const EUNpr = {
     /** @returns {Array<any>} */
     realms(state) {
         const printed = (typeof EU_DATA !== 'undefined' && EU_DATA.realms ? EU_DATA.realms.realms : []) || [];
-        const added = this._scenario(state)?.rules?.asianBoardExtra?.realms || [];
+        const added = this._scenario(state)?.rules?.asianSetup?.realms || [];
         return [...printed, ...added.filter(r => !printed.some(p => p.id === r.id)),
             ...[...new Set(Object.values(state?.dnpr || {}))].filter(id => String(id).startsWith('dnpr-')).map(id => ({ ...this.realmById(id), capitalArea: state?.dnprCapital?.[id] || null }))];
     },
@@ -152,7 +152,7 @@ const EUNpr = {
     /** Is this Realm an NPR — a Realm with no setup card at the table? */
     isNpr(state, id) {
         if (Object.values(state.mats || {}).some(m => m && m.id === id)) return false;
-        if (id === 'tsang' && !this._scenario(state)?.rules?.asianBoardExtra?.realms?.some(r => r.id === id)) return false;
+        if (id === 'tsang' && !this._scenario(state)?.rules?.asianSetup?.realms?.some(r => r.id === id)) return false;
         return !!this.realmById(id);
     },
 
@@ -173,7 +173,7 @@ const EUNpr = {
         if (this._rbCache.has(key)) return this._rbCache.get(key);
         const found = this.realms().find(r => r.id === id)
             || (typeof EU_DATA !== 'undefined' && EU_DATA.scenarios?.scenarios || [])
-                .flatMap(s => s.rules?.asianBoardExtra?.realms || []).find(r => r.id === id) || null;
+                .flatMap(s => s.rules?.asianSetup?.realms || []).find(r => r.id === id) || null;
         this._rbCache.set(key, found);
         return found;
     },
@@ -424,8 +424,15 @@ const EUNpr = {
         if (mat) return [...(mat.towns || []), ...(mat.colonies || []).map(c => ({ ...c, name: c.area, size: c.type }))]
             .map(t => ({ name: t.name, area: t.area, size: t.size, tax: t.size === 'large' ? 2 : 1, capital: !!t.capital }));
         const { closed, held, dynamic, excluded } = read;
-        const extra = this._scenario(state)?.rules?.asianBoardExtra;
-        const explicit = (extra?.provinces || []).filter(p => extra.owners?.[p.name.toLowerCase()] === id);
+        // The third start map names its own towns' setup owners on the board
+        // snapshot (Yarkand for Chagatai's vassal, Tibet for the Tsang NPR);
+        // the printed holdings tables predate them.
+        const boardRules = EUGeography.scenarioRules(state);
+        const board = boardRules.board && EUGeography.book().boards && EUGeography.book().boards[boardRules.board];
+        const explicit = board
+            ? Object.entries(board.provinces).filter(([, p]) => p && p.realm === id)
+                .map(([name, p]) => ({ name, area: p.area, size: p.size, tax: p.tax }))
+            : [];
         const original = state.nprHoldings?.[id] || (explicit.length ? explicit : this.printedProvinces(state, id));
         const rows = original.filter(p => !held.has(p.name) && (!dynamic[p.name] || dynamic[p.name] === id));
         for (const [name, owner] of Object.entries(dynamic)) if (owner === id && !held.has(name) && !rows.some(p => p.name === name)) {
@@ -727,7 +734,7 @@ const EUNpr = {
      * @returns {string|null} */
     overlord(state, id) {
         if (Object.hasOwn(state.nprOverlords || {}, id)) return state.nprOverlords[id];
-        return this._scenario(state)?.rules?.asianBoardExtra?.vassals?.[id]
+        return this._scenario(state)?.rules?.asianSetup?.vassals?.[id]
             || this.realmById(id)?.['overlordId' + EUGeography.year(state)] || null;
     },
 

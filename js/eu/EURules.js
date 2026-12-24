@@ -6573,7 +6573,11 @@ function missionCoreOwner(state, name, original) {
         if (dynamic) return dynamic;
         if (scenarioOf(state)?.id === 'S1-02' && matOf(state, 'netherlands')?.towns.some(t => t.name === province.name && !t.occupiedBy) && EU_DATA.geography.secondaryCores?.netherlands.includes(province.name)) return 'netherlands';
     }
-    const replacementOwner = scenarioOf(state)?.rules?.asianBoardExtra?.owners?.[province.name.toLowerCase()];
+    // The Asian board's Yarkand/Tibet carry their setup owner on the board
+    // snapshot; only a selected replacement board ever names one there.
+    const asiaRules = EUGeography.scenarioRules(state);
+    const replacementOwner = asiaRules.board
+        && (EUGeography.snapshot(state).provinces[province.name] || {}).realm;
     if (replacementOwner) return replacementOwner;
     const book = (EU_DATA['holdings' + EUGeography.year(state)] || {}).provinces || {};
     if (!missionCoreBooks.has(book)) missionCoreBooks.set(book, new Map(Object.entries(book).map(([n, id]) => [EUGeography.provinceName(n, state), id])));

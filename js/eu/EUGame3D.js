@@ -508,7 +508,7 @@ const EUGame3D = {
         // of the board the lobby shows, like DNPR lands. Without this their
         // cities resolve to no owner in the preview and stay hidden.
         for (const p of this.map.provinces || [])
-            if (p.synthetic && p.owner && !holdings[p.name] && !(offLimits || []).includes(p.area)) holdings[p.name] = p.owner;
+            if (p.owner && !holdings[p.name] && !(offLimits || []).includes(p.area)) holdings[p.name] = p.owner;
         this.world.setScenarioPreview({ realms, offLimits, seats, holdings, dnprs: pv.dnprs || [], offLimitsSeas: sc && sc.offLimitsSeas || pv.offLimitsSeas || [] });
         if (repaint) this.world.applyView(board);
         const frameKey = pv.scenario + '|' + side;
