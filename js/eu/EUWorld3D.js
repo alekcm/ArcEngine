@@ -1260,19 +1260,29 @@ const EUWorld3D = {
         return null;
     },
 
-    /** Distant overview cities ease in size with camera distance instead of
-     *  popping between fixed sizes at the schematic threshold. The build-time
-     *  radius already caps neighbours, so a gentle band around 1 is safe. */
-    _overviewCityScale() {
-        const r = this.camera ? this.camera.radius : 5400;
-        return Math.min(1.3, Math.max(.75, r / 5400));
+    /** How far the camera is between "close" (0) and the schematic
+     *  threshold (1), on a log-radius scale so the ease matches zooming.
+     *  Distant overview cities are built enlarged (up to
+     *  DISTANT_CITY_OVERVIEW_SCALE× their normal radius); as the camera
+     *  closes in they shrink geometrically back to normal city size —
+     *  the size a European city of the same province has at that zoom. */
+    _overviewZoomT() {
+        const r = this.camera ? this.camera.radius : SCHEMATIC_RADIUS;
+        const far = SCHEMATIC_RADIUS, near = 1500;
+        if (r >= far) return 1;
+        if (r <= near) return 0;
+        return Math.log(r / near) / Math.log(far / near);
     },
     _applyOverviewCityScale() {
-        const s = this._overviewCityScale();
-        if (this._overviewScaleApplied && Math.abs(s - this._overviewScaleApplied) < .005) return;
-        this._overviewScaleApplied = s;
-        for (const rec of Object.values(this._distantOverviewCities || {}))
-            if (rec.root && rec.root.scaling) rec.root.scaling.set(s, s, s);
+        const t = this._overviewZoomT();
+        if (this._overviewScaleApplied != null && Math.abs(t - this._overviewScaleApplied) < .002) return;
+        this._overviewScaleApplied = t;
+        for (const rec of Object.values(this._distantOverviewCities || {})) {
+            if (!rec.root || !rec.root.scaling) continue;
+            const f = rec.zoomFactor || 1;
+            const s = f > 1 ? Math.pow(f, t - 1) : 1;
+            rec.root.scaling.set(s, s, s);
+        }
     },
 
     /** Hide the town miniatures (and their labels) while the camera shows the schema. */
@@ -1741,11 +1751,13 @@ const EUWorld3D = {
      *  The regular town models come back on zoom-in. */
     _buildDistantOverviewCities() {
         this._distantOverviewCities = {};
+        this._overviewScaleApplied = null;
         const cities = this._map.provinces.filter(p => p.board && p.board !== 'europe');
         for (const p of cities) {
             const nearest = Math.min(...cities.filter(q => q !== p).map(q => Math.hypot(p.x - q.x, p.z - q.z)));
             // Reserve room for the projecting harbour as well as the city disc.
-            const radius = Math.min((this._cityRadii[p.name] || 20) * DISTANT_CITY_OVERVIEW_SCALE, nearest * .30);
+            const normalR = this._cityRadii[p.name] || 20;
+            const radius = Math.min(normalR * DISTANT_CITY_OVERVIEW_SCALE, nearest * .30);
             const root = new BABYLON.TransformNode('overviewCity:' + p.name, this.scene);
             root.position.set(p.x, 39, p.z);
             const rim = BABYLON.MeshBuilder.CreateCylinder('overviewCityRim:' + p.name,
@@ -1790,7 +1802,7 @@ const EUWorld3D = {
                 port.rotation.y = detailPort.rotation.y; port.material = this._portMat(info.island);
                 port.isPickable = true; port.metadata = { kind: 'province', name: p.name };
             }
-            this._distantOverviewCities[p.name] = { root, face, rim, port, buildings, radius, visible: true };
+            this._distantOverviewCities[p.name] = { root, face, rim, port, buildings, radius, visible: true, zoomFactor: Math.max(1, radius / normalR) };
             const row = this._ownerRows.get(p.name);
             this._syncDistantOverviewCity(p.name, row ? EUPresentation.owner(row) : p.owner);
         }
@@ -1868,7 +1880,8 @@ const EUWorld3D = {
         const p = this._map && this._map.provinceByName[label.province];
         if (!p) return null;
         const ov = this._distantOverviewCities && this._distantOverviewCities[p.name];
-        const radius = ov && ov.visible ? ov.radius : (this._cityRadii[p.name] || 16);
+        const ovScale = ov && ov.root && ov.root.scaling ? ov.root.scaling.x : 1;
+        const radius = ov && ov.visible ? ov.radius * ovScale : (this._cityRadii[p.name] || 16);
         const status = label.status || {};
         const entries = [];
         if (status.ally) entries.push({ kind: status.allyKind === 'marriage' ? 'marriage' : 'ally', realm: status.ally });
