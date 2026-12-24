@@ -653,6 +653,16 @@ const EUGame3D = {
         const preview = this.world && this.world._preview;
         const owner = (preview && preview.holdings && preview.holdings[name]) || province.owner;
         const L = (k, f) => (typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t(k) : f);
+        // A DNPR capital clicked on the board toggles the minor faction —
+        // ticked or not (the ticked set is pv.dnprs, the full printed list
+        // is the HUD's current DNPR list). Only the host (or the local
+        // pre-room lobby) may flip it, like the grid checkboxes.
+        if (owner && !(pv.realms || []).includes(owner)
+            && ((pv.dnprs || []).includes(owner) || ((this.hud._dnprListNow || []).some(d => d.realm === owner)))) {
+            const mineSeat = this.view && (this.view.seats || []).find(s => s.you);
+            if ((!mineSeat || mineSeat.host) && typeof this.hud._toggleDnpr === 'function') this.hud._toggleDnpr(owner);
+            return true;
+        }
         if (!owner || !(pv.realms || []).includes(owner)) { this.hud.toast(L('lobby.notAtTable', 'Эта держава не участвует в сценарии')); return true; }
         if ((pv.bots || []).includes(owner)) { this.hud.toast(L('lobby.botTag', 'бот')); return true; }
         const mine = this.view && (this.view.seats || []).find(s => s.you);

@@ -197,3 +197,37 @@ test('two people swap Realms in the lobby: drop, pick, pick — no third command
     assert.equal(state.realms.france.seat, 1); assert.equal(state.realms.england.seat, 0);
     assert.equal(P.env.get('EUView').ACTIONS.player.includes('dropRealm'), true);
 });
+
+test('lobby board clicks: roster capital picks the Realm, DNPR capital toggles the minor faction', () => {
+    const toggled = [], chosen = [], toasts = [];
+    const hud = {
+        _chooseRealm: id => chosen.push(id), _dropRealm: () => chosen.push('drop'),
+        _toggleDnpr: id => toggled.push(id),
+        _dnprListNow: [{ realm: 'portugal' }, { realm: 'denmark' }],
+        _realmChoice: null,
+        lobbyPreview: () => ({ realms: ['france'], dnprs: ['denmark'], bots: [] }),
+        toast: m => toasts.push(m),
+    };
+    const ctx = Object.create(game);
+    ctx.hud = hud;
+    ctx.view = { phase: 'lobby', seats: [{ seat: 0, you: true, host: true, realm: null, connected: true }] };
+    ctx.world = null;
+    ctx.map = { provinceByName: {
+        Paris: { name: 'Paris', owner: 'france' },
+        Lisboa: { name: 'Lisboa', owner: 'portugal' },
+        København: { name: 'København', owner: 'denmark' },
+        Madrid: { name: 'Madrid', owner: 'spain' },
+    } };
+    assert.equal(ctx._lobbyPickFromBoard({ kind: 'province', name: 'Paris' }), true);
+    assert.deepEqual(chosen, ['france'], 'roster capital click picks the Realm');
+    assert.equal(ctx._lobbyPickFromBoard({ kind: 'province', name: 'København' }), true);
+    assert.deepEqual(toggled, ['denmark'], 'ticked DNPR capital toggles it off');
+    assert.equal(ctx._lobbyPickFromBoard({ kind: 'province', name: 'Lisboa' }), true);
+    assert.deepEqual(toggled, ['denmark', 'portugal'], 'unticked DNPR capital toggles it on');
+    assert.equal(ctx._lobbyPickFromBoard({ kind: 'province', name: 'Madrid' }), true);
+    assert.equal(toasts.length, 1, 'a Realm outside the scenario still only toasts');
+    // A guest (not host) cannot flip DNPRs from the board, like the grid.
+    ctx.view = { phase: 'lobby', seats: [{ seat: 1, you: true, host: false, realm: null, connected: true }] };
+    assert.equal(ctx._lobbyPickFromBoard({ kind: 'province', name: 'Lisboa' }), true);
+    assert.deepEqual(toggled, ['denmark', 'portugal'], 'guest board click does not toggle');
+});

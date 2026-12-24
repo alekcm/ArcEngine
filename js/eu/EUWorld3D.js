@@ -1571,6 +1571,12 @@ const EUWorld3D = {
                 root.appendChild(el);
                 rec = { el };
                 this._seatLabels.set(id, rec);
+                // Clicking the plaque is clicking the capital itself: the
+                // lobby pick (or DNPR toggle) routes through the province.
+                el.addEventListener('click', ev => {
+                    if (ev && ev.stopPropagation) ev.stopPropagation();
+                    if (this._selectCb && rec.p) this._selectCb({ kind: 'province', name: rec.p.name });
+                });
             }
             rec.p = p;
             const cls = 'seat-sig' + (seat.bot ? ' bot' : '') + (seat.minor ? ' minor' : '');

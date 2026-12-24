@@ -119,7 +119,8 @@ test('unticking a DNPR refreshes the painted preview even before the room is con
 });
 
 test('lobby seat signatures are HTML plaques: player name, bot tag, minor tag', () => {
-    const el = () => ({ style: {}, className: '', textContent: '', remove() {} });
+    const el = () => ({ style: {}, className: '', textContent: '', listeners: {}, remove() {},
+        addEventListener(type, fn) { this.listeners[type] = fn; } });
     const doc = { createElement: () => el() };
     const env = loadScripts(['js/eu/EUWorld3D.js'], { BABYLON: stub(), document: doc });
     const W = env.get('EUWorld3D');
@@ -150,6 +151,12 @@ test('lobby seat signatures are HTML plaques: player name, bot tag, minor tag', 
     assert.equal(W._seatLabels.get('portugal').el.textContent, 'Малая держава');
     assert.equal(W._seatLabels.get('portugal').el.className, 'seat-sig minor');
     assert.equal(W._preview.capitalOf.portugal, 'Lisboa', 'DNPR capital resolved from its painted holdings');
+    // Clicking a plaque routes exactly like clicking its capital city.
+    const clicks = [];
+    W._selectCb = meta => clicks.push(meta);
+    W._seatLabels.get('france').el.listeners.click({ stopPropagation() {} });
+    W._seatLabels.get('portugal').el.listeners.click({ stopPropagation() {} });
+    assert.deepEqual(JSON.parse(JSON.stringify(clicks)), [{ kind: 'province', name: 'Paris' }, { kind: 'province', name: 'Lisboa' }]);
     W.setScenarioPreview(null);
     assert.equal(W._seatLabels.size, 0, 'signatures exist only in the lobby preview');
 });
