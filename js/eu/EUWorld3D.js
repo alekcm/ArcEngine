@@ -1661,9 +1661,7 @@ const EUWorld3D = {
         this._distantPieces = {};
         const pieces = this._atlas && this._atlas.distantPieces || {};
         for (const [key, data] of Object.entries(pieces)) {
-            // Synthetic pieces (Yarkand/Tibet medallions) sit a hair above the
-            // printed pieces so their edges never z-fight a neighbour's land.
-            const mesh = this._surface('piece:' + key, data, data.synthetic ? 32.6 : 32, this._mat('piece:none', '#a3a58c'));
+            const mesh = this._surface('piece:' + key, data, 32, this._mat('piece:none', '#a3a58c'));
             if (!mesh) continue;
             mesh.isPickable = true; mesh.metadata = { kind: 'area', name: key };
             mesh.setEnabled(false);

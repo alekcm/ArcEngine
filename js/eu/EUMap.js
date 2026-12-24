@@ -10,28 +10,15 @@ const EUMap = {
     // name Provinces the generated atlas never had: Yarkand and Tibet exist
     // only in `asianBoardExtra`. Their anchors sit in the gaps between the
     // printed neighbours (Samarkand/Balkh west, Chagatai east, Chengdu far
-    // east); `build` synthesises a medallion land piece for each on a CLONED
+    // east). Their land pieces are cut by the same generator as every other
+    // distant Area (tools/eu-distant-nodes.mjs + tools/make-eu-distant-
+    // pieces.py) and stored as the `asianPieces` overlay in EU_ATLAS;
+    // `build` swaps them (and the repartitioned neighbours) into a CLONED
     // atlas, so the shared EU_ATLAS is never mutated. Callers must pass the
     // game State (or a view carrying its opts) for these to appear.
     SYNTHETIC_PROVINCE_ANCHORS: {
-        Yarkand: { area: 'YARKAND', x: 5030, z: 3060, labelX: 4985, labelZ: 2975, board: 'asia', pieceRadius: 165 },
-        Tibet: { area: 'TIBET', x: 6250, z: 2450, labelX: 6205, labelZ: 2365, board: 'asia', pieceRadius: 175 },
-    },
-    /** A flat medallion piece for a synthetic Area: the printed board has no
-     *  art for it, so a clean 12-gon reads as a board token over the land. */
-    _syntheticPiece(spec) {
-        const ring = [], sides = 12;
-        for (let i = 0; i < sides; i++) {
-            const t = i / sides * Math.PI * 2;
-            ring.push([Math.round((spec.x + Math.cos(t) * spec.pieceRadius) * 10) / 10,
-                Math.round((spec.z + Math.sin(t) * spec.pieceRadius) * 10) / 10]);
-        }
-        const v = [];
-        for (const [x, z] of ring) v.push(x, z);
-        v.push(spec.x, spec.z);
-        const indices = [];
-        for (let k = 0; k < sides; k++) indices.push(sides, k, (k + 1) % sides);
-        return { v, i: indices, rings: [ring], synthetic: true };
+        Yarkand: { area: 'YARKAND', x: 5030, z: 3060, labelX: 4985, labelZ: 2975, board: 'asia' },
+        Tibet: { area: 'TIBET', x: 6250, z: 2450, labelX: 6205, labelZ: 2365, board: 'asia' },
     },
     // Longitude / latitude. North is +Z, matching the north-up camera.
     SEA_COORDS: {
@@ -417,7 +404,7 @@ const EUMap = {
             };
         }
         const provinceList = [], provinceByName = {}, areaByName = {}, areaPositionByName = {}, regionAnchors = {};
-        const syntheticAreas = new Set();
+        const syntheticAreas = new Set(), syntheticProvinces = new Set();
         for (const a of areas) {
             areaByName[a.name] = { name: a.name, provinces: a.provinces.slice(), region: a.region,
                 distant: !!a.distant, territory: a.territory || null, gold: !!a.gold,
@@ -429,6 +416,7 @@ const EUMap = {
                 if (!anchor && this.SYNTHETIC_PROVINCE_ANCHORS[name]) {
                     anchor = this.SYNTHETIC_PROVINCE_ANCHORS[name];
                     syntheticAreas.add(anchor.area);
+                    syntheticProvinces.add(name);
                 }
                 if (!p || !anchor) throw new Error('Atlas is missing province ' + name);
                 const rec = {
@@ -437,6 +425,7 @@ const EUMap = {
                     owner: ownerOf[name] || null, tax: Number(p.tax) || 0,
                     size: p.size === 'large' ? 1 : 0, capital: !!p.capital, gold: !!p.gold,
                     port: !!(p.ports && p.ports.length), ports: (p.ports || []).map(String), religion: p.religion || a.religion || '', hre: !!p.hre,
+                    synthetic: syntheticProvinces.has(name),
                 };
                 provinceList.push(rec); provinceByName[name] = rec; list.push(rec);
             }
@@ -483,14 +472,20 @@ const EUMap = {
         if (syntheticAreas.size) {
             // The shared atlas stays untouched: this map alone carries the
             // synthetic Areas' label anchors, outlines and land pieces.
+            // The pieces are a real repartition of the theatre (the
+            // generator's `asianPieces` overlay: the synthetic Areas plus
+            // every printed neighbour whose cut the Asian roads change).
+            const overlay = (typeof EU_ATLAS !== 'undefined' && EU_ATLAS.asianPieces) || {};
             const areaLabels = { ...(atlas.areaLabels || {}) }, areaRings = { ...(atlas.areas || {}) },
                 pieces = { ...(atlas.distantPieces || {}) };
             for (const area of syntheticAreas) {
                 const spec = Object.values(this.SYNTHETIC_PROVINCE_ANCHORS).find(s => s.area === area);
-                const piece = this._syntheticPiece(spec);
+                if (!overlay[area]) throw new Error('Asian board piece missing for ' + area + ' (EUAtlasData.asianPieces)');
                 areaLabels[area] = { x: spec.labelX, z: spec.labelZ, board: spec.board };
-                areaRings[area] = piece.rings;
+            }
+            for (const [area, piece] of Object.entries(overlay)) {
                 pieces[area] = piece;
+                areaRings[area] = piece.rings;
             }
             atlas = { ...atlas, areaLabels, areas: areaRings, distantPieces: pieces };
         }

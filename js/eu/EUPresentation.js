@@ -33,6 +33,11 @@ const EUPresentation = {
         naples: ['Неаполь', '#9c8f98', '', 'Неаполь'],
         byzantium: ['Византия', '#a77c97', 'Палеологи', 'Константинополь'],
         persia: ['Персия', '#4e8c74', 'Кара-Коюнлу / Сефевиды', 'Тебриз'],
+        // Asian Continent board realms (DD p. 394-399): Chagatai's vassal
+        // Yarkand (gold tamga on white) and the new NPR Tsang in Tibet
+        // (red emblem on cream) — colours/shields from the printed board.
+        yarkand: ['Яркенд', '#b9924c', '', 'Яркенд'],
+        tsang: ['Цанг', '#a85f52', '', 'Тибет'],
         'great-horde': ['Большая Орда', '#b09a68', 'Борджигины', 'Сарай'],
         florence: ['Флоренция', '#b9695e', 'Медичи', 'Флоренция'],
         bavaria: ['Бавария', '#6c92b0', 'Виттельсбахи', 'Мюнхен'],
@@ -1675,6 +1680,7 @@ const EUPresentation = {
             lion: '<path d="M16 10c2.5-1.5 5.8-.5 6.5 2 2-.2 3.8 1.2 3.6 3.2-.2 1.8-1.6 3-3.1 3.4l2.2 4.6 3.3 1.3-1.4 2.4-4.2-1.5-2.4-4-2 4.4 2.6 3.5-2.6 1.4-3.3-4.3-2.7 3.8-2.4-1.6 3.2-4.8-1.4-3.6-2.8 1.5-.9-2.2 3.5-2.2c-.3-2.8 1.1-5.8 3.3-6.9Z"/>',
             eagle: '<path d="M20 8l2 2.5-1.5 1.5 1.5 1.8c3.6-2.2 7.5-3 10-1.8-1.2 2.2-3 4.2-5.4 5.5 1.8.8 3.2 2 3.8 3.5-2.8.4-5.2-.2-7.2-1.4l-.8 4.4 3.6 4.2-2.2 1.5-3.8-3.2-3.8 3.2-2.2-1.5 3.6-4.2-.8-4.4c-2 1.2-4.4 1.8-7.2 1.4.6-1.5 2-2.7 3.8-3.5-2.4-1.3-4.2-3.3-5.4-5.5 2.5-1.2 6.4-.4 10 1.8l1.5-1.8L18 10.5 20 8Z"/>',
             tower: '<path d="M11 30V13h4v3.5h3V10h4v6.5h3V13h4v17h-7v-7h-4v7h-7Z"/>',
+            tamga: '<path d="M13.5 8h2.6v22h-2.6zM18.6 6h2.8v24h-2.8zM23.9 8h2.6v22h-2.6zM13.5 12h13v2.6h-13zM13.5 19h13v2.6h-13z"/>',
             crescent: '<path d="M24.5 11.5a9.6 9.6 0 1 0 0 17.5 8.5 8.5 0 1 1 0-17.5Z"/><path d="m27.6 14.5 1.2 3.5h3.7l-3 2.2 1.1 3.5-3-2.2-3 2.2 1.1-3.5-3-2.2h3.7Z"/>',
             crown: '<path d="M9 28 7.5 15l6.8 5L20 11l5.7 9 6.8-5L31 28H9Zm1.5 2.5h19v2.6h-19v-2.6Z"/>',
             crowns3: '<path d="M10 19l-1-6 3 2.4L14.5 11l2.5 4.4L20 13l-1 6h-9Zm11 0-1-6 3 2.4L25.5 11l2.5 4.4L31 13l-1 6h-9Zm-5.5 12-1-6 3 2.4L20 23l2.5 4.4L25.5 25l-1 6h-9Z"/>',
@@ -1738,6 +1744,10 @@ const EUPresentation = {
             switzerland: make(red, 'plain', '', 'swiss', silver),
             'teutonic-order': make(silver, 'cross', black, 'none', ''),
             'livonian-order': make(silver, 'plain', '', 'crossP', black),
+            // Printed Asian board areas: Yarkand — white field, gold tamga;
+            // Tibet (Tsang) — cream field, red emblem.
+            yarkand: make('#efe9d8', 'plain', '', 'tamga', '#b9924c'),
+            tsang: make('#e3d3a0', 'plain', '', 'lion', red),
             novgorod: make('#2f6e49', 'chief', silver, 'bell', gold),
             byzantium: make(purple, 'cross', gold, 'none', ''),
             granada: make('#9c2d38', 'chief', green, 'crescent', gold),
