@@ -787,7 +787,17 @@ STEPS.mushroomAsk = (state) => {
     const f = state.fight, p = fp(state);
     const inst = (p.bombs || []).find(x => x.startsWith('BOMB-06#'));
     if (!inst || f.elixirsUsed >= skillVal(p, 'alchemy')) return;
-    if (p.bot) { push(state, F('mushroomDo', { choice: 'use', id: inst })); return; }
+    // Solo: the mushroom (+2 cards, the monster's special ability off) is the legendary hunt's
+    // opener — a normal fight is winnable without it, so bots keep it in the box until then.
+    // In the hunt it is saved for the last movement cards of the clock (or a really big pool):
+    // an early sacrificial fight must not spend the one bomb that blanks the specials.
+    if (p.bot) {
+        const usable = p.hand.length + p.deck.length + (p.discard || []).length;
+        const worth = !state.solo || !state.legend
+            || (state.legend.moveDeck || []).length <= 1 || usable >= 20;
+        push(state, F('mushroomDo', { choice: state.solo && !f.legend ? 'skip' : (worth ? 'use' : 'skip'), id: inst }));
+        return;
+    }
     ask(state, {
         seat: p.seat, kind: 'choice', ui: 'bomb', title: 'Чёртов гриб', card: inst,
         text: f.mon ? `До формирования запасов жизней можно бросить «Чёртов гриб»: возьмите 2 карты из колоды, особая способность монстра (${MONSTER[f.mon].name}) не действует до конца битвы. Бомба займёт 1 место в лимите алхимии.`
@@ -2109,6 +2119,14 @@ function endFight(state, how) {
     f.stage = 'busy';
     state.queue = state.queue.filter(s => !s.fight);
     if (state.prompt && state.prompt.args && state.prompt.args.fight) state.prompt = null;
+    // The fight can end on the killing blow: the wipe above drops comboAfterDamage, which is the
+    // step that puts the played cards into the discard — without this they would vanish from the
+    // game (База: the combo always goes to the discard, even when the monster falls).
+    if (f.cur && f.cur.combo && !f.cur.comboDone) {
+        const p = fp(state);
+        for (const id of f.cur.combo) if (!p.hand.includes(id) && !p.deck.includes(id) && !p.discard.includes(id)) p.discard.push(id);
+        f.cur.comboDone = true;
+    }
     push(state, { op: 'fightConsequences' });
 }
 STEPS.fightConsequences = (state) => {

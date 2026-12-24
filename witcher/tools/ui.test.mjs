@@ -75,3 +75,19 @@ test('ui: у легендарного монстра в панели нет ик
     const hud = read('hud.js');
     assert.match(hud, /const terrainMark = terrain && kind !== 'legend'/, 'terrain glyph suppressed for the legend panel');
 });
+
+test('ui: лобби — хозяин выбирает школу бота, сервер её принимает', () => {
+    const lobby = read('lobby.js');
+    assert.match(lobby, /data-botschool/, 'для места бота рисуется select с датой школы');
+    assert.match(lobby, /botSchool: \{ id: Number\(c\.dataset\.botschool\), school: c\.value \}/, 'смена школы бота уходит сообщением botSchool');
+    assert.match(lobby, /isHost && s\.bot \? botSchoolSel\(s\)/, 'выбор показывается только хозяину и только для ботов');
+    assert.match(lobby, /held\.has\(k\) \|\| !open|!open \|\| held\.has\(k\)/, 'занятые и закрытые школы выключены в списке');
+    const server = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
+    const hostAt = server.indexOf('if (isHost(sock)) {');
+    const botAt = server.indexOf('m.botSchool');
+    assert.ok(hostAt >= 0 && hostAt < botAt, 'сервер: обработчик botSchool внутри блока isHost');
+    const line = server.split('\n').find(l => l.includes('m.botSchool')) || '';
+    assert.match(line, /room\.seats\[m\.botSchool\.id\]\?\.bot/, 'сервер: менять можно только бота');
+    assert.match(line, /schoolAllowed\(m\.botSchool\.school\)/, 'сервер: школа открыта в этом составе');
+    assert.match(line, /!room\.seats\.some\(o => o\.school === m\.botSchool\.school\)/, 'сервер: школа ещё не занята');
+});

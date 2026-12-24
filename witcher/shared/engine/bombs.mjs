@@ -33,8 +33,10 @@ export function bombOfferError(state, p) {
 export function askElixirOrBomb(state, p, step) {
     const { op, ...args } = step;
     if (p.bot) {
-        // Alternative balance: bombs do not cost gold.
-        const bomb = p.elixirs.length >= 2 && (altOn(state) || p.gold >= 3) && p.bombs.length < 2;
+        // Alternative balance: bombs do not cost gold. Classic: a bomb costs the elixir and
+        // one gold — in the hunt that gold buys more than training does (the mushroom and
+        // the North Wind decide the one fight that must be won).
+        const bomb = p.elixirs.length >= 2 && (altOn(state) || p.gold >= 1) && p.bombs.length < 2;
         push(state, { ...args, op: 'elixirOrBomb', choice: bomb ? 'bomb' : 'elixir' });
         return;
     }
@@ -63,7 +65,15 @@ STEPS.bombPay = (state, step) => {
     if (altOn(state)) {
         const pool = [...state.bombDeck, ...state.bombDiscard];
         const types = bombsInPlay(trailOn(state, 'vuln')).filter(b => pool.some(x => x.startsWith(b.id + '#')));
-        if (p.bot) { push(state, { ...rest, op: 'bombTake', choice: types[0].id }); return; }
+        if (p.bot) {
+            // The hunt wants the bomb that decides the fight: the mushroom that blanks the
+            // monster's special ability, then the North Wind that eats a life card, then
+            // plain damage.
+            const want = ['BOMB-06', 'BOMB-04', 'BOMB-02', 'BOMB-03', 'BOMB-01', 'BOMB-05', 'BOMB-07'];
+            const best = want.find(id => types.some(b => b.id === id)) || types[0].id;
+            push(state, { ...rest, op: 'bombTake', choice: best });
+            return;
+        }
         // The alternative balance: the human picks 1 of 3 random types; classic offers all.
         const offer = altOn(state) ? shuffle(state, types.slice()).slice(0, 3) : types;
         const text = altOn(state)

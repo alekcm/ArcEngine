@@ -194,7 +194,18 @@ STEPS.ruinSkillAsk = (state, step) => {
     const p = state.players[step.seat];
     const opts = ['combat', 'defense', 'alchemy', 'spec'].filter(s => p.skills[s] < 5);
     if (!opts.length) return;
-    if (p.bot || opts.length === 1) { push(state, { op: 'raiseSkill', seat: p.seat, skill: opts.sort((a, b) => p.skills[a] - p.skills[b])[0], why: 'руины', noLevelCards: true }); return; }
+    if (p.bot || opts.length === 1) {
+        // Solo hunt: the skill closest to 5 first — a skill at 5 is the meditation trophy, the
+        // trophy unlocks the third monster, and the third trophy takes an armor point off the
+        // legend (armor decides the fight more than any skill does). Combat leads the ties:
+        // its level is the end-of-turn draw that sizes the legend combos.
+        const pref = state.solo && state.legend ? ['combat', 'alchemy', 'spec', 'defense'] : null;
+        const sorted = opts.slice().sort((a, b) => pref
+            ? (p.skills[b] - p.skills[a]) || pref.indexOf(a) - pref.indexOf(b)
+            : p.skills[a] - p.skills[b]);
+        push(state, { op: 'raiseSkill', seat: p.seat, skill: sorted[0], why: 'руины', noLevelCards: true });
+        return;
+    }
     ask(state, { seat: p.seat, kind: 'choice', title: 'Руины', text: 'Увеличьте любой свой навык на 1 (без карт за повышение уровня ведьмака).', options: opts.map(s => ({ id: s, label: `${skillName(p, s)} ${p.skills[s]} → ${p.skills[s] + 1}` })), op: 'ruinSkillDo', args: { seat: p.seat } });
 };
 STEPS.ruinSkillDo = (state, step) => { push(state, { op: 'raiseSkill', seat: step.seat, skill: step.choice, why: 'руины', noLevelCards: true }); };

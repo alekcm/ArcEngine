@@ -29,7 +29,10 @@ test('готовность к битве: рука + колода решают, 
     const slot = st.slots.find(s => s.mon);
     const v0 = viewFor(st, 0), me = v0.players[0];
     const base = winChance(v0, me, slot);
-    assert.ok(winChance(v0, me, slot, 2) < base, 'карты, потраченные на дорогу, снижают шансы');
+    // Payments for a move go to the discard (core.mjs, case 'move'), and formLife merges the
+    // discard into the deck before the fight — the road costs turns, not fight cards, so the
+    // distance argument no longer changes the estimate.
+    assert.equal(winChance(v0, me, slot, 2), base, 'карты на дороге уходят в сброс и возвращаются в битву');
     p.trackTokens[slot.terrain] = 5;
     const v1 = viewFor(st, 0);
     assert.ok(winChance(v1, v1.players[0], slot) > base, 'жетон следа повышает шансы');

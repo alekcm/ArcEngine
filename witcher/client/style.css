@@ -68,6 +68,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .seat .nm { flex: 1; }
 .seat .tag { font-size: 11px; color: var(--dim); }
 .seat .tag.host { color: var(--gold); }
+.seat .bsel { background: #120f0c; border: 1px solid var(--line); border-radius: 5px; padding: 3px 5px; font-size: 12px; }
 .lan { font-size: 12px; color: var(--dim); margin-top: 10px; line-height: 1.6; }
 .lan code { color: var(--gold2); background: #0006; padding: 1px 6px; border-radius: 4px; }
 .lobby-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }

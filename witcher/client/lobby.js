@@ -39,7 +39,20 @@ export function renderLobby() {
         const why = !open ? `Включите дополнение ${SCHOOL_NEEDS[sc.exp] || ''}` : taken.has(k) ? 'Уже выбрано другим игроком' : '';
         return `<div class="school ${cls}" data-school="${k}" style="--sc:${sc.color}" ${why ? `title="${esc(why)}"` : ''}><div class="school-head"><img class="school-token" src="assets/tokens/${k}.png" alt=""><b>${esc(sc.mage ? `${sc.hero} · ${sc.school.toLowerCase()}` : sc.school)}</b><button class="school-info" type="button" data-school-info="${k}" aria-label="Подробнее о ${esc(sc.hero)}" data-tip="Способность и эффекты уровней специализации">?</button></div>${!open ? '<small class="school-locked">Нужно дополнение</small>' : ''}</div>`;
     }).join('');
-    const seats = L.seats.map(s => `<div class="seat" style="--sc:${SCHOOLS[s.school].color}"><span class="dot"></span><span class="nm">${s.bot ? icon('bot') + ' ' : ''}${esc(s.name)}</span><span class="tag ${s.host ? 'host' : ''}">${s.host ? 'хозяин' : s.bot ? 'бот' : s.online ? 'в сети' : 'не в сети'} · ${esc(SCHOOLS[s.school].name)}</span>${isHost && s.id !== S.you ? btn({ label: '', icon: icon('close'), small: true, data: `data-kick="${s.id}"` }) : ''}</div>`).join('');
+    // Хозяин выбирает школу бота (`botSchool` на сервере): занятые другими
+    // местами и закрытые расширениями школы в списке выключены.
+    const botSchoolSel = (s) => {
+        const held = new Set(L.seats.filter(o => o.id !== s.id).map(o => o.school));
+        const opts = schoolKeys.map(k => {
+            const sc = SCHOOLS[k];
+            const open = sc.base || (L.settings.exp || []).includes(sc.exp);
+            const label = sc.mage ? `${sc.hero} · ${sc.school.toLowerCase()}` : sc.name;
+            const blocked = !open || held.has(k);
+            return `<option value="${k}"${k === s.school ? ' selected' : ''}${blocked ? ' disabled' : ''}>${esc(label)}</option>`;
+        }).join('');
+        return `<select class="bsel" data-botschool="${s.id}" aria-label="Школа бота">${opts}</select>`;
+    };
+    const seats = L.seats.map(s => `<div class="seat" style="--sc:${SCHOOLS[s.school].color}"><span class="dot"></span><span class="nm">${s.bot ? icon('bot') + ' ' : ''}${esc(s.name)}</span><span class="tag ${s.host ? 'host' : ''}">${s.host ? 'хозяин' : s.bot ? 'бот' : s.online ? 'в сети' : 'не в сети'} · ${esc(SCHOOLS[s.school].name)}</span>${isHost && s.bot ? botSchoolSel(s) : ''}${isHost && s.id !== S.you ? btn({ label: '', icon: icon('close'), small: true, data: `data-kick="${s.id}"` }) : ''}</div>`).join('');
     const solo = L.seats.length === 1;
     const prevActive = document.activeElement && document.activeElement.id;
     const scrollTop = el.querySelector('.lobby-box')?.scrollTop || 0;
@@ -90,6 +103,7 @@ export function renderLobby() {
         send({ t: 'lobby', ...(name !== previousName ? { name } : {}), school: c.dataset.school });
     };
     for (const b of el.querySelectorAll('[data-kick]')) b.onclick = () => send({ t: 'lobby', kick: Number(b.dataset.kick) });
+    for (const c of el.querySelectorAll('[data-botschool]')) c.onchange = () => send({ t: 'lobby', botSchool: { id: Number(c.dataset.botschool), school: c.value } });
     for (const b of el.querySelectorAll('[data-load]')) b.onclick = () => send({ t: 'load', name: b.dataset.load });
     const on = (id, ev, f) => { const e = $(id); if (e) e[ev] = f; };
     on('lBot', 'onclick', () => send({ t: 'lobby', addBot: true }));
