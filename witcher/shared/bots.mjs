@@ -295,7 +295,7 @@ export function botCommand(view, opts = {}) {
     // Phase II right here when it is the best thing to do: a fight costs no more cards this way.
     const fightOpt = o.phase2.find(x => x.id === 'fight');
     const here = view.slots.find(s => s.mon && s.token === p.loc);
-    if (fightOpt && !fightOpt.err && here && winChance(view, p, here) >= (soloLegendRush(view, p) > 1 ? 0.45 : FIGHT_NOW)) return { t: 'fight' };
+    if (fightOpt && !fightOpt.err && here && winChance(view, p, here) >= (raceCompleter(view, p) ? 0.3 : soloLegendRush(view, p) > 1 ? 0.45 : FIGHT_NOW)) return { t: 'fight' };
     // «Прогнать» (p. 5): 1 card — the monster leaves a ruin token right here, and ending phase I on
     // it gives its bonus (and −1 life of the monster in the fight; solo: −1 per 2 tokens).
     if (chaseWorth(view, p, p.loc) && o.chase && !o.chase.err) return { t: 'chase' };
@@ -318,13 +318,16 @@ function phase2(view, p, o, fightOpt, here) {
     // point off the legend) — a free action, so it takes the turn before the fights that
     // would otherwise consume every phase II until the clock runs out. Never the last turns:
     // the third monster and the legend still need two of them.
-    if (view.solo && view.legend && view.legend.moveDeck >= 2 && med && !med.err) return { t: 'meditate', trophy: med.trophies[0] };
+    // The skill trophy is a free action and the armor point it unlocks decides the final fight —
+    // take it as soon as the skill is at 5, even on the last movement card (the forced legend
+    // fight still happens next turn, now with one armor point less).
+    if (view.solo && view.legend && view.legend.moveDeck >= 1 && p.track < 4 && med && !med.err) return { t: 'meditate', trophy: med.trophies[0] };
     if (leg && legendEngage(view, p)) return { t: 'legend' };
     // On the clock's last cards a local monster is a detour: the turn goes to reaching the
     // legend (exploring refills the hand for the road payments when no step is affordable).
     const clockOut = view.solo && view.legend && view.legend.moveDeck <= 3
         && !(view.legend.loc === p.loc);
-    if (canFight && !clockOut && wc >= (soloLegendRush(view, p) > 1 ? 0.45 : 0.7)) return { t: 'fight' };
+    if (canFight && !clockOut && wc >= (raceCompleter(view, p) ? 0.3 : soloLegendRush(view, p) > 1 ? 0.45 : 0.7)) return { t: 'fight' };
     const sea = o.phase2.find(x => x.id === 'skFight' && !x.err);
     if (sea && seaFoe(view) && winChance(view, p, { mon: seaFoe(view), terrain: 'joker' }) >= 0.5) return { t: 'skFight' };
     if (med && !med.err) return { t: 'meditate', trophy: med.trophies[0] };
@@ -381,22 +384,31 @@ function chaseWorth(view, p, loc, handLoss = 0) {
     const L = view.legend;
     if (!L || L.loc !== loc || !L.ruinPool || L.ruins.includes(loc)) return false;
     if (!freeNeighbours(view, loc).length || p.hand.length - handLoss < 2) return false;
+    // Solo: chase only while the engage gate is closed — one card for a ruin token (the bonus
+    // fires at the end of phase I) is the turn's best play here. Once the gate opens the fight
+    // beats the chase: the same ruin without the card, plus the win chance.
+    if (view.solo) return !legendEngage(view, p, handLoss + 1);
     return legendChance(view, p, handLoss + 1) < legendNeed(view);
 }
-/** The odds a bot wants: lower when the solo movement deck runs out. Solo opens the engage
- *  gate early — the movement deck is the whole game: a fight that starts on the last cards
- *  leaves no room for the second attempt a grown pool deserves. */
+/** The odds a bot wants (multiplayer). Solo does not consult this — its engage gate is the
+ *  trophy count (see legendEngage). */
 function legendNeed(view) {
     const L = view.legend;
     if (view.solo && L) return L.moveDeck <= 6 ? 0 : L.moveDeck <= 7 ? 0.15 : 0.5;
     return 0.55;
 }
-/** Solo: take the legendary fight when the odds clear the bar — and always in the last moves of
- * the movement deck (need 0), where a loss still brings a ruin token and a reshuffled deck. */
+/** Solo: provoke the legend only with four trophies (the memo armor is 0 by then), or with
+ *  three trophies and preparation good enough to call the fight a calculated risk. Below that
+ *  the armor eats ~2 of damage every round and the fight is a wasted turn. On the last
+ *  movement card the fight is forced — any chance beats a certain «легендарный ускользает». */
 function legendEngage(view, p, handLoss = 0) {
     const L = view.legend;
     if (!L) return false;
-    if (view.solo && L.moveDeck <= 3) return true;
+    if (view.solo) {
+        if (p.track >= 4) return true;
+        if (p.track === 3 && legendChance(view, p, handLoss) >= 0.75) return true;
+        return L.moveDeck <= 1;
+    }
     return legendChance(view, p, handLoss) >= legendNeed(view);
 }
 
@@ -430,6 +442,13 @@ function fightable(view, p, slot) {
     if (view.solo && view.slots.filter(s => s.mon).length === 1 && p.monstersDefeated === 2 && !p.trophies.some(x => x.kind === 'skill')) return false;
     return true;
 }
+/** Solo: the monster that completes the trophy race — two wins and the skill trophy are in,
+ *  so this win is the fourth trophy and the last armor point off the legend. It is a level-3
+ *  foe (the odds sit near 0.3–0.45), and it is worth the gamble the normal race rejects. */
+function raceCompleter(view, p) {
+    return !!(view.solo && view.legend && p.track === 3 && p.monstersDefeated === 2
+        && view.slots.some(s => s.mon));
+}
 
 // ---------------------------------------------------------------------------------------------
 // Witcher fight (pp. 20–23): only clearly stronger than the opponent in cards and shield.
@@ -452,15 +471,22 @@ function duelTarget(view, p, o) {
 // ---------------------------------------------------------------------------------------------
 // Location actions
 // ---------------------------------------------------------------------------------------------
+/** The one skill that can meditate in solo: the single trophy rolled at setup. The whole hunt
+ *  races this skill to 5 — the meditation trophy unlocks the third monster and the armor point. */
+function medSkill(view) {
+    if (!view.solo || !view.legend || !view.skillTrophies || !view.skillTrophies.length) return null;
+    return SKILL_OF[view.skillTrophies[0].split('#')[0]] || null;
+}
 /** The skill the bot trains: the solo skill trophy first, then the one that raises the level. */
 function trainOrder(view, p) {
-    const soloSkill = view.solo && view.skillTrophies.length ? SKILL_OF[view.skillTrophies[0].split('#')[0]] : null;
-    // The solo legendary hunt: race the skill closest to 5 — the meditation trophy unlocks the
-    // third monster, whose trophy takes an armor point off the legend. Combat leads the ties
+    const soloSkill = medSkill(view);
+    // The solo legendary hunt: the meditable skill first — without its 5 there is no meditation,
+    // no third monster and no armor point. Then the skill closest to 5; combat leads the ties
     // (the end-of-turn draw sizes the legend combos), alchemy next (the elixir quota).
     if (view.solo && view.legend) {
         const pref = ['combat', 'alchemy', 'defense', 'spec'];
-        return pref.slice().sort((a, b) => p.skills[b] - p.skills[a] || pref.indexOf(a) - pref.indexOf(b));
+        return pref.slice().sort((a, b) =>
+            (b === soloSkill) - (a === soloSkill) || p.skills[b] - p.skills[a] || pref.indexOf(a) - pref.indexOf(b));
     }
     // The lowest skill first — the level-up cards are worth more than a high skill: «Сражение» first
     // looks strong in isolated fights, but in whole games (200, it14) the mages won 72 instead of 84.
@@ -498,14 +524,18 @@ function actionValue(view, p, n) {
     if (view.legend && view.legend.loc === n) return 0;   // the legendary monster blocks the action
     switch (a.kind) {
         case 'raise': return p.skills[a.skill] < 5 && p.skills[a.skill] <= p.level
-            ? 6 + (p.skills[a.skill] === p.level ? 2 : 0) + (view.solo && view.legend && p.skills[a.skill] === 4 ? 8 : 0) : 0;
+            ? 6 + (p.skills[a.skill] === p.level ? 2 : 0) + (view.solo && view.legend
+                ? (a.skill === medSkill(view) ? (p.skills[a.skill] === 4 ? 14 : 10) : (p.skills[a.skill] === 4 ? 4 : 0))
+                : 0) : 0;
         case 'school': {
             const home = homeOf(p) === n;
             let best = 0;
             for (const s of trainOrder(view, p)) {
                 if (p.skills[s] >= 5 || (s === 'spec' && !home)) continue;
                 if (trainCost(p, s) <= p.gold) best = Math.max(best, 5 + (p.skills[s] === p.level ? 2 : 0)
-                    + (view.solo && view.legend && p.skills[s] === 4 ? 8 : p.skills[s] === 3 ? 4 : 0));
+                    + (view.solo && view.legend
+                        ? (s === medSkill(view) ? (p.skills[s] === 4 ? 14 : 10) : (p.skills[s] === 4 ? 8 : p.skills[s] === 3 ? 4 : 0))
+                        : 0));
             }
             return best;
         }
@@ -559,11 +589,10 @@ function goalValue(view, p, n, d, reach) {
         const wc = reach ? winChance(view, p, slot, d) : winChance(view, p, slot, 0) * 0.7;
         let fv = 16 * wc * (wc >= 0.45 ? 1 : 0.5) * soloLegendRush(view, p);
         // Solo: three wins are three trophies — each one tracks up, and every track step takes an
-        // armor point off the legend (the exhaust that comes with it costs far less). With fewer
-        // than three trophies a winnable monster outranks every errand on the map — and one
-        // attempt at armor 1 beats a second attempt at armor 2, so while the skill trophy is in
-        // the third monster outranks the legend itself.
-        if (view.solo && view.legend && p.track < 3 && wc >= 0.45) fv *= 3;
+        // armor point off the legend. Only a winnable monster is worth the race: a lost fight
+        // costs the turn and the trophy never comes. The race completer (the level-3 last
+        // monster) is worth the race even at the odds the normal gate rejects.
+        if (view.solo && view.legend && p.track < 4 && wc >= (raceCompleter(view, p) ? 0.25 : 0.45)) fv *= 3;
         v += fv;
     }
     // «Скеллиге»: Dagon (gold, a card and a gift).
@@ -583,8 +612,14 @@ function goalValue(view, p, n, d, reach) {
         if (view.legend.loc === n) {
             const wc = legendChance(view, p, reach ? d : 0);
             v += 24 * wc * (legendEngage(view, p, reach ? d : 0) ? 1 : 0.3);
-            // Solo: the movement deck is the clock — the last turns go to the monster whatever the odds.
-            if (view.solo && view.legend.moveDeck <= 3) v += 30;
+            // Solo: the movement deck is the clock — from two cards on, reaching the monster is
+            // the game whatever the odds. The pull yields while the race completer is alive and
+            // the clock allows the detour: that trophy is the last armor point, worth more than
+            // positioning. On the very last card the forced fight is the only play.
+            const pull = view.solo && view.legend && (view.legend.moveDeck <= 1
+                || !(p.track === 3 && view.slots.some(s => s.mon)));
+            if (pull && view.legend.moveDeck <= 2) v += 30;
+            else if (pull && view.legend.moveDeck <= 3) v += 12;
             // Not ready yet: chasing it from there is a ruin token for one card.
             else if (reach && chaseWorth(view, p, n, d)) v += view.solo ? 9 : 5;
             // Solo: from the last six movement cards on, reaching the monster is the game —
@@ -594,12 +629,23 @@ function goalValue(view, p, n, d, reach) {
         }
         // Solo: every ruin token is −0.5 of the legend's life and a skill pick (half of the pool
         // raises a skill — the race to alchemy 5) — worth chasing while the clock allows it.
-        if (reach && view.legend.ruins.includes(n)) v += view.solo ? 12 : 3.5;
+        // Solo: a ruin token is −0.5 of the legend's life, the witcher's first turn in the
+        // final fight, and half of the pool effects raise a skill — the med race rides on them
+        // too. Measured games end at ~4 ruins against the ~12 the fitted odds need: the trail
+        // outranks every errand but the trophy itself.
+        if (reach && view.legend.ruins.includes(n)) v += view.solo ? 20 : 3.5;
     }
     return v;
 }
 function planStep(view, p, o) {
     const t = view.turn;
+    // Solo: standing on a ruin token, end the movement here — the pickup fires at the end of
+    // phase 1 and the turn still runs explore and the fight. Every goal is still there next
+    // turn; the token underfoot is not, and the greedy score comparison (a thirty-point goal
+    // two steps away beats a twenty-point token) would otherwise walk straight over it. The
+    // last two movement cards excepted: then the trip to the legend outranks the loot.
+    if (view.solo && view.legend && view.legend.ruins.includes(p.loc)
+        && view.legend.moveDeck > 2) return null;
     const dist = distances(view, p.loc);
     const budget = movesLeft(p);
     let best = null;
@@ -619,9 +665,10 @@ function planStep(view, p, o) {
         const slot = view.slots.find(s => s.mon && s.token === p.loc);
         let leg = view.legend && view.legend.loc === p.loc ? 24 * legendChance(view, p) * (legendEngage(view, p) ? 1 : 0.3) : 0;
         // A ruin token here is taken at the end of phase I (e.g. just left by «Прогнать»).
-        let ruin = view.legend && view.legend.ruins.includes(p.loc) ? (view.solo ? 8 : 3.5) : 0;
+        let ruin = view.legend && view.legend.ruins.includes(p.loc) ? (view.solo ? 20 : 3.5) : 0;
         const wcHere = slot && fightable(view, p, slot) ? winChance(view, p, slot) : 0;
-        let fvHere = 16 * wcHere * (view.solo && view.legend && p.track < 3 && wcHere >= 0.45 ? 2 : 1);
+        let fvHere = 16 * wcHere * (view.solo && view.legend && p.track < 4
+            && wcHere >= (raceCompleter(view, p) ? 0.25 : 0.45) ? 2 : 1);
         // Meditation (a skill at 5): the third trophy and the only one past two monster wins —
         // worth stopping the route for.
         const med = (o.phase2 || []).find(x => x.id === 'meditate' && !x.err) ? 14 : 0;
@@ -629,8 +676,9 @@ function planStep(view, p, o) {
             const L = view.legend;
             if (L.moveDeck <= 3) {
                 // The clock is the game: the legend fight itself is worth everything here, and
-                // a local monster or ruin is never worth stopping for on the way.
-                return Math.max(leg > 0 ? leg + 40 : 0, med);
+                // a local monster is never worth stopping for on the way — but a token under
+                // your feet is free (picked up at the end of phase I, before the fight).
+                return Math.max(leg > 0 ? leg + 40 : 0, med, ruin);
             }
             if (L.moveDeck <= 4) { fvHere *= 0.5; ruin *= 0.5; }
             if (leg > 0) leg += 10;
@@ -677,6 +725,17 @@ function answerPrompt(view, p, pr) {
         if (pr.ui === 'row') {
             const best = okOpts.map(o => ({ o, v: buyValue(view, p, (view.mrow && isMage(p) ? view.mrow : view.row)[Number(o.id)], o) })).sort((a, b) => b.v - a.v)[0];
             return { t: 'answer', choice: best.o.id };
+        }
+        // A skill to raise (events, vulnerability tokens): the hunt races the meditable skill
+        // to 5 for the meditation trophy — that skill first, then the one closest to 5, combat
+        // leading the ties (its level is the per-turn draw that sizes the legend combos).
+        const SK = ['combat', 'defense', 'alchemy', 'spec'];
+        if (okOpts.length && okOpts.every(o => SK.includes(o.id)) && /повышается/i.test(pr.text || '')) {
+            const pref = ['combat', 'alchemy', 'spec', 'defense'];
+            const med = medSkill(view);
+            const best = okOpts.slice().sort((a, b) =>
+                (b.id === med) - (a.id === med) || (p.skills[b.id] - p.skills[a.id]) || pref.indexOf(a.id) - pref.indexOf(b.id))[0];
+            return { t: 'answer', choice: best.id };
         }
         return { t: 'answer', choice: okOpts[Math.floor(R() * okOpts.length)].id };
     }

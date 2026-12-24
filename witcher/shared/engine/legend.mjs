@@ -4,7 +4,7 @@
 import { STEPS, push, ask } from './flow.mjs';
 import { LOC, ADJ, log, fx, shuffle, randInt, CARDS, removeFrom } from './util.mjs';
 import { SKILL_NAME, skillName } from '../data/rules-data.mjs';
-import { LEGENDS, LEGMOVES, RUINS } from '../data/gen-data.mjs';
+import { LEGENDS, LEGMOVES, RUINS, SKILLTROPHIES } from '../data/gen-data.mjs';
 import { LEGEND, LEGEND_BY_KEY, LEG_MOVE, RUIN, SOLO_MOVES, SOLO_NAME, legendOpts } from '../data/legend-data.mjs';
 
 export const legendOn = (state) => !!state.legend;
@@ -195,13 +195,15 @@ STEPS.ruinSkillAsk = (state, step) => {
     const opts = ['combat', 'defense', 'alchemy', 'spec'].filter(s => p.skills[s] < 5);
     if (!opts.length) return;
     if (p.bot || opts.length === 1) {
-        // Solo hunt: the skill closest to 5 first — a skill at 5 is the meditation trophy, the
-        // trophy unlocks the third monster, and the third trophy takes an armor point off the
-        // legend (armor decides the fight more than any skill does). Combat leads the ties:
-        // its level is the end-of-turn draw that sizes the legend combos.
+        // Solo hunt: the meditable skill first — the single setup trophy can only meditate on
+        // ITS skill, and the meditation unlocks the third monster whose trophy takes an armor
+        // point off the legend (armor decides the fight more than any skill does). Then the
+        // skill closest to 5; combat leads the ties: its level is the end-of-turn draw.
+        const medId = state.skillTrophies.length ? state.skillTrophies[0].split('#')[0] : null;
+        const med = medId ? (SKILLTROPHIES.find(t => t.id === medId) || {}).skill : null;
         const pref = state.solo && state.legend ? ['combat', 'alchemy', 'spec', 'defense'] : null;
         const sorted = opts.slice().sort((a, b) => pref
-            ? (p.skills[b] - p.skills[a]) || pref.indexOf(a) - pref.indexOf(b)
+            ? (b === med) - (a === med) || (p.skills[b] - p.skills[a]) || pref.indexOf(a) - pref.indexOf(b)
             : p.skills[a] - p.skills[b]);
         push(state, { op: 'raiseSkill', seat: p.seat, skill: sorted[0], why: 'руины', noLevelCards: true });
         return;
