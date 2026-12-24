@@ -1514,8 +1514,9 @@ const EUWorld3D = {
         const key = preview ? JSON.stringify([[...preview.realms || []], preview.offLimits || [], preview.seats || {}, preview.offLimitsSeas || [], preview.holdings || {}]) : '';
         if (key === this._previewKey) return;
         this._previewKey = key;
-        this._preview = preview ? { realms: new Set(preview.realms || []), offLimits: new Set(preview.offLimits || []), seats: preview.seats || {}, offLimitsSeas: new Set(preview.offLimitsSeas || []), holdings: preview.holdings || {} } : null;
+        this._preview = preview ? { realms: new Set(preview.realms || []), offLimits: new Set(preview.offLimits || []), seats: preview.seats || {}, offLimitsSeas: new Set(preview.offLimitsSeas || []), holdings: preview.holdings || {}, dnprs: preview.dnprs || [] } : null;
         if (this._preview) this._preview.capitals = this._previewCapitals(this._preview);
+        this._syncSeatLabels();
         this._previewDirty = true;
         if (typeof EUBoardLabels !== 'undefined') EUBoardLabels.dirty = true;
         this._lastPose = '';
@@ -1526,9 +1527,10 @@ const EUWorld3D = {
      *  board (Poland, Brandenburg, Netherlands…) are named all the same. */
     _previewCapitals(preview) {
         const out = new Set();
+        preview.capitalOf = preview.capitalOf || {};
         if (!this._map || !Array.isArray(this._map.provinces)) return out;
         const hold = preview.holdings || {};
-        for (const id of preview.realms) {
+        for (const id of [...preview.realms, ...(preview.dnprs || []).filter(d => !preview.realms.has(d))]) {
             const realm = this._map.realms && this._map.realms[id];
             const capitalArea = realm && realm.capitalArea || null;
             const own = this._map.provinces.filter(p => (hold[p.name] || p.owner) === id && p.board === 'europe' && !preview.offLimits.has(p.area));
@@ -1537,9 +1539,45 @@ const EUWorld3D = {
                 || all.find(p => capitalArea && p.area === capitalArea && p.size)
                 || all.find(p => capitalArea && p.area === capitalArea)
                 || all.find(p => p.size) || all[0];
-            if (pick) out.add(pick.name);
+            if (pick) { out.add(pick.name); preview.capitalOf[id] = pick.name; }
         }
         return out;
+    },
+    /** Lobby-only HTML signatures of who holds each capital: the player's
+     *  name, a bot tag, or the minor-power tag for a DNPR. Screen-space text
+     *  (not a 3D quad), so it stays readable at the schematic lobby zoom
+     *  where the city name labels are hidden. */
+    _syncSeatLabels() {
+        const root = this._labelRoot;
+        if (!root || typeof document === 'undefined') return;
+        this._seatLabels = this._seatLabels || new Map();
+        const want = new Map();
+        const pv = this._preview;
+        if (pv && this._lobby) for (const [id, seat] of Object.entries(pv.seats || {})) {
+            const prov = pv.capitalOf && pv.capitalOf[id];
+            const p = prov && this._map && this._map.provinceByName && this._map.provinceByName[prov];
+            if (p && seat && seat.name) want.set(id, { seat, p });
+        }
+        for (const [id, rec] of [...this._seatLabels]) {
+            if (want.has(id)) continue;
+            if (rec.el.remove) rec.el.remove(); else if (rec.el.parentNode) rec.el.parentNode.removeChild(rec.el);
+            this._seatLabels.delete(id);
+        }
+        for (const [id, { seat, p }] of want) {
+            let rec = this._seatLabels.get(id);
+            if (!rec) {
+                const el = document.createElement('div');
+                el.className = 'seat-sig';
+                root.appendChild(el);
+                rec = { el };
+                this._seatLabels.set(id, rec);
+            }
+            rec.p = p;
+            const cls = 'seat-sig' + (seat.bot ? ' bot' : '') + (seat.minor ? ' minor' : '');
+            if (rec.el.className !== cls) rec.el.className = cls;
+            if (rec.el.textContent !== String(seat.name)) rec.el.textContent = String(seat.name);
+            rec.el.style.display = 'none';
+        }
     },
     /** Sea Zones the Scenario closes: their names fade and a dark wash marks the
      *  water, so a fleet is never sent toward a sea that is out of the game. */
@@ -2137,7 +2175,6 @@ const EUWorld3D = {
             status.rebel ? 'R' : status.unrest ? 'U' : '',
             status.overlord ? 'V:' + status.overlord : '',
             status.ally ? 'A:' + status.ally + (status.allyMine ? '*' : '') : '',
-            status.seat ? 'S:' + status.seat.name + (status.seat.bot ? '~' : '') : '',
         ].filter(Boolean).join('|') : '';
         const key = `${name}#${owner || ''}#${badges}#${!!label.gold}`;
         if (label._cityKey === key) return;
@@ -2154,7 +2191,6 @@ const EUWorld3D = {
             if (status.rebel) parts.push(`<i class="cb cb-unrest cb-fire" aria-hidden="true" title="${P.esc(this._t('info.rebel', 'Мятежники'))}"><svg viewBox="0 0 16 20" focusable="false"><path d="M8 1c1 4-2 4-1 7 1-.7 2-1.8 2-3 4 3 5 6 4 9a5 5 0 0 1-10 0c0-3 2-5 5-8-.4 2-.1 3 0 4C10 7 8 4 8 1Z"/></svg></i>`);
             else if (status.unrest) parts.push(`<i class="cb cb-unrest cb-fire" aria-hidden="true" title="${P.esc(this._t('info.unrest', 'Беспорядки'))}"><svg viewBox="0 0 16 20" focusable="false"><path d="M8 1c1 4-2 4-1 7 1-.7 2-1.8 2-3 4 3 5 6 4 9a5 5 0 0 1-10 0c0-3 2-5 5-8-.4 2-.1 3 0 4C10 7 8 4 8 1Z"/></svg></i>`);
             if (status.overlord) parts.push(`<i class="cb cb-vassal" style="--bc:${P.esc(this.colorForRealm(status.overlord))}" title="${P.esc(this._t('info.overlord', 'Сюзерен'))}: ${P.esc(P.realm(status.overlord))}">♛</i>`);
-            if (status.seat) parts.push(`<i class="cb cb-seat${status.seat.bot ? ' bot' : ''}" title="${P.esc(status.seat.bot ? this._t('lobby.botTag', 'бот') : this._t('lobby.player', 'Игрок'))}">${P.esc(status.seat.name)}</i>`);
             if (status.ally) parts.push(`<i class="cb cb-ally${status.allyMine ? ' mine' : ''}" data-city-realm="${P.esc(status.ally)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(status.ally))}" style="--bc:${P.esc(this.colorForRealm(status.ally))}" title="${P.esc(this._t('info.allies', 'Союзник'))}: ${P.esc(P.realm(status.ally))}">★</i>`);
         }
         const pair = typeof P.shieldPair === 'function' ? P.shieldPair(owner, status) : { big: owner, small: null };
@@ -2201,6 +2237,7 @@ const EUWorld3D = {
     /** Re-localize every floating 3D map label after an EUI18n language switch. */
     refreshLabels() {
         if (typeof EUBoardLabels !== 'undefined' && EUBoardLabels.labels) EUBoardLabels.refreshLanguage();
+        this._syncSeatLabels();
         for (const label of this._labels || []) {
             if (!label.el) continue;
             if (label.i18nKey) {
@@ -3069,9 +3106,7 @@ const EUWorld3D = {
                     siege: !!(owner && (view.sieges && view.sieges.armies || []).some(a => String(a.where).toLowerCase() === String(label.area).toLowerCase() && activeWarPairs.has([a.realm, owner].sort().join('|')))),
                 };
                 const shown = this._displayOwnerOf(label.province, owner);
-                const lobbyCapital = this._lobby && this._preview && (this._preview.capitals ? this._preview.capitals.has(label.province) : label.capital);
-                if (lobbyCapital && shown !== 'inactive' && this._preview.seats[shown]) st.seat = this._preview.seats[shown];
-                if (st.nprManpower || st.war || st.siege || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally || st.seat) cityStatus.set(label.province, st);
+                if (st.nprManpower || st.war || st.siege || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally) cityStatus.set(label.province, st);
                 if (label.el) label.el.style.setProperty('--city-owner', this.colorForRealm(shown));
                 if (label.el && label.el.classList && typeof label.el.classList.toggle === 'function') {
                     label.el.classList.toggle('inactive', shown === 'inactive');
@@ -3408,6 +3443,19 @@ const EUWorld3D = {
             if (visible) {
                 rec.label.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`;
                 occupy([p.x - 30, p.y - 40, p.x + 30, p.y + 15]);
+            }
+        }
+        // Seat signatures (lobby only): screen-space plaques over the
+        // capitals of the Realms at the table and of the DNPRs in play.
+        if (this._preview && this._lobby && this._labelRoot && !(this._seatLabels && this._seatLabels.size))
+            this._syncSeatLabels();
+        if (this._seatLabels && this._seatLabels.size) {
+            for (const rec of this._seatLabels.values()) {
+                if (!rec.p) { rec.el.style.display = 'none'; continue; }
+                const p = this.project(rec.p.x, rec.p.z, 50);
+                const visible = p.visible && p.x > 30 && p.x < width - 30 && p.y > 40 && p.y < height - 30;
+                rec.el.style.display = visible ? '' : 'none';
+                if (visible) rec.el.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-130%)`;
             }
         }
         // Lobby: the capital of a Realm at the table is always named, above any

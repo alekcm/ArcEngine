@@ -1760,7 +1760,10 @@ const EUHud = {
         if (this._lobbyConnected && this._onLobby) this._onLobby('dnprs', this._dnprsPayload());
         if (this._lobbyPreview && this._dnprScenario) {
             this._lobbyPreview.dnprs = this._lobbyDnprPaint(this._dnprScenario, this._variantChoice || []);
-            if (this._lobbyConnected && this._onLobby) this._onLobby('preview', this._lobbyPreview);
+            // The preview must refresh even before the room is connected:
+            // the other preview senders fire unconditionally, and the local
+            // lobby (not yet in a room) shows the same painted map.
+            if (this._onLobby) this._onLobby('preview', this._lobbyPreview);
         }
     },
     _dnprsPayload() {

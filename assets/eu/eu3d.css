@@ -293,6 +293,9 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .atlas-label.off-limits { opacity: .55; }
 .cb-seat { background: #d8c48a; border-color: #fff0c2; color: #1a2420; padding: 0 4px; text-transform: none; letter-spacing: 0; max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-seat.bot { background: #2b4530; border-color: #5c7a5e; color: #e4ede6; }
+.seat-sig { position: absolute; left: 0; top: 0; padding: 2px 7px; background: rgba(18,24,20,.9); border: 1px solid #dec58b66; border-radius: 2px; color: #f0e2bc; font: 600 11px/1.25 var(--sans); letter-spacing: .02em; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 2px #071216f2; box-shadow: 0 1px 4px rgba(0,0,0,.45); z-index: 4; }
+.seat-sig.bot { background: rgba(28,42,30,.92); border-color: #5c7a5e; color: #e4ede6; }
+.seat-sig.minor { background: rgba(32,34,37,.92); border-color: #6b7278; color: #cfd3d8; }
 .city-label.inactive { opacity: .6; filter: saturate(.3); }
 .trade-label { display: inline-flex; align-items: center; gap: 4px; color: #f6ebd0; background: #11272ef0; border: 1px solid #cbb276b8; border-radius: 999px; padding: 2px 7px 2px 5px; font: 600 9px var(--sans); letter-spacing: .03em; box-shadow: 0 2px 6px #0614198c; pointer-events: auto; cursor: pointer; }
 .trade-label.maritime { color: #e2f4f9; border-color: #6fb6cfd6; background: #102b36f2; }

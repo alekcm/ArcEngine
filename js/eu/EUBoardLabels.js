@@ -444,7 +444,7 @@ const EUBoardLabels = {
             }
             const st=rec.status || {};
             const icons=[st.war,st.siege,st.occupiedBy,st.unrest || st.rebel].filter(Boolean).length;
-            const extra=rec.province ? height*.9*icons+(st.seat && st.seat.name ? height*3+3 : 0) : 0;
+            const extra=rec.province ? height*.9*icons : 0;
             entries.push({rec,x,z,width,height,extra,showLabel,important});
         }
         const layoutBoxes=[];
@@ -543,12 +543,7 @@ const EUBoardLabels = {
                     addQuad('cityStatus', this.statusMat, rec, cx, z, size, size, surfaceY + 2.7,
                         [icon / 16, 0, (icon + 1) / 16, 1], meta);
                 });
-                if (showLabel && st.seat && st.seat.name) {
-                    const seatWidth = height * 3, cx = x + width / 2 + height * (.9 * icons.length) + seatWidth / 2 + 3;
-                    const seatMat = this.seatMaterial(st.seat);
-                    addQuad('citySeat:' + st.seat.name + ':' + !!st.seat.bot, seatMat, rec,
-                        cx, z, seatWidth, height * .8, surfaceY + 2.7, [0,0,1,1], meta);
-                }
+
             }
             }
         }

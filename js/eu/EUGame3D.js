@@ -494,8 +494,12 @@ const EUGame3D = {
             seats[mine] = { name: typed || (ownSeat && ownSeat.name) || you, bot: false };
         }
         for (const id of realms) if (!seats[id]) seats[id] = { name: botTag, bot: true };
+        // DNPRs in play hold their lands as minor powers: their capital
+        // signature says so, instead of a bot tag.
+        const minorTag = typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t('roster.minor') : 'Малая держава';
+        for (const id of pv.dnprs || []) if (!seats[id]) seats[id] = { name: minorTag, bot: false, minor: true };
         const holdings = this._previewHoldings(pv.scenario, realms, side || (this.map && this.map.year) || 1444, pv.dnprs || []);
-        this.world.setScenarioPreview({ realms, offLimits, seats, holdings, offLimitsSeas: sc && sc.offLimitsSeas || pv.offLimitsSeas || [] });
+        this.world.setScenarioPreview({ realms, offLimits, seats, holdings, dnprs: pv.dnprs || [], offLimitsSeas: sc && sc.offLimitsSeas || pv.offLimitsSeas || [] });
         if (repaint) this.world.applyView(board);
         const frameKey = pv.scenario + '|' + side;
         if (frameKey !== this._lobbyFrameKey) {

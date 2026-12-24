@@ -4,7 +4,7 @@
 // the player. By default exactly the book-printed DNPRs are included.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadScripts } from './browser-scripts.mjs';
+import { loadScripts, stub } from './browser-scripts.mjs';
 
 const LAYER = ['js/eu/EUData.js', 'js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js'];
 
@@ -100,4 +100,56 @@ test('a DNPR realm click toggles the faction instead of seating the player', () 
     assert.equal(dropped, false);
     assert.equal(ctx._dnprChoice.has('denmark'), false, 'faction toggled off');
     assert.equal(typeof H._toggleDnpr, 'function');
+});
+
+test('unticking a DNPR refreshes the painted preview even before the room is connected', () => {
+    const env = loadScripts(LAYER);
+    const sc = byId(env, 'S2-01');
+    const { ctx } = harness(env, sc);
+    const sent = [];
+    ctx._onLobby = (action, payload) => sent.push([action, payload]);
+    ctx._lobbyConnected = false;
+    ctx._lobbyPreview = { scenario: 'S2-01', dnprs: ['denmark', 'portugal', 'mamluks'] };
+    ctx._toggleDnpr('denmark');
+    assert.deepEqual(JSON.parse(JSON.stringify(ctx._lobbyPreview.dnprs)).sort(), ['mamluks', 'portugal'],
+        'the map preview no longer paints the unticked DNPR');
+    const previews = sent.filter(([a]) => a === 'preview');
+    assert.equal(previews.length, 1, 'preview action fired while not connected');
+    assert.deepEqual(JSON.parse(JSON.stringify(previews[0][1].dnprs)).sort(), ['mamluks', 'portugal']);
+});
+
+test('lobby seat signatures are HTML plaques: player name, bot tag, minor tag', () => {
+    const el = () => ({ style: {}, className: '', textContent: '', remove() {} });
+    const doc = { createElement: () => el() };
+    const env = loadScripts(['js/eu/EUWorld3D.js'], { BABYLON: stub(), document: doc });
+    const W = env.get('EUWorld3D');
+    const prov = (name, owner, capital) => ({ name, owner, capital: !!capital, size: true, board: 'europe', area: name + 'Area', x: 0, z: 0 });
+    W._lobby = true;
+    W._labelRoot = { children: [], appendChild(e) { this.children.push(e); } };
+    W._map = {
+        realms: { france: {}, spain: {}, portugal: {} },
+        provinces: [prov('Paris', 'france', true), prov('Madrid', 'spain', true), prov('Lisboa', 'portugal', true)],
+        provinceByName: {},
+    };
+    for (const p of W._map.provinces) W._map.provinceByName[p.name] = p;
+    W.setScenarioPreview({
+        realms: ['france', 'spain'], dnprs: ['portugal'],
+        seats: {
+            france: { name: 'Alice', bot: false },
+            spain: { name: 'Бот', bot: true },
+            portugal: { name: 'Малая держава', bot: false, minor: true },
+        },
+        holdings: { Paris: 'france', Madrid: 'spain', Lisboa: 'portugal' },
+        offLimits: [], offLimitsSeas: [],
+    });
+    assert.equal(W._seatLabels.size, 3, 'one signature per capital at the table');
+    assert.equal(W._seatLabels.get('france').el.textContent, 'Alice');
+    assert.equal(W._seatLabels.get('france').el.className, 'seat-sig');
+    assert.equal(W._seatLabels.get('spain').el.textContent, 'Бот');
+    assert.equal(W._seatLabels.get('spain').el.className, 'seat-sig bot');
+    assert.equal(W._seatLabels.get('portugal').el.textContent, 'Малая держава');
+    assert.equal(W._seatLabels.get('portugal').el.className, 'seat-sig minor');
+    assert.equal(W._preview.capitalOf.portugal, 'Lisboa', 'DNPR capital resolved from its painted holdings');
+    W.setScenarioPreview(null);
+    assert.equal(W._seatLabels.size, 0, 'signatures exist only in the lobby preview');
 });
