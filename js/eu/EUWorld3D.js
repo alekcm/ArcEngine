@@ -1540,7 +1540,9 @@ const EUWorld3D = {
             const realm = this._map.realms && this._map.realms[id];
             const capitalArea = realm && realm.capitalArea || null;
             const own = this._map.provinces.filter(p => (hold[p.name] || p.owner) === id && p.board === 'europe' && !preview.offLimits.has(p.area));
-            const all = own.length ? own : this._map.provinces.filter(p => (hold[p.name] || p.owner) === id);
+            // A Realm whose lands are all out of play (S4-04's Ottomans) has no
+            // capital on this board — never crown a closed-Area city.
+            const all = own.length ? own : this._map.provinces.filter(p => (hold[p.name] || p.owner) === id && !preview.offLimits.has(p.area));
             const pick = all.find(p => p.capital)
                 || all.find(p => capitalArea && p.area === capitalArea && p.size)
                 || all.find(p => capitalArea && p.area === capitalArea)
@@ -1730,7 +1732,13 @@ const EUWorld3D = {
      *  of a Realm at the table wins over the atlas owner (Persia's Tabriz, 1618
      *  Castile's Madrid), the rest follows `_displayOwner`. */
     _displayOwnerOf(name, owner) {
-        if (this._lobby && this._preview && this._preview.holdings && this._preview.holdings[name]) return this._preview.holdings[name];
+        if (this._lobby && this._preview) {
+            // A Province in an Area the Scenario closes is out of play: it is
+            // shown as nobody's land, whatever a setup card or the atlas says.
+            const p = this._map && this._map.provinceByName && this._map.provinceByName[name];
+            if (p && this._preview.offLimits && this._preview.offLimits.has(p.area)) return 'inactive';
+            if (this._preview.holdings && this._preview.holdings[name]) return this._preview.holdings[name];
+        }
         return this._displayOwner(owner);
     },
 

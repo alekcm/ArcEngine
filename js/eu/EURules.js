@@ -2856,6 +2856,18 @@ EURules.isOffLimits = function isOffLimits(state, place) {
     return (sc.offLimitsAreas || []).includes(area) || (sc.offLimitsSeas || []).includes(EUGeography.seaName(place));
 };
 
+/**
+ * Record a Province as DNPR-held land. A Province the Scenario closes is out
+ * of play: it belongs to nobody — no owner, no city, no tax — so a closed
+ * Province is never written into `dnprLand`, whatever path asks for it
+ * (setup cards, merges and Event effects alike). §2 "Boards and Areas in
+ * play": DNPR tokens go only on lands on the map board.
+ */
+function setDnprLand(state, name, owner) {
+    if (!name || !owner || EURules.isOffLimits(state, name)) return;
+    (state.dnprLand ||= {})[name] = owner;
+}
+
 /** The Curia of this table, made once; the opening position is the Scenario's. */
 function curiaOf(state) {
     if (!state.curia) state.curia = { track: [], roma: null, actions: 0, round: '', crusade: null };
@@ -3945,7 +3957,7 @@ function liberateProvince(state, row, colour = null) {
     const receiver = matOf(state, owner);
     if (receiver) scriptGrantProvince(state, owner, row, { kind: 'town', replace: true, unrest: false });
     else {
-        if (!core) { state.dnpr[colour] = owner; (state.dnprLand ||= {})[row.name] = owner; }
+        if (!core) { state.dnpr[colour] = owner; setDnprLand(state, row.name, owner); }
         if (state.nprHoldings?.[owner] && !state.nprHoldings[owner].some(p => (p.name || p) === row.name))
             state.nprHoldings[owner].push({ name: row.name, area: row.area, size: row.size, tax: EUSiege.taxValue(row) });
         (state.nprOverlords ||= {})[owner] = null;
@@ -5510,7 +5522,7 @@ function scenarioExtras(state, sc) {
     }
     if (sc?.id === 'S1-03') {
         state.dnprLand ||= {};
-        for (const name of [...Object.keys(EUGeography.snapshot(state).provinces).filter(n => missionCoreOwner(state, n, true) === 'austria'), 'Franche-Comté', 'Namur', 'Luxembourg']) state.dnprLand[name] = 'austria';
+        for (const name of [...Object.keys(EUGeography.snapshot(state).provinces).filter(n => missionCoreOwner(state, n, true) === 'austria'), 'Franche-Comté', 'Namur', 'Luxembourg']) setDnprLand(state, name, 'austria');
     }
     if (sc?.id === 'S2-07') for (const r of sc.dynamicNprs || []) {
         const name = EUNpr.capitalProvince(r.realm); if (name) { state.nprManpower ||= {}; state.nprManpower[name] = 1; }
@@ -5552,14 +5564,14 @@ function scenarioExtras(state, sc) {
     if (rules.dnprProvinces) {
         state.dnprLand ||= {};
         for (const [realmId, names] of Object.entries(rules.dnprProvinces)) {
-            for (const name of names) state.dnprLand[name] = realmId;
+            for (const name of names) setDnprLand(state, name, realmId);
         }
     }
     for (const entry of sc?.dynamicNprs || []) {
         if (!entry.includeVassals) continue;
         state.dnprLand ||= {};
         const vassals = EUNpr.realms(state).filter(r => EUNpr.overlord(state, r.id) === entry.realm);
-        for (const vassal of vassals) for (const p of EUNpr.provinces(state, vassal.id)) state.dnprLand[p.name] = entry.realm;
+        for (const vassal of vassals) for (const p of EUNpr.provinces(state, vassal.id)) setDnprLand(state, p.name, entry.realm);
     }
     if (rules.battlegroundAreas?.length) {
         state.battleground = rules.battlegroundAreas.slice();
@@ -5968,8 +5980,7 @@ function scriptScenario(state, task) {
             .some(adj => Object.values(state.mats || {}).some(m => m && realmAreas(state, m).includes(adj)))));
         if (pick && colour) {
             state.dnpr ||= {}; state.dnpr[colour] = pick.id;
-            state.dnprLand ||= {};
-            for (const p of EUNpr.provinces(state, pick.id)) state.dnprLand[p.name] = pick.id;
+            for (const p of EUNpr.provinces(state, pick.id)) setDnprLand(state, p.name, pick.id);
             const actor = state.mats[state.contentEvent.actor];
             const areas = EUNpr.areaNames(state, pick.id);
             if (actor && areas.length) {
@@ -12486,9 +12497,12 @@ function mergeNprs(state, a, b) {
     const absorbed = EUNpr.allProvinces(state, other).map(p => p.name);
     for (const c of Object.keys(state.dnpr)) if (state.dnpr[c] === other) delete state.dnpr[c];
     state.dnpr[colour] = survivor;
-    for (const name of absorbed) state.dnprLand[name] = survivor;
-    for (const [name, owner] of Object.entries(state.dnprLand)) if (owner === other) state.dnprLand[name] = survivor;
-    if (!colourOf(survivor) || dnprs.length === 0) for (const p of EUNpr.allProvinces(state, survivor)) state.dnprLand[p.name] = survivor;
+    for (const name of absorbed) setDnprLand(state, name, survivor);
+    for (const [name, owner] of Object.entries(state.dnprLand)) {
+        if (EURules.isOffLimits(state, name)) { delete state.dnprLand[name]; continue; }
+        if (owner === other) state.dnprLand[name] = survivor;
+    }
+    if (!colourOf(survivor) || dnprs.length === 0) for (const p of EUNpr.allProvinces(state, survivor)) setDnprLand(state, p.name, survivor);
     // Wars, Alliances and Truces of the absorbed Realm follow the DNPR.
     for (const w of state.wars || []) { if (w.attacker === other) w.attacker = survivor; if (w.defender === other) w.defender = survivor; }
     for (const m of Object.values(state.mats || {})) {
@@ -13608,13 +13622,23 @@ function runEndOfAge(state, age) {
         }
         book.display[deck] = fresh;
     }
-    // OR12 "Linear Idea Progression": step 3B completes the rows and adds one
-    // row per completed Age (3 + completed Ages cards per deck column).
+    // OR12 "Linear Idea Progression" (Scenarios III), End of Age step 3B:
+    // "Draw Idea cards to complete an incomplete row (if any) in the Ideas
+    // display or, if the number of rows in the grid is < [3 + # of completed
+    // Ages], create a new row in the Ideas display." A row is complete once
+    // every deck column reaches the longest column; only then does the grid
+    // grow, one row per completed Age, never past 3 + completed Ages rows.
     const grownIdeas = [];
     if (optionalRule(state, 'OR12')) {
-        const target = EURulesData.IDEAS.DISPLAY_PER_TYPE + (age - 1);
+        const startAge = Number(scenarioOf(state)?.startAge) || 1;
+        const completedAges = Math.max(0, age - startAge);
+        const columns = ['adm', 'dip', 'mil'].map(deck => book.display[deck] || (book.display[deck] = []));
+        const rows = Math.max(...columns.map(column => column.length));
+        const incomplete = columns.some(column => column.length < rows);
+        const target = incomplete ? rows
+            : rows < EURulesData.IDEAS.DISPLAY_PER_TYPE + completedAges ? rows + 1 : rows;
         for (const deck of ['adm', 'dip', 'mil']) {
-            const column = book.display[deck] || (book.display[deck] = []);
+            const column = book.display[deck];
             const pool = faces.filter(f => f.deck === deck && (!f.age || f.age <= age)
                 && !column.includes(f.id) && !(book.researched[f.id] || []).length)
                 .sort((a, b) => Number(b.age === age) - Number(a.age === age) || String(a.id).localeCompare(String(b.id)));
@@ -18727,7 +18751,7 @@ function scriptExecuteSelection(state, task, selected) {
             // 463B: "use an available color" — the first colour without a DNPR in play.
             if (s.colour === 'free') { const mine = Object.keys(state.dnpr || {}).find(c => state.dnpr[c] === realm); s.colour = mine || ['pink', 'blue', 'green', 'orange', 'yellow', 'violet'].find(c => !state.dnpr?.[c]) || 'pink'; }
             state.dnpr[s.colour] = realm;
-            state.dnprLand = state.dnprLand || {}; state.dnprLand[row.name] = realm;
+            setDnprLand(state, row.name, realm);
             // An underlined Province on the card is the new DNPR's Capital.
             if (s.capital && (EUGeography.provinceName(s.capital, state) || s.capital) === row.name) { state.dnprCapital = state.dnprCapital || {}; state.dnprCapital[realm] = row.area; }
             if (s.replace) for (const m of Object.values(state.mats)) {
@@ -19509,7 +19533,7 @@ function scriptDdExtra(state, task, h) {
     const placeDnpr = (realm, colour, names) => {
         state.dnpr ||= {}; state.dnprLand ||= {};
         state.dnpr[colour] = realm;
-        for (const name of names) { state.dnprLand[name] = realm; removeToken(name); }
+        for (const name of names) { setDnprLand(state, name, realm); removeToken(name); }
     };
     const rebelsIn = area => Object.values(state.mats).reduce((n, m) => n + ((m.rebelUnits || []).find(u => String(u.where).toUpperCase() === area.toUpperCase())?.count || 0), 0);
     if (s.op === 'noteSpent') { const root = p.memory.root; root.spent = (root.spent || 0) + (s.ducats || 0); mem.spent = (mem.spent || 0) + (s.ducats || 0); return true; }
@@ -20382,7 +20406,7 @@ function scriptComplexEffect(state, task) {
             for (const name of cores) {
                 const row = scriptTownRows(state).find(t => t.name === name);
                 if (row) row.token.unrest = true;
-                state.dnprLand ||= {}; state.dnprLand[name] = 'netherlands';
+                setDnprLand(state, name, 'netherlands');
             }
             state.dnpr.orange = 'netherlands';
             const free = cores.filter(name => !scriptTownRows(state).some(t => t.name === name)).length;
@@ -20575,7 +20599,7 @@ function scriptSecondary(state, task) {
         const rows = (s.ids || []).flatMap(id => dnprCandidates(state, id).map(r => ({ ...r, dnpr: id, id: id + ':' + r.name })));
         if (!s.chosen) return choice(rows.map(r => ({ id: r.id, label: realmTitle(r.dnpr) + ' · ' + r.name, steps: [{ ...s, chosen: r.id }] })));
         const row = rows.find(r => r.id === s.chosen); if (!row) throw new Error('цель расширения DNPR больше не доступна');
-        state.dnprLand ||= {}; state.dnprLand[row.name] = row.dnpr;
+        setDnprLand(state, row.name, row.dnpr);
         for (const t of scriptTownRows(state).filter(t => t.name === row.name)) t.token.unrest = true;
         for (const m of Object.values(state.mats).filter(m => m.alliances.includes(row.owner))) q(fx('each', { who: m.id, steps: [fx('choice', { choices: [
             { id: 'yes', label: 'Получить повод к войне', steps: [fx('cb', { target: row.dnpr })] }, { id: 'no', label: 'Отказаться', steps: [] },
@@ -21776,7 +21800,7 @@ function scriptRevolutionaryEffect(state, task) {
             const rows = scriptTownRows(state).filter(t => t.area === a && t.kind !== 'vassal');
             const independence = rows.some(t => t.token.unrest || t.token.rebel);
             for (const row of rows) {
-                state.dnprLand[row.name] = realm;
+                setDnprLand(state, row.name, realm);
                 if (independence) { const owner = matOf(state, row.owner); owner.towns = owner.towns.filter(t => t !== row.token); owner.colonies = owner.colonies.filter(t => t !== row.token); }
                 else row.token.unrest = true;
             }
@@ -22961,7 +22985,7 @@ function dnprDistantRoll(state, id, territories) {
     const rows = EUSiege.provinces(state);
     const hasToken = n => !!state.dnprLand?.[n];
     const hasTown = n => rows.some(r => r.name === n && ['town', 'vassal'].includes(r.kind));
-    const place = name => { state.dnprLand ||= {}; state.dnprLand[name] = id; const row = rows.find(r => r.name === name); return { realm: id, colour: null, area: row?.area || name, province: name, rolled: true }; };
+    const place = name => { setDnprLand(state, name, id); const row = rows.find(r => r.name === name); return { realm: id, colour: null, area: row?.area || name, province: name, rolled: true }; };
     const start = EUState.pick(state, names.length);
     for (let k = 0; k < names.length; k++) {
         const idx = (start + k) % names.length;
@@ -23014,7 +23038,7 @@ function dnprExpand(state, colour, id = dnprByColour(state)[colour]) {
         candidates.sort((a, b) => a.priority - b.priority || a.tax - b.tax || a.name.localeCompare(b.name));
     }
     const pick = candidates[0]; if (!pick) return null;
-    state.dnprLand ||= {}; state.dnprLand[pick.name] = id;
+    setDnprLand(state, pick.name, id);
     return { realm: id, colour, area: pick.area, province: pick.name, under: null };
 }
 

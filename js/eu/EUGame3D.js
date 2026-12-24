@@ -502,13 +502,13 @@ const EUGame3D = {
         // signature says so, instead of a bot tag.
         const minorTag = typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t('roster.minor') : 'Малая держава';
         for (const id of pv.dnprs || []) if (!seats[id]) seats[id] = { name: minorTag, bot: false, minor: true };
-        const holdings = this._previewHoldings(pv.scenario, realms, side || (this.map && this.map.year) || 1444, pv.dnprs || []);
+        const holdings = this._previewHoldings(pv.scenario, realms, side || (this.map && this.map.year) || 1444, pv.dnprs || [], offLimits);
         // Synthetic replacement-board Provinces (the Asian board's Yarkand
         // and Tibet) are owned from the setup by their printed owners — part
         // of the board the lobby shows, like DNPR lands. Without this their
         // cities resolve to no owner in the preview and stay hidden.
         for (const p of this.map.provinces || [])
-            if (p.synthetic && p.owner && !holdings[p.name]) holdings[p.name] = p.owner;
+            if (p.synthetic && p.owner && !holdings[p.name] && !(offLimits || []).includes(p.area)) holdings[p.name] = p.owner;
         this.world.setScenarioPreview({ realms, offLimits, seats, holdings, dnprs: pv.dnprs || [], offLimitsSeas: sc && sc.offLimitsSeas || pv.offLimitsSeas || [] });
         if (repaint) this.world.applyView(board);
         const frameKey = pv.scenario + '|' + side;
@@ -523,12 +523,18 @@ const EUGame3D = {
      *  (the Scenario's own setups row first, then the card of the board side), so
      *  Persia on the 1444 side or Castile on the 1618 side are shown on the lands
      *  their card deals them, not left grey because the atlas prints another owner. */
-    _previewHoldings(scenarioId, realms, year, dnprs) {
+    _previewHoldings(scenarioId, realms, year, dnprs, offLimits) {
         const out = {};
         if (typeof EU_DATA === 'undefined' || !EU_DATA.realms || !Array.isArray(EU_DATA.realms.realms)) return out;
         const sc = (EU_DATA.scenarios && EU_DATA.scenarios.scenarios || []).find(x => x.id === scenarioId) || null;
         const G = typeof EUGeography !== 'undefined' ? EUGeography : null;
         const nameOf = raw => { try { return (G && typeof G.provinceName === 'function' && G.provinceName(raw, year)) || null; } catch (e) { return null; } };
+        // §2 "Boards and Areas in play": Areas the Scenario closes are out of
+        // play — a Province there belongs to nobody. The lobby board never
+        // paints a city there as held, not even a DNPR's (S4-04: France's
+        // Seine towns, the off-map Ottomans' Balkan cities).
+        const closedAreas = new Set(offLimits || []);
+        const outOfPlay = name => { const p = this.map && this.map.provinceByName && this.map.provinceByName[name]; return !!(p && closedAreas.has(p.area)); };
         // DNPR lands are painted first (inactive in the lobby): a seated
         // Realm's own setup card wins any overlap.
         for (const id of [...(dnprs || []), ...(realms || [])]) {
@@ -545,12 +551,14 @@ const EUGame3D = {
                 if (!raw) continue;
                 const name = nameOf(raw) || String(raw);
                 if (this.map && this.map.provinceByName && !this.map.provinceByName[name]) continue;
+                if (outOfPlay(name)) continue;
                 out[name] = id;
             }
             for (const area of card.areas || []) {
+                if (closedAreas.has(area)) continue;
                 let members = [];
                 try { members = (G && typeof G.area === 'function' && G.area(area, year) || {}).provinces || []; } catch (e) { members = []; }
-                for (const name of members) if (!this.map || !this.map.provinceByName || this.map.provinceByName[name]) out[name] = id;
+                for (const name of members) if ((!this.map || !this.map.provinceByName || this.map.provinceByName[name]) && !outOfPlay(name)) out[name] = id;
             }
         }
         return out;
@@ -661,7 +669,9 @@ const EUGame3D = {
         const province = this.map && this.map.provinceByName && this.map.provinceByName[name];
         if (!pv || !province) return true;
         const preview = this.world && this.world._preview;
-        const owner = (preview && preview.holdings && preview.holdings[name]) || province.owner;
+        // A city in a closed Area is out of play: clicking it picks nobody.
+        const owner = (preview && preview.offLimits && preview.offLimits.has(province.area)) ? null
+            : (preview && preview.holdings && preview.holdings[name]) || province.owner;
         const L = (k, f) => (typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t(k) : f);
         // A DNPR capital clicked on the board toggles the minor faction —
         // ticked or not (the ticked set is pv.dnprs, the full printed list

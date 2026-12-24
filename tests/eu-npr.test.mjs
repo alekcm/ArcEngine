@@ -698,3 +698,20 @@ test('§11.4: карта Subjugate — вассализация союзника
     assert.ok((ott.vassals || []).some(v => v.realm === 'venice'));
     assert.ok(!(ott.alliances || []).includes('venice'));
 });
+
+test('DNPR land: a Province in a closed Area is never recorded as held land', () => {
+    const P = page();
+    const state = P.State.create({ seed: 5, scenario: 'S4-04' });
+    state.opts.scenario = 'S4-04';
+    const setDnprLand = P.env.get('setDnprLand');
+    assert.equal(typeof setDnprLand, 'function');
+    // SEINE and MACEDONIA & THRACE are out of play on the HRE & Italy board:
+    // no DNPR — France, the Ottomans — may own a city there (no owner, no tax).
+    setDnprLand(state, 'Paris', 'france');
+    setDnprLand(state, 'Edirne', 'ottomans');
+    assert.equal(state.dnprLand?.Paris, undefined);
+    assert.equal(state.dnprLand?.Edirne, undefined);
+    // BURGUNDY is in play: the same write records the land as usual.
+    setDnprLand(state, 'Lyon', 'france');
+    assert.equal(state.dnprLand?.Lyon, 'france');
+});

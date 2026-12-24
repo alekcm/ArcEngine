@@ -167,3 +167,17 @@ test('OR15: the RM+Alliance alliance cannot be cut, and a disputed flip queues a
     P.get('drainOr15Offers')(P.s, { who: 'austria', scope: 'root' });
     assert.ok(P.s.contentEvent.tasks.some(t => t.step.op === 'or15Alliance' && t.who === 'france'));
 });
+
+test('OR12: step 3B completes an incomplete row before creating a new row', () => {
+    const P = contentTable(['austria', 'france', 'castile']);
+    P.s.opts.optionalRules = ['OR12'];
+    const display = P.get('ideaDisplay')(P.s).display;
+    // Break the grid: one deck column is a card short, so the row is incomplete.
+    display.adm.pop();
+    P.s.turn.age = 2;
+    const report = P.get('runEndOfAge')(P.s, 2);
+    assert.equal(display.adm.length, 3, 'the incomplete row is completed first');
+    assert.equal(display.dip.length, 3, 'no new row is created this step');
+    assert.equal(display.mil.length, 3);
+    assert.ok(report.grownIdeas.length >= 1 && report.grownIdeas.every(g => g.deck === 'adm'), JSON.stringify(report.grownIdeas));
+});

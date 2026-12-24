@@ -435,6 +435,13 @@ const EUBoardLabels = {
             let height = rec.seaLabel ? (rec.distant ? 56 : 31)
                 : rec.areaLabel ? (rec.distant ? 34 : 26) : distantCity ? Math.max(34, Math.round(ovR * .5)) : rec.capital ? 21 : 18;
             let width=height*rec.cellWidth/32;
+            // A capital pinned in the lobby is named above any zoom level:
+            // keep its plaque a readable size on screen instead of letting
+            // the fixed world height shrink to a few pixels at lobby zoom.
+            if (pinned && rec.province) {
+                height = Math.max(height, Math.min(420, radius * .0105));
+                width = height * rec.cellWidth / 32;
+            }
             const southR = ovR || (w._cityRadii[rec.province] || 16);
             let x=rec.x, z=rec.province ? rec.z-southR-height/2-2 : rec.z;
             if (rec.areaLabel && showLabel) {

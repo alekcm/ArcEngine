@@ -151703,7 +151703,7 @@ const EU_DATA = {
             },
             {
               "realm": "austria",
-              "colour": "green"
+              "colour": "pink"
             },
             {
               "realm": "aragon",
@@ -151711,7 +151711,7 @@ const EU_DATA = {
             },
             {
               "realm": "ottomans",
-              "colour": "pink"
+              "colour": "green"
             }
           ],
           "powerStruggles": [
