@@ -180,7 +180,7 @@ const EUHud = {
                     <div class="lobby-invite" data-lobby-invite hidden><label for="eu-invite-url">Ссылка для приглашения игроков</label><div><input id="eu-invite-url" data-invite-url readonly aria-label="Ссылка для приглашения игроков"><button type="button" data-invite-copy>Скопировать</button></div><small data-invite-note></small></div>
                     <div class="lobby-status" data-lobby-status><i></i><span data-i18n="lobby.waiting">Соединение с сервером…</span></div>
                 </div>
-                <div class="lobby-caption"><span data-i18n="lobby.briefKicker">${esc(L('lobby.briefKicker'))}</span><b>Начало эпохи открытий</b><small data-lobby-caption-small>S2-01 · Большая кампания · 6 держав</small><button type="button" class="lobby-background-btn" data-lobby-background hidden>${esc(L('lobby.background'))}</button></div>
+                <div class="lobby-caption"><span data-i18n="lobby.briefKicker">${esc(L('lobby.briefKicker'))}</span><b>Начало эпохи открытий</b><small data-lobby-caption-small>S2-01 · Большая кампания · 6 держав</small><button type="button" class="lobby-background-btn" data-lobby-background hidden>${esc(L('lobby.background'))}</button><div class="lobby-brief" data-lobby-brief></div></div>
             </section>
             <section id="eu-trade-table" class="trade-table" hidden aria-label="Торговые карты"><div data-trade-table></div></section>
             <section id="eu-mission-pick" class="setup-stage mission-pick" hidden aria-label="${esc(L('missions.pickAria'))}">
@@ -333,7 +333,6 @@ const EUHud = {
         this.setHand([]); this.setEvents([], false);
         this._renderScenarioFilters();
         this._renderScenarioList();
-        this._renderScenario();
         if (typeof EUI18n !== 'undefined') EUI18n.onChange(() => this._repaintLanguage());
     },
 
@@ -1622,6 +1621,8 @@ const EUHud = {
         this.root.querySelector('.lobby-caption small').textContent = `${sc.id} · ${title} · ${sc.startYear} · ${ageLabel} · ${roundsLabel} · ${realmsLabel}`;
         const capBold = this.root.querySelector('.lobby-caption b');
         if (capBold && info) capBold.textContent = info.hook;
+        const brief = P.scenarioBrief ? P.scenarioBrief(sc.id) : null;
+        if (this._els.lobbyBrief) this._els.lobbyBrief.innerHTML = brief ? `<div class="brief-goal"><span>${P.esc(L('lobby.goal'))}</span><b>${P.rich(brief.goal)}</b></div>${brief.rules.length ? `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><ul>${brief.rules.map(r => `<li>${P.rich(r)}</li>`).join('')}</ul></div>` : `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><p>${P.esc(L('lobby.noSpecialRules'))}</p></div>`}${sc.rules && sc.rules.board === 'hre-italy' ? `<div class="brief-rules"><span>${P.esc(L('lobby.boardHre'))}</span><p><span data-term="hreItalyBoard">${P.esc(L('lobby.boardHreText'))}</span></p></div>` : ''}${(sc.notes || []).length ? `<div class="brief-rules"><span>${P.esc(L('lobby.background'))}</span>${sc.notes.map(n => `<p>${P.rich(n)}</p>`).join('')}</div>` : ''}` : '';
         const setupBox = this.root.querySelector('#eu-scenario-setup-changes');
         if (setupBox) setupBox.innerHTML = `<button type="button" class="setup-changes-btn" data-setup-changes>${P.esc(L('lobby.setupChanges'))}</button>`;
         const variants = (sc.variants || []).filter(v => !v.manual || v.notes?.length);
@@ -1629,8 +1630,13 @@ const EUHud = {
         const renderKey = sc.id + '|' + picked.join(',');
         this._renderLobbyDnprs(sc);
         this._renderLobbyOptionalRules(sc);
-        if (this._renderedScenario === renderKey) return;
-        this._renderedScenario = renderKey;
+        // The lobby board and the DNPR toggles read this table state on every
+        // pass; only a changed Scenario or variant set rebuilds the Realm grid
+        // and tells the app to repaint.
+        const roster = this._variantRoster(sc, picked);
+        const requiredBots = this._variantBots(sc, picked);
+        const side = typeof EUGeography !== 'undefined' && EUGeography.sideOfYear ? EUGeography.sideOfYear(sc.edition || sc.startYear || 1444) : (Number(sc.startYear) >= 1618 ? 1618 : 1444);
+        this._lobbyPreview = { scenario: sc.id, realms: roster, bots: requiredBots, offLimits: this._variantOffLimits(sc, picked), year: side, startYear: sc.startYear || side, offLimitsSeas: sc.offLimitsSeas || [], dnprs: this._lobbyDnprPaint(sc, picked) };
         const box = this.root.querySelector('#eu-scenario-variants');
         if (box) {
             box.hidden = !variants.length;
@@ -1645,10 +1651,8 @@ const EUHud = {
                 return `<button data-variant-pick="${P.esc(v.id)}" aria-pressed="${on}" class="${v.manual ? 'manual' : ''}" title="${P.esc((v.notes || []).join(' '))}"><span class="variant-body"><b>${P.esc(vi.title)}${(v.id === 'hre-italy-map' || (v.rules && v.rules.board === 'hre-italy')) ? '<span class="variant-info" data-term="hreItalyBoard">ⓘ</span>' : ''}</b>${vi.facts.length ? `<small class="variant-facts">${vi.facts.map(P.esc).join(' · ')}</small>` : ''}</span></button>`;
             }).join('')}</div></div>`).join('')}` : '';
         }
-        const roster = this._variantRoster(sc, picked);
-        const requiredBots = this._variantBots(sc, picked);
-        const side = typeof EUGeography !== 'undefined' && EUGeography.sideOfYear ? EUGeography.sideOfYear(sc.edition || sc.startYear || 1444) : (Number(sc.startYear) >= 1618 ? 1618 : 1444);
-        this._lobbyPreview = { scenario: sc.id, realms: roster, bots: requiredBots, offLimits: this._variantOffLimits(sc, picked), year: side, startYear: sc.startYear || side, offLimitsSeas: sc.offLimitsSeas || [], dnprs: this._lobbyDnprPaint(sc, picked) };
+        if (this._renderedScenario === renderKey) return;
+        this._renderedScenario = renderKey;
         if (this._onLobby) this._onLobby('preview', this._lobbyPreview);
         this._els.lobbyRealm.innerHTML = '';
         for (const id of roster) {
