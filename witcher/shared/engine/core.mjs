@@ -163,7 +163,7 @@ function optionsFor(state, seat) {
         .map(k => ({ key: k, label: GEAR_MOVES[k].label, err: gearMoveError(state, p, k) }));
     const fe = monsterFightError(state, p);
     const slot = state.slots.find(s => s.mon && s.token === p.loc);
-    o.phase2.push({ id: 'fight', label: slot ? `Битва: ${MONSTER[slot.mon].name}` : 'Битва с монстром', err: fe });
+    if (slot) o.phase2.push({ id: 'fight', label: `Битва: ${MONSTER[slot.mon].name}`, err: fe });
     // «Скеллиге»: a witcher who starts the turn in the Dagon location can fight there in phase II.
     if (p.loc === DAGON_LOC) o.phase2.push({ id: 'skFight', label: 'Битва: Дагон', err: skFightError(state, p) });
     // «Легендарная охота»: the legendary fight and «Прогнать» (phase I).

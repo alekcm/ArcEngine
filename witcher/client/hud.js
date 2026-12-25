@@ -548,7 +548,7 @@ export function openMyDeck() {
  *  covered the short banner). Stays until closed. */
 export function showRuinWindow(id) {
     const r = RUIN[id] || {};
-    openViewer('Жетон руин — получен', `<div style="display:flex;flex-direction:column;align-items:center;gap:10px">${ruinToken(id, { cls: 'big' })}<p style="max-width:420px;text-align:center;color:#eee3cf">${esc(r.text || '')}</p></div>`, 'ruin-viewer');
+    openViewer('Жетон руин — получен', `<div style="display:flex;flex-direction:column;align-items:center;gap:10px"><p style="max-width:420px;text-align:center;color:#eee3cf">${esc(r.text || '')}</p></div>`, 'ruin-viewer');
 }
 export function openViewer(title, html, viewClass = '', refresh = null) {
     const el = $('viewer');
