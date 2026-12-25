@@ -160,7 +160,7 @@ export function actionCard(id, opts = {}) {
             <i style="background-image:url('${A}tab-${l.color}.webp')"></i>
             <div class="ic ${l.color === 'green' ? 'up' : ''}">${fxGlyphs(l.fx)}</div></div>`;
     }).join('');
-    const tip = opts.rowTip ? rowTip(c) : `${c.name} — ${COLOR_NAME[c.color]}. ${fxText(c.fx)}. Стоимость ${c.cost}. Местность: ${TERRAIN_NAME[terr]}.` + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? `; условие: ${fxText(l.cond.fx)}` : ''}.`).join('') + (c.text ? ` ${c.text}` : '');
+    const tip = opts.rowTip ? rowTip(c) : `${c.name} — ${COLOR_NAME[c.color]}. ${fxText(c.fx)}.` + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? `; условие: ${fxText(l.cond.fx)}` : ''}.`).join('') + (c.text ? ` ${c.text}` : '');
     const cc = cost < c.cost ? 'down' : cost > c.cost ? 'up' : '';
     return `<div class="card action ${c.mageCard ? 'mage-card' : ''} ${c.color === 'grey' && c.illustratedExtra ? 'mage-grey' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${col}" data-tip="${esc(tip)}">
         <div class="face">

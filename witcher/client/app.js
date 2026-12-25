@@ -38,7 +38,7 @@ function updateTitle() {
     else if (v.fight) t = 'Битва';
     else if (PLAN.mode) t = 'Заготовка хода';
     else if (S.options && S.options.acting) t = 'Ваш ход';
-    else if (v.prompt && v.players[v.prompt.seat]) t = `Ждём: ${v.players[v.prompt.seat].name}`;
+    else if (v.prompt && v.players[v.prompt.seat]) t = `${v.players[v.prompt.seat].name} сейчас выбирает: ${v.prompt.title || 'решение'}`;
     else if (v.turn && v.players[v.turn.seat]) t = `Ходит ${v.players[v.turn.seat].name}`;
     document.title = t ? `${t} — Ведьмак: Старый мир` : TITLE0;
 }

@@ -39,8 +39,8 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 [data-why]:hover::after { content: attr(data-why); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); background: #1b0f0d; border: 1px solid #a0473d; color: #f3d3cc; padding: 6px 10px; border-radius: 6px; font-size: 12px; white-space: normal; width: max-content; max-width: 280px; z-index: 300; pointer-events: none; box-shadow: 0 6px 18px #000a; }
 
 /* ---------------------------------------------------------------- lobby */
-.overlay { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 30%, rgba(30, 24, 18, .82), rgba(5, 4, 3, .95)); display: flex; align-items: center; justify-content: center; z-index: 80; overflow: auto; }
-.lobby-box { width: min(1120px, 96vw); max-height: 94vh; overflow: auto; background: linear-gradient(#1d1915f2, #12100df2); border: 1px solid var(--line2); border-radius: 12px; padding: 22px 28px 26px; box-shadow: 0 30px 80px #000c, inset 0 0 0 1px #fff1; }
+.overlay { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 30%, rgba(30, 24, 18, .82), rgba(5, 4, 3, .95)); display: flex; align-items: center; justify-content: center; z-index: 80; overflow: hidden; }
+.lobby-box { width: min(1120px, 96vw); max-height: 94vh; overflow: hidden; background: linear-gradient(#1d1915f2, #12100df2); border: 1px solid var(--line2); border-radius: 12px; padding: 22px 28px 26px; box-shadow: 0 30px 80px #000c, inset 0 0 0 1px #fff1; }
 .lobby-box h1 { margin: 0; font-size: 34px; letter-spacing: 3px; color: var(--gold2); text-shadow: 0 2px 10px #0009; }
 .lobby-box h1 small { display: block; font: 13px var(--font); letter-spacing: 1px; color: var(--dim); margin-top: 4px; }
 .lobby-cols { display: grid; grid-template-columns: 1.35fr 1fr; gap: 26px; margin-top: 18px; }
@@ -99,7 +99,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; }
 #tools .btn { padding: 6px 9px; }
 
-#players { position: absolute; left: 10px; top: 10px; width: 290px; display: flex; flex-direction: column; gap: 7px; max-height: calc(100vh - 300px); overflow: auto; }
+#players { position: absolute; left: 10px; top: 10px; width: 290px; display: flex; flex-direction: column; gap: 7px; max-height: calc(100vh - 300px); overflow: hidden; }
 .pl { padding: 8px 10px 9px 13px; position: relative; overflow: hidden; cursor: pointer; }
 .pl::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--sc); }
 .pl.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 10px 30px #0009; }
@@ -190,7 +190,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #side .tabs { display: flex; border-bottom: 1px solid var(--line); }
 #side .tabs button { flex: 1; background: none; border: 0; padding: 7px; color: var(--dim); cursor: pointer; display: inline-flex; gap: 6px; justify-content: center; align-items: center; }
 #side .tabs button.on { color: var(--gold2); box-shadow: inset 0 -2px var(--gold); }
-#log, #chat { flex: 1; overflow: auto; padding: 6px 10px; font-size: 12.5px; line-height: 1.45; }
+#log, #chat { flex: 1; overflow: hidden; padding: 6px 10px; font-size: 12.5px; line-height: 1.45; }
 #log div { padding: 2px 0; border-bottom: 1px solid #ffffff08; color: #cfc4b2; }
 #log div.turn { color: var(--gold2); margin-top: 6px; font-family: var(--serif); font-size: 13.5px; }
 #log div.fight { color: #e8a093; }
@@ -233,9 +233,9 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.monster .lv { position: absolute; left: 5px; top: 5px; background: #000b; color: var(--gold2); font: 700 14px var(--serif); padding: 1px 8px; border-radius: 5px; border: 1px solid var(--line2); }
 .card.monster .life { position: absolute; right: 5px; top: 5px; background: #4a1611e0; display: flex; align-items: center; gap: 2px; padding: 2px 7px; border-radius: 10px; font: 700 14px var(--serif); }
 .card.monster .name { top: 52%; font-size: 15px; z-index: 2; padding: 2px 4px; background: #090705b8; color: var(--gold2); }
-.card.monster .txt.ability { top: 11%; bottom: 48%; overflow: auto; text-align: center; padding: 0 4px; font-size: 8.5px; line-height: 1.1; }
+.card.monster .txt.ability { top: 11%; bottom: 48%; overflow: hidden; text-align: center; padding: 0 4px; font-size: 8.5px; line-height: 1.1; }
 .card.monster .txt.ability b { color: var(--gold2); font-family: var(--serif); }
-.card.monster .txt.trophy { top: auto; bottom: 5px; left: 8px; right: 8px; z-index: 2; max-height: 40%; overflow: auto; text-align: center; padding: 3px 5px; border-radius: 5px; background: #090705c9; color: #f1cf7a; font-size: 8.5px; line-height: 1.1; }
+.card.monster .txt.trophy { top: auto; bottom: 5px; left: 8px; right: 8px; z-index: 2; max-height: 40%; overflow: hidden; text-align: center; padding: 3px 5px; border-radius: 5px; background: #090705c9; color: #f1cf7a; font-size: 8.5px; line-height: 1.1; }
 .card.monster.big .txt.ability { top: 13%; bottom: 53%; font-size: 12px; line-height: 1.2; }
 .card.monster.big .name { font-size: 19px; top: 51%; }
 .card .txt { position: absolute; left: 7px; right: 7px; top: 56%; font-size: 10.5px; line-height: 1.3; color: #ddd2bd; }
@@ -249,7 +249,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.trophy-card .txt:not(.trophy) { display: none; }
 .card.trophy-card .art { top: 0; height: 44%; }
 .card.trophy-card .name { top: 45%; font-size: 14px; }
-.card.trophy-card .txt.trophy { top: 49%; bottom: 6px; left: 8px; right: 8px; z-index: 2; max-height: 48%; overflow: auto; text-align: center; padding: 3px 5px; border-radius: 5px; background: #090705c9; color: #f1cf7a; font-size: 8.5px; line-height: 1.12; }
+.card.trophy-card .txt.trophy { top: 49%; bottom: 6px; left: 8px; right: 8px; z-index: 2; max-height: 48%; overflow: hidden; text-align: center; padding: 3px 5px; border-radius: 5px; background: #090705c9; color: #f1cf7a; font-size: 8.5px; line-height: 1.12; }
 .card.elixir { --cw: 112px; --ch: 210px; border-color: #2e6b5c; }
 /* Potions, bombs, mutagens and skill trophies: the illustration takes whatever height the text
    leaves free and melts into the dark panel below — the card background is exactly the colour
@@ -301,7 +301,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: #0008; }
 #modal.passive { background: transparent; pointer-events: none; }
 #modal.passive .box { pointer-events: auto; }
-#modal .box { min-width: 420px; max-width: min(1100px, 96vw); max-height: 90vh; overflow: auto; padding: 18px 22px; background: var(--panel2); border: 1px solid var(--line2); border-radius: 12px; box-shadow: 0 30px 80px #000c; }
+#modal .box { min-width: 420px; max-width: min(1100px, 96vw); max-height: 90vh; overflow: hidden; padding: 18px 22px; background: var(--panel2); border: 1px solid var(--line2); border-radius: 12px; box-shadow: 0 30px 80px #000c; }
 #modal h2 { margin: 0 0 4px; color: var(--gold2); font-size: 21px; }
 #modal p { margin: 0 0 12px; color: #d8ccb7; line-height: 1.45; max-width: 760px; }
 #modal .opts { display: flex; flex-direction: column; gap: 6px; }
@@ -364,7 +364,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #fight .oturn .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 #fight .oturn .chips .turnbadge { padding: 2px 8px; border: 1px solid var(--line2); border-radius: 20px; color: #d8ccb7; font-size: 11.5px; display: inline-flex; gap: 4px; align-items: center; }
 #fight .oturn .chips .turnbadge .ic { width: 14px; height: 14px; }
-#fight .oturn .feed { max-height: 118px; overflow: auto; font-size: 12px; color: #d6c7b2; line-height: 1.45; display: flex; flex-direction: column; gap: 2px; }
+#fight .oturn .feed { max-height: 118px; overflow: hidden; font-size: 12px; color: #d6c7b2; line-height: 1.45; display: flex; flex-direction: column; gap: 2px; }
 #fight .fmut { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 76px; }
 #fight .fmut small { font-size: 10.5px; color: var(--dim); text-align: center; line-height: 1.1; }
 #fight .fmut[data-mut] { cursor: pointer; }
@@ -380,7 +380,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #fight .fhand .card:hover { transform: translateY(-12px) scale(1.04); }
 #fight .fhand .card.no { filter: grayscale(.8) brightness(.5); cursor: not-allowed; }
 #fight .fhand .card.no:hover { transform: none; }
-#fight .flog { font-size: 12.5px; color: #d6c7b2; max-height: 160px; overflow: auto; width: 100%; padding: 8px 10px; line-height: 1.45; }
+#fight .flog { font-size: 12.5px; color: #d6c7b2; max-height: 160px; overflow: hidden; width: 100%; padding: 8px 10px; line-height: 1.45; }
 #fight .result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #000b; z-index: 5; }
 #fight .result > b { font: 600 52px var(--serif); color: var(--gold2); text-shadow: 0 0 40px #000; }
 #fight .result > b.lose { color: #e06a5c; }
@@ -401,7 +401,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #poker { position: fixed; inset: 0; z-index: 55; display: flex; align-items: center; justify-content: center; background: #000a; }
 #poker.folded { background: transparent; pointer-events: none; z-index: 61; }
 #poker.folded .foldpill { pointer-events: auto; }
-#poker .tbl { width: min(820px, 96vw); max-height: 94vh; overflow-y: auto; padding: 20px 26px; border-radius: 14px; background: radial-gradient(ellipse at 50% 50%, #2d4a2f, #142416 80%); border: 6px solid #4a3220; box-shadow: inset 0 0 60px #000a, 0 30px 80px #000; }
+#poker .tbl { width: min(820px, 96vw); max-height: 94vh; overflow: hidden; padding: 20px 26px; border-radius: 14px; background: radial-gradient(ellipse at 50% 50%, #2d4a2f, #142416 80%); border: 6px solid #4a3220; box-shadow: inset 0 0 60px #000a, 0 30px 80px #000; }
 #poker h2 { margin: 0 0 4px; color: var(--gold2); text-align: center; }
 #poker .side { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 14px 0; }
 #poker .side .who { width: auto; text-align: center; font-family: var(--serif); font-size: 16px; }
@@ -434,7 +434,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 @media (max-width: 640px) { .pk-face { width: 14px; height: 14px; padding: 1px; } .pk-face i { width: 3px; height: 3px; } .ph-dice { gap: 2px; } }
 
 /* ---------------------------------------------------------------- viewers / help */
-#viewer .box, #help .box { width: min(1100px, 96vw); max-height: 88vh; overflow: auto; padding: 18px 22px; background: var(--panel2); border: 1px solid var(--line2); border-radius: 12px; }
+#viewer .box, #help .box { width: min(1100px, 96vw); max-height: 88vh; overflow: hidden; padding: 18px 22px; background: var(--panel2); border: 1px solid var(--line2); border-radius: 12px; }
 #viewer .cards { display: flex; gap: 8px; flex-wrap: wrap; }
 #viewer h2, #help h2 { margin: 0 0 10px; color: var(--gold2); display: flex; justify-content: space-between; align-items: center; }
 /* Inspect the whole deck beside the active prompt instead of replacing it with a blocking overlay. */
@@ -751,15 +751,15 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.bigmon .life { position: absolute; right: 6px; bottom: 112px; background: #4a1611e0; display: flex; align-items: center; gap: 2px; padding: 2px 7px; border-radius: 10px; font: 700 14px var(--serif); z-index: 2; }
 .card.bigmon .bm-dice { position: absolute; right: 6px; bottom: 140px; background: #1a1a1ae0; color: #f0e6d0; display: flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 8px; font: 700 14px var(--serif); z-index: 2; }
 .card.bigmon .bm-name { position: absolute; left: 6px; right: 6px; bottom: 82px; text-align: center; font: 600 18px/1.05 var(--serif); text-shadow: 0 1px 3px #000; }
-.card.bigmon .bm-ab { position: absolute; left: 8px; right: 8px; bottom: 6px; height: 72px; overflow: auto; font-size: 11px; line-height: 1.25; color: #ddd2bd; text-align: center; }
+.card.bigmon .bm-ab { position: absolute; left: 8px; right: 8px; bottom: 6px; height: 72px; overflow: hidden; font-size: 11px; line-height: 1.25; color: #ddd2bd; text-align: center; }
 .card.bigmon .bm-right { width: 50%; display: flex; flex-direction: column; gap: 4px; padding: 5px 6px; }
-.card.bigmon .bm-atk { flex: 1; background: #e3d4b2; color: #2a1d12; border-radius: 6px; padding: 3px 6px 4px; font-size: 10.6px; line-height: 1.18; overflow: auto; display: flex; flex-direction: column; gap: 1px; transition: box-shadow .2s; }
+.card.bigmon .bm-atk { flex: 1; background: #e3d4b2; color: #2a1d12; border-radius: 6px; padding: 3px 6px 4px; font-size: 10.6px; line-height: 1.18; overflow: hidden; display: flex; flex-direction: column; gap: 1px; transition: box-shadow .2s; }
 .card.bigmon .bm-atk b { font: 700 12px var(--serif); color: #5a1d14; display: flex; align-items: center; gap: 6px; }
 .card.bigmon .bm-atk.hi { box-shadow: 0 0 0 3px #ffcf6a, 0 0 18px #ffb84a; }
 .card.bigmon .bm-atk .claws { float: left; }
 .claws { display: inline-flex; gap: 2px; align-items: center; vertical-align: middle; margin-right: 4px; }
 .claws i { width: 3px; height: 13px; border-radius: 2px; background: #8a1f16; transform: skewX(-14deg); display: block; }
-.card.bigmon.back-side { flex-direction: column; padding: 8px 10px; gap: 4px; background: #e6d8b8; color: #2a1d12; overflow: auto; }
+.card.bigmon.back-side { flex-direction: column; padding: 8px 10px; gap: 4px; background: #e6d8b8; color: #2a1d12; overflow: hidden; }
 .card.bigmon .bm-vtitle { font: 700 15px var(--serif); text-align: center; color: #5a1d14; }
 .card.bigmon .bm-vuln { display: flex; gap: 7px; font-size: 11px; line-height: 1.25; align-items: flex-start; }
 .card.bigmon .bm-vuln i { font: 700 13px var(--serif); font-style: normal; color: #fff; background: #7a2f26; border-radius: 50%; min-width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; }
@@ -771,7 +771,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.special .sp-slash { display: none; }
 .card.special .sp-disc .ic { width: 22px; height: 22px; color: #c9b28a; }
 .card.special .sp-name { font: 700 13px var(--serif); color: #f1cf7a; text-align: center; }
-.card.special .sp-txt { font-size: 10.5px; line-height: 1.25; color: #e3d8c4; text-align: center; overflow: auto; }
+.card.special .sp-txt { font-size: 10.5px; line-height: 1.25; color: #e3d8c4; text-align: center; overflow: hidden; }
 .card.special.small { --cw: 92px; --ch: 134px; }
 .card.special.small .sp-txt, .card.special.small .sp-name { display: none; }
 .fight .rules-now, #fight .rules-now { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-top: 4px; }
@@ -947,7 +947,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #fight > * { pointer-events: auto; }
 #fight .ftop { align-self: start; padding: 6px 12px; border-radius: 12px; background: #120d0be8; flex-wrap: wrap; }
 #fight .center { grid-row: 2; align-self: start; padding: 12px; border-radius: 14px; background: #100b08dd; max-width: min(900px, 90vw); justify-self: center; }
-#fight .me { align-self: end; justify-self: start; width: 100%; max-height: 42vh; overflow: auto; padding: 8px; border-radius: 12px; background: #100b08e8; }
+#fight .me { align-self: end; justify-self: start; width: 100%; max-height: 42vh; overflow: hidden; padding: 8px; border-radius: 12px; background: #100b08e8; }
 #fight .mon, #fight .oturn { align-self: end; justify-self: end; width: 100%; padding: 10px; border-radius: 12px; background: #100b08e8; }
 #fight .fhand { grid-column: 2; grid-row: 3; justify-content: center; align-items: flex-end; padding: 4px 0; overflow: visible; }
 #fight .fhand .card.action.huge { --cw: 125px; --ch: 172px; }
@@ -981,7 +981,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #fight .fight-monster-card { width: min(250px, 18vw); height: 220px; border-radius: 12px; border: 1px solid #967756; background-size: cover; background-position: center 28%; display: flex; align-items: flex-end; box-shadow: 0 8px 24px #0009; overflow: hidden; cursor: pointer; }
 #fight .fight-monster-card .fm-copy { width: 100%; padding: 9px 11px; background: linear-gradient(transparent, #090705f5 25%); }
 #fight .fight-monster-card b { color: var(--gold2); font: 700 15px var(--serif); }
-#fight .fight-monster-card p { color: #eee4d3; font-size: 11.5px; line-height: 1.25; margin: 4px 0 0; max-height: 58px; overflow: auto; }
+#fight .fight-monster-card p { color: #eee4d3; font-size: 11.5px; line-height: 1.25; margin: 4px 0 0; max-height: 58px; overflow: hidden; }
 @media (max-width: 900px) { #fight .fight-monster-card { width: min(180px, 40vw); height: 145px; } }
 #fight .wit.combo-resolve .bigstat span { animation: resourceGain .65s ease-out both; }
 #fight .wit.combo-resolve .bigstat span:nth-child(2) { animation-delay: .12s; }
@@ -1000,10 +1000,10 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 /* Battle table: keep the Continent visible and form a readable face-to-face layout. */
 #fight { background: linear-gradient(180deg, #100b08a8 0%, transparent 19%, transparent 76%, #100b08a8 100%); grid-template-columns: minmax(250px, 330px) minmax(0,1fr) minmax(250px,330px); grid-template-rows: auto minmax(0,1fr) auto; padding: 8px 14px 6px; }
 #fight .ftop { grid-column: 1 / 4; grid-row: 1; z-index: 2; width: fit-content; max-width: 96vw; justify-self: center; }
-#fight .center { grid-column: 1 / 4; grid-row: 2; justify-self: center; align-self: start; width: min(1000px, 76vw); max-width: none; max-height: 36vh; overflow: auto; margin-top: 8px; }
+#fight .center { grid-column: 1 / 4; grid-row: 2; justify-self: center; align-self: start; width: min(1000px, 76vw); max-width: none; max-height: 36vh; overflow: hidden; margin-top: 8px; }
 #fight .crow { flex-wrap: wrap; justify-content: center; }
 #fight .me { grid-column: 1 !important; grid-row: 2 !important; align-self: end; justify-self: start; z-index: 2; max-height: 49vh; }
-#fight .mon, #fight .oturn { grid-column: 3 !important; grid-row: 2 !important; align-self: end; justify-self: end; z-index: 2; max-height: 46vh; overflow: auto; }
+#fight .mon, #fight .oturn { grid-column: 3 !important; grid-row: 2 !important; align-self: end; justify-self: end; z-index: 2; max-height: 46vh; overflow: hidden; }
 #fight .fhand { grid-column: 1 / 4; grid-row: 3; min-height: 178px; padding: 2px 0 0; z-index: 3; }
 #fight .fhand .card.action.huge { --cw: 110px; --ch: 171px; --k: .1905; }
 #fight .fhand .hslot { transform: none; margin-left: 0; }
@@ -1060,7 +1060,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #terrain-editor { position: fixed; top: 10px; right: 10px; z-index: 160; color: var(--txt); font: 13px var(--font); }
 #terrain-editor .te-open { border: 1px solid #a78a50; border-radius: 8px; padding: 8px 13px; color: var(--gold2); background: #17130feF; box-shadow: 0 5px 18px #0009; font: 600 14px var(--serif); cursor: pointer; }
 #terrain-editor .te-open:hover, #terrain-editor .te-open.on { border-color: #ffe39b; background: #3a2d18; color: #fff2c5; }
-#terrain-editor .te-panel { width: min(350px, calc(100vw - 20px)); max-height: calc(100vh - 65px); overflow: auto; margin-top: 7px; padding: 12px; border: 1px solid var(--line2); border-radius: 10px; background: #15110ef2; box-shadow: 0 12px 34px #000c; }
+#terrain-editor .te-panel { width: min(350px, calc(100vw - 20px)); max-height: calc(100vh - 65px); overflow: hidden; margin-top: 7px; padding: 12px; border: 1px solid var(--line2); border-radius: 10px; background: #15110ef2; box-shadow: 0 12px 34px #000c; }
 #terrain-editor .te-panel header { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--gold2); font: 600 16px var(--serif); }
 #terrain-editor .te-close { border: 0; padding: 0 5px; color: var(--dim); background: transparent; font-size: 24px; cursor: pointer; }
 #terrain-editor .te-help { margin: 6px 0 10px; color: #c7bca9; font-size: 12px; line-height: 1.35; }
@@ -1079,7 +1079,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 /* Guided solo mission: a compact, dismissible companion panel that leaves the board and actions usable. */
 /* Tutorial lesson card: the free bottom-left corner, above battles and poker, below dialogs. */
 #tutorial { position: fixed; z-index: 55; left: 10px; bottom: 10px; width: 300px; max-width: calc(100vw - 20px); }
-.tutorial-card { box-sizing: border-box; max-height: calc(100vh - 150px); overflow-y: auto; color: var(--txt); background: #17120ef5; border: 1px solid #b58a4b99; border-radius: 10px; padding: 10px 14px 12px; box-shadow: 0 8px 28px #0009; }
+.tutorial-card { box-sizing: border-box; max-height: calc(100vh - 150px); overflow: hidden; color: var(--txt); background: #17120ef5; border: 1px solid #b58a4b99; border-radius: 10px; padding: 10px 14px 12px; box-shadow: 0 8px 28px #0009; }
 .tutorial-card header { display: flex; align-items: center; justify-content: space-between; color: var(--gold2); font-size: 12px; }
 .tutorial-card button, .tutorial-tab { color: var(--gold2); border: 1px solid #b58a4b88; background: #17130f; border-radius: 6px; cursor: pointer; }
 .tutorial-fold { width: 32px; height: 28px; font-size: 18px; line-height: 18px; }
@@ -1115,3 +1115,6 @@ body.tutorial-on #terrain-editor { display: none; }
 .monster-details .md-vulns article.md-gift.taken { opacity: .48; }
 /* The balance the sheet's hints follow, named under the hero's school. */
 .char-balance { display: block; margin-top: 3px; font: 600 12px var(--serif); color: var(--gold2); letter-spacing: .3px; }
+
+/* Defeat by a monster: only its face, large. */
+#fight .result .fm-face { width: 260px; height: 260px; border-radius: 50%; background-size: cover; background-position: center; border: 3px solid #8a2e25; box-shadow: 0 0 40px #000; }

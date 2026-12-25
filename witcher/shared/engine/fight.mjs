@@ -390,7 +390,7 @@ STEPS.altStart = (state, step) => {
         // mulligan can actually run: an empty hand keeps «Прыть» as the printed fallback.
         if (n && p.hand.length) {
             state.fight.once.spec = true;
-            seq.push(F('catMulligan', { seat: p.seat, n }));
+            seq.push(F('catMulligan', { seat: p.seat, n, total: n }));
         }
         if (p.skills.spec >= 4) seq.push(F('altCatDraw', { seat: p.seat }));
     }
@@ -442,7 +442,7 @@ STEPS.catMulligan = (state, step) => {
     const p = state.players[step.seat];
     if (!(step.n > 0) || !p.hand.length) return;
     if (p.bot || p.away) { push(state, F('catMulliganDo', { seat: step.seat, n: step.n, ids: [] })); return; }
-    ask(state, { seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: 0, max: 1, title: 'Муллиган', text: `Верните в колоду до ${step.n} карт(ы): каждая возвращается в колоду, колода перемешивается, берётся новая карта — и только потом вы решаете, возвращать ли следующую (можно и только что взятую). Пропустите — битва продолжится.`, op: 'catMulliganDo', args: { fight: 1, seat: step.seat, n: step.n } });
+    ask(state, { seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: 0, max: 1, title: 'Способность школы Кота', text: `Выберите карту на замену. Осталось ${step.n} из ${step.total || step.n}.`, instant: true, op: 'catMulliganDo', args: { fight: 1, seat: step.seat, n: step.n, total: step.total || step.n } });
 };
 STEPS.catMulliganDo = (state, step) => {
     if (!state.fight || state.fight.over) return;
@@ -453,7 +453,7 @@ STEPS.catMulliganDo = (state, step) => {
         shuffle(state, p.deck);
         const got = drawCards(state, p, 1);
         log(state, `${p.name}: муллиган — «${CARDS[id].name}» в колоду, взята ${got ? '1 новая карта' : 'новой карты нет'}`);
-        push(state, F('catMulligan', { seat: step.seat, n: Math.max(0, (step.n || 1) - 1) }));
+        push(state, F('catMulligan', { seat: step.seat, n: Math.max(0, (step.n || 1) - 1), total: step.total }));
     }
 };
 

@@ -3,7 +3,7 @@
 // trophy abilities, fight log and the result screen.
 import { S, $, cmd, me, btn, toast } from './ctx.js';
 import { icon, traceToken } from './icons.js';
-import { actionCard, monsterCard, attackCard, mutagenCard, bigMonsterCard, bigMonsterBack, fightMonsterPortrait, specialCard, esc, trophyLabel, monsterText } from './cards.js';
+import { actionCard, monsterCard, attackCard, mutagenCard, bigMonsterCard, bigMonsterBack, fightMonsterPortrait, specialCard, esc, trophyLabel, monsterText, artCss } from './cards.js';
 import { BIG, nextText, ROMAN, vulnText } from '/shared/data/vuln-data.mjs';
 import { restrictError } from '/shared/engine/vuln.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
@@ -241,10 +241,9 @@ export function renderFight() {
                 ${isMage(ps) ? `<span class="c-shield" data-tip="Энергия: тратится на доп. эффекты карт; урон её не снижает">${icon('wisdom')}${ps.shield}<small>энергия (макс. 4)</small></span><span data-tip="Барьер: снижает урон следующего хода противника">${icon('barrier')}${ps.barrier || 0}<small>барьер</small></span>`
                     : `<span class="c-shield">${icon('shield')}${ps.shield}<small>щит (макс. ${ps.skills.defense >= 4 ? 4 : ps.skills.defense})</small></span>${ps.barrier ? `<span data-tip="Барьер: снижает урон следующего хода противника">${icon('shield')}${ps.barrier}<small>барьер</small></span>` : ''}`}
                 <span>${icon('deck')}${ps.deckCount}<small>колода</small></span>
-                <span class="next-draw-stat" data-tip="Предпросмотр добора в конце текущего хода битвы, с учётом комбинации и ограничений">${icon('draw')}${nextDraw}<small>карт в след. руку</small></span>
+                <span class="next-draw-stat" data-tip="Сколько карт возьмёте в конце вашего хода битвы: с учётом комбинации, ограничений и уровня">${icon('draw')}${nextDraw}<small>добор в конце хода</small></span>
             </div>
-            <div class="life-note">${isMage(ps) ? 'Урон не тратит энергию; сначала расходуется барьер, затем карты колоды и руки.' : `Жизнь ведьмака = колода + рука: ${ps.deckCount + ps.handCount}`}</div>
-            ${isMage(ps) ? '<div class="mage-fight-note">Энергия оплачивает дополнительные эффекты карт: включите их кнопкой «−N эн.» под картой. Входящий урон снимает барьер, но не энергию.</div>' : ''}
+            <div class="life-note">${isMage(ps) ? '' : `Жизнь ведьмака = колода + рука: ${ps.deckCount + ps.handCount}`}</div>
         </div>
         <div class="fbtns">${fbtns.join('')}</div>
         ${mutagensHtml(ps, duel ? { ...f, once: onceOf(f, ps.seat) } : f, tot, mine)}
@@ -269,6 +268,12 @@ export function renderFight() {
         monCard.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showMonster(); } };
     }
     for (const c of el.querySelectorAll('.fhand .card.pick')) c.onclick = () => {
+        // The Cat's mulligan: the card is returned at once on click (no confirm button).
+        if (handPrompt && handPrompt.instant && handPrompt.ids.includes(c.dataset.id)) {
+            sfx('card');
+            cmd({ t: 'answer', ids: [c.dataset.id] }, handPrompt.title);
+            return;
+        }
         if (handPrompt && handPrompt.ids.includes(c.dataset.id)) {
             const sel = S.ui.sel;
             if (sel.includes(c.dataset.id)) sel.splice(sel.indexOf(c.dataset.id), 1);
@@ -437,7 +442,8 @@ function renderResult(el, r) {
         : r.result === 'win' ? `${who.name} побеждает: ${m.name}. +2 золота и трофей.`
         : r.result === 'chase' ? `${m.name} отступает: в запасе жизни монстра осталась 1 карта или меньше. Награда за изгнание: +2 золота и карта стоимости 0 из ряда; монстр заменён.`
         : `${who.name} терпит поражение и теряет сознание. Монстр остаётся. Последствия: жетон следа, карта стоимости 0 из ряда (компенсация за поражение) и на 1 карту меньше в фазу III.`;
-    el.innerHTML = `<div class="result"><div>${monsterCard(r.mon, { big: true })}</div>
+    const face = `<div class="fm-face" style="background-image:${artCss(r.mon, '#5a2a2a', 'skull')}"></div>`;
+    el.innerHTML = `<div class="result"><div>${r.result === 'lose' ? face : monsterCard(r.mon, { big: true })}</div>
         <b class="${r.result === 'lose' ? 'lose' : ''}">${r.result === 'win' ? 'Победа' : r.result === 'chase' ? 'Монстр изгнан' : 'Поражение'}</b>
         <span>${esc(text)}</span>${btn({ id: 'fResOk', label: 'Продолжить', primary: true, key: 'Enter' })}</div>`;
     $('fResOk').onclick = () => { S.ui.fightResult = null; renderFight(); };
