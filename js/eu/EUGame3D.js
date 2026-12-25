@@ -460,9 +460,8 @@ const EUGame3D = {
         // The lobby board shows the side of the map the Scenario is played on
         // (1618 for Napoleon Rising: Russia exists there), not always 1444.
         const side = Number(pv.year || 0);
-        if (side && this.map && (this.map.year !== side || (this.map.scenarioId || '') !== pv.scenario) && typeof EUMap !== 'undefined' && EUMap.build) {
-            this.map = EUMap.build({ opts: { scenario: pv.scenario, startYear: side,
-                variants: (view && view.opts && view.opts.variants) || [] } });
+        if (side && this.map && this.map.year !== side && typeof EUMap !== 'undefined' && EUMap.build) {
+            this.map = EUMap.build(side);
             if (this.world.setMap) this.world.setMap(this.map);
             if (this.hud.setMapLayer) this.hud.setMapLayer(this.world._layer || 'political', this.map);
             repaint = true;
@@ -785,12 +784,8 @@ const EUGame3D = {
             || (this._eventDraft.sent && (!view.eventResolution?.decision || view.eventResolution.decision.token !== this._eventDraft.sentToken)))) this._eventDraft = null;
         if (view.phase !== 'lobby' && this._pendingStart) this._cancelStart();
         const year = Number(view.opts?.startYear || 1444);
-        const scenarioId = view.opts?.scenario || '';
-        if (typeof EUMap !== 'undefined' && EUMap.build && (this.map.year !== year || (this.map.scenarioId || '') !== scenarioId)) {
-            // The State (via the view's opts) carries replacement boards such
-            // as S4-03's Asian Continent Map: their synthetic Provinces exist
-            // only in the scenario snapshot, never in the base atlas.
-            this.map = EUMap.build(view);
+        if (this.map.year !== year) {
+            this.map = EUMap.build(year);
             if (this.world.setMap) this.world.setMap(this.map);
             this.selected = null; this.selectedArea = null; this.selectedArmy = null;
             if (this.hud.setMapLayer) this.hud.setMapLayer(this.world._layer || 'political', this.map);
