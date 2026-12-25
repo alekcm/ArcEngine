@@ -126,7 +126,7 @@ ctx.UI = { root: null, get: () => null, def: () => ({}), init: nothing, add: not
 ctx.Store = { get: () => '', set: nothing, del: nothing };
 
 // Клиент и панель — те же файлы и тот же порядок, что в index.html.
-for (const file of ['js/CameraControl.js', 'js/fs/FSIcons.js', 'js/fs/FSModelLoaders.js', 'js/fs/FSView.js', 'js/fs/FSUI.js', 'js/fs/FSGame.js']) {
+for (const file of ['js/CameraControl.js', 'js/fs/FSUnitIconData.js', 'js/fs/FSIcons.js', 'js/fs/FSModelLoaders.js', 'js/fs/FSView.js', 'js/fs/FSUI.js', 'js/fs/FSGame.js']) {
     try {
         vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), ctx, { filename: file });
     } catch (e) {
@@ -143,6 +143,9 @@ const CAMERA = vm.runInContext('CameraController', ctx);
 const FS_GAME = vm.runInContext('FSGame', ctx);
 const BOARD_SETUP = vm.runInContext('BoardSetup', ctx);
 const FS_CATALOG_SCREENS = vm.runInContext('FS_CATALOG', ctx);
+// The icon generator doubles as the reference for the freshness check below:
+// importing it does not run it (its main() only runs as a command).
+const UNIT_ICON_GEN = await import('./fs-unit-icons.mjs');
 const FS_ICONS_SCREENS = vm.runInContext('FSIcons', ctx);
 const FS_BOT_SCREENS = vm.runInContext('FS_BOT', ctx);
 FSUI.modernRoot = el();
@@ -254,7 +257,7 @@ screen('lobby-3', 'хозяин видит «Начать игру» серой,
     return true;
 });
 
-screen('lobby-8', 'в сетке фракций стоят их настоящие гербы, а рядом открывается памятка «? Как играть»', () => {
+screen('lobby-8', 'в сетке фракций стоят их настоящие гербы, а лупа открывает досье той же фракции', () => withAltUI(({ root }) => {
     const all = FS_CATALOG_SCREENS.factions.map(f => ({ id: f.id, name: f.name, color: f.color }));
     const picked = [];
     drawLobby({ name: 'Гость', faction: '', me: 'p2', host: 'p1', isHost: false, ready: false,
@@ -262,7 +265,19 @@ screen('lobby-8', 'в сетке фракций стоят их настоящи
     const buttons = buttonsOf(FSUI.modernRoot);
     const tiles = buttons.filter(b => /fs-faction\b/.test(b.className) && !/fs-faction-/.test(b.className));
     if (tiles.length !== all.length) return 'в сетке не все фракции: ' + tiles.length;
-    const asks = [];
+    // «Как играть» is gone from the whole lobby: neither the header nor any
+    // tile offers the old memo any more.
+    if (buttons.some(b => /fs-faction-help-btn/.test(b.className) || /Как играть/.test(textsOf(b).join(' ')))) {
+        return 'в лобби осталась кнопка «Как играть»';
+    }
+    if (nodesWithClass(FSUI.modernRoot, 'fs-faction-help-pop').length) return 'памятка открылась без кнопки';
+    if (!textsOf(FSUI.modernRoot).some(t => /Фракции/.test(t))) return 'в лобби нет заголовка секции фракций';
+    const askRule = cssRules('js/fs/FSUI.css').find(([sel]) => sel === '.fs-faction-ask');
+    if (!askRule || !/position:absolute/.test(askRule[1])) return 'лупа не позиционирована на плитке';
+    const lensShape = FS_ICONS_SCREENS.shape('ui.search');
+    if (!lensShape || !lensShape.parts || !lensShape.parts.length) return 'иконки лупы нет в каталоге';
+    if (/<text|undefined/i.test(FS_ICONS_SCREENS.svg('ui.search'))) return 'иконка лупы содержит текст или пустые значения';
+    const lenses = [];
     for (const tile of tiles) {
         const name = textsOf(tile).find(t => all.some(f => t.startsWith(f.name)));
         const f = all.find(x => name && x.name && name.startsWith(x.name));
@@ -272,51 +287,42 @@ screen('lobby-8', 'в сетке фракций стоят их настоящи
         if (!icon || icon !== FS_ICONS_SCREENS.factionSigil(f.id)) return f.name + ': герб плитки не совпадает с жетоном: ' + icon;
         if (!/data:image\/svg/.test(String(crest.style.backgroundImage))) return f.name + ': герб не нарисован';
         const ask = (tile.children || []).find(c => /fs-faction-ask/.test(c.className));
-        if (!ask) return f.name + ': у плитки нет своего «?»';
-        if (!/Как играть/.test(ask.title || '')) return f.name + ': «?» не объясняет, что откроется';
-        asks.push([f, ask]);
+        if (!ask) return f.name + ': у плитки нет лупы';
+        const ico = (ask.children || []).find(c => /fs-ico-svg/.test(c.className));
+        if (!ico || ico.getAttribute('data-icon') !== 'ui.search') return f.name + ': лупа не нарисована иконкой поиска';
+        if (!/data:image\/svg/.test(String(ico.style.backgroundImage))) return f.name + ': иконка лупы не нарисована';
+        if (!/Отряды и способность/.test(ask.title || '')) return f.name + ': лупа не объясняет, что откроется';
+        lenses.push([f, ask]);
     }
-    // The «?» opens the memo for its own army, not the whole catalogue.
-    asks[0][1].click();
-    if (picked.length) return '«?» на плитке заодно выбрал фракцию: ' + picked.join();
-    let own = nodesWithClass(FSUI.modernRoot, 'fs-faction-help-pop')[0];
-    if (!own) return '«?» на плитке не открыл памятку';
-    if (nodesWithClass(FSUI.modernRoot, 'fs-faction-help-overlay').length) return 'памятка снова открылась отдельным окном поверх игры';
-    if (!FSUI.lobbyHelpHost || !FSUI.lobbyHelpHost.children.includes(own)) return 'памятка не привязана к панели фракций';
-    if (!/is-single/.test(own.className)) return 'памятка с плитки не стала компактной';
-    const ownRows = [];
-    (function walk(n) { if (/fs-faction-help-row/.test(n.className || '')) ownRows.push(n); for (const c of n.children || []) walk(c); })(own);
-    if (ownRows.length !== 1) return 'памятка с плитки показывает не одну фракцию: ' + ownRows.length;
-    if (!textsOf(own).join(' ').includes(asks[0][0].name)) return 'памятка с плитки не называет её фракцию';
-    if (!/Как играть:/.test(textsOf(own).join(' '))) return 'у личной памятки нет заголовка фракции';
-    // Another «?» replaces the note instead of stacking a second window.
-    asks[1][1].click();
-    const switched = nodesWithClass(FSUI.modernRoot, 'fs-faction-help-pop');
-    if (switched.length !== 1) return 'вторая памятка легла поверх первой: ' + switched.length;
-    if (!textsOf(switched[0]).join(' ').includes(asks[1][0].name)) return 'вторая памятка говорит о первой фракции';
-    own = switched[0];
-    if (FSUI.lobbyHelpHost && FSUI.lobbyHelpHost.children.includes(own)) FSUI.lobbyHelpHost.removeChild(own);
-    const help = buttons.find(b => /Как играть/.test(textsOf(b).join(' ')));
-    if (!help) return 'рядом с фракциями нет кнопки «Как играть»';
-    help.click();
-    const overlay = nodesWithClass(FSUI.modernRoot, 'fs-faction-help-pop')[0];
-    if (!overlay) return 'памятка не открылась';
-    const rows = [];
-    (function walk(n) { if (/fs-faction-help-row/.test(n.className || '')) rows.push(n); for (const c of n.children || []) walk(c); })(overlay);
-    if (rows.length !== all.length) return 'в памятке не все фракции: ' + rows.length;
-    const popRule = cssRules('js/fs/FSUI.css').find(([sel]) => sel === '.fs-faction-help-pop');
-    if (!popRule || !/position:absolute/.test(popRule[1]) || /inset:0/.test(popRule[1])) return 'памятка снова занимает весь экран';
-    if (!/max-height/.test(popRule[1]) || !/border-radius/.test(popRule[1])) return 'памятка не выглядит всплывашкой';
-    const text = textsOf(overlay).join(' ');
-    if (!/двенадцати/.test(text)) return 'в памятке нет стиля Имперской гвардии';
-    if (!/высокого боя/.test(text)) return 'в памятке нет стиля Эльдар';
-    if (!/высокой моралью/.test(text)) return 'в памятке нет стиля Сестёр битвы';
-    if (!/Как играть за фракции/.test(text)) return 'у памятки нет заголовка';
-    if (!/Цены и командные уровни отрядов у фракций общие/.test(text)) return 'памятка не объясняет, что цены и уровни у фракций общие';
+    // The magnifier opens the same dossier as the in-game faction view and
+    // does not choose the army underneath.
+    lenses[0][1].click();
+    if (picked.length) return 'лупа на плитке заодно выбрала фракцию: ' + picked.join();
+    if (FSUI.lobbyFactionId !== lenses[0][0].id) return 'лупа не открыла досье своей фракции: ' + FSUI.lobbyFactionId;
+    let drawers = nodesWithClass(FSUI.modernRoot, 'fs-faction-drawer');
+    if (drawers.length !== 1) return 'досье фракции не открылось: ' + drawers.length;
+    let text = textsOf(drawers[0]).join(' ');
+    if (!text.includes(lenses[0][0].name)) return 'досье не называет открытую фракцию';
+    if (!/Способность фракции/.test(text)) return 'досье показывает не то окно — способности нет';
+    // A second lens switches the dossier instead of stacking a second one.
+    // Every open re-renders the lobby, so the nodes are read anew.
+    const freshLenses = nodesWithClass(FSUI.modernRoot, 'fs-faction-ask');
+    const second = freshLenses.find(l => String(l.title || '').includes(lenses[1][0].name));
+    if (!second) return 'после первого открытия лупы пропали';
+    second.click();
+    drawers = nodesWithClass(FSUI.modernRoot, 'fs-faction-drawer');
+    if (drawers.length !== 1) return 'второе досье легло поверх первого: ' + drawers.length;
+    if (FSUI.lobbyFactionId !== lenses[1][0].id) return 'вторая лупа не переключила досье: ' + FSUI.lobbyFactionId;
+    text = textsOf(drawers[0]).join(' ');
+    if (!text.includes(lenses[1][0].name)) return 'второе досье говорит о первой фракции';
+    // The tile itself still chooses the faction: the lens only adds a window.
+    const freshTiles = buttonsOf(FSUI.modernRoot).filter(b => /fs-faction\b/.test(b.className) && !/fs-faction-/.test(b.className));
+    freshTiles[0].click();
+    if (picked.length !== 1) return 'клик по плитке больше не выбирает фракцию: ' + picked.join();
+    // The briefs remain the hover titles of the tiles: twelve armies, three
+    // sentences each, without naming cards in «ёлочки».
     const briefs = Object.values(FSUI.factionBriefs);
     if (briefs.length !== 12) return 'памятка заполнена не для всех двенадцати фракций';
-    // Новичку нужен обзор армии, а не описание одной карты или одной механики:
-    // три предложения о характере, силе и способности, без названий карт в кавычках.
     for (const brief of briefs) {
         if (String(brief).length < 180) return 'слишком короткая памятка: ' + brief;
         if ((String(brief).match(/[.!?](?:\s|$)/g) || []).length < 3) return 'памятка не объясняет стиль тремя фразами: ' + brief;
@@ -327,7 +333,7 @@ screen('lobby-8', 'в сетке фракций стоят их настоящи
     if (!/постройк/i.test(necrons)) return 'некроны описаны без своей способности';
     if (/дорог/i.test(necrons)) return 'у некронов снова выдуманная дорогая цена: ' + necrons;
     return true;
-});
+}));
 
 screen('lobby-7', 'бот в лобби: фракционные личности, случайный выбор фракции и личности, сложность и управление хозяина', () => {
     const bots = { personas: FS_BOT_SCREENS.PERSONAS.map(p => ({ id: p.id, name: p.name, text: p.text, faction: p.faction || null })), levels: FS_BOT_SCREENS.LEVELS.map(l => ({ id: l.id, name: l.name })) };
@@ -5483,36 +5489,39 @@ screen('unit-model-1', 'своя модель и окраска лежат на 
                 const enemy = FS_RULES.addUnit(st, 1, enemyId, sys.id, area.pos);
                 for (const u of [own, other, enemy]) u.routed = true;
                 view.modelCache.clear(); view.modelLoads.clear(); jobs.length = 0; ready = 0;
+                if (view.structureModelCache) view.structureModelCache.clear();
+                if (view.structureModelLoads) view.structureModelLoads.clear();
                 FS_VIEW.update(app, view, st);
                 const files = [own, other, enemy].map(u => FS_VIEW.FACTION_UNIT_MODELS[u.faction][u.unit][1]);
-                if (jobs.length !== files.length || files.some(file => !jobs.some(job => job.file === file))) {
+                if (files.some(file => !jobs.some(job => job.file === file))) {
                     return kind + ': деморализованные отряды не запросили свои OBJ';
                 }
-                if (view.modelLoads.size !== 3) return kind + ': запросы не ждут окончания загрузки';
-                for (const u of [own, other, enemy]) {
-                    const root = rootOf(u);
-                    if (!root || root.name !== 'fs-u' + u.id || !near(root.rotation.z, Math.PI / 2)) {
-                        return kind + ': пока OBJ грузится, нет лежащей запасной фигурки ' + u.unit;
+                const structureFiles = Object.values(FS_VIEW.STRUCTURE_MODELS);
+                const unitJobs = jobs.filter(job => !structureFiles.includes(job.file)).length;
+                // The moment the board is drawn, the models of ALL units of
+                // every army and of all three structures are requested — so a
+                // unit placed later appears as itself at once.
+                for (const p of st.players) {
+                    const faction = FS_CATALOG_SCREENS.faction(p.faction);
+                    for (const def of (faction && faction.units) || []) {
+                        const spec = FS_VIEW.FACTION_UNIT_MODELS[p.faction] && FS_VIEW.FACTION_UNIT_MODELS[p.faction][def.id];
+                        if (!spec) continue;
+                        if (!jobs.some(job => job.file === spec[1])) return kind + ': модель ' + p.faction + '/' + def.id + ' не запрошена сразу при отрисовке доски';
                     }
+                }
+                for (const file of structureFiles) {
+                    if (!jobs.some(job => job.file === file)) return kind + ': модель строения не запрошена сразу при отрисовке доски: ' + file;
+                }
+                if (view.modelLoads.size !== unitJobs) return kind + ': запросы не ждут окончания загрузки';
+                // Пока OBJ грузится, на столе НИЧЕГО нет: ни конуса, ни корабля-заменителя.
+                for (const u of [own, other, enemy]) {
+                    if (rootOf(u)) return kind + ': пока OBJ грузится, на столе стоит заменитель ' + u.unit;
                 }
                 const twin = FS_RULES.addUnit(st, 0, ownId, sys.id, area.pos);
                 FS_VIEW.update(app, view, st);
-                if (jobs.length !== 3) return kind + ': одинаковые отряды повторно запросили модель';
-                const fallbackParts = root => root.getTotalVertices && root.getTotalVertices() > 0 ? [root] : partsOf(root);
-                const checkFallback = () => {
-                    const fall = rootOf(own), stand = rootOf(twin);
-                    if (!fall || !stand || fall.name !== 'fs-u' + own.id || stand.name !== 'fs-u' + twin.id) return 'нет запасных фигурок';
-                    const fp = fallbackParts(fall), sp = fallbackParts(stand);
-                    if (fp.length !== sp.length || fp.some((p, i) => p.material !== sp[i].material
-                        || p.getTotalVertices() !== sp[i].getTotalVertices() || p.getTotalIndices() !== sp[i].getTotalIndices())) {
-                        return 'обычный и лежащий отряды различаются не только наклоном';
-                    }
-                    for (const u of [own, twin]) if (!near(bounds(rootOf(u)).min.y, view.unitPositions.get(u.id).y)) return 'запасная фигурка провалилась под поверхность';
-                    const fs = size(fall), ss = size(stand);
-                    return !near(fs.x, ss.y) || !near(fs.y, ss.x) || !near(fs.z, ss.z) ? 'запасная фигурка не лежит на боку' : null;
-                };
-                const pendingError = checkFallback();
-                if (pendingError) return kind + ': во время загрузки ' + pendingError;
+                const jobsAfterTwin = jobs.length;
+                if (jobs.length !== jobsAfterTwin) return kind + ': одинаковые отряды повторно запросили модель';
+                if (rootOf(twin)) return kind + ': пока OBJ грузится, у нового отряда вырос заменитель ' + twin.unit;
                 // Меши намеренно с несоосными и по-разному смещёнными началами.
                 // Если повернуть их без нормализации, фигурка улетит или уйдёт
                 // под поверхность; несколько частей проверяют общую границу.
@@ -5522,7 +5531,8 @@ screen('unit-model-1', 'своя модель и окраска лежат на 
                     { p: [17, 91, 50], size: [14, 27, 9] },
                 ];
                 for (const job of jobs) {
-                    const shape = shapes[files.indexOf(job.file)];
+                    // Structure OBJs are preloaded too; only the three unit files get the test shapes.
+                    const shape = shapes[files.indexOf(job.file)] || { p: [0, 0, 0], size: [6, 10, 6] };
                     const [x, y, z] = shape.p, [w, h, d] = shape.size;
                     const body = B.MeshBuilder.CreateBox('body-' + job.file, { width: w, height: h, depth: d }, scene);
                     body.position.set(x, y, z);
@@ -5530,9 +5540,9 @@ screen('unit-model-1', 'своя модель и окраска лежат на 
                     detail.position.set(x + w / 3, y + h / 2, z);
                     job.resolve({ meshes: [body, detail] });
                 }
-                if (view.modelLoads.size || ready !== 3) return kind + ': завершение импорта не обновляет модели';
+                if (view.modelLoads.size || ready !== jobs.length) return kind + ': завершение импорта не обновляет модели';
                 FS_VIEW.update(app, view, st);
-                if (jobs.length !== 3) return kind + ': одинаковые отряды повторно загрузили модель';
+                if (jobs.length !== jobsAfterTwin) return kind + ': одинаковые отряды повторно загрузили модель';
                 for (const u of [own, other, enemy, twin]) {
                     const root = rootOf(u);
                     if (!root || root.name !== 'fs-unit-model-' + u.id) return kind + ': вместо OBJ нарисован заменитель ' + u.unit;
@@ -5555,16 +5565,16 @@ screen('unit-model-1', 'своя модель и окраска лежат на 
                 }
                 const f = size(fallen), u = size(upright);
                 if (!near(f.x, u.y) || !near(f.y, u.x) || !near(f.z, u.z)) return kind + ': модель не лежит на боку';
-                // В кэше null означает, что OBJ не загрузился. И после такой
-                // ошибки обычная и лежащая запасные фигурки остаются одинаковыми.
+                // В кэше null означает, что OBJ не загрузился. После такой ошибки
+                // на месте отряда снова НИЧЕГО нет — заменителей не бывает.
                 const key = own.faction + ':' + kind + ':' + own.unit + ':' + FS_VIEW.paletteKey(st.players[0].palette);
                 const cachedModel = view.modelCache.get(key);
                 view.modelCache.set(key, null);
                 FS_VIEW.update(app, view, st);
-                const failedError = checkFallback();
-                if (failedError) return kind + ': после ошибки загрузки ' + failedError;
+                if (rootOf(own)) return kind + ': после ошибки загрузки на столе остался заменитель';
                 view.modelCache.set(key, cachedModel);
                 FS_VIEW.update(app, view, st);
+                if (!rootOf(own)) return kind + ': восстановленная модель не вернулась на стол';
                 // В бою плашка должна принадлежать настоящей повёрнутой модели,
                 // а не старому заменителю; после восстановления модель встаёт.
                 st.combat = combat;
@@ -5601,29 +5611,15 @@ screen('unit-model-1', 'своя модель и окраска лежат на 
                 if (fallenRein.some((p, i) => p.geometry !== standingRein[i].geometry || p.material !== standingRein[i].material)) {
                     return kind + ': подкрепления получили разные модели или окраску';
                 }
-                // То же условие действует для временного диска, если модель
-                // подкрепления ещё загружается или не смогла загрузиться.
+                // Если модель подкрепления ещё загружается или не смогла
+                // загрузиться, на её месте НИЧЕГО нет — диска-заменителя не бывает.
                 FS_VIEW.update(app, view, st);
-                const icons = [];
                 FS_VIEW.factionModel = () => null;
-                FS_VIEW.iconTexture = (v, icon, color) => { icons.push({ icon, color }); return null; };
                 try { saved.drawCombat.call(FS_VIEW, app, view, st); }
-                finally { FS_VIEW.factionModel = saved.factionModel; FS_VIEW.iconTexture = saved.iconTexture; }
+                finally { FS_VIEW.factionModel = saved.factionModel; }
                 for (const i of [0, 1]) {
-                    const root = reinRoot(i), anchor = view.reinforceAnchors.find(a => a.side === 'attacker' && a.index === i);
-                    if (!root || !anchor || !near(root.rotation.z, i ? Math.PI / 2 : 0)
-                        || !near(bounds(root).min.y, anchor.y)) return kind + ': запасное подкрепление провалилось или не повернулось';
-                    if (partsOf(root).some(p => !p.isPickable || p.metadata.reinforceId !== 'reinforce-attacker-' + i)) {
-                        return kind + ': запасное подкрепление нельзя выбрать';
-                    }
+                    if (reinRoot(i)) return kind + ': на месте незагруженного подкрепления вырос заменитель';
                 }
-                const uprightFallback = partsOf(reinRoot(0)), fallenFallback = partsOf(reinRoot(1));
-                if (uprightFallback.length !== fallenFallback.length || fallenFallback.some((p, i) =>
-                    p.getTotalVertices() !== uprightFallback[i].getTotalVertices()
-                    || !p.material.diffuseColor.equals(uprightFallback[i].material.diffuseColor)
-                    || !p.material.emissiveColor.equals(uprightFallback[i].material.emissiveColor)
-                    || p.material.alpha !== uprightFallback[i].material.alpha)
-                    || icons.some(icon => icon.color !== icons[0].color)) return kind + ': запасные подкрепления отличаются не только наклоном';
                 own.routed = false;
                 FS_VIEW.update(app, view, st);
                 const restored = rootOf(own), restoredChip = view.unitChips.find(c => c.key.startsWith(own.id + ':'));
@@ -6128,15 +6124,18 @@ screen('coal-objective-team-1', 'жетоны цели «Коалиции» им
     });
 });
 
-screen('coal-matte-1', 'фигуры командной партии матовые, без свечения; в обычной партии светятся только отряды, а жетоны приказов и целей — никогда', () => {
+screen('coal-matte-1', 'фигуры командной партии матовые: флаги, жетоны приказов и целей не светятся ни в командной партии, ни в обычной', () => {
     const four = ['эльдары', 'орки', 'некроны', 'тираниды'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
     // What the player would see of the pieces of a table: every material of the flags, the objective gems, the order
-    // tokens and the fallback unit meshes, and how many of them give light of their own.
-    const lights = state => boardScene(({ scene, view, app }) => {
+    // tokens and the loaded unit miniatures, and how many of them give light of their own. Units are OBJ miniatures
+    // now — they arrive without any stand-in mesh and never glow in either mode, once their models have loaded.
+    const lights = state => boardScene(({ scene, view, app, arrive }) => {
         const sys = state.systems.find(s => s.areas.some(a => a.world));
         sys.tokens.push({ seat: 0, order: 'advance', faceUp: false }, { seat: 1, order: 'dominate', faceUp: true });
         FS_VIEW.update(app, view, state);
-        const pieces = scene.materials.filter(m => /^fs-(flag-cloth|flag-emblem|tok-body|objective|unit\d|unit-engine)/.test(m.name));
+        arrive();
+        FS_VIEW.update(app, view, state);
+        const pieces = scene.materials.filter(m => /^fs-(flag-cloth|flag-emblem|tok-body|objective|mini-)/.test(m.name));
         const kinds = new Set(pieces.map(m => m.name.replace(/^fs-/, '').replace(/[-\d].*$/, '')));
         const glows = pieces.filter(m => m.emissiveColor && m.emissiveColor.r + m.emissiveColor.g + m.emissiveColor.b > 0.001);
         return { kinds: [...kinds].sort(), glows: glows.map(m => m.name), matte: !!view.matte };
@@ -6146,18 +6145,14 @@ screen('coal-matte-1', 'фигуры командной партии матов�
         const seen = lights(st);
         if (!seen.matte) return label + ': стол не помечен матовым';
         if (seen.glows.length) return label + ': светятся ' + seen.glows.join(', ');
-        if (!['flag', 'objective', 'tok', 'unit'].every(k => seen.kinds.some(x => x.startsWith(k)))) return label + ': не нарисованы все виды фигур: ' + seen.kinds.join(', ');
+        if (!['flag', 'objective', 'tok'].every(k => seen.kinds.some(x => x.startsWith(k)))) return label + ': не нарисованы все виды фигур: ' + seen.kinds.join(', ');
     }
     const ffa = lights(FS_RULES.newReadyGame({ seed: 'coal-matte', players: four }));
     if (ffa.matte) return 'обычная партия помечена матовой';
-    const litTokens = ffa.glows.filter(n => /flag-cloth|flag-emblem|tok-body|objective/.test(n));
-    if (litTokens.length) return 'жетоны приказов и целей светятся и в обычной партии: ' + litTokens.join(', ');
-    if (!ffa.glows.some(n => /unit\d/.test(n)) || !ffa.glows.some(n => /unit-engine/.test(n))) {
-        return 'в обычной партии отряды перестали светиться: ' + ffa.glows.join(', ');
-    }
+    if (ffa.glows.length) return 'жетоны приказов и целей светятся и в обычной партии: ' + ffa.glows.join(', ');
+    if (!['flag', 'objective', 'tok'].every(k => ffa.kinds.some(x => x.startsWith(k)))) return 'в обычной партии не нарисованы все виды фигур: ' + ffa.kinds.join(', ');
     return true;
 });
-
 head('Бой: проекция плашек');
 
 screen('combat-chip-2', 'плашки стоят под своими бойцами при любом масштабе и размере холста', () => {
@@ -6614,6 +6609,224 @@ screen('lobby-models-tuner-1', 'режим «Настройка моделей»
             FS_VIEW.clearModelStage(view);
             B.DynamicTexture = originalTexture;
             FS_VIEW.drawPlanetPoles = origDrawPoles;
+            ctx.Store = savedStore;
+            FS_VIEW.tuningFile = savedTuningFile;
+            FS_VIEW.factionModel = savedFactionModel;
+        }
+    }));
+});
+
+screen('planet-stage-1', 'режим «Все планеты»: сцена выстраивает каждый мир каталога как в игре и убирает всё при очистке', () => {
+    return chipScene({}, ({ B, view }) => {
+        const app = view.app;
+        Object.assign(app.location, { width: 2048, height: 2048, terrain: { heightAt: () => 6.5 } });
+        const originalTexture = B.DynamicTexture;
+        const noop = () => undefined;
+        // The planet painters run for real; only the canvas itself is faked —
+        // a brush that accepts every call and remembers its numeric state.
+        const painter = () => {
+            const store = { globalAlpha: 1, globalCompositeOperation: 'source-over' };
+            const brush = new Proxy(function () {}, {
+                get: (target, key) => key === 'measureText' ? () => ({ width: 10 })
+                    : (key in store ? store[key] : brush),
+                set: (target, key, value) => { store[key] = value; return true; },
+                apply: () => brush,
+            });
+            return brush;
+        };
+        B.DynamicTexture = class extends B.Texture {
+            constructor(name, size, sc) { super(null, sc); this.name = name; }
+            getContext() { return painter(); }
+            update() {}
+        };
+        try {
+            if (typeof FS_VIEW.buildPlanetStage !== 'function' || typeof FS_VIEW.allWorlds !== 'function') {
+                return 'нет сцены планет в FSView';
+            }
+            const worlds = FS_VIEW.allWorlds();
+            if (worlds.length < 90) return 'каталог миров подозрительно мал: ' + worlds.length;
+            FS_VIEW.buildPlanetStage(app, view);
+            const stage = view.planetStage;
+            if (!stage || stage.length !== worlds.length) {
+                return 'на сцене не все миры каталога: ' + (stage && stage.length) + ' из ' + worlds.length;
+            }
+            const byId = new Map(stage.map(p => [p.id, p]));
+            for (const w of worlds) {
+                const p = byId.get(w.id);
+                if (!p || p.name !== w.name || p.tile !== w.tile) return 'на сцене нет мира ' + w.id;
+                if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) return 'мир ' + w.id + ' без места на сцене';
+                const planet = view.planets.get('stage:' + w.id);
+                if (!planet) return 'мир ' + w.id + ' не построен как планета';
+                const mats = view.planetMaterials.get(w.tile + ':' + w.name);
+                if (!mats) return 'у мира ' + w.id + ' нет игрового материала по его тайлу';
+                if (!planet.mesh || planet.mesh.isPickable || planet.mesh.material !== mats.surface) {
+                    return 'планета сцены ' + w.id + ' не та игровая поверхность или кликабельна';
+                }
+                if ((planet.layers || []).length < 5) return 'у планеты ' + w.id + ' меньше игровых слоёв: ' + (planet.layers || []).length;
+                if (!planet.center || planet.center.x !== p.x || planet.center.z !== p.z) return 'планета ' + w.id + ' стоит не на своём месте сцены';
+            }
+            // Worlds do not overlap on the stage.
+            for (let i = 0; i < stage.length; i++) {
+                for (let j = i + 1; j < stage.length; j++) {
+                    const d = Math.hypot(stage[i].x - stage[j].x, stage[i].z - stage[j].z);
+                    if (d < FS_VIEW.PLANET_D) return 'планеты налезают друг на друга: ' + stage[i].id + ' и ' + stage[j].id;
+                }
+            }
+            // The same name on two tiles is two different printings.
+            const grindis = worlds.filter(w => w.name === 'Grindis');
+            if (grindis.length >= 2) {
+                const a = view.planetMaterials.get(grindis[0].tile + ':' + grindis[0].name);
+                const b = view.planetMaterials.get(grindis[1].tile + ':' + grindis[1].name);
+                if (!a || !b || a === b) return 'Grindis на разных тайлах делит один материал';
+            }
+            // The signature constructions of the board are on the stage too:
+            // Sarder's ring system, Talferin's wire cage, Tolgorin's debris belt.
+            const stagePlanet = name => {
+                const p = stage.find(w => w.name.toLowerCase() === name);
+                return p && view.planets.get('stage:' + p.id);
+            };
+            const sarder = stagePlanet('sarder');
+            if (!sarder || !sarder.rings) return 'у Сардера на сцене нет его кольцевой системы';
+            const talferin = stagePlanet('talferin');
+            if (!talferin || !(talferin.features || []).length) return 'у Талферина на сцене нет проволочного каркаса';
+            const tolgorin = stagePlanet('tolgorin');
+            if (!tolgorin || !(tolgorin.features || []).length) return 'у Толгорина на сцене нет пояса осколков';
+            // Clearing takes every stage world away and keeps the shared materials.
+            const mats = view.planetMaterials.get('1A:Alco');
+            FS_VIEW.clearPlanetStage(view);
+            if (view.planetStage) return 'сцена планет не очистила список миров';
+            if ([...view.planets.keys()].some(k => k.startsWith('stage:'))) return 'сцена планет оставила фигуры на столе';
+            if (!mats || view.planetMaterials.get('1A:Alco') !== mats) return 'очистка сцены уничтожила общий материал планеты';
+            return true;
+        } finally {
+            B.DynamicTexture = originalTexture;
+            FS_VIEW.clearPlanetStage(view);
+        }
+    });
+});
+
+screen('space-ground-1', 'космос игры — одно небо на весь стол: текстура размером с мир и без повторов', () => {
+    return boardScene(({ B, scene }) => {
+        const painter = () => {
+            const store = { globalAlpha: 1, globalCompositeOperation: 'source-over' };
+            const brush = new Proxy(function () {}, {
+                get: (target, key) => key === 'measureText' ? () => ({ width: 10 })
+                    : (key in store ? store[key] : brush),
+                set: (target, key, value) => { store[key] = value; return true; },
+                apply: () => brush,
+            });
+            return brush;
+        };
+        const fakeCanvas = () => ({ width: 0, height: 0, getContext: () => painter() });
+        const fakeTexture = { uScale: 4, vScale: 4, wrapU: 1, wrapV: 1, updated: false, update() { this.updated = true; } };
+        const terrain = {
+            img: null, texture: fakeTexture, material: {}, outerMaterial: {},
+            setGroundImage(img) { this.img = img; },
+        };
+        const fakeApp = { location: { view: { scene }, terrain, width: 2048, height: 2048 } };
+        const oldCreate = ctx.document.createElement;
+        ctx.document.createElement = tag => tag === 'canvas' ? fakeCanvas() : oldCreate(tag);
+        try {
+            FS_VIEW.spaceGround(fakeApp);
+        } finally {
+            ctx.document.createElement = oldCreate;
+        }
+        const img = terrain.img;
+        if (!img) return 'небо не передано земле как её текстура';
+        if (img.width !== 2048 || img.height !== 2048) return 'небо не размером с мир: ' + img.width + 'x' + img.height;
+        if (fakeTexture.uScale !== 1 || fakeTexture.vScale !== 1) {
+            return 'небо повторяется по столу: масштаб текстуры ' + fakeTexture.uScale + 'x' + fakeTexture.vScale;
+        }
+        if (fakeTexture.wrapU !== B.Texture.CLAMP_ADDRESSMODE || fakeTexture.wrapV !== B.Texture.CLAMP_ADDRESSMODE) {
+            return 'небо продолжается за краем мира вместо зажатия на тёмной кромке';
+        }
+        if (!terrain.material.diffuseColor || !terrain.outerMaterial.diffuseColor) return 'земля не получила оттенок неба';
+        return true;
+    });
+});
+
+screen('planet-view-ui-1', 'режим «Все планеты» в лобби: карточка доком сбоку, сцена видна, список летит камерой к планете', () => {
+    return chipScene({}, ({ B, view }) => withAltUI(({ root }) => {
+        const app = view.app;
+        Object.assign(app.location, { width: 2048, height: 2048, terrain: { heightAt: () => 5 } });
+        app.camera = { focused: null, zoom: 1, zoomTarget: 1, lookAt(x, z) { this.focused = [x, z]; } };
+        const savedStore = ctx.Store, savedTuningFile = FS_VIEW.tuningFile, savedFactionModel = FS_VIEW.factionModel;
+        const originalTexture = B.DynamicTexture;
+        FS_VIEW.factionModel = () => null;
+        const painter = () => {
+            const store = { globalAlpha: 1, globalCompositeOperation: 'source-over' };
+            const brush = new Proxy(function () {}, {
+                get: (target, key) => key === 'measureText' ? () => ({ width: 10 })
+                    : (key in store ? store[key] : brush),
+                set: (target, key, value) => { store[key] = value; return true; },
+                apply: () => brush,
+            });
+            return brush;
+        };
+        B.DynamicTexture = class extends B.Texture {
+            constructor(name, size, sc) { super(null, sc); this.name = name; }
+            getContext() { return painter(); }
+            update() {}
+        };
+        const storeData = new Map();
+        ctx.Store = {
+            get: k => storeData.get(k) || null,
+            set: (k, v) => { storeData.set(k, String(v)); return true; },
+            remove: k => storeData.delete(k),
+            getJSON: (k, fb) => { try { return storeData.has(k) ? JSON.parse(storeData.get(k)) : fb; } catch { return fb; } },
+        };
+        FS_VIEW.tuningFile = JSON.parse(fs.readFileSync(path.join(ROOT, 'js/fs/FSModelTuning.json'), 'utf8'));
+        try {
+            const game = Object.create(FS_GAME.prototype);
+            Object.assign(game, {
+                app, view, room: 'PLANETS', name: 'Игрок', id: 'p1', publicId: 'p1',
+                faction: 'эльдары', ready: false, status: '', state: null,
+                lobby: { code: 'PLANETS', players: LOBBY_SEATS, factions: LOBBY_FACTIONS, started: false, host: 'p1', start: { ok: false, msg: '' } },
+                invites: [], palette: null, testMode: 'game', battle: { kind: 'ground', units: {}, cards: [] },
+                tuneSel: { faction: '', unit: '' }, tuneNote: '',
+                shareLink: () => 'http://localhost/?room=PLANETS',
+            });
+            game.showLobby();
+            const modeBtn = label => buttonsOf(root).find(b => textsOf(b).includes(label));
+            const planetsBtn = modeBtn('Все планеты');
+            if (!planetsBtn) return 'в главном меню нет режима «Все планеты»';
+            planetsBtn.click();
+            if (game.testMode !== 'planets') return 'клик не переключил режим в planets';
+            // The card docks to the right edge like the tuner's: the stage of
+            // worlds stays visible beside it, not behind a covering window.
+            const hasClass = cls => nodesWithClass(root, cls.split(' ')[0]).some(n => cls.split(' ').every(c => (n.className || '').split(/\s+/).includes(c)));
+            if (!hasClass('fs-lobby is-planets')) return 'карточка планет не встала доком сбоку (нет .fs-lobby.is-planets): ' + nodesWithClass(root, 'fs-lobby').map(n => n.className).join(';');
+            if (!hasClass('fs-overlay is-stage-mode')) return 'подложка планет не прозрачна для сцены (нет .fs-overlay.is-stage-mode): ' + nodesWithClass(root, 'fs-overlay').map(n => n.className).join(';');
+            if (buttonsOf(root).some(b => /fs-start-test/.test(b.className))) return 'в режиме планет показана кнопка запуска теста';
+            const worlds = FS_VIEW.allWorlds();
+            const stage = view.planetStage;
+            if (!stage || stage.length !== worlds.length) return 'сцена планет не построена за лобби: ' + (stage && stage.length);
+            const rows = nodesWithClass(root, 'fs-planet-row');
+            if (rows.length !== worlds.length) return 'в списке не все планеты: ' + rows.length + ' из ' + worlds.length;
+            // Entering the mode frames the whole grid: centre, widest zoom.
+            if (!app.camera.focused || Math.abs(app.camera.focused[0] - 1024) > .01 || Math.abs(app.camera.focused[1] - 1024) > .01) {
+                return 'камера не наведена на центр сцены планет: ' + app.camera.focused;
+            }
+            if (app.camera.zoomTarget !== 0.5) return 'камера не отошла на широкий зум при входе в режим: ' + app.camera.zoomTarget;
+            // A list row flies the camera to its planet, close up.
+            const sarder = stage.find(w => w.name === 'Sarder');
+            const row = rows.find(r => textsOf(r).some(t => /Sarder/.test(t)));
+            if (!row || !sarder) return 'в списке нет Сардера';
+            row.click();
+            if (!app.camera.focused || Math.abs(app.camera.focused[0] - sarder.x) > .01 || Math.abs(app.camera.focused[1] - sarder.z) > .01) {
+                return 'клик по Сардеру не навёл камеру на его место сцены: ' + app.camera.focused;
+            }
+            if (app.camera.zoomTarget !== 3) return 'камера не приблизилась к планете: зум ' + app.camera.zoomTarget;
+            // Switching to another mode takes the planet stage away.
+            modeBtn('Настройка моделей').click();
+            if (game.testMode !== 'models') return 'клик не переключил из планет в модели';
+            if (view.planetStage) return 'сцена планет не убрана после переключения в модели';
+            if ([...view.planets.keys()].some(k => k.startsWith('stage:'))) return 'планеты сцены остались на столе после переключения';
+            return true;
+        } finally {
+            FS_VIEW.clearPlanetStage(view);
+            FS_VIEW.clearModelStage(view);
+            B.DynamicTexture = originalTexture;
             ctx.Store = savedStore;
             FS_VIEW.tuningFile = savedTuningFile;
             FS_VIEW.factionModel = savedFactionModel;
@@ -7274,7 +7487,7 @@ screen('unit-icons-catalog-1', 'у каждого отряда всех фрак
             if (!shape || !shape.parts || !shape.parts.length) return faction.id + '/' + def.id + ': иконка не нарисована';
             const svg = FS_ICONS_SCREENS.svg(icon);
             if (!svg || /<text|undefined/i.test(svg)) return faction.id + '/' + def.id + ': иконка содержит текст или пустые значения';
-            const signature = JSON.stringify(shape.parts);
+            const signature = JSON.stringify(shape.parts) + '|' + ((shape.model && shape.model.img) || '');
             if (signatures.has(signature)) return faction.id + ': у разных отрядов совпала иконка ' + def.name;
             signatures.add(signature);
             count++;
@@ -7284,7 +7497,52 @@ screen('unit-icons-catalog-1', 'у каждого отряда всех фрак
     return true;
 });
 
-screen('lobby-faction-drawer-1', 'герб фракции в лобби открывает тот же досье без выдуманных руки, колоды и запаса и не протекает в партию', () => {
+screen('unit-icons-catalog-2', 'иконки отрядов — портреты их собственных моделей: файл существует, уникален и не устарел', () => {
+    const models = UNIT_ICON_GEN.factionUnitModels();
+    const types = UNIT_ICON_GEN.unitTypes();
+    const imgs = new Map();
+    let withModel = 0, total = 0;
+    for (const faction of FS_CATALOG_SCREENS.factions) {
+        for (const def of faction.units || []) {
+            total++;
+            const shape = FS_ICONS_SCREENS.shape(FS_ICONS_SCREENS.unitIcon(faction.id, def.id, def));
+            if (!shape) return faction.id + '/' + def.id + ': иконка не нарисована';
+            const key = faction.id + '/' + def.id;
+            if (!shape.model) continue;
+            withModel++;
+            // The provenance: a real model file and its painted portrait.
+            if (!/\.(obj|unity3d)$/i.test(shape.model.src)) return key + ': источник иконки не модель: ' + shape.model.src;
+            if (!shape.model.img || !/^docs\/forbidden-stars\/unit-icons\/[0-9a-f]{32}\.png$/.test(shape.model.img)) {
+                return key + ': портрет указан не путём к PNG: ' + shape.model.img;
+            }
+            const full = path.join(ROOT, shape.model.img);
+            if (!fs.existsSync(full)) return key + ': файл портрета потерян: ' + shape.model.img;
+            const png = fs.readFileSync(full);
+            if (png.length < 100 || png[0] !== 0x89 || png[1] !== 0x50) return key + ': портрет не PNG';
+            if (imgs.has(shape.model.img)) return 'один портрет на два отряда: ' + imgs.get(shape.model.img) + ' и ' + key;
+            imgs.set(shape.model.img, key);
+            // The DOM really shows the portrait, not a glyph.
+            const url = FS_ICONS_SCREENS.url(FS_ICONS_SCREENS.unitIcon(faction.id, def.id, def));
+            if (!url.includes(shape.model.img)) return key + ': иконка в панелях показывает не портрет';
+        }
+    }
+    if (total < 71) return 'проверено только ' + total + ' отрядов';
+    if (withModel < 71) return 'портреты моделей есть только у ' + withModel + ' из ' + total;
+    // Freshness: the model on disk must still render into the stored portrait.
+    for (const key of ['имперская-гвардия/гвардейцы', 'имперская-гвардия/танки-леман-русс', 'эльдары/фрегаты-класса-хелебор']) {
+        const [f, u] = key.split('/');
+        const spec = models[f] && models[f][u];
+        if (!spec) return key + ': модель не найдена в FACTION_UNIT_MODELS';
+        const stored = FS_ICONS_SCREENS.shape(FS_ICONS_SCREENS.unitIcon(f, u)).model;
+        const portrait = UNIT_ICON_GEN.unitPortrait(spec, types[key] || 'ground');
+        if (!portrait || !stored) return key + ': модель или её портрет не читается';
+        const fresh = UNIT_ICON_GEN.encodePng(portrait, 96, 96);
+        const onDisk = fs.readFileSync(path.join(ROOT, stored.img));
+        if (!onDisk.equals(fresh)) return key + ': портрет устарел — модель на диске другая, перезапустите node tools/fs-unit-icons.mjs';
+    }
+    return true;
+});
+screen('lobby-faction-drawer-1', 'герб фракции в лобби открывает досье с отрядами, стартовой колодой и событиями и не протекает в партию', () => {
     return withAltUI(({ root }) => {
         let chosen = '';
         drawLobby({
@@ -7304,12 +7562,37 @@ screen('lobby-faction-drawer-1', 'герб фракции в лобби откр
         let drawer = nodesWithClass(root, 'fs-faction-drawer')[0];
         if (!drawer) return 'герб не открыл досье фракции';
         const tabs = nodesWithClass(drawer, 'fs-drawer-tab');
-        if (tabs.length !== 1 || !/Фракция/.test(tabs[0].textContent)) return 'в лобби появились игровые вкладки колоды или событий';
-        const text = textsOf(drawer).join(' ');
+        const labels = tabs.map(t => t.textContent).join('|');
+        if (labels !== 'Фракция|Стартовая колода|События') return 'вкладки лобби не такие: ' + labels;
+        let text = textsOf(drawer).join(' ');
         if (!text.includes('Аспектные воины') || !text.includes('Способность фракции')) return 'досье не показывает каталог отрядов и способность';
         if (/В резерве|у вас на руке|Колода пуста/.test(text) || nodesWithClass(drawer, 'fs-unit-count').length) {
             return 'в лобби показаны счётчики запаса или руки';
         }
+        // The starting deck is the printed recipe: five base cards, two copies.
+        const base = FS_CATALOG_SCREENS.baseCombatCards('эльдары');
+        tabs.find(t => /Стартовая колода/.test(t.textContent)).click();
+        drawer = nodesWithClass(root, 'fs-faction-drawer')[0];
+        if (!drawer) return 'вкладка стартовой колоды закрыла досье';
+        text = textsOf(drawer).join(' ');
+        if (!text.includes('Стартовая колода') || !text.includes('Всего карт: 10')) return 'стартовая колода не объясняет свой состав';
+        for (const card of base) if (!text.includes(card.name)) return 'в стартовой колоде нет карты ' + card.name;
+        const counts = nodesWithClass(drawer, 'fs-deck-count');
+        if (counts.length !== base.length || !counts.every(c => c.textContent === '×2')) return 'у карт стартовой колоды нет счётчика ×2';
+        if (/В резерве|у вас на руке|Колода пуста/.test(text) || nodesWithClass(drawer, 'fs-unit-count').length) {
+            return 'стартовая колода показала игровые счётчики';
+        }
+        // The event deck is the complete printed set, no game state inside.
+        const events = FS_CATALOG_SCREENS.eventCards('эльдары');
+        nodesWithClass(drawer, 'fs-drawer-tab').find(t => t.textContent === 'События').click();
+        drawer = nodesWithClass(root, 'fs-faction-drawer')[0];
+        if (!drawer) return 'вкладка колоды событий закрыла досье';
+        text = textsOf(drawer).join(' ');
+        if (!text.includes('События фракции')) return 'вкладка событий не названа';
+        for (const card of events) if (!text.includes(card.name)) return 'в колоде событий нет карты ' + card.name;
+        if (nodesWithClass(drawer, 'fs-event-row').length !== events.length) return 'колода событий показала не все карты';
+        if (/у вас на руке|План в игре|Сейчас играет|скрытых карт на руке/.test(text)) return 'в лобби показано состояние событий партии';
+        if (/В резерве|Колода пуста/.test(text)) return 'колода событий показала игровые счётчики';
         nodesWithClass(drawer, 'fs-drawer-close')[0].click();
         if (nodesWithClass(root, 'fs-faction-drawer').length || FSUI.lobbyFactionId !== null || FSUI.factionSeat !== null) {
             return 'закрытие досье не вернуло состояние лобби';
@@ -7448,10 +7731,16 @@ screen('action-guards-1', 'чужой ход не зажигает кольца 
         if (lit) return 'чужой ход зажёг кольца размещения';
         waiting.onClick(0, 0);
         if (sent.length) return 'чужой клик по системе отправил команду: ' + JSON.stringify(sent[0]);
-        waiting.mode = 'move';
-        waiting.clickMove({ fs: 'unit', unit: 'not-yours' }, { system: st.systems[0].id, pos: st.systems[0].areas[0].pos });
-        if (sent.length) return 'чужой клик движения отправил команду';
-    } finally { FS_VIEW.highlight = saved; }
+            waiting.mode = 'move';
+            waiting.clickMove({ fs: 'unit', unit: 'not-yours' }, { system: st.systems[0].id, pos: st.systems[0].areas[0].pos });
+            if (sent.length) return 'чужой клик движения отправил команду';
+            // The planning panel must fall into its waiting branch before it
+            // reaches the order buttons — even with a stale placeOrder mode.
+            waiting.mode = 'placeOrder';
+            waiting.pending = { order: 'advance' };
+            waiting.panelPlanning(waiting.state, { actions: [], tokens: [] });
+            if (lit) return 'панель планирования чужого хода зажгла кольца';
+        } finally { FS_VIEW.highlight = saved; }
     return true;
 });
 
@@ -7478,6 +7767,10 @@ screen('question-rings-waiting-1', 'ожидающий игрок не види�
 });
 
 screen('unit-chips-outside-combat-1', 'плашки существ работают вне боя: профиль и иконка отряда видны, выбор обновляется без изменения здоровья', () => {
+    // A selected plate stays readable without Alt: only the unselected layer
+    // is hidden by default.
+    const selRule = cssRules('js/fs/FSUI.css').find(([sel]) => sel === '.fs-unit-chip.is-selected');
+    if (!selRule || !/visibility:\s*visible/.test(selRule[1])) return 'выбранная плашка не видна без Alt';
     const st = party('outside-chips');
     st.combat = null; st.order = null; st.phase = 'operations'; st.turn = 0;
     st.units = []; st.structures = []; st.objectives = []; st.storms = [];
@@ -7509,6 +7802,34 @@ screen('unit-chips-outside-combat-1', 'плашки существ работа�
         if (!after || after.dataset.key !== key || /is-selected/.test(after.className)) return 'выбор не обновился при неизменном ключе здоровья';
         return true;
     });
+});
+
+screen('march-group-foreign-1', 'чужое существо, взятое для осмотра в покое, не попадает в группу марша', () => {
+    let st = party('march-group');
+    st.phase = 'operations'; st.turn = 0;
+    st.units = []; st.structures = []; st.objectives = []; st.storms = [];
+    const sys = st.systems[0];
+    const pos = (sys.areas.find(a => a.world) || sys.areas[0]).pos;
+    FS_RULES.addUnit(st, 0, 'гвардейцы', sys.id, pos);
+    FS_RULES.addUnit(st, 1, 'воины', sys.id, pos);
+    st.order = { seat: 0, order: 'advance', system: sys.id, pos, phase: 'move', moveStep: 'ground', moved: [], steps: [] };
+    st = JSON.parse(JSON.stringify(st));
+    const mineId = st.units.find(u => u.seat === 0).id;
+    const theirsId = st.units.find(u => u.seat === 1).id;
+    const game = Object.assign(Object.create(FS_GAME.prototype), {
+        state: FS_RULES.view(st, 0), mode: 'idle', pending: null, status: '', warn: '',
+        // The mark of a previous march on this system: the group would survive
+        // the panel entry, so only the own-team filter keeps the foreign out.
+        moveFor: '0:' + sys.id + ':0', moveKind: null,
+        selected: [mineId, theirsId], refresh: nothing,
+        view: { highlights: [], selection: [], metrics: null },
+    });
+    const panel = { actions: [], title: '', text: '', status: '', note: '' };
+    game.panelAdvance(game.state, panel);
+    if (game.selected.includes(theirsId)) return 'чужое существо осталось в группе марша';
+    if (!game.selected.includes(mineId)) return 'свой отряд выпал из группы вместе с чужим';
+    if (game.mode !== 'move') return 'панель не перевела игру в режим марша';
+    return true;
 });
 
 // ============================================================================
