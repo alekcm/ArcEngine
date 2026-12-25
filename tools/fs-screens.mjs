@@ -7587,7 +7587,7 @@ screen('unit-icons-catalog-2', 'иконки отрядов — портреты
         const spec = models[f] && models[f][u];
         if (!spec) return key + ': модель не найдена в FACTION_UNIT_MODELS';
         const stored = FS_ICONS_SCREENS.shape(FS_ICONS_SCREENS.unitIcon(f, u)).model;
-        const portrait = UNIT_ICON_GEN.unitPortrait(spec, types[key] || 'ground', UNIT_ICON_GEN.YAW_ADDS[key] || 0, UNIT_ICON_GEN.portraitFraming(key, types[key] || 'ground'));
+        const portrait = UNIT_ICON_GEN.unitPortrait(spec, types[key] || 'ground', UNIT_ICON_GEN.YAW_ADDS[key] || 0, UNIT_ICON_GEN.portraitFraming(key, types[key] || 'ground'), UNIT_ICON_GEN.unitTiers()[key]);
         if (!portrait || !stored) return key + ': модель или её портрет не читается';
         const fresh = UNIT_ICON_GEN.encodePng(portrait, 96, 96);
         const onDisk = fs.readFileSync(path.join(ROOT, stored.img));

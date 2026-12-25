@@ -166,46 +166,126 @@ export function stripBase(model) {
 }
 
 /**
- * A model on its display stand (a ship's pole and disc, a flyer's or a
- * tank's base): the subject floats over a near-empty band of
- * height, held by a thin pole over a base disc. Vertex counts per height
- * band show the stand plainly — a busy disc, empty bands, then the hull.
- * Everything whose centre sits below the top of that empty band goes: the
- * disc, and the pole triangles that span the gap (their vertices sit at
- * its two ends, their centres inside it). A ship with no such gap is left
- * exactly as it is.
+ * A model on its display stand (a ship's disc or pole, a flyer's or a
+ * tank's base). Two shapes betray a stand, and both are strict, because a
+ * loose rule once amputated the necron warriors at the thighs:
+ *
+ * 1. an outright empty band of height under the subject — no vertices in
+ *    it, and no triangle crossing it. The disc simply floats, unattached.
+ *    This path is open to every unit; a stand below the band is either
+ *    small (an eighth of the triangles at most) or one flat plate.
+ * 2. for ships and heavy ground units only (the caller says so, with a
+ *    crossing budget per kind), a merely sparse band held by a pole: a
+ *    bounded number of triangles cross it (a pole, never a keel or a pair
+ *    of legs), and the part below is small.
+ *
+ * A figure's own legs, robe or hull crossing a band leave vertices in it
+ * and many triangles spanning it — those are never cut.
  */
-export function stripShipStand(model) {
-    const verts = model.verts, tris = model.tris;
-    if (verts.length < 100 || tris.length < 100) return model;
-    let minY = Infinity, maxY = -Infinity;
-    for (const v of verts) { if (v[1] < minY) minY = v[1]; if (v[1] > maxY) maxY = v[1]; }
-    const extY = maxY - minY;
-    if (!(extY > 0)) return model;
-    const BINS = 48, counts = new Array(BINS).fill(0);
-    for (const v of verts) {
-        const k = Math.min(BINS - 1, Math.max(0, Math.floor((v[1] - minY) / extY * BINS)));
-        counts[k]++;
-    }
-    const sparse = Math.max(2, verts.length * 0.004);
-    let bestStart = -1, bestLen = 0, runStart = -1;
-    for (let k = 0; k < BINS; k++) {
-        if (counts[k] <= sparse) { if (runStart < 0) runStart = k; }
-        else {
-            if (runStart >= 0 && k <= BINS * 0.85) {
-                const len = k - runStart;
-                if (len > bestLen) { bestLen = len; bestStart = runStart; }
+export function stripShipStand(model, sparseLimit = 0) {
+    // Two passes: the first takes the disc, the second shaves the pole
+    // section that was left hanging above the first cut. Counts always
+    // read the vertices the surviving triangles use, never the file's
+    // orphans.
+    let cur = model;
+    let cutHappened = false;
+    for (let pass = 0; pass < 2; pass++) {
+        const verts = cur.verts, tris = cur.tris;
+        if (tris.length < 100) break;
+        const used = new Set();
+        for (const t of tris) for (const i of t) used.add(i);
+        if (used.size < 100) break;
+        let minY = Infinity, maxY = -Infinity;
+        for (const i of used) {
+            const y = verts[i][1];
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+        }
+        const extY = maxY - minY;
+        if (!(extY > 0)) break;
+        const BINS = 48, counts = new Array(BINS).fill(0);
+        for (const i of used) {
+            const k = Math.min(BINS - 1, Math.max(0, Math.floor((verts[i][1] - minY) / extY * BINS)));
+            counts[k]++;
+        }
+        const sparse = Math.max(2, used.size * 0.004);
+        function longestRun(pred) {
+            let best = null, runStart = -1;
+            for (let k = 0; k <= BINS; k++) {
+                if (k < BINS && pred(counts[k])) { if (runStart < 0) runStart = k; }
+                else {
+                    if (runStart >= 0 && k <= BINS * 0.85 && k - runStart >= 3 && (!best || k - runStart > best.len)) best = { start: runStart, len: k - runStart, top: k };
+                    runStart = -1;
+                }
             }
-            runStart = -1;
+            return best;
+        }
+        // Tries one band: returns the kept triangles, or null when the
+        // shape below the band is not plainly a stand.
+        function tryCut(run, maxSpanning, flatPlate, dropPoleTris) {
+            if (!run) return null;
+            const cutY = minY + extY * run.top / BINS;
+            const bandY = minY + extY * run.start / BINS;
+            let below = 0, spanning = 0, bMin = Infinity, bMax = -Infinity;
+            for (const t of tris) {
+                const y0 = verts[t[0]][1], y1 = verts[t[1]][1], y2 = verts[t[2]][1];
+                if ((y0 + y1 + y2) / 3 < cutY) {
+                    below++;
+                    bMin = Math.min(bMin, y0, y1, y2); bMax = Math.max(bMax, y0, y1, y2);
+                }
+                if (Math.min(y0, y1, y2) < bandY && Math.max(y0, y1, y2) > cutY) spanning++;
+            }
+            if (spanning > maxSpanning) return null;
+            const flat = bMax - bMin <= extY * 0.08;
+            if (below > tris.length * 0.12 && !(flatPlate && flat && spanning === 0)) return null;
+            const keep = tris.filter(t => {
+                const y0 = verts[t[0]][1], y1 = verts[t[1]][1], y2 = verts[t[2]][1];
+                if ((y0 + y1 + y2) / 3 < cutY - extY * 0.005) return false;
+                // A pole's long triangles reach from the disc into the hull:
+                // their centres may sit above the cut while their spans hang
+                // below it, so a pole cut drops the long spanning ones too.
+                if (dropPoleTris) {
+                    const mn = Math.min(y0, y1, y2), mx = Math.max(y0, y1, y2);
+                    if (mn < bandY && mx > cutY && mx - mn > (cutY - bandY) * 1.5) return false;
+                }
+                return true;
+            });
+            return keep.length ? keep : null;
+        }
+        let keep = tryCut(longestRun(c => c === 0), 0, true, false);
+        if (!keep && sparseLimit > 0) keep = tryCut(longestRun(c => c <= sparse), sparseLimit, false, true);
+        if (!keep) break;
+        cutHappened = true;
+        cur = { verts, tris: keep };
+    }
+    if (cutHappened) {
+        // A pole cut by height can leave its longest triangles hanging
+        // below the hull, centres above the cut. They are slivers a
+        // quarter of the model's height long reaching into its lowest
+        // slice — never a keel, a spike or a gear strut, which are
+        // shorter and many. Shave just those.
+        const verts = cur.verts, tris = cur.tris;
+        const used = new Set();
+        for (const t of tris) for (const i of t) used.add(i);
+        let minY = Infinity, maxY = -Infinity;
+        for (const i of used) {
+            const y = verts[i][1];
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+        }
+        const extY = maxY - minY;
+        if (extY > 0) {
+            const sliceY = minY + extY * 0.06;
+            const keep = tris.filter(t => {
+                const y0 = verts[t[0]][1], y1 = verts[t[1]][1], y2 = verts[t[2]][1];
+                const mn = Math.min(y0, y1, y2), mx = Math.max(y0, y1, y2);
+                return !(mn < sliceY && mx - mn > extY * 0.25);
+            });
+            if (keep.length && keep.length < tris.length) cur = { verts, tris: keep };
         }
     }
-    if (bestLen < 3 || bestStart < 0) return model;
-    const cutY = minY + extY * (bestStart + bestLen) / BINS;
-    const keep = tris.filter(t => (verts[t[0]][1] + verts[t[1]][1] + verts[t[2]][1]) / 3 >= cutY - extY * 0.005);
-    if (!keep.length || keep.length < tris.length * 0.55) return model;
-    return { verts, tris: keep };
+    return cur;
 }
-
 // --- the portrait -----------------------------------------------------------
 const PORTRAIT = 96;   // the finished icon, a strategy-game unit card face
 const SS = 2;          // rendered at double size and averaged down
@@ -222,11 +302,11 @@ const RIM = [248, 240, 222];
  * shoulders of a standing figure, the whole of a vehicle, monster or ship.
  * @param {{verts: number[][], tris: number[][]}} model
  */
-export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto') {
+export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto', tier = 1) {
     if (!rawModel || rawModel.verts.length < 3 || !rawModel.tris.length) return null;
     const ship = unitType === 'ship';
     let model = stripBase(rawModel);
-    model = stripShipStand(model);
+    model = stripShipStand(model, ship ? 80 : tier >= 2 ? 40 : 0);
     // Bounds read only the vertices the kept triangles use: vertices of a
     // stripped base still sit in the file and used to drag the frame off
     // the figure (the necron warriors huddled in a corner).
@@ -308,7 +388,7 @@ export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto')
         // step closer than the other vehicles do, but still whole.
         let side = Math.max(W, H) * (1 + margin * 2);
         if (framing === 'half') side = Math.max(W * 0.55, H * (1 + margin * 2));
-        if (framing === 'close') side = Math.max(W, H) * 0.86;
+        if (framing === 'close') side = Math.max(W, H) * 1.03;
         const cu = (minU + maxU) / 2, cv = (minV + maxV) / 2;
         wu0 = cu - side / 2; wu1 = cu + side / 2;
         wv0 = cv - side / 2; wv1 = cv + side / 2;
@@ -391,11 +471,11 @@ export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto')
 }
 
 /** The finished portrait of one unit model by its [folder, file] pair. */
-export function unitPortrait(spec, unitType, yawAdd = 0, framing = 'auto') {
+export function unitPortrait(spec, unitType, yawAdd = 0, framing = 'auto', tier = 1) {
     const [folder, file] = spec;
     const model = loadModel(path.join(ROOT, folder, file));
     if (!model) return null;
-    return renderPortrait(model, unitType, yawAdd, framing);
+    return renderPortrait(model, unitType, yawAdd, framing, tier);
 }
 
 // Units whose model file is authored facing away from the viewer, or in
@@ -410,6 +490,12 @@ export const YAW_ADDS = {
     'орки/атакующие-корабли-класса-натиск': Math.PI,
     'орки/килл-круизеры': Math.PI,
     'сестры-битвы/танки-экзорцист': Math.PI,
+    'имперская-гвардия/танки-леман-русс': Math.PI,
+    'имперская-гвардия/линкоры': Math.PI,
+    'империя-тау/танки-рыба-молот': Math.PI,
+    'космодесант/скауты': Math.PI,
+    'инквизиция/черные-корабли': Math.PI,
+    'космодесант-хаоса/отвратительные-тяжелые-крейсеры': Math.PI,
     // Authored in profile with the weapon forward: a quarter turn faces the
     // figure (and its gun) at the viewer instead of across the frame.
     'некроны/воины': -Math.PI / 2,
@@ -483,7 +569,7 @@ export function generateAll() {
         for (const [unitId, spec] of Object.entries(units)) {
             const unitType = types[factionId + '/' + unitId] || 'ground';
             let portrait = null;
-            try { portrait = unitPortrait(spec, unitType, YAW_ADDS[factionId + '/' + unitId] || 0, portraitFraming(factionId + '/' + unitId, unitType)); } catch (e) { portrait = null; }
+            try { portrait = unitPortrait(spec, unitType, YAW_ADDS[factionId + '/' + unitId] || 0, portraitFraming(factionId + '/' + unitId, unitType), unitTiers()[factionId + '/' + unitId]); } catch (e) { portrait = null; }
             if (!portrait) { missing.push(factionId + '/' + unitId + ' (' + spec[1] + ')'); continue; }
             out[factionId + '/' + unitId] = { src: spec[1], img: portraitFile(factionId, unitId).split(path.sep).join('/'), portrait };
         }
