@@ -399,7 +399,7 @@ const EUBoardLabels = {
             const overview=ovRec && ovRec.visible ? ovRec : null;
             const visible=w._schematic ? !!overview : (overview ? true : !!(w._tiles[rec.province] && w._tiles[rec.province].isVisible));
             if (!visible) continue;
-            const r=(overview ? overview.radius * (overview.root && overview.root.scaling ? overview.root.scaling.x : 1) : (w._cityRadii[rec.province] || 16)) + 1;
+            const r=(overview ? overview.radius : (w._cityRadii[rec.province] || 16)) + 1;
             reserve({l:rec.x-r,r:rec.x+r,b:rec.z-r,t:rec.z+r,kind:'city',id:rec.province});
             const port=w._portTokens && w._portTokens[rec.province];
             if(port) { const pr=r*.48; reserve({l:port.position.x-pr,r:port.position.x+pr,b:port.position.z-pr,t:port.position.z+pr,kind:'port',id:rec.province}); }
@@ -430,8 +430,8 @@ const EUBoardLabels = {
                     if (!owner || owner === 'inactive' || !w._preview.realms.has(owner)) showLabel=false;
                 }
             }
-            const ovRecL = distantCity && w._distantOverviewCities && w._distantOverviewCities[rec.province];
-            const ovR = ovRecL ? ovRecL.radius * (ovRecL.root && ovRecL.root.scaling ? ovRecL.root.scaling.x : 1) : 0;
+            const ovR = distantCity && w._distantOverviewCities && w._distantOverviewCities[rec.province]
+                ? w._distantOverviewCities[rec.province].radius : 0;
             let height = rec.seaLabel ? (rec.distant ? 56 : 31)
                 : rec.areaLabel ? (rec.distant ? 34 : 26) : distantCity ? Math.max(34, Math.round(ovR * .5)) : rec.capital ? 21 : 18;
             let width=height*rec.cellWidth/32;
@@ -510,7 +510,7 @@ const EUBoardLabels = {
                 const overview = ovRec && ovRec.visible ? ovRec : null;
                 const visible = w._schematic ? !!overview : (overview ? true : !!(w._tiles[rec.province] && w._tiles[rec.province].isVisible));
                 if (visible) {
-                    const radius = overview ? overview.radius * (overview.root && overview.root.scaling ? overview.root.scaling.x : 1) : (w._cityRadii[rec.province] || 16);
+                    const radius = overview ? overview.radius * (typeof w._overviewCityScale === 'function' ? w._overviewCityScale() : 1) : (w._cityRadii[rec.province] || 16);
                     const size = radius * (rec.capital ? .7 : rec.major ? .67 : .62);
                     const roof = (overview ? 46 : 37) + size * 2.1;
                     // Never the same coat twice (a vassal town with its
@@ -530,15 +530,14 @@ const EUBoardLabels = {
             }
             { const ovRec2 = w._distantOverviewCities && w._distantOverviewCities[rec.province];
               const ov2 = ovRec2 && ovRec2.visible ? ovRec2 : null;
-              const ovS = ov2 && ov2.root && ov2.root.scaling ? ov2.root.scaling.x : 1;
             if (rec.province && (!w._schematic || ov2) && w._tiles[rec.province] && w._tiles[rec.province].isVisible) {
                 for (const slot of w._cityDiscLayout(rec) || []) {
                     if (!slot.realm) continue;
                     const role = slot.kind === 'overlord' ? 6 : slot.kind === 'ally' ? 7 : slot.kind === 'marriage' ? 9 : null;
                     const coat = this.coatMaterial(slot.realm), coatMeta = { kind: 'realm', id: slot.realm };
-                    addQuad('c' + coat.pageNo, coat.mat, rec, slot.x, slot.z, slot.diameter, slot.diameter, ov2 ? 39 + 7.4 * ovS : 37.18, coat.uv, coatMeta);
+                    addQuad('c' + coat.pageNo, coat.mat, rec, slot.x, slot.z, slot.diameter, slot.diameter, ov2 ? 46.4 : 37.18, coat.uv, coatMeta);
                     if (role != null) addQuad('status', this.statusMat, rec, slot.x + slot.diameter * .34, slot.z - slot.diameter * .34,
-                        slot.diameter * .42, slot.diameter * .42, ov2 ? 39 + 7.48 * ovS : 37.26, [role / 16, 0, (role + 1) / 16, 1], coatMeta);
+                        slot.diameter * .42, slot.diameter * .42, ov2 ? 46.48 : 37.26, [role / 16, 0, (role + 1) / 16, 1], coatMeta);
                 }
                 const st = rec.status || {};
                 // Gold and manpower are physical tokens on the city disc, not
