@@ -335,7 +335,7 @@ class PlaceAsks {
         // «Reinforcement tokens in combat are treated like plastic units for all rules and game
         // effects»: a standing token is a unit of the printed command level zero and may be the
         // one replaced («Светоч веры», «Отметка Тзинча» — the Rules Reference names the latter).
-        const units = effects.unitsOf(R, state, seat, combat, step);
+        const units = effects.unitsOf(R, state, seat, combat, combat ? Object.assign({}, step, { includeReinforcements: true }) : step);
         if (!units.length) return null;
         return { question: { kind: 'units', who: seat, op: 'replaceUnit', n: Math.min(step.n || 1, units.length), options: units.map(u => u.id), text: 'Какой отряд заменить?' } };
     }
