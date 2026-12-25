@@ -303,7 +303,7 @@ const RIM = [248, 240, 222];
  * shoulders of a standing figure, the whole of a vehicle, monster or ship.
  * @param {{verts: number[][], tris: number[][]}} model
  */
-export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto', tier = 1, zoom = 1, tilt = 0, panY = 0) {
+export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto', tier = 1, zoom = 1, tilt = 0, panY = 0, panX = 0) {
     if (!rawModel || rawModel.verts.length < 3 || !rawModel.tris.length) return null;
     const ship = unitType === 'ship';
     let model = stripBase(rawModel);
@@ -333,7 +333,7 @@ export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto',
         return [x * cy + z * sy, v[1], -x * sy + z * cy];
     });
     box = modelBox(verts.filter((v, i) => used.has(i)));
-    const elDeg = Math.max(-5, Math.min(60, (humanoid ? 10 : (ship ? 18 : 22)) + (tilt || 0)));
+    const elDeg = Math.max(-85, Math.min(88, (humanoid ? 10 : (ship ? 18 : 22)) + (tilt || 0)));
     const rad = elDeg * Math.PI / 180;
     const cosE = Math.cos(rad), sinE = Math.sin(rad);
     // View from the front, slightly above: x across, y up and tilted back.
@@ -411,6 +411,10 @@ export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto',
         const dy = panY * span;
         wv0 += dy; wv1 += dy;
     }
+    if (panX && Number.isFinite(panX)) {
+        const dx = panX * span;
+        wu0 += dx; wu1 += dx;
+    }
     const S = (PORTRAIT * SS) / span;
     const ou = (PORTRAIT * SS) / 2 - ((wu0 + wu1) / 2) * S;
     const ov = (PORTRAIT * SS) / 2 + ((wv0 + wv1) / 2) * S;
@@ -487,11 +491,11 @@ export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto',
 }
 
 /** The finished portrait of one unit model by its [folder, file] pair. */
-export function unitPortrait(spec, unitType, yawAdd = 0, framing = 'auto', tier = 1, zoom = 1, tilt = 0, panY = 0) {
+export function unitPortrait(spec, unitType, yawAdd = 0, framing = 'auto', tier = 1, zoom = 1, tilt = 0, panY = 0, panX = 0) {
     const [folder, file] = spec;
     const model = loadModel(path.join(ROOT, folder, file));
     if (!model) return null;
-    return renderPortrait(model, unitType, yawAdd, framing, tier, zoom, tilt, panY);
+    return renderPortrait(model, unitType, yawAdd, framing, tier, zoom, tilt, panY, panX);
 }
 
 // Units whose model file is authored facing away from the viewer, or in
@@ -644,6 +648,11 @@ export function portraitFraming(key, unitType) {
 // there and sends the exported JSON file; its `units` map lands here as
 // { yaw (extra degrees over the base turn), framing, zoom, tilt }. Empty
 // until then — every portrait then renders exactly from the base below.
+// Fields per unit: yaw (model turn, deg), azim (camera orbit from the
+// portrait front, deg — folds into the portrait turn), tilt (camera
+// elevation delta over the portrait base, deg), zoom (distance multiplier),
+// panX/panY (frame shift, fraction of the frame side), framing. The
+// export prunes defaults (0 / 1 / 'auto'), so absence means the base pose.
 export const TUNER_OVERRIDES = {
 };
 
@@ -664,12 +673,13 @@ export function portraitParams(key, unitType) {
     const p = basePortraitParams(key, unitType);
     const o = TUNER_OVERRIDES[key] || {};
     return {
-        yaw: p.yaw + (Number.isFinite(o.yaw) ? o.yaw : 0) * Math.PI / 180,
+        yaw: p.yaw + ((Number.isFinite(o.yaw) ? o.yaw : 0) + (Number.isFinite(o.azim) ? o.azim : 0)) * Math.PI / 180,
         framing: o.framing || p.framing,
         tier: p.tier,
         zoom: Number.isFinite(o.zoom) && o.zoom > 0 ? o.zoom : 1,
         tilt: Number.isFinite(o.tilt) ? o.tilt : 0,
         panY: Number.isFinite(o.panY) ? o.panY : 0,
+        panX: Number.isFinite(o.panX) ? o.panX : 0,
     };
 }
 
@@ -684,7 +694,7 @@ export function generateAll() {
             const unitType = types[factionId + '/' + unitId] || 'ground';
             let portrait = null;
             const P = portraitParams(factionId + '/' + unitId, unitType);
-            try { portrait = unitPortrait(spec, unitType, P.yaw, P.framing, P.tier, P.zoom, P.tilt, P.panY); } catch (e) { portrait = null; }
+            try { portrait = unitPortrait(spec, unitType, P.yaw, P.framing, P.tier, P.zoom, P.tilt, P.panY, P.panX); } catch (e) { portrait = null; }
             if (portrait) portrait = applyFrameMask(portrait, shapeFor(unitType, P.tier));
             if (!portrait) { missing.push(factionId + '/' + unitId + ' (' + spec[1] + ')'); continue; }
             out[factionId + '/' + unitId] = { src: spec[1], img: portraitFile(factionId, unitId).split(path.sep).join('/'), portrait };

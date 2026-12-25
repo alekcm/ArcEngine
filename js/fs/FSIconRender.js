@@ -244,6 +244,7 @@ function renderPortrait(rawModel, opts) {
         const zoom = opts.zoom || 1;
         const tilt = opts.tilt || 0;
         const panY = opts.panY || 0;
+        const panX = opts.panX || 0;
     if (!rawModel || rawModel.verts.length < 3 || !rawModel.tris.length) return null;
 
     let model = stripBase(rawModel);
@@ -273,7 +274,7 @@ function renderPortrait(rawModel, opts) {
         return [x * cy + z * sy, v[1], -x * sy + z * cy];
     });
     box = modelBox(verts.filter((v, i) => used.has(i)));
-    const elDeg = Math.max(-5, Math.min(60, (humanoid ? 10 : (ship ? 18 : 22)) + (tilt || 0)));
+    const elDeg = Math.max(-85, Math.min(88, (humanoid ? 10 : (ship ? 18 : 22)) + (tilt || 0)));
     const rad = elDeg * Math.PI / 180;
     const cosE = Math.cos(rad), sinE = Math.sin(rad);
     // View from the front, slightly above: x across, y up and tilted back.
@@ -350,6 +351,10 @@ function renderPortrait(rawModel, opts) {
     if (panY && Number.isFinite(panY)) {
         const dy = panY * span;
         wv0 += dy; wv1 += dy;
+    }
+    if (panX && Number.isFinite(panX)) {
+        const dx = panX * span;
+        wu0 += dx; wu1 += dx;
     }
     const S = (PORTRAIT * SS) / span;
     const ou = (PORTRAIT * SS) / 2 - ((wu0 + wu1) / 2) * S;

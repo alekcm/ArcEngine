@@ -584,12 +584,23 @@ class FSGame {
                 cam.c.zoomMax = Math.max(cam.c.zoomMax || 0, 24);
             }
         } else {
+            this.captureIconCamera();
             if (typeof cam.setFree === 'function' && cam.free) cam.setFree(false);
             if (cam.c && cam._iconZoomMaxPrev !== undefined) {
                 cam.c.zoomMax = cam._iconZoomMaxPrev;
                 delete cam._iconZoomMaxPrev;
             }
         }
+    }
+
+    /** Fold the free camera's current pose into the selected unit's draft
+     * (FSView.captureIconCamera) — called before every draft write, unit
+     * switch, export and final render, so no flown viewpoint is ever lost
+     * and every unit keeps its own stored pose side by side. */
+    captureIconCamera() {
+        if (!this.iconSel || !this.view || !this.view.iconStage) return;
+        const key = this.iconSelKey();
+        if (key && FSView.captureIconCamera) FSView.captureIconCamera(this.view, key);
     }
 
     /** The honest final: the portrait painted on this machine by the browser
@@ -602,6 +613,7 @@ class FSGame {
         const spec = FSView.FACTION_UNIT_MODELS[key.slice(0, slash)]
             && FSView.FACTION_UNIT_MODELS[key.slice(0, slash)][key.slice(slash + 1)];
         if (!spec) return;
+        this.captureIconCamera();
         const eff = FSView.iconTuneFor(key);
         this.iconNote = 'Считаю честную иконку на вашей машине…';
         const done = url => {
@@ -615,11 +627,12 @@ class FSGame {
             const p = FSIconRender.renderFinalIcon(spec, {
                 ship: def.type === 'ship',
                 tier: eff.tier,
-                yawAdd: (eff.baseYaw + eff.yaw) * Math.PI / 180,
+                yawAdd: (eff.baseYaw + eff.yaw + (eff.azim || 0)) * Math.PI / 180,
                 framing: eff.framing,
                 zoom: eff.zoom,
                 tilt: eff.tilt,
                 panY: eff.panY || 0,
+                panX: eff.panX || 0,
             });
             if (p && typeof p.then === 'function') p.then(done, () => done(null));
             else done(p || null);
@@ -670,7 +683,7 @@ class FSGame {
         const factionId = this.iconFaction();
         const def = this.iconUnit();
         const key = def ? factionId + '/' + def.id : '';
-        const eff = key ? FSView.iconTuneFor(key) : { baseYaw: 0, baseFraming: 'auto', tier: 1, yaw: 0, framing: 'auto', zoom: 1, tilt: 0, panY: 0 };
+        const eff = key ? FSView.iconTuneFor(key) : { baseYaw: 0, baseFraming: 'auto', tier: 1, yaw: 0, framing: 'auto', zoom: 1, tilt: 0, panY: 0, panX: 0, azim: 0 };
         const draft = FSView.iconDraftAll();
         const entries = Object.keys(draft).sort().map(k => {
             const slash = k.indexOf('/');
@@ -683,10 +696,14 @@ class FSGame {
                 d.framing && d.framing !== 'auto' ? d.framing : '',
                 d.zoom && d.zoom !== 1 ? '×' + d.zoom : '',
                 d.tilt ? 'наклон ' + (d.tilt > 0 ? '+' : '') + d.tilt + '°' : '',
+                d.azim ? 'камера ' + (d.azim > 0 ? '+' : '') + d.azim + '°' : '',
+                d.panX ? 'сдвиг ↔ ' + Math.round(d.panX * 100) + '%' : '',
+                d.panY ? 'сдвиг ↕ ' + Math.round(d.panY * 100) + '%' : '',
             ].filter(Boolean).join(' · ');
             return { key: k, label: (f ? f.name : fId) + ' · ' + (u ? u.name : uid), vals };
         });
         const write = (patch, announce) => {
+            this.captureIconCamera();
             if (key) FSView.setIconTuneLocal(key, patch);
             if (announce) this.iconNote = 'Черновик обновлён.';
             this.applyIconStage();
@@ -700,13 +717,13 @@ class FSGame {
             img: def ? def.img : '',
             shape: eff.shape || '',
             finalImg: (this._iconFinalKey === key ? (this._iconFinalUrl || '') : ''),
-            eff: { yaw: eff.yaw, framing: eff.framing, zoom: eff.zoom, tilt: eff.tilt, panY: eff.panY || 0 },
+            eff: { yaw: eff.yaw, framing: eff.framing, zoom: eff.zoom, tilt: eff.tilt, panY: eff.panY || 0, panX: eff.panX || 0, azim: eff.azim || 0 },
             base: { yaw: eff.baseYaw, framing: eff.baseFraming },
             note: this.iconNote || '',
             jsonText: JSON.stringify(FSView.iconTuneExport(), null, 1),
             entries,
-            onFaction: id => { this.iconSel.faction = id; this.iconSel.unit = ''; this.applyIconStage(); this.showLobby(); },
-            onUnit: id => { this.iconSel.unit = id; this.applyIconStage(); this.showLobby(); },
+            onFaction: id => { this.captureIconCamera(); this.iconSel.faction = id; this.iconSel.unit = ''; this.applyIconStage(); this.showLobby(); },
+            onUnit: id => { this.captureIconCamera(); this.iconSel.unit = id; this.applyIconStage(); this.showLobby(); },
             onPreview: patch => write(patch, false),
             onChange: patch => { write(patch, true); this.showLobby(); },
             onReset: k => { FSView.setIconTuneLocal(k || key, null); this.iconNote = ''; this.applyIconStage(); this.showLobby(); },
@@ -718,6 +735,7 @@ class FSGame {
     /** The export: the draft deltas as a downloadable JSON file (and the
      * clipboard, for the plain-HTTP page where downloads sulk). */
     iconExport() {
+        this.captureIconCamera();
         const json = JSON.stringify(FSView.iconTuneExport(), null, 1);
         this.iconNote = 'Файл настроек скачан — пришлите его мне, и я пересниму портреты по нему.';
         try {
@@ -740,6 +758,7 @@ class FSGame {
     applyModelStage() {
         if (!this.view || typeof FSView.buildModelStage !== 'function') return;
         if (this.state || (this.testMode !== 'models' && this.testMode !== 'planets' && this.testMode !== 'icons')) {
+            this.captureIconCamera();
             FSView.clearModelStage(this.view);
             FSView.clearPlanetStage(this.view);
             FSView.clearIconStage(this.view);
@@ -747,6 +766,7 @@ class FSGame {
             return;
         }
         if (this.testMode === 'planets') {
+            this.captureIconCamera();
             // buildPlanetStage clears the model tuner stage itself.
             FSView.buildPlanetStage(this.app, this.view);
             this.framePlanetStage();
@@ -759,6 +779,7 @@ class FSGame {
             this.applyIconStage();
             return;
         }
+        this.captureIconCamera();
         FSView.clearPlanetStage(this.view);
         FSView.clearIconStage(this.view);
         this.iconCamFree(false);
@@ -905,6 +926,7 @@ class FSGame {
     onState(view) {
         // A state arriving ends the lobby: the tuner stage of the modes
         // «models» and «planets» must not stand behind a running board.
+        this.captureIconCamera();
         FSView.clearModelStage(this.view);
         FSView.clearPlanetStage(this.view);
         FSView.clearIconStage(this.view);

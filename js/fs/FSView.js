@@ -4214,6 +4214,8 @@ const FSView = {
             zoom: Number.isFinite(draft.zoom) && draft.zoom > 0 ? draft.zoom : 1,
             tilt: Number.isFinite(draft.tilt) ? draft.tilt : 0,
             panY: Number.isFinite(draft.panY) ? draft.panY : 0,
+            panX: Number.isFinite(draft.panX) ? draft.panX : 0,
+            azim: Number.isFinite(draft.azim) ? draft.azim : 0,
             shape: base.shape || '',
         };
     },
@@ -4231,6 +4233,8 @@ const FSView = {
             if (!next.zoom || next.zoom === 1) delete next.zoom;
             if (!next.tilt) delete next.tilt;
             if (!next.panY) delete next.panY;
+            if (!next.panX) delete next.panX;
+            if (!next.azim) delete next.azim;
             if (Object.keys(next).length) all[key] = next; else delete all[key];
         }
         if (!Object.keys(all).length) Store.remove(this.ICON_TUNE_STORE);
@@ -4329,14 +4333,15 @@ const FSView = {
         if (!st || !cam) return;
         const resolved = st.resolved && st.resolved !== 'auto' ? st.resolved : 'full';
         const eff = st.eff || {};
-        if (typeof cam.lookAt === 'function') cam.lookAt(st.cx, st.cz);
-        cam.azimuth = -Math.PI / 2;
         const elBase = st.humanoid ? 10 : st.type === 'ship' ? 18 : 22;
-        const elDeg = Math.max(-5, Math.min(60, elBase + (eff.tilt || 0)));
+        st.elBase = elBase;
+        cam.azimuth = -Math.PI / 2 + (eff.azim || 0) * Math.PI / 180;
+        const elDeg = Math.max(-85, Math.min(88, elBase + (eff.tilt || 0)));
         cam.pitch = elDeg * Math.PI / 180;
         const scl = st.scl || 1;
         let zoom = null;
         let panShift = 0;
+        let panXw = 0;
         let aimFrac = resolved === 'portrait' ? 0.72 : 0.45;
         if (st.size) {
             const s = st.size;
@@ -4364,7 +4369,9 @@ const FSView = {
             // The vertical shift: the whole camera rig rises or sinks by a
             // fraction of the frame side, so the figure slides in the crop
             // exactly as the portrait window slides in the generator.
+            st.spanAuto = span;
             if (eff.panY) panShift = eff.panY * span / (eff.zoom || 1);
+            if (eff.panX) panXw = eff.panX * span / (eff.zoom || 1);
         }
         if (zoom === null || !Number.isFinite(zoom)) {
             const zoomBase = { portrait: 2.5, half: 1.8, close: 1.45, full: 1.05 }[resolved] || 1.05;
@@ -4374,12 +4381,50 @@ const FSView = {
         cam.zoom = cam.zoomTarget;
         const sizeY = st.size ? st.size.y * scl : 20;
         const hover = st.type === 'ship' ? 20 : 0;
-        const aimY = st.topY + hover + sizeY * aimFrac + panShift;
+        const aimAutoY = st.topY + hover + sizeY * aimFrac;
+        st.aimAutoY = aimAutoY;
+        const aimY = aimAutoY + panShift;
+        if (typeof cam.lookAt === 'function') {
+            const rx = -Math.sin(cam.azimuth), rz = Math.cos(cam.azimuth);
+            cam.lookAt(st.cx + rx * panXw, st.cz + rz * panXw);
+        }
         let groundH = 0;
         try { groundH = view.app.location.terrain.heightAt(st.cx, st.cz); } catch (e) { groundH = 0; }
         cam.lift = Math.max(0, aimY - groundH);
         if (cam.target) cam.target.h = groundH + cam.lift;
         if (typeof cam._apply === 'function') cam._apply();
+    },
+
+    /**
+     * The free camera is part of the stance: whatever viewpoint the owner
+     * orbited, pitched, zoomed or panned to is folded back into the unit's
+     * draft — azimuth delta from the portrait front, elevation as a tilt
+     * over the portrait base, distance as the painter zoom against the
+     * auto span, aim offsets as frame fractions — so the export carries the
+     * whole camera pose beside the model's own turn, and coming back to
+     * the unit restores the exact viewpoint instead of the front.
+     */
+    captureIconCamera(view, key) {
+        const st = view && view.iconStage;
+        const cam = view && view.app && view.app.camera;
+        if (!st || !cam || !key || st.key !== key) return;
+        const D180 = 180 / Math.PI;
+        let azim = (cam.azimuth + Math.PI / 2) * D180;
+        azim = ((azim + 540) % 360) - 180;
+        const patch = {
+            azim: Math.round(azim * 10) / 10,
+            tilt: Math.round((cam.pitch * D180 - (st.elBase || 0)) * 10) / 10,
+        };
+        const clientH = (cam.view && cam.view.world && cam.view.world.canvas && cam.view.world.canvas.clientHeight) || 600;
+        const zoomT = cam.zoomTarget || cam.zoom || 1;
+        const visible = clientH / Math.max(zoomT, 1e-6);
+        if (st.spanAuto > 0) patch.zoom = Math.round(st.spanAuto / visible * 1000) / 1000;
+        if (cam.target && visible > 0) {
+            if (st.aimAutoY !== undefined) patch.panY = Math.round((cam.target.h - st.aimAutoY) / visible * 1000) / 1000;
+            const rx = -Math.sin(cam.azimuth), rz = Math.cos(cam.azimuth);
+            patch.panX = Math.round(((cam.target.x - st.cx) * rx + (cam.target.y - st.cz) * rz) / visible * 1000) / 1000;
+        }
+        this.setIconTuneLocal(key, patch);
     },
 
     clearIconStage(view) {

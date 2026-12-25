@@ -114,7 +114,7 @@ function cellImage(key, yawDeg, usePng) {
     const P = portraitParams(key, type);
     const yaw = P.yaw + yawDeg * Math.PI / 180;
     try {
-        const buf = unitPortrait(spec, type, yaw, P.framing, P.tier, P.zoom, P.tilt);
+        const buf = unitPortrait(spec, type, yaw, P.framing, P.tier, P.zoom, P.tilt, P.panY, P.panX);
         return buf ? [buf, 96, 96] : null;
     } catch (e) { return null; }
 }

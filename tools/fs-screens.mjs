@@ -6624,6 +6624,12 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
     return chipScene({}, ({ B, view }) => withAltUI(({ root }) => {
         const app = view.app;
         Object.assign(app.location, { width: 800, height: 600, terrain: { heightAt: () => 5 } });
+        app.camera = {
+            azimuth: 0, pitch: 1, zoom: 1, zoomTarget: 1, lift: 0,
+            target: { x: 0, y: 0, h: 0 },
+            view: { world: { canvas: { clientHeight: 600 } } },
+            lookAt(x, y) { this.target.x = x; this.target.y = y; },
+        };
         const savedStore = ctx.Store, savedFactionModel = FS_VIEW.factionModel;
         const originalTexture = B.DynamicTexture;
         const noop = () => undefined;
@@ -6689,6 +6695,28 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
             if (!entry || entry.yaw !== 180 || entry.framing !== 'full' || entry.zoom !== 1.4 || entry.panY !== 0.3) return 'экспорт не содержит правку: ' + JSON.stringify(exp);
             if (!root.querySelector('.fs-icon-preview')) return 'в панели нет живого превью иконки';
             if (!root.querySelector('.fs-icon-json')) return 'в панели нет поля JSON';
+            // Free flight: orbit and pitch the camera, then any write must fold
+            // the camera pose into the draft (and the export) beside the turn.
+            const cam = app.camera;
+            cam.azimuth = -Math.PI / 2 + 0.5; cam.pitch = 0.6;
+            game.iconInfo().onChange({ yaw: 190 });
+            const flown = FS_VIEW.iconTuneFor('имперская-гвардия/танки-леман-русс');
+            if (Math.abs(flown.azim - 28.6) > 0.25) return 'орбита камеры не захвачена в черновик: azim=' + flown.azim;
+            const elBase = view.iconStage.elBase;
+            if (Math.abs(flown.tilt - (0.6 * 180 / Math.PI - elBase)) > 0.2) return 'наклон камеры не захвачен: tilt=' + flown.tilt;
+            const flownExp = FS_VIEW.iconTuneExport().units['имперская-гвардия/танки-леман-русс'];
+            if (!flownExp || Math.abs(flownExp.azim - 28.6) > 0.25) return 'экспорт не содержит позу камеры: ' + JSON.stringify(flownExp);
+            // Switching around never loses another unit's draft, and coming
+            // back to a unit restores its flown camera instead of the front.
+            game.iconInfo().onFaction('некроны');
+            game.iconInfo().onUnit('воины');
+            game.iconInfo().onChange({ panX: 0.2 });
+            const allUnits = FS_VIEW.iconTuneExport().units;
+            if (!allUnits['имперская-гвардия/танки-леман-русс'] || !allUnits['некроны/воины']) return 'экспорт теряет чужие правки при смене юнитов: ' + JSON.stringify(allUnits);
+            if (allUnits['некроны/воины'].panX !== 0.2) return 'горизонтальный сдвиг не попал в экспорт: ' + JSON.stringify(allUnits['некроны/воины']);
+            game.iconInfo().onFaction('имперская-гвардия');
+            game.iconInfo().onUnit('танки-леман-русс');
+            if (Math.abs(cam.azimuth - (-Math.PI / 2 + 0.5)) > 0.02) return 'камера юнита не восстановилась после возвращения: ' + cam.azimuth;
             game.iconInfo().onReset('имперская-гвардия/танки-леман-русс');
             if (FS_VIEW.iconTuneExport().units['имперская-гвардия/танки-леман-русс']) return 'сброс не убрал правку';
             FS_VIEW.clearIconStage(view);
