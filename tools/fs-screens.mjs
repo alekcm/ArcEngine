@@ -6724,6 +6724,18 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
             cam.azimuth = -Math.PI / 2 - 0.4;
             game._watchIconPreview();
             if (!game._iconCamSig) return 'превью не следует за свободной камерой';
+            // The Ogryn: the generator's start turn rides in the tuning base
+            // (his audited half turn was wrong — the portrait faced away),
+            // and the stage stands by it instead of re-deriving a broadside
+            // from the raw bounds that the base plate tips sideways.
+            const ogrBase = FS_VIEW.iconBaseFor('имперская-гвардия/огрины');
+            if (typeof ogrBase.startYaw !== 'number') return 'у Огрина нет стартового разворота генератора в базе тюнера';
+            if (ogrBase.yaw !== 0) return 'базовый разворот Огрина не нулевой (портрет спиной): ' + ogrBase.yaw;
+            game.iconInfo().onFaction('имперская-гвардия');
+            game.iconInfo().onUnit('огрины');
+            const ogrEff = FS_VIEW.iconTuneFor('имперская-гвардия/огрины');
+            if (Math.abs(view.iconStage.yawRad - (ogrBase.startYaw + ogrEff.yaw) * Math.PI / 180) > 0.01) return 'сцена Огрина не следует стартовому развороту генератора: ' + view.iconStage.yawRad;
+            if (view.iconStage.humanoid !== ogrBase.humanoid) return 'сцена Огрина не следует классификации генератора';
             game.iconInfo().onReset('имперская-гвардия/танки-леман-русс');
             if (FS_VIEW.iconTuneExport().units['имперская-гвардия/танки-леман-русс']) return 'сброс не убрал правку';
             FS_VIEW.clearIconStage(view);

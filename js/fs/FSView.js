@@ -4216,6 +4216,8 @@ const FSView = {
             panY: Number.isFinite(draft.panY) ? draft.panY : 0,
             panX: Number.isFinite(draft.panX) ? draft.panX : 0,
             azim: Number.isFinite(draft.azim) ? draft.azim : 0,
+            startYaw: typeof base.startYaw === 'number' ? base.startYaw : null,
+            humanoid: base.humanoid === true,
             shape: base.shape || '',
         };
     },
@@ -4298,21 +4300,31 @@ const FSView = {
         const cx = app.location.width / 2, cz = app.location.height / 2;
         const topY = this.createStagePlanet(app, view, 'icon', cx, cz);
         const eff = this.iconTuneFor(key);
+        const base = this.iconBaseFor(key);
         const stage = {
             key, factionId, unitId, type: def.type, kl: def.kl,
             cx, cz, topY, eff, humanoid: false, resolved: eff.framing, size: null,
         };
         view.iconStage = stage;
-        let yawRad = eff.baseYaw * Math.PI / 180 + eff.yaw * Math.PI / 180;
+        if (typeof base.humanoid === 'boolean') stage.humanoid = base.humanoid;
+        // The generator's own start turn (broadside + twist over the audited
+        // base, on the stand-stripped model) — re-deriving it from the raw
+        // bounds disagreed by a quarter turn whenever the base plate tipped
+        // the extents, so the stage stood sideways to the portrait.
+        let yawRad = (typeof eff.startYaw === 'number' ? eff.startYaw + eff.yaw : eff.baseYaw + eff.yaw) * Math.PI / 180;
         const model = this.factionModel(view, factionId, def.type, unitId,
             { primary: this.factionColor(factionId) });
         if (model && model.size) {
             const s = model.size;
             stage.size = s;
-            stage.humanoid = def.type !== 'ship'
-                && s.y >= 0.9 * Math.min(s.x, s.z) && s.y >= 0.45 * Math.max(s.x, s.z);
-            const baseYaw = s.x >= s.z ? 0 : Math.PI / 2;
-            yawRad = baseYaw + (stage.humanoid ? 0.42 : 0.5) + eff.baseYaw * Math.PI / 180 + eff.yaw * Math.PI / 180;
+            if (typeof base.humanoid !== 'boolean') {
+                stage.humanoid = def.type !== 'ship'
+                    && s.y >= 0.9 * Math.min(s.x, s.z) && s.y >= 0.45 * Math.max(s.x, s.z);
+            }
+            if (typeof base.startYaw !== 'number') {
+                const baseYaw = s.x >= s.z ? 0 : Math.PI / 2;
+                yawRad = baseYaw + (stage.humanoid ? 0.42 : 0.5) + eff.baseYaw * Math.PI / 180 + eff.yaw * Math.PI / 180;
+            }
             if (stage.resolved === 'auto') stage.resolved = stage.humanoid ? 'portrait' : 'full';
         }
         stage.scl = (def.type === 'ship' ? 1 : this.ON_WORLD) * 7;
