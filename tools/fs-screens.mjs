@@ -6769,6 +6769,82 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
     }));
 });
 
+screen('icon-stage-framing-1', 'сцена тюнера с настоящей моделью: Огрин в портретной обрезке как финал, крейсер мерится и целится по корпусу без стойки', () => {
+    return chipScene({}, ({ B, view }) => {
+        const app = view.app;
+        Object.assign(app.location, { width: 800, height: 600, terrain: { heightAt: () => 5 } });
+        app.camera = {
+            azimuth: 0, pitch: 1, zoom: 1, zoomTarget: 1, lift: 0,
+            target: { x: 0, y: 0, h: 0 },
+            view: { world: { canvas: { clientHeight: 600 } } },
+            lookAt(x, y) { this.target.x = x; this.target.y = y; },
+        };
+        const storeData = new Map();
+        storeData.set(FS_VIEW.ICON_TUNE_STORE, JSON.stringify({ 'имперская-гвардия/огрины': { tilt: -2.2, azim: -11.5, panX: -0.013, panY: 0.05 } }));
+        const savedStore = ctx.Store, savedFactionModel = FS_VIEW.factionModel;
+        const originalTexture = B.DynamicTexture;
+        const noop = () => undefined;
+        B.DynamicTexture = class extends B.Texture {
+            constructor(name, size, sc) { super(null, sc); this.name = name; }
+            getContext() {
+                return {
+                    clearRect: noop, save: noop, restore: noop, translate: noop, rotate: noop, scale: noop,
+                    beginPath: noop, closePath: noop, arc: noop, clip: noop, quadraticCurveTo: noop,
+                    fillRect: noop, ellipse: noop, fill: noop, moveTo: noop, lineTo: noop,
+                    bezierCurveTo: noop, stroke: noop, strokeText: noop, fillText: noop, setLineDash: noop,
+                    measureText: t => ({ width: String(t).length * 18 }),
+                    createRadialGradient: () => ({ addColorStop: noop }),
+                    createLinearGradient: () => ({ addColorStop: noop }),
+                };
+            }
+            update() {}
+        };
+        ctx.Store = {
+            get: k => storeData.get(k) || null,
+            set: (k, v) => storeData.set(k, String(v)),
+            remove: k => storeData.delete(k),
+            getJSON: (k, fb) => { try { return storeData.has(k) ? JSON.parse(storeData.get(k)) : fb; } catch { return fb; } },
+        };
+        const fakeSize = id => id === 'крейсеры' ? new B.Vector3(36, 20.68, 33.5) : new B.Vector3(23.75, 27, 24.25);
+        FS_VIEW.factionModel = (v, f, t, id) => ({
+            size: fakeSize(id),
+            parts: [], materials: [null], partMats: [],
+            root: { position: new B.Vector3(0, 0, 0), scaling: new B.Vector3(1, 1, 1) },
+        });
+        try {
+            FS_VIEW.buildIconStage(app, view, 'имперская-гвардия/огрины');
+            FS_VIEW.frameIconStage(view);
+            const st = view.iconStage;
+            const cam = app.camera;
+            if (!st || st.resolved !== 'portrait') return 'сцена Огрина не в портретной рамке: ' + (st && st.resolved);
+            const scl = st.scl;
+            const cw = Math.abs(Math.cos(st.yawRad)), sw = Math.abs(Math.sin(st.yawRad));
+            const projW = (st.size.x * cw + st.size.z * sw) * scl;
+            const projD = (st.size.x * sw + st.size.z * sw) * scl;
+            const projH = st.size.y * scl * Math.cos(cam.pitch) + projD * Math.sin(cam.pitch);
+            const visible = 600 / cam.zoomTarget;
+            if (!(projH / visible > 1.2)) return 'сцена Огрина не обрезает фигуру как финал: доля роста ' + (projH / visible).toFixed(2);
+            if (Math.abs(st.yawRad - (st.eff.startYaw + st.eff.yaw) * Math.PI / 180) > 0.01) return 'сцена Огрина не по генераторовому развороту';
+            cam.azimuth = -Math.PI / 2 + 0.3;
+            FS_VIEW.captureIconCamera(view, 'имперская-гвардия/огрины');
+            const cap = FS_VIEW.iconTuneFor('имперская-гвардия/огрины');
+            if (Math.abs(cap.azim - 17.2) > 0.3) return 'захват камеры не пишет орбиту в черновик: azim=' + cap.azim;
+            FS_VIEW.clearIconStage(view);
+            FS_VIEW.buildIconStage(app, view, 'имперская-гвардия/крейсеры');
+            FS_VIEW.frameIconStage(view);
+            const cst = view.iconStage;
+            if (!cst || Math.abs(cst.size.y - 7.63) > 0.15) return 'сцена крейсера мерится не по корпусу: size.y=' + (cst && cst.size.y);
+            if (!(cst.aimAutoY > cst.topY + 30)) return 'прицел крейсера не поднят над стойкой: aimAutoY=' + cst.aimAutoY;
+            return true;
+        } finally {
+            FS_VIEW.clearIconStage(view);
+            B.DynamicTexture = originalTexture;
+            ctx.Store = savedStore;
+            FS_VIEW.factionModel = savedFactionModel;
+        }
+    });
+});
+
 screen('planet-stage-1', 'режим «Все планеты»: сцена выстраивает каждый мир каталога как в игре и убирает всё при очистке', () => {
     return chipScene({}, ({ B, view }) => {
         const app = view.app;

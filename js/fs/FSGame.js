@@ -618,7 +618,7 @@ class FSGame {
         const eff = FSView.iconTuneFor(key);
         this.iconNote = 'Считаю честную иконку на вашей машине…';
         const done = url => {
-            if (url) { this._iconFinalUrl = url; this._iconFinalKey = key; }
+            if (url) { this._iconFinalUrl = url; this._iconFinalKey = key; this._iconFinalSig = this._iconCamSigNow(); }
             this.iconNote = url
                 ? 'Финал отрисован на вашей машине — так иконка и будет выглядеть в игре.'
                 : 'Не удалось отрисовать финал для этой модели.';
@@ -714,6 +714,34 @@ class FSGame {
             ? performance.now() : Date.now();
         if (now - (this._iconGrabAt || 0) < 100) return;
         this._grabIconPreview();
+        this._iconCaptureSoon();
+        this._iconFinalMaybeRefresh();
+    }
+
+    /** The flown pose lands in the draft continuously (throttled), not only
+     * on writes and switches — a zoomed-out camera is in the stance from
+     * the moment it moves, so the export and the final render read the
+     * same pose the live preview is showing. */
+    _iconCaptureSoon() {
+        const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        if (now - (this._iconCaptureAt || 0) < 200) return;
+        this._iconCaptureAt = now;
+        this.captureIconCamera();
+    }
+
+    /** A rendered final goes stale the moment the camera moves: when the
+     * flight settles (no pose change for a beat), re-render it from the
+     * pose on screen, so «Финал» and the live frame never disagree. */
+    _iconFinalMaybeRefresh() {
+        const key = this._iconFinalKey;
+        if (!key || !this._iconFinalUrl) return;
+        if (this._iconCamSigNow() === this._iconFinalSig) return;
+        if (typeof setTimeout !== 'function') return;
+        if (this._iconFinalTimer) clearTimeout(this._iconFinalTimer);
+        this._iconFinalTimer = setTimeout(() => {
+            this._iconFinalTimer = null;
+            if (this.testMode === 'icons' && this.iconSel && this.iconSelKey() === key) this.renderFinalIcon();
+        }, 700);
     }
 
     ensureIconPreviewWatch() {
